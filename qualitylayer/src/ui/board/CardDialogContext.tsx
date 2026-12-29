@@ -1,12 +1,12 @@
 import { Plus, X } from "lucide-react"
 import { useState } from "react"
-import type { BoardContext, BoardReport } from "../../core/board/types.ts"
+import { type BoardContext, type BoardReport, isContextKind } from "../../core/board/types.ts"
 import type { Route } from "../hooks-route.ts"
 import { Disclosure } from "../kit/Fold.tsx"
 import { BoardButton, CONTEXT_ICONS } from "./BoardParts.tsx"
 import { CONTEXT_NAMES } from "./presentation.ts"
 
-const REFERENCES = new Set<BoardContext["kind"]>(["artifact", "plan", "research", "story"])
+const REFERENCES = new Set<BoardContext["kind"]>(["artifact", "plan"])
 const PLACEHOLDERS: Partial<Record<BoardContext["kind"], string>> = {
   link: "https://…",
   note: "Write a note",
@@ -53,13 +53,6 @@ export function usePendingContext(sources: BoardContext[] | undefined) {
 
 type PendingContext = ReturnType<typeof usePendingContext>
 
-/** A card takes one Product story, so the kind is offered only while it has none. */
-function contextKinds(context: BoardContext[], sources: BoardContext[] | undefined) {
-  const isStory = (item: BoardContext) => item.kind === "story"
-  const offersStory = !context.some(isStory) && sources?.some(isStory)
-  return Object.entries(CONTEXT_NAMES).filter(([id]) => id !== "story" || offersStory)
-}
-
 function SourceSelect({ pending }: { pending: PendingContext }) {
   const { options, choice, setChoice } = pending
   return (
@@ -76,13 +69,9 @@ function SourceSelect({ pending }: { pending: PendingContext }) {
 
 export function AddContext({
   pending,
-  context,
-  sources,
   add,
 }: {
   pending: PendingContext
-  context: BoardContext[]
-  sources?: BoardContext[]
   add: (item: BoardContext) => void
 }) {
   const { kind, isReference, value } = pending
@@ -98,7 +87,7 @@ export function AddContext({
           value={kind}
           onChange={(event) => pending.choose(event.target.value as BoardContext["kind"])}
         >
-          {contextKinds(context, sources).map(([id, name]) => (
+          {Object.entries(CONTEXT_NAMES).map(([id, name]) => (
             <option key={id} value={id}>
               {name}
             </option>
@@ -145,14 +134,6 @@ function evidenceRoute(item: BoardContext, project: string): Route | null {
       return { view: "task", id: item.ref, doc: item.section ?? null }
     case "artifact":
       return { view: "artifact", project, file: item.ref, at: item.section }
-    case "story":
-    case "research":
-      return {
-        view: "product",
-        project,
-        tab: item.kind === "research" ? "research" : "prd",
-        record: item.ref.split(":").at(-1),
-      }
     default:
       return null
   }
@@ -203,6 +184,8 @@ function Evidence({
   go: (route: Route) => void
   remove?: () => void
 }) {
+  // Until version 17: a paired machine may send a context kind retired in 16.
+  if (!isContextKind(item.kind)) return null
   const Icon = CONTEXT_ICONS[item.kind]
   return (
     <div className="bb-evidence">

@@ -59,7 +59,7 @@ function useBoardValue(project: string, compact: boolean) {
         refresh()
       }
     })
-    // Collapse bursts of workflow events and share the read across Product rows.
+    // Collapse bursts of workflow events.
     const timer = setTimeout(refresh, version ? 80 : 0)
     return () => {
       ++generation.current

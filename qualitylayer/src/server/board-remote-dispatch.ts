@@ -56,7 +56,6 @@ type DispatchInput = {
   cardId: string
   title: string
   contextMarkdown: string
-  from?: string
   model?: string
   effort?: string
 }
@@ -114,7 +113,6 @@ async function parseDispatchInput(
   if (Buffer.byteLength(contextMarkdown) > MAX_CONTEXT_BYTES) {
     throw new Error("Board context exceeds the 256 KB transfer limit.")
   }
-  const from = optionalText(raw.from, 200)
   const model = optionalText(raw.model, 120)
   const effort = optionalText(raw.effort, 40)
 
@@ -127,7 +125,6 @@ async function parseDispatchInput(
       cardId,
       title,
       contextMarkdown,
-      from,
       model,
       effort,
     },
@@ -204,7 +201,7 @@ async function runRemoteDispatchJob(
       title: input.title,
       answers: "app",
       approvals: "app",
-      board: { id: input.cardId, ...(input.from ? { from: input.from } : {}) },
+      board: { id: input.cardId },
     })
     const taskRef = `${task.repoId}~${task.slug}`
     made.task = taskRef

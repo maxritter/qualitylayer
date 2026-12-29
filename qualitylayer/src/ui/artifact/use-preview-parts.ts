@@ -41,7 +41,7 @@ export function usePlanPicture(
   const frozen = url !== null && reference !== undefined && frozenPlanReference(reference)
   const drawnUrl = url === null ? null : `${url}&draw=1&theme=${host?.theme ?? "light"}`
   const { available, dimensions, still } = usePlanStill(frozen ? url : drawnUrl, near)
-  return { url, frozen, lost: frozen && !available, available, dimensions, still }
+  return { lost: frozen && !available, available, dimensions, still }
 }
 
 /** Where the page's parts are: what the last look at this page found, until its frame says it again. */

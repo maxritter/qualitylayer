@@ -1,5 +1,9 @@
+const CONTEXT_KINDS = ["feedback", "note", "link", "plan", "artifact"] as const
+
+export const isContextKind = (kind: BoardContext["kind"]) => CONTEXT_KINDS.includes(kind)
+
 export type BoardContext = {
-  kind: "feedback" | "note" | "link" | "plan" | "artifact" | "research" | "story"
+  kind: (typeof CONTEXT_KINDS)[number]
   text: string
   source?: string
   ref?: string

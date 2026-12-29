@@ -4,7 +4,6 @@ import type { HarnessError, Result } from "../ctx.ts"
 // its key transform, which did, broke guarded object literals (scripts/build.ts, OBFUSCATION).
 const STATUS = new Map<HarnessError["code"], number>([
   ["no_task", 404],
-  ["no_product", 404],
   ["bad_args", 400],
   ["open_failed", 502],
   ["group_required", 400],

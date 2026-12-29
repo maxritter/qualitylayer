@@ -1,7 +1,6 @@
 import { readPlanners } from "../core/board/planners.ts"
 import { integrationsRoute } from "../core/integrations/route.ts"
 import { ownValue } from "../core/own-value.ts"
-import { isMakekitInstalled } from "../core/product/makekit-availability.ts"
 import { isAgentRunsRoute } from "../core/run/protocol.ts"
 import { type Ctx, err, ok } from "../ctx.ts"
 import { agentHistoryRoute } from "./agent-history.ts"
@@ -34,14 +33,12 @@ import type { Ssh } from "./machines/ssh.ts"
 import type { createMemoryHandler } from "./memory.ts"
 import type { Opener } from "./open-file.ts"
 import { outsideStreamInterest } from "./outside-conversation-watch.ts"
-import { catalogRoute } from "./product-catalog.ts"
 import { projectLookRoute } from "./project-look.ts"
 import { projectFolderRoute } from "./projects.ts"
 import { EXPORT_BYTES, readArtifactBody } from "./request-body.ts"
 import type { RunAttachments } from "./runs.ts"
 import { artifactRoute } from "./serve-artifacts.ts"
 import { homeQuestionRoute } from "./serve-home-question.ts"
-import { productRoute } from "./serve-product.ts"
 import { handleSettingsApiRoute } from "./serve-settings-routes.ts"
 import { eventStreamResponse } from "./serve-stream.ts"
 import { type ServerLifecycle, serverPortRoute } from "./server-port.ts"
@@ -139,7 +136,6 @@ export async function handleAppSubsystemRoutes(
     (await componentRoute({ ctx }, request, url)) ??
     (await boardRemoteRoute({ ctx, checked, hub, runs: deps.runs }, request, url)) ??
     (await shareRoute({ ctx, request, mayChange, onOpened: () => announceArtifacts(deps) }, url)) ??
-    (await catalogRoute(ctx, request, url, mayChange)) ??
     (await machinesRoute(request, machineConfig, () => mayChange)) ??
     (await projectLookRoute(ctx, checked, request, () => hub.publish({ type: "task-changed" }))) ??
     (await herdrRoute(ctx, checked, request, url)) ??
@@ -173,14 +169,6 @@ async function handleProjectApiRoute(
     hasKeyHeader(request, deps.checked)
   const projectId = parts[2]
   if (parts[3] === "board") return projectBoardRoute(deps, parts, request, url, mayChange)
-  if (projectId !== undefined && parts[3] === "product") {
-    const answer = await productRoute(deps.ctx, projectId, parts.slice(4), {
-      method,
-      request,
-      mayChange,
-    })
-    return announceChange(deps, method, answer)
-  }
   if (projectId !== undefined && parts[3] === "artifacts") {
     const answer = await artifactRoute({
       ctx: deps.ctx,
@@ -202,7 +190,7 @@ async function handleProjectApiRoute(
     : homeQuestionRoute(deps.ctx, parts, request)
 }
 
-/** Tells open pages when a POST changed the project's product or artifacts. */
+/** Tells open pages when a POST changed the project's artifacts. */
 function announceChange(deps: AppRoutesDeps, method: string, answer: Response | null) {
   if (answer?.ok && method === "POST") announceArtifacts(deps)
   return answer
@@ -270,10 +258,6 @@ const GLOBAL_SECTION_HANDLERS: Record<
     return json(ok({ ...collection, ...planners }))
   },
   projects: handleProjectApiRoute,
-  "makekit-availability": async (deps, parts, request) =>
-    parts.length === 2 && request.method === "GET"
-      ? json(ok({ installed: await isMakekitInstalled(deps.ctx) }))
-      : null,
   "home-questions": async (deps, parts, request) =>
     parts.length === 2 && request.method === "GET"
       ? json(ok({ questions: await api.homeQuestions(deps.ctx) }))

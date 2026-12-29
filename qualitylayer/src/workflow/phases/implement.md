@@ -6,8 +6,6 @@ Build the approved Plan from start to finish without stopping. Scale to size (`p
 
 ## Build flow
 
-When the approved Plan cites Product records, use their rules, component choices and source revisions. Compare a newer record through `qualitylayer product read <ref> --json`. A changed requirement needs a visible amendment before it changes the work.
-
 1. **Track progress as you go:** write a concise checklist under *Task cards* in `{implement_doc}` (1–2 cohesive items for a small task) and call `qualitylayer progress "<current work>" --for T<n>` as you work. When a card is built, run `qualitylayer check task T<n>` (it runs and records the card's `verify:` command); on green tick it (`- [x] T<n>`) right away, before its dependent work starts: the person's checklist only moves on your ticks. Run `qualitylayer check step A<n> -- <command>` for each Done means step as soon as it can run. A card in a second checkout the Plan names under Scope › In scope runs `qualitylayer check task T<n> --repo <checkout>`.
 2. **Test first where behavior changes:** write a failing test (or table/property check for parsers, rules, and state machines) before implementing, then confirm green using the project's native build and test commands directly. For UI changes, inspect real light and dark desktop layouts.
 3. **Never auto-commit:** leave changes in the working tree (commit with plain `git` only when the person explicitly asks). Verify and Review always inspect `git diff <base>...HEAD` + staged/unstaged working tree + untracked files.

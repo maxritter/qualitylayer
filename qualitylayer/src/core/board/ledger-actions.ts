@@ -41,8 +41,6 @@ function archive(db: Ledger, c: BoardCard) {
 
 function withdraw(_db: Ledger, c: BoardCard) {
   if (c.state !== "scheduled") throw Error("Only upcoming starts can return to Ideas.")
-  // Product's legacy start may already have reserved a task. It stays
-  // discoverable by its story on the next launch.
   delete c.task
   delete c.stage
   delete c.status

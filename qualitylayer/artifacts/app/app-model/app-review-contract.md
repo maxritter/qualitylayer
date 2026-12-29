@@ -14,62 +14,54 @@ Name the state once. Make Review the Plan the primary button. Keep Archive and D
 
 Keep the query visible. Show one result message and one Clear search action. When a filter also applies, offer Reset filters.
 
-## 4. Product · Show the outcome once
-
-Give Product a heading, leave the outcome with its stories and drop the green zero. Keep Check principles available.
-
-## 5. Models · Name every agent
+## 4. Models · Name every agent
 
 Pair each mark with its name. Keep the selected agent and the account status visible. Let the buttons wrap instead of squeezing the text.
 
-## 6. Artifacts · Separate viewing from file management
+## 5. Artifacts · Separate viewing from file management
 
 Group Rename, Duplicate and Copy in the menu. Keep Archive and Delete separated from preview controls and directly accessible on wide screens.
 
-## 7. Plan · Ask the question once
+## 6. Plan · Ask the question once
 
 When the question is open, replace the extra banner with position and topic. Keep the question switcher, recommendation and explanations. Restore the banner when away from the question.
 
-## 8. Tasks · Name what will be deleted
+## 7. Tasks · Name what will be deleted
 
 Include the exact title and project. Name the irreversible action on the button and focus Cancel. Keep the warning about local records.
 
-## 9. Sidebar · Label the creation menu
+## 8. Sidebar · Label the creation menu
 
 Add New beside the plus. Use the same Task, Chat and Review names and icons in their dialogs. Leave Add a project beside Projects.
 
-## 10. Search · Give empty search a way back
+## 9. Search · Give empty search a way back
 
 Provide Clear search at the point of failure. Keep Escape to close and restore navigation hints when results return.
 
-## 11. Board · Keep the destination visible
+## 10. Board · Keep the destination visible
 
 Use the same folder and project name in both entry paths. Keep the selected destination visible while typing.
 
-## 12. Product · Turn setup advice into a next step
-
-Offer Product brief and Compare with MakeKit directly. Use the same pattern for a missing design, with an Open Artifacts link.
-
-## 13. New task · Keep an unfinished prompt out of the way
+## 11. New task · Keep an unfinished prompt out of the way
 
 Keep Copy prompt visible and disabled until the first input, then show the prompt. Keep the agent choice and availability message visible. Apply the same rule to Chat. Review can start with the current branch.
 
-## 14. Implement · Jump to work in progress
+## 12. Implement · Jump to work in progress
 
 Offer Show active beside Checklist and put the full current task on its own line. Keep completed work in its original order and leave View diff available.
 
-## 15. Verify · Make code review easier to scan
+## 13. Verify · Make code review easier to scan
 
 Use the file diff icon with Review the code. Give each summary room for two lines and omit a repeated title. Keep file counts, progress and approval separate.
 
-## 16. Code review · Clarify bulk actions
+## 14. Code review · Clarify bulk actions
 
 Use Mark all viewed and Reset viewed. When filtering, name the affected files. Keep the viewed count visible and say what the number on Finish means.
 
-## 17. Agents · Connect Agents and Models
+## 15. Agents · Connect Agents and Models
 
 Label Models in the row, leave launch and repair in More, and use the same icon as the Models page.
 
-## 18. Chat · Separate usage from the model controls
+## 16. Chat · Separate usage from the model controls
 
 Place changed files next to the work status. Label the two readings Week and Context and show their full details on demand.

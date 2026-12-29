@@ -1,34 +1,34 @@
-.ql-prod-kit {
+.ql-component-kit {
   display: grid;
   grid-template-columns: minmax(190px, 250px) minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
 }
-.ql-prod-kit-list,
-.ql-prod-kit-detail {
+.ql-component-kit-list,
+.ql-component-kit-detail {
   display: grid;
   align-content: start;
   gap: 8px;
   min-width: 0;
 }
-.ql-prod-kit-list {
+.ql-component-kit-list {
   max-height: min(660px, 64vh);
   overflow-y: auto;
   padding-inline-end: 4px;
 }
-.ql-prod-kit-list label:first-child {
+.ql-component-kit-list label:first-child {
   position: sticky;
   top: 0;
   z-index: 1;
   background: var(--ql-bg);
 }
-.ql-prod-kit-list {
+.ql-component-kit-list {
   gap: 2px;
 }
-.ql-prod-kit-list label:first-child {
+.ql-component-kit-list label:first-child {
   margin-bottom: 6px;
 }
-.ql-prod-kit .ql-prod-record-link {
+.ql-component-kit .ql-component-record-link {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -39,35 +39,35 @@
   border-radius: 7px;
   font-size: 13px;
 }
-.ql-prod-kit .ql-prod-record-link:hover,
-.ql-prod-kit-list button[aria-pressed="true"] {
+.ql-component-kit .ql-component-record-link:hover,
+.ql-component-kit-list button[aria-pressed="true"] {
   background: var(--ql-surface-2);
 }
-.ql-prod-kit-list button[aria-pressed="true"] {
+.ql-component-kit-list button[aria-pressed="true"] {
   font-weight: 500;
 }
-.ql-prod-kit .ql-prod-record-link small {
+.ql-component-kit .ql-component-record-link small {
   display: flex;
   gap: 10px;
   margin-left: auto;
 }
-.ql-prod-kit .ql-prod-record-link svg {
+.ql-component-kit .ql-component-record-link svg {
   flex: none;
   width: 14px;
   height: 14px;
   color: var(--ql-text-muted);
 }
-.ql-prod-kit-detail h4 {
+.ql-component-kit-detail h4 {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
 }
-.ql-prod-kit-detail p {
+.ql-component-kit-detail p {
   color: var(--ql-text-muted);
   font-size: 13px;
 }
 /* The component on the canvas's ground, so its own edge shows. */
-.ql-prod-kit-detail .ql-des-canvas {
+.ql-component-kit-detail .ql-des-canvas {
   border: 0;
   border-radius: 8px;
   padding: 28px;
@@ -75,32 +75,53 @@
   background:
     radial-gradient(var(--ql-border) 1px, transparent 1px) 0 0 / 16px 16px var(--ql-bg-sunken);
 }
-.ql-prod-kit-source {
+.ql-component-kit-source {
   color: var(--ql-text-muted);
   font-size: 12.5px;
 }
-.ql-prod-kit-source code {
+.ql-component-kit-source code {
   display: block;
   padding: 4px 0 0 20px;
 }
-.ql-prod-kit-detail .ql-prod-card {
-  gap: 10px;
-}
-.ql-prod-kit-options {
+.ql-component-kit-options {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
 }
-.ql-prod-kit-options label,
-.ql-prod-kit-prop {
+.ql-component-kit-options label,
+.ql-component-kit-prop {
   display: grid;
   gap: 4px;
   min-width: 0;
 }
-.ql-prod-kit-detail :is(input:not([type="checkbox"], [type="search"]), select) {
+.ql-component-kit-detail :is(input:not([type="checkbox"], [type="search"]), select) {
   border: 1px solid var(--ql-border);
   border-radius: 6px;
   padding: 5px 8px;
   background: var(--ql-surface);
   color: var(--ql-text);
+}
+
+.ql-component-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding-inline: 11px;
+  border: 1px solid var(--ql-border);
+  border-radius: 8px;
+  color: var(--ql-text-muted);
+}
+.ql-component-search:focus-within {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: -1px;
+}
+.ql-component-search input {
+  border: 0;
+  background: transparent;
+  outline: 0;
+  width: 100%;
+  min-width: 0;
+  color: var(--ql-text);
+  font-size: 13px;
 }

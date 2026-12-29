@@ -1,26 +1,10 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { RepoRef } from "../paths.ts"
-import { readActiveProductKnowledge } from "../product/knowledge.ts"
-import { resolveProductStoryRequest } from "../product/story-link.ts"
-import { researchEvidence } from "./product-evidence.ts"
 import { cardSlug } from "./progress.ts"
 import { resolveSources } from "./sources.ts"
 import { type Ledger, record } from "./store.ts"
 import type { BoardCard, BoardContext } from "./types.ts"
-
-async function storyText(ctx: Ctx, repo: RepoRef, ref: string) {
-  const scope = { root: repo.root, projectId: repo.id, stored: true }
-  const story = await resolveProductStoryRequest(ctx, ref, "", scope)
-  if (!story.ok) throw Error(story.error.message)
-  return story.data.request
-}
-
-async function researchText(ctx: Ctx, repo: RepoRef, ref: string | undefined) {
-  const ws = await readActiveProductKnowledge(ctx, repo)
-  if (!ws.ok) throw Error(ws.error.message)
-  return researchEvidence(ws.data.research, ws.data.source.contextId, ref).text
-}
 
 async function planText(ctx: Ctx, repo: RepoRef, ref: string) {
   const slug = cardSlug(repo, ref)
@@ -33,8 +17,6 @@ async function planText(ctx: Ctx, repo: RepoRef, ref: string) {
 }
 
 async function currentText(ctx: Ctx, repo: RepoRef, item: BoardContext) {
-  if (item.kind === "research") return researchText(ctx, repo, item.ref)
-  if (item.kind === "story" && item.ref) return storyText(ctx, repo, item.ref)
   if (item.kind === "plan" && item.ref) return planText(ctx, repo, item.ref)
   return item.text
 }

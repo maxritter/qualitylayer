@@ -5,7 +5,6 @@ import type { BoardCard, BoardState } from "../../core/board/types.ts"
 import type { Project } from "../api.ts"
 import type { Route } from "../hooks-route.ts"
 import { PageHead, PageScope, PageSearch, PageTabs } from "../kit/PageHead.tsx"
-import { useMakekitAvailability } from "../makekit-availability.ts"
 import { BOARD_TABS, BoardButton, type BoardTab } from "./BoardParts.tsx"
 import { agentName, type BoardMachine, cardMachine, visibleCards } from "./presentation.ts"
 import type { BoardFilterState } from "./use-board-filters.ts"
@@ -149,8 +148,6 @@ export function BoardFilter({
   /** The Board's cards: the filter offers only the agents and machines some card uses. */
   cards: BoardCard[]
 }) {
-  // Like the sidebar's Product entry, the Product filter needs MakeKit; a chosen one stays listed.
-  const product = useMakekitAvailability() === true || filter === "product"
   const agents = AGENT_DISPLAY_ORDER.filter(
     (id) => filter === id || cards.some((card) => card.agent === id),
   )
@@ -170,7 +167,6 @@ export function BoardFilter({
         <option value="needs-you">Needs you</option>
         <option value="blocked">Blocked</option>
         <option value="high">High priority</option>
-        {product && <option value="product">From Product</option>}
         {(paired.length > 0 || filter.startsWith("machine:")) && (
           <optgroup label="Machine">
             <option value="machine:local">This Mac</option>

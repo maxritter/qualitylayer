@@ -38,7 +38,6 @@ import { notificationsCmd } from "./cli/commands/notifications.ts"
 import { openSharedCmd } from "./cli/commands/open-shared.ts"
 import { planCmd } from "./cli/commands/plan.ts"
 import { prCmd } from "./cli/commands/pr.ts"
-import { productCmd } from "./cli/commands/product.ts"
 import { progressCmd } from "./cli/commands/progress.ts"
 import { projectsCmd } from "./cli/commands/projects.ts"
 import { qualityCheckUsage, qualityCmd, qualityScanUsage } from "./cli/commands/quality.ts"
@@ -185,7 +184,7 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer open-shared <link|file.html> [--project <project or folder>] [--as plan|page] [--new-version | --copy] [--password-stdin]   (opens what someone shared: a Plan starts a new task at Plan, unapproved; anything else becomes an artifact Git does not see; where the person has a choice it asks and writes nothing)
   qualitylayer artifact comments <name> [--page <page>] [--resolved] · artifact comments <name> resolve <id…|all> | reopen|reply <id> --asked "<the person's words>"   (the comments on a task's artifact)
   qualitylayer artifact canvas <name> [--page <page>] [--project] [--operation <json>] [--json]   (read a page's variations, make one, edit it, or make it the page: artifact canvas --help)
-  qualitylayer artifact canvas <name> --use-in-plan --frame <view> [--state <name>] [--theme light|dark] [--evidence <product ref>[,<ref>…]]   (Use in Plan: saves the view as a fixed selection and replies with the reference a Plan names it by)
+  qualitylayer artifact canvas <name> --use-in-plan --frame <view> [--state <name>] [--theme light|dark]   (Use in Plan: saves the view as a fixed selection and replies with the reference a Plan names it by)
   qualitylayer artifact check <name> [--task <slug>] [--page <page>]
   qualitylayer artifact tokens <name> [--project] [--page <page>] [--refresh --if-match <revision>]   (design tokens that differ from the design file; --refresh rewrites exactly those values in a task or project draft)
   qualitylayer artifact review <name> [--page <page>] [--request "<what was asked for>"] · artifact review <name> [--page <page>] --done --report <file>   (when Factories › Standard › Design review is on: a fresh check of a finished design, for you to hand to a fresh subagent before you tell the person it is ready; --done records its report)
@@ -229,8 +228,6 @@ lookup and repair:
   qualitylayer memory move --from <project> --to <project>   (moves every lesson of a project whose folder is gone, listed under removed by memory projects, to a current project; ids and history stay)
   qualitylayer memory reconcile <id> --revision <n> --candidate local|<fingerprint>
   qualitylayer memory mcp   (four Memory tools over MCP on stdin and stdout)
-  qualitylayer product context [query] [--json] · product search [query] [--kind <kind>] [--related <ref>] [--limit <count>] [--cursor <cursor>] [--json] · product read <ref> [--cursor <cursor>] [--json]
-  qualitylayer product library status|recent|preview <folder>|link <folder> --source-revision <rev> --if-match <rev>   (preview and link a specific MakeKit copy)
   qualitylayer find "<text>" [--all] · tasks [--status <s>] [--since 30d] [--all]   (an open task's status is what it waits for, as on Home; archived tasks only with --all)
   qualitylayer doctor [--repair]
   qualitylayer tasks --cost [--since <period>]   (each task of the last 30 days, or of the period, newest first, with its step and cost: {usd, active_ms, tokens}; usd is null where QualityLayer cannot price the task. It reads for at most 20 seconds: tasks not reached have cost null, the reply says complete false and how many are pending, and asking again continues)
@@ -291,7 +288,6 @@ export const commands: Record<string, Handler> = {
   "open-shared": openSharedCmd,
   share: shareCmd,
   board: boardCmd,
-  product: productCmd,
   design: designCmd,
   evidence: evidenceCmd,
   validate: validateCmd,

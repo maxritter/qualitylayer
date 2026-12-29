@@ -82,7 +82,6 @@ async function claudePlans(ctx: Ctx, dir: string): Promise<Plan[]> {
     ...LIVE_HOOKS["claude-code"],
     "compactMark",
     "compactReturnClaude",
-    "productSession",
   ] as const
   for (const hook of claudeHooks) out.push(await hookPlan(ctx, "claude-code", file, hook))
   return out
@@ -205,7 +204,6 @@ async function codexPlans(ctx: Ctx, dir: string): Promise<Plan[]> {
     ...LIVE_HOOKS.codex,
     "compactMark",
     "compactReturnCodex",
-    "productSession",
   ] as const
   for (const hook of codexHooks) out.push(await hookPlan(ctx, "codex", hooksFile, hook))
   return out

@@ -4,7 +4,7 @@ The artifact viewer has one switch, Page or Variations, which stands in the bar 
 
 With no variation yet, the empty place beside the page offers one: Ask for a variation, or Copy and edit it myself. The comment field asks where a change goes, Change this page or Try as a variation; the second adds one line to the person's words and opens Variations. Use this version makes the selected variation the page. The old page stays in Source and history, and the change chip has Undo. It is absent for a page fixed in an approved Plan's selection, a page that is the project's own source, and an archived artifact. View changes retain page, state and selection. Open focuses one source. Adding a linked view shares its content, while a variation owns a separate editable revision. Removing a view leaves the source intact.
 
-Map entries identify the exact page, declared state or section, including states sharing an address. Link to a known source or request a new draft. The inspector follows the selection and gives way to the existing agent dock. A task keeps its owner. An explicit assignment carries only the chosen edit targets and revision. Project knowledge reads remain available independently.
+Map entries identify the exact page, declared state or section, including states sharing an address. Link to a known source or request a new draft. The inspector follows the selection and gives way to the existing agent dock. A task keeps its owner. An explicit assignment carries only the chosen edit targets and revision.
 
 Freeze the exact selected state for Plan and Verify. A picture used as evidence must be readable, authored at its intended width and available without scripts. No artifact editor, private notes or unrelated alternatives travel with that picture. Missing or ambiguous targets offer a correction instead of selecting the first match.
 
@@ -26,7 +26,7 @@ Opening a map entry previews the screen. Add to canvas places a linked view. Cre
 
 Preview retains ordinary form changes, including email and phone, and scroll separately for each view in the current tab. Passwords and fields marked for private entry stay out. Closing the workspace clears the in-memory state.
 
-A selected control starts Product search at its current label. Related records open in place and Back to Product results returns to the previous list without moving the selection. Only explicitly pinned excerpts travel to the Plan. Verify shows the owner delivery state when a correction is saved while the owner is offline.
+Verify shows the owner delivery state when a correction is saved while the owner is offline.
 
 The starter design’s original App header, page header, empty state, list row and summary panel have built-in renderers. They remain usable without a separate component body. An authored body takes precedence. The interactive view and inert export use the same content. Checks include missing or unsupported definitions used by the screen or its master.
 

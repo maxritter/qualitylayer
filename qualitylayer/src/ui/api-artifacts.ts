@@ -225,21 +225,10 @@ export function selectedDesign(
     revision: string
     state?: string
     theme: "light" | "dark"
-    evidence: { ref: string; revision: string; query: string }[]
   },
 ) {
   return call<{ file: string; name: string; revision: string; marker: string | null }>(
     `${artifactBase(where)}/${enc(file)}/selection`,
     { method: "POST", body: JSON.stringify(selection) },
-  )
-}
-export function canvasEvidence(
-  where: ArtifactWhere,
-  file: string,
-  query: string,
-  related?: string,
-) {
-  return call<{ hits: import("../core/product/knowledge.ts").ProductKnowledgeHit[] }>(
-    `${artifactBase(where)}/${enc(file)}/product-context?${new URLSearchParams({ query, related: related ?? "" })}`,
   )
 }

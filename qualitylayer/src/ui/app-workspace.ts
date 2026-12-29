@@ -238,9 +238,7 @@ export function shouldLoadSubagents(
   firstRun: boolean,
 ): boolean {
   if (newTask || firstRun) return true
-  return ["home", "settings", "task", "artifact", "artifacts", "product", "factories"].includes(
-    routeView,
-  )
+  return ["home", "settings", "task", "artifact", "artifacts", "factories"].includes(routeView)
 }
 
 export function isAppFirstRun(

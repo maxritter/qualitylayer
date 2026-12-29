@@ -2,37 +2,34 @@
 
 import { useEffect, useRef, useState } from "react"
 import type { DesignModel } from "../../core/design/schema.ts"
-import type { ProductDesignClient } from "../api-product.ts"
+import { call } from "../http.ts"
+
+function getDesign(projectId: string, name: string) {
+  return call<{ model: DesignModel }>(
+    `/api/projects/${encodeURIComponent(projectId)}/artifacts/${encodeURIComponent(name)}/design`,
+  )
+}
 
 export type DesignViewTab = "screen" | "flow" | "components" | "checks"
 
 export function useDesignModel({
   projectId,
   artifactName,
-  initialModel,
-  client,
   revision,
 }: {
   projectId: string
   artifactName: string
-  initialModel: DesignModel | undefined
-  client: ProductDesignClient
   revision: string | number | undefined
 }) {
-  const [model, setModel] = useState<DesignModel | null>(initialModel ?? null)
+  const [model, setModel] = useState<DesignModel | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const shown = useRef(model)
   shown.current = model
   // biome-ignore lint/correctness/useExhaustiveDependencies: another revision or attempt is what reads it again
   useEffect(() => {
-    if (initialModel !== undefined) {
-      setModel(initialModel)
-      return
-    }
     let live = true
-    client
-      .getDesign(projectId, artifactName)
+    getDesign(projectId, artifactName)
       .then((res) => {
         if (!live) return
         setModel(res.model)
@@ -46,7 +43,7 @@ export function useDesignModel({
     return () => {
       live = false
     }
-  }, [projectId, artifactName, initialModel, client, revision, attempt])
+  }, [projectId, artifactName, revision, attempt])
   const retry = () => {
     setError(null)
     setAttempt((n) => n + 1)

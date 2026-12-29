@@ -9,8 +9,6 @@ export type FactoryStudioTab = (typeof FACTORY_TABS)[number]
 const FOCUS_SURFACES = ["terminal", "conversation", "plan", "verify", "factory-stage"] as const
 export type TaskFocusSurface = (typeof FOCUS_SURFACES)[number]
 
-const PRODUCT_TABS = ["prd", "brief", "personas", "design", "research", "makekit"] as const
-
 export type Route =
   | { view: "home" }
   | {
@@ -46,16 +44,9 @@ export type Route =
       view: "board"
       project?: string
       card?: string
-      productOnly?: boolean
       inbox?: boolean
       /** The card is open over All projects, not over its project's own board. */
       all?: boolean
-    }
-  | {
-      view: "product"
-      project?: string
-      tab?: (typeof PRODUCT_TABS)[number]
-      record?: string
     }
   | { view: "artifact"; project: string; file: string; at?: string; query?: string }
   | { view: "ask"; task: string; ask: string }
@@ -101,10 +92,6 @@ function parseFactoriesParts([, second, third, fourth]: string[]): Route {
   return { view: "factories", project: second, factoryId }
 }
 
-function parseProductParts([, project, tab, record]: string[]): Route {
-  return { view: "product", ...present({ project, tab: oneOf(PRODUCT_TABS, tab), record }) }
-}
-
 function parseArtifactParts([, project, file, at]: string[]): Route {
   if (project === undefined || file === undefined) return home()
   return { view: "artifact", project, file, ...present({ at }) }
@@ -124,7 +111,6 @@ const PATH_PARSERS = new Map<string | undefined, (parts: string[]) => Route>([
   ["artifacts", () => ({ view: "artifacts" })],
   ["factories", parseFactoriesParts],
   ["board", ([, project, card]) => ({ view: "board", project, card })],
-  ["product", parseProductParts],
   ["artifact", parseArtifactParts],
   ["settings", parseSettingsParts],
   ["step", parseStepParts],
@@ -152,7 +138,6 @@ function queryParam(params: URLSearchParams): string | undefined {
 }
 
 function withBoardParams(route: Extract<Route, { view: "board" }>, params: URLSearchParams): Route {
-  if (params.get("from") === "product") return { ...route, productOnly: true }
   if (params.get("tab") === "inbox") return { ...route, inbox: true }
   const overAll = route.project && route.card && params.get("scope") === "all"
   return overAll ? { ...route, all: true } : route

@@ -230,10 +230,10 @@
 }
 
 /* ── The components: the list scrolls with the page, the chosen one stays in view ── */
-.ql-des-room .ql-prod-kit-list {
+.ql-des-room .ql-component-kit-list {
   max-height: none;
 }
-.ql-des-room .ql-prod-kit-detail {
+.ql-des-room .ql-component-kit-detail {
   position: sticky;
   top: 0;
   align-self: start;

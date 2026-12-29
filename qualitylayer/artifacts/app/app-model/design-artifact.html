@@ -475,7 +475,6 @@
   <dl class="about">
     <dt>Purpose</dt><dd>One structured design (<code>kind: "design"</code>) open in Artifacts, with its Screen, Flow, Components and Checks views.</dd>
     <dt>Drawn from</dt><dd><code>DesignArtifactView.tsx</code>, <code>DesignBar.tsx</code>, <code>DesignScreens.tsx</code>, <code>DesignScreenView.tsx</code>, <code>FlowGraph.tsx</code>, <code>DesignChecks.tsx</code> and the App's sidebar and artifact sidebar.</dd>
-    <dt>Elsewhere</dt><dd>Product is on <code>product-workspace.html</code>.</dd>
   </dl>
 </section>
 
@@ -496,7 +495,6 @@
           <button type="button" class="search-row"><span class="nav-left"><i data-ic="search" data-sz="14"></i><span>Search</span></span><span class="kbd">⌘K</span></button>
           <button type="button" class="nav-btn"><span class="nav-left"><i data-ic="house" data-sz="15"></i><span>Home</span></span></button>
           <button type="button" class="nav-btn"><span class="nav-left"><i data-ic="columns-3" data-sz="15"></i><span>Board</span></span></button>
-          <button type="button" class="nav-btn"><span class="nav-left"><i data-ic="compass" data-sz="15"></i><span>Product</span></span></button>
           <button type="button" class="nav-btn" aria-current="page"><span class="nav-left"><i data-ic="shapes" data-sz="15"></i><span>Artifacts</span></span></button>
           <button type="button" class="nav-btn"><span class="nav-left"><i data-ic="factory" data-sz="15"></i><span>Factories</span></span></button>
           <div class="nav-group"><span>Projects</span><i data-ic="folder-plus" data-sz="13"></i></div>
@@ -682,9 +680,9 @@ window.__QL_ICONS = {"panel-left":[["rect",{"width":"18","height":"18","x":"3","
           var n = tab.textContent.trim();
           if (n === "Conversation") { body.innerHTML = orig; }
           else if (n === "Terminal") {
-            body.innerHTML = '<div class="term-mock"><span style="color:#6ee7b7;">$ qualitylayer product prd sync --json</span><span>✓ 3 stories synced from flw_search</span><span>✓ Preserved open task S1 (PR #42)</span><span style="color:#93c5fd;">$ qualitylayer design check stays-app</span><span style="color:#fcd34d;">! Rule 2: 1.2 Listing detail sheet dim=false</span></div>';
+            body.innerHTML = '<div class="term-mock"><span style="color:#93c5fd;">$ qualitylayer design check stays-app</span><span style="color:#fcd34d;">! Rule 2: 1.2 Listing detail sheet dim=false</span></div>';
           } else {
-            body.innerHTML = '<div class="agent-msg"><span class="agent-tag"><i data-ic="folder-open" data-sz="13"></i>Product &amp; Design files</span><span class="cli-pill">.qualitylayer/product/product.json</span><span class="cli-pill">.qualitylayer/product/principles.md</span><span class="cli-pill">.qualitylayer/product/agent/principles.md</span><span class="cli-pill">.qualitylayer/artifacts/stays-app/design.json</span></div>';
+            body.innerHTML = '<div class="agent-msg"><span class="agent-tag"><i data-ic="folder-open" data-sz="13"></i>Design files</span><span class="cli-pill">.qualitylayer/artifacts/stays-app/design.json</span></div>';
             hydrateIcons(body);
           }
         });

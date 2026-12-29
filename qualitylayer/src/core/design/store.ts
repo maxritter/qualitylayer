@@ -5,11 +5,11 @@ import { createHash } from "node:crypto"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { err, ok, type Result } from "../../ctx.ts"
+import { withFileLock } from "../../file-lock.ts"
 import { ARTIFACT_NAME, LASTING_ARTIFACTS, LASTING_CONFIG } from "../artifact/format.ts"
-import { readProductSnapshot, withProductLock } from "../product/lock.ts"
-import { assertSafePath, safeMkdir } from "../product/safe-fs.ts"
 import { readJsonDir, readJsonFile, syncJsonDir, writeJsonFile } from "./json-files.ts"
 import { applyDesignOps } from "./ops.ts"
+import { assertSafePath, safeMkdir } from "./safe-fs.ts"
 import type {
   DesignComponent,
   DesignFlow,
@@ -23,6 +23,16 @@ import { validateDesignModel } from "./validate-model.ts"
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 const conflict = (message: string): Result<never> => err({ code: "held", message })
+
+async function withDesignLock<T>(root: string, work: () => Promise<Result<T>>): Promise<Result<T>> {
+  try {
+    const path = await assertSafePath(root, join(root, ".qualitylayer", "design.lock"))
+    if (!path.ok) return path
+    return await withFileLock(path.data, work)
+  } catch (error) {
+    return conflict(error instanceof Error ? error.message : String(error))
+  }
+}
 
 export type LoadedDesign = {
   dir: string
@@ -38,7 +48,7 @@ export function designArtifactDir(repoRoot: string, name: string): Result<string
 const sortedEntries = <T>(record: Record<string, T>): [string, T][] =>
   Object.entries(record).sort(([a], [b]) => a.localeCompare(b))
 
-export function designRevisionOf(model: DesignModel): string {
+function designRevisionOf(model: DesignModel): string {
   const canonical = JSON.stringify({
     tokens: model.tokens,
     fixtures: model.fixtures,
@@ -65,12 +75,6 @@ export async function readDesignDir(
   dir: string,
   boundaryRoot: string,
 ): Promise<Result<LoadedDesign>> {
-  return dir === boundaryRoot
-    ? readDesignFiles(dir, boundaryRoot)
-    : readProductSnapshot(boundaryRoot, () => readDesignFiles(dir, boundaryRoot))
-}
-
-async function readDesignFiles(dir: string, boundaryRoot: string): Promise<Result<LoadedDesign>> {
   const checkedRoot = await assertSafePath(boundaryRoot, dir)
   if (!checkedRoot.ok) return checkedRoot
   const [tokens, fixtures, components, flows, screens] = await Promise.all([
@@ -85,18 +89,8 @@ async function readDesignFiles(dir: string, boundaryRoot: string): Promise<Resul
   return ok({ dir, revision: designRevisionOf(read.data), model: read.data })
 }
 
-/** A named design that was drawn; `readDesignDir` alone answers a missing one with an empty model. */
-export async function readNamedDesign(repoRoot: string, name: string) {
-  const dir = designArtifactDir(repoRoot, name)
-  if (!dir.ok) return dir
-  const design = await readDesignDir(dir.data, repoRoot)
-  if (design.ok && Object.keys(design.data.model.screens).length === 0)
-    return bad(`This project has no design "${name}".`)
-  return design
-}
-
 /** Persist a validated DesignModel atomically to `dir` (validates before writing any file). */
-export async function writeDesignDir(
+async function writeDesignDir(
   dir: string,
   model: DesignModel,
   boundaryRoot: string,
@@ -140,7 +134,7 @@ export async function initDesignArtifact(
   name: string,
   options: { title?: string; purpose?: string } = {},
 ): Promise<Result<LoadedDesign>> {
-  return withProductLock(repoRoot, async () => {
+  return withDesignLock(repoRoot, async () => {
     const dirRes = designArtifactDir(repoRoot, name)
     if (!dirRes.ok) return dirRes
     const dir = dirRes.data
@@ -177,7 +171,7 @@ export async function applyOpsToDesignDir(
   ifMatch: string | undefined,
   boundaryRoot: string,
 ): Promise<Result<LoadedDesign>> {
-  return withProductLock(boundaryRoot, async () => {
+  return withDesignLock(boundaryRoot, async () => {
     const loaded = await readDesignDir(dir, boundaryRoot)
     if (!loaded.ok) return loaded
     if (ifMatch !== undefined && ifMatch !== "" && loaded.data.revision !== ifMatch) {

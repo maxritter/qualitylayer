@@ -15,14 +15,10 @@ import "./ask.css"
 export function AskAgent({
   project,
   name,
-  card,
-  view,
 }: {
   project: string
   /** The project's own name; the person's look label wins when they set one. */
   name?: string
-  card?: string
-  view?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [opened, setOpen] = useState(false)
@@ -50,7 +46,7 @@ export function AskAgent({
           <AgentRequest
             project={project}
             name={name}
-            scope={view ? `Product · ${view}` : card ? `Board · ${card}` : "Board"}
+            scope="Board"
             close={() => ref.current?.close()}
           />
         )}
@@ -68,11 +64,6 @@ export function AskAgentButton({ onClick }: { onClick: () => void }) {
   )
 }
 function suggestionsFor(scope: string) {
-  if (scope.startsWith("Product"))
-    return [
-      "Which stories have no board card?",
-      "Add missing stories to Ideas without starting them.",
-    ]
   if (scope === "Board")
     return [
       "Which ideas are blocked and why?",
@@ -111,7 +102,6 @@ export function AgentRequest({
   const chosen = agent || agents[0] || ""
   const need = agent || !board ? undefined : agentSetupNeed(board)
   const attempt = useRef({ key: "", id: "" })
-  const product = scope.startsWith("Product")
   const suggestions = suggestionsFor(scope)
   const ready = Boolean(chosen && text.trim()) && !working
   async function send() {
@@ -163,10 +153,7 @@ export function AgentRequest({
           ))}
         </select>
       </label>
-      <p>
-        This Chat can read and update {product ? "Product" : "the board"} in this project. Starting
-        Chat uses agent time.
-      </p>
+      <p>This Chat can read and update the board in this project. Starting Chat uses agent time.</p>
       <textarea
         ref={focusOpened}
         aria-label="Request"

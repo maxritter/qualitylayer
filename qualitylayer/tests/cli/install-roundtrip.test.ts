@@ -187,14 +187,14 @@ describe("install and uninstall", () => {
     // and Conversation permission hooks for both agents, Claude Code's picker guard, and live
     // status hooks (eight for Claude Code, six for Codex). Codex's picker flag supports Terminal
     // mode. Lessons: a compaction mark and its return in Claude Code (PreCompact, SessionStart)
-    // and in Codex (PreCompact, SessionStart). Each agent also receives a Product SessionStart
-    // hook. The stand-ins have no `mcp` command, so the memory server is tested separately.
+    // and in Codex (PreCompact, SessionStart). The stand-ins have no `mcp` command, so the
+    // memory server is tested separately.
     const configuredCount = (installed.json.configured as string[]).length
-    if (configuredCount !== 51) {
-      console.error(`Configured setting count: ${configuredCount}; expected 51`)
+    if (configuredCount !== 49) {
+      console.error(`Configured setting count: ${configuredCount}; expected 49`)
       console.error("Configured setting labels:", JSON.stringify(installed.json.settings))
     }
-    expect(configuredCount).toBe(51)
+    expect(configuredCount).toBe(49)
     const permissionSettings = (installed.json.settings as { agent: string; label: string }[])
       .filter((setting) => setting.label === "Permission prompts in the Conversation view")
       .sort((a, b) => a.agent.localeCompare(b.agent))
@@ -255,16 +255,13 @@ describe("install and uninstall", () => {
     const compact = {
       hooks: [{ type: "command", command: `${binary} hook memory-compact`, timeout: 10 }],
     }
-    const product = {
-      hooks: [{ type: "command", command: `${binary} hook product-session`, timeout: 10 }],
-    }
     const compactMark = {
       hooks: [
         { type: "command", command: `${binary} hook memory-compact`, timeout: 10, async: true },
       ],
     }
     expect(set.hooks.PreCompact).toEqual([compactMark])
-    expect(set.hooks.SessionStart).toEqual([{ matcher: "compact", ...compact }, product])
+    expect(set.hooks.SessionStart).toEqual([{ matcher: "compact", ...compact }])
     expect(JSON.parse(await Bun.file(codexHooks).text())).toEqual({
       hooks: {
         UserPromptSubmit: [hook],
@@ -276,7 +273,7 @@ describe("install and uninstall", () => {
         SessionEnd: [{ hooks: [{ ...liveAsync.hooks[0], timeout: 3 }] }],
         PermissionRequest: [permission("codex"), liveAsync],
         PreCompact: [compactMark],
-        SessionStart: [{ matcher: "compact", ...compact }, product],
+        SessionStart: [{ matcher: "compact", ...compact }],
       },
     })
 
@@ -318,15 +315,6 @@ describe("install and uninstall", () => {
           {
             type: "command",
             command: `${join(real(repo), ".qualitylayer", "bin", "qualitylayer")} hook memory-compact`,
-            timeout: 10,
-          },
-        ],
-      },
-      {
-        hooks: [
-          {
-            type: "command",
-            command: `${join(real(repo), ".qualitylayer", "bin", "qualitylayer")} hook product-session`,
             timeout: 10,
           },
         ],

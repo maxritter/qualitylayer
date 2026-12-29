@@ -41,8 +41,6 @@ export const CONTEXT_ICONS = {
   link: Link2,
   plan: ClipboardList,
   artifact: PanelsTopLeft,
-  research: Lightbulb,
-  story: Layers,
 } satisfies Record<BoardContext["kind"], ComponentType<{ size?: number }>>
 
 export const CARD_ICONS = {

@@ -7,7 +7,6 @@ import {
   initDesignArtifact,
   readDesignDir,
 } from "../core/design/store.ts"
-import { publishProductChange } from "../core/product/changes.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { findProject } from "./artifacts-list.ts"
 import { body, json, type RouteCall } from "./http-result.ts"
@@ -37,17 +36,14 @@ async function readDesign(
 }
 
 async function changeDesign(
-  ctx: Ctx,
-  { projectId, name, subAction }: DesignTarget,
+  { name, subAction }: DesignTarget,
   { repoRoot, dir }: DesignPlace,
   payload: Record<string, unknown>,
 ): Promise<Response | null> {
   if (subAction === "init") {
     const title = typeof payload.title === "string" ? payload.title : undefined
     const purpose = typeof payload.purpose === "string" ? payload.purpose : undefined
-    const saved = await initDesignArtifact(repoRoot, name, { title, purpose })
-    if (saved.ok) await publishProductChange(ctx, projectId, "You", "design")
-    return json(saved)
+    return json(await initDesignArtifact(repoRoot, name, { title, purpose }))
   }
   if (subAction !== "apply") return null
   const ops = payload.ops
@@ -55,9 +51,7 @@ async function changeDesign(
     return json(err({ code: "bad_args", message: "design apply requires an ops array" }))
   }
   const ifMatch = typeof payload.ifMatch === "string" ? payload.ifMatch : undefined
-  const saved = await applyOpsToDesignDir(dir, ops as DesignOp[], ifMatch, repoRoot)
-  if (saved.ok) await publishProductChange(ctx, projectId, "You", "design")
-  return json(saved)
+  return json(await applyOpsToDesignDir(dir, ops as DesignOp[], ifMatch, repoRoot))
 }
 
 /** Handle `/api/projects/:projectId/artifacts/:name/design[/<subAction>]`. */
@@ -71,10 +65,5 @@ export async function designArtifactRoute(
   if (call.method === "GET") return readDesign(target, place.data)
   if (call.method !== "POST") return null
   if (!call.mayChange) return new Response("This browser may only watch", { status: 403 })
-  return changeDesign(
-    ctx,
-    target,
-    place.data,
-    (await body(call.request)) as Record<string, unknown>,
-  )
+  return changeDesign(target, place.data, (await body(call.request)) as Record<string, unknown>)
 }

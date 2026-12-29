@@ -26,7 +26,7 @@ import {
   writeRecords,
 } from "./agent-settings-core.ts"
 import { plans } from "./agent-settings-plans.ts"
-import { revertAgentSettings } from "./agent-settings-revert.ts"
+import { removeRetiredHooks, revertAgentSettings } from "./agent-settings-revert.ts"
 import { CODEX_PERMISSION_IDS, PROMPT_FREE_IDS } from "./native-defaults.ts"
 
 export {
@@ -115,6 +115,7 @@ export async function configureAgents(
   const restore = promptIdsToRestore(await readConfig(ctx), options)
   // Older installs wrote these defaults even when the person kept prompts.
   if (restore.size) await revertAgentSettings(ctx, restore)
+  if (options.only === undefined && options.repair === undefined) await removeRetiredHooks(ctx)
   const results: SettingResult[] = []
   const records = await readRecords(ctx)
   const kept = new Map<string, string | null>()

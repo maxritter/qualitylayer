@@ -6,7 +6,6 @@ import type { LastingArtifact } from "../../core/artifact/format.ts"
 import type { DesignFrame } from "../design/DesignBar.tsx"
 import type { DesignPlaces } from "../design/design-parts.ts"
 import { LoadingState } from "../kit/LoadingState.tsx"
-import { forgetProductDesignOrigin, productDesignOrigin } from "../product/design-origin.ts"
 import { closeQuickAsk, openQuickAsk, type QuickAskMark } from "../quick-ask/store.ts"
 import {
   artifactContextTarget,
@@ -20,19 +19,6 @@ const LazyDesignArtifactView = lazy(() =>
 )
 
 type Back = { label: string; onClick: () => void }
-
-/** A design opened from the Product page goes back there. */
-function useDesignBack({ route, name, go }: LastingViewerProps, back: Back): Back {
-  const product = productDesignOrigin(route.project, name, route.at)
-  if (!product) return back
-  return {
-    label: "Product",
-    onClick: () => {
-      forgetProductDesignOrigin()
-      go(product)
-    },
-  }
-}
 
 export function LastingDesign({
   props,
@@ -52,7 +38,6 @@ export function LastingDesign({
 }) {
   const { api, route } = props
   const shown = useRef<QuickAskMark | null>(null)
-  const designBack = useDesignBack(props, back)
   const target = artifactContextTarget(window.location.href, route.project, file)
   const showMark = (selection: DesignPlaces | null) => {
     const mark = selection
@@ -65,7 +50,7 @@ export function LastingDesign({
   }
   return (
     <Suspense
-      fallback={<LoadingState kind="artifact" what={`Opening ${entry.title}`} back={designBack} />}
+      fallback={<LoadingState kind="artifact" what={`Opening ${entry.title}`} back={back} />}
     >
       <LazyDesignArtifactView
         {...parts}
@@ -76,7 +61,7 @@ export function LastingDesign({
         section={route.at}
         exportFile={api.exportFile}
         place={{ where: { scope: "project", id: route.project }, file }}
-        back={designBack}
+        back={back}
         onAskAgent={(prompt) =>
           askArtifactAgentAt({
             ...{ api, target, title: entry.title, open: openAgent },

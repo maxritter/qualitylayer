@@ -81,13 +81,7 @@ async function planStillRoute(rc: ArtifactRouteContext, file: string): Promise<R
   const asked = rc.url.searchParams
   const drawn = rc.mayChange && asked.get("draw") === "1"
   const theme = asked.get("theme") === "dark" ? ("dark" as const) : ("light" as const)
-  return planStill(
-    rc.ctx,
-    rc.id,
-    file,
-    asked.get("evidence") === "1",
-    drawn ? { theme, signal: rc.request.signal } : undefined,
-  )
+  return planStill(rc.ctx, rc.id, file, drawn ? { theme, signal: rc.request.signal } : undefined)
 }
 
 async function agentContextRoute(rc: ArtifactRouteContext, file: string): Promise<Response> {

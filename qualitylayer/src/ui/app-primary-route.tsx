@@ -1,11 +1,9 @@
 // The page in the middle of the shell for every address but a task's and Settings.
 
 import { Columns3Icon } from "lucide-react"
-import { type ReactElement, Suspense } from "react"
-import { ArtifactAgentBinding } from "./ArtifactAgentBinding.tsx"
+import type { ReactElement } from "react"
 import { ArtifactPageRoute } from "./app-artifact-route.tsx"
 import { FactoriesRoute } from "./app-factories-route.tsx"
-import { ProductRoute } from "./app-lazy-pages.tsx"
 import type { AppRoutesProps } from "./app-route-props.ts"
 import { ArtifactsPage } from "./artifacts/ArtifactsPage.tsx"
 import { BoardPage } from "./board/BoardPage.tsx"
@@ -50,7 +48,6 @@ const BoardRoute: RoutePage<"board"> = ({ p, route }) =>
       project={route.project}
       projects={p.allProjects}
       card={route.card}
-      productOnly={route.productOnly}
       inbox={route.inbox}
       all={route.all}
       go={p.go}
@@ -65,30 +62,6 @@ const BoardRoute: RoutePage<"board"> = ({ p, route }) =>
       />
     </main>
   )
-
-const ProductLibraryRoute: RoutePage<"product"> = ({ p, route }) => {
-  return (
-    <Suspense fallback={<p role="status">Loading products…</p>}>
-      <ProductRoute
-        projects={p.allProjects}
-        routeProject={route.project}
-        routeTab={route.tab}
-        routeRecord={route.record}
-        go={p.go}
-        compact={p.width <= 820}
-        railWidth={p.railFit.width}
-        productAgent={({ projectId, file, title }) => (
-          <ArtifactAgentBinding
-            key={`project:${projectId}:${file}`}
-            address={{ scope: "project", id: projectId, file }}
-            title={title}
-            onAddress={p.bindArtifact}
-          />
-        )}
-      />
-    </Suspense>
-  )
-}
 
 const ArtifactsRoute: RoutePage<"artifacts"> = ({ p }) => {
   return (
@@ -146,7 +119,6 @@ const HomeRoute: RoutePage<"home"> = ({ p }) => {
 
 const PAGES: { [View in Route["view"]]?: RoutePage<View> } = {
   board: BoardRoute,
-  product: ProductLibraryRoute,
   artifacts: ArtifactsRoute,
   factories: FactoriesRoute,
   artifact: ArtifactPageRoute,

@@ -93,8 +93,7 @@ export function useAppLayout(opts: {
   const [rail, setRail] = usePref<Panel>(PREF.rail, "auto", PANELS)
   const taskArtifactFile =
     route.view === "task" && route.doc !== null ? artifactFileOfView(route.doc) : null
-  const artifactDetail =
-    route.view === "artifact" || route.view === "product" || taskArtifactFile !== null
+  const artifactDetail = route.view === "artifact" || taskArtifactFile !== null
   const routeScope = routeScopeOf(route, taskArtifactFile)
   useRoutePanelSync(route, routeScope, taskArtifactFile, setNav, setRail)
   const width = useViewportWidth()

@@ -6,7 +6,7 @@ import { validateWireframeSvg } from "./svg-sanitize.ts"
 
 export type ComponentSupport = "supported" | "unsupported" | "invalid"
 
-export const PROJECT_COMPONENT_KINDS = [
+const PROJECT_COMPONENT_KINDS = [
   "Accordion",
   "Alert",
   "AlertDialog",

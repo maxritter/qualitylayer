@@ -1,4 +1,4 @@
-// Core 22-part MakeKit stays starter component catalog (shadcn + composites + Area + Icon).
+// Core 22-part starter component catalog (shadcn + composites + Area + Icon).
 // Pure browser-safe definitions so both core init and UI ComponentInspector share one source of truth.
 
 import type { DesignComponent } from "./schema.ts"

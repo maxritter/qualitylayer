@@ -1,4 +1,0 @@
-/** Unscoped references belong to the original workspace. New copies retain their ID on restore. */
-export function productRef(kind: "story" | "research", id: string, contextId?: string | null) {
-  return ["product", kind, ...(contextId ? [contextId] : []), id].join(":")
-}

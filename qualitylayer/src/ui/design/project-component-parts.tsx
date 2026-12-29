@@ -140,7 +140,7 @@ export function listOf(value: unknown): string[] {
     .filter(Boolean)
 }
 
-// MakeKit addresses some repeated entries by their source position (items:0, data:0).
+// Repeated entries can be addressed by their source position (items:0, data:0).
 export function positioned<T>(items: readonly T[], prefix: string) {
   return items.map((item, index) => ({ item, index, key: `${prefix}:${index}` }))
 }

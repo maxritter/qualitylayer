@@ -131,7 +131,7 @@ function deriveDockFlags(props: AppDockProps) {
   const agentRunId =
     workspaceMode === "shell"
       ? (shellRun?.id ?? null)
-      : route.view === "artifact" || route.view === "product"
+      : route.view === "artifact"
         ? (artifactRun?.id ?? null)
         : undefined
   const agentScopeKey = standaloneArtifactAddress
@@ -200,9 +200,7 @@ export function AppRunDock(props: AppDockProps) {
             }
             agentView={defaultAgentView(config ?? undefined)}
             onOpenTaskFile={(task, name) => go({ view: "task", id: task, doc: name })}
-            taskAgent={
-              route.view === "task" || route.view === "artifact" || route.view === "product"
-            }
+            taskAgent={route.view === "task" || route.view === "artifact"}
             followOutside={taskMatch && openTask?.outside !== undefined}
             agentRunId={agentRunId}
             agentHeader={agentHeader}

@@ -14,8 +14,7 @@ import { createPortal } from "react-dom"
 import { titleOfName } from "../../../core/artifact/format.ts"
 import type { WalkScreen } from "../../../core/review/screen-pairs.ts"
 import { useArtifactTitleLookup } from "../../artifact/ArtifactPreview.tsx"
-import { PlanPinnedEvidence } from "../../artifact/ArtifactPreviewBody.tsx"
-import { frozenPlanReference, planStillUrl } from "../../artifact/artifact-preview-still.ts"
+import { frozenPlanReference } from "../../artifact/artifact-preview-still.ts"
 import { useActionSlot } from "../../kit/action-slot.ts"
 import { FigureBelow, GalleryTabs } from "../../step-page/kit/GalleryTabs.tsx"
 import { artifactReferenceForScreen, leadScreens } from "../../timeline/Walkthrough.tsx"
@@ -111,8 +110,7 @@ function ScreenPanel({
   const effectiveSide = resolveScreenSide(hasBuilt, canSideBySide, canCompare, side)
   const built = effectiveSide === "built"
   const reference = artifactReferenceForScreen(screen.key)
-  const evidenceUrl =
-    taskId && reference && frozenPlanReference(reference) ? planStillUrl(taskId, reference) : null
+  const frozen = reference && frozenPlanReference(reference)
   const open = screenOpenAction(screen, onOpen)
   const actions = hasBuilt ? (
     <ScreenActionsBar
@@ -155,7 +153,7 @@ function ScreenPanel({
           taskId={taskId}
           screenName={name}
           correctionContext={
-            evidenceUrl ? [screen.step, reference].filter(Boolean).join(" · ") : undefined
+            frozen ? [screen.step, reference].filter(Boolean).join(" · ") : undefined
           }
           armed={annotating}
           round={screen.rounds?.at(-1)?.round}
@@ -167,7 +165,6 @@ function ScreenPanel({
         picture
       )}
       {built ? <ScreenVerdictLine verdict={verdict} refresh={refresh} below={below} /> : null}
-      {evidenceUrl ? <PlanPinnedEvidence url={evidenceUrl} /> : null}
     </div>
   )
 }

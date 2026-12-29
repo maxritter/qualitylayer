@@ -2,11 +2,9 @@
 
 import { detectAgent } from "../../core/agents/detect.ts"
 import { AGENT_NAMES } from "../../core/agents/ids.ts"
-import { withStoryStart } from "../../core/board/story.ts"
 import { readConfig } from "../../core/config.ts"
 import { type LinkedRequest, linkedRequest, taskFromLink } from "../../core/integrations/start.ts"
 import { resolveBoundRepo } from "../../core/paths.ts"
-import { parseProductStoryLink } from "../../core/product/story-link.ts"
 import { quotedBlock } from "../../core/quoted.ts"
 import { validatePlanners } from "../../core/review/planners.ts"
 import { installedAgents } from "../../core/review/vendors.ts"
@@ -36,8 +34,8 @@ async function resolveLinkedStart(
   })
   if (!read.ok) return read
   const linked = read.data
-  if (script || parseProductStoryLink(linked.from) !== null) {
-    // One link, one task: product stories and script launches return the open task already started.
+  if (script) {
+    // Script launches return the open task already started from the link.
     const repo = await resolveBoundRepo(ctx)
     const existing = repo.ok ? await taskFromLink(ctx, repo.data, linked.from) : null
     if (existing !== null) {
@@ -89,12 +87,6 @@ export async function startTaskCmd(
   const launched = await launchContext(ctx, input)
   if (!launched.ok) return launched
   const scoped = launched.data
-  const story = input.from && parseProductStoryLink(input.from)
-  if (story) {
-    const repo = await resolveBoundRepo(scoped)
-    if (!repo.ok) return repo
-    return withStoryStart(scoped, repo.data, story.canonical, () => executeStart(scoped, input))
-  }
   const started = await executeStart(scoped, input)
   return started.ok
     ? { ...started, data: { ...(started.data as object), ...leftOut(input) } }

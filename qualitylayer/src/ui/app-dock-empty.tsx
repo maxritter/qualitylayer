@@ -52,7 +52,7 @@ export function renderDockAgentEmpty(props: AppDockProps) {
       />
     )
   }
-  if (route.view === "artifact" || route.view === "product") {
+  if (route.view === "artifact") {
     return artifactAddress && artifactBinding ? (
       <ArtifactAgentLaunch
         contextTarget={draftTarget}

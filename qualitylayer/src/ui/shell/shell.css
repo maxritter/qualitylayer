@@ -349,7 +349,6 @@
   color: var(--ql-text-dim);
 }
 .ir-home-nav,
-.ir-product-nav,
 .ir-artifacts-nav {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

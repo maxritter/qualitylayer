@@ -19,7 +19,6 @@ type HookEntry = {
     | "approve"
     | "live"
     | "memory-compact"
-    | "product-session"
     | "own-command"
   id: string
   label: string
@@ -204,13 +203,6 @@ export const HOOKS = {
     why: "Gives the session its project lessons back after compaction.",
     matcher: "compact",
   },
-  productSession: {
-    event: "SessionStart",
-    sub: "product-session",
-    id: "product-session-hook",
-    label: "Product context on session start",
-    why: "Finds the connected Product on start or resume.",
-  },
 } as const satisfies Record<string, HookEntry>
 
 /** The live-status hooks each agent offers: Claude Code says a permission prompt with Notification, Codex with PermissionRequest. */
@@ -274,7 +266,6 @@ const LAUNCH_HOOKS: Record<CommandAgent, (keyof typeof HOOKS)[]> = {
     "liveSessionStart",
     "compactMark",
     "compactReturnClaude",
-    "productSession",
   ],
   codex: [
     "prompt",
@@ -285,7 +276,6 @@ const LAUNCH_HOOKS: Record<CommandAgent, (keyof typeof HOOKS)[]> = {
     "liveSessionStart",
     "compactMark",
     "compactReturnCodex",
-    "productSession",
   ],
 }
 

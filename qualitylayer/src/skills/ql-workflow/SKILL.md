@@ -7,8 +7,6 @@ QualityLayer is commercial software. These workflow instructions are covered by 
 
 # QualityLayer workflows
 
-When the project has a Product, use its rules, stories, components and evidence where they apply. Discover them with `qualitylayer product context "<request>" --json`. During Implement and Verify follow the approved revision and treat newer records as comparison.
-
 The binary: `{{QUALITYLAYER_BIN}}`. Use it wherever a reply says `qualitylayer`.
 
 Three steps carry a task: **Plan** (read code, ask only what the person must decide, draw the page they decide on, get one approval before code), **Implement** (build in the working tree cleanly without auto-committing), **Verify** (0-token deterministic checks/scans + fresh reviewer on `git diff <base>...HEAD` + working tree + untracked files, then the person reviews, approves and ships).

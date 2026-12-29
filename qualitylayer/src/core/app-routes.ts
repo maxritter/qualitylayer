@@ -8,7 +8,6 @@ const ARITY = new Map<string, readonly [number, number]>([
   ["ask", [2, 2]],
   ["artifact", [2, 3]],
   ["board", [0, 2]],
-  ["product", [0, 3]],
 ])
 
 /** Use the same checked route for CLI artifact opening and explicit App links. */
@@ -43,9 +42,9 @@ function machineRoute(parts: string[]): string | null {
   const [, id, ...place] = parts
   if (id === undefined || !SEGMENT.test(id) || id === "." || id === "..") return null
   if (place.length === 0) return parts.join("/")
-  // Board and Product have roots. Bare task ids and nested machines are not places.
+  // Board has a root. Bare task ids and nested machines are not places.
   if (place[0] === "machine") return null
-  if (place.length === 1 && place[0] !== "board" && place[0] !== "product") return null
+  if (place.length === 1 && place[0] !== "board") return null
   const inner = place.join("/")
   return routeOf(inner) === inner ? parts.join("/") : null
 }
@@ -62,13 +61,7 @@ function routeWithQuery(route: string, mark: number): string | null {
 }
 
 function validateRouteArity(route: string, parts: readonly string[]): string | null {
-  if (parts.length === 1 && parts[0] !== "board" && parts[0] !== "product") return `task/${route}`
-  if (
-    parts[0] === "product" &&
-    parts[2] &&
-    !["prd", "brief", "personas", "research", "design", "makekit"].includes(parts[2])
-  )
-    return null
+  if (parts.length === 1 && parts[0] !== "board") return `task/${route}`
   if (parts.length > 3 && parts[0] === "task" && parts[2] === "artifacts") return null
   if (parts[0] === "step") {
     return parts.length === 3 && FLOW_STEPS.some((step) => step.id === parts[2]) ? route : null

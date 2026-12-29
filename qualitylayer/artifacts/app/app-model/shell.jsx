@@ -8,8 +8,6 @@
   const navigationHint = (label, key) => label + " · " + (/Mac/.test(navigator.platform) ? "⌘" : "Ctrl+") + key;
   // A place whose page is a model page of its own.
   const PagePlace = ({ icon, label, page, title }) => <a className="nav-place" href={page} title={title}><Icon name={icon} size={16} /><span className="t">{label}</span></a>;
-  // Product joins the places with MakeKit installed: `?product=yes` shows it.
-  const productShown = () => new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("product") === "yes";
   // The model's finer moments, in order, inside the three steps: questions and reading the code are the Plan's, writing
   // the cards Implement's, the person's review Verify's. Every name a person reads is the step's (STEP_LABEL).
   const STEPS = ["discuss", "research", "plan", "outline", "implement", "verify", "review"];
@@ -510,7 +508,6 @@
             {needsYou ? <span className="n">{needsYou}</span> : null}
           </button>
           <PagePlace icon="columns-3" label="Board" page="board.html" title="Board · Prioritize ideas and track delivery" />
-          {productShown() ? <PagePlace icon="compass" label="Product" page="product-workspace.html" title="Product" /> : null}
           <button type="button" className={"nav-place" + (s.route.view === "artifacts" || s.route.view === "lasting" ? " on" : "")} onClick={() => go({ view: "artifacts" })} aria-current={s.route.view === "artifacts" || s.route.view === "lasting" ? "page" : undefined} title={navigationHint("Artifacts · every project's lasting artifacts and the drafts in open tasks", "3")} data-testid="artifacts-place">
             <Icon name="shapes" size={16} />
             <span className="t">Artifacts</span>
@@ -683,7 +680,6 @@
         <nav className="rail-places" aria-label="Places">
           {place("house", "Home", "home", s.route.view === "home", needs, "Home" + (needs ? " · " + needs + " need you" : ""))}
           <a className="rail-ib" href="board.html" {...tip.props("Board · Prioritize ideas and track delivery")}><Icon name="columns-3" size={16} /></a>
-          {productShown() ? <a className="rail-ib" href="product-workspace.html" {...tip.props("Product")}><Icon name="compass" size={16} /></a> : null}
           {place("shapes", "Artifacts", "artifacts", ["artifacts", "lasting"].includes(s.route.view), 0)}
           <a className="rail-ib" href="factory-studio.html" {...tip.props("Factories")}><Icon name="factory" size={16} /></a>
         </nav>

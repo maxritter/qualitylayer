@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
 import type { RepoRef } from "../paths.ts"
-import { linkedStory } from "./card-task.ts"
 import { contextFor, fail } from "./dispatch-context.ts"
 import {
   bindStartedRemote,
@@ -21,7 +20,6 @@ type PreparedRemote = {
   agent: string
   title: string
   contextMarkdown: string
-  from?: string
 }
 
 type Candidate =
@@ -84,7 +82,6 @@ async function prepareRemoteCandidate(
       agent: card.agent,
       title: card.title,
       contextMarkdown,
-      from: linkedStory(card),
     },
   }
 }
@@ -154,7 +151,6 @@ async function sendRemoteStart(start: PreparedRemote, remote: RemoteBoardBridge)
     cardId: start.id,
     title: start.title,
     contextMarkdown: start.contextMarkdown,
-    from: start.from,
   })
   if (outcome.status !== "unknown") return outcome
   // If transport timed out or dropped mid-flight, try one immediate reconciliation lookup by sticky key.

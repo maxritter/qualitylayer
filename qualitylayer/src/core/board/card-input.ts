@@ -1,4 +1,10 @@
-import type { BoardAction, BoardCard, BoardContext, BoardState } from "./types.ts"
+import {
+  type BoardAction,
+  type BoardCard,
+  type BoardContext,
+  type BoardState,
+  isContextKind,
+} from "./types.ts"
 
 export function required(value: unknown, label: string, max = 50000): string {
   if (typeof value !== "string" || !value.trim() || value.length > max || value.includes("\0"))
@@ -11,11 +17,7 @@ export function getCard(db: BoardState, id?: string) {
   return card
 }
 export function validateSource(input: BoardContext): BoardContext {
-  if (
-    !input ||
-    !["feedback", "note", "link", "plan", "artifact", "research", "story"].includes(input.kind)
-  )
-    throw Error("Choose a supported context type.")
+  if (!input || !isContextKind(input.kind)) throw Error("Choose a supported context type.")
   const entry: BoardContext = { kind: input.kind, text: required(input.text, "context") }
   for (const k of ["source", "ref", "section", "revision"] as const)
     if (input[k] !== undefined) entry[k] = required(input[k], k, 1024)

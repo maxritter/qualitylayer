@@ -4,15 +4,11 @@ import type { Ctx } from "../../ctx.ts"
 import { DESIGN_ENTRY, lastingDoc } from "../artifact/format.ts"
 import { listLasting } from "../artifact/lasting-list.ts"
 import type { RepoRef } from "../paths.ts"
-import { readActiveProductKnowledge } from "../product/knowledge.ts"
-import { isMakekitInstalled } from "../product/makekit-availability.ts"
-import { productRef } from "../product/reference.ts"
 import { listTasks } from "../task/store.ts"
-import { researchEvidence } from "./product-evidence.ts"
 import type { BoardContext } from "./types.ts"
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex")
-export async function planSources(ctx: Ctx, repo: RepoRef) {
+async function planSources(ctx: Ctx, repo: RepoRef) {
   const sources: BoardContext[] = []
   for (const t of await listTasks(ctx, repo)) {
     if (t.type !== "chat") continue
@@ -30,29 +26,7 @@ export async function planSources(ctx: Ctx, repo: RepoRef) {
   }
   return sources
 }
-export async function productSources(ctx: Ctx, repo: RepoRef) {
-  const sources: BoardContext[] = []
-  if (!(await isMakekitInstalled(ctx))) return sources
-  const workspace = await readActiveProductKnowledge(ctx, repo)
-  if (!workspace.ok) return sources
-  const contextId = workspace.data.source.contextId
-  for (const s of workspace.data.prd.stories)
-    sources.push({
-      kind: "story",
-      ref: productRef("story", s.id, contextId),
-      text: s.title,
-      revision: digest(JSON.stringify(s)),
-    })
-  for (const r of workspace.data.research)
-    sources.push({
-      kind: "research",
-      ref: productRef("research", r.id, contextId),
-      text: r.title,
-      revision: digest(JSON.stringify(r)),
-    })
-  return sources
-}
-export async function artifactSources(repo: RepoRef) {
+async function artifactSources(repo: RepoRef) {
   const sources: BoardContext[] = []
   for (const entry of await listLasting(repo.root)) {
     if (!entry.ok) continue
@@ -66,20 +40,7 @@ export async function artifactSources(repo: RepoRef) {
   return sources
 }
 export async function boardSources(ctx: Ctx, repo: RepoRef) {
-  return (
-    await Promise.all([planSources(ctx, repo), artifactSources(repo), productSources(ctx, repo)])
-  ).flat()
-}
-async function resolveClaim(ctx: Ctx, repo: RepoRef, ref: BoardContext) {
-  const workspace = await readActiveProductKnowledge(ctx, repo)
-  if (!workspace.ok) throw Error(workspace.error.message)
-  const { research, source } = workspace.data
-  const evidence = researchEvidence(research, source.contextId, ref.ref)
-  const revision = digest(evidence.text)
-  if (ref.revision && ref.revision !== revision)
-    throw Error("The claim changed. Reselect it before starting.")
-  ref.revision = revision
-  ref.text = evidence.text
+  return (await Promise.all([planSources(ctx, repo), artifactSources(repo)])).flat()
 }
 
 function resolveSource(ref: BoardContext, available: BoardContext[]) {
@@ -92,18 +53,14 @@ function resolveSource(ref: BoardContext, available: BoardContext[]) {
 }
 
 export async function resolveSources(ctx: Ctx, repo: RepoRef, items: BoardContext[]) {
-  const refs = items.filter((c) => ["story", "research", "plan", "artifact"].includes(c.kind))
+  const refs = items.filter((c) => c.kind === "plan" || c.kind === "artifact")
   if (!refs.length) return
   const kinds = new Set(refs.map((x) => x.kind))
   const available = (
     await Promise.all([
       kinds.has("plan") ? planSources(ctx, repo) : [],
       kinds.has("artifact") ? artifactSources(repo) : [],
-      kinds.has("research") || kinds.has("story") ? productSources(ctx, repo) : [],
     ])
   ).flat()
-  for (const ref of refs) {
-    if (ref.kind === "research" && ref.ref?.includes("#")) await resolveClaim(ctx, repo, ref)
-    else resolveSource(ref, available)
-  }
+  for (const ref of refs) resolveSource(ref, available)
 }

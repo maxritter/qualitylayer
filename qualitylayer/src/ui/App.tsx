@@ -35,7 +35,6 @@ import { useCommandApp } from "./kit/use-command-app.ts"
 import { useLicenceGate } from "./licence-gate.tsx"
 import { MachineLayer, type MachinePage, type ReadMachines } from "./machines/MachineFrames.tsx"
 import type { Theme } from "./machines/relay.ts"
-import { useMakekitAvailabilityRefresh } from "./makekit-availability.ts"
 import type { ForYouItem } from "./model.ts"
 import { nativeShell } from "./native-shell.ts"
 import { newTaskCard } from "./new-task-card.ts"
@@ -119,7 +118,6 @@ export function App({
   )
   const adapter = runAdapter ?? ((props.api ?? defaultApi) === defaultApi ? runsApi : undefined)
   const sourceApi = props.api ?? defaultApi
-  useMakekitAvailabilityRefresh(sourceApi === defaultApi)
   const scope = taskDispositionScope(sourceApi, originalTaskApi(sourceApi) === defaultApi)
   const content = adapter ? (
     <RunProvider adapter={adapter} taskDispositions={scope.store}>
@@ -222,8 +220,7 @@ function AppPage({
     layout.routeScope,
     layout.artifactDetail,
   )
-  const standaloneArtifactAddress =
-    route.view === "artifact" || route.view === "product" ? artifactAddress : null
+  const standaloneArtifactAddress = route.view === "artifact" ? artifactAddress : null
   const artifactRun = artifactRunFor(runs?.runs ?? [], standaloneArtifactAddress)
   const ws = useAppWorkspaceModes({
     route,

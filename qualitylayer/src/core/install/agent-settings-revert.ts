@@ -13,6 +13,7 @@ import {
   writeRecords,
 } from "./agent-settings-core.ts"
 import { withoutHook } from "./agent-settings-hook-list.ts"
+import { HOOKS } from "./agent-settings-hooks.ts"
 import { jsonGet, jsonSet, tomlSet } from "./settings-document.ts"
 
 /** A key that names the file's format stays while anything else is in the file. */
@@ -102,6 +103,7 @@ async function revertOneRecord(ctx: Ctx, record: SettingRecord): Promise<Setting
 export async function revertAgentSettings(
   ctx: Ctx,
   only?: ReadonlySet<string>,
+  { forget = false }: { forget?: boolean } = {},
 ): Promise<SettingResult[]> {
   const records = await readRecords(ctx)
   const chosen = (record: SettingRecord) => only === undefined || only.has(record.id)
@@ -111,7 +113,21 @@ export async function revertAgentSettings(
     results.push(await revertOneRecord(ctx, record))
   await writeRecords(ctx, {
     applied: records.applied.filter((record) => !chosen(record)),
-    seen: records.seen,
+    seen: forget ? records.seen.filter((id) => !only?.has(id)) : records.seen,
   })
   return results
+}
+
+const HOOK_IDS: ReadonlySet<string> = new Set(Object.values(HOOKS).map(({ id }) => id))
+
+/** Reconcile installer-owned hooks and trust records against the current hook catalog. */
+export async function removeRetiredHooks(ctx: Ctx) {
+  const { seen } = await readRecords(ctx)
+  const retired = new Set(
+    seen.filter((id) => {
+      const name = id.split(":")[1]
+      return name?.endsWith("-hook") && !HOOK_IDS.has(name)
+    }),
+  )
+  if (retired.size > 0) await revertAgentSettings(ctx, retired, { forget: true })
 }

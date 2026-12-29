@@ -51,7 +51,7 @@ export function parseInvocation(
 }
 
 /** Commands that answer their own help. */
-const OWN_HELP = new Set(["design", "product", "board"])
+const OWN_HELP = new Set(["design", "board"])
 /** Commands that take free text, where `-h` is a word. */
 const FREE_TEXT = new Set(["next", "find"])
 

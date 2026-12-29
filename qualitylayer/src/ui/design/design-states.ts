@@ -7,7 +7,7 @@ import { orderedScreens } from "../../core/design/screens.ts"
 /** One entry of a screen's States strip. */
 export type StateEntry = { name: string; screenId: string; variantId: string | null }
 
-// A MakeKit screen that is a state of another (`variantOf`) shows on that screen's States strip, not
+// A screen that is a state of another (`variantOf`) shows on that screen's States strip, not
 // as a screen of its own.
 function stateParents(model: DesignModel) {
   const parents = new Map<string, string>()

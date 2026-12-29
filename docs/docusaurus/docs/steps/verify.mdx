@@ -28,7 +28,7 @@ Your checks run first. On larger or security-sensitive changes, an agent that di
 `qualitylayer verify` runs the factory's check `suite:` on everything the task changed: commits, working tree and untracked files. It uses no model tokens. Files that lay there uncommitted before, or that another task wrote, are named but not checked.
 
 <CardGroup cols={2}>
-  <Card title="Project checks" icon="square-terminal">The test, lint, type and build commands the Plan named. Product decisions are checked against the approved revision. Open the row to see each command.</Card>
+  <Card title="Project checks" icon="square-terminal">The test, lint, type and build commands the Plan named. Open the row to see each command.</Card>
   <Card title="Code health" icon="badge-check" href="/docs/reference/code-health">Qlty complexity and duplication, plus Sonar or formal `tla-ts` checks where set up.</Card>
   <Card title="Security scans" icon="shield-check" href="/docs/reference/code-health#security-scans">Betterleaks, OSV-Scanner, zizmor and OpenGrep on the changed files, in under a second. A scan that cannot run shows **not checked**.</Card>
   <Card title="Recorded proof" icon="file-text">A result is proven only with evidence: a check's output, a captured response, a screenshot or a file.</Card>

@@ -3,7 +3,6 @@
 import { lastingDoc } from "../../core/artifact/format.ts"
 import type { BoardCard, BoardContext, BoardState } from "../../core/board/types.ts"
 import { DEMO_BOARD_PLANS } from "./board-plans.ts"
-import { DEMO_BOARD_RESEARCH } from "./board-product.ts"
 
 const SOURCES: BoardContext[] = [
   { kind: "artifact", text: "Checkout · Receipt", ref: lastingDoc("checkout", "receipt.html") },
@@ -16,12 +15,6 @@ export const feedback = (text: string, source = "Beta group"): BoardContext => (
   text,
   source,
 })
-const story = (id: string, title: string): BoardContext => ({
-  kind: "story",
-  text: title,
-  ref: `product:story:${id}`,
-})
-
 /**
  * The one paired machine the demo Board knows, with both agents, so the Board stays calm. With
  * `?machine=offline` Codex is not running there: the Board says "Codex offline on Studio Mac" and
@@ -57,17 +50,12 @@ const EXAMPLE_CARDS: BoardCard[] = [
       feedback("I opened 38 invoices one by one to download last month’s PDFs."),
       feedback("Can I download all April invoices in one go?", "Email"),
       { kind: "note", text: "Keep invoice numbers in the filenames." },
-      DEMO_BOARD_RESEARCH,
       ...DEMO_BOARD_PLANS.slice(0, 1),
     ],
   }),
   card(23, "Recover a declined payment", {
     agent: "claude-code",
-    context: [
-      story("PAY-42", "Recover a declined payment"),
-      payment,
-      feedback("The bank rejected my card. What can I try next?"),
-    ],
+    context: [payment, feedback("The bank rejected my card. What can I try next?")],
   }),
   card(22, "Remember the currency filter", {
     priority: "low",
@@ -81,11 +69,7 @@ const EXAMPLE_CARDS: BoardCard[] = [
   card(20, "Send receipts to the billing contact", {
     state: "scheduled",
     priority: "high",
-    context: [
-      story("PAY-41", "Send receipts to the billing contact"),
-      receipt,
-      feedback("Please send a second copy to our accounts team."),
-    ],
+    context: [receipt, feedback("Please send a second copy to our accounts team.")],
   }),
   card(19, "Retry a payment without retyping the address", {
     state: "scheduled",

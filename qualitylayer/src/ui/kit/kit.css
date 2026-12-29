@@ -1210,7 +1210,6 @@
   padding-left: 0;
 }
 .q-model-side .ir-home-nav,
-.q-model-side .ir-product-nav,
 .q-model-side .ir-artifacts-nav {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;
@@ -1229,7 +1228,6 @@
   height: 14px;
 }
 .q-model-side .ir-home-nav > svg,
-.q-model-side .ir-product-nav > svg,
 .q-model-side .ir-artifacts-nav > svg {
   grid-column: 1;
   grid-row: 1;
@@ -1240,7 +1238,6 @@
   grid-row: 1;
 }
 .q-model-side .ir-home-nav[aria-current="page"],
-.q-model-side .ir-product-nav[aria-current="page"],
 .q-model-side .ir-artifacts-nav[aria-current="page"] {
   background: var(--ql-surface-3);
 }

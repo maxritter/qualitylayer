@@ -12,6 +12,7 @@ import { withTodaysPermissions } from "../../src/core/config-permission.ts"
 import { migrateLegacyConfig, rollbackLegacyConfig } from "../../src/core/factory/migration.ts"
 import { readStandardOverlay } from "../../src/core/factory/overlay.ts"
 import { configureAgents } from "../../src/core/install/agent-settings.ts"
+import { readRecords, writeRecords } from "../../src/core/install/agent-settings-core.ts"
 import { PROMPT_FREE_IDS } from "../../src/core/install/native-defaults.ts"
 import { applyPermissionChoice } from "../../src/core/install/permission-choice.ts"
 import { defaultPermissionChoice, resolvePermission } from "../../src/core/run/launch-spec.ts"
@@ -162,6 +163,48 @@ describe("the agents' own settings", () => {
     await configureAgents(ctx)
     expect(await ctx.fs.readFile(CODEX)).not.toContain("danger-full-access")
     expect(await ctx.fs.readFile(CLAUDE)).toContain("bypassPermissions")
+  })
+
+  test("an update drops retired installer hooks and keeps other SessionStart hooks", async () => {
+    const theirs = { hooks: [{ type: "command", command: "echo mine" }] }
+    const command = "qualitylayer hook retired"
+    const owned = { hooks: [{ type: "command", command }] }
+    const id = "claude-code:retired-hook"
+    const ctx = machine({
+      [CLAUDE]: JSON.stringify({ hooks: { SessionStart: [theirs, owned] } }),
+    })
+    await writeRecords(ctx, {
+      applied: [
+        {
+          id,
+          file: CLAUDE,
+          key: {
+            format: "json",
+            path: ["hooks", "SessionStart"],
+            hook: command,
+            value: [theirs, owned],
+          },
+          previous: [theirs],
+          applied: 1,
+        },
+      ],
+      seen: [id],
+    })
+    await configureAgents(ctx)
+
+    const settings = JSON.parse(await ctx.fs.readFile(CLAUDE))
+    expect(settings.hooks.SessionStart).toEqual([
+      theirs,
+      {
+        matcher: "compact",
+        hooks: [
+          { type: "command", command: expect.stringContaining("hook memory-compact"), timeout: 10 },
+        ],
+      },
+    ])
+    const records = await readRecords(ctx)
+    expect(records.seen).not.toContain(id)
+    expect(records.applied.some((record) => record.id === id)).toBe(false)
   })
 
   test("a policy of the person's own in Codex stays as it is", async () => {

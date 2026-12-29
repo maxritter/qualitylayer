@@ -115,8 +115,6 @@ describe("workflow contracts", () => {
     const guide = phaseText("artifact-authoring")
     expect(guide).toBeDefined()
     expect(everyText()["phase:artifact-authoring"]).toBe(guide)
-    // The guide is reached on demand, rather than injected into every Plan reply.
-    expect(fillNames(phaseText("plan") ?? "")).not.toContain("## Product context and scope")
   })
 
   test("a build reply names the artifact tools only for a task with a user interface", async () => {
@@ -314,12 +312,6 @@ describe("the file order is the step page's order", () => {
     // The review opens when everything is finished: no section lists what is left or what waits.
     for (const gone of ["Accepted with open items", "Settled with you", "Known limits"])
       expect(sections.some((s) => s.heading === gone)).toBe(false)
-  })
-
-  test("no schema keeps a second, product-only placement", () => {
-    for (const [name, schema] of Object.entries(schemas))
-      for (const section of schema.sections)
-        expect("show_product" in section, `${name}: ${section.heading}`).toBe(false)
   })
 
   test("the templates write the sections in that order", () => {

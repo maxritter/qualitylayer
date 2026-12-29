@@ -14,7 +14,6 @@ import { REPORT_RUN } from "./identity.ts"
 import { createDemoOutsideApproval } from "./outside-approval.ts"
 import { demoPageEdit } from "./page-edit.ts"
 import { DEMO_PAGES } from "./pages/index.ts"
-import { demoProductLibrary } from "./product-library.ts"
 import { refusalWords } from "./refusal.ts"
 import { createDemoShare } from "./share.ts"
 
@@ -69,7 +68,7 @@ async function requestBody(input: RequestInfo | URL, init?: RequestInit) {
 
 type DemoBoard = ReturnType<typeof createDemoBoard>
 
-const CANVAS = /\/artifacts\/[^/]+\/(canvas|canvas-picture|selection|product-context|plan-still)$/
+const CANVAS = /\/artifacts\/[^/]+\/(canvas|canvas-picture|selection|plan-still)$/
 
 /** Edit on a page: one text at a time, kept in this tab. */
 async function editAnswer(
@@ -108,13 +107,10 @@ async function reportAnswer({ pathname, searchParams }: URL): Promise<Response |
     : json({ ok: false, error: { message: "This run left no page." } }, 404)
 }
 
-const PRODUCT = /^\/api\/makekit\/|\/product|^\/api\/projects\/folders\/pick$/
-
 /** What the demo reads for the App without a page, a board or a factory of its own behind it. */
-async function readAnswer(url: URL, pages: DemoPages | undefined, product: boolean) {
+async function readAnswer(url: URL, pages: DemoPages | undefined) {
   const artifacts = await demoArtifactAnswer(pages, url.pathname)
   if (artifacts) return json({ ok: true, ...artifacts })
-  if (url.pathname === "/api/makekit-availability") return json({ ok: true, installed: product })
   // The example pull request a New review card reads; any other link stays unread, as without gh.
   if (
     url.pathname === "/api/integrations/ticket" &&
@@ -128,12 +124,11 @@ async function readAnswer(url: URL, pages: DemoPages | undefined, product: boole
 export function demoAnswers(
   search: string,
   board?: DemoBoard,
-  options: { product?: boolean; base?: string; pages?: DemoPages } = {},
+  options: { base?: string; pages?: DemoPages } = {},
 ) {
   const canvas = demoCanvas(options.pages?.artifactPage)
   const approval = createDemoOutsideApproval()
   const share = createDemoShare(search)
-  const product = options.product ? demoProductLibrary(board) : null
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response | null> => {
     const local = new URL(options.base ?? window.location.href)
     const url = new URL(requestHref(input), local)
@@ -144,12 +139,9 @@ export function demoAnswers(
       (await canvasAnswer(canvas, url, body)) ??
       (await share({ url, method, body }, options.pages)) ??
       (await editAnswer(options.pages, url, body)) ??
-      (method === "GET" ? await readAnswer(url, options.pages, options.product === true) : null) ??
-      (product && PRODUCT.test(url.pathname)
-        ? product(url.pathname, method, await body())
-        : null) ??
+      (method === "GET" ? await readAnswer(url, options.pages) : null) ??
       demoMachineAnswer(board, method, url.pathname, search) ??
-      (await demoBoardAnswer(board, options.product === true, {
+      (await demoBoardAnswer(board, {
         pathname: url.pathname,
         method,
         body,

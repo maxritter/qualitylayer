@@ -16,7 +16,7 @@ import { splitParams } from "./task-start-words.ts"
 const help = `qualitylayer board <action> [B-1] --json
 Across projects: list, search, inbox, activity, pending, history and open accept --all. Run edits in the card’s project.
 Open: open [B-1] [--browser|--no-open], ask [B-1] --text <request> [--agent <id>], link-task --ref <project~task>
-Read: list [--state <state>] [--filter all|blocked|product|needs-you|high] [--agent <id>] [--machine <id|this>], show B-1, search <text>, inbox, activity, history, pending, sources
+Read: list [--state <state>] [--filter all|blocked|needs-you|high] [--agent <id>] [--machine <id|this>], show B-1, search <text>, inbox, activity, history, pending, sources
 Targets: targets [--branch <name>] lists branches here, paired machines and this project's folders on them; targets --machine <id> [--path <folder>] lists folders there
 Capture: capture --text <feedback> --source <name>, dismiss R-1
 Edit: create --title <outcome> [--machine <id|this>] [--branch <name>] [--allow-origin-behind] [--factory <ref|default>] [--param <key>=<value>]..., edit B-1, group [B-1] --reports R-1,R-2 [--title <outcome>], archive B-1, restore B-1

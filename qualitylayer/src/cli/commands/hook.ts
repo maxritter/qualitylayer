@@ -9,7 +9,7 @@ import { ASK_DENIED, approveHook, askHook, ownCommandHook } from "./hook-ask.ts"
 import { liveCmd } from "./hook-live.ts"
 import { asAdditionalContext, asAntigravityInjectSteps } from "./hook-output.ts"
 import { promptHook } from "./hook-prompt.ts"
-import { memoryCompact, productSessionHook } from "./hook-session.ts"
+import { memoryCompact } from "./hook-session.ts"
 import { pickedAnswers } from "./hook-shared.ts"
 import { activityHook, pickerHook } from "./hook-work.ts"
 
@@ -53,13 +53,6 @@ const SUBCOMMANDS = new Map<string, (ctx: Ctx, args: string[]) => Promise<number
   ["live", (ctx, args) => liveCmd(ctx, false, args[1])],
   ["stop", (ctx) => liveCmd(ctx, true)],
   ["own-command", (ctx, args) => ownCommandHook(ctx, args[1])],
-  [
-    "product-session",
-    async (ctx, args) => {
-      await productSessionHook(ctx, args[1])
-      return 0
-    },
-  ],
   [
     "memory-compact",
     async (ctx, args) => {
@@ -111,6 +104,8 @@ export async function hookCmd(given: Ctx, called: string[]): Promise<number> {
   const run = SUBCOMMANDS.get(args[0] ?? "")
   if (run !== undefined) return run(ctx, args)
   if (args[0] !== "prompt") {
+    // Until version 17: running App sessions can still call hooks retired after launch.
+    if (launch && hooked && hooked === invokingAgent(given, called) && args[0]) return 0
     console.error(
       "usage: qualitylayer hook prompt | hook activity | hook picker | hook ask | hook approve | hook live | hook stop | hook memory-compact  (read the agent's hook JSON)",
     )

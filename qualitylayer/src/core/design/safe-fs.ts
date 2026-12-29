@@ -1,4 +1,4 @@
-// Safe repository-contained filesystem helpers for Product & Design stores.
+// Safe repository-contained filesystem helpers for workspace files.
 // Refuses symlinks at every path segment, enforces realpath containment within `boundaryRoot`,
 // and caps individual file reads.
 
@@ -6,7 +6,7 @@ import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises"
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { err, ok, type Result } from "../../ctx.ts"
 
-export const MAX_STORE_FILE_BYTES = 2 * 1024 * 1024
+const MAX_STORE_FILE_BYTES = 2 * 1024 * 1024
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 

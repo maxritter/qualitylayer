@@ -2,10 +2,7 @@
 
 import { type ComponentProps, lazy } from "react"
 
-// Keep the Product library, Factory Studio and Settings out of the initial workflow download.
-export const ProductRoute = lazy(async () => ({
-  default: (await import("./product/ProductPage.tsx")).ProductRoute,
-}))
+// Keep Factory Studio and Settings out of the initial workflow download.
 export const FactoryPage = lazy(async () => ({
   default: (await import("./factory/FactoryPage.tsx")).FactoryPage,
 }))

@@ -1,5 +1,0 @@
-import type { Ctx } from "../../ctx.ts"
-
-export async function isMakekitInstalled(ctx: Ctx): Promise<boolean> {
-  return Boolean(await ctx.makekitApp?.())
-}

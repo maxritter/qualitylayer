@@ -1,17 +1,15 @@
-// An artifact's canvas routes: the canvas itself, its pictures, Product evidence and a kept selection.
+// An artifact's canvas routes: the canvas itself, its pictures and a kept selection.
 
 import { runCanvas } from "../core/artifact/canvas.ts"
 import type { ArtifactHome } from "../core/artifact/store.ts"
 import { workspaceHome } from "./artifacts-locate.ts"
 import { resolveWritableHome } from "./artifacts-workspace.ts"
 import { canvasPicture } from "./canvas-picture.ts"
-import { keepSelection, searchCanvasEvidence } from "./canvas-selection.ts"
+import { keepSelection } from "./canvas-selection.ts"
 import { body, json } from "./http-result.ts"
 import { editPage, pageEditState } from "./page-edit.ts"
 import { savedByHand } from "./saved-by-hand.ts"
 import type { ArtifactRouteContext } from "./serve-artifacts.ts"
-
-const CANVAS_READS = new Set(["canvas-picture", "product-context"])
 
 /** Edit on the page: what can be changed there, and one change. */
 export async function pageEditRoute(rc: ArtifactRouteContext, file: string) {
@@ -27,13 +25,13 @@ export async function pageEditRoute(rc: ArtifactRouteContext, file: string) {
 export const isPageEditRoute = (rc: ArtifactRouteContext, action: string | undefined): boolean =>
   action === "edit" && rc.rest.length === 2 && (rc.method === "GET" || rc.method === "POST")
 
-/** The canvas opens with any method; a selection is posted; its picture and evidence are read. */
+/** The canvas opens with any method; a selection is posted; its picture is read. */
 export function isCanvasRoute(rc: ArtifactRouteContext, action: string | undefined): boolean {
   if (rc.rest.length !== 2) return false
   if (action === "canvas") return true
   return (
     (action === "selection" && rc.method === "POST") ||
-    (rc.method === "GET" && CANVAS_READS.has(action ?? ""))
+    (rc.method === "GET" && action === "canvas-picture")
   )
 }
 
@@ -56,8 +54,6 @@ async function canvasAction(
   file: string,
   action: string | undefined,
 ) {
-  if (action === "product-context")
-    return searchCanvasEvidence(rc.ctx, home, rc.id, rc.url.searchParams)
   if (action === "selection")
     return keepSelection(rc.ctx, home, rc.id, file, await body(rc.request))
   if (action === "canvas-picture")

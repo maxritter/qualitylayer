@@ -29,8 +29,6 @@ import type { JudgeShare } from "./docs/rules/judge-shares.ts"
 import { templateFrom } from "./docs/schema.ts"
 import type { FlowStepId } from "./flow.ts"
 import { instructionsSection } from "./instructions.ts"
-import { PRODUCT_LOOKUP } from "./product/knowledge-prompt.ts"
-import { PRODUCT_FILE, readWorkspaceFile } from "./product/library-files.ts"
 import { quotedBlock } from "./quoted.ts"
 import {
   researchAreaGroups,
@@ -98,7 +96,6 @@ export async function withBriefFiles(
 ): Promise<FiledHelper[]> {
   const dir = ctx.managedBriefsDir ?? join(task.runtimeDir, "briefs")
   const command = commandSection(await briefInvocation(ctx))
-  const product = await readWorkspaceFile(task.repoRoot, PRODUCT_FILE).catch(() => null)
   return Promise.all(
     helpers.map(async (helper) => {
       await ctx.fs.mkdir(dir)
@@ -117,7 +114,7 @@ export async function withBriefFiles(
         ctx,
         file,
         fillNames(
-          `${command}\n\n${[helper.brief, ...parts, ...(instructions === null ? [] : [instructions]), ...(product ? [PRODUCT_LOOKUP] : [])].join("\n\n")}`,
+          `${command}\n\n${[helper.brief, ...parts, ...(instructions === null ? [] : [instructions])].join("\n\n")}`,
         ),
       )
       const { brief: _brief, gaps: _gaps, rechecks: _rechecks, ...reply } = helper

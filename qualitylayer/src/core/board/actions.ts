@@ -12,7 +12,7 @@ import { installedPlanners } from "./planners.ts"
 import { cardSlug, workflowState } from "./progress.ts"
 import { resolveSources } from "./sources.ts"
 import { Conflict, type Ledger, snapshot, transact } from "./store.ts"
-import type { BoardAction, BoardCard, BoardState } from "./types.ts"
+import type { BoardAction, BoardState } from "./types.ts"
 
 export { getCard, required } from "./card-input.ts"
 export { apply } from "./ledger-actions.ts"
@@ -72,19 +72,6 @@ async function claimStart({ ctx, repo, db }: CardChange, changed: string) {
   await registerProject(ctx, repo)
 }
 
-const sharesStory = (db: Ledger, card: BoardCard, ref: string | undefined) =>
-  db.cards.some(
-    (other) => other !== card && other.context.some((y) => y.kind === "story" && y.ref === ref),
-  )
-
-async function checkSources({ ctx, repo, db }: CardChange, changed: string) {
-  const c = getCard(db, changed)
-  await resolveSources(ctx, repo, c.context)
-  const stories = c.context.filter((x) => x.kind === "story")
-  if (stories.length > 1 || stories.some((x) => sharesStory(db, c, x.ref)))
-    throw new Conflict("This story already has a card. Open the linked idea.")
-}
-
 async function settleChangedCard(input: CardChange) {
   const { db, action } = input
   const changed = db.activity[0]?.card
@@ -92,7 +79,7 @@ async function settleChangedCard(input: CardChange) {
   if (action.op === "start") await claimStart(input, changed)
   if (action.op === "withdraw" || action.op === "archive") delete db.claims[changed]
   if (action.context || action.op === "start" || action.op === "retry")
-    await checkSources(input, changed)
+    await resolveSources(input.ctx, input.repo, getCard(db, changed).context)
 }
 
 function keepReceipt(db: Ledger, key: string | undefined, hash: string) {

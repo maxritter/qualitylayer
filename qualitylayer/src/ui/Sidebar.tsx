@@ -12,7 +12,6 @@ import type { HomeQuestion, Identity, Licence, Project, TaskSummary } from "./ap
 import { type Route, useNow } from "./hooks.ts"
 import { NavLoading } from "./kit/LoadingState.tsx"
 import { useSwitchView } from "./machines/MachineSwitch.tsx"
-import { useMakekitAvailability } from "./makekit-availability.ts"
 import type { TaskFilter } from "./model.ts"
 import { PREF, useIdSet, usePref } from "./prefs.ts"
 import { runAttention } from "./run-attention.ts"
@@ -262,7 +261,6 @@ function sidebarPages(go: Props["go"], closeFind: () => void, project: string) {
   }
   return {
     board: opens({ view: "board" }),
-    product: opens({ view: "product" }),
     artifacts: opens({ view: "artifacts" }),
     factories: opens({ view: "factories", ...(project !== "" ? { project } : {}) }),
   }
@@ -309,7 +307,6 @@ export function Sidebar(props: Props) {
   const searching = query !== ""
   const closeFind = () => prefs.setTyped("")
   const pages = sidebarPages(go, closeFind, filter.project)
-  const openProduct = useMakekitAvailability() ? pages.product : undefined
   const factories = useMemo(() => factoryOptions(tasks, filter.factory), [tasks, filter.factory])
   const { managedRuns, unboundRuns } = sidebarManagedRuns(windows?.runs, filter, tasks, searching)
   const openRun = (run: RunWindow) => {
@@ -428,7 +425,6 @@ export function Sidebar(props: Props) {
         projectOf={factsOf}
         homeWaiting={homeWaiting}
         onHome={home}
-        onProduct={openProduct}
         onBoard={pages.board}
         onArtifacts={() => go({ view: "artifacts" })}
         onFactories={pages.factories}
@@ -475,7 +471,6 @@ export function Sidebar(props: Props) {
         route={route}
         interaction={props.interaction}
         homeWaiting={homeWaiting}
-        onProduct={openProduct}
         onBoard={pages.board}
         onArtifacts={pages.artifacts}
         onFactories={pages.factories}

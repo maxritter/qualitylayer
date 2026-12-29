@@ -20,12 +20,9 @@ export function chatRequest({
 }: ChatRequestInput): StartRequest {
   if (!isNativeAgent(agent)) throw Error("Choose a supported agent for this chat.")
   if (!request.trim()) throw Error("Describe what the agent should do.")
-  const product = scope.startsWith("Product")
-  const guide = product
-    ? "product context --json and qualitylayer product search or product read to apply relevant principles and components"
-    : scope.startsWith("Board · B-")
-      ? `board help and qualitylayer board show ${scope.slice(8)} --json`
-      : "board help and qualitylayer board list --json"
+  const guide = scope.startsWith("Board · B-")
+    ? `board help and qualitylayer board show ${scope.slice(8)} --json`
+    : "board help and qualitylayer board list --json"
   return {
     agent,
     cwd,

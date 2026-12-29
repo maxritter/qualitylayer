@@ -14,7 +14,6 @@ import { captureSlot } from "./canvas-picture.ts"
 import { findChrome, renderArtifacts } from "./render.ts"
 
 const MAX_PNG_BYTES = 25 * 1024 * 1024
-type Evidence = { ref: string; title: string; text: string; role: string; source?: string }
 const missing = () => new Response(null, { status: 404 })
 const noPicture = () =>
   new Response(null, { status: 204, headers: { "cache-control": "private, no-store" } })
@@ -33,25 +32,6 @@ async function retainedPlan(ctx: Ctx, task: Task) {
 }
 
 const htmlEntities: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"' }
-
-const EVIDENCE_TEXT = ["ref", "title", "text", "role"]
-
-function frozenEvidence(data: unknown): Evidence[] | null {
-  if (!Array.isArray(data) || data.length > 8) return null
-  const rows: Evidence[] = []
-  for (const row of data) {
-    const texts = !!row && EVIDENCE_TEXT.every((key) => typeof row[key] === "string")
-    if (!texts || row.digest !== sourceRevision(row.text)) return null
-    rows.push({
-      ref: row.ref,
-      title: row.title,
-      text: row.text,
-      role: row.role,
-      ...(typeof row.source === "string" ? { source: row.source } : {}),
-    })
-  }
-  return rows
-}
 
 type Reference = NonNullable<ReturnType<typeof parseArtifactReference>>
 type Draw = { theme: "light" | "dark"; signal: AbortSignal }
@@ -97,12 +77,9 @@ async function frozenPicture(ctx: Ctx, task: Task, ref: string) {
   if (!selection || !image) return null
   const meta = selectionMeta(selection.html)
   if (meta?.bundle && !(await validBundle(ctx, task.runtimeDir, meta))) return null
-  const evidence = frozenEvidence(meta?.evidence)
-  if (!evidence || meta?.picture !== sourceRevision(image)) return null
+  if (meta?.picture !== sourceRevision(image)) return null
   const bytes = Buffer.from(image, "base64")
-  return bytes.length <= MAX_PNG_BYTES && pictureProblem(bytes) === null
-    ? { bytes, evidence }
-    : null
+  return bytes.length <= MAX_PNG_BYTES && pictureProblem(bytes) === null ? bytes : null
 }
 
 /** The Plan's own reference for the picture asked for, in the task the id names. */
@@ -116,17 +93,6 @@ async function planPicture(ctx: Ctx, id: string, reference: Reference) {
     return checked?.file === reference.file && checked.section === reference.section
   })
   return ref ? { task, ref } : null
-}
-
-async function frozenStill(ctx: Ctx, task: Task, ref: string, evidenceOnly: boolean) {
-  const frozen = await frozenPicture(ctx, task, ref)
-  if (!frozen) return missing()
-  return evidenceOnly
-    ? Response.json(
-        { ok: true, evidence: frozen.evidence },
-        { headers: { "cache-control": "private, no-store" } },
-      )
-    : png(frozen.bytes)
 }
 
 async function drawStill(ctx: Ctx, task: Task, reference: Reference, chrome: string, draw: Draw) {
@@ -181,7 +147,6 @@ export async function planStill(
   ctx: Ctx,
   id: string,
   value: string,
-  evidenceOnly = false,
   draw?: Draw,
 ): Promise<Response> {
   const reference = parseArtifactReference(value)
@@ -189,8 +154,10 @@ export async function planStill(
   try {
     const found = await planPicture(ctx, id, reference)
     if (!found) return missing()
-    if (evidenceOnly || SELECTION_FILE.test(basename(reference.file)))
-      return await frozenStill(ctx, found.task, found.ref, evidenceOnly)
+    if (SELECTION_FILE.test(basename(reference.file))) {
+      const frozen = await frozenPicture(ctx, found.task, found.ref)
+      return frozen ? png(frozen) : missing()
+    }
     return await currentStill(ctx, found, reference, draw)
   } catch {
     return missing()

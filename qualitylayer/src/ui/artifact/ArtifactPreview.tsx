@@ -17,7 +17,7 @@ import { createPortal } from "react-dom"
 import type { Artifact } from "../../core/artifact/format.ts"
 import { agoPhrase } from "../hooks.ts"
 import { useActionSlot } from "../kit/action-slot.ts"
-import { ArtifactPreviewBody, PlanPinnedEvidence } from "./ArtifactPreviewBody.tsx"
+import { ArtifactPreviewBody } from "./ArtifactPreviewBody.tsx"
 import { ArtifactPreviewDialog } from "./ArtifactPreviewDialog.tsx"
 import { ArtifactHost, type ArtifactHostValue } from "./artifact-host.tsx"
 import { useNearViewport, useViewportRoom } from "./artifact-preview-hooks.ts"
@@ -271,9 +271,6 @@ export function ArtifactPreview(props: ArtifactPreviewProps) {
           still={picture.still}
         />
       )}
-      {picture.frozen && near && picture.available ? (
-        <PlanPinnedEvidence url={picture.url} />
-      ) : null}
       {expanded && (!page.error || picture.available) ? (
         <PreviewCard
           dialog={dialog}

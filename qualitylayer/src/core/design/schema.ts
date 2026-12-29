@@ -1,5 +1,4 @@
 // Pure, browser-safe Design Artifact schemas and ID path-safety; `validate-model.ts` checks references.
-// Compatible with MakeKit v1 JSON (tokens.json, fixtures.json, components/, flows/, screens/).
 
 export const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/
 

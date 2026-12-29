@@ -74,11 +74,10 @@ export const DECISIONS: Record<string, Decision> = {
   "open-shared": "work",
   // The key, the list and the deletion of links: people can always take back what they shared.
   share: "open",
-  // Ideas, product pages and designs are read and collected freely; starting agents on them is work.
+  // Ideas and designs are read freely; starting agents on them is work.
   inbox: openUnless("comment", "resolve", "approve", "changes"),
   board: openUnless("ask", "start", "resume", "retry"),
   design: openUnless("init", "apply"),
-  product: ([sub, ...rest]) => sub === "ask" || (sub === "story" && names(rest, ["start"])),
   // Writing a factory or a component is open; running one is not.
   factory: openUnless("complete", "retry"),
   component: "open",

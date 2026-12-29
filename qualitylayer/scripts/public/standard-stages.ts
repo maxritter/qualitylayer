@@ -1,6 +1,6 @@
 // The open copies in `factory/` of Standard's stage texts and of the workflow's own review briefs: its
 // phase texts as a person may read, copy and change them. Written from the phases by `bun run sync:components`, so the two
-// never drift. The lines about Product knowledge stay out: a copied factory has none.
+// never drift.
 
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -22,8 +22,6 @@ const REVIEWS: Record<string, string> = {
   "second-opinion": "another-review",
   security: "quality-security",
 }
-const PRODUCT =
-  /^(?:When the project has Product knowledge|For a Product decision|When the approved Plan cites Product records)/
 
 const COPIES: [file: string, phases: string[]][] = [
   ...Object.entries(STAGES).map(([stage, phases]): [string, string[]] => [
@@ -46,10 +44,7 @@ export async function standardStageTexts(): Promise<Map<string, string>> {
       ),
     )
     const paragraphs = parts.flatMap((part) => part.trimEnd().split("\n\n"))
-    texts.set(
-      join(COMPONENTS_ROOT, file),
-      `${paragraphs.filter((text) => !PRODUCT.test(text)).join("\n\n")}\n`,
-    )
+    texts.set(join(COMPONENTS_ROOT, file), `${paragraphs.join("\n\n")}\n`)
   }
   return texts
 }

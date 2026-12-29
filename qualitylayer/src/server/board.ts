@@ -8,7 +8,6 @@ import { boardSources } from "../core/board/sources.ts"
 import { boardFile, readLedger, snapshot } from "../core/board/store.ts"
 import type { BoardAction } from "../core/board/types.ts"
 import type { RepoRef } from "../core/paths.ts"
-import { isMakekitInstalled } from "../core/product/makekit-availability.ts"
 import { type Ctx, err, ok } from "../ctx.ts"
 import { remoteManageTask } from "./board-mirror.ts"
 import { openBoard, repoFor } from "./board-repo.ts"
@@ -125,14 +124,7 @@ export async function askBoard(
     const input = JSON.parse(new TextDecoder().decode(await readArtifactBody(request, 65536)))
     const scope = required(input.scope, "scope", 200)
     if (scope.startsWith("Board · ")) getCard(await readLedger(ctx, repo), scope.slice(8))
-    else if (
-      scope !== "Board" &&
-      (!/^Product · (prd|brief|personas|design|research|makekit)( · [a-zA-Z0-9_-]+)?$/.test(
-        scope,
-      ) ||
-        !(await isMakekitInstalled(ctx)))
-    )
-      throw Error("Choose a Board card or Product section in this project.")
+    else if (scope !== "Board") throw Error("Choose a Board card in this project.")
     const start = chatRequest({
       project: id,
       cwd: repo.root,

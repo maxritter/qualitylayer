@@ -352,7 +352,7 @@
           </button>
           <button type="button" className="nav-place on" aria-current="page"><Icon name="house" size={16} /><span className="t">Home</span></button>
           {!window.QL_LOCAL_FIRST ? <button type="button" className="nav-place" onClick={() => leave("team")}><Icon name="users" size={16} /><span className="t">Team</span></button> : null}
-          {/* Board as in src/ui/sidebar-status-groups.tsx; Product joins it with MakeKit installed. */}
+          {/* Board as in src/ui/sidebar-status-groups.tsx. */}
           <button type="button" className="nav-place" title="Board · Prioritize ideas and track delivery" onClick={() => leave("board")}><Icon name="columns-3" size={16} /><span className="t">Board</span></button>
           <button type="button" className="nav-place" onClick={() => leave("artifacts")}><Icon name="shapes" size={16} /><span className="t">Artifacts</span></button>
           <div className="lh">

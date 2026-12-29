@@ -3,7 +3,7 @@
 import { lstat, readdir, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { err, ok, type Result } from "../../ctx.ts"
-import { assertSafePath, safeMkdir, safeReadText, safeWriteText } from "../product/safe-fs.ts"
+import { assertSafePath, safeMkdir, safeReadText, safeWriteText } from "./safe-fs.ts"
 import { isSafeId } from "./schema.ts"
 
 /** A sorted folder of `<id>.json` entries; a missing one has none. */

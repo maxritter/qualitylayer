@@ -12,7 +12,6 @@ import {
 } from "../../core/interaction-docs/attachment-rules.ts"
 import type { Incoming } from "../../core/interaction-docs/attachments.ts"
 import { type RepoRef, resolveBoundRepo } from "../../core/paths.ts"
-import { parseProductStoryLink } from "../../core/product/story-link.ts"
 import { plannerSpec } from "../../core/review/planners.ts"
 import type { RunPurpose } from "../../core/run/contracts.ts"
 import { branchPrefix, worktreeName } from "../../core/run/worktree-plan.ts"
@@ -143,8 +142,6 @@ export async function startInNewPlace(
   input: ParsedTaskStart,
   chosen: Chosen,
 ): Promise<Result<unknown>> {
-  if (chosen.linked && parseProductStoryLink(chosen.linked.from) !== null)
-    return bad("A Product story starts in its own checkout: drop --branch and --worktree.")
   const request = await newPlaceRequest(ctx, input, chosen)
   if (!request.ok) return request
   const started = await askServer(ctx, "/api/agent-runs", request.data)

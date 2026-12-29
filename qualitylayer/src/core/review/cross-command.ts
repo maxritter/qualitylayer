@@ -125,7 +125,7 @@ function builtInReviewCommand(
     "--permission-mode",
     "dontAsk",
     "--allowedTools",
-    "Read Grep Glob Bash(git diff:*) Bash(git log:*) Bash(git show:*) Bash(qualitylayer product context:*) Bash(qualitylayer product search:*) Bash(qualitylayer product read:*)",
+    "Read Grep Glob Bash(git diff:*) Bash(git log:*) Bash(git show:*)",
     "--no-session-persistence",
     // The pictures stand outside the repository: the folder is made readable (last, as it takes a list).
     ...(images.length > 0 ? ["--add-dir", ...new Set(images.map((image) => dirname(image)))] : []),

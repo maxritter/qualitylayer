@@ -1,6 +1,5 @@
 // What a project's own components are made of and where its screens use them.
 
-import type { Properties } from "./bound-props.ts"
 import {
   type ComponentSupport,
   componentSupport,
@@ -12,15 +11,8 @@ import {
   resolvedChildren,
   resolveProjectScreen,
 } from "./resolve-screen.ts"
-import {
-  childNodesOf,
-  type DesignComponent,
-  type DesignModel,
-  isSafeId,
-  type ScreenNode,
-} from "./schema.ts"
+import { childNodesOf, type DesignComponent, type DesignModel, type ScreenNode } from "./schema.ts"
 
-export { PROJECT_COMPONENT_KINDS } from "./component-support.ts"
 export { type ResolvedProjectNode, resolveProjectScreen } from "./resolve-screen.ts"
 
 export type ProjectComponentUse = {
@@ -111,21 +103,4 @@ export function inspectDefinition(model: DesignModel, componentId: string) {
     dependencies: [...found.dependencies.values()],
     issues: [...found.issues],
   }
-}
-
-export function insertProjectComponent(
-  model: DesignModel,
-  componentId: string,
-  nodeId: string,
-  options: { variant?: string; state?: string; props?: Properties } = {},
-): ScreenNode | null {
-  const { status, definition } = inspectDefinition(model, componentId)
-  if (status !== "supported" || !definition || !isSafeId(nodeId)) return null
-  const { variant, state, props } = options
-  if (variant && variant !== "default" && !definition.variants?.includes(variant)) return null
-  if (state && state !== "default" && !definition.states?.includes(state)) return null
-  const localProps = { ...props }
-  if (variant) localProps.variant = variant
-  if (state) localProps.state = state
-  return { id: nodeId, componentId, props: localProps }
 }

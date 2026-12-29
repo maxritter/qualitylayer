@@ -7,7 +7,7 @@ QualityLayer is commercial software. These workflow instructions are covered by 
 
 # QualityLayer artifacts
 
-When the project has a Product, use `qualitylayer product context "<request>" --json` to find relevant stories, rules and project components before creating or revising an artifact. Read the actual component and preserve its overrides. For a structured prototype, use the component read’s `designOps` with `qualitylayer design apply` and place instances by `componentId`. Read the existing revision with `qualitylayer design inspect` before an edit. Use `design init` only for a new name; it makes a lasting Library artifact that Git sees. `qualitylayer design apply --help` lists every operation with an example.
+For a structured design, read the current revision with `qualitylayer design inspect <name>` before editing. Use `design init` only for a new name. It creates a lasting Library artifact that Git sees. `qualitylayer design apply --help` lists every operation with an example.
 
 The binary: `{{QUALITYLAYER_BIN}}`. Use this path for `qualitylayer` commands.
 

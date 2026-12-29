@@ -2,7 +2,6 @@
 // Subcommands: init, inspect, apply --ops <file>, check, export --out <file>.
 
 import { readFile, writeFile } from "node:fs/promises"
-import { detectAgent } from "../../core/agents/detect.ts"
 import { checkDesignModel } from "../../core/design/checks.ts"
 import { opsGuide } from "../../core/design/op-guide.ts"
 import type { DesignOp } from "../../core/design/schema.ts"
@@ -15,7 +14,6 @@ import {
 } from "../../core/design/store.ts"
 import { ownValue } from "../../core/own-value.ts"
 import { resolveBoundRepo } from "../../core/paths.ts"
-import { publishProductChange } from "../../core/product/changes.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs } from "./shared.ts"
 
@@ -146,10 +144,5 @@ export async function designCmd(ctx: Ctx, args: string[]): Promise<Result<unknow
     typeof parsed.flags["if-match"] === "string" ? parsed.flags["if-match"] : undefined
   const handler = sub && Object.hasOwn(DESIGN_HANDLERS, sub) ? DESIGN_HANDLERS[sub] : undefined
   if (!handler) return bad(`unknown design subcommand "${sub}". ${DESIGN_USAGE}`)
-  const result = await handler({ root: repo.data.root, name, parsed, ifMatch })
-  if (result.ok && (sub === "init" || sub === "apply")) {
-    const actor = detectAgent(ctx.env)
-    await publishProductChange(ctx, repo.data.id, actor === "unknown" ? "CLI" : actor, "design")
-  }
-  return result
+  return handler({ root: repo.data.root, name, parsed, ifMatch })
 }

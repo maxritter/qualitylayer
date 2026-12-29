@@ -42,7 +42,7 @@ async function uniqueSlug(ctx: Ctx, repo: RepoRef, base: string): Promise<string
 }
 
 export type CreateOptions = {
-  board?: { id: string; from?: string }
+  board?: { id: string }
   factory?: FactoryLaunchSelection
   /** Pre-pinned immutable factory run to bind atomically into `factory.lock.json` after reservation. */
   factoryRun?: ResolvedFactoryRun
@@ -111,7 +111,7 @@ async function writeNewTaskFiles(
 type NewTask = Task & Required<Pick<Task, "gateMode" | "layout">>
 
 const boardFields = (board: CreateOptions["board"]): Frontmatter =>
-  board ? { board_card: board.id, ...(board.from ? { from: board.from } : {}) } : {}
+  board ? { board_card: board.id } : {}
 
 function newTaskFrontmatter(
   ctx: Ctx,

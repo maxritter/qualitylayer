@@ -173,25 +173,15 @@ test.skipIf(!chrome)(
       await webExpect(
         view.getByRole("button", { name: "Go to Payment", exact: true }),
       ).toBeVisible()
-      const integration = "**/api/makekit-availability"
-      for (const installed of [false, true]) {
-        await view.route(integration, (route) => route.fulfill({ json: { ok: true, installed } }))
-        await view.reload()
-        await entered(view)
-        await showVariations(view)
-        await view.locator(".av-grip").last().click()
-        await webExpect(button("Product context")).toHaveCount(installed ? 1 : 0)
-        await button("Preview").click()
-        // A click before the fresh frame listens is lost; a person clicks again.
-        const live = view.frameLocator(".av-live iframe")
-        await webExpect(async () => {
-          await live.locator("#st-paid").click({ timeout: 2000 })
-          await webExpect(live.locator("#st-default")).toBeVisible({ timeout: 2000 })
-        }).toPass({ timeout: 45_000 })
-        await button("Side by side").click()
-        await view.locator(".av-grip").last().click()
-        await view.unroute(integration)
-      }
+      await button("Preview").click()
+      // A click before the fresh frame listens is lost; a person clicks again.
+      const preview = view.frameLocator(".av-live iframe")
+      await webExpect(async () => {
+        await preview.locator("#st-paid").click({ timeout: 2000 })
+        await webExpect(preview.locator("#st-default")).toBeVisible({ timeout: 2000 })
+      }).toPass({ timeout: 45_000 })
+      await button("Side by side").click()
+      await view.locator(".av-grip").last().click()
       await button("Use in Plan").click()
       await webExpect(button("Copy reference")).toBeVisible({ timeout: 45_000 })
       const { readdir } = await import("node:fs/promises")

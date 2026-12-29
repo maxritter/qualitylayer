@@ -27,8 +27,6 @@ export const CONTEXT_NAMES = {
   link: "Link",
   plan: "Saved plan",
   artifact: "Artifact",
-  research: "Research",
-  story: "Product story",
 } satisfies Record<BoardContext["kind"], string>
 
 export function stepIndex(card: BoardCard) {

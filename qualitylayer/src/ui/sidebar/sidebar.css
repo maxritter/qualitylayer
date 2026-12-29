@@ -131,7 +131,6 @@
   .rs-seg [role="tab"]:focus-visible,
   .rs-ib:focus-visible,
   .rs-act:focus-visible,
-  .rs-hb:focus-visible,
   .q-filechip:focus-visible {
     outline: 2px solid var(--ql-accent);
     outline-offset: 1px;
@@ -233,57 +232,6 @@
     color: var(--ql-text-dim);
     text-overflow: ellipsis;
   }
-  .rs-vsep {
-    flex: none;
-    width: 1px;
-    height: 20px;
-    background: var(--ql-line);
-  }
-  .rs-hb {
-    position: relative;
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: var(--ql-control-h);
-    height: var(--ql-control-h);
-    padding: 0;
-    border: 1px solid var(--ql-border);
-    border-radius: 8px;
-    background: var(--ql-bg);
-    color: var(--ql-text-muted);
-    cursor: pointer;
-    transition:
-      border-color 120ms var(--ql-ease),
-      color 120ms var(--ql-ease);
-  }
-  .rs-hb svg {
-    width: 15px;
-    height: 15px;
-  }
-  .rs-hb:hover,
-  .rs-hb.show {
-    border-color: var(--ql-border-strong);
-    color: var(--ql-text);
-  }
-  .rs-hb.del:hover {
-    border-color: var(--ql-danger-line);
-    color: var(--ql-danger);
-  }
-  .rs-hb[data-count]::after {
-    content: attr(data-count);
-    position: absolute;
-    top: -6px;
-    right: -6px;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    border-radius: 999px;
-    background: var(--ql-amber);
-    color: #2a1a00;
-    font: 600 11px / 16px var(--font-mono);
-    text-align: center;
-  }
-
   /* With the sidebar open the page column narrows before the window does: the step line's actions
      take their own row, as they do in a narrow window, so its sentence keeps its width. */
   @container (max-width: 899.98px) {

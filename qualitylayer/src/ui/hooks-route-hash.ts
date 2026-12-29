@@ -51,15 +51,8 @@ function boardHash(route: RouteOf<"board">): string {
   const project = route.project || undefined
   const card = (project && route.card) || undefined
   const segments = ["board", project, card]
-  if (route.productOnly) return hashOf(segments, { from: "product" })
   if (route.inbox) return hashOf(segments, { tab: "inbox" })
   return hashOf(segments, { scope: route.all && card ? "all" : undefined })
-}
-
-function productHash({ project, tab, record }: RouteOf<"product">): string {
-  return project === undefined
-    ? "#/product"
-    : hashOf(["product", project, tab, record || undefined])
 }
 
 function artifactHash({ project, file, at, query }: RouteOf<"artifact">): string {
@@ -75,7 +68,6 @@ const HASHES: { [View in Route["view"]]: (route: RouteOf<View>) => string } = {
   task: taskHash,
   factories: factoriesHash,
   board: boardHash,
-  product: productHash,
   ask: ({ task, ask }) => hashOf(["ask", task, ask]),
   artifact: artifactHash,
 }

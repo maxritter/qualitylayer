@@ -9,9 +9,7 @@ Read this once per artifact assignment; it applies to project artifacts and task
 commands start no workflow. Accessibility and safe interaction come first, then the approved behaviour and
 the product's system.
 
-For a project with Product knowledge, run `qualitylayer product context "<request>" --json` before drawing or revising. Look up the selected story, design rules and component definition, including properties, slots and states. Use the actual component and preserve overrides during an update. Record the source references that shaped the result.
-
-For a prototype with project components, read the current design with `qualitylayer design inspect <name>`. Use `qualitylayer design init <name>` only for a new name: it is a lasting artifact, in the Library at once and visible to Git. Search Product with `--kind component`. Read the chosen reference. Its `designOps` array contains the supported definition and nested dependencies when they fit in one response. Review the definitions, keep missing ones and add screens with instances such as `{"id":"ins_summary","componentId":"<id>","props":{}}`. Use the component’s declared props for local values. Apply the array with `qualitylayer design apply <name> --ops <file.json> --if-match <revision>`. `qualitylayer design apply --help` lists every operation with an example. Run `qualitylayer artifact check <name>` across the flow and look at `qualitylayer artifact shot <name>`. Preserve local changes on resume.
+For a structured prototype, read the current design with `qualitylayer design inspect <name>`. Use `qualitylayer design init <name>` only for a new name: it is a lasting artifact, in the Library at once and visible to Git. Preserve component instances and their overrides. `qualitylayer design apply --help` lists every operation with an example. Run `qualitylayer artifact check <name>` across the flow and look at `qualitylayer artifact shot <name>`. Preserve local changes on resume.
 
 **Product first.** Start from the person's request or the approved task. Read the design file, tokens, real
 components, nearby screens and their states; keep unknown product facts as labelled gaps, never invented

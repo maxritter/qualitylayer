@@ -13,9 +13,6 @@ export function frozenPlanReference(reference: string) {
 /** What a picture is of: its address without the counter that moves with every event of the task. */
 export const subjectOf = (url: string) => url.replace(/([?&])v=\d+&?/, "$1")
 
-/** That counter; 0 for an address without one. */
-export const stillVersion = (url: string) => Number(/[?&]v=(\d+)/.exec(url)?.[1] ?? 0)
-
 /** How long a request that got no answer waits before its one other try. */
 const RETRY_MS = 1_000
 

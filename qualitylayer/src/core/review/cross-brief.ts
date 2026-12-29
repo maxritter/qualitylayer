@@ -7,7 +7,6 @@ import { buildBase } from "../git/base.ts"
 import { readBuildStart } from "../git/build-start.ts"
 import { defaultVerifyBase, verifyRange } from "../git/verify-range.ts"
 import { instructionsSection } from "../instructions.ts"
-import { productSessionGuidance } from "../product/knowledge-prompt.ts"
 import type { Task } from "../task/store.ts"
 import { prepareJudgeAdmission, readAssignment } from "../verification.ts"
 import { changeSection, readBuildScope } from "./cross-diff.ts"
@@ -121,8 +120,6 @@ export async function briefFor(
   if (instructions !== null) parts.push(instructions)
   const focus = point === "verify" ? await reviewFocus(ctx, task, ["second-opinion"]) : null
   if (focus !== null) parts.push(focus)
-  const product = await productSessionGuidance(ctx, { cwd: task.repoRoot, query: task.title, task })
-  if (product !== null) parts.push(product)
   parts.push(`The repository is \`${task.repoRoot}\`. Change no file.`)
   return parts.join("\n\n")
 }

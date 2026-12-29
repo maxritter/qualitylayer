@@ -24,7 +24,6 @@ type BoardPageProps = {
   projects: Project[]
   project: string
   card?: string
-  productOnly?: boolean
   inbox?: boolean
   go: (route: Route, replace?: boolean) => void
 }
@@ -62,13 +61,7 @@ export function BoardPage(
         }
       />
     )
-  return (
-    <ProjectBoard
-      key={props.project + String(props.productOnly === true)}
-      {...props}
-      project={props.project}
-    />
-  )
+  return <ProjectBoard key={props.project} {...props} project={props.project} />
 }
 
 function ProjectBoard(props: BoardPageProps) {
@@ -100,7 +93,6 @@ function ProjectBoard(props: BoardPageProps) {
                 view: "board",
                 project,
                 ...(next === "Inbox" ? { inbox: true } : {}),
-                ...page.scope,
               },
               true,
             )
@@ -155,18 +147,17 @@ function ProjectBoard(props: BoardPageProps) {
 
 type ProjectBoardState = ReturnType<typeof useProjectBoard>
 
-function useProjectBoard({ project, card: cardId, productOnly, inbox, go }: BoardPageProps) {
+function useProjectBoard({ project, card: cardId, inbox, go }: BoardPageProps) {
   const { board, error, busy, act, refresh } = useBoard(project)
   const { targets, saveCheckout } = useBoardTargets(project)
   const [tab, setTab] = useBoardTab(inbox, cardId)
-  const filters = useBoardFilters(productOnly ? "product" : "all")
+  const filters = useBoardFilters()
   const [editingNew, setEditingNew] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
   const [grouping, setGrouping] = useState(false)
   const [localError, setLocalError] = useState("")
   const card = board?.cards.find((item) => item.id === cardId)
   const reports = board?.inbox.filter((report) => selected.includes(report.id)) ?? []
-  const scope = productOnly ? { productOnly: true } : {}
   const pushed = useOpenedEntry(cardId)
   const modal = editingNew || !!card
   const remember = useFocusReturn(modal)
@@ -175,7 +166,7 @@ function useProjectBoard({ project, card: cardId, productOnly, inbox, go }: Boar
     setLocalError("")
     remember()
     pushed.current = true
-    go({ view: "board", project, card: id, ...scope })
+    go({ view: "board", project, card: id })
   }
 
   function newIdea() {
@@ -191,7 +182,7 @@ function useProjectBoard({ project, card: cardId, productOnly, inbox, go }: Boar
     if (pushed.current) {
       pushed.current = false
       window.history.back()
-    } else go({ view: "board", project, ...scope }, true)
+    } else go({ view: "board", project }, true)
   }
 
   function showTab(name: BoardTab) {
@@ -220,7 +211,7 @@ function useProjectBoard({ project, card: cardId, productOnly, inbox, go }: Boar
 
   return {
     ...{ board, error, busy, refresh, targets, saveCheckout, problem: localError || error },
-    ...{ tab, setTab, showTab, filters, scope },
+    ...{ tab, setTab, showTab, filters },
     ...{ grouping, setGrouping, selected, setSelected, reports },
     ...{ card, modal, open, newIdea, close, mutate },
   }

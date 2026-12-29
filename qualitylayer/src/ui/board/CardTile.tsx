@@ -277,7 +277,6 @@ function Priority({ priority }: { priority: BoardCard["priority"] }) {
 /** Where a context kind reads shorter on a card than its full name. */
 const BADGE_NAMES: Partial<Record<BoardContext["kind"], string>> = {
   plan: "Plan",
-  research: "Insight",
 }
 
 function ContextBadges({ context }: { context: BoardContext[] }) {

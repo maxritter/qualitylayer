@@ -57,8 +57,6 @@ export function matchingCards(
         return blocked(board, card.dependsOn) || Boolean(crossMachineWaiting(board, card))
       case "high":
         return card.priority === "high"
-      case "product":
-        return card.context.some(({ kind }) => kind === "story")
       default:
         if (filter === "machine:local") return targetMachine === undefined
         if (filter.startsWith("machine:")) return targetMachine === filter.slice(8)

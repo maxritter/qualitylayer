@@ -43,7 +43,6 @@ fn arity(area: &str) -> Option<(usize, usize)> {
         "step" => Some((2, 2)),
         "artifact" => Some((2, 3)),
         "board" => Some((0, 2)),
-        "product" => Some((0, 3)),
         _ => None,
     }
 }
@@ -92,12 +91,6 @@ fn known_names(area: &str, rest: &[&str]) -> bool {
         "step" => rest
             .get(1)
             .is_some_and(|step| matches!(*step, "plan" | "implement" | "verify")),
-        "product" => rest.get(1).is_none_or(|section| {
-            matches!(
-                *section,
-                "prd" | "brief" | "personas" | "research" | "design" | "makekit"
-            )
-        }),
         // An artifact is named by its encoded path, never by its folder as a segment of its own.
         "task" => rest.len() <= 2 || rest[1] != "artifacts",
         _ => true,
@@ -154,7 +147,6 @@ mod tests {
             "qualitylayer://step/t_9c2/verify",
             "qualitylayer://board",
             "qualitylayer://board/repo/B-1",
-            "qualitylayer://product/repo/research/ins_01",
         ] {
             assert_eq!(parse(link), route(link), "{link}");
         }
@@ -166,7 +158,6 @@ mod tests {
             ("qualitylayer://machine/gpu-box", "#/machine/gpu-box/"),
             ("qualitylayer://machine/gpu-box/", "#/machine/gpu-box/"),
             ("qualitylayer://machine/gpu-box/board", "#/machine/gpu-box/board"),
-            ("qualitylayer://machine/gpu-box/product", "#/machine/gpu-box/product"),
             (
                 "qualitylayer://machine/gpu-box/task/p~billing",
                 "#/machine/gpu-box/task/p~billing",

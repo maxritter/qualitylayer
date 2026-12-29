@@ -325,9 +325,6 @@
   margin-top: 2px;
   color: var(--ql-pass);
 }
-.av-result > summary svg {
-  margin-top: 2px;
-}
 .av-grip:focus-visible svg,
 .av-scene:hover .av-grip svg,
 .av-scene[data-selected="true"] .av-grip svg {
@@ -371,7 +368,6 @@
   font-size: 12px;
 }
 .av-choose,
-.av-product,
 .av-saved {
   display: grid;
   gap: 6px;
@@ -385,16 +381,6 @@
 .av-saved p {
   display: flex;
   gap: 7px;
-}
-.av-find {
-  display: flex;
-  gap: 6px;
-}
-.av-find input {
-  flex: 1;
-}
-.av-find .q-btn {
-  height: 30px;
 }
 .av-folds {
   gap: 2px;
@@ -414,28 +400,6 @@
   display: grid;
   gap: 8px;
 }
-.av-result {
-  padding-block: 2px;
-}
-.av-result + .av-result {
-  border-top: 1px solid var(--ql-line);
-}
-.av-result > summary {
-  align-items: flex-start;
-  padding: 6px 0;
-  line-height: 1.45;
-}
-.av-result > p {
-  padding: 0 0 8px 20px;
-  white-space: pre-wrap;
-}
-.av-result-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 0 10px 20px;
-}
-
 /* ── The Screen map ── */
 .av-map {
   flex: 1;

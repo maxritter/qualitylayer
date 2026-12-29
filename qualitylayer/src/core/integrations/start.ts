@@ -3,16 +3,9 @@
 // request, and the task keeps the link in its frontmatter (`from:`).
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import { withStoryStart } from "../board/story.ts"
 import { missingOf, refused } from "../next/refusal.ts"
 import { taskStart } from "../next.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
-import { isMakekitInstalled } from "../product/makekit-availability.ts"
-import {
-  isProductStoryScheme,
-  parseProductStoryLink,
-  resolveProductStoryRequest,
-} from "../product/story-link.ts"
 import {
   isTerminal,
   listTasks,
@@ -48,16 +41,6 @@ export async function linkedRequest(
   words: string,
   options: { type?: TaskType; title?: string } = {},
 ): Promise<Result<LinkedRequest>> {
-  if (isProductStoryScheme(from) && (await isMakekitInstalled(ctx))) {
-    const resolved = await resolveProductStoryRequest(ctx, from, words)
-    if (!resolved.ok) return resolved
-    return ok({
-      from: resolved.data.from,
-      request: resolved.data.request,
-      title: options.title ?? resolved.data.title,
-      ...(options.type !== undefined ? { type: options.type } : {}),
-    })
-  }
   const read = await readTicket(ctx, from)
   if (!read.ok) {
     const link = parseTicketLink(from)
@@ -171,9 +154,7 @@ export async function startScriptTask(
 ): Promise<Result<Record<string, unknown>>> {
   const repo = await resolveRepo(ctx)
   if (!repo.ok) return repo
-  const story = input.from && parseProductStoryLink(input.from)
-  const start = () => createFromInput(ctx, repo.data, input)
-  return story ? withStoryStart(ctx, repo.data, story.canonical, start) : start()
+  return createFromInput(ctx, repo.data, input)
 }
 
 async function createFromInput(

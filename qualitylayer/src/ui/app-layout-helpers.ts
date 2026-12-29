@@ -37,7 +37,6 @@ export function routeScopeOf(route: Route, taskArtifactFile: string | null): str
   if (route.view === "task")
     return `task:${route.id}${taskArtifactFile ? `:artifact:${taskArtifactFile}` : ""}`
   if (route.view === "artifact") return `artifact:${route.project}:${route.file}`
-  if (route.view === "product") return `product:${route.project ?? "default"}`
   return route.view
 }
 

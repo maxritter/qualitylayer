@@ -1,9 +1,8 @@
-import { ComponentIcon, FrameIcon } from "lucide-react"
+import { ComponentIcon, FrameIcon, SearchIcon } from "lucide-react"
 import type { ProjectComponentUse } from "../../core/design/project-components.ts"
 import type { ComponentPropDef, DesignComponent, DesignModel } from "../../core/design/schema.ts"
-import { ProjectComponentPreview } from "../design/DesignRenderer.tsx"
 import { Disclosure } from "../kit/Fold.tsx"
-import { ProductSearch } from "./ProductLibraryParts.tsx"
+import { ProjectComponentPreview } from "./DesignRenderer.tsx"
 
 export function KitComponentList({
   components,
@@ -19,12 +18,21 @@ export function KitComponentList({
   change: (id: string) => void
 }) {
   return (
-    <aside className="ql-prod-kit-list" aria-label="Project components">
-      <ProductSearch label="Search components" value={search} change={setSearch} />
+    <aside className="ql-component-kit-list" aria-label="Project components">
+      <label className="ql-component-search">
+        <SearchIcon size={16} aria-hidden="true" />
+        <input
+          type="search"
+          aria-label="Search components"
+          placeholder="Search components"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </label>
       {components.map((component) => (
         <button
           type="button"
-          className="ql-prod-record-link"
+          className="ql-component-record-link"
           key={component.id}
           aria-pressed={component.id === selectedId}
           onClick={() => change(component.id)}
@@ -71,7 +79,6 @@ export function KitPreviewCard({
   variant,
   state,
   overrides,
-  onSource,
   onVariant,
   onState,
 }: {
@@ -81,22 +88,14 @@ export function KitPreviewCard({
   variant: string
   state: string
   overrides: Record<string, unknown>
-  onSource?: () => void
   onVariant: (value: string) => void
   onState: (value: string) => void
 }) {
   return (
-    <section className="ql-prod-card">
-      <div className="ql-prod-sec-head">
-        <h4>{selected.name}</h4>
-        {onSource && (
-          <button className="q-btn sm" type="button" onClick={onSource}>
-            Open in MakeKit
-          </button>
-        )}
-      </div>
+    <section>
+      <h4>{selected.name}</h4>
       {(hasChoice(selected.variants) || hasChoice(selected.states)) && (
-        <div className="ql-prod-kit-options">
+        <div className="ql-component-kit-options">
           <KitOptionSelect
             label="Variant"
             value={variant}
@@ -113,7 +112,7 @@ export function KitPreviewCard({
         state={state}
         props={overrides}
       />
-      <Disclosure className="ql-prod-kit-source" head="Source reference">
+      <Disclosure className="ql-component-kit-source" head="Source reference">
         <code>{selected.id}</code>
       </Disclosure>
       {selected.slots?.length ? <p>Slots · {selected.slots.join(", ")}</p> : null}
@@ -179,11 +178,11 @@ export function KitProperties({
   change: (overrides: Record<string, unknown>) => void
 }) {
   return (
-    <section className="ql-prod-card">
+    <section>
       <h4>Properties</h4>
-      <div className="ql-prod-kit-options">
+      <div className="ql-component-kit-options">
         {Object.entries(props).map(([name, def]) => (
-          <div className="ql-prod-kit-prop" key={name}>
+          <div className="ql-component-kit-prop" key={name}>
             {name}
             <KitPropControl
               name={name}
@@ -227,13 +226,13 @@ export function KitUses({
   onOpen: (screen: string, variant?: string, instance?: readonly string[]) => void
 }) {
   return (
-    <section className="ql-prod-card">
+    <section>
       <h4>Where it’s used</h4>
       {uses.length ? (
         uses.map((use) => (
           <button
             type="button"
-            className="ql-prod-record-link"
+            className="ql-component-record-link"
             key={JSON.stringify([use.screenId, use.variantId, use.instancePath])}
             onClick={() => onOpen(use.screenId, use.variantId, use.instancePath)}
           >

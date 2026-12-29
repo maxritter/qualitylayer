@@ -2,7 +2,7 @@ import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { BOARD_ACTIVITY_MAX, BOARD_BYTES_MAX } from "../home-caps.ts"
 import { projectRuntimeDir, type RepoRef } from "../paths.ts"
-import type { BoardCard, BoardState } from "./types.ts"
+import { type BoardCard, type BoardContext, type BoardState, isContextKind } from "./types.ts"
 
 export type Claim = {
   key: string
@@ -24,6 +24,16 @@ export type Ledger = BoardState & {
 export class Conflict extends Error {}
 export const boardFile = (ctx: Ctx, repo: Pick<RepoRef, "id">) =>
   join(projectRuntimeDir(ctx, repo.id), "board.json")
+
+// Until version 17: keep retired context kinds from older boards as plain notes.
+function savedContext(item: BoardContext | null): BoardContext[] {
+  if (!item || typeof item.text !== "string" || !item.text.trim()) return []
+  if (isContextKind(item.kind)) return [item]
+  const ref = typeof item.ref === "string" && item.ref.trim()
+  const text = ref ? `${item.text}\n\nOriginal reference: ${JSON.stringify(item.ref)}` : item.text
+  return [{ kind: "note", text }]
+}
+
 export async function readLedger(ctx: Ctx, repo: Pick<RepoRef, "id">): Promise<Ledger> {
   const path = boardFile(ctx, repo)
   if (!(await ctx.fs.exists(path)))
@@ -38,9 +48,10 @@ export async function readLedger(ctx: Ctx, repo: Pick<RepoRef, "id">): Promise<L
       claims: {},
       receipts: {},
     }
-  const parsed = JSON.parse(await ctx.fs.readFile(path))
+  const parsed = JSON.parse(await ctx.fs.readFile(path)) as Ledger
   if (!Array.isArray(parsed.cards) || !Number.isSafeInteger(parsed.revision) || !parsed.claims)
     throw Error("Cannot read the project board. The saved file has been preserved.")
+  for (const card of parsed.cards) card.context = card.context.flatMap(savedContext)
   return parsed
 }
 export function snapshot({ revision, paused, cards, inbox, activity }: Ledger): BoardState {

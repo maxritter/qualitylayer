@@ -12,7 +12,6 @@ import type { RecordOwner } from "./core/records/contract.ts"
 import type { FoundKey, ShareReason } from "./core/share/types.ts"
 import { createRealFs } from "./ctx-real-fs.ts"
 import { createRealGit, createRealRuntime } from "./ctx-real-git.ts"
-import { createMakekitFinder } from "./ctx-real-makekit.ts"
 import type { LockOptions } from "./file-lock.ts"
 import type { FileIdentity } from "./regular-file.ts"
 
@@ -117,8 +116,6 @@ export type Ctx = {
   git: Git
   clock: Clock
   http: Http
-  /** Find the installed MakeKit app without opening it or reading project data. */
-  makekitApp?: () => Promise<string | null>
   env: Env
   /** Current executable runtime, resolved in the same checkout and environment as checks. */
   runtime?: {
@@ -191,8 +188,6 @@ export type HarnessError =
   | { code: "licence_unchecked"; message: string }
   | { code: "workflow_unavailable"; message: string }
   | { code: "no_task"; message: string }
-  /** The project has no Product workspace: normal for most projects. */
-  | { code: "no_product"; message: string }
   | { code: "task_unreadable"; message: string }
   /** The task was made before the two-file layout: it opens read-only and cannot advance. */
   | { code: "earlier_layout"; message: string }
@@ -292,7 +287,6 @@ export function realCtx(options: RealCtxOptions = {}): Ctx {
       : join(userHome, ".qualitylayer")
   const ctx: Ctx = {
     fs: createRealFs(home),
-    makekitApp: createMakekitFinder(userHome),
     runtime: createRealRuntime(vars, () => ctx),
     git: createRealGit(vars, options.env !== undefined),
     clock: {

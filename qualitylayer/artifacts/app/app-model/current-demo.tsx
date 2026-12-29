@@ -12,7 +12,6 @@ import { BUG_STATES, calmFrom } from "../../../src/ui/demo/items.ts"
 import { createDemoRunAdapter } from "../../../src/ui/demo/main-setup.ts"
 import { openFromAddress } from "../../../src/ui/demo/open-steps.ts"
 import { MOMENT_IDS, type Moment } from "../../../src/ui/demo/task/moments.ts"
-import { refreshMakekitAvailability } from "../../../src/ui/makekit-availability.ts"
 import { loadMermaidFrom } from "../../../src/ui/reader/MermaidBlock.tsx"
 import { loadFragmentsFrom } from "../../../src/ui/reader/fragments.ts"
 import { loadDiffsFrom } from "../../../src/ui/review-workspace/load.ts"
@@ -36,7 +35,7 @@ const previewQuery = () =>
     String((window as { QL_PREVIEW_QUERY?: string }).QL_PREVIEW_QUERY ?? window.location.search),
   )
 
-function singleView(view: "appearance" | "board" | "product" | "canvas" | "factory" | "home") {
+function singleView(view: "appearance" | "board" | "canvas" | "factory" | "home") {
   const shell = document.getElementById("current-demo-root")
   if (!shell) throw new Error("Missing App Model preview")
   if(view==="canvas")window.location.hash=demoTaskHash("#/task/demo/artifacts%2Fbilling-mode.html")
@@ -44,7 +43,7 @@ function singleView(view: "appearance" | "board" | "product" | "canvas" | "facto
   else if (view === "factory") window.location.hash = "#/factories/platform/acme-delivery"
   else if (view === "home") window.location.hash = "#/"
   else if (!window.location.hash || window.location.hash === "#/")
-    window.location.hash = view === "product" ? "#/product" : "#/board"
+    window.location.hash = "#/board"
   // ?home=running and ?home=new show the other quiet days; ?home=busy the demo's own Home.
   const asked = previewQuery()
   const demo = withHomeDay(
@@ -55,8 +54,7 @@ function singleView(view: "appearance" | "board" | "product" | "canvas" | "facto
     ),
     view !== "home" || asked.get("home") === "busy" ? undefined : (homeDayFrom(`?${asked}`) ?? "quiet"),
   )
-  answer = demoAnswers("", demo.board, { base: fixtureBase, product: view !== "appearance", pages: demo.api })
-  if (view !== "appearance") void refreshMakekitAvailability()
+  answer = demoAnswers("", demo.board, { base: fixtureBase, pages: demo.api })
   const api = asNativeShell(tourExampleApi(demo.api))
   const theme = document.documentElement.dataset.theme
   if (theme === "light" || theme === "dark") void api.putConfig({ theme })
@@ -122,7 +120,6 @@ else if(document.getElementById("current-canvas"))singleView("canvas")
 else if (document.getElementById("current-board")) singleView("board")
 else if (document.getElementById("current-factory")) singleView("factory")
 else if (document.getElementById("current-home")) singleView("home")
-else if (document.getElementById("current-product")) singleView("product")
 else if (document.getElementById("appearance")) singleView("appearance")
 else workflow()
 

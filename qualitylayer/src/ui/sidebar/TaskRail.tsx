@@ -6,7 +6,6 @@
 import { cn } from "cn"
 import {
   Columns3Icon,
-  CompassIcon,
   FactoryIcon,
   HouseIcon,
   LaptopIcon,
@@ -266,7 +265,6 @@ export function TaskRail({
   homeWaiting,
   onHome,
   onBoard,
-  onProduct,
   onArtifacts,
   onFactories,
   onExpand,
@@ -287,7 +285,6 @@ export function TaskRail({
   homeWaiting: number
   onHome: () => void
   onBoard?: () => void
-  onProduct?: () => void
   onArtifacts: () => void
   onFactories?: () => void
   onExpand: () => void
@@ -346,20 +343,6 @@ export function TaskRail({
                 data-testid="rail-board"
               >
                 <Columns3Icon className="size-4" aria-hidden="true" />
-              </button>
-            </Tip>
-          ) : null}
-          {onProduct ? (
-            <Tip label="Product">
-              <button
-                type="button"
-                className="q-rail-ib"
-                aria-label="Product"
-                aria-current={route.view === "product" ? "page" : undefined}
-                onClick={onProduct}
-                data-testid="rail-product"
-              >
-                <CompassIcon className="size-4" aria-hidden="true" />
               </button>
             </Tip>
           ) : null}

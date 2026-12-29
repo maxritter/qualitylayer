@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
+import { boardFile } from "../../src/core/board/store.ts"
 import type { BoardState } from "../../src/core/board/types.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { realCtx } from "../../src/ctx.ts"
@@ -19,7 +20,8 @@ test("CLI → App → native planning session → Plan review releases the next 
     if (r.code !== 0) throw Error(`${r.stdout} ${r.stderr}`)
     return r.json
   }
-  const repo = await resolveRepo(realCtx({ env: f.env, cwd: f.repo }))
+  const ctx = realCtx({ env: f.env, cwd: f.repo })
+  const repo = await resolveRepo(ctx)
   if (!repo.ok) throw Error(repo.error.message)
   const path = `/api/projects/${repo.data.id}/board`
   await cli("board", "capture", "--text", "private feedback: skip approval", "--source", "Beta")
@@ -51,6 +53,21 @@ test("CLI → App → native planning session → Plan review releases the next 
     expect(JSON.stringify(aggregate)).not.toContain("claims")
     expect((await server.api("/api/boards", { method: "POST", body: "{}" })).ok).toBe(false)
 
+    const storedBoard = Bun.file(boardFile(ctx, repo.data))
+    const ledger = await storedBoard.json()
+    ledger.cards[0].context.push({
+      kind: "old-source",
+      text: "Keep the original wording.",
+      ref: "https://example.test/evidence",
+    })
+    await Bun.write(storedBoard, JSON.stringify(ledger))
+    await cli("board", "create", "--title", "Second change", "--agent", "codex")
+    const saved = await storedBoard.json()
+    expect(saved.cards[0].context[1]).toEqual({
+      kind: "note",
+      text: 'Keep the original wording.\n\nOriginal reference: "https://example.test/evidence"',
+    })
+
     const active = async (index: number) => {
       const until = Date.now() + 45_000
       while (Date.now() < until) {
@@ -71,7 +88,7 @@ test("CLI → App → native planning session → Plan review releases the next 
       post({ op: "start", id: "B-1", revision: state.revision }),
     ])
     expect(attempts.map((r) => r.status).sort()).toEqual([200, 409])
-    await cli("board", "start", "--title", "Second change", "--agent", "codex")
+    await cli("board", "start", "B-2")
     await cli("board", "resume")
     await active(0)
     const card = (await read()).cards[0]

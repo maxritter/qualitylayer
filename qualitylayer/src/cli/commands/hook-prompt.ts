@@ -4,7 +4,6 @@ import { isApproval, recordChatApproval } from "../../core/gate/gate.ts"
 import { interruptedIn, realProbe } from "../../core/live/read.ts"
 import { ownAgentProcess, ownTranscript, recordHook } from "../../core/live/record.ts"
 import { resolveRepo } from "../../core/paths.ts"
-import { productSessionGuidance } from "../../core/product/knowledge-prompt.ts"
 import { promptLine } from "../../core/prompt-invocation.ts"
 import { startDueSweep } from "../../core/retention.ts"
 import { managedArtifactPrompt, recordRunHook } from "../../core/run/bind.ts"
@@ -180,15 +179,7 @@ export async function promptHook(ctx: Ctx, args: string[]): Promise<void> {
   const verified = await recordPromptMessage(ctx, payload, prompt, agent)
   // Once a day a prompt starts the retention sweep, detached.
   await startDueSweep(ctx).catch(() => {})
-  const [product] = await Promise.all([
-    productSessionGuidance(ctx, {
-      cwd: typeof cwd === "string" ? cwd : ctx.env.cwd(),
-      session: typeof session === "string" ? session : undefined,
-      query: prompt,
-    }),
-    lessonBlock(ctx, payload, prompt),
-  ])
-  if (product) console.log(product)
+  await lessonBlock(ctx, payload, prompt)
   if (!isApproval(prompt) || typeof session !== "string") {
     await invokedInMessage(ctx, payload, prompt)
   } else if (verified) {

@@ -102,12 +102,7 @@ function CardEvidence({ dialog, editor }: EditorProps) {
         }
       />
       {editable && (
-        <AddContext
-          pending={pending}
-          context={context}
-          sources={board.sources}
-          add={(item) => edit({ context: [...context, item] })}
-        />
+        <AddContext pending={pending} add={(item) => edit({ context: [...context, item] })} />
       )}
     </>
   )

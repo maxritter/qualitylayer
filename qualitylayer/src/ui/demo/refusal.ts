@@ -6,7 +6,7 @@ const WORDS = {
   "board-changed": "The board changed. Reopen the idea and retry.",
   "canvas-changed": "Reload the demo to continue.",
   "canvas-history": "There are no more changes in that direction.",
-  "canvas-project": "Open a local project to work with saved selections and Product records.",
+  "canvas-project": "Open a local project to work with saved selections.",
   "delete-active": "Archive the idea before deleting it.",
   "delete-linked": "Remove dependent links first.",
   "delete-unconfirmed": "Confirm deletion first.",

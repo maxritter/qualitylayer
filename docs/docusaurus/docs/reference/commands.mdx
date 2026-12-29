@@ -199,14 +199,6 @@ Outside the App, `gate wait` holds your agent until you approve, ask for changes
 | `artifact canvas <name> [--page <page>] [--project] [--operation <json>]` | Read a page's variations, make one, edit it, or make it the page (`--help` lists each operation) |
 | `artifact canvas <name> --use-in-plan --frame <view>` | Save a view as a fixed selection and get the reference for a Plan |
 
-**Product, with MakeKit**
-
-| Command | What it does |
-| --- | --- |
-| `product context [query]` · `product search [query] [--kind <kind>] [--related <ref>] [--cursor <cursor>]` · `product read <ref> [--cursor <cursor>]` | Read the active Product's guidance, related records and exact references. Supported component reads can include a `designOps` array for `design apply`. Use `--json` for scripts |
-| `product library preview <folder>` · `product library link <folder> --source-revision <rev> --if-match <rev>` | Preview a MakeKit folder, then link it read-only. Get the project revision from `product library status` |
-| `product story design <ID> [--artifact <name> --screen <id> \| --remove]` · `product doc set goals '[{"goal":"…","measure":"…"}]'` · `product doc set design <value>` | Show, set or remove a story's design screen; set the Product's goals or its own design. Needs MakeKit installed |
-
 Edits take `--if-match <revision>` from `artifact inspect` or `artifact library inspect`. For structured designs, get the revision from `design inspect <name>` before using `design apply`. Only use `design init <name>` for a new name. `artifact shot` and `artifact check --render` need Chrome.
 
 ## Factories and components {#factories}

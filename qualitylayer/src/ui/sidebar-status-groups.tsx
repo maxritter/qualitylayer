@@ -3,7 +3,6 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   Columns3Icon,
-  CompassIcon,
   FactoryIcon,
   HouseIcon,
   PanelLeftIcon,
@@ -66,7 +65,6 @@ export function SidebarTopChrome({
   interaction,
   homeWaiting,
   onBoard,
-  onProduct,
   onArtifacts,
   onFactories,
 }: {
@@ -80,7 +78,6 @@ export function SidebarTopChrome({
   interaction?: boolean
   homeWaiting: number
   onBoard?: () => void
-  onProduct?: () => void
   onArtifacts: () => void
   onFactories?: () => void
 }) {
@@ -135,19 +132,6 @@ export function SidebarTopChrome({
         >
           <Columns3Icon className="size-4" aria-hidden="true" />
           <span className="ir-place-label">Board</span>
-        </button>
-      ) : null}
-      {onProduct !== undefined ? (
-        <button
-          type="button"
-          className="q-sitem ir-product-nav"
-          aria-current={route.view === "product" ? "page" : undefined}
-          onClick={onProduct}
-          title="Product · Brief, Principles, Personas, Initiatives and PRD"
-          data-testid="product-place"
-        >
-          <CompassIcon className="size-4" aria-hidden="true" />
-          <span className="ir-place-label">Product</span>
         </button>
       ) : null}
       <button

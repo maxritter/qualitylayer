@@ -56,7 +56,7 @@ const WORKSPACE_SUBS = new Set([
 ])
 
 const STRICT_FLAGS: Readonly<Record<string, readonly string[]>> = {
-  canvas: ["project", "page", "operation", "use-in-plan", "frame", "state", "theme", "evidence"],
+  canvas: ["project", "page", "operation", "use-in-plan", "frame", "state", "theme"],
   check: ["project", "page", "render"],
   export: ["project", "page", "out", "format", "all-pages", "state", "section", "comments"],
   share: SHARE_FLAGS,
@@ -176,7 +176,6 @@ function artifactArgs(args: string[]) {
     "report",
     "format",
     "state",
-    "evidence",
     "pages",
     "link",
     "days",

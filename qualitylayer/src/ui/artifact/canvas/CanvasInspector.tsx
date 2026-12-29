@@ -109,7 +109,6 @@ function ViewActions({
           frame={frame}
           revision={revision}
           expected={doc.revision}
-          selectedText={element?.text}
           ask={ask}
           beside={<VariationButton onClick={fork} />}
         >

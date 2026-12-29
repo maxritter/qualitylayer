@@ -40,7 +40,6 @@ export type RemoteBoardBridge = {
       cardId: string
       title: string
       contextMarkdown: string
-      from?: string
     },
   ): Promise<RemoteDispatchOutcome>
   lookup(machineId: string, key: string): Promise<RemoteDispatchOutcome | null>

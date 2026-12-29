@@ -7,8 +7,6 @@ QualityLayer is commercial software. These workflow instructions are covered by 
 
 # Code health
 
-When checking a Product decision, verify the rule and source revision the Plan approved. A newer source may inform a finding or amendment. It does not change the acceptance result.
-
 The binary: `{{QUALITYLAYER_BIN}}`. Run these commands inside the repository.
 
 1. Run `{{QUALITYLAYER_BIN}} quality status --json`. Installation and updates

@@ -20,7 +20,7 @@ import { type ExportScope, type ExportWriter, ShareCard } from "../export/ShareC
 import type { Fact } from "../shell/bar-facts.ts"
 import type { ProjectFacts } from "../sidebar/project-model.ts"
 
-/** What the artifact's place in the App gives its bar; a design opened from Product has less. */
+/** What the artifact's place in the App gives its bar. */
 export type DesignFrame = {
   back?: Back
   project?: ProjectFacts
@@ -36,7 +36,7 @@ export type DesignFrame = {
   /** The shell's slot above the design and its sidebar. */
   toolbarHost?: HTMLElement | null
   exportFile?: ExportWriter
-  /** The artifact it is, for a link; a design opened from Product has none. */
+  /** The artifact it is, for a link. */
   place?: SharePlace
 }
 

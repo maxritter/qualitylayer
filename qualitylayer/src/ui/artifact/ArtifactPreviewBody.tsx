@@ -1,41 +1,10 @@
 import { LoaderCircleIcon, ScanIcon } from "lucide-react"
 import type { MouseEvent, RefObject } from "react"
-import { useQuery } from "../hooks.ts"
 import { type ArtifactLayout, ArtifactPageFrame } from "./ArtifactPageFrame.tsx"
-import { stillVersion, subjectOf } from "./artifact-preview-still.ts"
 import { PreviewScrollHint } from "./PreviewControls.tsx"
 import { previewAtEnd, previewWindow, type sectionPreview } from "./preview-layout.ts"
 
 type SectionPreview = ReturnType<typeof sectionPreview>
-
-type Evidence = { ref: string; title: string; text: string; role: string; source?: string }
-
-export function PlanPinnedEvidence({ url }: { url: string | null }) {
-  // The counter is a number of its own, so what stands here stays while it is read again.
-  const { data } = useQuery(async () => {
-    if (url === null) return null
-    const response = await fetch(`${url}&evidence=1`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
-    })
-    if (!response.ok || response.status === 204) return null
-    return (await response.json()) as { evidence: Evidence[] }
-  }, [url && subjectOf(url), url === null ? 0 : stillVersion(url)])
-  if (!data?.evidence.length) return null
-  return (
-    <section className="space-y-2 border-t border-line p-3" aria-label="Product evidence">
-      {data.evidence.map((item) => (
-        <div key={item.ref} className="space-y-1">
-          <strong className="text-sm">{item.title}</strong>
-          <div className="text-xs text-muted-foreground">
-            {[item.source, item.role].filter(Boolean).join(" · ")}
-          </div>
-          <p className="whitespace-pre-wrap break-words text-sm">{item.text}</p>
-        </div>
-      ))}
-    </section>
-  )
-}
 
 function PreviewFrameCrop({
   htmlText,

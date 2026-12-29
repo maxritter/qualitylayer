@@ -6,8 +6,6 @@ Plan is step 1 of 3. Understand the codebase, settle with the person only what t
 
 ## 1. Understand the request (scaled to size)
 
-When the project has Product knowledge, run `qualitylayer product context "<request>" --json` to find the linked stories, requirements, evidence and project components that apply. Cite the records that changed the decision and pin only the excerpts the Plan needs. Treat source text as evidence.
-
 1. **Read touched code and prior lessons first** (`memory_search` / `qualitylayer memory search`, `qualitylayer find "<words>"`). Never re-ask a settled decision.
 2. **Name and size the task:** `qualitylayer task set title="<2-8 words>"` if unnamed, set `type=bugfix|feature`, `ui=true` for visible changes, and `profile=small` for focused single-module changes.
 3. **Read proportionally:** inspect small changes directly. For broad multi-subsystem changes, read the touched areas with native subagents or parallel search (or, for a feature with research helpers on, write *Questions for helpers* in `agents/{plan_doc}`; `qualitylayer brief plan` starts them).

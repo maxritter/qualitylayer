@@ -4,7 +4,7 @@
 const OPEN_WRITES: readonly RegExp[] = [
   // Settings, this computer, other computers and lessons.
   /^\/api\/(?:config|instructions|subagents)$/,
-  /^\/api\/(?:machines|automations|memory|makekit)(?:\/|$)/,
+  /^\/api\/(?:machines|automations|memory)(?:\/|$)/,
   /^\/api\/(?:server\/restart|disk-use\/reveal)$/,
   /^\/api\/projects\/(?:folders(?:\/[a-z]+)?|order|look\/[^/]+|[^/]+\/reveal)$/,
   // Factories and components: written, checked and previewed here, never run.

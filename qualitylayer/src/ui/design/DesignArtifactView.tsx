@@ -17,7 +17,6 @@ import { type ReactNode, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { checkDesignModel, type DesignFinding } from "../../core/design/checks.ts"
 import type { DesignModel } from "../../core/design/schema.ts"
-import { defaultProductDesignClient, type ProductDesignClient } from "../api-product.ts"
 import { ViewModes } from "../artifact/canvas/BarTools.tsx"
 import { LoadingState } from "../kit/LoadingState.tsx"
 import { ComponentInspector } from "./ComponentInspector.tsx"
@@ -41,13 +40,11 @@ export type DesignArtifactViewProps = DesignFrame & {
   projectId: string
   artifactName: string
   title: string
-  initialModel?: DesignModel
   /** Changes when the design's files do: the model is read again, on the same screen and state. */
   revision?: string | number
   section?: string
   /** Told which place is in view, for the links that name it. */
   onSection?: ((section?: string) => void) | undefined
-  client?: ProductDesignClient
   /** Puts the words in the agent panel; resolves true once they wait there. */
   onAskAgent?: (prompt: string) => Promise<boolean> | undefined
   /** Parts chosen on the screen (or + on the States strip): the quick field opens under them. */
@@ -55,13 +52,10 @@ export type DesignArtifactViewProps = DesignFrame & {
 }
 
 export function DesignArtifactView(props: DesignArtifactViewProps) {
-  const { projectId, artifactName, section, initialModel, revision } = props
-  const client = props.client ?? defaultProductDesignClient
+  const { projectId, artifactName, section, revision } = props
   const { model, error, retry } = useDesignModel({
     projectId,
     artifactName,
-    initialModel,
-    client,
     revision,
   })
   if (!model)

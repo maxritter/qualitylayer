@@ -4,6 +4,7 @@
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises"
 import { basename, dirname, join, sep } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { canvasPath } from "../artifact/canvas-store.ts"
 import { artifactMeta, LASTING_CONFIG, LASTING_NAME_MAX } from "../artifact/format.ts"
 import { appearing, taken } from "../artifact/lasting-files.ts"
 import { artifactFolder } from "../artifact/store.ts"
@@ -11,7 +12,6 @@ import { keptTitle } from "../artifact/store-read.ts"
 import { trimEndCharacters } from "../text-boundaries.ts"
 import { onForeignPage } from "./foreign.ts"
 import type { SharedArtifact } from "./gather.ts"
-import { canvasPath } from "./gather-canvas.ts"
 import { isTextFile, pathKey, travelName } from "./paths.ts"
 
 export type Earlier = { name: string; file: string; title: string }

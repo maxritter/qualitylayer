@@ -20,7 +20,11 @@ import {
 } from "./workspace.ts"
 import { workspaceFolder } from "./workspace-adopt.ts"
 
-const CANVAS_MAX = 16 * 1024 * 1024
+export const CANVAS_MAX = 16 * 1024 * 1024
+
+/** The canvas file of an artifact's page, named by the page's own address. */
+export const canvasPath = (home: ArtifactHome, file: string): string =>
+  join(artifactFolder(home), `.ql-canvas-${sourceRevision(file)}.json`)
 
 export type CanvasPlace = { ctx: Ctx; home: ArtifactHome; file: string; path: string }
 /** One canvas read for one operation: the page as it is, the workspace, and its revisions before it. */
@@ -169,7 +173,7 @@ export async function withCanvas<T>(
   const { ctx, home, file } = at
   try {
     const folder = artifactFolder(home)
-    const place = { ...at, path: join(folder, `.ql-canvas-${sourceRevision(file)}.json`) }
+    const place = { ...at, path: canvasPath(home, file) }
     if (!writes) return await opened(place, work)
     if (home.scope === "project" && home.lasting?.fixed) throw Error(LASTING_FIXED)
     await safeArtifactPath(ctx, artifactAnchor(home), place.path)

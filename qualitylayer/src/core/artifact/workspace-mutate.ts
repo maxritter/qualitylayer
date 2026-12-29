@@ -3,6 +3,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { artifactAliasWrite, moveArtifactWithRecords } from "../records/record-aliases.ts"
 import { carryReceived } from "../share/received.ts"
 import { renameSharedArtifact } from "../share/records.ts"
+import { carryCanvas, carryFolderCanvases } from "./canvas-carry.ts"
 import { changeDraft, folderRevision } from "./deleted-drafts.ts"
 import { folderArtifactOf, lastingDocOf } from "./format.ts"
 import { LASTING_FIXED } from "./lasting-home.ts"
@@ -79,6 +80,8 @@ async function commitArtifactWrite(prepared: PreparedWrite): Promise<Result<Muta
   })
   const written = await boundedRead(ctx, destination)
   if (written !== html) throw new Error("The artifact could not be verified after writing")
+  if (action === "rename" || action === "copy")
+    await carryCanvas(ctx, home, { from: file, to: nextFile, copy: action === "copy" })
   if (action === "rename" && home.scope === "project")
     await renameSharedArtifact(ctx, home.repoId, file, nextFile)
   return ok({ file: nextFile, revision: sourceRevision(written) })
@@ -144,7 +147,10 @@ async function mutateDraft(
   change: DraftChange,
 ): Promise<Result<Mutated>> {
   const free = await guardPage(ctx, home, file, { change, exists: true })
-  return free.ok ? ok(await changeDraft(ctx, home, file, change)) : free
+  if (!free.ok) return free
+  const done = await changeDraft(ctx, home, file, change)
+  if (change.action === "copyDraft") await carryFolderCanvases(ctx, home, file, done.file)
+  return ok(done)
 }
 
 /**

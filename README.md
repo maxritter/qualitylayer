@@ -212,7 +212,7 @@ Your code and task files stay on machines you control until you share them. Your
 
 <div align="center">
 
-The source is readable under the [QualityLayer licence](LICENSE); `factory/` is Apache-2.0. The App has a 14-day trial, then you [buy it once](https://qualitylayer.dev/pricing). Issues and wishes are welcome: every one is read, with no promise when or whether it ships.
+[Licence](LICENSE) · [Factories under Apache-2.0](factory/) · [Pricing](https://qualitylayer.dev/pricing) · [Issues and ideas](https://github.com/maxritter/qualitylayer/issues)
 
 Made by [Max Ritter](https://maxritter.net)
 

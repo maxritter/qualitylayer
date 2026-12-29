@@ -114,6 +114,14 @@ export function holdsWords(contents: ShareContents): string {
     .join(", ")
 }
 
+/** What of it a browser does not show, and how it is seen; empty when a browser shows all. */
+export function onlyHereWords({ variations, notes }: ShareContents, opens: string): string {
+  const kept = [variations > 0 ? "variations" : "", notes > 0 ? "notes" : ""].filter(Boolean)
+  return kept.length === 0
+    ? ""
+    : `A browser shows the page alone. Its ${kept.join(" and ")} are in the data beside it: \`qualitylayer open-shared ${opens}\` shows them.`
+}
+
 /** A warning names a file of the page, and that name can be someone else's. */
 export const warningWords = ({ received }: ShareState, warning: string): string =>
   received ? quotedBlock(warning) : warning
@@ -150,7 +158,7 @@ export async function shareTarget(
     version: round,
     holds: holdsWords(contents),
     ...(warning ? { warning: told(warning) } : {}),
-    message: `Anyone with the link${link.password ? " and the password" : ""} can read it ${link.ends === null ? "until it is deleted" : "until it ends"}. It reads in any browser; QualityLayer opens it with \`qualitylayer open-shared\`. ${laterWords(shared.data)}`,
+    message: `Anyone with the link${link.password ? " and the password" : ""} can read it ${link.ends === null ? "until it is deleted" : "until it ends"}. It reads in any browser; QualityLayer opens it with \`qualitylayer open-shared\`. ${[onlyHereWords(contents, "<link>"), laterWords(shared.data)].filter(Boolean).join(" ")}`,
   })
 }
 

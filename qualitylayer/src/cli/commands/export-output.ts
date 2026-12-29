@@ -6,7 +6,7 @@ import { documentTitle, exportName } from "../../core/export/prepare.ts"
 import type { ExportInput } from "../../core/export/types.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { ShareChoice, ShareTarget } from "../../server/share-page.ts"
-import { holdsWords, warningWords } from "./share.ts"
+import { holdsWords, onlyHereWords, warningWords } from "./share.ts"
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 
@@ -70,11 +70,13 @@ export async function writeHtmlExport(
   if (!path.ok) return path
   await ctx.fs.mkdir(dirname(path.data))
   await writeFile(path.data, html, { flag: "wx" })
+  const only = source ? onlyHereWords(state.data.contents, "<file>") : ""
   return ok({
     path: path.data,
     format: "html",
     pages,
     ...(source ? { holds: holdsWords(state.data.contents) } : {}),
+    ...(only ? { message: only } : {}),
     ...(warning ? { warning: warningWords(state.data, warning) } : {}),
   })
 }

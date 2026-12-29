@@ -1,6 +1,0 @@
-import { expect, test } from "bun:test"
-import { commentPlace } from "../../src/ui/model.ts"
-
-test("a general build comment opens the build view rather than a document named build", () => {
-  expect(commentPlace({ doc: "build", quote: "" })).toEqual({ label: "Build", view: "checkpoint" })
-})

@@ -1,8 +1,8 @@
 // What a model check reports. An error is real drift between a lasting model and the code; a planned
 // item is a known gap the model lists on purpose (reported, never failed); a warning is worth
-// knowing but blocks nothing outside a release.
+// knowing but blocks nothing.
 
-export type ModelName = "app" | "website" | "workflow"
+export type ModelName = "app" | "workflow"
 
 export type Finding = {
   model: ModelName
@@ -16,7 +16,6 @@ export type Finding = {
 
 export const MODEL_TITLE: Record<ModelName, string> = {
   app: "App Model",
-  website: "Website model",
   workflow: "Workflow",
 }
 

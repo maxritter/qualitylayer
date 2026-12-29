@@ -20,7 +20,7 @@ export {
   PROTECTED_SETTINGS,
   touchesProtectedSettings,
 } from "./protected-settings.ts"
-export { isRunPurpose, isTerminalContext } from "./purpose-check.ts"
+export { isRunPurpose } from "./purpose-check.ts"
 
 export const PROTOCOL_VERSION = 1
 export type AgentKind = NativeAgent | "other"

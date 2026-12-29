@@ -7,7 +7,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { unsafePath } from "./manifest-paths.ts"
 
-export { realDir, realLocation, unsafeLexicalPath, unsafePath, userHome } from "./manifest-paths.ts"
+export { realDir, realLocation, unsafePath, userHome } from "./manifest-paths.ts"
 
 export type Entry =
   | { kind: "file"; path: string; sha256: string }
@@ -67,11 +67,6 @@ export async function readManifest(ctx: Ctx): Promise<Manifest | null> {
   } catch {
     return null
   }
-}
-
-export async function writeManifest(ctx: Ctx, manifest: Manifest): Promise<void> {
-  await ctx.fs.mkdir(ctx.home)
-  await ctx.fs.writeFile(manifestPath(ctx), `${JSON.stringify(manifest, null, 2)}\n`)
 }
 
 /** Refuse the whole manifest when any one of its paths is unsafe. */

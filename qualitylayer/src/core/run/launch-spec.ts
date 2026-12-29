@@ -23,24 +23,19 @@ import {
   permissionModes,
   reportedPermission,
   resolvePermission,
-  supportsPermission,
   type TurnRecordFormat,
   withPermission,
 } from "./launch-permissions.ts"
 import {
   agentInvocation,
   chosenNativeSession,
-  doubleQuoted,
   launchAgent,
-  launchCommand,
   launchPrompt,
   resumeLine,
-  singleQuoted,
   stagePrompt,
   taskLaunchPrompt,
   worktreeArguments,
 } from "./launch-prompts.ts"
-import { worktreeName } from "./worktree-plan.ts"
 
 export {
   AGENT_CAPABILITIES,
@@ -49,9 +44,7 @@ export {
   bypassArgsIn,
   chosenNativeSession,
   defaultPermissionChoice,
-  doubleQuoted,
   launchAgent,
-  launchCommand,
   ownPermissionNote,
   ownPermissionOnly,
   PERMISSION_MODE_ID,
@@ -64,13 +57,10 @@ export {
   reportedPermission,
   resolvePermission,
   resumeLine,
-  singleQuoted,
   stagePrompt,
-  supportsPermission,
   type TurnRecordFormat,
   taskLaunchPrompt,
   withPermission,
-  worktreeName,
 }
 
 export type LaunchSpec = {

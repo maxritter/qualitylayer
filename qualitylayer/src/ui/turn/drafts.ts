@@ -50,10 +50,6 @@ export function clearDraft(key: string, expected?: QuestionDraft) {
     notify()
   }
 }
-export function clearQuestionDrafts() {
-  drafts.clear()
-  notify()
-}
 export function useQuestionDraft(key: string) {
   return useSyncExternalStore(
     subscribe,

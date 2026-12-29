@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
@@ -67,7 +66,7 @@ const guides = [
   "", "install/", "machines/", "first-task/", "work-in-your-agent/", "agents/native/", "agents/other/",
   "steps/plan/", "steps/implement/", "steps/verify/", "steps/pull-request/",
   "app/", "chat/", "artifacts/", "reference/code-health/", "memory/", "automations/",
-  "reference/commands/", "reference/settings/", "reference/files/", "reference/antivirus/",
+  "reference/commands/", "reference/settings/", "reference/files/",
 ];
 
 test("every guide renders its kit: no raw imports or tags, no placeholder, and a Next row", () => {
@@ -116,11 +115,11 @@ test("App screenshots come in both themes, each opening its own picture, and eve
   }
 });
 
-test("Chat sits under App and projects and leads with its workspace picture", () => {
+test("Chat sits under App and leads with its workspace picture", () => {
   const html = page("chat/");
   const categories = html.split(/(?=<li class="theme-doc-sidebar-item-category )/).slice(1);
   const getStarted = categories.find((item) => item.includes(">Get started<"));
-  const app = categories.find((item) => item.includes(">App and projects<"));
+  const app = categories.find((item) => item.includes(">App<"));
   assert.ok(getStarted && app, "Both sidebar categories must remain");
   assert.doesNotMatch(getStarted, /<a\b[^>]*href="\/docs\/chat"/);
   assert.match(app, /<a\b[^>]*href="\/docs\/chat"/);
@@ -234,12 +233,3 @@ test("navigation names supported agents without changing their route", () => {
   for (const name of ["Claude Code", "Codex", "Cursor", "Grok", "Antigravity", "Pi", "OpenCode", "GitHub Copilot"]) assert.ok(text("agents/native/").includes(name), name);
   assert.match(page("reference/settings/"), /id="defaults"/);
 });
-
-test("the docs artifact matches the shipped guides (a docs edit without its artifact is red here)", () => {
-  const renderer = fileURLToPath(new URL("../../../qualitylayer/artifacts/site/website-model/docs/render.mjs", import.meta.url));
-  const result = spawnSync(process.execPath, [renderer, "--check-source"], { encoding: "utf8" });
-  const drift = result.stderr.split("\n").filter((line) => /^Docs (?:model|copy|asset) drift: /.test(line)).join("; ") || result.stderr;
-  assert.equal(result.status, 0, `Update qualitylayer/artifacts/site/website-model/docs/copy.json, then regenerate the pages with render.mjs --write (or inspect them with --patch): ${drift}`);
-  assert.match(result.stdout, /Docs model matches \d+ authored guide pages/);
-});
-

@@ -127,57 +127,42 @@ describe("a gate decided in the Cockpit", () => {
   })
 
   test("request changes: the comments written in the Cockpit reach the agent", async () => {
-    let point = 1 // ql:private-test-point
-    try {
-      const walked = await toThePlan.at("plan")
-      repo = walked.repo
-      point = 2 // ql:private-test-point
-      cockpit = await startCockpit(repo)
-      const server = cockpit
-      let seenComments: unknown = null
+    const walked = await toThePlan.at("plan")
+    repo = walked.repo
+    cockpit = await startCockpit(repo)
+    const server = cockpit
+    let seenComments: unknown = null
 
-      point = 3 // ql:private-test-point
-      const trace = await carryOn(repo, walked.trace, {
-        gate: (target, nth) => (target === "01-plan.md" && nth === 0 ? "external" : "approve"),
-        onExternalGate: async () => {
-          point = 4 // ql:private-test-point
-          const task = await untilReview(server)
-          const id = encodeURIComponent(task.id)
-          point = 5 // ql:private-test-point
-          const put = await server.api(`/api/tasks/${id}/comments`, {
-            method: "PUT",
-            body: JSON.stringify({
-              doc: "01-plan.md",
-              comments: [{ quote: "build define", remark: "name the flag parser too" }],
-            }),
-          })
-          expect(put.status).toBe(200)
-          expect((await onlyTask(server)).stage).toBe("plan")
+    const trace = await carryOn(repo, walked.trace, {
+      gate: (target, nth) => (target === "01-plan.md" && nth === 0 ? "external" : "approve"),
+      onExternalGate: async () => {
+        const task = await untilReview(server)
+        const id = encodeURIComponent(task.id)
+        const put = await server.api(`/api/tasks/${id}/comments`, {
+          method: "PUT",
+          body: JSON.stringify({
+            doc: "01-plan.md",
+            comments: [{ quote: "build define", remark: "name the flag parser too" }],
+          }),
+        })
+        expect(put.status).toBe(200)
+        expect((await onlyTask(server)).stage).toBe("plan")
 
-          point = 6 // ql:private-test-point
-          const reply = await server.api(`/api/tasks/${id}/gate`, {
-            method: "POST",
-            body: JSON.stringify({ decision: "changes" }),
-          })
-          expect(reply.status).toBe(200)
-          point = 7 // ql:private-test-point
-        },
-      })
+        const reply = await server.api(`/api/tasks/${id}/gate`, {
+          method: "POST",
+          body: JSON.stringify({ decision: "changes" }),
+        })
+        expect(reply.status).toBe(200)
+      },
+    })
 
-      for (const step of trace.steps) {
-        if (Array.isArray(step.result.json.comments) && step.result.json.comments.length > 0) {
-          seenComments = step.result.json.comments
-        }
+    for (const step of trace.steps) {
+      if (Array.isArray(step.result.json.comments) && step.result.json.comments.length > 0) {
+        seenComments = step.result.json.comments
       }
-      point = 8 // ql:private-test-point
-      expect(JSON.stringify(seenComments)).toContain("name the flag parser too")
-      point = 9 // ql:private-test-point
-      expect(trace.phases).toContain("stop:implement")
-    } catch (cause) {
-      const failure = new Error("Private fixture case failed", { cause })
-      failure.name = `QLPrivateTestPoint${point}`
-      throw failure
     }
+    expect(JSON.stringify(seenComments)).toContain("name the flag parser too")
+    expect(trace.phases).toContain("stop:implement")
   })
 
   test("collect and send: only Agree answers, then Approve, is an approval and the agent's wait returns the notes", async () => {

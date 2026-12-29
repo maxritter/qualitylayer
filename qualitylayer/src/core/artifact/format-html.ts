@@ -1,5 +1,5 @@
 import { firstTag, tagsOf } from "../spans.ts"
-import { isLineText, skipWhitespace } from "../text-boundaries.ts"
+import { escapeRegExp, isLineText, skipWhitespace } from "../text-boundaries.ts"
 
 export type ArtifactSection = { label: string; id: string }
 
@@ -62,10 +62,7 @@ export const escapeText = (text: string): string =>
 /** The value of one attribute in a tag's text, or null. */
 export function attr(tag: string, name: string): string | null {
   const match = tag.match(
-    new RegExp(
-      `\\s${name.replace(/[.:]/g, "\\$&")}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`,
-      "i",
-    ),
+    new RegExp(`\\s${escapeRegExp(name)}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"),
   )
   if (match === null) return null
   return decode(match[1] ?? match[2] ?? match[3] ?? "")

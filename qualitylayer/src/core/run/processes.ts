@@ -3,16 +3,12 @@ import { readdirSync, readFileSync, readlinkSync, statSync } from "node:fs"
 import { pidAlive } from "../self.ts"
 import {
   darwinBootSeconds,
-  darwinEnvironment,
   darwinExecutable,
   darwinPidList,
-  parseDarwinProcess,
   queryDarwinProcess,
-  readDarwinProcess,
 } from "./processes-darwin.ts"
 import { procFileHolders } from "./processes-files.ts"
 import {
-  environmentOwnerHash,
   InvalidOwnershipEnvironment,
   OWNER_ENV,
   ownerHash,
@@ -20,17 +16,7 @@ import {
   readNativeOwnerHash,
 } from "./processes-owner.ts"
 
-export {
-  darwinEnvironment,
-  environmentOwnerHash,
-  InvalidOwnershipEnvironment,
-  OWNER_ENV,
-  ownerHash,
-  parseDarwinProcess,
-  processOwnerHash,
-  procFileHolders,
-  readDarwinProcess,
-}
+export { InvalidOwnershipEnvironment, OWNER_ENV, ownerHash, processOwnerHash, procFileHolders }
 
 export function nativeOwnerHash(pid: number): string | null {
   return readNativeOwnerHash(pid)

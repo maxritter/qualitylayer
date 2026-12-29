@@ -23,7 +23,3 @@ export function originOf(project: string, file: string): ArtifactOrigin | null {
     ? origin
     : null
 }
-
-export function forgetOrigin(): void {
-  origin = null
-}

@@ -12,15 +12,7 @@ import { type ProofList, proofOfSection } from "./proof-list.ts"
 export const DONE_MEANS = "Done means"
 
 export type { ProofList, ProofStep } from "./proof-list.ts"
-export { proofOfSection, stepsOfPoint } from "./proof-list.ts"
-
-export type AcceptanceStep = {
-  /** `A1`. */
-  id: string
-  n: number
-  /** The step as one line: `action → expected`. */
-  text: string
-}
+export { stepsOfPoint } from "./proof-list.ts"
 
 /** The proof list of a Plan's Done means: its points, its steps and how it runs. */
 export function proofList(plan: string): ProofList {

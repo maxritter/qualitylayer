@@ -7,9 +7,9 @@ import { randomUUID } from "node:crypto"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
-import { formatWakePrompt, WAKE_PROMPT_BYTES } from "./pending-wake-format.ts"
+import { formatWakePrompt } from "./pending-wake-format.ts"
 
-export { formatWakePrompt, WAKE_PROMPT_BYTES }
+export { formatWakePrompt }
 
 export type WakeTrigger =
   | { kind: "gate-approved"; target: "plan" | "final"; remark?: string }

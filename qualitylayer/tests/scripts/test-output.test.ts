@@ -1,9 +1,0 @@
-import { expect, test } from "bun:test"
-import { testCount } from "../../scripts/test-output.ts"
-
-test("a failing evidence fixture's saved summary is not counted as a passed test", () => {
-  const output =
-    "Expected terminal record:\n1 pass\n\nActual:\ncolour controls\n\n 0 pass\n 2 fail\n 22 expect() calls\nRan 2 tests across 1 file.\n"
-  expect(testCount(output, "pass")).toBe(0)
-  expect(testCount(output, "fail")).toBe(2)
-})

@@ -72,9 +72,6 @@ import { Thumbs } from "./thumbs.ts"
 import { Hub, watchRuntime } from "./watch.ts"
 import { refuseWatcher } from "./watch-gate.ts"
 
-export { SSE_BUFFER_BYTES } from "./serve-stream.ts"
-export { TUNING, tuningFor } from "./serve-tuning.ts"
-
 export function holdsOpen(method: string, path: string): boolean {
   if (path === "/stream" || path === "/api/setup/events" || path === "/api/agents/sign-in")
     return true

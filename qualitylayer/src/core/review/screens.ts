@@ -3,7 +3,6 @@ import { sectionText, verifyLogPath } from "../docs/build-log.ts"
 import { buildRevision } from "../gate/revision.ts"
 import { currentPlanAsset } from "../plan-assets.ts"
 import type { Task } from "../task/store.ts"
-import { acceptanceRows } from "./acceptance-rows.ts"
 import {
   type EvidenceKind,
   type EvidenceRow,
@@ -16,17 +15,15 @@ import type { WalkScreen } from "./screen-pairs.ts"
 import { acceptanceAsRun } from "./screens-acceptance.ts"
 import { checkedScreenPng } from "./screens-png.ts"
 import { citedEvidence } from "./screens-standing.ts"
-import { evidenceByRun, recordEvidence, recordScreen, screenRows } from "./screens-store.ts"
+import { recordEvidence, recordScreen, screenRows } from "./screens-store.ts"
 import { screenSurfaces } from "./screens-surfaces.ts"
 
 export type { WalkScreen } from "./screen-pairs.ts"
 export type { ScreenOutcome, ScreenRow }
 export {
   acceptanceAsRun,
-  acceptanceRows,
   checkedScreenPng,
   citedEvidence,
-  evidenceByRun,
   recordEvidence,
   recordScreen,
   screenRows,

@@ -253,11 +253,8 @@ export async function builtPlace(
       }
 }
 
-export { plannerFinishMessage } from "./finish-message.ts"
 export {
-  answeredHereMessage,
   finishPlannerForOutsideBuild,
   foreignBuildLead,
-  plannerStopWords,
   wakeOutsideSession,
 } from "./outside-actions.ts"

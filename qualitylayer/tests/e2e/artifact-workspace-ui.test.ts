@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { join } from "node:path"
+import { inCode } from "../../src/core/text-boundaries.ts"
 import { artifactMenu } from "../helpers/artifactMenu.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
@@ -37,7 +38,7 @@ const caseTest = Object.assign(
 )
 /** Chooses one of the views in an artifact's details. */
 const SHOW = (view: "Source" | "History") =>
-  `[...document.querySelectorAll("[data-testid=artifact-manager] [role=radio]")].find((each) => each.textContent === ${JSON.stringify(view)}).click()`
+  `[...document.querySelectorAll("[data-testid=artifact-manager] [role=radio]")].find((each) => each.textContent === ${inCode(view)}).click()`
 const board = (title: string) =>
   `<!doctype html><html lang="en"><head><title>${title}</title><meta name="description" content="Illustrative onboarding direction"><meta name="viewport" content="width=1280"><style>body{margin:0;padding:32px;font:16px/1.5 system-ui;background:white;color:#171717}h1{font-size:32px}button{padding:12px 18px;border:0;border-radius:8px;background:#2076c5;color:white}html[data-theme=dark] body{background:#171717;color:#ededed}</style></head><body><h1>${title}</h1><p>Plan your first change with your agent.</p><button onclick="this.textContent='Project selected'">Choose a project</button></body></html>`
 
@@ -158,7 +159,7 @@ caseTest.skipIf(skip)(
       })
       await page.click('[aria-label="Save artifact details"]')
       await page.waitFor(
-        `document.querySelector('[data-testid=task-head] h1').textContent.includes(${JSON.stringify("Welcome renamed")})`,
+        `document.querySelector('[data-testid=task-head] h1').textContent.includes(${inCode("Welcome renamed")})`,
       )
       expect(await Bun.file(join(caseDir(), "artifacts/welcome.html")).text()).toContain(
         "Welcome renamed",
@@ -173,13 +174,13 @@ caseTest.skipIf(skip)(
       await page.type(".dm-source", board("Source edited"), { replace: true })
       await page.click('[aria-label="Save artifact source"]')
       await page.waitFor(
-        `document.querySelector('[data-testid=task-head] h1').textContent.includes(${JSON.stringify("Source edited")})`,
+        `document.querySelector('[data-testid=task-head] h1').textContent.includes(${inCode("Source edited")})`,
       )
       await page.evaluate(SHOW("History"))
       await page.waitFor("document.querySelector('[data-testid=artifact-restore]')")
       await page.click("[data-testid=artifact-restore]")
       await page.waitFor(
-        `document.querySelector('[data-testid=task-head] h1').textContent.includes(${JSON.stringify("Welcome renamed")})`,
+        `document.querySelector('[data-testid=task-head] h1').textContent.includes(${inCode("Welcome renamed")})`,
       )
       expect(
         await page.evaluate<number>("document.documentElement.scrollWidth-innerWidth"),

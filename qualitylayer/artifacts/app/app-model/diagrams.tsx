@@ -1,86 +1,168 @@
-// The diagrams page: the production MermaidBlock with the App's stylesheet. Only its renderer is a
-// fixture, which returns the drawing diagrams.build.ts made with the real style (Mermaid's 5 MB
-// bundle is too large for an artifact). Each sample shows the App's frame, the exported picture and,
-// for comparison, the drawing 12.9 made (its settings and its Mermaid, 12.0.0).
+// The diagrams page: every kind of diagram a Plan uses, drawn by the App's own MermaidBlock with its
+// Mermaid, and beside it the picture Copy formatted and `plan export` take along.
 
+import "../../../src/ui/globals.css"
 import { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { titleGroupsLeft, withEmbeddedFont } from "../../../src/core/docs/mermaid-style.ts"
+import { geistFromStylesheet, withEmbeddedFont } from "../../../src/core/docs/mermaid-style.ts"
 import {
-  endLifelines,
   kindCaption,
+  loadMermaidFrom,
   MermaidBlock,
-  type Renderer,
+  renderWithMermaid,
+  usePageTheme,
 } from "../../../src/ui/reader/MermaidBlock.tsx"
 
+loadMermaidFrom(() => import("mermaid"))
+
+/** A sample; the App names its kind from the source (diagramKind), as it does in a Plan. */
 type Sample = { id: string; title: string; when: string; source: string }
-type Data = {
-  mermaid: string
-  /** The Mermaid 12.9 shipped, which drew the comparison. */
-  beforeMermaid: string
-  samples: Sample[]
-  drawings: Record<string, Record<string, string>>
-  /** Geist as base64 woff2, embedded in the exported picture as the export does. */
-  font: string
-}
 
-declare global {
-  interface Window {
-    QL_DIAGRAMS: Data
+const SAMPLES: Sample[] = [
+  {
+    id: "decision",
+    title: "A rule and its outcomes",
+    when: "A decision with labelled branches, about three exits each.",
+    source: `flowchart TD
+  start["Plan written"] --> risky{"Risk factor named?"}
+  risky -->|yes| review["The other agent reviews"]:::focal
+  risky -->|no| trust{"Trust boundary named?"}
+  review --> trust
+  trust -->|yes| sec["Security review runs"]:::focal
+  trust -->|no| gate["Plan gate"]
+  sec --> gate`,
+  },
+  {
+    id: "systems",
+    title: "Systems outside the code",
+    when: "Places and services in groups, each titled in its corner. Code itself is a change map.",
+    source: `flowchart TB
+  subgraph mac["Your computer"]
+    app["App<br/>browser page"]
+    server["Local server<br/>qualitylayer"]
+  end
+  subgraph cloud["Team backend"]
+    api["Team API<br/>hosted"]:::focal
+    db[("Database<br/>Postgres")]
+  end
+  app -->|HTTP| server
+  server -->|encrypted copy| api
+  api -->|stores| db`,
+  },
+  {
+    id: "marks",
+    title: "What changes, marked",
+    when: "A before-and-after outside the code: new, changed, removed and risk marks.",
+    source: `flowchart LR
+  cli["CLI<br/>plan export"] --> exporter["Exporter<br/>pictures for the folder"]:::changed
+  exporter --> shared["Shared style<br/>one configuration"]:::new
+  exporter --> chrome["Chrome<br/>draws PNGs"]:::risk
+  exporter -.-> theme["Default theme"]:::removed`,
+  },
+  {
+    id: "sequence",
+    title: "Who talks to whom, in order",
+    when: "Order over time, and who does what. About five participants; no marks, the messages say it.",
+    source: `sequenceDiagram
+  actor P as Person
+  participant A as Agent
+  participant Q as QualityLayer
+  P->>A: asks for a change
+  A->>Q: submits the Plan
+  alt Plan passes its checks
+    Q->>P: shows the Plan
+    P->>Q: approves
+    Q-->>A: build starts
+  else refused
+    Q-->>A: what to fix
+  end`,
+  },
+  {
+    id: "state",
+    title: "What it can be and what moves it",
+    when: "One subject's lifecycle. Every transition labelled.",
+    source: `stateDiagram-v2
+  [*] --> Draft
+  Draft --> Checked: plan draft
+  Checked --> Draft: refused
+  Checked --> Approved:::focal: you approve
+  Approved --> Amended: visible amendment
+  Amended --> Approved: you approve again
+  Approved --> [*]: built`,
+  },
+  {
+    id: "data",
+    title: "The records and how they relate",
+    when: "Stored data with keys and cardinality. About eight entities; a new table marked new.",
+    source: `erDiagram
+  TASK:::focal ||--|{ STEP_DOCUMENT : has
+  TASK ||--o{ ARTIFACT : shows
+  TASK ||--o{ APPROVAL:::new : records
+  TASK {
+    string id PK
+    string stage
   }
-}
+  STEP_DOCUMENT {
+    string name PK
+    string state
+  }
+  APPROVAL {
+    string kind
+    string revision
+  }
+  ARTIFACT {
+    string path PK
+  }`,
+  },
+  {
+    id: "class",
+    title: "The types and how they relate",
+    when: "Code types, only with inheritance or operations that matter; a changed class marked changed.",
+    source: `classDiagram
+  class Renderer {
+    <<interface>>
+    draw(source, theme) Svg
+  }
+  class MermaidRenderer:::focal {
+    draw(source, theme) Svg
+  }
+  class Exporter:::changed {
+    picture(ref) Png
+  }
+  Renderer <|.. MermaidRenderer
+  Exporter --> Renderer : uses`,
+  },
+  {
+    id: "choice",
+    title: "A choice in a question",
+    when: "Grade 3 choices: one small diagram per option, at most six nodes.",
+    source: `flowchart LR
+  plan["Plan"] --> shared["One shared style"]:::focal
+  shared --> app["App"]
+  shared --> copy["Copy formatted"]
+  shared --> exp["plan export"]`,
+  },
+]
 
-const data = window.QL_DIAGRAMS
-const byId = new Map(data.samples.map((s) => [s.source, s.id]))
+/** Geist from the page's stylesheet, embedded in the exported picture as the export does. */
+const geist = () =>
+  geistFromStylesheet([...document.querySelectorAll("style")].map((s) => s.textContent).join("\n"))
 
-function pageTheme(): "light" | "dark" {
-  const t = document.documentElement.dataset.theme
-  if (t === "light" || t === "dark") return t
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-}
-
-function useTheme(): "light" | "dark" {
-  const [theme, setTheme] = useState(pageTheme)
+function Exported({ sample }: { sample: Sample }) {
+  const [src, setSrc] = useState<string>()
   useEffect(() => {
-    const update = () => setTheme(pageTheme())
-    const media = window.matchMedia("(prefers-color-scheme: dark)")
-    media.addEventListener("change", update)
-    const watch = new MutationObserver(update)
-    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] })
-    return () => {
-      media.removeEventListener("change", update)
-      watch.disconnect()
-    }
-  }, [])
-  return theme
-}
-
-/** The drawing the build made for this source: the new style, or 12.9's when `before`. */
-const fixture =
-  (before: boolean): Renderer =>
-  async (_id, source, theme) => {
-    const id = byId.get(source)
-    const svg = id === undefined ? undefined : data.drawings[id]?.[`${before ? "before-" : ""}${theme}`]
-    if (svg === undefined) throw new Error("no drawing for this source")
-    // What renderWithMermaid does after Mermaid: lifelines end below the last message and, in the
-    // new style, group titles sit in their corner. 12.9 did neither of the latter.
-    return before ? endLifelines(svg) : titleGroupsLeft(endLifelines(svg))
-  }
-const after = fixture(false)
-const twelveNine = fixture(true)
-
-function Exported({ id }: { id: string }) {
-  const svg = withEmbeddedFont(titleGroupsLeft(endLifelines(data.drawings[id]?.light ?? "")), data.font)
-  const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+    void renderWithMermaid(`export-${sample.id}`, sample.source, "light").then((svg) =>
+      setSrc(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(withEmbeddedFont(svg, geist() ?? ""))}`),
+    )
+  }, [sample])
   return (
     <figure className="dg-export">
-      <img src={src} alt="The exported picture, drawn light" />
+      {src === undefined ? null : <img src={src} alt="The exported picture, drawn light" />}
     </figure>
   )
 }
 
 function SampleView({ sample, theme }: { sample: Sample; theme: string }) {
-  const [compare, setCompare] = useState(false)
   return (
     <section id={sample.id} data-screen-label={sample.title}>
       <h2>
@@ -90,22 +172,11 @@ function SampleView({ sample, theme }: { sample: Sample; theme: string }) {
       <div className="dg-pair">
         <div className="dg-col">
           <h3>In the App</h3>
-          <MermaidBlock source={sample.source} theme={theme} render={after} />
+          <MermaidBlock source={sample.source} theme={theme} />
         </div>
         <div className="dg-col">
-          <h3>
-            {compare
-              ? `In 12.9: its settings, Mermaid ${data.beforeMermaid}`
-              : "Copy formatted and plan export"}
-            <button type="button" className="dg-toggle" aria-pressed={compare} onClick={() => setCompare((c) => !c)}>
-              {compare ? "Show the export" : "Compare with 12.9"}
-            </button>
-          </h3>
-          {compare ? (
-            <MermaidBlock source={sample.source} theme={theme} render={twelveNine} />
-          ) : (
-            <Exported id={sample.id} />
-          )}
+          <h3>Copy formatted and plan export</h3>
+          <Exported sample={sample} />
         </div>
       </div>
       <details className="dg-source">
@@ -119,7 +190,7 @@ function SampleView({ sample, theme }: { sample: Sample; theme: string }) {
 }
 
 function Choice({ theme }: { theme: string }) {
-  const sample = data.samples.find((s) => s.id === "choice")
+  const sample = SAMPLES.find((s) => s.id === "choice")
   if (sample === undefined) return null
   return (
     <section id="choice-thumb" data-screen-label="A choice's thumbnail">
@@ -127,26 +198,15 @@ function Choice({ theme }: { theme: string }) {
         A choice's thumbnail <span className="dg-kind">Question</span>
       </h2>
       <p>The same drawing as a grade 3 choice shows it: one fixed frame, fitted whole, Enlarge opens it.</p>
-      <div className="dg-pair">
-        <div className="dg-col">
-          <h3>In the App</h3>
-          <div className="dg-thumb">
-            <MermaidBlock source={sample.source} theme={theme} render={after} enlarge />
-          </div>
-        </div>
-        <div className="dg-col">
-          <h3>12.9's drawing, in the repaired thumbnail (12.9 cropped it)</h3>
-          <div className="dg-thumb">
-            <MermaidBlock source={sample.source} theme={theme} render={twelveNine} enlarge />
-          </div>
-        </div>
+      <div className="dg-thumb">
+        <MermaidBlock source={sample.source} theme={theme} enlarge />
       </div>
     </section>
   )
 }
 
 function Page() {
-  const theme = useTheme()
+  const theme = usePageTheme()
   // The sections exist only once React has drawn them: a link to one (#sequence) is followed then.
   useEffect(() => {
     const id = decodeURIComponent(location.hash.slice(1))
@@ -156,7 +216,7 @@ function Page() {
   const only = new URLSearchParams(location.search).get("only")
   return (
     <>
-      {data.samples
+      {SAMPLES
         .filter((sample) => only === null || sample.id === only)
         .map((sample) => (
           <SampleView key={sample.id} sample={sample} theme={theme} />

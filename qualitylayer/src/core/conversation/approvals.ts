@@ -8,8 +8,6 @@
 import type { Ctx } from "../../ctx.ts"
 import { isNativeAgent, type NativeAgent } from "../agents/ids.ts"
 import {
-  addPending,
-  beatPending,
   clearCall,
   clearPending,
   clearSession,
@@ -17,21 +15,17 @@ import {
   listPending,
   pendingRunApproval,
 } from "./approvals-lifecycle.ts"
-import { toolKindAndTarget } from "./approvals-shown.ts"
-import { callHash, newApprovalId, readPendingApprovals } from "./approvals-store.ts"
-import { allowSuggestions, approvalRequest, hookOutput } from "./approvals-tools.ts"
+import { readPendingApprovals } from "./approvals-store.ts"
+import { approvalRequest, hookOutput } from "./approvals-tools.ts"
 import {
   type ApprovalWhere,
   approvalFolder,
-  CUT_WAIT_MS,
   decisionFile,
   ensureApprovalDir,
   HOOK_BEAT_MS,
   isApprovalObject,
-  isOpen,
   isViewed,
   markViewing,
-  PENDING_MAX_MS,
   pendingFile,
   readApprovalJson,
   readViewing,
@@ -42,7 +36,6 @@ import {
   VIEW_MAX_MS,
   validApprovalId,
   validApprovalSession,
-  WAIT_MAX_MS,
 } from "./approvals-viewing.ts"
 import {
   type ApprovalAnswer,
@@ -55,33 +48,23 @@ import {
 } from "./types.ts"
 
 export {
-  addPending,
-  allowSuggestions,
   approvalRequest,
-  beatPending,
-  CUT_WAIT_MS,
-  callHash,
   clearCall,
   clearPending,
   clearSession,
   HOOK_BEAT_MS,
   hookOutput,
-  isOpen,
   isPending,
   isViewed,
   listPending,
   markViewing,
-  newApprovalId,
-  PENDING_MAX_MS,
   pendingRunApproval,
   readViewing,
   stopAllViewing,
   stopViewing,
-  toolKindAndTarget,
   VIEW_CONFIRM_MS,
   VIEW_LEASE_MS,
   VIEW_MAX_MS,
-  WAIT_MAX_MS,
 }
 
 type StoredDecision = ApprovalDecision & { at: number }

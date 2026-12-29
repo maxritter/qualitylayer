@@ -12,13 +12,9 @@ export type Tree = {
   list(prefix: string): string[]
   /** The file's text, or undefined when it is absent. */
   read(path: string): string | undefined
-  /** The file's bytes, for hashing images and fonts. */
-  bytes(path: string): Uint8Array | undefined
   has(path: string): boolean
   /** Where it reads from, for messages: "working copy", "index" or "HEAD". */
   label: string
-  /** The working copy's root, when the tree is one; the full website check needs it. */
-  root?: string
 }
 
 const SKIP = new Set(["node_modules", ".git", "dist", "target", ".DS_Store"])
@@ -52,14 +48,6 @@ function readOptionalText(path: string): string | undefined {
   }
 }
 
-function readOptionalBytes(path: string): Buffer | undefined {
-  try {
-    return readFileSync(path)
-  } catch {
-    return undefined
-  }
-}
-
 function hasFileAt(path: string): boolean {
   try {
     return existsSync(path) && statSync(path).isFile()
@@ -72,14 +60,12 @@ function hasFileAt(path: string): boolean {
 export function dirTree(root: string): Tree {
   return {
     label: "working copy",
-    root,
     list(prefix) {
       const out: string[] = []
       walkDirectory(prefix === "" ? root : join(root, prefix), prefix, out)
       return out.sort()
     },
     read: (path) => readOptionalText(join(root, path)),
-    bytes: (path) => readOptionalBytes(join(root, path)),
     has: (path) => hasFileAt(join(root, path)),
   }
 }
@@ -124,7 +110,6 @@ export function gitTree(repo: string, ref: ":" | "HEAD"): Tree {
       return all().sorted.filter((path) => path.startsWith(prefix))
     },
     read: (path) => bytes(path)?.toString("utf8"),
-    bytes,
     has(path) {
       return all().set.has(path)
     },

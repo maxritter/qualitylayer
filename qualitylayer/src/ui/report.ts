@@ -75,11 +75,6 @@ export function recentErrors(now = Date.now()): RecentErrors {
   }
 }
 
-export function forgetErrors(): void {
-  noted.length = 0
-  lately.clear()
-}
-
 /**
  * Every error toast offers Report this, and is counted. The toast is the one place the App shows an
  * error, so the offer is made where they all pass: no call site repeats it.

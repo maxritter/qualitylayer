@@ -14,26 +14,9 @@ import { PUBLICATION_CHECK_MS, PublicationRecovery, recoveryStride } from "./wat
 import { refreshWatchRoots, stopWatchState } from "./watch-refresh.ts"
 
 export {
-  classify,
   Hub,
   LIVE_EVENT_MS,
-  type StreamEvent,
 } from "./watch-hub.ts"
-
-/**
- * Watch the runtime root and each project's plans; returns a stop function once every folder is
- * watched. The page's pacing stretches with `pace` while the server is over its resource budget
- * (see resource-guard.ts).
- */
-export async function startWatching(
-  ctx: Ctx,
-  hub: Hub,
-  pace: Pace = new Pace(),
-): Promise<() => void> {
-  // One look at every folder and one baseline of it: nothing is announced meanwhile, so nothing is deferred.
-  const watching = await watchRuntime(ctx, hub, pace, { deferred: false })
-  return watching.stop
-}
 
 export type Watching = {
   stop: () => void

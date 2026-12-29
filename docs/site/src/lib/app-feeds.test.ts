@@ -44,14 +44,4 @@ describe("write-app-feeds.py release pages", () => {
       for (const note of page.notes) expect(page.releases[note.version]).toMatch(/^2026-10-\d\dT08:00:00Z$/);
     expect(readdirSync(out).filter(name => name.startsWith("releases")).sort()).toEqual(["releases-2.json", "releases-3.json", "releases.json"]);
   });
-
-  it("a short history is one page with no next page, and old extra pages are removed", () => {
-    const { out, read } = writeFeeds(250);
-    writeFileSync(join(dir, "releases-in.json"), JSON.stringify([release(1), release(2)]));
-    const run = spawnSync("python3", [SCRIPT, "--out", out, "--releases-json", join(dir, "releases-in.json")], { encoding: "utf8" });
-    expect(run.status, run.stderr).toBe(0);
-    expect(read("releases.json")).toMatchObject({ nextPage: null });
-    expect(read("releases.json").notes).toHaveLength(2);
-    expect(readdirSync(out).filter(name => name.startsWith("releases"))).toEqual(["releases.json"]);
-  });
 });

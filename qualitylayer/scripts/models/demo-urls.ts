@@ -6,15 +6,13 @@
 //   step route  `#/step/<task>/<step>` is the Slack DM route for a shared task, not a step of the
 //               person's own task (that is `#/task/<id>` with `?open=text:<Step>`)
 //
-// The current fixture directory must open every production demo moment. Historical routes keep
-// the older model's own renderer and are checked separately.
+// The current fixture directory must open every production demo moment.
 
 import { APP_MODEL, readCoverages } from "./app-coverage.ts"
 import type { Finding } from "./finding.ts"
 import type { Tree } from "./tree.ts"
 
 const DEMO_MOMENTS = "qualitylayer/src/ui/demo/task/moments.ts"
-const MODEL_MOMENTS = `${APP_MODEL}data.jsx`
 const CURRENT_MODEL = `${APP_MODEL}current-demo.html`
 
 const error = (id: string, message: string, fix: string): Finding => ({
@@ -31,20 +29,9 @@ export function demoMoments(source: string | undefined): string[] {
   return [...list.matchAll(/^\s*"([a-z0-9-]+)",?\s*$/gm)].map((match) => match[1] as string)
 }
 
-/** The ids of the model's moments; the ones with a `base` reuse another moment's page and need no demo state. */
-export function modelMoments(source: string | undefined): { own: string[]; based: string[] } {
-  const own: string[] = []
-  const based: string[] = []
-  for (const match of (source ?? "").matchAll(
-    /\{\s*id:\s*"([a-z0-9-]+)"(,\s*base:\s*"[^"]*")?,\s*label:/g,
-  ))
-    (match[2] ? based : own).push(match[1] as string)
-  return { own, based }
-}
-
-function linkedMoments(source: string, kind: "demo" | "history") {
+function linkedMoments(source: string) {
   return [...source.matchAll(/<a\s[^>]*>/g)].flatMap(([tag]) => {
-    const id = new RegExp(`\\bdata-${kind}-moment="([^"]+)"`).exec(tag)?.[1]
+    const id = /\bdata-demo-moment="([^"]+)"/.exec(tag)?.[1]
     return id === undefined
       ? []
       : [{ id, href: /\bhref="([^"]+)"/.exec(tag)?.[1]?.replaceAll("&amp;", "&") }]
@@ -56,7 +43,7 @@ const restoreFixtureLink = `restore the exact fixture link in ${CURRENT_MODEL}`
 function checkCurrentMomentLinks(html: string, known: ReadonlySet<string>): Finding[] {
   const findings: Finding[] = []
   const current = new Set<string>()
-  for (const { id, href } of linkedMoments(html, "demo")) {
+  for (const { id, href } of linkedMoments(html)) {
     if (!known.has(id) || current.has(id) || href !== `#moment-${id}`) {
       findings.push(
         error(
@@ -78,62 +65,6 @@ function checkCurrentMomentLinks(html: string, known: ReadonlySet<string>): Find
       )
   }
   return findings
-}
-
-function checkHistoricalMomentLinks(
-  tree: Tree,
-  html: string,
-  known: ReadonlySet<string>,
-): Finding[] {
-  const findings: Finding[] = []
-  const { own, based } = modelMoments(tree.read(MODEL_MOMENTS))
-  const prototypeIds = new Set([...own, ...based])
-  const historical = new Set<string>()
-  for (const { id, href } of linkedMoments(html, "history")) {
-    const page = `historical-${id}.html`
-    const hasExactSeed = tree
-      .read(`${APP_MODEL}${page}`)
-      ?.includes(`window.QL_MOMENT_PREVIEW=${JSON.stringify(id)};`)
-    const linksToFixture = href === page && hasExactSeed
-    if (!prototypeIds.has(id) || historical.has(id) || !linksToFixture) {
-      findings.push(
-        error(
-          `app/historical-demo-route/${id}`,
-          `Invalid or duplicate historical prototype link for "${id}"`,
-          restoreFixtureLink,
-        ),
-      )
-    } else historical.add(id)
-  }
-  for (const id of own) {
-    if (!known.has(id) && !historical.has(id))
-      findings.push(
-        error(
-          `app/missing-historical-demo-route/${id}`,
-          `The model does not link historical prototype moment "${id}"`,
-          restoreFixtureLink,
-        ),
-      )
-  }
-  return findings
-}
-
-function checkMomentDirectory(tree: Tree, known: ReadonlySet<string>): Finding[] {
-  const html = tree.read(CURRENT_MODEL) ?? ""
-  const missingAssets = ["current-demo.bundle.js", "current-demo.css"].filter(
-    (file) => !tree.has(`${APP_MODEL}${file}`),
-  )
-  return [
-    ...missingAssets.map((file) =>
-      error(
-        `app/missing-current-demo-asset/${file}`,
-        `The current demo is missing ${file}`,
-        `run bun ${APP_MODEL}current-demo.build.ts`,
-      ),
-    ),
-    ...checkCurrentMomentLinks(html, known),
-    ...checkHistoricalMomentLinks(tree, html, known),
-  ]
 }
 
 export function checkDemoUrls(tree: Tree): Finding[] {
@@ -172,6 +103,7 @@ export function checkDemoUrls(tree: Tree): Finding[] {
           `give each page the URL (with ?open= steps) that opens its own state, or set demo to null and say why in its note`,
         ),
       )
-  if (known.size > 0) findings.push(...checkMomentDirectory(tree, known))
+  if (known.size > 0)
+    findings.push(...checkCurrentMomentLinks(tree.read(CURRENT_MODEL) ?? "", known))
   return findings
 }

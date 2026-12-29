@@ -37,12 +37,6 @@ export const BRAND_LINE = "Quality by design";
 export const SHARE_DESCRIPTION = "Plan, implement and verify software with Claude Code, Codex and other coding agents. Source-available, with open-source factories.";
 /** The long video beside the short film: the hero's second watch action. Facts about it live in deep-dive.ts. */
 export const DEEP_DIVE = { label: "Deep dive", title: "Inside QualityLayer", href: "/inside" };
-/** One engineer's words about QualityLayer, relayed by Max on 2026-10-15. Quote it as it is; the attribution stays anonymous. */
-export const ENGINEER_QUOTE = "With QualityLayer, developing software with agents finally feels like doing real engineering again.";
-export const USER_QUOTE = {
-  text: "I just wanted to say how much I LOVE QualityLayer. I feel like my productivity shot through the roof!",
-  context: "QualityLayer user",
-};
 
 /** Conversation capabilities follow each supported agent’s native integration. */
 export const CHAT_GUIDANCE = "Nothing to plan? Chat with your coding agent instead.";

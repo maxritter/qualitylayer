@@ -26,8 +26,6 @@ import {
   SKILL_NAME,
 } from "./skill-names.ts"
 
-export { ARTIFACT_NAME, MANAGE_NAME, QUALITY_NAME, SKILL_NAME } from "./skill-names.ts"
-
 export type AgentTarget = {
   agent: NativeAgent
   label: string

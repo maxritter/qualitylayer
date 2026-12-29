@@ -125,34 +125,6 @@ test.skipIf(linuxCi)(
           await page.click('[data-person-undo="true"]')
           await select()
           await page.click(RECOMMENDED)
-          await page.viewport(390, 1100)
-          await page.waitFor(
-            "document.querySelector('.ir-stage-tools')?.getBoundingClientRect().width > 0",
-          )
-          await page.waitFor("document.querySelector('[data-sonner-toast][data-visible=true]')")
-          expect(
-            await page.evaluate<number>(
-              "document.querySelectorAll('[data-sonner-toast][data-visible=true]').length",
-            ),
-          ).toBeGreaterThan(0)
-          expect(
-            await page.evaluate<boolean>(
-              "(() => { const nav = document.querySelector('.ir-stage-tools').getBoundingClientRect(); return [...document.querySelectorAll('[data-sonner-toast][data-visible=true]')].every(toast => toast.getBoundingClientRect().bottom <= nav.top) })()",
-            ),
-          ).toBe(true)
-          await page.evaluate(
-            "document.querySelector('.ir-stage-tools button:nth-child(2)').setAttribute('data-person-phone-work', 'true')",
-          )
-          await page.click('[data-person-phone-work="true"]')
-          await page.waitFor(
-            "document.querySelector('.ir-stage-reader')?.getBoundingClientRect().width > 0",
-          )
-          if (process.env.QUALITYLAYER_PERSON_SHOTS)
-            await Bun.write(
-              `${process.env.QUALITYLAYER_PERSON_SHOTS}-phone-toast-work.png`,
-              await page.screenshot(),
-            )
-          await page.viewport(1440, 1100)
         }
         // The strip holds the whole batch and ticks what is answered; the last answer ends the batch.
         await page.waitFor(

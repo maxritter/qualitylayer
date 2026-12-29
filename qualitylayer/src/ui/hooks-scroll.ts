@@ -13,12 +13,14 @@ function scheduleScrollRestores(
   root: HTMLElement,
   want: number,
   isRestoring: () => boolean,
+  placed: () => void,
   give: () => void,
 ): ReturnType<typeof setTimeout>[] {
   return RESTORE_AT.map((ms, index) =>
     setTimeout(() => {
       if (!isRestoring()) return
       if (Math.abs(root.scrollTop - want) > 1) root.scrollTop = want
+      placed()
       if (index === RESTORE_AT.length - 1) give()
     }, ms),
   )
@@ -30,9 +32,17 @@ function attachScrollMemory(root: HTMLElement, route: string): () => void {
   const give = () => {
     restoring = false
   }
-  const timers = restoring ? scheduleScrollRestores(root, want, () => restoring, give) : []
+  let at = root.scrollTop
+  const placed = () => {
+    at = root.scrollTop
+  }
+  const timers = restoring ? scheduleScrollRestores(root, want, () => restoring, placed, give) : []
   let frame = 0
   const save = () => {
+    // A drawn page is a frame: a wheel over it reaches this window only as the scrolling it causes. The
+    // page getting shorter moves it too, but only to its end.
+    const end = root.scrollHeight - root.clientHeight
+    if (restoring && Math.abs(root.scrollTop - at) > 1 && root.scrollTop < end - 1) give()
     cancelAnimationFrame(frame)
     frame = requestAnimationFrame(() => {
       if (!restoring) storeScroll(route, root.scrollTop)

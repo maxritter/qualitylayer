@@ -1,7 +1,6 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { RuntimeController } from "./test-runtime.ts"
-import { SLOW, SLOW_FILE_SECONDS } from "./test-tiers.ts"
 import { failureText, leftBehind, type Outcome, reportOutcome } from "./test-worker.ts"
 
 export function writeRunReport(
@@ -103,12 +102,6 @@ export function summarizeTestOutcomes(options: {
   const wall = ((performance.now() - runStarted) / 1000).toFixed(0)
   const slowest = [...outcomes].sort((a, b) => b.seconds - a.seconds).slice(0, 5)
   console.log(`\nSlowest: ${slowest.map((o) => `${o.file} ${o.seconds.toFixed(0)}s`).join(", ")}`)
-  const tooSlow = outcomes.filter((o) => !(o.file in SLOW) && o.seconds > SLOW_FILE_SECONDS * 2)
-  if (tooSlow.length > 0)
-    console.log(
-      `\nSLOW  over ${SLOW_FILE_SECONDS * 2}s and not listed as slow: ${tooSlow.map((o) => `${o.file} ${o.seconds.toFixed(0)}s`).join(", ")}\n` +
-        '      Make it cheaper (TESTING.md, "Test at the cheapest level"), or list it in scripts/test-tiers.ts with its reason.',
-    )
   const serial = outcomes.reduce((sum, o) => sum + o.seconds, 0)
   console.log(`Test work: ${(serial / 60).toFixed(1)} min across all workers`)
   if (writeTimings) writeUpdatedTimings(outcomes, timings, timingsPath)

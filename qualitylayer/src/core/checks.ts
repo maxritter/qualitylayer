@@ -12,7 +12,6 @@ export {
   type CheckResult,
   type CheckScope,
   type CommandRunner,
-  checkProcessOptions,
   checkTimeoutMs,
   latestRuns,
   lockPath,

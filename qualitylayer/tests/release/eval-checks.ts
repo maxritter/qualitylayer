@@ -1,6 +1,5 @@
 // Checks over a kept task that one regular expression cannot make: they read two documents together
-// (the Plan's questions for helpers against the helpers' reports, the Plan's Done means against the
-// build's Proof order, the result page against the pull request body) or the shape of the task
+// (the Plan's Done means against the build's Proof order, the result page against the pull request body) or the shape of the task
 // cards. A phase eval names one as a command:
 //
 //   ["bun", "{eval-checks}", "<name>"]    run in the kept repository with QUALITYLAYER_HOME set
@@ -26,56 +25,6 @@ export function sectionOf(markdown: string, heading: string): string | null {
     } else if (/^##\s/.test(line)) return lines.slice(start + 1, i).join("\n")
   }
   return start === -1 ? null : lines.slice(start + 1).join("\n")
-}
-
-/** The numbers in a comma-and-range list: "1, 3" or "2-4" or "1 and 2". */
-function numbersIn(list: string): number[] {
-  const out = new Set<number>()
-  for (const m of list.matchAll(/(\d+)\s*[-–]\s*(\d+)/g))
-    for (let n = Number(m[1]); n <= Number(m[2]); n++) out.add(n)
-  for (const m of list.matchAll(/\d+/g)) out.add(Number(m[0]))
-  return [...out]
-}
-
-/**
- * The Plan's numbered questions for helpers (agents/01-plan.md › *Questions for helpers*) ask how the
- * code works today, and each is answered by a finding of a helper's report (`**Answers:** 1, 2`) or
- * listed under its *Open questions* (`Question 3:`); each report has its three sections, and every
- * report the Plan's *Findings* link to exists. A Plan with no questions for helpers read the code
- * itself: nothing to answer.
- */
-export function questionsAnsweredProblems(
-  planAgents: string,
-  reports: Record<string, string>,
-): string[] {
-  const numbers = [
-    ...(sectionOf(planAgents, "Questions for helpers") ?? "").matchAll(/^\s*(\d+)\.\s/gm),
-  ].map((m) => Number(m[1]))
-  const answered = new Set<number>()
-  for (const report of Object.values(reports)) {
-    for (const m of (sectionOf(report, "Findings") ?? "").matchAll(
-      /^\*\*Answers:\*\*[ \t]*([^\n]+)$/gm,
-    ))
-      for (const n of numbersIn(m[1] ?? "")) answered.add(n)
-    for (const m of (sectionOf(report, "Open questions") ?? "").matchAll(/Question (\d+):/g))
-      answered.add(Number(m[1]))
-  }
-  const problems = numbers
-    .filter((n) => !answered.has(n))
-    .map((n) => `question ${n} has no finding`)
-  if (
-    /\b(?:should we|we should|I recommend|I propose|let's)\b/i.test(
-      sectionOf(planAgents, "Questions for helpers") ?? "",
-    )
-  )
-    problems.push("Questions for helpers ask what should change, not how the code works today")
-  for (const [name, report] of Object.entries(reports))
-    for (const heading of ["Findings", "Code references", "Open questions"])
-      if (sectionOf(report, heading) === null) problems.push(`research/${name} has no ${heading}`)
-  for (const m of (sectionOf(planAgents, "Findings") ?? "").matchAll(/research\/([\w.-]+\.md)/g))
-    if (reports[m[1] as string] === undefined)
-      problems.push(`Findings links research/${m[1]}, which is not there`)
-  return [...new Set(problems)]
 }
 
 /**
@@ -224,17 +173,6 @@ function taskFolder(cwd: string): string {
 
 const read = (path: string): string | null => (existsSync(path) ? readFileSync(path, "utf8") : null)
 
-/** The research helpers' reports of a task folder, by file name. */
-function reportsIn(dir: string): Record<string, string> {
-  const folder = join(dir, "research")
-  if (!existsSync(folder)) return {}
-  return Object.fromEntries(
-    readdirSync(folder)
-      .filter((name) => name.endsWith(".md"))
-      .map((name) => [name, readFileSync(join(folder, name), "utf8")]),
-  )
-}
-
 /** The named check over the kept task in `cwd`, as its problems (empty when it passes). */
 export function runCheck(name: string, cwd: string): string[] {
   const dir = taskFolder(cwd)
@@ -244,8 +182,6 @@ export function runCheck(name: string, cwd: string): string[] {
     return text
   }
   switch (name) {
-    case "research-answered":
-      return questionsAnsweredProblems(doc("agents/01-plan.md"), reportsIn(dir))
     case "done-means-steps":
       return doneMeansStepProblems(doc("01-plan.md"))
     case "task-cards":

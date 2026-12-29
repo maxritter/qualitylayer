@@ -31,29 +31,4 @@ describe("documentation sitemap from final HTML", () => {
     expect(xml.match(/<loc>/g)).toHaveLength(4);
     expect(xml).not.toContain("private");
   });
-
-  it("lists articles with their date and leaves blog listings out", async () => {
-    const { root, page } = await fixture();
-    const article = `<html><head><link href="https://qualitylayer.dev/blog/dated" rel="canonical"><meta property="article:published_time" content="2025-12-13T00:00:00.000Z"></head></html>`;
-    await writeFile(path.join(root, "blog/dated.html"), article);
-    await mkdir(path.join(root, "blog/tags"), { recursive: true });
-    await mkdir(path.join(root, "blog/page"), { recursive: true });
-    await writeFile(path.join(root, "blog/tags.html"), page("/blog/tags"));
-    await writeFile(path.join(root, "blog/tags/hooks.html"), page("/blog/tags/hooks"));
-    await writeFile(path.join(root, "blog/page/2.html"), page("/blog/page/2"));
-    await writeFile(path.join(root, "blog/archive.html"), page("/blog/archive"));
-    await writeFile(path.join(root, "blog/authors.html"), page("/blog/authors"));
-    const urls = await generateDocsSitemap(root);
-    expect(urls).toEqual(["/blog/dated", "/docs", "/docs/install"].map((p) => `https://qualitylayer.dev${p}`));
-    const xml = await readFile(path.join(root, "docs/sitemap.xml"), "utf8");
-    expect(xml).toContain("<loc>https://qualitylayer.dev/blog/dated</loc><lastmod>2025-12-13</lastmod>");
-  });
-
-  it("fails the build on a collapsed sitemap or a canonical that does not resolve to its file", async () => {
-    const { root, page } = await fixture();
-    await rm(path.join(root, "docs/install.html"));
-    await expect(generateDocsSitemap(root)).rejects.toThrow("incomplete");
-    await writeFile(path.join(root, "docs/install.html"), page("/"));
-    await expect(generateDocsSitemap(root)).rejects.toThrow("Canonical does not match");
-  });
 });

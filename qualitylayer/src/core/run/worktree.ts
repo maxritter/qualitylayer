@@ -31,15 +31,6 @@ async function hasGitCryptKeys(commonDir: string): Promise<boolean> {
   return (await entry(gitCryptKeys(commonDir)))?.isDirectory() === true
 }
 
-/** Whether the checkout's repository holds git-crypt keys, so a new worktree needs them copied in. */
-export async function usesGitCrypt(ctx: Ctx, checkout: string): Promise<boolean> {
-  try {
-    return await hasGitCryptKeys((await gitIdentity(ctx, checkout)).commonDir)
-  } catch {
-    return false
-  }
-}
-
 type WorktreeSpec = {
   ctx: Ctx
   checkout: string

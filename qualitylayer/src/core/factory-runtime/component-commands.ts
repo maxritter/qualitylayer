@@ -24,7 +24,6 @@ import { shellArgv } from "./check-command-line.ts"
 import { buildScrubbedCheckEnv } from "./check-environment.ts"
 import { resolveContainedPath } from "./paths.ts"
 
-export { shellArgv } from "./check-command-line.ts"
 export { buildScrubbedCheckEnv } from "./check-environment.ts"
 
 export const DEFAULT_SLICE_TIMEOUT_SECONDS = 30

@@ -18,7 +18,6 @@ import type {
 } from "../../../core/conversation/types.ts"
 import { subscribeEventCount } from "../../hooks.ts"
 import {
-  CATCHUP_MAX_READS,
   type ConversationState,
   createGate,
   type Gate,
@@ -27,7 +26,7 @@ import {
 } from "./conversation-gate.ts"
 import { addEarlier, fillEvent, type Loaded } from "./model.ts"
 
-export { CATCHUP_MAX_READS, type ConversationState, OUTPUT_READ_MS }
+export { type ConversationState, OUTPUT_READ_MS }
 
 /** A signal without a payload, for the many small things that say "look again" (the terminal's output). */
 export type Pulse = {

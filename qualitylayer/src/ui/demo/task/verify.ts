@@ -17,13 +17,12 @@ import {
   demoLanes,
   demoVerifyAgents,
   demoVerifyDocument,
-  finalStages,
   modeOf,
   reading,
   type VerifyDemoMode,
 } from "./verify-docs.ts"
 
-export { demoLanes, demoVerifyAgents, demoVerifyDocument, finalStages, type VerifyDemoMode }
+export { demoLanes, demoVerifyAgents, demoVerifyDocument }
 
 type Mode = VerifyDemoMode
 

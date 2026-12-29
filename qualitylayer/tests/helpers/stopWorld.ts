@@ -11,10 +11,8 @@ import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
 import { open, record } from "../../src/core/gate/gate.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
-import type { StopView } from "../../src/core/stop/types.ts"
-import { stopViews } from "../../src/core/stop/views.ts"
 import { loadTask, registerProject, type Task } from "../../src/core/task/store.ts"
-import { type Ctx, type Result, realCtx } from "../../src/ctx.ts"
+import { type Result, realCtx } from "../../src/ctx.ts"
 import { taskDecisionRoute } from "../../src/server/task-decision-route.ts"
 import { underItsAgent } from "./processesAbove.ts"
 import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "./taskDocs.ts"
@@ -89,12 +87,6 @@ export async function planned(w: World) {
   await writeFile(plan, replaceBody(await w.ctx.fs.readFile(plan), TASK_PLAN))
   await writeFile(join(task.dir, "agents/01-plan.md"), TASK_PLAN_AGENTS)
   return { task, plan, id: `${w.repo.id}~${task.slug}` }
-}
-
-export const viewOf = async (ctx: Ctx, task: Task, stop: string): Promise<StopView> => {
-  const view = (await stopViews(ctx, task))[stop]
-  if (!view) throw new Error(`No stop ${stop}`)
-  return view
 }
 
 export async function approve(w: World, slug: string) {

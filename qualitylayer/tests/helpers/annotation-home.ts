@@ -4,18 +4,9 @@ import { join } from "node:path"
 import { jsonBytes, type RecordOwner } from "../../src/core/records/contract.ts"
 import { deriveRecordOwner } from "../../src/core/records/owner.ts"
 import type { ItemAnswerRecipient } from "../../src/core/task/item-answer-store.ts"
-import {
-  type AnswerAuthority,
-  type ItemAnswerRecord,
-  itemAnswerDeliveryId,
-} from "../../src/core/task/item-answers.ts"
+import type { ItemAnswerRecord } from "../../src/core/task/item-answers.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { memCtx } from "./memCtx.ts"
-
-export const answerItems: AnswerAuthority = {
-  items: [{ item: "plan:decision:format", doc: "01-plan.md", digest: "current-words" }],
-  receipts: [],
-}
 
 export const annotationAnswer = (extra: Record<string, unknown> = {}): ItemAnswerRecord => ({
   id: "c-answer",
@@ -33,13 +24,6 @@ export const itemRecipient = (): ItemAnswerRecipient & { receivedIds: string[] }
   session: "fixture-session",
   receivedIds: [],
 })
-export function receivedItemAnswers(
-  recipient: { receivedIds: string[] },
-  records: ItemAnswerRecord[],
-) {
-  recipient.receivedIds.push(...records.map(itemAnswerDeliveryId))
-}
-
 /** Real files and locks, fake clock/Git/network; all content belongs to this isolated directory. */
 export async function annotationHome(kind: "task" | "artifact" = "task") {
   const directory = await realpath(await mkdtemp(join(tmpdir(), "annotation-home-")))

@@ -122,9 +122,6 @@ const DIRECT_SPECIAL: Record<string, (ctx: Ctx, rest: string[]) => Promise<numbe
   },
 }
 
-/** The commands answered here, before the command table. */
-export const SPECIAL_COMMANDS = Object.keys(DIRECT_SPECIAL)
-
 export async function runSpecialCommand(
   ctx: Ctx,
   parsed: { command: string | undefined; rest: string[]; json: boolean },

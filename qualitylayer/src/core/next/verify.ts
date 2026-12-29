@@ -12,7 +12,7 @@ import { lostEvidence } from "../verification.ts"
 import { refused } from "./refusal.ts"
 import { base, type NextPayload } from "./shared.ts"
 
-export { checksFirst, finalPayload, verifyRecordErrors } from "#engine"
+export { finalPayload, verifyRecordErrors } from "#engine"
 
 /** Whether the last counted round passed and still stands on its proof and on the code it judged. */
 async function recordedPassStands(ctx: Ctx, task: Task): Promise<boolean> {

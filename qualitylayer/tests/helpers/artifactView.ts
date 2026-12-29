@@ -8,19 +8,6 @@ import { webExpect as expect } from "./webExpect.ts"
 export const artifactTools = (page: Page) =>
   page.locator('[data-testid="artifact-actions"], [data-testid="task-more"]')
 
-const themeTool = (page: Page) => page.getByTestId("artifact-theme")
-
-export async function chooseTheme(page: Page, theme: "Light" | "Dark"): Promise<void> {
-  const now = `${theme} page.`
-  if ((await themeTool(page).getAttribute("aria-label"))?.startsWith(now)) return
-  await themeTool(page).click()
-  await expect(themeTool(page)).toHaveAttribute("aria-label", new RegExp(`^${theme} page`))
-}
-
-/** One zoom step in. */
-export const zoomIn = (page: Page): Promise<void> =>
-  page.getByRole("button", { name: "Zoom in", exact: true }).click()
-
 /** Fit the width, whatever was chosen before. */
 export async function fitWidth(page: Page): Promise<void> {
   const zoom = page.getByTestId("artifact-zoom")
@@ -69,5 +56,10 @@ export async function showVariations(page: Page): Promise<void> {
   await expect(page.getByTestId("artifact-zoom").or(shown).first()).toBeVisible()
   if (await shown.isVisible()) return shown.click()
   await artifactTools(page).click()
-  await page.getByRole("menuitem", { name: "Try a variation" }).or(shown).first().click()
+  const first = page.getByRole("menuitem", { name: "Try a variation" })
+  await expect(first.or(shown).first()).toBeVisible()
+  if (await first.isVisible()) return first.click()
+  // The switch came while the menu opened: the menu lies over it.
+  await page.keyboard.press("Escape")
+  await shown.click()
 }

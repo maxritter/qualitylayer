@@ -3,7 +3,7 @@
 // marks them delivered; the agent applies each as an edit instruction and
 // removes it with `comments resolve`.
 
-export { delivered, markPicked, take } from "./comment-delivery.ts"
+export { delivered, take } from "./comment-delivery.ts"
 export { addComment, putDrafts } from "./comment-drafts.ts"
 export { addAnswers, putItemAnswer, takeImmediate } from "./comment-items.ts"
 export {

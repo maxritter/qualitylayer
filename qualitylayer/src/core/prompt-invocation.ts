@@ -13,10 +13,10 @@
 // `<pasted_content>` is the person's own paste and still does. Finding is pure and cheap; only the
 // line looks for the skill file.
 
-import { invocationLine, type PromptAgent, promptLine } from "./prompt-invocation-lines.ts"
+import { type PromptAgent, promptLine } from "./prompt-invocation-lines.ts"
 import { findMentionInLine, withoutInjected } from "./prompt-invocation-mention.ts"
 
-export { invocationLine, type PromptAgent, promptLine }
+export { type PromptAgent, promptLine }
 
 export type Invocation = {
   /** The command as written: `/ql`, `$ql` or `/qualitylayer`. */

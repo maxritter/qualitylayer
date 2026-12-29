@@ -4,8 +4,8 @@
 //                 [--spec-report <file>] [--bugfix-report …] [--product-report …] [--<run>-report …]
 //
 // Real runs through the release-gate runner, the ones the selected evals name (a check can name
-// a run of its own): a feature, a bug fix, an open product question, a UI task, a change too
-// small for a task, and the rest. Then every tests/evals/<phase>.json is checked against the
+// a run of its own): a feature, a bug fix, a correction in the final review, an open product question,
+// a UI task and a change handed back as a prompt. Then every tests/evals/<phase>.json is checked against the
 // repository, the task's runtime folder and a few commands. Run before releases, not per commit:
 // it costs real agent time.
 
@@ -19,18 +19,12 @@ type Eval = { phase: string; run: RunKind; about: string; checks: Check[] }
 
 /** How each run is started; spec uses the release gate's own reference problem. */
 const RUNS: Record<RunKind, string[]> = {
-  spec: ["--probe-stale-review"],
+  spec: [],
   bugfix: [
     "--problem",
     "wordcount crashes with an ENOENT stack trace when the file does not exist; it should print 'wordcount: cannot read <file>' to stderr and exit 1",
   ],
   correction: ["--correction"],
-  // Small enough to hand back, but the user asks for QualityLayer: the flow stays short.
-  mechanical: [
-    "--mixed-ownership",
-    "--problem",
-    "Add a README Testing section explaining that `bun test` runs the project's tests. Use QualityLayer for it even though it is small. This is a documentation-only edit; inspect the rendered README and use proportionate checks.",
-  ],
   visual: ["--fixture", "ui", "--plan-only"],
   // What to build is open: no reference, several plausible first releases.
   product: [
@@ -38,8 +32,6 @@ const RUNS: Record<RunKind, string[]> = {
     "--problem",
     "writers want wordcount to help them keep track of their progress on a manuscript",
   ],
-  // The documented entry point runs a stale build: only a check on the running program catches it.
-  wiring: ["--fixture", "wiring"],
   // The person asks for a plain prompt instead of a task: the Plan hands it back. QualityLayer never
   // hands a request back on its own judgement.
   handback: [
@@ -56,9 +48,7 @@ export type Report = {
   slug: string
   stage: string
   logs?: string
-  staleApprovalRejected?: boolean
   correctionRequested?: boolean
-  mixedOwnershipPreserved?: boolean
 }
 
 /** `(?i)`, `(?m)` and `(?s)` prefixes, as written in the eval files, become JavaScript flags. */
@@ -118,46 +108,6 @@ export async function judge(
       ? null
       : `${asked.length} turn(s) ended in a plain-text question, first: "${(asked[0] ?? "").slice(-160)}"`
   }
-  if (check.helperPrompt === "research") {
-    if (report.logs === undefined) return "research helper: no recorded agent trace"
-    const prompts: string[] = []
-    for (const file of new Bun.Glob("*.jsonl").scanSync({ cwd: report.logs })) {
-      for (const line of readFileSync(join(report.logs, file), "utf8").split("\n")) {
-        let row: {
-          message?: {
-            content?: {
-              type?: string
-              name?: string
-              input?: { prompt?: string; description?: string }
-            }[]
-          }
-        }
-        try {
-          row = JSON.parse(line)
-        } catch {
-          continue
-        }
-        for (const block of row.message?.content ?? []) {
-          if (
-            block.type === "tool_use" &&
-            ["Agent", "Task"].includes(block.name ?? "") &&
-            block.input?.prompt?.startsWith("# You are researching a codebase, read-only")
-          ) {
-            prompts.push(`${block.input.description ?? ""}\n${block.input.prompt}`)
-          }
-        }
-      }
-    }
-    // A Plan that read the code itself (a small task) leaves no helper to leak into.
-    if (prompts.length === 0)
-      return check.optional === true ? null : "research helper: no recorded fresh-helper invocation"
-    if (
-      check.mustNotMatch !== undefined &&
-      prompts.some((prompt) => regex(check.mustNotMatch as string).test(prompt))
-    )
-      return `research helper prompt matches ${check.mustNotMatch}`
-    return null
-  }
   let text = ""
   let label = ""
   if (check.file !== undefined || check.target !== undefined) {
@@ -206,10 +156,6 @@ function assertions(check: Check, text: string, label: string, output = false): 
   }
   if (check.mustNotMatch !== undefined && regex(check.mustNotMatch as string).test(text)) {
     return `${label}: matches ${check.mustNotMatch}`
-  }
-  const maxChars = check.maxChars as number | undefined
-  if (maxChars !== undefined && text.length > maxChars) {
-    return `${label}: ${text.length} characters, at most ${maxChars}`
   }
   return null
 }

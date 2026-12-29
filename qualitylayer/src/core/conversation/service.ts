@@ -18,20 +18,13 @@ import { readOpencode } from "./opencode.ts"
 import { mapPi, piState } from "./pi.ts"
 import {
   type CacheEntry,
-  CONVERSATION_CACHE_BYTES,
-  CONVERSATION_EVENT_BYTES,
   cachedEvents,
   clearConversationCache,
   clearWorkerConversationCache,
   continues,
   conversationCache,
-  conversationCacheBytes,
-  conversationCacheSize,
   cursorOf,
   freshEntry,
-  IDLE_MS,
-  MAX_ENTRIES,
-  STOPPED_IDLE_MS,
   sequenceOf,
   sweepCaches,
 } from "./service-cache.ts"
@@ -53,19 +46,7 @@ import {
   type MapResult,
 } from "./types.ts"
 
-export {
-  CONVERSATION_CACHE_BYTES,
-  CONVERSATION_EVENT_BYTES,
-  cachedEvents,
-  clearConversationCache,
-  clearWorkerConversationCache,
-  continues,
-  conversationCacheBytes,
-  conversationCacheSize,
-  IDLE_MS,
-  MAX_ENTRIES,
-  STOPPED_IDLE_MS,
-}
+export { cachedEvents, clearConversationCache, clearWorkerConversationCache, continues }
 
 export type NativeRun = RunRecord & { agent: NativeAgent }
 export const nativeRun = (run: RunRecord): run is NativeRun => run.agent !== "other"

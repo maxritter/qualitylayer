@@ -139,6 +139,8 @@ test("jira-sync hands the summary back, or posts it with the person's own comman
     data: { issue: "SHOP-12", posted: false, markdown: expect.stringContaining("Paging") },
   })
 
+  // The stand-in for the person's own command line is a shell script, which Windows cannot start.
+  if (process.platform === "win32") return
   const bin = join(w.root, "jira-bin")
   const log = join(w.root, "acli.log")
   await mkdir(bin)

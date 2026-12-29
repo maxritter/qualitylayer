@@ -2,15 +2,9 @@
 // (waiting a bounded time) and used in order, so a link can land on a popover, dialog, menu or tab the
 // way a person would reach it. Demo only: nothing here is imported by the shipped App.
 
-import {
-  type OpenStep,
-  type ParsedKey,
-  parseKey,
-  parseOpenSteps,
-  parseStep,
-} from "./open-steps-parse.ts"
+import { type OpenStep, type ParsedKey, parseOpenSteps } from "./open-steps-parse.ts"
 
-export { type OpenStep, type ParsedKey, parseKey, parseOpenSteps, parseStep }
+export { type OpenStep, parseOpenSteps }
 
 export const STEP_TIMEOUT_MS = 5000
 const POLL_MS = 50

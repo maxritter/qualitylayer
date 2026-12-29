@@ -7,14 +7,13 @@
 import { spawn } from "node:child_process"
 import { createRequire } from "node:module"
 import { existsSync, readFileSync } from "node:fs"
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises"
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import { dirname, extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { TERMINAL_FONTS, terminalFontSource } from "../../../../qualitylayer/src/ui/agent-window/fonts.ts"
-import { assertSameSource, captureSource } from "../capture-source.mjs"
-import { checkStyles, runBrowserTours, TOURS } from "./check-tour.mjs"
+import { checkStyles, runBrowserTours } from "./check-tour.mjs"
 import { CHAPTERS, DEMO_CHROME_ARGS } from "./story.mjs"
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -85,24 +84,8 @@ async function presenterProblems(browser, opts) {
   return runCheck(browser, { ...opts, theme: "dark", overlay: readFileSync(join(here, "overlay.js"), "utf8") })
 }
 
-async function record(source, status, opts) {
-  const receipt = {
-    ...source,
-    status,
-    mode: "private-source-build",
-    checkedAt: new Date().toISOString(),
-    chapters: CHAPTERS.map((chapter) => chapter.id).filter((id) => !opts.only || opts.only.includes(id)),
-    tours: TOURS,
-    viewport: { width: opts.width, height: opts.height },
-  }
-  const text = JSON.stringify(receipt, null, 2) + "\n"
-  await writeFile(join(opts.out, "demo-check.json"), text)
-  if (!opts.only && source.sourceDirtyFiles.length === 0) await writeFile(join(site, "public/product/demo-check.json"), text)
-}
-
 const opts = options(process.argv.slice(2))
 await mkdir(opts.out, { recursive: true })
-const source = captureSource(repo, { review: true })
 const scratch = await mkdtemp(join(tmpdir(), "ql-demo-check-"))
 let server
 let browser
@@ -114,13 +97,8 @@ try {
   browser = await chromium.launch({ headless: true, args: DEMO_CHROME_ARGS, ...(existsSync(CHROME) ? { executablePath: CHROME } : {}) })
   const run = { ...opts, base: server.url }
   const problems = (await checkStyles(browser, run)) + (await presenterProblems(browser, run)) + (await runBrowserTours(browser, run))
-  assertSameSource(source, captureSource(repo, { review: true }))
-  await record(source, problems ? "failed" : source.sourceDirtyFiles.length ? "unqualified" : "passed", opts)
   console.log(`${problems ? `${problems} problem(s)` : "The demo works"}; pictures in ${opts.out}`)
   process.exitCode = problems ? 1 : 0
-} catch (error) {
-  await record(source, "failed", opts)
-  throw error
 } finally {
   await browser?.close()
   await server?.stop()

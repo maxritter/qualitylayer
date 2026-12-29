@@ -16,7 +16,6 @@ import { type CardLink, useShareLink } from "./use-share-link.ts"
 import "./export.css"
 import "./share.css"
 
-export { downloadExport } from "./download-export.ts"
 export type { ExportScope, ExportWriter } from "./ShareFile.tsx"
 
 export type ShareCardProps = ExportSource & {

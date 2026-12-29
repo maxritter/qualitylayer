@@ -14,7 +14,6 @@
     "test": "vitest run --maxWorkers=2",
     "screenshots": "node tools/website-screenshots.mjs",
     "media:check": "node tools/check-captures.mjs",
-    "media:refresh": "node tools/check-captures.mjs --refresh",
     "demo": "node tools/demo/present.mjs",
     "demo:check": "node tools/demo/check.mjs",
     "test:checkout": "node scripts/check-checkout.mjs",

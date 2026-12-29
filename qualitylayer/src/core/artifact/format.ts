@@ -9,7 +9,6 @@ export {
   type ArtifactMeta,
   type ArtifactSection,
   artifactMeta,
-  labelParts,
   metaContent,
   titleOfName,
   wireframePage,

@@ -953,9 +953,6 @@ const REACHED: Record<string, Reached> = {
   importer: { through: "plan" },
 }
 
-/** The demo tasks that carry documents of their own. */
-export const DEMO_STORY_IDS: readonly string[] = Object.keys(REACHED)
-
 /** The steps a task has a file for. */
 export function writtenSteps(id: string): Step[] {
   const reached = REACHED[id]

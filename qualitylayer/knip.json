@@ -4,6 +4,12 @@
   "entry": [
     "src/main.ts",
     "src/ui/main.tsx",
+    // The demo, built by the website (docs/site/vite.config.ts).
+    "src/ui/demo/main.tsx",
+    // Run by hand to draw the demo's pages and their pictures.
+    "src/ui/demo/pages/source/*.{ts,css}",
+    // The App model draws its pages with the real parts.
+    "artifacts/app/**/*.tsx",
     "scripts/*.ts",
     // The encrypted build and release scripts, run by package.json, CI or by path.
     "scripts/build/*.ts",
@@ -17,12 +23,10 @@
     "tests/helpers/answers-app-fixture.ts",
     // Playwright --config entry and Bun.build browser fixtures named by e2e tests.
     "tests/fixtures/browser/*.tsx",
-    "tests/release/*.ts",
-    // Run by hand against an installed App (native-flow.md), or spawned by git-installer.test.ts.
-    "tests/memory-e2e/installed-ui-browser.ts",
-    "tests/memory-e2e/installed-ui-observe.ts",
-    "tests/memory-e2e/native-flow-run.ts",
-    "tests/memory-e2e/git-installer-native-probe.ts",
+    // The real-agent runs package.json starts; what they do not import is dead.
+    "tests/release/{run-agent,evals,activation}.ts",
+    // tests/evals/*.json start it by path.
+    "tests/release/eval-checks.ts",
     // scripts/build/build.ts bundles it as the file of its own that the server serves as /mermaid.js.
     "src/ui/reader/mermaid-entry.ts",
     // Opened headless by server/document-export.ts for `plan export` and `verify export`.
@@ -32,14 +36,10 @@
     "src/ui/review-workspace/diffs-entry.ts",
     // server/ui-assets.ts bundles the first-run tour as a file of its own, loaded on its first start.
     "src/ui/tour/entry.tsx",
-    // The WSL2 proof runs on a runner (app-proof.yml), never from a suite; `proof:docker` names the other.
-    "tests/proof/wsl.ts"
   ],
   "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.ts", "tests/**/*.{ts,tsx}"],
   "compilers": { "css": true },
   "ignore": [
-    // The website's Cockpit tour imports this demo source (docs/site/vite.config.ts).
-    "src/ui/demo/**",
     // The Claude Code mod: loaded by Claude Code through hooks.json, embedded by src/workflow/mod-files.ts.
     "src/workflow/mod/**",
     // The reference projects the release gate and the evals hand to a real agent.
@@ -63,6 +63,9 @@
     "src/ui/tour/stops.ts": ["duplicates"]
   },
   "ignoreDependencies": [
+    // Built into the App model's own bundle.
+    "terminal-preview-fonts",
+    "terminal-preview-images",
     // scripts/build/build.ts runs node_modules/.bin/tailwindcss, which this package provides.
     "@tailwindcss/cli",
     // The agent window's terminal fonts: src/ui/agent-window/fonts.ts names their files by package path.

@@ -10,14 +10,11 @@ import { err, ok, type Result } from "../ctx.ts"
 import { type OpenHow, TEXT_FILES } from "./open-file-platform.ts"
 
 export {
-  linuxOpener,
   type Opener,
-  type OpenerHost,
   type OpenHow,
   openerArgv,
   openFile,
   systemOpener,
-  windowsPath,
 } from "./open-file-platform.ts"
 
 const TEXT_ONLY = "Open starts text files only; Reveal shows any file in its folder."

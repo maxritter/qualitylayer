@@ -94,12 +94,3 @@ export const statusWords = (attempt: StageAttemptRecord, idle = false): string =
 
 export const isOpen = (attempt: StageAttemptRecord | undefined): boolean =>
   attempt?.status === "running" || attempt?.status === "queued"
-
-/** The first sentence that says something: headings, code, lists and lead-ins ("Run this:") left out. */
-export function firstSentence(markdown: string): string {
-  const prose = markdown
-    .replace(/```[\s\S]*?```/g, "")
-    .split("\n")
-    .find((line) => /^[^\s#\-*|>].*[^:\s]\s*$/.test(line) && !/^\d+\./.test(line))
-  return firstClause((prose ?? "").replace(/[`*_]/g, ""))
-}

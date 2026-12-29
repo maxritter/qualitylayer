@@ -4,7 +4,7 @@
 // other task documents are in taskDocs.ts, whose Plan's agents' file holds the contract the first
 // card names.
 
-import { PLAN_CONTRACT, TASK_BUG_CARDS, TASK_CARDS } from "./taskDocs.ts"
+import { PLAN_CONTRACT } from "./taskDocs.ts"
 
 const MODULES = `## Modules
 
@@ -13,72 +13,6 @@ const MODULES = `## Modules
 | The version constant | the build define list | the existing define for the build date | Deleting it would copy the version into every caller |
 
 `
-
-/** The cards of the feature: two slices, their cards, the proof order and the modules. */
-export const FIXTURE_CARDS = TASK_CARDS.replace("## Notes", `${MODULES}## Notes`)
-
-/** A bug's cards: the reproduce and fix cards (the contract its first card names is the Plan's). */
-export const FIXTURE_CARDS_BUGFIX = TASK_BUG_CARDS
-
-/**
- * Valid cards of several slices, one trivial task each. Slice n owns `src/slice-n.ts`
- * unless `files` says otherwise; `depends` is the raw value of its `**Depends on:**` line.
- */
-export function cardsOfSlices(
-  slices: {
-    depends?: string
-    /** The raw value of its `**Commits with:**` line. */
-    commitsWith?: string
-    files?: string[]
-    shared?: string
-  }[],
-): string {
-  const parts = ["# For agents: several slices\n", "## Task cards\n"]
-  const cards: string[] = []
-  for (const [index, slice] of slices.entries()) {
-    const n = index + 1
-    const files = slice.files ?? [`src/slice-${n}.ts`]
-    parts.push(
-      [
-        `### Slice ${n}: Slice ${n} works`,
-        "",
-        `After this slice \`app --slice-${n}\` works.`,
-        "",
-        "```diff",
-        ...files.map((file) => `+${file}  + slice ${n}`),
-        "```",
-        ...(slice.depends !== undefined ? ["", `**Depends on:** ${slice.depends}`] : []),
-        ...(slice.commitsWith !== undefined ? ["", `**Commits with:** ${slice.commitsWith}`] : []),
-        ...(slice.shared !== undefined ? ["", `**Shared output:** \`${slice.shared}\``] : []),
-        "",
-        `- [ ] T${n} Build slice ${n}`,
-        "",
-        "**Validation:** automated: `bun test` · manual: none",
-        "",
-      ].join("\n"),
-    )
-    cards.push(
-      [
-        `#### T${n}`,
-        `- **Objective:** Add the file for slice ${n}.`,
-        ...(n === 1
-          ? [
-              `- **Design:** "${PLAN_CONTRACT}", "The build passes the version in as a define", "One constant, one branch in the dispatch"`,
-            ]
-          : []),
-        `- **Files:** ${files.map((file) => `\`${file}\``).join(", ")}`,
-        "- **Trivial:** `tests/cli.test.ts` already covers it.",
-        "- **Done when:**",
-        `  - slice ${n} works`,
-        "  - verify: `bun test tests/cli.test.ts`",
-        "",
-      ].join("\n"),
-    )
-  }
-  parts.push(...cards)
-  parts.push(proofOrder(slices.length), MODULES, "## Notes\n", "## Checks\n")
-  return parts.join("\n")
-}
 
 /** The *Proof order* of the Plan's two steps: A1 after the first slice, A2 after the last. */
 const proofOrder = (slices: number): string =>

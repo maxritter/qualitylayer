@@ -2,6 +2,7 @@
 // around it already (the answers, the review, the points with their proof) and in the words a person
 // reads. Pure: the Markdown in, the Markdown out.
 
+import { withoutNotes } from "../../../core/spans.ts"
 import { stripFrontmatter } from "../../reader/doc-markdown.ts"
 
 /** The sections of a document the lines above it hold already. */
@@ -30,15 +31,11 @@ const withoutRepeats = (markdown: string) =>
   markdown.replace(/^#\s[^\n]*\n?/m, "").replace(/^```ql-data\b[\s\S]*?^```[^\S\n]*$/gm, "")
 
 const PROOF_TITLE = "Done means"
-const WORDLESS = /<!--[\s\S]*?-->/g
 
 /** Whether a part says anything; an artifact or a diagram is said too. */
 const says = (markdown: string): boolean =>
   /<!--\s*ql:artifact\b/.test(markdown) ||
-  markdown
-    .replace(/^##[^\n]*\n?/, "")
-    .replace(WORDLESS, "")
-    .trim() !== ""
+  withoutNotes(markdown.replace(/^##[^\n]*\n?/, "")).trim() !== ""
 
 export type PlainDocument = {
   /** What stands before and after the points with their proof; one text when they are not cut out. */

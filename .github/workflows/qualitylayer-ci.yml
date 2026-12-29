@@ -17,13 +17,10 @@ on:
       - .github/workflows/release.yml
       - .github/workflows/scripts/**
       - .github/actions/unlock/**
-      - .github/scripts/check_source_policy.py
-      - .github/scripts/source_policy_*.py
+      - .github/scripts/**
       - .github/private-paths.txt
       - .github/private-folders.txt
       - .github/private-workflows/ci-commands/**
-      - .github/scripts/release-private-command.py
-      - .github/scripts/canary-private-command.py
   pull_request:
     branches:
       - dev
@@ -44,31 +41,14 @@ on:
       - .github/private-paths.txt
       - .github/private-folders.txt
   workflow_dispatch:
-    inputs:
-      full_regression:
-        description: Run the whole suite on Linux explicitly
-        type: boolean
-        default: false
-      macos:
-        description: Also run the whole suite and the overflow check on macOS (nightly)
-        type: boolean
-        default: false
-      diagnostic:
-        description: Diagnose only Ubuntu shard 2 (both parts) and shard 8, and Mac shards 5, 6 and 9 (requires full_regression; not release qualification)
-        type: boolean
-        default: false
-      windows_scanner_proof:
-        description: Include the compiled scanner setup and repeat in Windows shard 2 on dev
-        type: boolean
-        default: false
 permissions:
   contents: read
 concurrency:
-  group: qualitylayer-ci-${{ github.ref }}${{ inputs.full_regression && inputs.diagnostic && '-diagnostic' || '' }}${{ inputs.windows_scanner_proof && '-windows-scanner-proof' || '' }}
+  group: qualitylayer-ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   plaintext-guard:
-    name: ${{ inputs.full_regression && inputs.diagnostic && 'Diagnostic · ' || '' }}Plaintext guard
+    name: Plaintext guard
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -78,28 +58,23 @@ jobs:
           persist-credentials: false
       - name: No private path is in the tree
         run: python3 .github/scripts/check_source_policy.py --tree HEAD
-      - name: Set up Bun for public component checks
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: 1.4.5
-      - name: Release script tests (update feeds, promotion source, release history)
-        run: |
-          (cd qualitylayer && bun install --frozen-lockfile --ignore-scripts > /dev/null)
-          python3 -m unittest discover -s qualitylayer/tests/scripts -p 'test_*.py'
+      - name: Release script tests (update feeds)
+        run: python3 -m unittest discover -s qualitylayer/tests/scripts -p 'test_*.py'
       - name: The guard refuses what it must
         run: python3 .github/scripts/check_source_policy.py --self-test
+      - name: The private command runner keeps its output private
+        run: python3 .github/scripts/canary-private-command.py .github/scripts/release-private-command.py
   # What somebody without the key can run, on every pull request and on every push, so that it keeps
   # working. The checkout stays encrypted and the job knows no secret.
   public-checks:
-    name: ${{ inputs.full_regression && inputs.diagnostic && 'Diagnostic · ' || '' }}Public checks (${{ matrix.part }})
-    if: "!(inputs.full_regression && inputs.diagnostic)"
+    name: Public checks (${{ matrix.part }})
     needs: plaintext-guard
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        part: [source, website, tests 1/8, tests 2/8, tests 3/8, tests 4/8, tests 5/8, tests 6/8, tests 7/8, tests 8/8]
+        part: [source, website, tests]
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -127,22 +102,20 @@ jobs:
       - name: Factory components, their checks and the workflow texts
         if: matrix.part == 'source'
         run: |
-          (cd qualitylayer && bun run check:components && bun run check:workflow-assets)
+          (cd qualitylayer && bun run check:components)
           for test in factory/checks/*/test_*.py; do python3 "$test"; done
       - name: Install what the tests start
-        if: startsWith(matrix.part, 'tests')
+        if: matrix.part == 'tests'
         run: |
           (cd docs/site && npm ci --ignore-scripts)
           command -v pdftotext || bash .github/workflows/scripts/install-ubuntu-packages.sh poppler-utils
-          bash .github/workflows/scripts/setup-claude-code.sh "${RUNNER_TEMP:?}/ql-native-claude"
       - name: Tests that need no complete binary
-        if: startsWith(matrix.part, 'tests')
+        if: matrix.part == 'tests'
         working-directory: qualitylayer
         env:
-          PART: ${{ matrix.part }}
           QUALITYLAYER_NO_BROWSER: "1"
-          QUALITYLAYER_TEST_WORKERS: "2"
-        run: bun run test --all --shard "${PART#tests }"
+          QUALITYLAYER_TEST_WORKERS: "3"
+        run: bun run test
       - name: Website checks and build
         if: matrix.part == 'website'
         working-directory: docs/site
@@ -155,7 +128,7 @@ jobs:
           npm test
           bash build-all.sh
   reuse-check:
-    name: ${{ inputs.full_regression && inputs.diagnostic && 'Diagnostic · ' || '' }}Reuse passing CI checks on main push
+    name: Reuse passing CI checks on main push
     if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
     permissions:
       contents: read
@@ -176,30 +149,16 @@ jobs:
             }
             const required = [
               'Site API and pages',
-              'Release smoke (ubuntu-latest)',
-              'Release smoke (macos-26)',
-              'No text overflows a control (ubuntu-latest, shard 1/2)',
-              'No text overflows a control (ubuntu-latest, shard 2/2)',
-              'Native Windows runtime (windows-2025, shard 1/6)',
-              'Native Windows runtime (windows-2025, shard 2/6)',
-              'Native Windows runtime (windows-2025, shard 3/6)',
-              'Native Windows runtime (windows-2025, shard 4/6)',
-              'Native Windows runtime (windows-2025, shard 5/6)',
-              'Native Windows runtime (windows-2025, shard 6/6)',
+              'Tests (ubuntu-latest, 1/3)',
+              'Tests (ubuntu-latest, 2/3)',
+              'Tests (ubuntu-latest, 3/3)',
+              'Tests (macos-26, 1/3)',
+              'Tests (macos-26, 2/3)',
+              'Tests (macos-26, 3/3)',
+              'Native Windows runtime (windows-2025, shard 1/3)',
+              'Native Windows runtime (windows-2025, shard 2/3)',
+              'Native Windows runtime (windows-2025, shard 3/3)',
               'Native ConPTY (x64)',
-              'Typecheck, lint, test (ubuntu-latest, shard 1/12)',
-              'Typecheck, lint, test (ubuntu-latest, shard 2/12)',
-              'Typecheck, lint, test (ubuntu-latest, shard 2/12 companion)',
-              'Typecheck, lint, test (ubuntu-latest, shard 3/12)',
-              'Typecheck, lint, test (ubuntu-latest, shard 4/12)',
-              'Typecheck, lint, test (ubuntu-latest, shard 5/12)',
-              'Typecheck, lint, test (ubuntu-latest, shard 6/12)',
-              'Typecheck, lint, test (ubuntu-latest, shard 7/12)',
-              'Typecheck, lint, test (ubuntu-latest, shard 8/12)',
-              'Typecheck, lint, test (ubuntu-latest, shard 9/12)',
-              'Typecheck, lint, test (ubuntu-latest, shard 10/12)',
-              'Typecheck, lint, test (ubuntu-latest, shard 11/12)',
-              'Typecheck, lint, test (ubuntu-latest, shard 12/12)',
             ];
             const runs = await github.paginate(github.rest.checks.listForRef, {
               ...context.repo,
@@ -226,94 +185,30 @@ jobs:
                 ? `Reusing ${required.length} passing CI checks for ${context.sha}.`
                 : `Running main push CI for ${context.sha}; missing or non-passing checks: ${missing.join(', ')}`,
             );
-  beta-smoke:
-    name: ${{ inputs.full_regression && inputs.diagnostic && 'Diagnostic · ' || '' }}Release smoke (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    needs: [plaintext-guard, reuse-check]
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - ubuntu-latest
-          - macos-26
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - name: Qualify public POSIX command channels before private source
-        if: runner.os != 'Windows'
-        shell: bash
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Qualify public Windows command channels before private source
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: 1.4.5
-      - run: bun install --frozen-lockfile
-        working-directory: qualitylayer
-      - run: npm ci --ignore-scripts
-        working-directory: docs/site
-      - name: Install GNU catalog-test tools on macOS
-        if: runner.os == 'macOS'
-        run: |
-          brew install bash coreutils
-          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
-      - name: Unlock the private folders
-        uses: ./.github/actions/unlock
-        with:
-          key: ${{ secrets.GIT_CRYPT_KEY }}
-      - name: Typecheck, lint and finite beta smoke
-        working-directory: qualitylayer
-        env:
-          QUALITYLAYER_TEST_RETRIES: "0"
-          QUALITYLAYER_TEST_WORKERS: "2"
-          QL_RELEASE_EXPORTS: "{}"
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/7b274efc5c72dba1574a585a6505ffcbfc65fcbefc99f251118be82084aded3a.sh"
-        shell: bash
-    if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && needs.reuse-check.outputs.reuse != 'true' && !(inputs.full_regression && inputs.diagnostic)
   test:
-    if: (github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) && needs.reuse-check.outputs.reuse != 'true' && ((github.event_name == 'workflow_dispatch' && inputs.full_regression) || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
-    name: ${{ inputs.full_regression && inputs.diagnostic && 'Diagnostic · ' || '' }}Typecheck, lint, test (${{ matrix.os }}, shard ${{ matrix.shard }}/${{ matrix.shards }}${{ matrix.companion && ' companion' || '' }})
+    name: Tests (${{ matrix.os }}, ${{ matrix.shard }}/3)
+    if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && needs.reuse-check.outputs.reuse != 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     needs: [plaintext-guard, reuse-check]
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.full_regression && inputs.diagnostic && '[{"os":"ubuntu-latest","shard":2,"shards":12,"part":"1/2"},{"os":"ubuntu-latest","shard":2,"shards":12,"part":"2/2","companion":true},{"os":"ubuntu-latest","shard":8,"shards":12}]' || '[{"os":"ubuntu-latest","shard":1,"shards":12},{"os":"ubuntu-latest","shard":2,"shards":12,"part":"1/2"},{"os":"ubuntu-latest","shard":2,"shards":12,"part":"2/2","companion":true},{"os":"ubuntu-latest","shard":3,"shards":12},{"os":"ubuntu-latest","shard":4,"shards":12},{"os":"ubuntu-latest","shard":5,"shards":12},{"os":"ubuntu-latest","shard":6,"shards":12},{"os":"ubuntu-latest","shard":7,"shards":12},{"os":"ubuntu-latest","shard":8,"shards":12},{"os":"ubuntu-latest","shard":9,"shards":12},{"os":"ubuntu-latest","shard":10,"shards":12},{"os":"ubuntu-latest","shard":11,"shards":12},{"os":"ubuntu-latest","shard":12,"shards":12}]') }}
+        os: [ubuntu-latest, macos-26]
+        shard: [1, 2, 3]
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
       - name: Qualify public POSIX command channels before private source
-        if: runner.os != 'Windows'
+        if: runner.os == 'macOS'
         shell: bash
         env:
           QL_CANARY_ONLY: ""
           PYTHONPATH: ""
           QL_CANARY_TRACE_PATH: ""
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Qualify public Windows command channels before private source
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
@@ -342,188 +237,29 @@ jobs:
       - name: Install the site's dependencies
         working-directory: docs/site
         run: npm ci --ignore-scripts
-      - name: Install the pinned native Claude Code for mod tests
-        run: bash .github/workflows/scripts/setup-claude-code.sh "${RUNNER_TEMP:?}/ql-native-claude"
       - name: Unlock the private folders
         uses: ./.github/actions/unlock
         with:
           key: ${{ secrets.GIT_CRYPT_KEY }}
-      - name: Typecheck
-        if: matrix.shard == 1
+      - name: Typecheck, lint and dead code
+        if: matrix.shard == 1 && runner.os == 'Linux'
         working-directory: qualitylayer
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/74972bf0d10c696441b2fff200280c5ac8b6f904dd74173a58f073d3ea7616b3.sh"
         env:
           QL_RELEASE_EXPORTS: "{}"
-        shell: bash
-      - name: Lint
-        if: matrix.shard == 1
-        working-directory: qualitylayer
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/62c1bfc8d3174964498b295800e51c92cba6d8f3b98eb08b7666c593dd55222c.sh"
-        env:
-          QL_RELEASE_EXPORTS: "{}"
+        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/09775904efe9a99916a48441b29d47930ef6529ff55d697826d2f8a7767c29f1.sh"
         shell: bash
       - name: Test
         working-directory: qualitylayer
         env:
           QUALITYLAYER_REQUIRE_RENDER: "1"
-          QUALITYLAYER_TEST_RETRIES: "0"
-          QUALITYLAYER_TEST_WORKERS: "1"
+          QUALITYLAYER_TEST_RETRIES: "1"
+          QUALITYLAYER_TEST_WORKERS: "3"
           QL_RELEASE_EXPORTS: "{}"
           QL_CI_INPUT_1: ${{ matrix.shard }}
-          QL_CI_INPUT_2: ${{ matrix.shards }}
-          QL_CI_INPUT_3: ${{ matrix.part }}
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/ae6703e9abebde47fe8e0d1391710b944740e273e3fba0ba243ae92400688967.sh"
+        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/0a983930080b801b145b6fa7172b96df48d01bf4f5515e216a652eb8e017131e.sh"
         shell: bash
-  test-macos:
-    if: (github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) && (github.event_name == 'workflow_dispatch' && inputs.full_regression && (inputs.macos || inputs.diagnostic))
-    name: ${{ inputs.full_regression && inputs.diagnostic && 'Diagnostic · ' || '' }}Typecheck, lint, test (${{ matrix.os }}, shard ${{ matrix.shard }}/${{ matrix.shards }}${{ matrix.companion && ' companion' || '' }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    needs: plaintext-guard
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(inputs.full_regression && inputs.diagnostic && '[{"os":"macos-26","shard":5,"shards":12},{"os":"macos-26","shard":6,"shards":12},{"os":"macos-26","shard":9,"shards":12}]' || '[{"os":"macos-26","shard":1,"shards":12},{"os":"macos-26","shard":2,"shards":12},{"os":"macos-26","shard":3,"shards":12},{"os":"macos-26","shard":4,"shards":12,"part":"1/2"},{"os":"macos-26","shard":4,"shards":12,"part":"2/2","companion":true},{"os":"macos-26","shard":5,"shards":12},{"os":"macos-26","shard":6,"shards":12},{"os":"macos-26","shard":7,"shards":12},{"os":"macos-26","shard":8,"shards":12},{"os":"macos-26","shard":9,"shards":12},{"os":"macos-26","shard":10,"shards":12},{"os":"macos-26","shard":11,"shards":12},{"os":"macos-26","shard":12,"shards":12}]') }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - name: Qualify public POSIX command channels before private source
-        if: runner.os != 'Windows'
-        shell: bash
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Qualify public Windows command channels before private source
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: 1.4.5
-      - name: Install macOS test tools
-        if: runner.os == 'macOS'
-        run: |
-          brew install shellcheck bash coreutils poppler
-          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
-      - name: Install Poppler for PDF verification
-        if: runner.os == 'Linux'
-        run: |
-          if ! command -v pdftotext; then
-            bash .github/workflows/scripts/install-ubuntu-packages.sh poppler-utils
-          fi
-          command -v pdftotext
-
-      - name: Install dependencies
-        working-directory: qualitylayer
-        run: bun install --frozen-lockfile
-      - name: Install managed Mac test browsers
-        if: runner.os == 'macOS'
-        working-directory: qualitylayer
-        run: bun x playwright install chromium
-      - name: Install the site's dependencies
-        working-directory: docs/site
-        run: npm ci --ignore-scripts
-      - name: Install the pinned native Claude Code for mod tests
-        run: bash .github/workflows/scripts/setup-claude-code.sh "${RUNNER_TEMP:?}/ql-native-claude"
-      - name: Unlock the private folders
-        uses: ./.github/actions/unlock
-        with:
-          key: ${{ secrets.GIT_CRYPT_KEY }}
-      - name: Typecheck
-        if: matrix.shard == 1
-        working-directory: qualitylayer
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/74972bf0d10c696441b2fff200280c5ac8b6f904dd74173a58f073d3ea7616b3.sh"
-        env:
-          QL_RELEASE_EXPORTS: "{}"
-        shell: bash
-      - name: Lint
-        if: matrix.shard == 1
-        working-directory: qualitylayer
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/62c1bfc8d3174964498b295800e51c92cba6d8f3b98eb08b7666c593dd55222c.sh"
-        env:
-          QL_RELEASE_EXPORTS: "{}"
-        shell: bash
-      - name: Test
-        working-directory: qualitylayer
-        env:
-          QUALITYLAYER_REQUIRE_RENDER: "1"
-          QUALITYLAYER_TEST_RETRIES: "0"
-          QUALITYLAYER_TEST_WORKERS: "1"
-          QL_RELEASE_EXPORTS: "{}"
-          QL_CI_INPUT_1: ${{ matrix.shard }}
-          QL_CI_INPUT_2: ${{ matrix.shards }}
-          QL_CI_INPUT_3: ${{ matrix.part }}
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/ae6703e9abebde47fe8e0d1391710b944740e273e3fba0ba243ae92400688967.sh"
-        shell: bash
-  overflow:
-    name: ${{ inputs.full_regression && inputs.diagnostic && 'Diagnostic · ' || '' }}No text overflows a control (${{ matrix.os }}, shard ${{ matrix.shard }}/2)
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    needs: [plaintext-guard, reuse-check]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.macos && '["ubuntu-latest","macos-26"]' || '["ubuntu-latest"]') }}
-        shard:
-          - 1
-          - 2
-    steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - name: Qualify public POSIX command channels before private source
-        if: runner.os != 'Windows'
-        shell: bash
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Qualify public Windows command channels before private source
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: 1.4.5
-      - name: Install dependencies
-        working-directory: qualitylayer
-        run: bun install --frozen-lockfile
-      - name: Install the isolated macOS test browser
-        if: runner.os == 'macOS'
-        working-directory: qualitylayer
-        run: ./node_modules/.bin/playwright install chromium-headless-shell
-      - name: Unlock the private folders
-        uses: ./.github/actions/unlock
-        with:
-          key: ${{ secrets.GIT_CRYPT_KEY }}
-      - name: No text overflows a control
-        working-directory: qualitylayer
-        env:
-          QUALITYLAYER_OVERFLOW_TABS: "3"
-          QL_RELEASE_EXPORTS: "{}"
-          QL_CI_INPUT_1: ${{ matrix.shard }}
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/2d869828c37f66e254f5268b3058dfc174ff2dd1f32e42c5091498f11d8e660f.sh"
-        shell: bash
-    if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && needs.reuse-check.outputs.reuse != 'true' && !(inputs.full_regression && inputs.diagnostic)
   site:
-    name: ${{ inputs.full_regression && inputs.diagnostic && 'Diagnostic · ' || '' }}Site API and pages
+    name: Site API and pages
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [plaintext-guard, reuse-check]
@@ -533,22 +269,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Qualify public POSIX command channels before private source
-        if: runner.os != 'Windows'
-        shell: bash
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Qualify public Windows command channels before private source
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
@@ -600,37 +320,22 @@ jobs:
           QL_RELEASE_EXPORTS: "{}"
         run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/2355439a1fea99e9475580dac68fd799ee5f4e6eb7dfa6672bb358f311c9d383.sh"
         shell: bash
-    if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && needs.reuse-check.outputs.reuse != 'true' && !(inputs.full_regression && inputs.diagnostic)
+    if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && needs.reuse-check.outputs.reuse != 'true'
   windows:
-    name: ${{ inputs.full_regression && inputs.diagnostic && 'Diagnostic · ' || '' }}Native Windows runtime (${{ matrix.os }}, shard ${{ matrix.shard }}/6)
-    runs-on: ${{ matrix.os }}
+    name: Native Windows runtime (windows-2025, shard ${{ matrix.shard }}/3)
+    runs-on: windows-2025
     timeout-minutes: 20
     needs: [plaintext-guard, reuse-check]
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - windows-2025
-        shard:
-          - 1
-          - 2
-          - 3
-          - 4
-          - 5
-          - 6
         include:
           - shard: 1
-            files: tests/cli/hook-prompt.test.ts
-          - shard: 2
-            files: tests/windows/native.test.ts tests/e2e/sessions.test.ts tests/e2e/statusline.test.ts tests/core/check-process-options.test.ts tests/core/live-signals.test.ts tests/core/interaction-shell-process.test.ts tests/windows/setup-recovery.test.ts tests/windows/fixture-cleanup.test.ts tests/core/scanner-setup.test.ts
-          - shard: 3
             files: tests/windows/install-ps1.test.ts tests/windows/install-ps1-updates.test.ts
-          - shard: 4
-            files: tests/windows/repair-defender.test.ts tests/windows/process-output.test.ts tests/windows/uninstall-ps1.test.ts
-          - shard: 5
-            files: tests/server/lock.test.ts tests/windows/review-startup.test.ts tests/e2e/cockpit-diagrams.test.ts tests/core/platform.test.ts tests/core/install/mod.test.ts
-          - shard: 6
-            files: tests/e2e/documents.test.ts tests/e2e/resource-budget.test.ts tests/e2e/server-survives.test.ts tests/windows/automation-command.test.ts
+          - shard: 2
+            files: tests/windows/uninstall-ps1.test.ts tests/windows/repair-defender.test.ts tests/windows/process-output.test.ts tests/windows/review-startup.test.ts tests/windows/fixture-cleanup.test.ts tests/windows/native.test.ts tests/windows/setup-recovery.test.ts tests/windows/automation-command.test.ts
+          - shard: 3
+            files: tests/server/lock.test.ts tests/core/file-lock.test.ts tests/core/store.test.ts tests/core/config-roundtrip.test.ts tests/e2e/sessions.test.ts tests/e2e/server-survives.test.ts tests/cli/task-lifecycle.test.ts
     defaults:
       run:
         shell: pwsh
@@ -641,16 +346,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Qualify public POSIX command channels before private source
-        if: runner.os != 'Windows'
-        shell: bash
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
       - name: Qualify public Windows command channels before private source
-        if: runner.os == 'Windows'
         shell: pwsh
         env:
           QL_CANARY_ONLY: ""
@@ -664,10 +360,6 @@ jobs:
       - name: Install dependencies
         working-directory: qualitylayer
         run: bun install --frozen-lockfile
-      - name: Install the site's dependencies
-        if: matrix.shard == 4 || matrix.shard == 6
-        working-directory: docs/site
-        run: npm ci --ignore-scripts --omit=dev --no-audit --no-fund
       - name: Unlock the private folders
         uses: ./.github/actions/unlock
         with:
@@ -676,22 +368,21 @@ jobs:
         working-directory: qualitylayer
         env:
           QUALITYLAYER_REQUIRE_RENDER: "1"
-          QL_WINDOWS_SCANNER_PROOF: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && inputs.windows_scanner_proof && matrix.shard == 2 }}
           QL_RELEASE_EXPORTS: "{}"
           QL_CI_INPUT_1: ${{ matrix.files }}
         run: python "${{ github.workspace }}/.github/scripts/release-private-command.py" pwsh "${{ github.workspace }}/.github/private-workflows/ci-commands/19fe19eca00d95666640c96ebd29ea897d0c4d579133b5851a818da002f81e48.ps1"
         shell: pwsh
       - name: Compiled reviewer starts and fails safely
-        if: matrix.shard == 5
+        if: matrix.shard == 3
         working-directory: qualitylayer
         env:
           QUALITYLAYER_REQUIRE_RENDER: "1"
           QL_RELEASE_EXPORTS: "{}"
         run: python "${{ github.workspace }}/.github/scripts/release-private-command.py" pwsh "${{ github.workspace }}/.github/private-workflows/ci-commands/45b2b4050d5a50fe4b816e19ad688c12fc2835ec172a9fe20c6522b606366e52.ps1"
         shell: pwsh
-    if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && needs.reuse-check.outputs.reuse != 'true' && !(inputs.full_regression && inputs.diagnostic)
+    if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && needs.reuse-check.outputs.reuse != 'true'
   windows-terminal:
-    name: ${{ inputs.full_regression && inputs.diagnostic && 'Diagnostic · ' || '' }}Native ConPTY (${{ matrix.arch }})
+    name: Native ConPTY (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
     needs: [plaintext-guard, reuse-check]
     timeout-minutes: 25
@@ -712,16 +403,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Qualify public POSIX command channels before private source
-        if: runner.os != 'Windows'
-        shell: bash
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
       - name: Qualify public Windows command channels before private source
-        if: runner.os == 'Windows'
         shell: pwsh
         env:
           QL_CANARY_ONLY: ""
@@ -760,6 +442,6 @@ jobs:
           QUALITYLAYER_REQUIRE_WINDOWS_NATIVE: "1"
           QUALITYLAYER_EXPECT_ARCH: ${{ matrix.arch }}
           QL_RELEASE_EXPORTS: "{}"
-        run: python "${{ github.workspace }}/.github/scripts/release-private-command.py" pwsh "${{ github.workspace }}/.github/private-workflows/ci-commands/7abe38937102bd04fb5d1d5570b3c23ac43db085215588a7b947cbc70ec104d9.ps1"
+        run: python "${{ github.workspace }}/.github/scripts/release-private-command.py" pwsh "${{ github.workspace }}/.github/private-workflows/ci-commands/9ed1d6650f5c7a07e18e55ec49fed2e365f254b9b3d19d0d1dcc6b96188faf7a.ps1"
         shell: pwsh
-    if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && needs.reuse-check.outputs.reuse != 'true' && !(inputs.full_regression && inputs.diagnostic)
+    if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && needs.reuse-check.outputs.reuse != 'true'

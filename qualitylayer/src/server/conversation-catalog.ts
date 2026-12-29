@@ -12,18 +12,10 @@ type Cached = { value: CommandCatalog; bytes: number; at: number }
 const cache = new Map<string, Cached>()
 const loading = new Map<string, Promise<CommandCatalog>>()
 let cacheBytes = 0
-let epoch = 0
+const epoch = 0
 const TTL = 60_000
 const MAX_LOADING = 4
 
-export function clearCommandCatalogCache(): void {
-  epoch++
-  cache.clear()
-  cacheBytes = 0
-}
-export function commandCatalogCacheSize() {
-  return { entries: cache.size, loading: loading.size, bytes: cacheBytes }
-}
 const drop = (key: string) => {
   const entry = cache.get(key)
   if (entry) cacheBytes -= entry.bytes

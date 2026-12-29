@@ -5,6 +5,7 @@ import type { Limit } from "../limits-text.ts"
 import type { PassJudgedOn } from "../proof-words.ts"
 import type { Walkthrough } from "../review/walkthrough.ts"
 import type { StopFacts } from "../stop/types.ts"
+import { escapeMark } from "../text-boundaries.ts"
 import type { StepRecords } from "./records.ts"
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -17,11 +18,7 @@ export function when(ms: number): string {
 }
 
 /** A cell of a Markdown table: one line, its pipes escaped. */
-const cell = (text: string) =>
-  text
-    .replace(/[\r\n\t]+/g, " ")
-    .replace(/\|/g, "\\|")
-    .trim()
+const cell = (text: string) => escapeMark(text.replace(/[\r\n\t]+/g, " "), "|").trim()
 
 /** A table row; an empty cell is one space wide. */
 const row = (cells: string[]) => `|${cells.map((c) => (c === "" ? " " : ` ${c} `)).join("|")}|`

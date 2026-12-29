@@ -7,7 +7,3 @@ export const isBlankOrComment = (line: string): boolean => {
   const trimmed = line.trim()
   return trimmed === "" || trimmed.startsWith("#")
 }
-
-export function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-}

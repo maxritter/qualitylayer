@@ -23,7 +23,7 @@ for (const { source, headers } of JSON.parse(readFileSync(resolve(SITE, "vercel.
   }
   pages++;
   // Blocks with src, and data such as application/ld+json, are not inline scripts.
-  const blocks = [...readFileSync(resolve(SITE, page), "utf8").matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)]
+  const blocks = [...readFileSync(resolve(SITE, page), "utf8").matchAll(/<script([^>]*)>([\s\S]*?)<\/script[^>]*>/gi)]
     .filter(([, attributes]) => !/\ssrc=/.test(attributes) && !/\stype="application\/(ld\+)?json"/.test(attributes));
   const built = blocks.map(([, , body]) => createHash("sha256").update(body, "utf8").digest("base64"));
   const allowed = [...scriptSrc.matchAll(/'sha256-([A-Za-z0-9+/=]+)'/g)].map((m) => m[1]);

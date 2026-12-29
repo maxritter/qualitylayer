@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react"
 import type { StopPage, StopView } from "../../../core/stop/types.ts"
 import type { Api } from "../../api.ts"
 import { type ArtifactLayout, ArtifactPageFrame } from "../../artifact/ArtifactPageFrame.tsx"
+import { scrollAsAsked } from "../../artifact/artifact-page-keys.ts"
 import { useViewportRoom } from "../../artifact/artifact-preview-hooks.ts"
 import { LoadingState } from "../../kit/LoadingState.tsx"
 import { FullscreenDialog } from "../../reader/VisualParts.tsx"
@@ -67,6 +68,9 @@ function ComparedPage({ side, title, theme }: { side: Side; title: string; theme
             scale={scale}
             theme={theme}
             onLayout={setLayout}
+            onScroll={(scroll) =>
+              scrollAsAsked(box.current?.closest(".stop-compare")?.parentElement, scroll, scale)
+            }
           />
         ) : null}
       </div>

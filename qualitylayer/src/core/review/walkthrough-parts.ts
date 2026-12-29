@@ -5,6 +5,7 @@ import { allTasks, type Outline, type TreeFile } from "../docs/outline.ts"
 import { recordLineTail } from "../docs/record-lines.ts"
 import { scopeText } from "../docs/scope.ts"
 import { covers } from "../git/worktree-status.ts"
+import { withoutNotes } from "../spans.ts"
 import { isNoneLine } from "./none-line.ts"
 import type { AcceptanceAsRun } from "./screen-evidence.ts"
 import type { ChangedFileView } from "./summary.ts"
@@ -112,9 +113,7 @@ export const notDoingOf = (plan: string): string[] =>
 
 /** An agent's section of 03-verify.md as written: empty while the template's guidance stands. */
 export const agentText = (review: string, heading: string) =>
-  sectionText(review, heading)
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .trim()
+  withoutNotes(sectionText(review, heading)).trim()
 
 const treeNoteFor = (path: string, tree: readonly TreeFile[]): string | undefined => {
   const hit =

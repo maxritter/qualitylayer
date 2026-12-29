@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Captures the blog into the docs model: the list and every post as the docs site renders them, with the
-// styles they use and their pictures. Start the docs (`npm start` in docs/docusaurus), then run:
+// styles they use; assets.json gets their pictures, which render.mjs copies. Start the docs (`npm start` in docs/docusaurus), then run:
 //   node qualitylayer/artifacts/site/website-model/docs/capture-blog.mjs http://127.0.0.1:3000
-import { copyFileSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,13 +39,11 @@ function capture() {
 const posts = readdirSync(join(repository, "docs/docusaurus/blog")).filter((file) => /\.mdx?$/.test(file)).map((file) => /^slug: (.+)$/m.exec(readFileSync(join(repository, "docs/docusaurus/blog", file), "utf8"))[1]);
 const assets = Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(folder, "assets.json"), "utf8"))).filter(([name]) => !name.startsWith("blog-")));
 for (const old of readdirSync(folder).filter((name) => /^blog(--.+)?\.html$/.test(name))) unlinkSync(join(folder, old));
-for (const old of readdirSync(join(folder, "assets")).filter((name) => name.startsWith("blog-"))) unlinkSync(join(folder, "assets", old));
 
 /** A picture of the site under its flat name in the model's assets folder. */
 function asset(path) {
   const name = `blog-${path.replace(/^\/img\/(?:blog\/)?/, "").replaceAll("/", "-")}`;
   assets[name] = `docs/docusaurus/static${path}`;
-  copyFileSync(join(repository, assets[name]), join(folder, "assets", name));
   return `assets/${name}`;
 }
 

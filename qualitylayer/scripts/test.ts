@@ -14,15 +14,13 @@ import { withoutPrivateParts } from "./test-locked.ts"
 import { TestRunRecord } from "./test-run-record.ts"
 import { noteSourceDrift, prepareTestEnvironment, prepareTestRuntime } from "./test-runtime.ts"
 import { retryFailedFiles, summarizeTestOutcomes, writeRunReport } from "./test-summary.ts"
-import { sweepStaleRunsAndOrphans } from "./test-sweep.ts"
+import { sweepOldResults, sweepStaleRunsAndOrphans } from "./test-sweep.ts"
 import { createFileRunner, freeWorkers, type Outcome, reportOutcome } from "./test-worker.ts"
 import { isUnlocked } from "./unlocked.ts"
 
 const EXCLUSIVE_FILES = new Set([
   "tests/e2e/agent-host.test.ts",
-  "tests/e2e/cross-repo-attribution.test.ts",
   "tests/e2e/resource-budget.test.ts",
-  "tests/e2e/serve-stream-close.test.ts",
 ])
 
 const root = join(import.meta.dir, "..")
@@ -30,9 +28,12 @@ const ci = !!process.env.CI && process.env.CI.trim().toLowerCase() !== "false"
 const timingsPath = join(import.meta.dir, "test-timings.json")
 const parsed = parseTestCli(root, process.argv.slice(2))
 const timings = knownTimings(timingsPath)
-const expected = (file: string) => timings[file] ?? 10
+/** A fresh Mac runner compiles the whole App for this one, about eight minutes; here it takes one. */
+const COLD_ON_MAC = "tests/private/app/update.test.ts"
+const expected = (file: string) =>
+  ci && process.platform === "darwin" && file === COLD_ON_MAC ? 480 : (timings[file] ?? 10)
 
-const { selected: matching, discovered } = await discoverTestFiles(root, parsed.wanted, parsed.all)
+const matching = await discoverTestFiles(root, parsed.wanted)
 if (matching.length === 0) {
   console.error("no test files match")
   process.exit(1)
@@ -45,21 +46,12 @@ if (open !== null)
   )
 const selected = open?.files ?? matching
 
-const shardFilesSelected =
+const files =
   parsed.shard === null
     ? selected
     : shardFiles(selected, parsed.shard.index, parsed.shard.total, expected)
-const files = parsed.shardPart
-  ? shardFiles(shardFilesSelected, parsed.shardPart.index, parsed.shardPart.total, expected)
-  : shardFilesSelected
 const shardLabel = parsed.shard ? `${parsed.shard.index}/${parsed.shard.total}` : ""
-const partLabel = parsed.shardPart ? `:${parsed.shardPart.index}/${parsed.shardPart.total}` : ""
-const fastTier = parsed.wanted.length === 0 && !parsed.all
-const slowLeftOut = fastTier ? discovered - selected.length : 0
-console.log(
-  `Selected ${files.length} test files${parsed.shard ? ` (shard ${shardLabel}${partLabel})` : ""}` +
-    (fastTier ? ` · smoke gate; --all adds ${slowLeftOut} regression files` : ""),
-)
+console.log(`Selected ${files.length} test files${parsed.shard ? ` (shard ${shardLabel})` : ""}`)
 
 const snapshot = process.env.QUALITYLAYER_TEST_BINARY
 if (snapshot && !(await Bun.file(snapshot).exists())) {
@@ -74,6 +66,7 @@ if (files.length === 0) {
 }
 
 sweepStaleRunsAndOrphans()
+sweepOldResults(root)
 const runRoot = createRunRoot()
 const record = new TestRunRecord(join(root, "dist", "test-runs"), files)
 console.log(`Run record: ${record.file}`)

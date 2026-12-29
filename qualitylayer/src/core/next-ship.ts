@@ -1,8 +1,7 @@
 // Ship landing verb and post-decision wait transitions (`ship`, `afterDecision`).
 
 import { type Ctx, ok, type Result } from "../ctx.ts"
-import { markPicked } from "./gate/comments.ts"
-import { FINAL, type GateOutcome, readGate, reopenVerify } from "./gate/gate.ts"
+import { FINAL, readGate } from "./gate/gate.ts"
 import { approvedCommit } from "./gate/gate-types.ts"
 import { matchingStartRoute, readStart } from "./handoff/start.ts"
 import { moveStateOf } from "./next/compass.ts"
@@ -109,47 +108,4 @@ export async function planApprovedReply(ctx: Ctx, task: Task): Promise<NextPaylo
       ? movesOf(state).filter((move) => !move.command.startsWith("qualitylayer build start"))
       : movesOf(state)
   return { ...stop, moves }
-}
-
-/**
- * What `wait` adds to a decision it applied: on the Plan's approval, the stop that lets the person
- * choose where the build runs; on the final approval, the ship step; on changes to the final
- * review, the reopened review and its move.
- */
-export async function afterDecision(
-  ctx: Ctx,
-  task: Task,
-  outcome: GateOutcome,
-): Promise<NextPayload> {
-  const now = (await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)) ?? task
-  const { state } = await moveStateOf(ctx, now)
-  const moves = movesOf(state)
-  if (outcome.decision === "approved") {
-    const stop = await planApprovedReply(ctx, now)
-    if (stop !== null) return { ...outcome, ...stop }
-  }
-  if (outcome.decision === "approved" && now.stage === "shipped") {
-    return {
-      ...outcome,
-      next: "qualitylayer ship",
-      then_do: outcome.then_do ?? "qualitylayer ship",
-      moves,
-    }
-  }
-  if (outcome.decision === "changes" && now.stage === "verify") {
-    await reopenVerify(ctx, now)
-    // Handed to the agent with this reply: the person's notes read "picked up".
-    await markPicked(
-      ctx,
-      now,
-      outcome.comments.map((c) => c.id),
-    )
-    return {
-      ...outcome,
-      then_do:
-        'Apply each comment test first, answer each with qualitylayer comments resolve <id> --answer "<what changed>", then qualitylayer verify recheck.',
-      moves: movesOf((await moveStateOf(ctx, now)).state),
-    }
-  }
-  return { ...outcome, moves }
 }

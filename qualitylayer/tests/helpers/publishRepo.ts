@@ -8,7 +8,6 @@ import { recordApproval } from "../../src/core/ship/landing.ts"
 import { type PublishStep, publishStep } from "../../src/core/ship/publish.ts"
 import { publishFacts } from "../../src/core/ship/publish-facts.ts"
 import { patchReadme } from "../../src/core/task/store.ts"
-import type { Ctx } from "../../src/ctx.ts"
 import { commit, ctx, git, landingRepo, repo, task } from "./landingRepo.ts"
 
 export let start = ""
@@ -73,26 +72,4 @@ export const stopped = async (step: PublishStep, more?: Record<string, unknown>)
   const result = await take(step, more)
   if (result.done) throw new Error("the step went through")
   return result
-}
-
-/** An empty bare repository in the fixture's folder. */
-export async function bare(name: string): Promise<string> {
-  const path = join(repo.root, name)
-  await mkdir(path, { recursive: true })
-  await git("init", "--quiet", "--bare", path)
-  return path
-}
-
-/** The input of a click on the sheet as it is now. */
-export async function sheet(on: Ctx = ctx) {
-  const shown = await publishFacts(on, task)
-  if (!shown.ok) throw new Error(shown.error.message)
-  const { revision, message, to, branch } = shown.data
-  return { revision, message, to, branch }
-}
-
-export async function step(name: PublishStep, input: Record<string, unknown>, on: Ctx = ctx) {
-  const result = await publishStep(on, task, name, input)
-  if (!result.ok) throw new Error(result.error.message)
-  return result.data
 }

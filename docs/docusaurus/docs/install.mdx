@@ -144,7 +144,11 @@ If Defender Exploit Guard blocks Setup or removes installed files, check your ma
 | **File indicator** (IT) | Allow the setup file by its SHA-256 from `SHA256SUMS` on the release page |
 | **WSL** (no IT) | Install [in WSL2](#without-a-screen) |
 
-Then run `qualitylayer doctor` and open the App once. If code health setup fails because antivirus holds its tools, see [Setup under antivirus](reference/antivirus.mdx).
+Then run `qualitylayer doctor` and open the App once.
+
+### Antivirus holds a tool {#antivirus}
+
+A scan of every new file can make `qualitylayer quality setup` fail. Run it again: it waits up to 30 seconds for the scan, and `qualitylayer quality status` names what is still missing. If a tool keeps failing, exclude `%USERPROFILE%\.qualitylayer\tools` and run it once more. Your tasks keep working meanwhile.
 
 <NextSteps items={[
   { title: "Your first task", href: "/docs/first-task", text: "Plan, build and review one small change." },

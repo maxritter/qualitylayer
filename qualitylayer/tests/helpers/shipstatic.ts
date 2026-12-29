@@ -3,10 +3,10 @@
 // once a link ended or was deleted and 429 with Retry-After. What it was sent is kept, so a test can
 // say what did not leave. Its shapes are those of @shipstatic/ship 3.15.1.
 
-import { createHash, randomBytes } from "node:crypto"
+import { randomBytes } from "node:crypto"
 import { accountOf, refused } from "./shipstatic-account.ts"
 
-type Site = { files: Map<string, Uint8Array>; password?: string }
+type Site = { files: Map<string, Uint8Array>; password?: string; unlocked: string }
 export type SentRequest = { method: string; path: string; headers: Headers; fields: string[] }
 
 const GATE = `<!doctype html><title>Password required</title><form method="POST"><div class="field"><input type="password" name="password" required /></div></form>`
@@ -50,7 +50,11 @@ export function shipstatic() {
     for (const file of form.getAll("files[]"))
       if (typeof file !== "string") files.set(file.name, new Uint8Array(await file.arrayBuffer()))
     const name = `quiet-page-${randomBytes(4).toString("hex")}`
-    sites.set(name, { files, ...(typeof password === "string" ? { password } : {}) })
+    sites.set(name, {
+      files,
+      ...(typeof password === "string" ? { password } : {}),
+      unlocked: `__ship_unlock=${randomBytes(16).toString("hex")}`,
+    })
     const now = Date.now()
     const created = Math.floor(now / 1000)
     const labels = form.get("labels")
@@ -73,14 +77,11 @@ export function shipstatic() {
     return Response.json(own ? made : { ...made, claim }, { status: 201 })
   }
 
-  const cookieOf = (password: string) =>
-    `__ship_unlock=${createHash("sha256").update(password).digest("hex")}`
-
   async function visit(request: Request, name: string, path: string): Promise<Response> {
     const site = sites.get(name)
     if (!site) return html("<title>Not found</title>", 404)
-    const { password } = site
-    if (password !== undefined && !request.headers.get("cookie")?.includes(cookieOf(password))) {
+    const { password, unlocked } = site
+    if (password !== undefined && !request.headers.get("cookie")?.includes(unlocked)) {
       if (request.method !== "POST")
         return html(GATE, 401, { "cache-control": "private, no-store" })
       const given = new URLSearchParams(await request.text()).get("password")
@@ -89,7 +90,7 @@ export function shipstatic() {
         status: 303,
         headers: {
           location: `https://${name}.shipstatic.com/${path}`,
-          "set-cookie": `${cookieOf(password)}; Path=/; HttpOnly; Secure; SameSite=Lax`,
+          "set-cookie": `${unlocked}; Path=/; HttpOnly; Secure; SameSite=Lax`,
         },
       })
     }

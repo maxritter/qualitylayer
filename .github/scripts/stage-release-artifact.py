@@ -13,7 +13,7 @@ import tempfile
 
 TARGET = r"(?:darwin-arm64|darwin-x64|linux-arm64|linux-x64|win32-x64)"
 TARGETS = ("darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-x64")
-VALID_KINDS = ("payload", "payload-signature", "cli", "app", "assets", "catalog", "manifest", "distribution", "candidate-receipts", "account-acl")
+VALID_KINDS = ("payload", "payload-signature", "cli", "app", "assets", "catalog", "manifest", "distribution", "candidate-receipts")
 VERSION_RE = re.compile(r"(?:1[2-9]|[2-9][0-9]|[1-9][0-9]{2,})\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?")
 CODE_SNIPPET_RE = re.compile(r"(?m)^\s*(?:\d+\s*\||(?:import|export)\s|(?:async\s+)?function\s|pub\s+fn\s|Traceback\b)")
 FORBIDDEN_METADATA_KEYS = {"error", "errors", "failure", "stdout", "stderr", "logs", "diagnostics", "transcript", "sourcebody", "sourcecode"}
@@ -21,7 +21,6 @@ ALLOWED_EXACT = {
     "payload-signature": {"provenance.json.sig"},
     "catalog": {"SHA256SUMS", "SHA256SUMS.sig"},
     "manifest": {"candidate.json"},
-    "account-acl": {"ql-release-account-acls.json"},
 }
 PAYLOAD_RE = re.compile(r"(?:manifest|payload-set|provenance)\.json|" + TARGET + r"\.gz|receipts/" + TARGET + r"(?:-native)?\.json|signing/" + TARGET + r"/(?:signature\.txt|verify\.txt|notary\.json|engine\.zip|authenticode\.json|policy\.json)")
 DISTRIBUTION_RE = re.compile(r"(?:receipts/)?" + TARGET + r"(?:-native|-distribution)?\.json|evidence/" + TARGET + r"/distribution\.json|distribution-set\.json")
@@ -290,7 +289,6 @@ def expected_names(root, args):
         "assets": lambda: asset_names(args.version),
         "catalog": lambda: {"SHA256SUMS", "SHA256SUMS.sig"},
         "manifest": lambda: {"candidate.json"},
-        "account-acl": lambda: {"ql-release-account-acls.json"},
         "payload-signature": lambda: {"provenance.json.sig"},
         "payload": lambda: payload_expected(root, args.target),
     }

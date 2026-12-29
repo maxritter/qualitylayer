@@ -24,16 +24,6 @@ export type BuildScope = { slices: number[]; files: string[] }
 const buildScopePath = (task: Pick<Task, "runtimeDir">) =>
   join(task.runtimeDir, "review-build-scope.json")
 
-/** Keep the scope the build review was started for, so its brief reads those slices and no others. */
-export async function recordBuildScope(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  scope: BuildScope,
-): Promise<void> {
-  await ctx.fs.mkdir(task.runtimeDir)
-  await ctx.fs.atomicWrite(buildScopePath(task), `${JSON.stringify(scope)}\n`)
-}
-
 export async function readBuildScope(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,

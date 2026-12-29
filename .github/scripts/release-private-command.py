@@ -17,21 +17,9 @@ _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
-from release_private_metadata import (
-    failure_metadata,
-    history_failure_locations,
-    history_report_directory,
-)
+from release_private_metadata import failure_metadata
 from release_private_process import WindowsJob, kill_owned
-from release_private_source import (
-    COCKPIT_REPORT_DIR,
-    COCKPIT_TEST,
-    HISTORY_COMMAND,
-    HISTORY_REPORT_DIR,
-    HISTORY_TESTS,
-    failure_scope,
-    require,
-)
+from release_private_source import failure_scope, require
 
 CHANNELS = ("GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_STATE", "GITHUB_STEP_SUMMARY", "GITHUB_PATH")
 CAPABILITIES = (
@@ -185,10 +173,8 @@ def _render_script(script, shell, directory, environment):
 def _build_command(shell, executable, script):
     if shell == "bash":
         return [executable, "--noprofile", "--norc", "-e", "-o", "pipefail", script]
-    if shell == "pwsh":
-        pwsh_body = "$ErrorActionPreference='Stop'; . '" + script.replace("'", "''") + "'; if (Test-Path variable:LASTEXITCODE) { exit $LASTEXITCODE }"
-        return [executable, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", pwsh_body]
-    return [executable, script]
+    pwsh_body = "$ErrorActionPreference='Stop'; . '" + script.replace("'", "''") + "'; if (Test-Path variable:LASTEXITCODE) { exit $LASTEXITCODE }"
+    return [executable, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", pwsh_body]
 
 
 def _collect_channel_exports(channel, rules, directory):
@@ -259,7 +245,7 @@ def _execute_sealed(command, environment, log):
 
 
 def main():
-    if len(sys.argv) != 3 or sys.argv[1] not in ("bash", "pwsh", "msys2"):
+    if len(sys.argv) != 3 or sys.argv[1] not in ("bash", "pwsh"):
         return 64
     shell, script = sys.argv[1:]
     directory = Path(tempfile.mkdtemp(prefix="ql-private-release-", dir=os.environ["RUNNER_TEMP"]))
@@ -271,7 +257,6 @@ def main():
     environment.pop("QL_RELEASE_CAPABILITIES", None)
     environment.pop("QL_RELEASE_EXPORTS", None)
     scope = failure_scope()
-    history_reports = history_report_directory(scope, shell, script, directory, environment)
     script = _render_script(script, shell, directory, environment)
     if not isinstance(contract, dict) or set(contract) - {"GITHUB_ENV", "GITHUB_OUTPUT"}:
         return 64
@@ -280,20 +265,14 @@ def main():
         return 69
     command = _build_command(shell, executable, script)
     log = directory / "diagnostics.private"
-    report_directory = tempfile.TemporaryDirectory(prefix="cockpit-reports-", dir=directory)
-    cockpit_reports = Path(report_directory.name).resolve()
-    environment[COCKPIT_REPORT_DIR] = str(cockpit_reports)
     started = time.time()
-    try:
-        code = _execute_sealed(command, environment, log)
-        if code != 0:
-            print(failure_metadata(scope, started, log, cockpit_reports, history_reports))
-            return code if 0 < code < 126 else 1
-        _forward_exports(contract, directory, original)
-        print(json.dumps({"kind": "sealed-release-command", "exitCode": 0, "diagnosticsSha256": _file_sha256(log)}, separators=(",", ":")))
-        return 0
-    finally:
-        report_directory.cleanup()
+    code = _execute_sealed(command, environment, log)
+    if code != 0:
+        print(failure_metadata(scope, started, log))
+        return code if 0 < code < 126 else 1
+    _forward_exports(contract, directory, original)
+    print(json.dumps({"kind": "sealed-release-command", "exitCode": 0, "diagnosticsSha256": _file_sha256(log)}, separators=(",", ":")))
+    return 0
 
 
 if __name__ == "__main__":

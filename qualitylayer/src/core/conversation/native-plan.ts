@@ -101,13 +101,6 @@ export async function recordNativePlan(
   }
 }
 
-export function readNativePlan(
-  ctx: Ctx,
-  session: string | undefined,
-): ConversationChecklist | null {
-  return validPlanSession(session) ? (readStoredNativePlan(ctx, session)?.value ?? null) : null
-}
-
 function compareObservedPlan(
   receipt: StoredNativePlan,
   canonical: ConversationChecklist,

@@ -2,10 +2,10 @@
 
 import { spawnSync } from "node:child_process"
 import { rename, rm } from "node:fs/promises"
-import { hideChildWindows, installSpawnRecorder, withHiddenWindow } from "./platform-spawn.ts"
+import { hideChildWindows, installSpawnRecorder } from "./platform-spawn.ts"
 import { removeAfterExit, windowsSystemCommand } from "./platform-windows.ts"
 
-export { hideChildWindows, installSpawnRecorder, withHiddenWindow }
+export { hideChildWindows, installSpawnRecorder }
 
 const windows = process.platform === "win32"
 

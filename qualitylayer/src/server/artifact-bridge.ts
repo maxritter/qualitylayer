@@ -679,7 +679,7 @@ ${CODE_LINKS}  const canScroll = (target, x, y) => {
       const root = el === document.documentElement || el === document.body;
       const css = getComputedStyle(el);
       const hasX = (root || /auto|scroll/.test(css.overflowX)) && el.scrollWidth > el.clientWidth + 1;
-      const hasY = (root || /auto|scroll/.test(css.overflowY)) && el.scrollHeight > el.clientHeight + 1;
+      const hasY = (root ? css.overflowY !== "hidden" : /auto|scroll/.test(css.overflowY)) && el.scrollHeight > el.clientHeight + 1;
       if (hasX && ((x < 0 && el.scrollLeft > 0) || (x > 0 && el.scrollLeft < el.scrollWidth - el.clientWidth - 1))) return true;
       if (hasY && ((y < 0 && el.scrollTop > 0) || (y > 0 && el.scrollTop < el.scrollHeight - el.clientHeight - 1))) return true;
     }
@@ -715,7 +715,7 @@ ${CODE_LINKS}  const canScroll = (target, x, y) => {
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     const offsets = { ArrowDown: [0, 40], ArrowUp: [0, -40], ArrowLeft: [-40, 0], ArrowRight: [40, 0], PageDown: [0, innerHeight], PageUp: [0, -innerHeight], Home: [0, -innerHeight], End: [0, innerHeight] };
     const offset = offsets[event.key];
-    if (panning && offset && !canScroll(t, offset[0], offset[1])) { post({ kind: "key", key: event.key }); event.preventDefault(); return; }
+    if (panning && !full && offset && !canScroll(t, offset[0], offset[1])) { post({ kind: "key", key: event.key }); event.preventDefault(); return; }
     if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && offset && !canScroll(t, offset[0], offset[1])) { post({ kind: "key", key: event.key }); event.preventDefault(); return; }
     if (["c", "C", "f", "F", "Escape", "+", "=", "-", "0"].includes(event.key)) { post({ kind: "key", key: event.key }); if (event.key === "Escape") event.preventDefault(); }
   }, true);

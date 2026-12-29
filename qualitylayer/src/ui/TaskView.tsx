@@ -7,7 +7,7 @@ import { artifactFileOfView } from "./artifact/TaskArtifact.tsx"
 import { ChatPage } from "./chat/ChatPage.tsx"
 import { viewFile } from "./DocPathChip.tsx"
 import { useDocumentRecord } from "./docs/mode.ts"
-import { defaultDoc, fileOf } from "./model.ts"
+import { fileOf } from "./model.ts"
 import { explicitAttention, stoppedBuildReason } from "./run-attention.ts"
 import { type RunWindow, useOptionalRuns } from "./run-context.tsx"
 import { buildRunForTask } from "./runs-api.ts"
@@ -15,8 +15,6 @@ import { TaskBarProvider } from "./shell/bar-slots.tsx"
 import { TaskViewContent } from "./task-view-content.tsx"
 import { type TaskViewProps, viewOf } from "./task-view-types.ts"
 import { artifactViewing, ViewingProvider } from "./viewing.tsx"
-
-export { defaultDoc }
 
 function useTaskViewDocSelection(props: TaskViewProps) {
   const implicitPlan = useRef({

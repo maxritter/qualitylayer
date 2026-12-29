@@ -30,7 +30,7 @@ export function nextZoomStep(now: number, by: 1 | -1): number {
   return next ?? now
 }
 
-export function scrollUnitMultiplier(
+function scrollUnitMultiplier(
   unit: ArtifactScroll["unit"],
   clientSize: number,
   scale: number,
@@ -129,4 +129,16 @@ export function useArtifactPageKeys(
   }, [canvas, onKeyName])
 
   return onKeyName
+}
+
+/** Scrolls the App's own box as the page in it was asked to. */
+export function scrollAsAsked(
+  box: Element | null | undefined,
+  { x, y, unit }: ArtifactScroll,
+  scale = 1,
+): void {
+  box?.scrollBy?.({
+    left: x * scrollUnitMultiplier(unit, box.clientWidth, scale),
+    top: y * scrollUnitMultiplier(unit, box.clientHeight, scale),
+  })
 }

@@ -10,7 +10,6 @@ import {
 } from "./item-answers-authority.ts"
 
 export {
-  type AnswerAuthority,
   type CurrentAnswerItem,
   type ItemAnswerRecord,
   itemAnswerRecord,

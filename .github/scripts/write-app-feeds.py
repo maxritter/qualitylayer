@@ -14,6 +14,7 @@ packages), so a site staged before publication already names it. --releases-json
 GitHub release list instead of the API. A release from version 16 on is dated by its manifest's
 pub_date, the commit time that is also in the binary: it decides which bought licences cover it. GH_TOKEN or GITHUB_TOKEN lifts the rate limit.
 """
+import http.client
 import argparse, json, os, re, sys, time, urllib.request
 from pathlib import Path
 
@@ -49,7 +50,7 @@ def github(url, token, accept='application/vnd.github+json'):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as response:
                 return response.read(), response.headers.get('link') or ''
-        except OSError:
+        except (OSError, http.client.HTTPException):
             if attempt == 2: raise
             time.sleep(2 * (attempt + 1))
 

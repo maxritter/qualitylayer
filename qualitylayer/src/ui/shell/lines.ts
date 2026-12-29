@@ -18,8 +18,6 @@ export {
   pendingHead,
   prOpen,
   prWaits,
-  pushWaits,
-  sinceOutsidePullRequest,
   staysOpen,
   unlanded,
 } from "./landing-state.ts"

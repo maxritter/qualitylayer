@@ -1,6 +1,6 @@
 import { LASTING_ARTIFACTS } from "../../core/artifact/format.ts"
 import { parseArtifactReference } from "../../core/artifact/reference.ts"
-import { screenSize, type WalkScreen } from "../../core/review/screen-pairs.ts"
+import type { WalkScreen } from "../../core/review/screen-pairs.ts"
 import type { WalkFile, Walkthrough as WalkthroughView } from "../../core/review/walkthrough.ts"
 import type { LoadEvidence } from "./parts.tsx"
 
@@ -124,11 +124,3 @@ export function leadScreens(
     return lead === undefined ? [] : [{ key, lead }]
   })
 }
-
-/** The words under a surface's picture: its size and theme, and what is wrong with it if anything. */
-export const captionOf = (screen: WalkScreen): string =>
-  [
-    screenSize(screen),
-    screen.theme,
-    screen.outcome === "captured" ? "captured by the independent review" : screen.outcome,
-  ].join(" · ")

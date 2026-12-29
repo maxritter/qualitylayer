@@ -1,15 +1,14 @@
 import { createRequire } from "node:module";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
-import { captureSource } from "./capture-source.mjs";
 import { CAPTURE_SCENES as cases } from "./capture-scenes.mjs";
 import { desktopOnly, parseScreenshotArgs } from "./screenshots/config.mjs";
 import { captureShot } from "./screenshots/capture.mjs";
-import { writeManifestAndPublish } from "./screenshots/publish.mjs";
+import { publish } from "./screenshots/publish.mjs";
 
 const site = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = resolve(site, "../..");
@@ -22,7 +21,6 @@ if (args.includes("--help") || args.includes("--list")) {
 }
 
 const { selected, reviewOutput, desktopCaptureOnly, desktopOverride, base: initialBase } = parseScreenshotArgs(args);
-const sourceSnapshot = captureSource(repo, { review: Boolean(reviewOutput) });
 const require = createRequire(resolve(repo, "qualitylayer/package.json"));
 const { chromium } = require("@playwright/test");
 
@@ -60,17 +58,15 @@ try {
   const destination = reviewOutput ? resolve(reviewOutput) : resolve(site, "public/product");
   const output = staging = await mkdtemp(resolve(tmpdir(), "ql-media-capture-"));
   const runtimeErrors = [];
-  const rawOutput = reviewOutput ? resolve(destination, "raw") : resolve(site, ".review/website-raw", sourceSnapshot.sourceCommit);
-  await mkdir(rawOutput, { recursive: true });
-  const receipts = [];
-  const shots = ["dark", "light"].flatMap((theme) =>
+  const shots = [];
+  const wanted = ["dark", "light"].flatMap((theme) =>
     selected.flatMap((scene) => (desktopCaptureOnly ? [false] : [false, true]).map((phone) => ({ theme, scene, phone }))),
   );
-  for (const { theme, scene, phone } of shots) {
+  for (const { theme, scene, phone } of wanted) {
     if (desktopOnly.has(scene) && phone) continue;
-    receipts.push(...(await captureShot(browser, { base, theme, scene, phone, desktopOverride, desktopCaptureOnly, reviewOutput, output, rawOutput, runtimeErrors })));
+    shots.push(...(await captureShot(browser, { base, theme, scene, phone, desktopOverride, desktopCaptureOnly, output, runtimeErrors })));
   }
-  await writeManifestAndPublish({ repo, site, selected, reviewOutput, destination, output, rawOutput, sourceSnapshot, receipts, runtimeErrors });
+  await publish({ repo, site, reviewOutput, destination, output, shots, runtimeErrors });
 } finally {
   await browser?.close();
   if (staging) await rm(staging, { recursive: true, force: true });

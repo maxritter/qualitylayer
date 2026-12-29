@@ -81,7 +81,3 @@ export async function taskBuild(options: TaskBuildOptions = {}) {
     await mem.ctx.fs.writeFile(join(mem.repoRoot, file), "// fixture\n")
   return { ...mem, task, path, read, write }
 }
-
-/** The cards with the boxes of these tasks ticked. */
-export const ticked = (cards: string, ...ids: string[]): string =>
-  ids.reduce((text, id) => text.replace(`- [ ] ${id} `, `- [x] ${id} `), cards)

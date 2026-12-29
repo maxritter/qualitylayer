@@ -16,7 +16,7 @@ import { KEY_REFUSED, looksLikeKey } from "./key.ts"
 import { defaultSteps, secretPlace, validateNeedInput } from "./need-input.ts"
 
 export { needQuestionText, recordPickedNeed, terminalNeed } from "./need-terminal.ts"
-export { waitForNeed } from "./need-wait.ts"
+
 export { KEY_REFUSED, looksLikeKey, secretPlace }
 
 export const NEED_KINDS = ["secret", "login", "account", "service", "permission"] as const

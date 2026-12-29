@@ -23,7 +23,6 @@ export {
   type SessionProof,
   type SessionRequest,
   sessionInputDigest,
-  type UserMessageProof,
 } from "./session-proof-types.ts"
 
 /**

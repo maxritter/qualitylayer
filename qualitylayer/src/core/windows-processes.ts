@@ -15,11 +15,6 @@ export const PROCESS_QUERY_TIMEOUT_MS = 60_000
 
 let reported = false
 
-/** Tests start from a process that has not reported a timeout yet. */
-export function resetProcessQueryReport(): void {
-  reported = false
-}
-
 /**
  * A lookup's error for the caller: a timeout is named as one (the raw error is a spawn code), and
  * logged once per process in `windows-process-query.log` in the QualityLayer home, so a machine whose

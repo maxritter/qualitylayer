@@ -21,17 +21,11 @@ import {
 } from "./idle.ts"
 import { releaseRunLeases } from "./lease.ts"
 import { listedRun } from "./listed-run.ts"
-import {
-  MemoryTable,
-  type ProcessMemory,
-  parsePsMemory,
-  processMemory,
-  treeBytes,
-} from "./process-memory.ts"
+import { MemoryTable, processMemory, treeBytes } from "./process-memory.ts"
 import { type connectHost, listRuns, readHost, readRun } from "./registry.ts"
 import { connectOrRevive } from "./settle.ts"
 
-export { MemoryTable, type ProcessMemory, parsePsMemory, processMemory, treeBytes }
+export { MemoryTable, processMemory, treeBytes }
 
 export type SessionState = "working" | "needs-you" | "idle"
 const STATE_WORDS: Record<SessionState, string> = {

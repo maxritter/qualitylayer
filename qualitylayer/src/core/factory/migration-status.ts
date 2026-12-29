@@ -77,9 +77,3 @@ export async function readMigrationStatus(home: string): Promise<MigrationStatus
   }
   return statusView("skipped-empty")
 }
-
-export async function dismissMigrationBanner(home: string): Promise<{ dismissed: true }> {
-  const current = await readMigrationStatus(home)
-  await writeMigrationStatusRecord(home, { ...current, bannerDismissed: true })
-  return { dismissed: true }
-}

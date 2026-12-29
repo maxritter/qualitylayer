@@ -1,3 +1,0 @@
-{"type":"assistant","sessionId":"session-one","timestamp":"2026-10-19T07:00:01.000Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"call-one","name":"AskUserQuestion","input":{"questions":[{"id":"q1","question":"Continue?","options":[{"label":"Yes"}]}]}}]}}
-{"type":"user","sessionId":"session-one","timestamp":"2026-10-19T07:00:02.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"call-one","content":"\"Continue?\"=\"Yes\""}]},"toolUseResult":{"answers":{"Continue?":"Yes"}}}
-{"type":"user","sessionId":"session-one","timestamp":"2026-10-19T07:00:03.000Z","message":{"role":"user","content":"Please continue"}}

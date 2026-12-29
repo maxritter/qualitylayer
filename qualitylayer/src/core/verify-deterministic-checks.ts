@@ -14,6 +14,8 @@ export type DeterministicCheckItem = {
   exitCode: number | null
   elapsedMs: number
   output: string
+  /** Set when an earlier pass still counts, so the command did not run and `elapsedMs` is 0. */
+  reused?: string
   leftRunning?: LeftRunning
 }
 
@@ -101,6 +103,9 @@ async function runRecordedChecks(
       exitCode: r.exit,
       elapsedMs: Math.round(r.secs * 1000),
       output: r.log === null ? (r.notRun ?? "") : await tailOf(ctx, r.log),
+      ...(r.reused
+        ? { reused: "passed earlier; nothing changed since, so it did not run again" }
+        : {}),
       ...(r.leftRunning ? { leftRunning: r.leftRunning } : {}),
     })),
   )

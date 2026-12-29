@@ -111,9 +111,3 @@ export function subscribeDrafts(listener: () => void): () => void {
 export function draftsVersion(): number {
   return version
 }
-
-/** For tests: forget every draft. */
-export function resetDrafts(): void {
-  mine.clear()
-  write(new Map())
-}

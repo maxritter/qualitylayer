@@ -5,11 +5,8 @@
 // token, call /api, or reach the network. Its only channel out is a height
 // message, accepted solely from that frame's own window.
 
-import { Maximize2Icon, MessageSquarePlusIcon } from "lucide-react"
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react"
 import { hearFrame } from "../sandbox-line.ts"
-import { FullscreenDialog, VisualAction } from "./VisualParts.tsx"
-
 export const ARTIFACT_CSP =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:"
 
@@ -96,74 +93,5 @@ export function Frame(props: {
   )
 }
 
-type Props = { path: string; load: (name: string) => Promise<string>; onComment?: () => void }
-
 /** A mockup's file name as the API serves it: the fence's path without its folder. */
 export const artifactName = (path: string) => path.replace(/^artifacts\//, "")
-
-export function ArtifactFrame({ path, load, onComment }: Props) {
-  const [content, setContent] = useState<{ name: string; html: string } | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [full, setFull] = useState(false)
-  const name = artifactName(path)
-  const html = content?.name === name ? content.html : null
-
-  useEffect(() => {
-    let live = true
-    setError(null)
-    load(name)
-      .then((text) => {
-        if (!live) return
-        setContent((previous) =>
-          previous?.name === name && previous.html === text ? previous : { name, html: text },
-        )
-      })
-      .catch((cause: Error) => live && setError(cause.message))
-    return () => {
-      live = false
-    }
-  }, [name, load])
-
-  return (
-    <div className="visual" data-testid="artifact">
-      <div className="visual-bar">
-        <span className="visual-kind">artifact</span>
-        <span className="mono">{path}</span>
-        <span className="visual-note">sandboxed · no network</span>
-        <span className="visual-spacer" />
-        {onComment !== undefined ? (
-          <VisualAction label="Give feedback on this mockup" onClick={onComment}>
-            <MessageSquarePlusIcon />
-          </VisualAction>
-        ) : null}
-        <VisualAction
-          label="Open fullscreen"
-          onClick={() => setFull(true)}
-          disabled={html === null}
-        >
-          <Maximize2Icon />
-        </VisualAction>
-      </div>
-      {error !== null ? <div className="visual-error">{error}</div> : null}
-      {html !== null && error === null ? <Frame html={html} title={path} /> : null}
-      {html !== null && error === null ? (
-        // The dialog reuses the same sandboxed frame: never a new tab or a blob: URL,
-        // which would inherit the Cockpit's origin.
-        <FullscreenDialog
-          open={full}
-          onClose={() => setFull(false)}
-          title={`Mockup ${path}`}
-          testId="artifact-fullscreen"
-          bar={
-            <>
-              <span className="visual-kind">artifact</span>
-              <span className="mono">{path}</span>
-            </>
-          }
-        >
-          <Frame html={html} title={`${path} (fullscreen)`} fill onEscape={() => setFull(false)} />
-        </FullscreenDialog>
-      ) : null}
-    </div>
-  )
-}

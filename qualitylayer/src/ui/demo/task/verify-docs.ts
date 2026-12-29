@@ -228,9 +228,6 @@ const stages = (mode: Mode, light: boolean): string =>
     stageRows(demoLanes(mode, light), light ? { state: "waiting", result: "" } : RECHECK[mode]),
   )
 
-/** The Checks as they ended, for the pull request's body. */
-export const finalStages = (): string => stages("yours", false)
-
 /**
  * 03-verify.md at one mode: the pull request description once the change is the person's, and
  * before that what the agents have written so far (Why, Done means as far as it ran, the Checks).

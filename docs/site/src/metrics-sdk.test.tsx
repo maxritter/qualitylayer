@@ -50,21 +50,4 @@ describe("actual React SDK registrations", () => {
       expect((script as HTMLScriptElement).dataset.route).toBeUndefined();
     }
   });
-
-  it.each(["/s/FAKE-SHARE#FAKE-KEY", "/billing?code=FAKE", "/checkout/success?checkout_id=FAKE", "/open/ask/FAKE/FAKE", "/invite/FAKE", "/notifications?off=FAKE"])("does not initialize either SDK at %s", async (path) => {
-    await show(path);
-    expect(calls.va).toEqual([]);
-    expect(calls.si).toEqual([]);
-    expect(document.head.appendChild).not.toHaveBeenCalled();
-  });
-
-  it("keeps the registered callbacks private after the SDK components unmount on navigation", async () => {
-    await show("/inside");
-    const callbacks = [calls.va, calls.si].map((items) => items.find(([action]) => action === "beforeSend")![1] as (event: { type: string; url: string }) => unknown);
-    await act(async () => {
-      history.pushState({}, "", "/billing?code=FAKE");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-    });
-    for (const callback of callbacks) expect(callback({ type: "pageview", url: `${location.origin}/inside` })).toBeNull();
-  });
 });

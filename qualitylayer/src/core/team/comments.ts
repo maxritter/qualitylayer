@@ -19,7 +19,6 @@ import { personNote } from "./thread-publication.ts"
 export {
   agentActionable,
   asComment,
-  type Incoming,
   isStructured,
   PERSON_NOTE_EXPLANATION,
   REVIEW_DOC,

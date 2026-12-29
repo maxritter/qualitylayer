@@ -8,7 +8,6 @@ import {
   writeFileSync,
 } from "node:fs"
 import { join } from "node:path"
-import { qualificationCookies } from "../../scripts/qualify-terminal.ts"
 import type { RunSummary } from "../../src/core/run/contracts.ts"
 import {
   encodeFrame,
@@ -27,6 +26,33 @@ import {
 import { startCockpit } from "../helpers/cockpit.ts"
 import { fakePtyAgent } from "../helpers/ptyAgent.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+
+/** One session that may act, and one that may only watch. */
+async function cookiesOf(base: string, token: string, deadline: number) {
+  const signal = () => AbortSignal.timeout(Math.max(1, deadline - Date.now()))
+  const session = await fetch(`${base}/api/session`, {
+    method: "POST",
+    headers: { origin: base, "x-qualitylayer-token": token },
+    signal: signal(),
+  })
+  const cookie = session.headers.get("set-cookie")?.split(";")[0]
+  if (!session.ok || !cookie) throw new Error("key pairing refused")
+  const pairing = await fetch(`${base}/api/pair`, {
+    method: "POST",
+    headers: { origin: base, cookie, "content-type": "application/json" },
+    body: "{}",
+    signal: signal(),
+  })
+  if (!pairing.ok) throw new Error("watching pairing refused")
+  const { code } = (await pairing.json()) as { code?: unknown }
+  if (typeof code !== "string" || !/^[A-Za-z0-9_-]+$/.test(code))
+    throw new Error("watching pairing code invalid")
+  const redeemed = await fetch(`${base}/pair/${code}`, { redirect: "manual", signal: signal() })
+  const watchingCookie = redeemed.headers.get("set-cookie")?.split(";")[0]
+  if (redeemed.status !== 302 || !watchingCookie || watchingCookie === cookie)
+    throw new Error("watching pairing refused")
+  return { cookie, watchingCookie }
+}
 
 describe("native run authorization", () => {
   test("capability and continuation survive an unpaired Start refusal", async () => {
@@ -120,7 +146,7 @@ describe.skipIf(process.platform !== "win32")("native Windows guarded Start", ()
       }
     }
     try {
-      const paired = await qualificationCookies(server.base, server.token, Date.now() + 15000)
+      const paired = await cookiesOf(server.base, server.token, Date.now() + 15000)
       cookie = paired.cookie
       const start = await server.api("/api/agent-runs", {
         method: "POST",

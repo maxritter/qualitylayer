@@ -12,11 +12,9 @@ export {
   removeFileOrRetire,
   renameWithRetry,
   stopOwnedSubprocess,
-  withHiddenWindow,
 } from "./platform-process.ts"
 export {
   assertSafeDirectory,
-  safePosixDirectory,
   safeWindowsDirectoryAcl,
   writePrivateFile,
 } from "./platform-security.ts"

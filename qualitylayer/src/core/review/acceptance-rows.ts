@@ -1,12 +1,7 @@
 // The Plan's acceptance steps as rows, grouped under the Done means points they prove.
 
 import { type ProofList, type ProofStep, stepsOfPoint } from "../docs/acceptance.ts"
-import type {
-  AcceptancePointRow,
-  AcceptanceRow,
-  EvidenceMode,
-  EvidenceRun,
-} from "./screen-evidence.ts"
+import type { AcceptancePointRow, AcceptanceRow, EvidenceRun } from "./screen-evidence.ts"
 
 export type StepProjection = Pick<AcceptanceRow, "evidence" | "mode" | "run" | "check" | "by"> & {
   step: ProofStep
@@ -43,26 +38,6 @@ export function projectAcceptance(
       ...(point.promised.length > 0 ? { promised: point.promised } : {}),
     })),
   }
-}
-
-/**
- * The Plan's steps as rows, each with the files `evidenceOf` gives it, grouped under the Done means
- * point each proves (a step that proves two shows under both), each step's action and what passes
- * kept apart.
- */
-export function acceptanceRows(
-  list: ProofList,
-  evidenceOf: (step: ProofStep) => AcceptanceRow["evidence"],
-  modeOf: (step: ProofStep) => EvidenceMode | undefined = () => undefined,
-  runOf: (step: ProofStep) => string | undefined = () => undefined,
-): { steps: AcceptanceRow[]; points?: AcceptancePointRow[] } {
-  const resolved = list.steps.map((step) => ({
-    step,
-    evidence: evidenceOf(step),
-    mode: modeOf(step),
-    run: runOf(step),
-  }))
-  return projectAcceptance(list, resolved)
 }
 
 /** The pictures and outputs a run recorded for a step. */

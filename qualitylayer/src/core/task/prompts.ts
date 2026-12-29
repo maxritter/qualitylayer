@@ -24,7 +24,6 @@ export {
   ASK_REFUSAL,
   approves,
   chatApproval,
-  explicitApproval,
   heldIn,
   NOT_AN_APPROVAL,
   NOT_THEIRS,

@@ -18,7 +18,7 @@ import { activeCanvasAssignment, runOwnsCanvas } from "./canvas-grant.ts"
 import type { CanvasDocument } from "./canvas-types.ts"
 
 export type { CanvasRequest } from "./canvas-assignment-types.ts"
-export { canEditCanvas, runOwnsCanvas } from "./canvas-grant.ts"
+export { runOwnsCanvas } from "./canvas-grant.ts"
 
 /** What an agent without the request is told: who can do this, and that a copy is not the answer. */
 export const CANVAS_UNASSIGNED =

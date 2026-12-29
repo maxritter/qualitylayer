@@ -15,7 +15,6 @@ import { escapeHtml, MAX_BYTES, MAX_PIXELS, pngSize } from "./export-files-valid
 import { findChrome, NO_CHROME, renderArtifacts } from "./render.ts"
 
 export { documentBody } from "./export-document-body.ts"
-export { renderStaticComponentFallbackHtml } from "./export-live-frames.ts"
 
 const BUDGET = { maxBytes: MAX_BYTES, maxPixels: MAX_PIXELS, timeoutMs: 60_000 }
 /** No script runs in an exported file, but for our own one where comments travel with it. */

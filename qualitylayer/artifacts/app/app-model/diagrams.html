@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Diagrams</title>
 <meta name="ql:group" content="Plan and questions">
-<meta name="description" content="How the App draws a Mermaid diagram after issue 233: one style for the App, question cards, shared pages, Copy formatted and plan export, light and dark, on Mermaid 12.3. Each sample shows the App's frame, the exported picture and the 12.9 drawing for comparison.">
+<meta name="description" content="How the App draws a Mermaid diagram: one style for the App, question cards, shared pages, Copy formatted and plan export, light and dark. Each sample shows the App's frame and the exported picture.">
 <meta name="ql:ready-selector" content="#samples section .visual svg">
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="diagrams.bundle.css">
 <script>{const t = new URLSearchParams(location.search).get("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t}</script>
 <style>
   * { box-sizing: border-box; }
@@ -25,8 +26,6 @@
   .dg-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
   .dg-col h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; margin: 0; color: var(--ql-text-muted); font: 500 12.5px var(--font-sans); }
   .dg-col .visual { margin-top: 6px; }
-  .dg-toggle { padding: 3px 10px; border: 1px solid var(--ql-border); border-radius: 6px; background: var(--ql-surface); color: var(--ql-text); font: 500 12px var(--font-sans); cursor: pointer; }
-  .dg-toggle[aria-pressed="true"] { border-color: var(--ql-accent-line); background: var(--ql-accent-soft); color: var(--ql-accent); }
   .dg-export { margin: 6px 0 0; padding: 20px; border: 1px solid var(--ql-line); border-radius: 8px; background: #fafafa; overflow-x: auto; }
   .dg-export img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
   .dg-source { margin-top: 8px; }
@@ -41,14 +40,14 @@
 <section id="what-this-shows" data-screen-label="What this shows">
   <h1>Diagrams</h1>
   <dl class="about">
-    <dt>Purpose</dt><dd>How QualityLayer draws a Mermaid picture once issue 233 lands: one style everywhere it draws, hairlines without shadows, labels on a mask of the page, at most two parts marked focal, and outlines and text that stay readable in dark.</dd>
+    <dt>Purpose</dt><dd>How QualityLayer draws a Mermaid picture: one style everywhere it draws, hairlines without shadows, labels on a mask of the page, at most two parts marked focal, and outlines and text that stay readable in dark.</dd>
     <dt>Where</dt><dd>The step pages and the Reader, question choices, shared pages on qualitylayer.dev, Copy formatted (Confluence, Docs, Notion, Word) and <code>plan export</code>. GitHub, GitLab, Notion and Linear draw the Markdown with their own Mermaid and theme.</dd>
-    <dt>Built</dt><dd>The style is <code>src/core/docs/mermaid-style.ts</code>; the App's <code>MermaidBlock</code>, Copy formatted, <code>plan export</code> and the shared pages draw with it. The frame here is the production <code>MermaidBlock</code> and the App's stylesheet; the drawings come from Mermaid <span id="mermaid-version">12.3</span> with that style, made ahead of time by <code>diagrams.build.ts</code> because the Mermaid bundle is too large for an artifact.</dd>
+    <dt>Built</dt><dd>The style is <code>src/core/docs/mermaid-style.ts</code>; the App's <code>MermaidBlock</code>, Copy formatted, <code>plan export</code> and the shared pages draw with it. The page draws with the App's <code>MermaidBlock</code>, stylesheet and Mermaid.</dd>
     <dt>Full size</dt><dd>Enlarge, or the bar's fullscreen button, opens the diagram fitted and centred in a card that never scrolls: a drag pans it (hand cursor), the mouse wheel and a trackpad pinch zoom around the pointer, the arrow keys pan (Shift farther), and the bar's zoom buttons and <code>+ − 0</code> zoom around the centre and fit. The bar reads 100 % at the fitted view. A drag never selects text; a double-click still does.</dd>
     <dt>Exports</dt><dd>Copy formatted and <code>plan export</code> draw a picture light, with Geist inside it, as tight as the drawing. A change map leaves the App as the App draws it (its Changes view), not as Mermaid; Markdown keeps the Mermaid text.</dd>
   </dl>
 </section>
 <div id="samples"></div>
-<script src="diagrams.js"></script>
+<script src="diagrams.bundle.js"></script>
 </body>
 </html>

@@ -50,26 +50,6 @@ export async function take(
   })
 }
 
-/** The agent took these delivered comments up: the App shows them as picked up. */
-export async function markPicked(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  ids: string[],
-): Promise<void> {
-  await ctx.fs.withLock(join(task.runtimeDir, "comments.lock"), async () => {
-    const current = await readComments(ctx, task)
-    const at = ctx.clock.now()
-    if (!current.some((c) => ids.includes(c.id) && c.pickedAt === undefined)) return
-    await writeComments(
-      ctx,
-      task,
-      current.map((c) =>
-        ids.includes(c.id) && c.pickedAt === undefined ? { ...c, pickedAt: at } : c,
-      ),
-    )
-  })
-}
-
 export async function delivered(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,

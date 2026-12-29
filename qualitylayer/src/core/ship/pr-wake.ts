@@ -39,15 +39,13 @@ import {
   settleCleanup,
   underWakeLock,
   WAKE_CAP,
-  WAKE_PERIOD_MS,
   type WakeEvent,
   type WakeRecord,
 } from "./pr-wake-record.ts"
 import { readWatch } from "./pr-watch-record.ts"
 import type { PrWake } from "./pr-words.ts"
 
-export { wakeEvents, wakeMessage } from "./pr-wake-events.ts"
-export { COMMENT_WAKE_CAP, WAKE_CAP, WAKE_PERIOD_MS }
+export { COMMENT_WAKE_CAP, WAKE_CAP }
 
 /** No wake-up when the agent's tightest plan window has less than this share left. */
 export const WAKE_PLAN_FLOOR = 10

@@ -1,6 +1,8 @@
 // One value of component data as Markdown text, in the format its render node asks for. Browser-safe.
+
 import type { RenderValueFormat } from "../../factory-contracts.ts"
 import { ownValue } from "../own-value.ts"
+import { escapeMark } from "../text-boundaries.ts"
 import { isRecord } from "./plain-record.ts"
 
 function formatDurationMs(ms: number): string {
@@ -41,18 +43,25 @@ function plainText(value: unknown): string {
   return isPlain ? String(value) : JSON.stringify(value)
 }
 
+/** A code span whose fence is longer than any run of backticks inside: nothing in there can end it. */
+function codeSpan(raw: string): string {
+  const fence = "`".repeat(1 + Math.max(0, ...(raw.match(/`+/g) ?? []).map((run) => run.length)))
+  const space = raw.startsWith("`") || raw.endsWith("`") ? " " : ""
+  return `${fence}${space}${raw}${space}${fence}`
+}
+
 export function formatRenderValue(value: unknown, format?: RenderValueFormat): string {
   if (value === null || value === undefined) return ""
   const raw = plainText(value)
   if (format === "code" || format === "file") {
-    return raw ? `\`${raw.replace(/`/g, "\\`")}\`` : ""
+    return raw ? codeSpan(raw) : ""
   }
   const formatNumber = format && ownValue(NUMBER_FORMATS, format)
   return typeof value === "number" && formatNumber ? formatNumber(value) : raw
 }
 
 export const escapeCell = (text: string): string =>
-  text.replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim()
+  escapeMark(text, "|").replace(/\r?\n/g, " ").trim()
 
 export function fieldOf(item: unknown, field: string): unknown {
   return isRecord(item) && Object.hasOwn(item, field) ? item[field] : undefined

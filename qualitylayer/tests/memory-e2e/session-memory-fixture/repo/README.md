@@ -1,4 +1,0 @@
-# postings-job
-
-A small Node job that pushes accounting postings to an internal service. `src/net.mjs` is the only
-code that makes network calls. Vendor notes are in `vendor/`.

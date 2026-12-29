@@ -7,20 +7,23 @@ const SHARED_MARK = "ql:shared"
 const MARK = /\sname\s*=\s*["']?ql:shared["'\s/>]/
 
 /** What a page holds as text: a mark in there is a sample, not the page's own word. */
-const TEXTS: readonly [RegExp, string][] = [
-  [/<!--/, "-->"],
-  [/<script(?=[\s>])/, "</script"],
-  [/<style(?=[\s>])/, "</style"],
-  [/<template(?=[\s>])/, "</template"],
-  [/<textarea(?=[\s>])/, "</textarea"],
-  [/<title(?=[\s>])/, "</title"],
+const TEXTS = [
+  { from: /<!--/, to: "-->" },
+  { from: /<script(?=[\s>])/, to: "</script" },
+  { from: /<style(?=[\s>])/, to: "</style" },
+  { from: /<template(?=[\s>])/, to: "</template" },
+  { from: /<textarea(?=[\s>])/, to: "</textarea" },
+  { from: /<title(?=[\s>])/, to: "</title" },
 ]
 
 /** An element of the page says it: words of a comment, a script or a sample do not. */
 export function isMarkedAsShared(html: string): boolean {
   const page = html.toLowerCase()
   if (!page.includes(SHARED_MARK)) return false
-  const own = TEXTS.reduce((text, [from, to]) => withoutSpans(text, spansOf(text, from, to)), page)
+  const own = TEXTS.reduce(
+    (text, { from, to }) => withoutSpans(text, spansOf(text, from, to)),
+    page,
+  )
   return tagsOf(own, /<meta(?=[\s/])/).some((tag) => MARK.test(tag))
 }
 

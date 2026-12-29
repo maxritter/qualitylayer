@@ -36,8 +36,7 @@ import { buildSummaryText, recheckStage, verifySummaryText } from "./records-sum
 import type { PlanReviewState, ProofRow, SliceRow } from "./render.ts"
 import { reviewFixFacts } from "./review-fix-facts.ts"
 
-export { checksLaneOf, scansLane, settledChecksLane } from "./records-checks.ts"
-export { secondOpinionOffWhy } from "./records-format.ts"
+export { checksLaneOf } from "./records-checks.ts"
 
 /** The text a task's Implement and Verify documents are written from. */
 export type StepRecords = {

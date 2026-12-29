@@ -37,11 +37,10 @@ import {
   SCENARIOS,
   spendOf,
   sum4,
-  USAGE_SCENARIOS,
   type UsageScenario,
 } from "./usage-history.ts"
 
-export { demoBilling, demoUsageFails, demoUsageScenario, USAGE_SCENARIOS, type UsageScenario }
+export { demoBilling, demoUsageFails, demoUsageScenario, type UsageScenario }
 
 function dayUsage(key: string, facts: DayFacts, mix: Mix): DayUsage {
   const models: DayModel[] = [...facts.models]

@@ -21,7 +21,6 @@ export {
   FactoryPinError,
   type PinStoreRecord,
   readFactoryPin,
-  sha256Text,
 } from "./pin-record.ts"
 export { listFactoryRuns, locateFactoryRunDir } from "./run-index.ts"
 export {

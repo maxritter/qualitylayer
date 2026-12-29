@@ -122,17 +122,19 @@ export function installDemoWindowListeners(onReset: () => void): void {
   })
 }
 
+const FAVORITES = [
+  { project: "platform", name: "platform-backend" },
+  { project: "platform", name: "billing-admin" },
+  { project: "platform", name: "api-reference" },
+  { project: "web", name: "design-system" },
+]
+
 export function seedStoryFavorites(): void {
   try {
     if (localStorage.getItem(FAVORITES_PREF) === null)
       localStorage.setItem(
         FAVORITES_PREF,
-        JSON.stringify([
-          favoriteKey("platform", "platform-backend"),
-          favoriteKey("platform", "billing-admin"),
-          favoriteKey("platform", "api-reference"),
-          favoriteKey("web", "design-system"),
-        ]),
+        JSON.stringify(FAVORITES.map(({ project, name }) => favoriteKey(project, name))),
       )
   } catch {
     // Without storage the Library opens with no favorites.

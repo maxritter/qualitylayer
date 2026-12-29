@@ -13,12 +13,9 @@ import { factoryEngine, validateFactoryDraftPayload } from "../../src/core/facto
 import { resolveRepo } from "../../src/core/paths.ts"
 import { registerProject } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
-import { STANDARD_FACTORY_ID } from "../../src/factory-contracts.ts"
 import { componentRoute } from "../../src/server/component-routes.ts"
 import { builtinFactories } from "../../src/server/factory-control.ts"
-import { createDemoApi } from "../../src/ui/demo/api.ts"
 import {
-  createDemoStandardDefaults,
   DEMO_REPO_FACTORIES,
   type DemoFactoryCatalog,
   type DemoRepoCatalog,
@@ -27,7 +24,6 @@ import {
 import catalog from "../../src/ui/demo/factory-builtins.json" with { type: "json" }
 import demoDraft from "../../src/ui/demo/factory-draft.json" with { type: "json" }
 import repoCatalog from "../../src/ui/demo/factory-repos.json" with { type: "json" }
-import { demoAnswers } from "../../src/ui/demo/fetch.ts"
 
 const FIXTURE = join(import.meta.dir, "../../src/ui/demo/factory-builtins.json")
 const REPO_FIXTURE = join(import.meta.dir, "../../src/ui/demo/factory-repos.json")
@@ -210,134 +206,5 @@ describe("the demo's built-in blueprints", () => {
       "ql/version-upgrade",
       "ql/watcher",
     ])
-  })
-
-  test("list by scope as the server does: builtin, all repositories, or one repository", async () => {
-    const builtin = await demoFactoryApi.list("builtin")
-    expect(builtin.factories).toHaveLength(14)
-    expect(builtin.factories.every((f) => f.builtIn)).toBe(true)
-    expect(builtin.defaultFactory).toBe(STANDARD_FACTORY_ID)
-
-    const all = await demoFactoryApi.list("all")
-    const repo = all.factories.filter((f) => !f.builtIn)
-    expect(all.factories.filter((f) => f.builtIn)).toHaveLength(14)
-    expect(repo.length).toBeGreaterThan(0)
-    for (const entry of repo) {
-      expect(entry.projectId).toBeTruthy()
-      expect(entry.projectName).toBeTruthy()
-      expect(entry.relDir).toStartWith(".qualitylayer/factories/")
-    }
-
-    const platform = await demoFactoryApi.list("platform")
-    expect(platform.checkoutId).toBe("/demo/acme/platform")
-    expect(platform.factories.filter((f) => f.builtIn)).toHaveLength(14)
-    expect(platform.factories.some((f) => f.id === "acme-delivery")).toBe(true)
-    await expect(demoFactoryApi.list("nowhere")).rejects.toThrow()
-  })
-
-  test("every built-in opens with its real stages and files, and no path names the old catalog", async () => {
-    for (const entry of (await demoFactoryApi.list("builtin")).factories) {
-      const ref = { projectId: "", checkoutId: "", factoryId: entry.id }
-      const { spec, readiness } = await demoFactoryApi.get(ref)
-      expect(spec.id).toBe(entry.id)
-      expect(spec.blueprint.stageOrder).toHaveLength(entry.stageCount)
-      expect(readiness.bindings.map((b) => b.workerId).sort()).toEqual(
-        Object.keys(spec.workers).sort(),
-      )
-      const file = await demoFactoryApi.readFile(ref, "factory.yaml")
-      expect(file.files).toContain("factory.yaml")
-      expect(file.content).toContain("blueprint:")
-    }
-    const text = JSON.stringify(catalog) + JSON.stringify(await demoFactoryApi.list("all"))
-    expect(text).not.toContain("qualitylayer/factory/")
-  })
-})
-
-describe("the demo's runs", () => {
-  test("stand where their tasks do, whichever moment the demo opens at", async () => {
-    for (const stage of ["plan", "implement", "verify"] as const) {
-      const task = await createDemoApi(() => {}, stage).api.task("platform~demo")
-      const ref = { projectId: "", checkoutId: "", factoryId: STANDARD_FACTORY_ID }
-      const run = (await demoFactoryApi.runs(ref)).runs.find((row) => row.taskId === task.id)
-      expect(run).toMatchObject({ stage: task.stage, executingStageId: task.stage })
-      expect(run?.waitingOnHuman).toBe(task.action !== null)
-    }
-  })
-})
-
-describe("Standard's defaults in the demo", () => {
-  test("a personal change saves, shows in every repository, and a repository can override it", async () => {
-    const store = createDemoStandardDefaults()
-    const first = await store.read({ scope: "personal" })
-    expect(first.builtin.planApproval).toBe("ask")
-    expect(first.spec.parameters.planApproval?.default).toBe("ask")
-
-    const saved = await store.write({ scope: "personal" }, { designReview: "auto" }, first.revision)
-    expect(saved.personal).toEqual({ designReview: "auto" })
-    expect(saved.spec.parameters.designReview?.default).toBe("auto")
-    expect(saved.revision).not.toBe(first.revision)
-
-    const repo = { scope: "project" as const, projectId: "platform" }
-    const inRepo = await store.read(repo)
-    expect(inRepo.spec.parameters.designReview?.default).toBe("auto")
-    const overridden = await store.write(repo, { sessionMode: "fresh" }, inRepo.revision)
-    expect(overridden.project).toEqual({ sessionMode: "fresh" })
-    expect((await store.read({ scope: "personal" })).spec.parameters.sessionMode?.default).toBe(
-      "same",
-    )
-
-    const removed = await store.write(repo, { sessionMode: null }, overridden.revision)
-    expect(removed.project).toEqual({})
-    const reset = await store.reset({ scope: "personal" })
-    expect(reset.personal).toEqual({})
-    expect(reset.spec.parameters.designReview?.default).toBe("off")
-  })
-
-  test("a stale revision or an unknown choice is refused as the server refuses it", async () => {
-    const store = createDemoStandardDefaults()
-    const state = await store.read({ scope: "personal" })
-    await store.write({ scope: "personal" }, { secondOpinion: "auto" }, state.revision)
-    await expect(
-      store.write({ scope: "personal" }, { secondOpinion: "off" }, state.revision),
-    ).rejects.toMatchObject({ status: 409 })
-    const fresh = await store.read({ scope: "personal" })
-    await expect(
-      store.write({ scope: "personal" }, { secondOpinion: "loud" }, fresh.revision),
-    ).rejects.toMatchObject({ status: 400 })
-  })
-
-  test("the page's own requests reach the same in-memory defaults: GET, PUT and DELETE", async () => {
-    const answer = demoAnswers("", undefined, { base: "http://demo.test/app-demo/" })
-    const call = async (path: string, init?: RequestInit) => {
-      const response = await answer(`http://demo.test${path}`, init)
-      if (!response) throw new Error(`${path} was not answered`)
-      return { status: response.status, body: await response.json() }
-    }
-    const read = await call("/api/factories/standard-overlay?scope=personal")
-    expect(read.status).toBe(200)
-    const put = await call("/api/factories/standard-overlay", {
-      method: "PUT",
-      body: JSON.stringify({
-        scope: "personal",
-        parameters: { sonar: false },
-        expectedRevision: read.body.revision,
-      }),
-    })
-    expect(put.body.personal).toEqual({ sonar: false })
-    const stale = await call("/api/factories/standard-overlay", {
-      method: "PUT",
-      body: JSON.stringify({ scope: "personal", parameters: {}, expectedRevision: "old" }),
-    })
-    expect(stale.status).toBe(409)
-    const deleted = await call("/api/factories/standard-overlay", {
-      method: "DELETE",
-      body: JSON.stringify({ scope: "personal" }),
-    })
-    expect(deleted.body.personal).toEqual({})
-
-    const builtin = await call("/api/factories?scope=builtin")
-    expect(builtin.body.factories).toHaveLength(14)
-    const standard = await call(`/api/factories/get?factoryId=${STANDARD_FACTORY_ID}`)
-    expect(standard.body.spec.blueprint.stageOrder).toEqual(["plan", "implement", "verify"])
   })
 })

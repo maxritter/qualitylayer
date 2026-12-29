@@ -7,29 +7,9 @@ import { askSingleCmd } from "./question-ask.ts"
 import { askBatchCmd } from "./question-batch.ts"
 import { cancelQuestionCmd, pollQuestionCmd, progressQuestionCmd } from "./question-manage.ts"
 import { linkQuestionCmd, replyQuestionCmd } from "./question-reply.ts"
-import {
-  asExitQuestion,
-  askWaits,
-  BUILD_ALREADY_ASKED,
-  BUILD_ALREADY_IN_CHAT,
-  BUILD_ASKED,
-  BUILD_ASKED_IN_CHAT,
-  type Host,
-  hostOf,
-  questionUsage,
-  reviewOf,
-} from "./question-shared.ts"
+import { type Host, hostOf, questionUsage, reviewOf } from "./question-shared.ts"
 import { moreQuestionCmd, showQuestionCmd } from "./question-show.ts"
 import { parseArgs } from "./shared.ts"
-
-export {
-  asExitQuestion,
-  askWaits,
-  BUILD_ALREADY_ASKED,
-  BUILD_ALREADY_IN_CHAT,
-  BUILD_ASKED,
-  BUILD_ASKED_IN_CHAT,
-}
 
 const QUESTION_SUBS = new Set([
   "show",

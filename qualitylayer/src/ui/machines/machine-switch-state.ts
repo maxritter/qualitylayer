@@ -18,11 +18,6 @@ const framedTheme = sharedValue<Theme | null>(null)
 
 export const useHostTheme = (): Theme | null => framedTheme.use()
 
-export const resetFramedMachines = (): void => {
-  framedList.set(null)
-  framedTheme.set(null)
-}
-
 export function useFramedMachines(announce = false): void {
   useEffect(() => {
     const frame = machineFrame()
@@ -96,7 +91,6 @@ export const chosenName = (view: SwitchView): string =>
   view.machines.find((one) => one.id === view.chosen)?.name ?? "This computer"
 
 const addAsked = sharedValue(false)
-export const addRequested = (): boolean => addAsked.get()
 export const clearAddRequest = (): void => addAsked.set(false)
 export const useAddRequested = addAsked.use
 

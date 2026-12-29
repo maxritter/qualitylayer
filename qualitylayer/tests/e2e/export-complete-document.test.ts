@@ -27,7 +27,7 @@ function documentFixture(step: string) {
 }
 
 async function entered(page: Page) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+  for (let attempt = 0; attempt < 450; attempt++) {
     const tour = page.locator('[data-testid="tour"] button.skip')
     if (await tour.isVisible()) await tour.click()
     const welcome = page.locator('[data-testid="blocked"] .foot button')

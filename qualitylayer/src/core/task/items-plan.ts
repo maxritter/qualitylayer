@@ -27,7 +27,6 @@ import { type Task, taskDocPath } from "./store.ts"
 
 export {
   askedItems,
-  planLists,
   planParts,
   teammateItems,
 } from "./items-plan-parts.ts"

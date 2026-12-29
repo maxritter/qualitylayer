@@ -13,7 +13,6 @@ export {
 export {
   type SharedCheckoutOverlap,
   sharedOverlapNotice,
-  sharedTaskOverlaps,
 } from "./shared-overlaps.ts"
 
 export type SessionEdits = {
@@ -28,9 +27,6 @@ export type SessionEdits = {
 
 /** An edit older than this says nothing about what is uncommitted now. */
 export const KEEP_MS = 3 * 24 * 3_600_000
-
-/** The earliest time the records can still vouch for: anything before it has expired from them. */
-export const editsKeptSince = (ctx: Ctx): number => ctx.clock.now() - KEEP_MS
 
 export const editsDir = (ctx: Ctx, repoId: string) => join(projectRuntimeDir(ctx, repoId), "edits")
 

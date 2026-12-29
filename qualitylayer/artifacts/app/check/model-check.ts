@@ -1,50 +1,38 @@
-// Renders the App model in headless Chrome, walks the moments and writes screenshots + errors.
-// Run from qualitylayer/ with the server up (`bun artifacts/app/serve.ts`): `bun artifacts/app/check/model-check.ts`.
-import { mkdirSync, writeFileSync } from "node:fs"
-import { openChrome } from "./cdp.ts"
+// Opens every page of the App Model in headless Chromium, light, as the Artifacts library packs it. It fails on
+// a page error, a page that does not load and a blank page. From qualitylayer/, after `bun run app:model`:
+//
+//   bun artifacts/app/check/model-check.ts             every page
+//   PAGES=board,terminal THEME=dark bun artifacts/app/check/model-check.ts
+import { readdirSync } from "node:fs"
+import { chromium } from "@playwright/test"
+import { serveAppModels } from "../serve.ts"
 
-const out = new URL("../.shots/", import.meta.url).pathname
-mkdirSync(out, { recursive: true })
-const url = process.env.MODEL_URL ?? "http://127.0.0.1:8766/app-model/index.html"
-const moments = (process.env.MOMENTS ?? "now,discuss-q,discuss-dm,research-work,research-q,plan-work,plan-findings,plan-decide,plan-approve,outline-work,impl-start,impl-start-main,impl-stopped,impl-checks,impl-need,verify-work,verify-hold,review,pr-open,pr-threads,pr-merged").split(",").filter(Boolean)
-const views = (process.env.VIEWS ?? "home,team,settings").split(",").filter(Boolean)
-const width = Number(process.env.WIDTH ?? 1440)
-const height = Number(process.env.HEIGHT ?? 900)
-const theme = process.env.THEME ?? "dark"
-const prefix = process.env.PREFIX ?? ""
+const all = readdirSync(new URL("../app-model/", import.meta.url)).filter((name) => name.endsWith(".html"))
+const pages = process.env.PAGES?.split(",").map((name) => `${name}.html`) ?? all
+const colorScheme = process.env.THEME === "dark" ? "dark" : "light"
+const server = serveAppModels(0)
+const browser = await chromium.launch()
+const failures: string[] = []
 
-const exe = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-const page = await openChrome(exe, width, height)
-try {
-  await page.goto(url)
-  await page.waitFor("window.__qlApp && document.querySelector('.ql .tb')", 90_000)
-  await page.evaluate(`window.__qlApp.set({theme: ${JSON.stringify(theme)}})`)
-  await new Promise((r) => setTimeout(r, 800))
-  const shot = async (name: string) => {
-    await new Promise((r) => setTimeout(r, 700))
-    writeFileSync(`${out}${prefix}${name}.png`, await page.screenshot())
-    console.log("shot", prefix + name)
-  }
-  for (const m of moments) {
-    await page.evaluate(`window.__qlApp.setMoment(${JSON.stringify(m)}, true)`)
-    await new Promise((r) => setTimeout(r, 100))
-    await page.evaluate(`window.__qlApp.go({view:'task', step: window.__qlApp.v.stage === 'shipped' ? 'review' : window.__qlApp.v.stage})`)
-    await shot(`m-${m}`)
-  }
-  for (const v of views) {
-    await page.evaluate(`window.__qlApp.go({view:${JSON.stringify(v)}, tab:'workflow'})`)
-    await shot(`v-${v}`)
-  }
-  const extra = process.env.EXTRA ?? ""
-  if (extra) {
-    for (const step of extra.split(";;")) {
-      const i = step.indexOf("=")
-      const name = step.slice(0, i), code = step.slice(i + 1)
-      await page.evaluate(code)
-      await shot(`x-${name}`)
-    }
-  }
-  console.log("errors:", page.errors.length ? "\n" + page.errors.join("\n") : "none")
-} finally {
+async function check(name: string) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme })
+  page.on("pageerror", (error) => failures.push(`${name}: ${error.message}`))
+  const response = await page.goto(`http://127.0.0.1:${server.port}/app-model/${name}`)
+  if (response?.ok()) {
+    const drawn = page.waitForFunction(() => document.body.innerText.trim().length > 20, undefined, { timeout: 15_000 })
+    await drawn.catch(() => failures.push(`${name}: blank`))
+    await page.waitForTimeout(1000)
+  } else failures.push(`${name}: HTTP ${response?.status()}`)
   await page.close()
 }
+
+const queue = [...pages]
+await Promise.all(
+  Array.from({ length: 4 }, async () => {
+    for (let name = queue.shift(); name; name = queue.shift()) await check(name)
+  }),
+)
+await browser.close()
+server.stop(true)
+console.log(failures.length === 0 ? `✔ ${pages.length} pages drawn` : `✖ ${failures.join("\n  ")}`)
+process.exit(failures.length === 0 ? 0 : 1)

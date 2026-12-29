@@ -41,7 +41,7 @@ function placeWords({ place, name }: Leaving): string {
   const words = PLACES[place]
   if (typeof words === "string") return words
   const [named, plain] = words
-  return name && !holdsKey(name) ? named.replace("%", () => short(name)) : plain
+  return name && !holdsKey(name) ? named.replaceAll("%", () => short(name)) : plain
 }
 
 /** Each likely key at the first place it stands. */

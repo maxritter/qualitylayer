@@ -31,11 +31,9 @@ import { readLive } from "../live/read.ts"
 import { nativeCommand } from "../platform.ts"
 import { pidAlive, selfCommand } from "../self.ts"
 import { readSession, type Task } from "../task/store.ts"
-import { answersIn, runHelper } from "./answers-helper.ts"
+import { runHelper } from "./answers-helper.ts"
 import { installedAgents, reviewWorkerEnv } from "./cross.ts"
 import { reviewerContext } from "./vendors.ts"
-
-export { answersIn }
 
 /** A waiting session's `gate wait` takes a question within a second; one not taken by then has none. */
 export const SESSION_PICK_MS = 15_000

@@ -5,7 +5,6 @@
 export * from "./model-attention.ts"
 export {
   agentInfo,
-  agentQuiet,
   agentWaiting,
   autonomous,
   decidedGate,
@@ -33,12 +32,10 @@ export * from "./model-notifications.ts"
 export * from "./model-step.ts"
 export * from "./model-tabs.ts"
 export {
-  commentPlace,
   commentTarget,
   defaultDoc,
   environmentBlockedChecks,
   initialsOf,
   notesWorking,
   teamStageWord,
-  trackBars,
 } from "./model-views.ts"

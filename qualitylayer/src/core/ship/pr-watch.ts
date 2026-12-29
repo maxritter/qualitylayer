@@ -34,7 +34,7 @@ import {
 } from "./pr-watch-record.ts"
 import { ghInstalled, pullRequestOf, storedUrl } from "./pull-request.ts"
 
-export { type FailingCheck, tailOf } from "./pr-watch-github.ts"
+export type { FailingCheck } from "./pr-watch-github.ts"
 export { MAX_ATTEMPTS }
 
 /** Every status the command answers with; the text Ship gives the agent names each one. */

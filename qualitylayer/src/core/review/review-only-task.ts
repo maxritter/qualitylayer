@@ -21,7 +21,6 @@ import {
 } from "./review-only-store.ts"
 import { reviewMarkdown } from "./review-only-text.ts"
 
-export { readReviewInput } from "./review-only-input.ts"
 export {
   reviewerUnavailable,
   saveReviewerReport,

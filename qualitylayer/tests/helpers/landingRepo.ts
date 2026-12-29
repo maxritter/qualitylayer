@@ -5,7 +5,6 @@ import { afterEach, beforeEach } from "bun:test"
 import { symlinkSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
 import { delimiter, join } from "node:path"
-import { recordApproval } from "../../src/core/ship/landing.ts"
 import type { Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { type TmpRepo, tmpRepo } from "./tmpRepo.ts"
@@ -64,13 +63,4 @@ export async function commit(file: string, text: string, message: string): Promi
   await git("add", file)
   await git("commit", "--quiet", "-m", message)
   return sha("HEAD")
-}
-
-/** The build: a branch with two commits, then the approval records its head. */
-export async function approvedBranch(): Promise<{ approved: string }> {
-  await git("switch", "--quiet", "-c", "ql/feature")
-  await commit("feature.txt", "one\n", "feature: one")
-  const approved = await commit("feature.txt", "one\ntwo\n", "feature: two")
-  await recordApproval(ctx, task, "ql/feature")
-  return { approved }
 }

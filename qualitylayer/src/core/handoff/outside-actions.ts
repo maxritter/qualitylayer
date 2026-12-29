@@ -10,7 +10,7 @@ import { listRuns, readHost, updateRun } from "../run/registry.ts"
 import { sendToRun } from "../run/send-message.ts"
 import { sessionKey } from "../task/binding.ts"
 import { readSession, type Task } from "../task/store.ts"
-import { outsideAgentName, plannerFinishMessage } from "./finish-message.ts"
+import { plannerFinishMessage } from "./finish-message.ts"
 import {
   BUILD_STEPS,
   builtPlace,
@@ -20,7 +20,6 @@ import {
   readJson,
   taskRuns,
 } from "./outside.ts"
-import { readStart } from "./start.ts"
 
 /** Someone typed into the planner's window this recently: QualityLayer does not speak over them. */
 const TYPED_QUIET_MS = 31_000
@@ -97,37 +96,6 @@ export async function finishPlannerForOutsideBuild(
     return done
   } catch {
     return []
-  }
-}
-
-/**
- * What `next` tells the App's planner once the Plan is approved and the build is a build session's:
- * who builds it and where, never "open the Agent panel" when the build runs (or is to run) outside
- * the App. The instructions are the same in every case: one closing line, then end the turn.
- */
-export async function plannerStopWords(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir" | "slug" | "repoId" | "stage" | "repoRoot">,
-): Promise<{ message: string; instructions: string; built_outside?: { agent: string | null } }> {
-  const instructions =
-    "End this planning turn with one closing line for the person. Do not change the task or continue its build from this planning launch."
-  const build = await outsideBuild(ctx, task).catch(() => null)
-  // The planner's own session never builds "outside" itself.
-  if (build !== null && build.session !== sessionKey(ctx.env))
-    return {
-      message: `Planning is complete. ${outsideAgentName(build.agent)} builds this task outside the App.`,
-      instructions: `${instructions} The build session outside the App owns it now.`,
-      built_outside: { agent: build.agent },
-    }
-  const start = await readStart(ctx, task)
-  if (start?.answers === "terminal")
-    return {
-      message: "Planning is complete. The build runs outside the App.",
-      instructions: `${instructions} The person starts the build in their own agent: a terminal, IDE or agent app.`,
-    }
-  return {
-    message: "Planning is complete. Open this task's Agent panel in the App to continue.",
-    instructions: `${instructions} The person chooses which session implements it.`,
   }
 }
 
@@ -236,12 +204,4 @@ export async function wakeOutsideSession(
   } catch {
     return "not-woken"
   }
-}
-
-/** What the outside session is told when the person answered its question in the App. */
-export function answeredHereMessage(number: number, choice: string): string {
-  return (
-    `QualityLayer: the person answered question ${number} in the App: “${choice}”. ` +
-    "It is recorded; do not ask it again. Run qualitylayer next and go on."
-  )
 }

@@ -12,15 +12,9 @@ import type { Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { type RunIntent, type RunRecord, stoppedSentence } from "./contracts.ts"
 import { helperRunning, taskHelperWait } from "./helper-wait.ts"
-import {
-  INTENT_HELPER_STALE,
-  INTENT_HELPER_WAIT,
-  INTENT_PROCESS_ENDED,
-  intentWaitStatus,
-} from "./intent-wait.ts"
+import { INTENT_HELPER_WAIT, intentWaitStatus } from "./intent-wait.ts"
 
-export { taskHelperWait } from "./helper-wait.ts"
-export { INTENT_HELPER_STALE, INTENT_HELPER_WAIT, INTENT_PROCESS_ENDED, intentWaitStatus }
+export { INTENT_HELPER_WAIT, intentWaitStatus }
 
 export type IntentFacts = {
   task: string

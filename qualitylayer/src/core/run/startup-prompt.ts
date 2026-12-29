@@ -84,11 +84,6 @@ function detect(text: string, agent: NativeAgent | undefined, tookPrompt: boolea
   return null
 }
 
-/** The question the agent's screen shows, or null when it shows none. */
-export function detectStartupPrompt(screen: string, agent?: NativeAgent): StartupPrompt | null {
-  return detect(screenWords(screen), agent, false)
-}
-
 /** How long after the start a screen with no question stops being read. */
 export const STARTUP_WATCH_MS = 10 * 60_000
 const DEBOUNCE_MS = 700

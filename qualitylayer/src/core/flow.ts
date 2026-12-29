@@ -36,9 +36,6 @@ export const FLOW_STEPS: readonly FlowStep[] = [
   },
 ]
 
-/** The two steps where the person approves: the Plan before any code, the change before it ships. */
-export const APPROVAL_STEPS: readonly FlowStepId[] = ["plan", "verify"]
-
 /**
  * How many approval gates a task pauses at:
  * - `two-gates` (default): approve Plan before code, then approve the result in Verify.

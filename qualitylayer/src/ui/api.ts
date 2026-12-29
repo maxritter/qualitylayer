@@ -11,7 +11,7 @@ import type { FoundProject } from "../core/agents/history.ts"
 import type { NativeAgent } from "../core/agents/ids.ts"
 import type { AgentSetupState } from "../core/agents/setup.ts"
 import type { SubagentModels } from "../core/agents/subagent-model.ts"
-import type { Artifact, DraftOn } from "../core/artifact/format.ts"
+import type { DraftOn } from "../core/artifact/format.ts"
 import type { Config, Editor } from "../core/config-values.ts"
 import type { TaskCost } from "../core/cost/index.ts"
 import type { Usage, UsagePeriod } from "../core/cost/usage.ts"
@@ -97,7 +97,6 @@ export type GateResult = {
 }
 
 export type {
-  Artifact,
   Changes,
   Comment,
   Config,

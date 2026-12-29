@@ -13,12 +13,11 @@ import {
   type ChoiceMulti,
   type ChoiceRowData,
   InteractiveChoiceRow,
-  leftToRight,
   Thumbnail,
 } from "./ChoiceListRows.tsx"
 import "./choice-list.css"
 
-export { leftToRight, Thumbnail }
+export { Thumbnail }
 
 /** A fact as the card lists it: "Tests run on: main's runtime" is a term and its value. */
 function factParts(fact: string): { term?: string; value: string } {

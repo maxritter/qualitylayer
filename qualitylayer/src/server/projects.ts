@@ -10,12 +10,9 @@ import {
 } from "./projects-folders.ts"
 
 export {
-  browseProjectFolder,
   chooseProjectFolder,
   type FolderPick,
-  KNOWN_PROJECT_FOLDERS_MAX,
   type KnownProjectFolders,
-  knownProjectFolders,
   type ProjectFolder,
 } from "./projects-folders.ts"
 

@@ -3,7 +3,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
 import { taskCost } from "./index.ts"
-import { addTotals, archiveMonths, readArchive } from "./ledger-archive.ts"
+import { archiveMonths, readArchive } from "./ledger-archive.ts"
 import {
   bytesRevision,
   type LedgerCall,
@@ -15,22 +15,13 @@ import {
   walkLedger,
 } from "./ledger-bytes.ts"
 import { readLedger, readTaskLedger } from "./ledger-scan.ts"
-import { indexedTranscript, offsetFile } from "./ledger-transcript.ts"
+import { indexedTranscript } from "./ledger-transcript.ts"
 import { upsertLedger } from "./ledger-upsert.ts"
 import { reviewCostPath } from "./reviews.ts"
 import { SESSIONS_FILE } from "./task-cost-notes.ts"
 
 export type { LedgerCall, TaskCostTotal }
-export {
-  addTotals,
-  archiveMonths,
-  indexedTranscript,
-  offsetFile,
-  readArchive,
-  readLedger,
-  readTaskLedger,
-  upsertLedger,
-}
+export { archiveMonths, indexedTranscript, readArchive, readLedger, readTaskLedger, upsertLedger }
 
 export async function rememberTask(
   ctx: Ctx,

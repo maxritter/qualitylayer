@@ -1,5 +1,6 @@
 // Shared by factory validation, pinned briefs and the Studio. The outline names the content.
 // Older files also specified its appearance. Read those tags so they never reach a title.
+import { withoutNotes } from "../spans.ts"
 import { groupProblems, sectionProblems } from "./outline-problems.ts"
 import {
   type OutlineGroup,
@@ -130,7 +131,7 @@ function readOutlineLine(reading: Reading, text: string, line: number): void {
 function readLine(reading: Reading, raw: string, line: number): void {
   const { open } = reading
   if (open === null) {
-    readOutlineLine(reading, raw.replace(/<!--.*?-->/g, "").trimEnd(), line)
+    readOutlineLine(reading, withoutNotes(raw).trimEnd(), line)
   } else if (open.kind === "comment") {
     if (raw.includes(open.mark)) reading.open = null
   } else {

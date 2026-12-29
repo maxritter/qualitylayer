@@ -7,17 +7,11 @@ import { join } from "node:path"
 import { type Ctx, err, type Result } from "../ctx.ts"
 import { appendToSection, sectionText, verifyLogPath } from "./docs/build-log.ts"
 import { removeLeftoverSlots } from "./docs/slots.ts"
-import {
-  listedFindings,
-  type Owed,
-  owedQuality,
-  parseQualityPass,
-  SECURITY_SECTION,
-} from "./polish-parse.ts"
+import { type Owed, owedQuality, parseQualityPass, SECURITY_SECTION } from "./polish-parse.ts"
 import type { Flow } from "./scaling.ts"
 import type { Task } from "./task/store.ts"
 
-export { listedFindings, parseQualityPass, SECURITY_SECTION }
+export { parseQualityPass, SECURITY_SECTION }
 
 export type Severity = "critical" | "high" | "medium" | "low"
 

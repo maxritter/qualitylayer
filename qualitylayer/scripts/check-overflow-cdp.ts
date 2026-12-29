@@ -1,4 +1,5 @@
 import { join } from "node:path"
+import { inCode } from "../src/core/text-boundaries.ts"
 import type { FlagshipStage } from "../src/ui/demo/flagship.ts"
 import { buildDemo, launchOverflowChrome, type Served } from "./check-overflow-demo.ts"
 import {
@@ -225,7 +226,7 @@ export class OverflowPage {
 
   call<T>(fn: (...args: never[]) => unknown, ...args: unknown[]) {
     return this.evaluate<T>(
-      `(() => { ${SHARED_SOURCE}\nreturn (${fn.toString()})(${args.map((a) => JSON.stringify(a)).join(", ")}) })()`,
+      `(() => { ${SHARED_SOURCE}\nreturn (${fn.toString()})(${args.map(inCode).join(", ")}) })()`,
       fn.name || "page function",
     )
   }
@@ -248,7 +249,7 @@ export class OverflowPage {
     if (this.seed !== null)
       await this.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: this.seed })
     const added = await this.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: `window.process ??= { env: { NODE_ENV: "production" }, cwd: () => "/", platform: "browser", versions: {} }; if (window === window.top) { try { sessionStorage.removeItem("qualitylayer-agent-view-v1"); for (const key of ["qualitylayer-terminal-layout", "qualitylayer-nav", "qualitylayer-rail", "qualitylayer-route"]) localStorage.removeItem(key); localStorage.setItem("qualitylayer-workspace", ${JSON.stringify(workspace)}); localStorage.setItem("qualitylayer-nav-width", "${this.options.sidebarWidth}") } catch {} }`,
+      source: `window.process ??= { env: { NODE_ENV: "production" }, cwd: () => "/", platform: "browser", versions: {} }; if (window === window.top) { try { sessionStorage.removeItem("qualitylayer-agent-view-v1"); for (const key of ["qualitylayer-terminal-layout", "qualitylayer-nav", "qualitylayer-rail", "qualitylayer-route"]) localStorage.removeItem(key); localStorage.setItem("qualitylayer-workspace", ${inCode(workspace)}); localStorage.setItem("qualitylayer-nav-width", "${this.options.sidebarWidth}") } catch {} }`,
     })
     this.seed = added.identifier as string
     await this.load("about:blank")
@@ -261,7 +262,7 @@ export class OverflowPage {
 
   async click(selector: string): Promise<boolean> {
     const at = await this.evaluate<{ x: number; y: number } | null>(
-      `(() => { const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 }); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`,
+      `(() => { const e = [...document.querySelectorAll(${inCode(selector)})].find((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 }); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`,
       "find click target",
     )
     if (at === null) return false

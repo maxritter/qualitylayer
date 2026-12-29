@@ -11,7 +11,7 @@
 import type { Api } from "../api.ts"
 import type { WalkthroughApi } from "../timeline/walkthrough-api.ts"
 import { largeArtifacts } from "./scale-artifacts.ts"
-import { LARGE, largeAsked } from "./scale-counts.ts"
+import { largeAsked } from "./scale-counts.ts"
 import { largeDemoTask } from "./scale-demo-task.ts"
 import { largeSettings } from "./scale-settings.ts"
 import { LARGE_PROJECTS, type LargeTasks, largeTasks } from "./scale-tasks.ts"
@@ -76,4 +76,4 @@ export function withLargeData(api: Api, search: string): Api {
   return lendTaskCalls(scaled, world)
 }
 
-export { LARGE, largeAsked }
+export { largeAsked }

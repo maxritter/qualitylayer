@@ -2,10 +2,9 @@
 // agent's name, which is how QualityLayer tells who asks. Its starter ends at once, so the agent that
 // may have started the tests is not above it.
 
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { existsSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { BINARIES, type NativeAgent } from "../../src/core/agents/ids.ts"
-import { claudeTranscript } from "./pickerTranscript.ts"
 import { BINARY, type RunResult, type TmpRepo } from "./tmpRepo.ts"
 import { until } from "./wakeSession.ts"
 
@@ -95,24 +94,4 @@ export function runInAgent(
     env: { ...repo.env, ...env, QL_JOBS: file },
   })
   return agentAnswers(file)
-}
-
-/** What the person typed in a chat, as Claude Code records it; a message may name when it was typed. */
-export function typedIn(
-  repo: Pick<TmpRepo, "home" | "repo">,
-  session: string,
-  ...said: (string | { words: string; at: number })[]
-): void {
-  const file = claudeTranscript(repo.home, repo.repo, session)
-  mkdirSync(dirname(file), { recursive: true })
-  const rows = said.map((message) => {
-    const { words, at } = typeof message === "string" ? { words: message, at: Date.now() } : message
-    return {
-      type: "user",
-      sessionId: session,
-      timestamp: new Date(at).toISOString(),
-      message: { role: "user", content: words },
-    }
-  })
-  writeFileSync(file, rows.map((row) => JSON.stringify(row)).join("\n"))
 }

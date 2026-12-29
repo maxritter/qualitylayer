@@ -11,7 +11,6 @@ import { covers, stagedPaths, startBlobs, workFileState, workState } from "./wor
 
 export {
   COMMIT_ALIAS_HINT,
-  canonicalizeSliceCommits,
   recordSliceCommit,
   removeDuplicateSliceCommits,
   sliceCommits,

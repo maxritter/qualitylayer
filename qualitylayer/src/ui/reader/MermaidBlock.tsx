@@ -11,10 +11,8 @@ import {
   MermaidPins,
 } from "./MermaidParts.tsx"
 import { useDiagramBodyFit, useDiagramPins, useMermaidRender } from "./mermaid-hooks.ts"
-import { fitToDrawing, type Placed, sizeThumbnail } from "./mermaid-layout.ts"
+import { fitToDrawing, type Placed } from "./mermaid-layout.ts"
 import {
-  diagramKind,
-  endLifelines,
   type KindCaption,
   kindCaption,
   loadMermaidFrom,
@@ -27,14 +25,11 @@ import {
 import { VisualLegend } from "./VisualLegend.tsx"
 
 export {
-  diagramKind,
-  endLifelines,
   fitToDrawing,
   kindCaption,
   loadMermaidFrom,
   type Renderer,
   renderWithMermaid,
-  sizeThumbnail,
   useDiagramZoom,
   usePageTheme,
 }

@@ -46,7 +46,6 @@ export type MachinesView = {
 
 const view = sharedValue<MachinesView>({ machines: null, needsYou: {} })
 
-export const machinesView = view.get
 export const useMachines = (): MachinesView => useSyncExternalStore(view.subscribe, view.get)
 
 export async function readMachines(signal?: AbortSignal): Promise<Machine[]> {
@@ -82,13 +81,6 @@ export const useSshMissing = (): boolean =>
   useSyncExternalStore(sshMissing.subscribe, sshMissing.get)
 export const isSshMissing = (reason: string | undefined): boolean =>
   reason?.startsWith(SSH_MISSING) === true
-
-/** For tests: forget everything. */
-export function resetMachines(): void {
-  view.set({ machines: null, needsYou: {} })
-  sshMissing.set(false)
-  shownPairing.set(null)
-}
 
 /** The server refused a change and said why: its words, and what stopped it (`reason`) when it named one. */
 export class Refused extends Error {

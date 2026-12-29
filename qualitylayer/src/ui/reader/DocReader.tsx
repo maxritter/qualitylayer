@@ -12,7 +12,7 @@ import { AGENTS_SLUG, AgentsPart } from "./AgentsPart.tsx"
 import { agentsPathOf, type Rasterise, type StepFile } from "./copy-out.ts"
 import { DocReaderTools } from "./DocReaderTools.tsx"
 import { type Block, type PlainBlock, toBlocks } from "./doc-blocks.ts"
-import { jumpsTo, rangeOfQuote, readerDimmed } from "./doc-folds.ts"
+import { jumpsTo, readerDimmed } from "./doc-folds.ts"
 import { markdownRenderer, neutralise, sanitize, stripFrontmatter } from "./doc-markdown.ts"
 import { FoldButtons } from "./FoldedParts.tsx"
 import type { Fold } from "./folding.ts"
@@ -28,12 +28,10 @@ import {
 import { browserRasterise } from "./rasterise.ts"
 import { useReaderDocument } from "./use-reader-document.ts"
 
-export { passageSection } from "./selected-passage.ts"
 export {
   type Block,
   type PlainBlock,
   type ReaderMark,
-  rangeOfQuote,
   readerDimmed,
   sanitize,
   stripFrontmatter,

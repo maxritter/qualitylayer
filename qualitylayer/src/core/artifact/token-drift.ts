@@ -17,10 +17,9 @@
 
 import type { Ctx } from "../../ctx.ts"
 import type { TokenSummary } from "./format.ts"
-import { clearDesignCache, currentStamp, loadDesign, stampOf } from "./token-drift-design.ts"
+import { currentStamp, loadDesign, stampOf } from "./token-drift-design.ts"
 import { type Edit, inspectTokens } from "./token-drift-inspect.ts"
 import { type Stamps, type StyleSource, sha256, stampFile } from "./token-drift-sources.ts"
-import { forgetTokenHistory } from "./token-history.ts"
 
 export type { Edit } from "./token-drift-inspect.ts"
 export type { StyleSource } from "./token-drift-sources.ts"
@@ -101,17 +100,6 @@ type Entry = { design: string; stamps: Stamps; result: TokenDrift; weight: numbe
 /** Least recently used first. */
 const cache = new Map<string, Entry>()
 let cacheWeight = 0
-
-/** Forget every cached answer (a test starts clean). */
-export function forgetTokenDrift(): void {
-  cache.clear()
-  clearDesignCache()
-  forgetTokenHistory()
-  cacheWeight = 0
-}
-
-/** How many answers are cached and about how heavy they are. */
-export const tokenDriftCache = () => ({ entries: cache.size, bytes: cacheWeight })
 
 const kept = (result: TokenDrift): TokenDrift =>
   result.changed !== undefined && result.changed.length > DRIFT_CHANGED_KEPT

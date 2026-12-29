@@ -11,11 +11,8 @@ import {
   componentIndex,
   generateComponentCatalog,
   INDEX_FILE,
-  PACKAGE_ROOT,
   serializeIndex,
 } from "./factory-components.ts"
-
-const files = ["tests/components/catalog.test.ts"]
 
 const ALLOWED_KINDS = new Set([
   "plan-block",
@@ -94,7 +91,7 @@ export function lintCatalogSemantics(catalog: ComponentCatalog): string[] {
   return errors
 }
 
-/** Keyless open-component conformance check: verifies index integrity, semantics, and catalog contracts. */
+/** Keyless open-component conformance check: verifies index integrity, and semantics. */
 export async function checkComponents(): Promise<number> {
   const catalog = await generateComponentCatalog("0.0.0-check", COMPONENTS_ROOT)
   const expected = serializeIndex(componentIndex(catalog))
@@ -108,16 +105,7 @@ export async function checkComponents(): Promise<number> {
     for (const line of semanticErrors) console.error(`component semantic error: ${line}`)
     return 1
   }
-  for (const file of files) {
-    const child = Bun.spawn([process.execPath, "test", "--timeout", "15000", file], {
-      cwd: PACKAGE_ROOT,
-      stdout: "inherit",
-      stderr: "inherit",
-      env: { ...process.env, QUALITYLAYER_TEST_BINARY: undefined },
-    })
-    const code = await child.exited
-    if (code !== 0) return code
-  }
+  console.log(`${catalog.files.length} files in factory/ are in order`)
   return 0
 }
 

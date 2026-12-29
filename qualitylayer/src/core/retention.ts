@@ -23,7 +23,6 @@ import {
   serverSweepDue,
   startDueSweep,
   startRetention,
-  sweepDue,
 } from "./retention-schedule.ts"
 import { pruneCompletedRun } from "./run/lease.ts"
 import { VERSION } from "./version.ts"
@@ -33,12 +32,9 @@ export {
   pruneTaskRuns,
   RETENTION,
   type Retention,
-  type SweepEntry,
-  type SweepPlan,
   serverSweepDue,
   startDueSweep,
   startRetention,
-  sweepDue,
 }
 
 export type SweepReport = {

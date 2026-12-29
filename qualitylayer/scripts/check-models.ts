@@ -1,7 +1,6 @@
-// `bun run check:models`: do the three lasting models still describe the code? Fast, local, no network.
+// `bun run check:models`: do the App Model and the Workflow model still describe the code? Fast, local, no network.
 //
 //   App Model   every preview page is in coverage.json; mapped App files exist; planned pages listed
-//   Website     the website model's sync manifest matches the website source and its generated export
 //   Workflow    data.jsx's steps, approvals, files, exits and sections equal flow.ts, stages.ts, the schemas
 //
 // Prints a short drift report and exits 1 on a real mismatch. Planned pages and listed Workflow
@@ -9,8 +8,7 @@
 //
 //   bun run check:models                 the working copy
 //   bun run check:models --index         what the next commit records (honours GIT_INDEX_FILE)
-//   bun run check:models --release       shared App source behind the website export fails too
-//   bun run check:models --only app,website one or more models
+//   bun run check:models --only app      one model
 //   bun run check:models --json          the findings as JSON
 //   bun run check:models --report-only   always exit 0 (app:install prints it this way)
 
@@ -37,7 +35,7 @@ if (only && scope.length === 0) {
 }
 const tree = flag("--index") ? gitTree(repo, ":") : dirTree(repo)
 const started = performance.now()
-const findings = await runChecks(tree, scope, { release: flag("--release") })
+const findings = await runChecks(tree, scope)
 const errors = findings.filter((finding) => finding.level === "error")
 
 if (flag("--json")) console.log(JSON.stringify({ tree: tree.label, findings }, null, 2))

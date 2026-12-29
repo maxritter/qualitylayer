@@ -22,12 +22,11 @@ import {
   isOutsideResumable,
   type OutsideLeadRecord,
   outsideApprovalReady,
-  outsideAsks,
   outsideStatusOf,
 } from "./outside-lead-status.ts"
 import "./outside-lead.css"
 
-export { agentWord, outsideApprovalReady, outsideAsks }
+export { agentWord, outsideApprovalReady }
 
 function useOutsideResume({
   task,

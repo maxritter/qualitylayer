@@ -78,7 +78,6 @@ export async function prepareTestEnvironment(options: {
   for (const key of Object.keys(testEnv)) if (key.startsWith("GIT_")) delete testEnv[key]
   delete testEnv.QUALITYLAYER_TEST_UI_RECEIPT
   delete testEnv.QUALITYLAYER_TEST_SOURCE_DIGEST
-  delete testEnv.QL_PRIVATE_COCKPIT_REPORT_DIR
   if (privateBinary === null) delete testEnv.QUALITYLAYER_TEST_BINARY
   else {
     testEnv.QUALITYLAYER_TEST_BINARY = privateBinary

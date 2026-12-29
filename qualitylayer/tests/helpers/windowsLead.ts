@@ -1,21 +1,12 @@
 import { dlopen, ptr } from "bun:ffi"
 import { randomBytes } from "node:crypto"
-import { rmSync } from "node:fs"
-import { join } from "node:path"
 import { windowsUserSid } from "../../src/core/platform.ts"
 import {
   PROTOCOL_VERSION,
   type ProcessIdentity,
   type RunRecord,
 } from "../../src/core/run/contracts.ts"
-import {
-  processIdentity,
-  readRun,
-  runDir,
-  socketPath,
-  updateRun,
-  writeHost,
-} from "../../src/core/run/registry.ts"
+import { processIdentity, socketPath, writeHost } from "../../src/core/run/registry.ts"
 
 // A fixture lead that stands for a real one. A managed run on Windows is owned through a named Job
 // object (`windows.ts`), and `leadCaller` accepts only a process that is in the Job of its run's
@@ -137,25 +128,4 @@ export function ownedLead(
     status: "running",
   })
   return { lead, host }
-}
-
-/**
- * A test that stops a run it gave this process as lead: a real stop leaves no live host behind its
- * record, and a Windows run is held through that host, which here is this process. The host and its
- * record go; the Job stays with the process, where nothing reads it.
- */
-export function endOwnedLead(home: string, runId: string): void {
-  if (process.platform !== "win32") return
-  const run = readRun(home, runId)
-  if (!run) return
-  rmSync(join(runDir(home, runId), "host.json"), { force: true })
-  updateRun(home, runId, run.generation, { host: undefined })
-}
-
-/**
- * The process-creation witness of an identity: the native process table's on Unix, where an
- * identity carries `nativeStart`; the FILETIME birth on Windows, which has no such table.
- */
-export function preciseStart(identity: ProcessIdentity | null | undefined): string | undefined {
-  return process.platform === "win32" ? identity?.processStart : identity?.nativeStart
 }

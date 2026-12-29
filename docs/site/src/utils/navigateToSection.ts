@@ -1,8 +1,3 @@
-import { NavigateFunction } from 'react-router-dom';
-
-const SECTION_RETRY_DELAY_MS = 50;
-const SECTION_RETRY_LIMIT = 100;
-
 function preferredScrollBehavior(): ScrollBehavior {
   if (
     typeof window !== 'undefined' &&
@@ -25,32 +20,4 @@ export const scrollAndFocusSection = (sectionId: string): boolean => {
   }
   element.focus({ preventScroll: true });
   return true;
-};
-
-/** Wait briefly for a lazily loaded homepage section, then scroll once it mounts. */
-const scrollAndFocusWhenAvailable = (sectionId: string, attempt = 0): void => {
-  if (scrollAndFocusSection(sectionId) || attempt >= SECTION_RETRY_LIMIT) return;
-  window.setTimeout(
-    () => scrollAndFocusWhenAvailable(sectionId, attempt + 1),
-    SECTION_RETRY_DELAY_MS,
-  );
-};
-
-/**
- * Shared navigation helper for cross-page section navigation.
- * - On homepage: scrolls to the section
- * - On other pages: navigates to homepage with hash
- */
-export const navigateToSection = (
-  sectionId: string,
-  currentPath: string,
-  navigate: NavigateFunction
-): void => {
-  const id = sectionId.startsWith('#') ? sectionId.slice(1) : sectionId;
-
-  if (currentPath === '/') {
-    scrollAndFocusWhenAvailable(id);
-  } else {
-    void navigate(`/#${id}`);
-  }
 };

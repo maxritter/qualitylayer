@@ -1,7 +1,7 @@
 # QualityLayer's own OpenGrep rules: request input reaching a dangerous call in the same file.
 # Written for QualityLayer (no registry rules are bundled). Each rule names one source family and
 # one sink family; sanitizers are the conversions that make the value safe. A finding is a
-# candidate for the Security review, never a verdict. Tests: tests/core/scanner-rules.test.ts.
+# candidate for the Security review, never a verdict.
 rules:
   - id: ql.js.request-to-shell
     mode: taint

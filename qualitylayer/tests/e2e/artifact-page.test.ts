@@ -3,6 +3,7 @@
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { join } from "node:path"
+import { inCode } from "../../src/core/text-boundaries.ts"
 import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { layoutSettled } from "../helpers/settled.ts"
@@ -190,7 +191,7 @@ test.concurrent.skipIf(skip)(
       const copyPath =
         '[data-testid=files-tab] li[data-file="01-plan.md"][data-selected] button[aria-label="Copy path"]'
       await page.waitFor(
-        `document.querySelector(${JSON.stringify(copyPath)})?.getBoundingClientRect().width>0`,
+        `document.querySelector(${inCode(copyPath)})?.getBoundingClientRect().width>0`,
       )
       const expectedPath = await page.evaluate<string>(
         "document.querySelector('[data-testid=files-tab] button[data-testid=document-row][data-step=plan]').title",
@@ -209,7 +210,7 @@ test.concurrent.skipIf(skip)(
             ? "Show in File Explorer"
             : "Show in folder",
       ])
-      await page.evaluate(`document.querySelector(${JSON.stringify(copyPath)}).focus()`)
+      await page.evaluate(`document.querySelector(${inCode(copyPath)}).focus()`)
       await page.press("Enter")
       expect(await page.evaluate<string>("navigator.clipboard.readText()")).toBe(expectedPath)
       if (process.env.QUALITYLAYER_SHOT)
@@ -225,12 +226,10 @@ test.concurrent.skipIf(skip)(
       const open =
         '[data-testid=gallery-tabs]:has([data-testid="artifact-preview"][data-file="artifacts/builder-editor.html"]) [data-testid=preview-actions] button'
       await page.waitFor(
-        `(() => {const button=document.querySelector(${JSON.stringify(open)});const box=button?.getBoundingClientRect();return button && !button.disabled && box.width>0 && box.height>0})()`,
+        `(() => {const button=document.querySelector(${inCode(open)});const box=button?.getBoundingClientRect();return button && !button.disabled && box.width>0 && box.height>0})()`,
       )
       expect(
-        await page.evaluate<string>(
-          `document.querySelector(${JSON.stringify(open)}).textContent.trim()`,
-        ),
+        await page.evaluate<string>(`document.querySelector(${inCode(open)}).textContent.trim()`),
       ).toBe("Open in card")
       await page.click(open)
       await page.waitFor("document.querySelector('[data-testid=artifact-preview-overlay]')")

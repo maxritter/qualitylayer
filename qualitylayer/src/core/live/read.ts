@@ -12,7 +12,6 @@ import type { EndKind, LiveSignals } from "./liveness.ts"
 import { processGonePath, watchProcess } from "./monitor.ts"
 import { readBackground, readLimit, readRefusal } from "./read-background.ts"
 import {
-  QUESTION_HEARTBEAT,
   readCliAndQuestion,
   readHooks,
   readJson,
@@ -22,7 +21,6 @@ import {
 import {
   codexTurnOver,
   interruptedIn,
-  LIMIT_QUIET_MS,
   limitFact,
   limitStopOf,
   modelWaitingIn,
@@ -37,12 +35,10 @@ import { readTodo } from "./todo.ts"
 
 export {
   interruptedIn,
-  LIMIT_QUIET_MS,
   limitStopOf,
   observeLimitRechecks,
   observeLimitStops,
   type Probe,
-  QUESTION_HEARTBEAT,
   readBackground,
   readLimit,
   readRefusal,

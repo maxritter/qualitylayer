@@ -4,7 +4,7 @@ import { pruneAwaiting } from "./awaiting.ts"
 import { type MessageDraft, sameDraftContent } from "./context-draft.ts"
 import { all, DRAFT_BUDGET, fits, type RetainedDrafts, usage } from "./draft-budget.ts"
 
-export { DRAFT_BUDGET, type RetainedDrafts, type RetainedQueue } from "./draft-budget.ts"
+export type { RetainedDrafts, RetainedQueue } from "./draft-budget.ts"
 
 const drafts = new Map<string, RetainedDrafts>()
 const reservations = new Set<string>()
@@ -137,4 +137,3 @@ export function prependDrafts(before: RetainedDrafts, incoming: RetainedDrafts):
   const combined = merged(incoming, { current: before.current, previous: before.previous })
   return { ...combined, queue: before.queue }
 }
-export const draftBudgetUsage = () => usage(drafts)

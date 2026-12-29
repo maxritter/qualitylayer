@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # commit-msg hook: the model drift guard. A commit that changes code one of the four lasting models
-# describes (App Model, Website model, Team Model, Workflow) changes that model too, or says why not.
+# describes (App Model, Workflow) changes that model too, or says why not.
 # The rules and their fixes are in qualitylayer/scripts/models/guard.ts and docs/agents/models.md.
 #
 # It runs here, not in pre-commit, because only the message can carry the escape line

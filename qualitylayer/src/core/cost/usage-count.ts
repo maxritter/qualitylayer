@@ -6,7 +6,7 @@ import { AGENT_NAMES, NATIVE_AGENTS, type NativeAgent } from "../agents/ids.ts"
 import type { UsageAccounting } from "./accounting.ts"
 import { PRICE_NOTE } from "./prices.ts"
 import type { UsageBilling } from "./usage-billing.ts"
-import { type Indexed, pack, STRIDE, sessionOf, widened } from "./usage-count-pack.ts"
+import { type Indexed, pack, STRIDE, sessionOf } from "./usage-count-pack.ts"
 import { type DayWindow, dayIndex, dayKey, type UsagePeriod, usageWindows } from "./usage-days.ts"
 import type { Candidate } from "./usage-files.ts"
 import { UNCOUNTED_REASON } from "./usage-reason.ts"
@@ -26,7 +26,7 @@ import {
 export type { Indexed } from "./usage-count-pack.ts"
 export type { UsagePeriod } from "./usage-days.ts"
 export type { Spend } from "./usage-spend.ts"
-export { pack, STRIDE, sessionOf, widened }
+export { pack, STRIDE, sessionOf }
 export const tokensOf = tokensIn
 
 export type ModelUsage = Spend & {

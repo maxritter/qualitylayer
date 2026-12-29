@@ -105,9 +105,3 @@ export function enteredBefore(): boolean {
   write(ENTERED, "1")
   return false
 }
-
-/** For tests: forget that the entrance played. */
-export function forgetEntered(): void {
-  enteredHere = false
-  write(ENTERED, null)
-}

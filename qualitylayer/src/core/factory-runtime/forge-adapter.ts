@@ -9,7 +9,7 @@ import { type CommandRunner, defaultCommandRunner, type ForgeKind } from "./forg
 import { branchError, stripShip } from "./pull-request.ts"
 
 export type { CommandRunner, ForgeKind } from "./forge-command.ts"
-export { fetchForgePrDelta, type PrDeltaItem } from "./forge-pr-delta.ts"
+export type { PrDeltaItem } from "./forge-pr-delta.ts"
 
 export type ForgeReadiness = {
   forge: ForgeKind

@@ -11,7 +11,7 @@ import { extractFences, type Fence } from "./fence-scanner.ts"
 import { cardFacts } from "./outline-cards.ts"
 import { dependsParts } from "./outline-depends.ts"
 import { handleProofLine } from "./outline-proof-order.ts"
-import { fenceAt, parseTree, sliceFilesOf } from "./outline-tree.ts"
+import { fenceAt, sliceFilesOf } from "./outline-tree.ts"
 import {
   allTasks,
   type CardLine,
@@ -23,11 +23,9 @@ import {
 
 export {
   contractEntries,
-  designNames,
   designPage,
   evidenceIn,
   extractPaths,
-  isLineReference,
 } from "./outline-paths.ts"
 export { isGrantAtApproval, parsePrerequisites, prerequisiteSettled } from "./outline-prereqs.ts"
 export {
@@ -43,12 +41,11 @@ export {
   type TreeFile,
 } from "./outline-types.ts"
 export {
-  buildWaves,
   dependenciesOf,
   sliceColumns,
   waveWidth,
 } from "./outline-waves.ts"
-export { cardFacts, parseTree, sliceFilesOf }
+export { cardFacts, sliceFilesOf }
 
 /** A slice: `### Slice N:` under Task cards, or `## Slice N:` in a Chat's slices file. */
 const SLICE = /^#{2,3} Slice (\d+): (.+)$/

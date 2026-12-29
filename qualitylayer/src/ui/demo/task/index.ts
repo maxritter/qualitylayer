@@ -209,6 +209,3 @@ function drawTask(moment: Moment, now: number): TaskDetail {
   }
   return AREAS.reduce((t, area) => area.patch?.(t, moment) ?? t, task)
 }
-
-/** The words of the agent's state at a moment, for the status chip. */
-export const agentWords = (moment: Moment): string => MOMENTS[moment].words

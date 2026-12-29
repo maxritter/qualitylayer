@@ -36,22 +36,17 @@ export {
   resolveSectionData,
 } from "./component-render.ts"
 export {
-  type RawTreeFile,
   readRepoFolder,
   readTreeFilesSafe,
   sha256Text,
 } from "./components/digest.ts"
 export { validateComponentTree } from "./components/manifest.ts"
 export {
-  evaluateComponentTrust,
   listComponentsForCheckout,
   resolveComponent,
   validateComponentDraftFiles,
 } from "./components/resolve.ts"
-export {
-  MAX_CHECK_FINDINGS,
-  readCheckOutput,
-} from "./components/result.ts"
+
 export {
   applyGitignoreVisibilityPatch,
   computeGitVisibility,
@@ -62,50 +57,28 @@ export {
 } from "./discovery.ts"
 export { putFile } from "./draft.ts"
 export {
-  BACKUP_FILE_NAME,
-  dismissMigrationBanner,
-  isCustomOverlay,
-  MIGRATION_KEY_MAP,
   migrateConfigPure,
   migrateLegacyConfig,
-  OVERLAY_FILE_NAME,
-  RETIRED_CONFIG_KEYS,
   readMigrationStatus,
-  restoreConfigPure,
   rollbackLegacyConfig,
-  SETTINGS_VERSION,
   verifyMigrationEquivalence,
 } from "./migration.ts"
-export {
-  buildEjectedFactoryFiles,
-  readStandardOverlay,
-  satisfiesBlueprintRequires,
-  updateStandardOverlayParameters,
-  writeStandardOverlay,
-} from "./overlay.ts"
-export { pinFactoryClosureForCheckout } from "./pin.ts"
-export { resolvePlanLayout } from "./plan-sections.ts"
+
 export type { ComponentEnginePort, FactoryEnginePort } from "./ports.ts"
 export { resolveTeammateReadiness } from "./roles.ts"
 export {
   getSchemaText,
   listSchemaNames,
-  validateQlDef,
 } from "./schemas.ts"
 export {
   BUILTIN_BLUEPRINT_NAMES,
   type BuiltinBlueprintName,
-  readBuiltinBlueprintFiles,
 } from "./standard.ts"
 export {
   validateFactoryDraftPayload,
   validateFactoryFiles,
 } from "./validator.ts"
-export {
-  editYamlPreservingCst,
-  parseYamlCst,
-  yamlSpanAt,
-} from "./yaml-cst.ts"
+export { parseYamlCst } from "./yaml-cst.ts"
 
 function safeRealpath(path: string): string {
   try {

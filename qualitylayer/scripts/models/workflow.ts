@@ -27,13 +27,12 @@ import type { Finding } from "./finding.ts"
 import type { Tree } from "./tree.ts"
 import {
   checkWorkflowStep,
-  compareSections,
   type ModelStep,
   type RawIssue,
   type WorkflowCode,
 } from "./workflow-checks.ts"
 
-export { compareSections, WORKFLOW_COVERAGE, WORKFLOW_MODEL }
+export { WORKFLOW_COVERAGE, WORKFLOW_MODEL }
 export const WORKFLOW_DATA = `${WORKFLOW_MODEL}model.json`
 export const FLOW = "qualitylayer/src/core/flow.ts"
 export const STAGES = "qualitylayer/src/core/task/stages.ts"
@@ -79,7 +78,8 @@ async function readCode(tree: Tree): Promise<WorkflowCode | string> {
     )
     return {
       steps: flow.FLOW_STEPS,
-      approval: flow.APPROVAL_STEPS,
+      // The person approves the Plan before any code, and the change before it ships.
+      approval: ["plan", "verify"],
       names: names.NAMES,
       agentFileOf: typeof names.agentFileOf === "function" ? names.agentFileOf : undefined,
       transitions: stages.transitions,

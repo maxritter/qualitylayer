@@ -64,8 +64,6 @@ export function clearConversationCache(): void {
   workerConversationCache.clear()
 }
 
-export const conversationCacheSize = (): number => conversationCache.size
-
 export function clearWorkerConversationCache(runId: string): void {
   for (const key of workerConversationCache.keys())
     if (key.startsWith(`${runId}:`)) workerConversationCache.delete(key)

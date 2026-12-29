@@ -1,6 +1,4 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import sharp from "sharp";
 import { assertFrameWidths } from "../frame-width.mjs";
@@ -9,16 +7,6 @@ import { desktopHeights, desktopWidth, ELEMENT_CROPS, elementClip, measureTour, 
 import { mobileHero, presentationFrame } from "./layout.mjs";
 import { prepareSceneAfterRoot, prepareSceneBeforeRoot } from "./scenes.mjs";
 import { finalizeScene } from "./scenes-post.mjs";
-
-function buildCaptureFields({ scene, phone, elementCrop, clip, sidebarContext, tour }) {
-  return {
-    ...(elementCrop ? { capture: "element-close-up", clip } : {}),
-    ...(phone && scene === "artifact" ? { capture: "narrow-artifact-conversation" } : {}),
-    ...(sidebarContext ? { capture: `workflow-with-${sidebarContext}` } : {}),
-    ...(scene === "hero" ? { assetGroup: "hero", capture: "desktop-hero" } : {}),
-    ...(tour ? { tour } : {}),
-  };
-}
 
 /** Only the source demo answers; what it tries to reach elsewhere is listed in `blocked`. */
 export async function setupPageRoutes(page, base, blocked) {
@@ -59,54 +47,42 @@ async function openShotPage(browser, { base, theme, scene, phone, desktopHeight,
 }
 
 async function writeFramedShot(context, page, opts) {
-  const { scene, theme, phone, sidebarContext, tour, output, rawOutput } = opts;
-  const elementCrop = !phone && Boolean(ELEMENT_CROPS[scene]);
-  const clip = elementCrop ? await elementClip(page, scene) : null;
+  const { scene, theme, phone, tour, output } = opts;
+  const clip = !phone && ELEMENT_CROPS[scene] ? await elementClip(page, scene) : null;
   const rawPng = await page.screenshot({ animations: "disabled", ...(clip ? { clip } : {}) });
-  const file = scene === "hero" ? DESKTOP_HERO_FILES.find((f) => f.endsWith(`-${theme}.webp`)) : scene + (phone ? "-phone-" : "-") + theme + ".webp";
-  const assetOutput = scene === "hero" ? resolve(output, "hero") : output;
-  await mkdir(assetOutput, { recursive: true });
-  const rawMeta = await sharp(rawPng).metadata();
-  const rawFile = file.replace(/\.webp$/, ".png");
-  await writeFile(resolve(rawOutput, rawFile), rawPng);
+  const hero = scene === "hero";
+  const file = hero ? DESKTOP_HERO_FILES.find((f) => f.endsWith(`-${theme}.webp`)) : scene + (phone ? "-phone-" : "-") + theme + ".webp";
+  const folder = hero ? resolve(output, "hero") : output;
+  await mkdir(folder, { recursive: true });
   const framed = await presentationFrame(context, rawPng, { phone, theme });
-  await writeFile(resolve(assetOutput, file + ".tmp"), await sharp(framed).webp({ lossless: true }).toBuffer());
-  await rename(resolve(assetOutput, file + ".tmp"), resolve(assetOutput, file));
-  const metadata = await sharp(resolve(assetOutput, file)).metadata();
-  console.log(file + " " + metadata.width + "x" + metadata.height);
-  return {
-    file, scene, story: storyUrl(scene), width: metadata.width, height: metadata.height,
-    sha256: createHash("sha256").update(readFileSync(resolve(assetOutput, file))).digest("hex"),
-    raw: { file: rawFile, width: rawMeta.width, height: rawMeta.height, sha256: createHash("sha256").update(rawPng).digest("hex") },
-    frame: { padding: phone ? 12 : 24, border: 1, radius: phone ? 16 : 20, theme },
-    sourceViewport: page.viewportSize(),
-    ...buildCaptureFields({ scene, phone, elementCrop, clip, sidebarContext, tour }),
-  };
+  const { width, height } = await sharp(framed).webp({ lossless: true }).toFile(resolve(folder, file));
+  console.log(`${file} ${width}x${height}`);
+  return { file, scene, hero, ...(tour ? { tour } : {}) };
 }
 
 export async function captureShot(browser, opts) {
-  const { base, theme, scene, phone, desktopOverride, desktopCaptureOnly, reviewOutput, output, rawOutput, runtimeErrors } = opts;
+  const { base, theme, scene, phone, desktopOverride, desktopCaptureOnly, output, runtimeErrors } = opts;
   const desktopHeight = scene === "hero" ? DESKTOP_HERO_VIEWPORT.height : Number(desktopOverride ?? desktopHeights[scene] ?? 696);
   const { context, page, blocked } = await openShotPage(browser, { base, theme, scene, phone, desktopHeight, runtimeErrors });
   await page.goto(base + "/app-demo/" + storyUrl(scene, phone), { waitUntil: "networkidle" });
   await prepareSceneBeforeRoot(page, scene);
   await page.locator("#root").waitFor({ state: "visible" });
-  let sidebarContext = await prepareSceneAfterRoot(page, scene, phone);
+  const sidebarContext = await prepareSceneAfterRoot(page, scene, phone);
   await page.evaluate(() => document.fonts.ready);
   const diagrams = page.getByTestId("mermaid");
   if (await diagrams.count()) await diagrams.first().locator(".mermaid-body svg").waitFor({ state: "attached", timeout: 20000 });
   await page.addStyleTag({ content: "[data-tip]::after,[role=tooltip]{display:none!important}*{caret-color:transparent!important}" });
   await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
   if (!phone) await page.mouse.move(desktopWidth - 10, desktopHeight - 10);
-  sidebarContext = await finalizeScene(page, { scene, phone, sidebarContext });
+  await finalizeScene(page, { scene, phone, sidebarContext });
   await assertFrameWidths(page, `${scene}/${theme}/${phone ? "phone" : "desktop"}`);
   const tour = !phone && TOUR_TARGETS[scene] ? await measureTour(page, scene) : undefined;
   const words = await page.locator("body").innerText();
   const internal = /beta[. -]?2[67]|qualitylayer wait|Stop hook keeps|(?<!Claude )\bMax\b|Ritter/i.exec(words);
   if (internal) throw new Error(scene + ": internal build content reached the preview: " + words.slice(Math.max(0, internal.index - 60), internal.index + 140));
   if (blocked.length) throw new Error(scene + ": attempted a non-fixture request: " + blocked.join(", "));
-  const shotReceipts = [await writeFramedShot(context, page, { scene, theme, phone, sidebarContext, tour, output, rawOutput })];
-  if (scene === "question" && !desktopCaptureOnly) shotReceipts.push(await mobileHero(page, theme, output, rawOutput));
+  const shots = [await writeFramedShot(context, page, { scene, theme, phone, tour, output })];
+  if (scene === "question" && !desktopCaptureOnly) shots.push(await mobileHero(page, theme, output));
   await context.close();
-  return shotReceipts;
+  return shots;
 }

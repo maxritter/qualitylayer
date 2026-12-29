@@ -115,7 +115,6 @@ export function modelLabel(model: string): string {
 // ---------------------------------------------------------------------------- helpers
 
 export {
-  helperLabel,
   kindOfId,
   kindOfText,
   labelHelpers,

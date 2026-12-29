@@ -9,7 +9,7 @@ export {
   ensureYamlMapPath,
   setYamlKeyAt,
 } from "./yaml-edit.ts"
-export { yamlPositionAt, yamlSpanAt } from "./yaml-position.ts"
+export { yamlPositionAt } from "./yaml-position.ts"
 
 export type ParsedYamlDocument = {
   value: unknown

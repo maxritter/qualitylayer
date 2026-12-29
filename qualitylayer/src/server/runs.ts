@@ -15,8 +15,6 @@ import type { Ctx } from "../ctx.ts"
 import { type GuardConfig, keyProof } from "./guard.ts"
 import { processRunTurnBoundary } from "./plan-handover-drain.ts"
 import { ReviewWatch } from "./review-watch.ts"
-import { settingsOf } from "./run-launch-settings.ts"
-import { parseRunStart } from "./run-start-request.ts"
 import { runFreshConversation } from "./runs-fresh.ts"
 import { handlePickerResponse } from "./runs-picker.ts"
 import { prepareRunResume, sendOtherAgentRequest } from "./runs-resume.ts"
@@ -39,9 +37,7 @@ import {
   validatePrepareHeaders,
 } from "./runs-types.ts"
 
-export { refreshRunIntentWait, summarizeRun } from "./runs-summary.ts"
 export { type AgentSocketData, attachRunId } from "./runs-types.ts"
-export { parseRunStart, settingsOf }
 
 export class RunAttachments {
   private settingsApplying = new Map<string, Promise<RunRecord>>()

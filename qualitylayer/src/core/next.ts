@@ -18,7 +18,7 @@ import { handback } from "./next/start.ts"
 import { type BriefStep, brief, commitBriefMarker } from "./next-brief.ts"
 import { buildDoneVerb, buildStartVerb, verifyVerbCmd } from "./next-build.ts"
 import { hasBriefBeenSeen } from "./next-once.ts"
-import { afterDecision, shipVerb } from "./next-ship.ts"
+import { shipVerb } from "./next-ship.ts"
 import { type StartOptions, startFromPlan, startReview, startWorkflowTask } from "./next-start.ts"
 import { type RepoRef, resolveRepo } from "./paths.ts"
 import { isArchived } from "./task/archive.ts"
@@ -33,19 +33,11 @@ import {
   type Task,
 } from "./task/store.ts"
 
-export { type Compass, compass, stripInvocation } from "./next/compass.ts"
-export { INLINE_REPLY_LIMIT } from "./next/reply.ts"
+export { type Compass, compass } from "./next/compass.ts"
+
 export type { NextPayload } from "./next/shared.ts"
 export type { StartOptions } from "./next-start.ts"
-export {
-  afterDecision,
-  type BriefStep,
-  brief,
-  buildDoneVerb,
-  buildStartVerb,
-  shipVerb,
-  verifyVerbCmd,
-}
+export { type BriefStep, brief, buildDoneVerb, buildStartVerb, shipVerb, verifyVerbCmd }
 
 type Replied = Result<NextPayload>
 type Reply = Promise<Replied>

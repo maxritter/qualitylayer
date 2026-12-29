@@ -5,7 +5,7 @@
 import { stepsProven } from "./proof-kinds.ts"
 import type { AcceptanceAsRun, AcceptanceRow } from "./review/screen-evidence.ts"
 
-export { otherwiseWords, provenOtherwise, stepsProven } from "./proof-kinds.ts"
+export { otherwiseWords, provenOtherwise } from "./proof-kinds.ts"
 
 const PASSED_IN = "Passed in "
 const REVIEWED = "Passed the independent review."

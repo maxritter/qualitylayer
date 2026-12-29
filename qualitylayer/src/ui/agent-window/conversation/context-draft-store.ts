@@ -167,14 +167,6 @@ export function onContextDraft(target: ContextDraftTarget, receive: () => void):
   }
 }
 
-export function discardContextDraft(target: ContextDraftTarget): void {
-  const key = contextTargetKey(target)
-  const token = slots.get(key)?.token
-  if (token) releaseDraftHandoff(token)
-  slots.delete(key)
-  notify(key)
-}
-
 export function editPendingContextDraft(
   target: ContextDraftTarget,
   entry: RetainedDrafts,

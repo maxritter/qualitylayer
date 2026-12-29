@@ -1,6 +1,7 @@
 // Where a stage stands in a factory's files, and what an edit changes in one of them.
+
+import { escapeRegExp } from "../../core/text-boundaries.ts"
 import type { FactorySpec, FactoryStageDef } from "../../factory-contracts.ts"
-import { escapeRegExp } from "./yaml-lines.ts"
 
 type LineRange = { startLine: number; endLine: number }
 

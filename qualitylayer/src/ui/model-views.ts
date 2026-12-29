@@ -1,5 +1,5 @@
 import { type DocRole, roleOf } from "../core/docs/names.ts"
-import { FLOW_STEPS, flowStepOf } from "../core/flow.ts"
+import { flowStepOf } from "../core/flow.ts"
 import type { TaskDetail, TaskSummary } from "./api.ts"
 import { decidedGate, fileOf, isEarlier, pendingGate, stepLabel, stepView } from "./model-core.ts"
 
@@ -44,21 +44,7 @@ export function docWords(name: string): string | undefined {
   return role !== null ? DOC_WORDS[role] : undefined
 }
 
-export { commentPlace, commentTarget } from "./model-comment-place.ts"
-
-export function trackBars(
-  task: Pick<TaskSummary, "stage">,
-  waiting: boolean,
-): ("d" | "n" | "y" | "")[] {
-  const here =
-    task.stage === "shipped"
-      ? FLOW_STEPS.length
-      : Math.max(
-          0,
-          FLOW_STEPS.findIndex((step) => step.id === flowStepOf(task.stage)),
-        )
-  return FLOW_STEPS.map((_, i) => (i < here ? "d" : i === here ? (waiting ? "y" : "n") : ""))
-}
+export { commentTarget } from "./model-comment-place.ts"
 
 export function firstName(name: string): string {
   const flat = name.trim()

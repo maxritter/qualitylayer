@@ -188,7 +188,7 @@ describe("the one gate before any code", () => {
     expect((await record(mem.ctx, task, "approved", { by: "chat" })).ok).toBe(true)
   })
 
-  test("a new Plan revision refuses typed approval of the earlier gate", async () => {
+  test("a new Plan revision refuses an approval of the earlier one, typed or pressed", async () => {
     const { mem, task } = await planTask(
       memCtx({ env: { HOME: "/home/test", CLAUDE_CODE_SESSION_ID: "revision-session" } }),
     )
@@ -214,6 +214,12 @@ describe("the one gate before any code", () => {
     expect((await gateCmd(mem.ctx, ["decide", "approve", "--asked", "Approve Plan"])).ok).toBe(
       false,
     )
+    // Nor does an Approve pressed on a page that still shows the earlier one.
+    const late = { by: "cockpit", gateId: first.data.gateId } as const
+    expect(await record(mem.ctx, task, "approved", late)).toMatchObject({
+      ok: false,
+      error: { code: "no_gate" },
+    })
     expect((await readGateFile(mem, task)).decision).toBe("pending")
   })
 
@@ -818,12 +824,17 @@ describe("the final gate of a task", () => {
     expect(await readAttestations(f.ctx, task)).toMatchObject([{ item: "done:1", by: "you" }])
   })
 
-  test("native picker approval labels with leading (Recommended) and detail suffix approve cleanly", async () => {
+  test("an approval of an earlier review is refused, the Approve in the picker counts", async () => {
     const { f, task } = await inReview()
     const opened = await open(f.ctx, task, "final")
     if (!opened.ok) throw new Error(opened.error.message)
     const gate = await readGate(f.ctx, task)
     if (gate === null) throw new Error("no gate")
+    const old = { by: "cockpit", gateId: "earlier-review" } as const
+    expect(await record(f.ctx, task, "approved", old)).toMatchObject({
+      ok: false,
+      error: { code: "no_gate" },
+    })
     const applied = await applyGatePick(f.ctx, task, gate, {
       item: undefined,
       pick: "(Recommended) Approve — Nothing is pushed",

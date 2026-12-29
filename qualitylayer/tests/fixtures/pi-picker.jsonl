@@ -1,4 +1,0 @@
-{"type":"session","id":"session-one","cwd":"/repo","timestamp":"2026-10-19T07:00:00.000Z"}
-{"type":"message","timestamp":"2026-10-19T07:00:01.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"call-one","name":"ql_ask","arguments":{"questions":[{"id":"q1","question":"Continue?","options":[{"label":"Yes"}]}]}}]}}
-{"type":"message","timestamp":"2026-10-19T07:00:02.000Z","message":{"role":"toolResult","toolCallId":"call-one","toolName":"ql_ask","content":[{"type":"text","text":"{\"answers\":{\"q1\":\"Yes\"}}"}],"isError":false}}
-{"type":"message","timestamp":"2026-10-19T07:00:03.000Z","message":{"role":"user","content":[{"type":"text","text":"Please continue"}]}}

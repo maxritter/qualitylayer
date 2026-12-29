@@ -25,6 +25,8 @@ export const DEEP_DIVE_OUTLINE = [
 
 /** What the newsletter and video routes of the backend send and store; the website itself has no form. */
 export const DEEP_DIVE_PROMO = { code: "INSIDEQL15", percent: 15 };
+/**
+ * The words people agreed to under this version: "Send me the video and the occasional QualityLayer newsletter
+ * with releases, guides and new videos. I can unsubscribe at any time."
+ */
 export const NEWSLETTER_CONSENT_VERSION = "2026-10-30-v1";
-export const NEWSLETTER_CONSENT_TEXT =
-  "Send me the video and the occasional QualityLayer newsletter with releases, guides and new videos. I can unsubscribe at any time.";

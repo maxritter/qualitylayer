@@ -1,0 +1,59 @@
+name: code-scan
+
+# GitHub's own code scan reads only main, so its findings used to turn up after a release.
+# This runs the same CodeQL queries on every push to dev and fails on any finding.
+# It uploads nothing to the Security tab: that belongs to GitHub's scan of main.
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Code scan (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions, rust]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Prepare CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - name: Scan
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          upload: never
+          output: ${{ runner.temp }}/code-scan
+
+      - name: No findings
+        shell: bash
+        env:
+          REPORTS: ${{ runner.temp }}/code-scan
+        run: |
+          set -euo pipefail
+          ls "$REPORTS"/*.sarif > /dev/null
+          jq -r '.runs[].results[]
+            | .locations[0].physicalLocation as $at
+            | "\(.ruleId)  \($at.artifactLocation.uri):\($at.region.startLine)  \(.message.text | gsub("\\s+"; " ") | .[0:200])"' \
+            "$REPORTS"/*.sarif | sort > "$RUNNER_TEMP/findings.txt"
+          cat "$RUNNER_TEMP/findings.txt"
+          count=$(wc -l < "$RUNNER_TEMP/findings.txt")
+          [ "$count" -eq 0 ] || { echo "::error::$count code scan findings; fix them in the code"; exit 1; }

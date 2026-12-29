@@ -1,13 +1,6 @@
-import { spawnSync } from "node:child_process"
-import { readFileSync } from "node:fs"
-import { createServer } from "node:net"
-import { dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
 import AxeBuilder from "@axe-core/playwright"
 import { test as base, expect, type Page } from "@playwright/test"
 import { TOUR_CONTENT_REVISION } from "../../src/ui/tour/session.ts"
-import { builtAppBinary, withBuiltAppProcess } from "../helpers/built-app-process.ts"
-
 /**
  * A fresh browser profile has not seen the tour, so the real App opens it by itself on the first visit to
  * Home (the first-run onboarding). A check that drives the real App on Home is about something else: it
@@ -114,139 +107,8 @@ export async function accessible(page: Page): Promise<void> {
 
 // ---- The built server, for the specs that measure it -------------------------------------------
 
-export type BuiltApp = {
-  /** The server's address; the page opens through `pair`. */
-  base: string
-  /** A one-time link that sets the session cookie and lands on Home. */
-  pair: string
-  /** The titles of the fleet's tasks by step, and of the one task carried to Review. */
-  titles: Record<string, string>
-  reviewTitle: string
-  stop(): Promise<void>
-}
-
 /** Setup's main action: "Open QualityLayer", or "Open with N projects" once projects are chosen. */
 export const OPEN_SETUP = /^Open (QualityLayer|with \d+ projects?)$/
-
-export async function openBuiltApp(page: Page, app: BuiltApp): Promise<void> {
-  await page.addInitScript(() => sessionStorage.setItem("ql-stay-in-browser", "1"))
-  await skipTour(page)
-  await page.goto(app.pair)
-  const home = page.getByTestId("home")
-  const open = page.getByRole("button", { name: OPEN_SETUP })
-  await expect(home.or(open).first()).toBeVisible()
-  if (await open.isVisible()) await open.click()
-  await expect(home).toBeVisible()
-}
-
-type BuiltAppServer = Omit<BuiltApp, "pair"> & { pair(): Promise<string> }
-
-const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..")
-
-/** A free port on the loopback address: bound for a moment, then let go. */
-async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer()
-    probe.once("error", reject)
-    probe.listen(0, "127.0.0.1", () => {
-      const { port } = probe.address() as { port: number }
-      probe.close(() => resolve(port))
-    })
-  })
-}
-
-/**
- * The built binary serving a temp home of 50 tasks across the seven steps (`tests/helpers/fleet.ts`,
- * which runs under Bun), with a `gh` that takes 2 s first on PATH and a temp HOME. The binary is
- * the leased QUALITYLAYER_TEST_BINARY when supplied, otherwise `dist/qualitylayer`.
- * Nothing here reaches the real home or the network.
- */
-async function startBuiltApp(): Promise<BuiltAppServer> {
-  const binary = builtAppBinary(APP_ROOT)
-  const port = await freePort()
-  const made = spawnSync("bun", [join(APP_ROOT, "tests", "helpers", "fleet.ts"), "--tasks", "50"], {
-    cwd: APP_ROOT,
-    encoding: "utf8",
-    timeout: 240_000,
-  })
-  if (made.status !== 0) throw new Error(`the fleet was not written: ${made.stderr || made.stdout}`)
-  const fleet = JSON.parse(made.stdout.trim().split("\n").at(-1) as string) as {
-    root: string
-    repo: string
-    home: string
-    env: Record<string, string>
-    reviewTitle: string
-    titles: Record<string, string>
-  }
-  return withBuiltAppProcess(
-    binary,
-    ["serve", "--port", String(port)],
-    fleet,
-    async (server, stop) => {
-      let stderr = ""
-      server.stderr?.on("data", (chunk) => {
-        stderr = (stderr + String(chunk)).slice(-4096)
-      })
-      let lock: { pid: number; port: number; token: string } | null = null
-      for (let n = 0; n < 200 && lock === null; n++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-        if (server.exitCode !== null || server.signalCode !== null)
-          throw new Error(`the server exited: ${stderr}`)
-        try {
-          const found = JSON.parse(
-            readFileSync(join(fleet.home, ".qualitylayer", "cockpit.lock"), "utf8"),
-          )
-          if (found.pid === server.pid) lock = found
-        } catch {}
-      }
-      if (lock === null) throw new Error(`the server wrote no lock: ${stderr}`)
-      const base = `http://127.0.0.1:${lock.port}`
-      const token = lock.token
-      return {
-        base,
-        pair: async () => {
-          const paired = await fetch(`${base}/api/pair`, {
-            method: "POST",
-            headers: {
-              "x-qualitylayer-token": token,
-              origin: base,
-              "content-type": "application/json",
-            },
-            body: "{}",
-            signal: AbortSignal.timeout(10_000),
-          })
-          if (!paired.ok) throw new Error(`the server refused pairing: HTTP ${paired.status}`)
-          const code = ((await paired.json()) as { code?: string }).code
-          if (typeof code !== "string" || code.length === 0)
-            throw new Error("the server gave no pairing code")
-          return `${base}/pair/${code}`
-        },
-        titles: fleet.titles,
-        reviewTitle: fleet.reviewTitle,
-        stop,
-      }
-    },
-  )
-}
-
-/** A worker shares its server; each isolated browser gets its own one-time pairing link. */
-export const builtTest = base.extend<{ app: BuiltApp }, { appServer: BuiltAppServer }>({
-  app: async ({ appServer }, use) => {
-    await use({ ...appServer, pair: await appServer.pair() })
-  },
-  appServer: [
-    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the fixtures a function needs from its first parameter
-    async ({}, use) => {
-      const app = await startBuiltApp()
-      try {
-        await use(app)
-      } finally {
-        await app.stop()
-      }
-    },
-    { scope: "worker", timeout: 300_000 },
-  ],
-})
 
 /**
  * Leads every `bun -e` server fixture a browser check starts. The fixture ends with the Playwright
@@ -258,20 +120,3 @@ export const FIXTURE_LIFETIME = `
   setInterval(() => { if (process.ppid !== __parent) process.kill(process.pid, "SIGTERM") }, 1000).unref();
   process.on("SIGTERM", () => setTimeout(() => process.exit(1), 10000).unref());
 `
-
-/** Picks one choice of the Artifacts list's View menu: a sorting, a layout or a place. */
-export async function pickLibraryView(page: Page, name: string | RegExp) {
-  await page.locator(".lib-view").click()
-  const menu = page.getByTestId("library-view-menu")
-  const choice = typeof name === "string" ? new RegExp(`^${name}\\s*\\d*$`) : name
-  await menu
-    .locator('[role="menuitemradio"], [role="menuitem"]')
-    .filter({ hasText: choice })
-    .click()
-  await expect(menu).toHaveCount(0)
-}
-
-/** Leaves the archive by its mark in the header. */
-export async function leaveArchive(page: Page) {
-  await page.getByRole("button", { name: "Archived, back to the active ones" }).click()
-}

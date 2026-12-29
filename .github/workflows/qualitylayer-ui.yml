@@ -63,7 +63,7 @@ jobs:
             core.setOutput('reuse', passed ? 'true' : 'false');
             core.info(passed ? `Reusing passing Source UI browser checks for ${context.sha}.` : `No prior passing Source UI browser checks for ${context.sha}; running full matrix.`);
   frontend:
-    name: Source UI browser checks (shard ${{ matrix.shard }}/4)
+    name: Source UI browser checks (shard ${{ matrix.shard }}/2)
     needs: [reuse-check]
     if: (github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) && needs.reuse-check.outputs.reuse != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
@@ -74,8 +74,6 @@ jobs:
         shard:
           - 1
           - 2
-          - 3
-          - 4
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/qualitylayer/dist/.ui-browsers
     steps:
@@ -83,21 +81,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Qualify public POSIX command channels before private source
-        if: runner.os != 'Windows'
         shell: bash
         env:
           QL_CANARY_ONLY: ""
           PYTHONPATH: ""
           QL_CANARY_TRACE_PATH: ""
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Qualify public Windows command channels before private source
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
@@ -119,66 +108,10 @@ jobs:
           key: ${{ secrets.GIT_CRYPT_KEY }}
       - name: Source UI interactions, geometry and accessibility
         working-directory: qualitylayer
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/65f6b0aa586b7dfbdb9e91ef0a6e203e6bf45f0ebea7b3c6f67f22fc14a55bb4.sh"
+        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/282b2085fadfb0427be65ab378ad9d5a1b62e38a79a0848db7e5c256b05b3873.sh"
         env:
           QL_RELEASE_EXPORTS: "{}"
           QL_CI_INPUT_1: ${{ matrix.shard }}
-        shell: bash
-  history:
-    name: Conversation history browser checks (${{ matrix.layout }})
-    needs: [reuse-check]
-    if: (github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) && needs.reuse-check.outputs.reuse != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    strategy:
-      fail-fast: false
-      matrix:
-        layout: [desktop]
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/qualitylayer/dist/.ui-browsers
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - name: Qualify public POSIX command channels before private source
-        if: runner.os != 'Windows'
-        shell: bash
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Qualify public Windows command channels before private source
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: 1.4.5
-      - run: bun install --frozen-lockfile
-        working-directory: qualitylayer
-      - run: npm ci --ignore-scripts
-        working-directory: docs/site
-      - name: Install Chromium system dependencies
-        working-directory: qualitylayer
-        run: bash "$GITHUB_WORKSPACE/.github/workflows/scripts/install-chromium-deps.sh" ./node_modules/.bin/playwright
-      - name: Install managed Chromium
-        working-directory: qualitylayer
-        run: ./node_modules/.bin/playwright install chromium
-      - name: Unlock the private folders
-        uses: ./.github/actions/unlock
-        with:
-          key: ${{ secrets.GIT_CRYPT_KEY }}
-      - name: Every history pair and explicit navigation
-        working-directory: qualitylayer
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/d9861aee63b0ad189debdd660a0499df79a3750884be357e15cce66a7b0bde7a.sh"
-        env:
-          QL_CI_INPUT_1: ${{ matrix.layout }}
-          QL_RELEASE_EXPORTS: "{}"
         shell: bash
   result:
     name: Source UI browser checks
@@ -186,7 +119,6 @@ jobs:
     needs:
       - reuse-check
       - frontend
-      - history
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -194,14 +126,13 @@ jobs:
         env:
           REUSE: ${{ needs.reuse-check.outputs.reuse }}
           RESULT: ${{ needs.frontend.result }}
-          HISTORY: ${{ needs.history.result }}
         run: |
           if [ "$REUSE" = true ]; then
             echo "Reused passing Source UI browser checks for $GITHUB_SHA"
             exit 0
           fi
-          if [ "$RESULT" != success ] || [ "$HISTORY" != success ]; then
-            echo "::error::source UI: $RESULT; conversation history: $HISTORY"
+          if [ "$RESULT" != success ]; then
+            echo "::error::source UI: $RESULT"
             exit 1
           fi
           echo "Every source UI shard passed"

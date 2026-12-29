@@ -10,7 +10,7 @@ export {
 
 import { agentGap, gapSentence } from "./agent-words.ts"
 
-export { agentTrouble, type BoardMachine, cardReach, offlineNotice } from "./machine-reach.ts"
+export { agentTrouble, type BoardMachine, cardReach } from "./machine-reach.ts"
 
 import {
   type BoardCard,

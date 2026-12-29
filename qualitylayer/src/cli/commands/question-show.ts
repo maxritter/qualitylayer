@@ -81,7 +81,7 @@ export async function showQuestionCmd(ctx: Ctx, task: Host, raw: string): Promis
   return ok({
     ...shown.data,
     ...note,
-    wait: waits.wait,
+    ...(waits.wait ? { wait: waits.wait } : {}),
     ...(app !== undefined ? { app, cockpit: app } : {}),
     instructions:
       `${waits.then_do} ` +

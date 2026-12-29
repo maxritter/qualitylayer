@@ -11,10 +11,8 @@ import type { NativeAgent } from "../agents/ids.ts"
 import { AGENT_CAPABILITIES } from "../run/launch-spec.ts"
 import { claudeRefusal } from "./claude.ts"
 import { copilotReading } from "./copilot-record.ts"
-import { codexMessageReset, codexStop } from "./stop-codex.ts"
+import { codexStop } from "./stop-codex.ts"
 import { windowLabel } from "./window.ts"
-
-export { codexMessageReset }
 
 export type LimitStop = {
   /** The record row that says it: the same row is the same stop. */

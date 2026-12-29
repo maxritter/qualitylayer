@@ -3,7 +3,7 @@
 // never fills its disk with history nobody reads. The pure parts decide; two thin appliers (the
 // harness's file system, and node's for the peers bridge that runs without a context) act.
 
-import { readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs"
+import { readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 type FolderContext = {
@@ -142,38 +142,6 @@ export async function capFolder(
   }
   const drop = oldestBeyond(entries, max)
   for (const name of drop) await ctx.fs.remove(join(dir, name)).catch(() => {})
-  return drop
-}
-
-/** The same through node's file system, for code that runs without a context. */
-export function capFolderSync(
-  dir: string,
-  max: number,
-  match: (name: string) => boolean = () => true,
-): string[] {
-  let names: string[]
-  try {
-    names = readdirSync(dir).filter(match)
-  } catch {
-    return []
-  }
-  if (names.length <= max) return []
-  const entries: { name: string; mtimeMs: number }[] = []
-  for (const name of names) {
-    try {
-      entries.push({ name, mtimeMs: statSync(join(dir, name)).mtimeMs })
-    } catch {
-      // gone meanwhile
-    }
-  }
-  const drop = oldestBeyond(entries, max)
-  for (const name of drop) {
-    try {
-      unlinkSync(join(dir, name))
-    } catch {
-      // gone meanwhile, or not ours to remove
-    }
-  }
   return drop
 }
 

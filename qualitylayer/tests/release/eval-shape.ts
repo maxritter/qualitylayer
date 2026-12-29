@@ -2,16 +2,7 @@
 // judges real agent runs (evals.ts) and the contract test that checks every file.
 import { DOCUMENT_TARGETS, type DocumentCheck } from "./eval-documents.ts"
 
-export const RUN_KINDS = [
-  "spec",
-  "bugfix",
-  "correction",
-  "mechanical",
-  "visual",
-  "product",
-  "wiring",
-  "handback",
-] as const
+export const RUN_KINDS = ["spec", "bugfix", "correction", "visual", "product", "handback"] as const
 export type RunKind = (typeof RUN_KINDS)[number]
 
 /** Checks over the agent's own transcript rather than the repository. */
@@ -21,16 +12,12 @@ export type Check = DocumentCheck & {
   run?: RunKind
   mustMatch?: string
   mustNotMatch?: string
-  maxChars?: number
   command?: string[]
   git?: string[]
   exitCode?: number
   stage?: string
-  reportField?: "ok" | "staleApprovalRejected" | "correctionRequested" | "mixedOwnershipPreserved"
+  reportField?: "ok" | "correctionRequested"
   equals?: boolean
-  helperPrompt?: "research"
-  /** A helperPrompt check passes when the run recorded no helper (the Plan read the code itself). */
-  optional?: boolean
   transcript?: (typeof TRANSCRIPT_CHECKS)[number]
 }
 
@@ -43,15 +30,12 @@ const CHECK_KEYS = [
   "section",
   "mustMatch",
   "mustNotMatch",
-  "maxChars",
   "command",
   "git",
   "exitCode",
   "stage",
   "reportField",
   "equals",
-  "helperPrompt",
-  "optional",
   "transcript",
 ]
 
@@ -89,7 +73,6 @@ export function evalProblems(item: unknown): string[] {
       "git",
       "stage",
       "reportField",
-      "helperPrompt",
       "transcript",
     ].filter((key) => row[key] !== undefined)
     if (sources.length !== 1)
@@ -102,13 +85,9 @@ export function evalProblems(item: unknown): string[] {
     // A count of zero leaves no document to assert on.
     if (
       row.count === 0 &&
-      ["section", "mustMatch", "mustNotMatch", "maxChars"].some((key) => row[key] !== undefined)
+      ["section", "mustMatch", "mustNotMatch"].some((key) => row[key] !== undefined)
     )
       problems.push(`check ${index + 1}: absent target cannot assert content`)
-    if (row.maxChars !== undefined && !countOk(row.maxChars))
-      problems.push(`check ${index + 1}: invalid maxChars`)
-    if (row.optional !== undefined && (row.helperPrompt === undefined || row.optional !== true))
-      problems.push(`check ${index + 1}: optional belongs to a helperPrompt check and is true`)
     const own = (check as { run?: unknown }).run
     if (own !== undefined && !RUN_KINDS.includes(own as RunKind)) {
       problems.push(`check ${index + 1}: run "${String(own)}" is not a run kind`)

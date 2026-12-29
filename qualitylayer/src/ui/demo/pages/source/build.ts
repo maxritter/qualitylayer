@@ -176,10 +176,12 @@ async function build(page: Page, task: string, file: string): Promise<void> {
         "\u0000",
         await shotMarkup(page, name, words, code).then((html) => html.replaceAll("$", "$$$$")),
       )
-  const own = [...body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => (m[1] ?? "").trim())
+  const own = [...body.matchAll(/<script>([\s\S]*?)<\/script[^>]*>/gi)].map((m) =>
+    (m[1] ?? "").trim(),
+  )
   const style = [...body.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[0]).join("")
   body = body
-    .replace(/<script>[\s\S]*?<\/script>\n?/g, "")
+    .replace(/<script>[\s\S]*?<\/script[^>]*>\n?/gi, "")
     .replace(/<style>[\s\S]*?<\/style>\n?/g, "")
   const head = `<title>${said("title")}</title>\n<meta name="description" content="${said("describe")}"><meta name="ql:surface" content="desktop">`
   const screens = body.includes('class="acme"') ? [ACME] : []

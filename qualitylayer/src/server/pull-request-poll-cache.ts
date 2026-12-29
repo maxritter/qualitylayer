@@ -38,8 +38,6 @@ export function dropPullRequestCache(): void {
   prCache.clear()
 }
 
-export const pullRequestCacheSize = (): number => prCache.size
-
 /** One lookup for the task, started at most once while it runs; the page hears if the answer differs. */
 function lookUp(ctx: Ctx, task: Task): void {
   if (looking.has(task.dir)) return

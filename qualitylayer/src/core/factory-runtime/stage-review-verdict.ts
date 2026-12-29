@@ -74,7 +74,7 @@ function recordFrom(
   const threshold = lowest(review.blockingSeverities ?? ["high"])
   const blocking = findings.filter((f) => severityMeetsThreshold(f.severity, threshold)).length
   const said = entries.filter((entry) => entry.verdict !== "fail").map((entry) => entry.text)
-  const sameFamily = review.familyConstraint === "different-family"
+  const sameFamily = !assignment.by && review.familyConstraint === "different-family"
   const reason = [
     ...(by ? [`Reviewed by: ${by}.`] : []),
     ...(sameFamily ? ["Read by the working agent's own model family."] : []),

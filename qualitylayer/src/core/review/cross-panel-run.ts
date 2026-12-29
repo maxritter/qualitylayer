@@ -203,7 +203,7 @@ export async function runPanelReview(
 ): Promise<Result<CrossReviewResult>> {
   const { step, seats, input, runFallback } = spec
   await ctx.fs.mkdir(join(task.dir, REVIEWS_DIR))
-  const hardStop = hardStopMs(ctx, "plan")
+  const hardStop = hardStopMs(ctx)
   const gateRun = await readRun(ctx, task, "plan")
   const why = step.why ?? gateRun?.why
   let run: ReviewRun = {

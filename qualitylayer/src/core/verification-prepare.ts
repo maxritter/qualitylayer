@@ -114,7 +114,11 @@ async function resolveAfter(
   const unreadNext =
     previous.iteration === task.iterations + 1 && (await judgedUnread(ctx, task, previous))
   if ((judgedLast || unreadNext) && previous.head !== undefined)
-    return { iteration: previous.iteration, head: previous.head }
+    return {
+      iteration: previous.iteration,
+      head: previous.head,
+      ...(previous.looseFiles ? { looseFiles: previous.looseFiles } : {}),
+    }
   // Handed out again for the same round (its judge died or was replaced before it ruled).
   const samePending =
     previous.result === undefined &&

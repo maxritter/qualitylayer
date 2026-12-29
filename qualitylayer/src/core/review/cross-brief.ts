@@ -12,11 +12,18 @@ import type { Task } from "../task/store.ts"
 import { prepareJudgeAdmission, readAssignment } from "../verification.ts"
 import { changeSection, readBuildScope } from "./cross-diff.ts"
 import { existingDocuments } from "./cross-documents.ts"
-import { type ReviewKind, type ReviewPoint, reviewFile } from "./cross-step.ts"
+import {
+  type ReviewKind,
+  type ReviewPoint,
+  reviewFile,
+  type StageReviewPoint,
+} from "./cross-step.ts"
 import { mockupSection, mockupShots } from "./mockup-shots.ts"
 import type { PlanReviewInput } from "./plan-input.ts"
 
-const REVIEWING: Record<ReviewPoint, string> = {
+type TaskPoint = Exclude<ReviewPoint, StageReviewPoint>
+
+const REVIEWING: Record<TaskPoint, string> = {
   plan: "the plan",
   verify: "the built change",
   build: "the first finished slices of the build",
@@ -85,7 +92,7 @@ async function buildBriefSections(ctx: Ctx, task: Task): Promise<string[]> {
 export async function briefFor(
   ctx: Ctx,
   task: Task,
-  point: ReviewPoint,
+  point: TaskPoint,
   kind?: ReviewKind,
   options: { input?: PlanReviewInput; recoveryHead?: string } = {},
 ): Promise<string> {

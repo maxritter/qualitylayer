@@ -248,7 +248,7 @@ export async function waitForReview(
     const seats = run.panel?.members ?? [run]
     const copying = seats.some((seat) => needsCheckout(seat.by as Reviewer)) ? copyMs() : 0
     const rounds = run.panel !== undefined ? 2 : 1
-    const deadline = began + rounds * (hardStopMs(ctx, point) + copying) + MINUTE
+    const deadline = began + rounds * (hardStopMs(ctx) + copying) + MINUTE
     const remaining = deadline - ctx.clock.now()
     if (remaining <= 0) return run
     await waitForPathChange(task.runtimeDir, Math.min(remaining, 5_000), (ms) =>

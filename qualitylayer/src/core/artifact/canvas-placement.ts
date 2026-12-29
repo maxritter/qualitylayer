@@ -2,7 +2,9 @@ import type { CanvasLayout, Placement } from "./canvas-types.ts"
 
 const hasControlCharacter = (value: string) => Array.from(value).some((c) => c.charCodeAt(0) < 32)
 
-export function line(value: unknown, limit = 90) {
+/** One line of text; `key` is what the operation calls it. */
+export function line(value: unknown, limit = 90, key = "value") {
+  if (value === undefined) throw Error(`This operation needs "${key}": one line of text.`)
   if (typeof value !== "string" || value.length > limit)
     throw Error("Use a short, single-line value.")
   if (!value.trim() || hasControlCharacter(value)) throw Error("Use a short, single-line value.")

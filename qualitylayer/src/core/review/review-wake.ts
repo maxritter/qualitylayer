@@ -4,6 +4,7 @@ import { dropWakes } from "../run/pending-wake.ts"
 import type { Task } from "../task/store.ts"
 import { couldNotRunLine, reviewerOf } from "./cross-handles.ts"
 import type { ReviewRun } from "./cross-runs.ts"
+import { isStagePoint } from "./cross-step.ts"
 
 /** The agent was told to end its turn until the review finishes: every way it settles wakes it. */
 export async function wakeReviewed(
@@ -12,6 +13,9 @@ export async function wakeReviewed(
   run: ReviewRun,
   file: string,
 ): Promise<void> {
+  const { point } = run
+  // The agent waits for a stage's review with `gate wait`, which sees the run settle.
+  if (isStagePoint(point)) return
   const ended =
     run.state === "failed"
       ? couldNotRunLine(run)
@@ -20,7 +24,7 @@ export async function wakeReviewed(
         : undefined
   await wakeTaskSession(ctx, task, {
     kind: "review-done",
-    point: run.point,
+    point,
     reviewer: run.name,
     file,
     findings: run.findings ?? 0,

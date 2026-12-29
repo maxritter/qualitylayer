@@ -10,20 +10,13 @@
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { Reviewer } from "../agents/binary.ts"
-import { type ReviewCost, recordReviewCost } from "../cost/reviews.ts"
+import { recordReviewCost } from "../cost/reviews.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
 import { recordDuration, reviewKind } from "../helper-history.ts"
 import type { Task } from "../task/store.ts"
 import { briefFor } from "./cross-brief.ts"
-import { REVIEW_EFFORT, reviewCommand } from "./cross-command.ts"
-import {
-  agentFolders,
-  hardStopMs,
-  minutesText,
-  pointFor,
-  reviewerBinary,
-  reviewWorkerEnv,
-} from "./cross-env.ts"
+import { reviewCommand } from "./cross-command.ts"
+import { agentFolders, hardStopMs, pointFor, reviewerBinary, reviewWorkerEnv } from "./cross-env.ts"
 import { decidedStepOf } from "./cross-flags.ts"
 import {
   couldNotRunLead,
@@ -38,6 +31,7 @@ import {
   unanimousKeptLine,
 } from "./cross-handles.ts"
 import { runPanelReview } from "./cross-panel-run.ts"
+import { formatSingleBody } from "./cross-report.ts"
 import {
   type Attempt,
   brokeRule,
@@ -52,6 +46,7 @@ import { type ReviewRun, readRun, reviewRuns, startReview, writeRun } from "./cr
 import {
   type CrossReviewStep,
   crossReviewStep,
+  isStagePoint,
   type ReviewPoint,
   reviewFile,
   whyNoReview,
@@ -157,7 +152,12 @@ async function runSingleAttempt(
             point === "plan" ? shotPaths(await mockupShots(ctx, task)) : [],
             step.effort,
           ),
-          await briefFor(ctx, task, point, step.kind, { input, recoveryHead: step.recoveryHead }),
+          isStagePoint(point)
+            ? (step.brief ?? "")
+            : await briefFor(ctx, task, point, step.kind, {
+                input,
+                recoveryHead: step.recoveryHead,
+              }),
           hardStop,
           progress.seen,
           step.by,
@@ -168,7 +168,7 @@ async function runSingleAttempt(
     ctx,
     task,
     {
-      point: point as ReviewCost["point"],
+      ...(isStagePoint(point) ? { point: "stage" as const, seat: point } : { point }),
       by: step.by,
       name: step.name,
       model: step.model,
@@ -183,41 +183,10 @@ async function runSingleAttempt(
     answer = (await ctx.fs.readFile(lastMessage)).trim()
     await ctx.fs.remove(lastMessage)
   }
-  const good = !outcome.timedOut && outcome.code === 0 && answer !== ""
-  return { step, outcome, answer, good, reason: failureReason(step.name, outcome) }
-}
-
-function formatAttemptFailure(a: Attempt): string {
-  const tail = (a.outcome.stderr || a.outcome.stdout.join("\n"))
-    .trim()
-    .split("\n")
-    .slice(-20)
-    .join("\n")
-  return `The review did not complete (exit ${a.outcome.code}). What ${a.step.name} reported:\n\n\`\`\`\n${tail}\n\`\`\``
-}
-
-function formatSingleBody(
-  point: ReviewPoint,
-  attempts: readonly Attempt[],
-  hardStop: number,
-): { heading: string; body: string; verdict: string | null } {
-  const last = attempts[attempts.length - 1] as Attempt
-  const earlier = attempts[0] as Attempt
-  const { step, outcome, answer, good } = last
-  const verdict = good ? (answer.match(/^(APPROVE|REVISE[^\n]*|BLOCK[^\n]*)/m)?.[1] ?? null) : null
-  const label = point === "verify" ? "Verification" : point[0]?.toUpperCase() + point.slice(1)
-  const heading = `# ${label} review by ${step.name} (${step.model} · ${step.effort ?? REVIEW_EFFORT})`
-  const lead =
-    attempts.length > 1 && (good || outcome.timedOut)
-      ? `The first review, by ${earlier.step.name}, could not run (${earlier.reason}); ${step.name} read it instead.\n\n`
-      : ""
-  const timeoutTail = answer !== "" ? `\n\nWhat ${step.name} had said:\n\n${answer}` : ""
-  const body = outcome.timedOut
-    ? `${lead}The review timed out after ${minutesText(hardStop)}, no findings.${timeoutTail}`
-    : good
-      ? `${lead}${answer}`
-      : attempts.map(formatAttemptFailure).join("\n\n")
-  return { heading, body, verdict }
+  const answered = !outcome.timedOut && outcome.code === 0 && answer !== ""
+  const refused = answered ? ((await step.take?.(answer)) ?? null) : null
+  const good = answered && refused === null
+  return { step, outcome, answer, good, reason: refused ?? failureReason(step.name, outcome) }
 }
 
 async function settleSingleReview(
@@ -249,7 +218,11 @@ async function settleSingleReview(
   }
   await writeRun(ctx, task, settled)
   if (settled.state === "done" && settled.ended !== undefined) {
-    await recordDuration(ctx, reviewKind(point, step.by), settled.ended - settled.started)
+    await recordDuration(
+      ctx,
+      reviewKind(isStagePoint(point) ? "stage" : point, step.by),
+      settled.ended - settled.started,
+    )
   }
   await wakeReviewed(ctx, task, settled, step.file)
   return ok({ ...handleOf(task, settled), completed: good, timedOut: outcome.timedOut, verdict })
@@ -304,7 +277,7 @@ async function runCrossReviewWithInput(
   const binary = await reviewerBinary(ctx, first.by)
   if (binary === null) return err({ code: "bad_args", message: `${first.name} is not on PATH` })
   await ctx.fs.mkdir(join(task.dir, REVIEWS_DIR))
-  const hardStop = hardStopMs(ctx, point)
+  const hardStop = hardStopMs(ctx)
   const gateRun = await readRun(ctx, task, point)
   let run = buildRunningRecord(
     point,

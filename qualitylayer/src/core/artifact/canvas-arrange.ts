@@ -55,7 +55,7 @@ function addNote(layout: CanvasLayout, op: Op) {
     ...nextSlot(layout, page),
     width: 380,
     height: 260,
-    note: line(op.text, 1200),
+    note: line(op.text, 1200, "text"),
     image,
   })
 }
@@ -111,7 +111,7 @@ function themeView(_layout: CanvasLayout, f: Placement, op: Op) {
 }
 
 function linkView(layout: CanvasLayout, f: Placement, op: Op) {
-  const element = line(op.element, 160)
+  const element = line(op.element, 160, "element")
   layout.links = layout.links.filter((l) => l.frame !== f.id || l.element !== element)
   if (op.target !== "")
     layout.links.push({ frame: f.id, element, target: placement(layout, op.target).id })

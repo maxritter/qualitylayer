@@ -412,22 +412,16 @@ export function qualityHelper(
     recheck = [],
     areas = [],
     recordSlot,
-    workingTree = false,
   }: {
     inline?: string
     recheck?: string[]
     /** The build's changed areas, from `changedAreas`: a first review covers each. */
     areas?: string[]
     recordSlot?: string
-    /** True when the change under review includes uncommitted working-tree or untracked files. */
-    workingTree?: boolean
   } = {},
 ): Helper {
   const rechecking = recheck.length > 0
   const record = verifyLogPath(task)
-  const workingTreeNote = workingTree
-    ? " The diff includes committed and tracked working-tree edits; also inspect directly the untracked files (`git status --short`) that command does not leave out (a file list it reads names the ones that count)."
-    : ""
   return {
     role: "security",
     id,
@@ -444,7 +438,7 @@ export function qualityHelper(
             `## Your record slot\n\nWrite your block only between \`<!-- quality-record:${recordSlot} -->\` and \`<!-- /quality-record:${recordSlot} -->\` in \`${record}\`. Preserve these markers. This is your placement instead of the generic end-of-section instruction. Read the current slot before an exact-text edit; a stale edit is retried from the current text, never with a whole-file replacement.`,
           ]
         : []),
-      `## Your change\n\nThe repository is \`${task.repoRoot}\`. The change under review is \`${diff}\`${base === null ? NO_BASE : ""}.${workingTreeNote} The record you write in is \`${record}\`.${
+      `## Your change\n\nThe repository is \`${task.repoRoot}\`. The change under review is \`${diff}\`${base === null ? NO_BASE : ""}. The record you write in is \`${record}\`.${
         implementAgentsPath(task) === record
           ? ""
           : ` The build's notes are in \`${implementAgentsPath(task)}\`. Check and scan results are in \`${CHECKS_RECORD}\` when present.`

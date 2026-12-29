@@ -24,7 +24,13 @@ const NAMES = AGENT_NAMES
  * What a review reads: the Plan (`plan`), the built change at the final gate (`verify`), or the
  * Outline and the first finished slices while the rest is still being built (`build`).
  */
-export type ReviewPoint = CrossReviewPoint | "build"
+export type ReviewPoint = CrossReviewPoint | "build" | StageReviewPoint
+
+/** One review of a factory's own stage, by its assignment (factory-runtime/stage-review-outside.ts). */
+export type StageReviewPoint = `stage-${string}`
+
+export const isStagePoint = (point: ReviewPoint): point is StageReviewPoint =>
+  point.startsWith("stage-")
 
 /**
  * `sonnet`: no second vendor can run, so a fresh reviewer of the working agent's own vendor reads the
@@ -50,6 +56,10 @@ export type CrossReviewStep = {
   why?: string
   /** A Plan's review panel (the task's extra planners): two or three seats. */
   panel?: ReviewSeat[]
+  /** A stage's review: its own brief, in place of the point's. */
+  brief?: string
+  /** A stage's review: record the answer, before the run counts as done; why it cannot, or null. */
+  take?: (answer: string) => Promise<string | null>
 }
 
 export type GateStep = CrossReviewStep & { point: CrossReviewPoint }
@@ -103,7 +113,8 @@ function sameVendorStep(
   }
 }
 
-async function workingAgentOf(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<string> {
+/** The agent of the task's session, or the one this command runs under. */
+export async function workingAgentOf(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<string> {
   const recorded = (await readSession(ctx, task))?.agent
   if (recorded !== undefined && recorded !== "" && recorded !== "unknown") return recorded
   return detectAgent(ctx.env)

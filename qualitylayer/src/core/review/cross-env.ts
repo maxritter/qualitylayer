@@ -14,17 +14,17 @@ import { NATIVE_AGENTS } from "../agents/ids.ts"
 import { type CrossReviewPoint, readConfig } from "../config.ts"
 import { NAMES as FILE_NAMES } from "../docs/names.ts"
 import { windows } from "../platform.ts"
-import type { CrossReviewStep, ReviewPoint } from "./cross-step.ts"
+import type { CrossReviewStep } from "./cross-step.ts"
 
 export const MINUTE = 60_000
 
 /** Minutes the reviewer is told it has, and the minutes after which the CLI stops it. */
-const HARD_STOP_MINUTES: Record<ReviewPoint, number> = { plan: 12, verify: 12, build: 12 }
+const HARD_STOP_MINUTES = 12
 
-/** The hard stop of a point; tests shorten it with QUALITYLAYER_REVIEW_TIMEOUT_MS. */
-export function hardStopMs(ctx: Ctx, point: ReviewPoint): number {
+/** The hard stop of a review; tests shorten it with QUALITYLAYER_REVIEW_TIMEOUT_MS. */
+export function hardStopMs(ctx: Ctx): number {
   const override = Number(ctx.env.get("QUALITYLAYER_REVIEW_TIMEOUT_MS"))
-  return Number.isFinite(override) && override > 0 ? override : HARD_STOP_MINUTES[point] * MINUTE
+  return Number.isFinite(override) && override > 0 ? override : HARD_STOP_MINUTES * MINUTE
 }
 
 export function minutesText(ms: number): string {

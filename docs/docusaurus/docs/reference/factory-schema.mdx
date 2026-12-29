@@ -45,7 +45,7 @@ Run `qualitylayer factory schema --list` to inspect the pinned JSON Schemas bund
 | `page` | On a `plan`, `build` or `verify` stage: a Markdown file with [what its page always shows or leaves out](../factories/authoring.mdx#page-sections), such as `pages/plan.md`. It takes the place of `sections` and the Plan's `blocks`. On any other stage only `none`: no page is drawn, and you read the stage's output before you decide |
 | `suite` | Check suite QualityLayer runs itself when the agent completes this stage. A red required check sends the change back; one that cannot run is recorded as not run |
 | `sections` | On the `plan` stage: the building blocks and your own sections the Plan shows, as in the example below |
-| `parallel` | Reviews handed to fresh reviewers in this stage. One whose `when` does not hold is not needed; one whose `mode` is `off` is not run |
+| `parallel` | Reviews handed to fresh reviewers in this stage. When you or the factory named another agent for a review, QualityLayer starts that agent itself, read-only. With **Second opinion** on in Settings it also does so for a review that asks for another model family. One whose `when` does not hold is not needed; one whose `mode` is `off` is not run |
 | `loop` | `{ maxRounds: number \| null, onBlocked: "ask" \| "handback" \| "stop" }` |
 | `memory` | `"off"` \| `"read-only"` \| `"auto"` \| `{ read, capture, maintain }`: what the agent may do with lessons in this stage. `"auto"` leaves it to Settings; no value allows more than Settings do |
 | `blocks` | [Building blocks](../factories/components.mdx) whose words your agent gets in this stage. A `build-block` or `verify-block` is always your own: a `component.yaml`, and a `prompt.md` when its `description` is not enough |

@@ -17,9 +17,8 @@ import { verifyLogPath } from "./docs/build-log.ts"
 import { agentFileOf, CHECKS_RECORD } from "./docs/names.ts"
 import { allTasks, type Outline } from "./docs/outline.ts"
 import { describeShare, type JudgeShare, stepsAreProved } from "./docs/rules/judge-shares.ts"
-import { shellQuote } from "./shell.ts"
 import type { Task } from "./task/store.ts"
-import { type Assignment, codeDiff } from "./verification.ts"
+import type { Assignment } from "./verification.ts"
 
 export { judgeParts }
 
@@ -137,19 +136,19 @@ function assignmentHeaderSections(assignment: Assignment, share: JudgeShare | un
   return out
 }
 
-function rerunSection(assignment: Assignment): string | null {
+function rerunSection(assignment: Assignment, fix: string): string | null {
   if (assignment.after === undefined) return null
-  const sameHead = assignment.head === undefined || assignment.after.head === assignment.head
-  const range = sameHead ? assignment.after.head : `${assignment.after.head}..${assignment.head}`
   return briefText("judge-rerun")
     .replaceAll("{previous}", String(assignment.after.iteration))
-    .replaceAll("{fix}", codeDiff(shellQuote(range)))
+    .replaceAll("{fix}", () => fix)
 }
 
 type JudgeHelperOptions = {
   progress?: string
   share?: JudgeShare
   committedDiff?: boolean
+  /** On a recheck, the command that shows what changed since the last round; else the whole change. */
+  fix?: string | null
 }
 
 function judgeAssignmentNote(
@@ -158,7 +157,7 @@ function judgeAssignmentNote(
 ): string | undefined {
   return committedDiff
     ? assignment?.note?.replace(
-        "The diff against the effective base includes tracked working edits with the normal exclusions; inspect directly the untracked files it does not leave out.",
+        "The diff against the effective base includes working edits and new files with the normal exclusions.",
         "The diff above shows committed changes. Inspect local inputs recorded for your assignment separately.",
       )
     : assignment?.note
@@ -198,7 +197,7 @@ export function judgeHelper(
     share !== undefined &&
     (share.steps.length > 0 ||
       (assignment?.outline !== undefined && stepsAreProved(assignment.outline)))
-  const rerun = assignment ? rerunSection(assignment) : null
+  const rerun = assignment ? rerunSection(assignment, options.fix ?? diff) : null
   const progress =
     options.progress !== undefined
       ? [

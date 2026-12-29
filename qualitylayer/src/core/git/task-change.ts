@@ -6,11 +6,13 @@ import { stat } from "node:fs/promises"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { plannedPaths, within } from "../gate/build-paths.ts"
+import { windows } from "../platform.ts"
 import { shellQuote } from "../shell.ts"
 import type { Task } from "../task/store.ts"
-import { codeDiff } from "../verification-types.ts"
+import { type Assignment, codeDiff, codePaths } from "../verification-types.ts"
 import { buildBase } from "./base.ts"
 import { readBuildStart, untouchedSinceBuildStart } from "./build-start.ts"
+import { fileRevision } from "./entry-revision.ts"
 import { revisionPaths } from "./revision-paths.ts"
 import { exactForeignEdits, otherTasksOnly, ownEdits } from "./session-edits.ts"
 import { taskCommitDiff } from "./task-diff.ts"
@@ -108,7 +110,13 @@ export async function otherWork(ctx: Ctx, task: Task): Promise<string[]> {
 /** More left-out files than this would bury the diff command: it reads the task's own from a file then. */
 const NAMED_OTHERS_MAX = 40
 
-/** The command that shows a reviewer the change over `range`, without `leaveOut`. */
+/** A pipe for the reviewer's shell. On Windows Git's own shell runs it: PowerShell has no `xargs` or `<`. */
+const piped = (command: string) => (windows ? `git -c "alias.own=!${command}" own` : command)
+
+/**
+ * The command that shows a reviewer the change over `range`, without `leaveOut`: the diff and, unless
+ * the range ends at a commit, the task's new files, which `git diff` leaves out until they are added.
+ */
 export async function taskDiffCommand(
   ctx: Ctx,
   task: Task,
@@ -116,25 +124,55 @@ export async function taskDiffCommand(
   leaveOut?: readonly string[],
 ): Promise<string> {
   const others = leaveOut ?? (await otherWork(ctx, task))
+  const out = new Set(others)
   const quoted = shellQuote(range)
-  if (others.length <= NAMED_OTHERS_MAX) return codeDiff(quoted, others)
   const names = async (args: string[]) => {
     const all = [...args, "-z", "--", ...verifyPaths]
     const { code, stdout, stderr } = await ctx.git.run(task.repoRoot, all, { fresh: true })
     if (code !== 0) throw new Error(`Git could not list the change: ${stderr.trim()}`)
     return stdout.split("\0").filter(Boolean)
   }
-  // An untracked file has no diff; the list still names it for the reviewer.
+  const untracked = range.includes("..")
+    ? []
+    : (await names(["ls-files", "--others", "--exclude-standard"])).filter((path) => !out.has(path))
+  const showNew = "xargs -0 -r -n 1 git diff --no-index -- /dev/null"
+  const listNew = "git ls-files -z --others --exclude-standard --"
+  // A path with a `$` would not survive PowerShell's quotes, so Windows always gets the list.
+  if (others.length <= (windows ? 0 : NAMED_OTHERS_MAX)) {
+    const diff = codeDiff(quoted, others)
+    if (untracked.length === 0) return diff
+    return `${diff}; ${piped(`${listNew} ${codePaths(others)} | ${showNew}`)}`
+  }
   const changed = await names(["diff", "--name-only", "--no-renames", range])
-  const loose = await names(["ls-files", "--others", "--exclude-standard"])
-  const out = new Set(others)
-  const own = [...new Set([...changed, ...loose])].filter((path) => !out.has(path))
+  const own = [...changed.filter((path) => !out.has(path)), ...untracked]
   const text = own.map((path) => `:(literal)${path}\0`).join("")
   // One list per content: a command handed out earlier keeps showing what it showed.
   const list = join(task.runtimeDir, `own-files-${Bun.hash(text).toString(36)}`)
   await ctx.fs.mkdir(task.runtimeDir)
   await ctx.fs.atomicWrite(list, text)
-  return `xargs -0 -r git diff ${quoted} -- < ${shellQuote(list)}`
+  const from = `< ${shellQuote(list)}`
+  const diff = piped(`xargs -0 -r git diff ${quoted} -- ${from}`)
+  if (untracked.length === 0) return diff
+  return `${diff}; ${piped(`xargs -0 -r ${listNew} ${from} | ${showNew}`)}`
+}
+
+/**
+ * What changed since the round `after` names was judged: from its commit on, without the uncommitted
+ * files that are byte for byte what that judge read. A round that recorded none shows the full change.
+ */
+export async function recheckDiffCommand(
+  ctx: Ctx,
+  task: Task,
+  { after, head, loose }: Pick<Assignment, "after" | "head" | "loose">,
+): Promise<string | null> {
+  if (after === undefined) return null
+  if (head !== undefined && head !== after.head && loose === undefined)
+    return taskDiffCommand(ctx, task, `${after.head}..${head}`)
+  const same: string[] = []
+  for (const [path, digest] of Object.entries(after.looseFiles ?? {}))
+    if ((await fileRevision(ctx, join(task.repoRoot, path))) === digest) same.push(path)
+  const others = await otherWork(ctx, task)
+  return taskDiffCommand(ctx, task, after.head, [...new Set([...others, ...same])])
 }
 
 /** What Verify's reply says about the uncommitted files it left out or could not place. */

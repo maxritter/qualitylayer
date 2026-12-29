@@ -28,8 +28,8 @@ export type Assignment = {
    * step's earlier pass only while the step reads as it did when it was judged.
    */
   stepTexts?: Record<string, string>
-  /** A re-judgement after a judged run on unchanged Done means: the fix is the diff since `head`. */
-  after?: { iteration: number; head: string }
+  /** A re-judgement after a judged run on unchanged Done means: the fix is the diff since `head` and those `looseFiles`. */
+  after?: { iteration: number; head: string; looseFiles?: Record<string, string> }
   /** The whole Plan as it was then: what an assignment handed out before `doneMeans` was kept is compared by. */
   requirements?: string
   /** The Plan's Done means as it was then: a change anywhere else in the Plan ends no recheck. */
@@ -166,14 +166,21 @@ export async function codeDiffCode(
   return changed.code
 }
 
+/** The pathspecs of the code under review; another build's files (`otherTasksOnly`) are left out. */
+export const codePaths = (leaveOut: readonly string[]): string =>
+  [
+    ".",
+    ...[":(exclude)docs/plans/**", ...leaveOut.map((path) => `:(exclude,literal)${path}`)].map(
+      shellQuote,
+    ),
+  ].join(" ")
+
 /**
  * The change under review, code only: the plan's own documents and evidence
  * reach the reader as `context`, and would otherwise dominate the diff.
  */
 export function codeDiff(range: string, leaveOut: readonly string[] = []): string {
-  // Another build's files on the same branch (`otherTasksOnly`) are not this change.
-  const others = leaveOut.map((path) => ` ${shellQuote(`:(exclude,literal)${path}`)}`).join("")
-  return `git diff ${range} -- . ':(exclude)docs/plans/**'${others}`
+  return `git diff ${range} -- ${codePaths(leaveOut)}`
 }
 
 /** HEAD's commit, or undefined when git cannot name it. */

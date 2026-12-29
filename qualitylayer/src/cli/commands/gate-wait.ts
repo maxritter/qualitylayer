@@ -3,6 +3,7 @@
 // the App or the reviewers finish.
 
 import { ownDecision } from "../../core/factory-runtime/person-request.ts"
+import { outsideReviews } from "../../core/factory-runtime/stage-review-outside.ts"
 import * as gate from "../../core/gate/gate.ts"
 import { waitingShips } from "../../core/next/ship.ts"
 import { resolveBoundRepo } from "../../core/paths.ts"
@@ -43,7 +44,7 @@ export async function closedWait(ctx: Ctx): Promise<Record<string, unknown> | nu
 async function checkGateWait(ctx: Ctx, task: Task): Promise<Record<string, unknown> | null> {
   if (await taskGone(ctx, task)) return { decision: "none", target: task.stage, then_do: TASK_GONE }
   await reconcilePickerCompletions(ctx, task).catch(() => {})
-  const own = await ownDecision(ctx, task)
+  const own = (await outsideReviews(ctx, task)) ?? (await ownDecision(ctx, task))
   if (own) return own.waiting ? null : own
   const current = await gate.readGate(ctx, task)
   if (current === null || (await heardBefore(ctx, task, current)))

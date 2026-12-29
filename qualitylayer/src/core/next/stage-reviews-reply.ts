@@ -5,8 +5,10 @@ import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { stageCompassOf } from "../factory-runtime/stage-compass.ts"
 import { ownStageActive, ownStageRunning } from "../factory-runtime/stage-hold.ts"
 import { handOutReviews } from "../factory-runtime/stage-review-handout.ts"
+import { outsideWait } from "../factory-runtime/stage-review-outside.ts"
 import { reviewLabel } from "../factory-runtime/stage-reviews.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
+import { GATE_WAIT } from "../gate/outside-wait.ts"
 import { staff } from "../helper-staff.ts"
 import { startHelpers } from "../helpers.ts"
 import type { Task } from "../task/store.ts"
@@ -28,19 +30,29 @@ export async function stageReviewsReply(ctx: Ctx, task: Task): Promise<Result<Ne
   }
   const { stage, attempt } = own
   const complete = `qualitylayer factory complete --attempt ${attempt.attemptId}`
-  const { helpers, standing } = await handOutReviews(ctx, task, { run, ...own })
+  const { helpers, standing, outside, running } = await handOutReviews(ctx, task, { run, ...own })
+  const wait = `Reviews by another agent run in the background: ${outsideWait(ctx)}`
   const idle = standing
     .filter(({ record }) => record?.outcome === "not-needed")
     .map(
       ({ review, record }) =>
         `${reviewLabel(review)}: ${record?.summary} · ${record?.reason?.replace(/\.$/, "")}.`,
     )
+    .concat(outside)
+  if (helpers.length === 0 && running)
+    return ok(
+      base(task, {
+        phase: "reviews",
+        message: `${stage.displayName}: ${idle.join(" ")}`,
+        instructions: wait,
+        then_do: GATE_WAIT,
+      }),
+    )
   if (helpers.length === 0)
     return ok(
       base(task, {
         phase: "reviews",
-        message:
-          `Every review ${stage.displayName} needs has its verdict. ${idle.join(" ")}`.trim(),
+        message: `Every review ${stage.displayName} needs is settled. ${idle.join(" ")}`.trim(),
         then_do: complete,
       }),
     )
@@ -56,6 +68,7 @@ export async function stageReviewsReply(ctx: Ctx, task: Task): Promise<Result<Ne
       message: `${stage.displayName}: ${names}.${idle.map((words) => ` ${words}`).join("")}`,
       instructions: [
         staffed.off,
+        running ? wait : "",
         `Each reviewer records its own verdict; never record one for it. When they have all reported, run \`${complete}\`: it reads the verdicts, and a finding that has to be fixed takes the task back to the build.`,
       ]
         .filter((part) => part !== "")

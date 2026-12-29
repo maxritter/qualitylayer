@@ -79,16 +79,17 @@ export function reviewItems(
 ): StageItem[] {
   const spec = run.pinnedSpec
   const records = attempt?.checkRecords?.filter((record) => record.point === "review") ?? []
-  // Reviewers are the working agent's own helpers: a stage's worker names the agent they run on.
-  const agent = run.bindings?.[attempt?.workerId ?? stage.worker]?.resolvedAgent ?? undefined
+  // A review is run by the working agent's own helper, or by the agent it was handed to.
+  const working = run.bindings?.[attempt?.workerId ?? stage.worker]?.resolvedAgent ?? undefined
   return ids.map((id): StageItem => {
     const key = `review-${id}`
     const record = records.findLast((each) => each.stepId === id)
+    const handed = attempt?.reviewAssignments?.findLast((each) => each.reviewId === id)
+    const agent = handed?.by ?? working
     if (record) {
       const read = record.outcome === "passed" || record.outcome === "failed"
       return { ...recordItem(spec, record, key), ...(read && agent ? { agent } : {}) }
     }
-    const handed = attempt?.reviewAssignments?.findLast((each) => each.reviewId === id)
     return {
       key,
       title: checkName(spec, { stepId: id, component: null }),

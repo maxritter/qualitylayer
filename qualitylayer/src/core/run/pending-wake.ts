@@ -172,7 +172,7 @@ export async function readPendingWakes(
 export async function toldOfReview(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
-  point: Extract<WakeTrigger, { kind: "review-done" }>["point"],
+  point: string,
   since: number,
 ): Promise<boolean> {
   return (await readStore(ctx, task)).items.some(

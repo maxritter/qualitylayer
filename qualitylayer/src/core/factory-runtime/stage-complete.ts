@@ -21,6 +21,7 @@ import { computeCandidateProofDigest } from "./candidate-digest.ts"
 import { changedLine, foundBlock } from "./found-block.ts"
 import type { ReducerEvent, SuiteFact } from "./reducer.ts"
 import { stageGateHold, standardSurface } from "./stage-hold.ts"
+import { outsideOpen } from "./stage-review-outside.ts"
 import {
   keepOnAttempt,
   type ReviewStanding,
@@ -150,20 +151,27 @@ async function reviewResults(
   const { run, stage, attempt } = at
   const { files } = await stageChange(ctx, task)
   const reviews = stageReviews(run, task, stage, attempt, { files, digest })
-  const waiting = reviews.filter((each) => each.state !== "settled" && each.review.required)
+  // Another agent's review was started, so it is waited for even where the factory does not need it.
+  const waiting = reviews.filter(
+    (each) => each.state !== "settled" && (each.review.required || each.assignment?.by),
+  )
   if (waiting.length === 0) return ok(reviews)
+  const outside = await Promise.all(waiting.map((each) => outsideOpen(ctx, task, each)))
   return refused(
     `${stage.displayName} waits for ${waiting.length === 1 ? "a review" : `${waiting.length} reviews`}.`,
-    waiting.map(({ review, state }) => ({
-      what:
-        state === "at-work"
-          ? `${reviewLabel(review)}: its reviewer has recorded no verdict yet`
-          : `${reviewLabel(review)}: no verdict on this code`,
-      move:
-        state === "at-work"
-          ? "let it finish; if it stopped, qualitylayer verify judge hands it out again"
-          : "qualitylayer verify judge",
-    })),
+    waiting.map(
+      ({ review, state }, at) =>
+        outside[at] ?? {
+          what:
+            state === "at-work"
+              ? `${reviewLabel(review)}: its reviewer has recorded no verdict yet`
+              : `${reviewLabel(review)}: no verdict on this code`,
+          move:
+            state === "at-work"
+              ? "let it finish; if it stopped, qualitylayer verify judge hands it out again"
+              : "qualitylayer verify judge",
+        },
+    ),
   )
 }
 

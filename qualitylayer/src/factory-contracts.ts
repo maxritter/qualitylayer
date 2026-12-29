@@ -939,6 +939,8 @@ export type FactoryReviewAssignment = {
   /** The code the reviewer was handed; a verdict on other code asks for a new review. */
   candidateDigest: string
   at: number
+  /** Another agent than the one at work runs it, started by QualityLayer; absent for a helper. */
+  by?: NativeAgent
 }
 
 export type AutomationRun = FactoryRef & {

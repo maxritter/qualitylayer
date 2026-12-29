@@ -14,9 +14,10 @@ export type ReviewCost = {
   id: string
   /**
    * `question`: a fresh helper answered questions on lines of the change (review/answers.ts);
-   * `another`: a reviewer asked from the Review workspace (review/another.ts).
+   * `another`: a reviewer asked from the Review workspace (review/another.ts);
+   * `stage`: a review of a factory's own stage by another agent.
    */
-  point: "plan" | "build" | "verify" | "question" | "another"
+  point: "plan" | "build" | "verify" | "question" | "another" | "stage"
   by: NativeAgent
   name: string
   model: string
@@ -30,14 +31,14 @@ export type ReviewCost = {
   nativeSession?: string
   /**
    * A panel member's run: its agent and round ("codex-1"). Part of the row's id, so two members
-   * started in the same millisecond keep a row each.
+   * started in the same millisecond keep a row each. A stage's review: its point.
    */
   seat?: string
 }
 
 export const reviewCostPath = (task: { runtimeDir: string }) =>
   join(task.runtimeDir, "review-costs.ndjson")
-const REVIEW_POINTS = new Set<string>(["plan", "build", "verify", "question", "another"])
+const REVIEW_POINTS = new Set<string>(["plan", "build", "verify", "question", "another", "stage"])
 
 export const reviewCostId = (run: Pick<ReviewCost, "point" | "started" | "seat">) =>
   `cross-${run.point}-${run.started}${run.seat === undefined ? "" : `-${run.seat}`}`

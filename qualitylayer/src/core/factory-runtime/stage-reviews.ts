@@ -96,14 +96,17 @@ export function reviewRecord(review: FactoryReviewDef, digest: string): Componen
 }
 
 /**
- * A stage's reviewers are the working agent's own subagents, so none is from another model family.
- * A review that insists on one is not run, and says so; it never passes and never holds the stage.
+ * Whether the review insists on another model family. Without a reviewer from one it is not run, and
+ * says so: the working agent's own subagents never do it.
  */
-function needsOtherFamily(review: FactoryReviewDef): boolean {
+export function needsOtherFamily(review: FactoryReviewDef): boolean {
   return (
     review.familyConstraint === "different-family" && review.fallbackOtherwise !== "fresh-session"
   )
 }
+
+export const noOtherFamily = (why: string): string =>
+  `Needs a reviewer from another model family: ${why}.`
 
 /** This review's last record since the person last asked for changes, with the round it is from. */
 function lastRecord(run: ResolvedFactoryRun, reviewId: string) {
@@ -188,10 +191,9 @@ export function stageReviews(
     const reason = whyIdle(run, task, review, change.files)
     if (reason !== null)
       return settled({ outcome: "not-needed", status: "not-needed", summary: "Not needed", reason })
-    if (needsOtherFamily(review))
-      return settled({
-        reason: "Needs a reviewer from another model family, and none was available here.",
-      })
+    // What a factory adds to Verify is read by helpers only.
+    if (needsOtherFamily(review) && attempt.surface === "verify")
+      return settled({ reason: noOtherFamily("none was available here") })
     return [standingOf(run, attempt, review, change.digest)]
   })
 }

@@ -2,11 +2,13 @@
 // build reaching its first finished slices, starts it by itself, in the background; `wait --for
 // review` blocks until it is back. Thin parsing over core/review/cross.
 
+import { runStageReview } from "../../core/factory-runtime/stage-review-worker.ts"
 import { ownValue } from "../../core/own-value.ts"
 import { QUOTED } from "../../core/quoted.ts"
 import { runAnotherReview } from "../../core/review/another.ts"
 import { runAnswers } from "../../core/review/answers.ts"
 import { decidedStepOf, type ReviewPoint, runCrossReview } from "../../core/review/cross.ts"
+import { isStagePoint } from "../../core/review/cross-step.ts"
 import { decideThread, openThreads } from "../../core/review/triage.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { REVIEW_CHANGE_USAGE, REVIEW_CHANGE_VERBS } from "./review-change.ts"
@@ -71,7 +73,7 @@ async function anotherCmd(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
 
 async function crossReviewCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const point = args[0] as ReviewPoint | undefined
-  if (point === undefined || !POINTS.includes(point))
+  if (point === undefined || (!isStagePoint(point) && !POINTS.includes(point)))
     return err({ code: "bad_args", message: USAGE })
   const task = await requireTask(ctx)
   if (!task.ok) return task
@@ -79,7 +81,9 @@ async function crossReviewCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
   const { flags } = parseArgs(args.slice(1), ["by", "model", "effort", "kind", "panel"])
   const decided = decidedStepOf(task.data, point, flags)
   if (!decided.ok) return decided
-  const result = await runCrossReview(ctx, task.data, point, decided.data)
+  const result = await (isStagePoint(point)
+    ? runStageReview(ctx, task.data, point, decided.data)
+    : runCrossReview(ctx, task.data, point, decided.data))
   return result.ok ? { ok: true, data: result.data } : result
 }
 

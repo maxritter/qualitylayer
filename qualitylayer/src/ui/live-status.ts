@@ -196,7 +196,10 @@ function liveStatusOf(task: StatusInput, now: number): Status {
   const resume = stoppedResume(task)
   return (
     doneOrImplementStatus(task, resume, make) ??
-    stoppedOrBlockedStatus({ task, name, liveness, resume, now, make }) ??
+    // A question outlives the session that asked it: the App takes the answer.
+    (liveness.state === "stopped" && liveness.why === "ended" && questionOf(task)?.gate === null
+      ? null
+      : stoppedOrBlockedStatus({ task, name, liveness, resume, now, make })) ??
     needsOrWaitingStatus({ task, name, liveness, now, resume, make }) ??
     quietOrIdleStatus({ task, name, liveness, resume, make }) ??
     workingStatus(task, name, now, make)

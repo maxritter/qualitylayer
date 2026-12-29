@@ -91,7 +91,11 @@ export function shellStatus(current: ShellTask, now = Date.now()): AgentStatus {
   const outsideTurn = isOutsideTurnEnd(task, verifying, outsideChat, helpers.length, life)
   const independent = signals?.tool != null && signals.tool.at > (task.session?.heartbeat ?? 0)
   const verifyQuestion = verifying && (question != null || task.action === "final")
-  const turnWaits = permission || approval || outsideTurn
+  // The agent asked and has nothing else to do: its turn is over, or it runs the command that waits.
+  const asked =
+    question != null &&
+    (life === "turn-end" || /\bquestion poll\b.*--wait\b/.test(signals?.tool?.words ?? ""))
+  const turnWaits = permission || approval || outsideTurn || asked
   const chatQuestion = outsideChat && (question != null || ask)
   const needsPerson = turnWaits || verifyQuestion || chatQuestion
   const blocked = needsPerson || ask || (task.session?.state === "waiting" && !independent)

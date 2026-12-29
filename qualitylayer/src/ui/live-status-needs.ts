@@ -32,11 +32,7 @@ function makeNeedsBuilder(name: string, liveness: Liveness, make: StatusMaker): 
       short: `Needs you · ${short}`,
       meta:
         meta ??
-        (liveness.state === "working"
-          ? `${name} working`
-          : liveness.state === "quiet"
-            ? `${name} quiet`
-            : null),
+        (["working", "quiet"].includes(liveness.state) ? `${name} ${liveness.state}` : null),
       shortMeta: meta,
       target,
       row: { mark: "you", words: row, tone: "amb", group: "you" },
@@ -71,11 +67,12 @@ function pendingGateStatus(
 function questionOrGateStatus(opts: {
   task: StatusInput
   name: string
+  liveness: Liveness
   resume: string
   make: StatusMaker
   needsYou: NeedsMaker
 }): Status | null {
-  const { task, name, resume, make, needsYou } = opts
+  const { task, name, liveness, resume, make, needsYou } = opts
   const question = questionOf(task)
   if (question !== null && question.stopped !== null) {
     return make({
@@ -114,12 +111,13 @@ function questionOrGateStatus(opts: {
   const pending = pendingGate(task)
   if (question !== null && question.gate === null && pending === null) {
     const ahead = question.ahead
+    const waits = liveness.state === "stopped" ? "waits for you" : `${name} waits`
     return needsYou(
       `question ${question.number}`,
       `question ${question.number}`,
-      `Q${question.number} · ${ahead !== null && ahead > 0 ? `about ${ahead} to come` : `${name} waits`}`,
+      `Q${question.number} · ${ahead !== null && ahead > 0 ? `about ${ahead} to come` : waits}`,
       { kind: "question" },
-      `${name} waits`,
+      waits,
     )
   }
   return pendingGateStatus(task, pending, question !== null, needsYou)

@@ -19,27 +19,31 @@ const DRAWS_WITHIN_MS = 2_000
 /** Every side of every switch is laid out and measured in one question. */
 const CUTS_WITHIN_MS = 15_000
 
+/** The work's answer, or `late` after `ms`. The timer goes with the answer: it would hold a finished command open. */
+async function within<T, L>(work: Promise<T>, ms: number, late: L): Promise<T | L> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const over = new Promise<L>((resolve) => {
+    timer = setTimeout(() => resolve(late), ms)
+  })
+  return Promise.race([work, over]).finally(() => clearTimeout(timer))
+}
+
 async function answers(evaluate: EvalFn): Promise<boolean> {
   // A script that keeps the main thread busy (often one reacting to its own DOM changes) still
   // draws a picture, but the viewer can neither scroll it nor stop it using a whole CPU core.
   await Bun.sleep(PROBE_SETTLE_MS)
-  return Promise.race([
-    evaluate<number>("1").then(
-      () => true,
-      () => true,
-    ),
-    Bun.sleep(PROBE_ANSWER_MS).then(() => false),
-  ])
+  const answered = evaluate<number>("1").then(
+    () => true,
+    () => true,
+  )
+  return within(answered, PROBE_ANSWER_MS, false)
 }
 
 /** What the page shows once it has drawn itself, at once when it shows something; null without an answer. */
 async function settledPaint(evaluate: EvalFn): Promise<PagePaint | null> {
   const until = Date.now() + DRAWS_WITHIN_MS
   for (;;) {
-    const paint = await Promise.race([
-      evaluate<PagePaint>(`${PAGE_PAINT}()`),
-      Bun.sleep(PROBE_ANSWER_MS).then(() => null),
-    ])
+    const paint = await within(evaluate<PagePaint>(`${PAGE_PAINT}()`), PROBE_ANSWER_MS, null)
     if (paint === null || paint.shows || Date.now() > until) return paint
     await Bun.sleep(100)
   }
@@ -50,10 +54,7 @@ async function probeCuts(
   evaluate: EvalFn,
   collector: ReturnType<typeof diagnosticsCollector>,
 ): Promise<boolean> {
-  const cuts = await Promise.race([
-    evaluate<PageCut[]>(`${PAGE_CUTS}()`),
-    Bun.sleep(CUTS_WITHIN_MS).then(() => null),
-  ])
+  const cuts = await within(evaluate<PageCut[]>(`${PAGE_CUTS}()`), CUTS_WITHIN_MS, null)
   if (cuts === null) collector.mark({ unresponsive: true })
   else if (cuts?.length) collector.mark({ cuts })
   return cuts !== null

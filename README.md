@@ -124,10 +124,10 @@ Run `qualitylayer uninstall`. Your plans stay on disk. If the command is unavail
 In the App, choose **+ New → Task**, pick your repository and agent, and try:
 
 ```text
-Retry failed webhooks up to three times.
+Add a dark mode that follows the system setting.
 ```
 
-Answer its questions, approve the Plan, then approve the result. In a terminal or IDE, ask your agent *“Using QualityLayer, retry failed webhooks up to three times.”* QualityLayer runs only when you ask for it.
+Answer its questions, approve the Plan, then approve the result. In a terminal or IDE, ask your agent *“Using QualityLayer, add a dark mode that follows the system setting.”* QualityLayer runs only when you ask for it.
 
 [First task](https://qualitylayer.dev/docs/first-task) · [Custom factories](https://qualitylayer.dev/docs/factories) · [Chat](https://qualitylayer.dev/docs/chat)
 

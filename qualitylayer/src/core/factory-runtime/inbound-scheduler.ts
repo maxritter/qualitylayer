@@ -21,6 +21,7 @@ import {
   knownProjectIds,
 } from "./enabled-automations.ts"
 import { readFactoriesLocalState } from "./local-state.ts"
+import { dropLeftCopies } from "./round-copies.ts"
 
 export {
   dispatchInboundAutomationTask,
@@ -69,6 +70,7 @@ export async function tickAllEnabledInboundAutomations(
         total.ticked += 1
         total.dispatched += res.dispatched
       }
+      await dropLeftCopies(ctx, projectId, true)
     } catch {
       // One bad project never stops other enabled inbound automations.
     }

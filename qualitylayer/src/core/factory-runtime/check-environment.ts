@@ -17,7 +17,6 @@ const SAFE_BASE_ENV_KEYS = new Set([
   "PATHEXT",
   // A round's commands run on packages borrowed from the person (round-frozen.ts).
   "UV_NO_SYNC",
-  "PYTHONDONTWRITEBYTECODE",
 ])
 
 /** Patterns that must NEVER pass through even if accidentally present in ambient env. */

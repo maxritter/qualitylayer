@@ -13,6 +13,8 @@ export type StageMemory = { seen: string; report: string }
 export type RoundAtWork = {
   task: string
   root: string
+  /** The copy of the repository its commands run in. */
+  copy?: string
   pid?: number
   procStart?: string | null
   pidDomain?: string

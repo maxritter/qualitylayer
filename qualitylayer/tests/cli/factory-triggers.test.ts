@@ -2,7 +2,7 @@
 // files nor words an agent makes up do it.
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { chmod, mkdir, readdir, writeFile } from "node:fs/promises"
+import { chmod, mkdir, readdir, rename, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { handleTriggers } from "../../src/cli/commands/factory-trigger-cmds.ts"
 import { tickAllEnabledInboundAutomations } from "../../src/core/factory-runtime/inbound-scheduler.ts"
@@ -236,13 +236,20 @@ test("a trigger runs only after the person's own words, and stops when its facto
   await repo.commit("without it")
   expect(await started(repo.ctx)).toContain("#1 red mine")
 
-  // Newer commands take a new yes; switched off, nothing of the copy stays.
+  // Newer commands take a new yes.
   expect(await allow(after, "passt so")).toContain("poll is on")
   expect(await allow(after, "passt so")).toBeNull()
   const copies = join(w.home, "projects", repo.ref.id, "round-copies")
+  // One left half made goes at the next look; one whose factory is gone, when it stays away.
+  await mkdir(join(copies, "half", "made"), { recursive: true })
+  await rename(join(repo.dir, ROUNDS), join(w.root, "away"))
+  await started(repo.ctx)
   expect(await readdir(copies)).toHaveLength(1)
-  expect(await handleTriggers(after, ["off", "rounds", "poll"])).toMatchObject({ ok: true })
+  hours += 15 * 24
+  await started(repo.ctx)
   expect(await readdir(copies)).toEqual([])
+  await rename(join(w.root, "away"), join(repo.dir, ROUNDS))
+  expect(await handleTriggers(after, ["off", "rounds", "poll"])).toMatchObject({ ok: true })
 
   await repo.write({ [`${ROUNDS}/factory.yaml`]: ACTS.replace("push: auto, ", "") })
   expect(await allow(after, "passt so")).toContain("poll is off")

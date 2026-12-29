@@ -97,7 +97,7 @@ export async function startRound(
   const task = await createTask(repoCtx, repo, title, { title, factory, factoryRun })
   try {
     await ctx.fs.writeFile(roundFile(task), JSON.stringify(plan), { mode: 0o600 })
-    const round = { task: task.slug, root: plan.root }
+    const round = { task: task.slug, root: plan.root, copy: frozen.id }
     // Held before it starts: whatever happens from here on, the next tick finds and closes it.
     await holdRound(ctx, plan, round)
     const pid = await start(repoCtx, task)

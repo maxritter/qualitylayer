@@ -61,7 +61,7 @@ async function openIn(
   const timeoutMs = minutes * 60_000
   const failed = (text: string): StageWork => ({ stage: id, state: "failed", text, digest: "" })
   try {
-    const ran = await runBounded(argvOf(ctx, work), {
+    const ran = await runBounded(argvOf(ctx, ctx.env.command?.(work) ?? work), {
       cwd,
       env: buildScrubbedCheckEnv(ctx.env),
       timeoutMs,

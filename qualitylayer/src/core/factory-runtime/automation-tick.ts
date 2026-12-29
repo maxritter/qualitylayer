@@ -265,7 +265,7 @@ async function roundOf(
   const trigger = { ref, checkoutRoot, automationId: automation.id }
   if ((await consentEnded(ctx, trigger, { digest: definitionDigest, frozen })) !== null)
     return { outcome: "blocked-consent" }
-  const place = await frozenPlace(ctx, trigger, frozen)
+  const place = await frozenPlace(ctx, trigger, frozen, true)
   const { work, due, lastError } = await openWork(place.ctx, ref, automation.id, {
     checkoutRoot: place.root,
     spec,

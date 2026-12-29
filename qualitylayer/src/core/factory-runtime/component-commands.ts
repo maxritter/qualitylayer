@@ -103,8 +103,9 @@ function outputOf(
  */
 export async function runScrubbedCheckCommand(
   ctx: Ctx,
-  input: RunCheckCommandInput,
+  asked: RunCheckCommandInput,
 ): Promise<ComponentCheckRecord> {
+  const input = { ...asked, command: ctx.env.command?.(asked.command) ?? asked.command }
   const fallbackSeconds =
     input.point === "slice" ? DEFAULT_SLICE_TIMEOUT_SECONDS : DEFAULT_CHECK_TIMEOUT_SECONDS
   let cwd = input.repoRoot

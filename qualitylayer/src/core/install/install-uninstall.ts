@@ -7,7 +7,8 @@ import { dirname, join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { liveLock } from "../../server/lock.ts"
 import { SCANNER_IDS } from "../code-quality/scanners/registry.ts"
-import { ROUND_COPIES } from "../factory-runtime/round-frozen.ts"
+import { removeTree } from "../factory-runtime/round-cheap-copy.ts"
+import { ROUND_COPIES } from "../factory-runtime/round-copies.ts"
 import {
   assertSafeDirectory,
   insidePath,
@@ -114,7 +115,7 @@ async function cleanupToolStateAndDirs(
   if (manifest !== null) await rm(manifestPath(ctx), { force: true })
   // Copies of the person's repositories; without the program nothing runs in them.
   for (const id of await readdir(join(ctx.home, "projects")).catch(() => []))
-    await rm(join(ctx.home, "projects", id, ROUND_COPIES), { recursive: true, force: true })
+    await removeTree(join(ctx.home, "projects", id, ROUND_COPIES))
   for (const id of SCANNER_IDS) {
     const state = join(ctx.home, "tools", id, "state")
     try {

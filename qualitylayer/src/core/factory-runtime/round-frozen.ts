@@ -9,7 +9,6 @@ import {
   chmod,
   copyFile,
   mkdir,
-  readdir,
   realpath,
   rm,
   symlink,
@@ -23,18 +22,15 @@ import { copyIndex, gitPath } from "../ship/commit-index.ts"
 import { personGit } from "../ship/person-git.ts"
 import type { FrozenCopy } from "./local-state-shape.ts"
 import { sha256Text } from "./pin-record.ts"
-import { borrowIgnored, type RunGit } from "./round-borrowed.ts"
+import { borrowIgnored, dropLeftBehind, type RunGit } from "./round-borrowed.ts"
+import { removeTree } from "./round-cheap-copy.ts"
+import { namingCopy } from "./round-command-path.ts"
+import { ROUND_COPIES } from "./round-copies.ts"
 import { entryKey } from "./scheduler-state.ts"
 
 export type Trigger = { ref: FactoryRef; automationId: string; checkoutRoot: string }
 
-/** The checkout's own ignore rules, beside the ones the copy adds for its links. */
-const EXCLUDE = "exclude-as-switched-on"
-
-/** The copies of every trigger of a project, in its folder. */
-export const ROUND_COPIES = "round-copies"
-
-const folderOf = (ctx: Ctx, { ref, automationId }: Omit<Trigger, "checkoutRoot">): string => {
+const folderOf = (ctx: Ctx, { ref, automationId }: Trigger): string => {
   const key = sha256Text(entryKey(ref, automationId)).slice(0, 12)
   return join(projectRuntimeDir(ctx, ref.projectId), ROUND_COPIES, key)
 }
@@ -164,59 +160,64 @@ const commonOf = async (ctx: Ctx, checkoutRoot: string): Promise<string> => {
 const rootOf = (ctx: Ctx, trigger: Trigger, id: string): string =>
   join(folderOf(ctx, trigger), id, basename(trigger.checkoutRoot))
 
-/** Kept from the person's own environment: `uv run` would install the copy's lockfile into it. */
-export const BORROWING = { UV_NO_SYNC: "1", PYTHONDONTWRITEBYTECODE: "1" } as const
+/** `uv run` would bring the borrowed environment to the copy's lockfile first, over a network it may not have. */
+export const BORROWING = { UV_NO_SYNC: "1" } as const
+
+/** The checkout behind any link, or in words that it is gone. */
+const liveRoot = (checkoutRoot: string): Promise<string> =>
+  realpath(checkoutRoot).catch(() => {
+    throw new Error(`The checkout at ${checkoutRoot} is gone.`)
+  })
+
+/** Where a command runs and with what; one that names the checkout by its full path means the copy. */
+async function placeOf(ctx: Ctx, trigger: Trigger, live: string, copy: string): Promise<Ctx> {
+  const home = ctx.env.get("HOME")
+  const homes = home ? [home, await realpath(home).catch(() => home)] : []
+  const checkouts = [...new Set([trigger.checkoutRoot, live])]
+  const own: Record<string, string> = BORROWING
+  return {
+    ...ctx,
+    env: {
+      get: (name) => own[name] ?? ctx.env.get(name),
+      cwd: () => copy,
+      command: (line) => namingCopy({ checkouts, homes: [...new Set(homes)], copy }, line),
+    },
+  }
+}
 
 /**
- * The copy as it was made, for commands that are about to run: what earlier ones left is gone, and the
- * checkout's ignored files are linked. Throws with the reason when they may not run.
+ * The copy as it was made, for commands that are about to run: what earlier ones left is gone. As a round
+ * starts, it takes the checkout's ignored files and branches as they are then. Throws with the reason when
+ * the commands may not run.
  */
 export async function frozenPlace(
   ctx: Ctx,
   trigger: Trigger,
   { id, commit }: FrozenCopy,
+  starts = false,
 ): Promise<{ ctx: Ctx; root: string }> {
   const copy = copyAt(ctx, rootOf(ctx, trigger, id))
   const { root, own, git } = copy
   if (!existsSync(join(own, "HEAD")))
     throw new Error("The copy its commands run in is gone. Switch the trigger on again.")
-  const live = await realpath(trigger.checkoutRoot)
-  const liveGit = gitIn(ctx, live)
+  const live = await liveRoot(trigger.checkoutRoot)
+  const list = join(own, "borrowed.json")
   await rm(join(own, "index.lock"), { force: true })
   await writeFile(join(own, "HEAD"), `${commit}\n`)
-  const exclude = join(own, "info", "exclude")
-  await copyFile(join(own, EXCLUDE), exclude)
-  await takeRefs(liveGit, copy, await commonOf(ctx, live))
   await git(["reset", "--hard", "--quiet", commit])
-  await git(["clean", "-ffdxq"])
-  const borrowed = await borrowIgnored({ live, copy: root, liveGit, copyGit: git })
-  // A rule for a folder does not match the link in its place.
-  await appendFile(
-    exclude,
-    borrowed.map((path) => `/${path.replace(/[\\*?[]/g, "\\$&")}\n`).join(""),
-  )
-  const get = (name: string) =>
-    (Object.hasOwn(BORROWING, name) ? BORROWING[name as keyof typeof BORROWING] : undefined) ??
-    ctx.env.get(name)
-  return { ctx: { ...ctx, env: { ...ctx.env, get, cwd: () => root } }, root }
-}
-
-/** Removes a trigger's copies, but the one it runs in now. */
-export async function dropCopies(
-  ctx: Ctx,
-  trigger: Omit<Trigger, "checkoutRoot">,
-  keep?: string,
-): Promise<void> {
-  const folder = folderOf(ctx, trigger)
-  for (const id of await readdir(folder).catch(() => []))
-    if (id !== keep) await rm(join(folder, id), { recursive: true, force: true })
-  if (keep === undefined) await rm(folder, { recursive: true, force: true })
+  await dropLeftBehind(root, git, list)
+  if (starts) {
+    const liveGit = gitIn(ctx, live)
+    await takeRefs(liveGit, copy, await commonOf(ctx, live))
+    await borrowIgnored({ live, copy: root, liveGit, copyGit: git, list })
+  }
+  return { ctx: await placeOf(ctx, trigger, live, root), root }
 }
 
 /** Makes the copy a trigger's commands run in from now on. */
 export async function freeze(ctx: Ctx, trigger: Trigger): Promise<FrozenCopy> {
   const id = randomUUID().slice(0, 8)
-  const live = await realpath(trigger.checkoutRoot)
+  const live = await liveRoot(trigger.checkoutRoot)
   const common = await commonOf(ctx, live)
   const liveGit = gitIn(ctx, live)
   await refuseHuge(liveGit, live)
@@ -227,6 +228,7 @@ export async function freeze(ctx: Ctx, trigger: Trigger): Promise<FrozenCopy> {
   const head = found.code === 0 ? found.stdout.trim() : null
   const place = join(folderOf(ctx, trigger), id)
   const made = rootOf(ctx, trigger, id)
+  // One whose maker dies halfway is removed later (round-copies.ts).
   try {
     await mkdir(made, { recursive: true, mode: 0o700 })
     const copy = copyAt(ctx, await realpath(made))
@@ -234,21 +236,20 @@ export async function freeze(ctx: Ctx, trigger: Trigger): Promise<FrozenCopy> {
     await gitIn(ctx, copy.root)([...plain, "--", copy.root])
     await mkdir(join(copy.own, "info"), { recursive: true })
     await writeFile(join(copy.own, "objects", "info", "alternates"), `${join(common, "objects")}\n`)
-    const exclude = await Bun.file(join(common, "info", "exclude"))
-      .text()
-      .catch(() => "")
-    await writeFile(join(copy.own, EXCLUDE), exclude && `${exclude}\n`)
-    await copyFile(join(copy.own, EXCLUDE), join(copy.own, "info", "exclude"))
+    // Its own ignore rules; most repositories have none beside `.gitignore`.
+    await copyFile(join(common, "info", "exclude"), join(copy.own, "info", "exclude")).catch(
+      () => {},
+    )
     if (existsSync(join(common, "git-crypt")))
       await symlink(join(common, "git-crypt"), join(copy.own, "git-crypt"))
     await writeSettings(liveGit, copy, common)
     const { tree, commit } = await snapshot(ctx, live, copy, head)
     const before = head && (await liveGit(["rev-parse", `${head}^{tree}`])).trim()
     const frozen = { id, commit, head, edited: tree !== before, at: ctx.clock.now() }
-    await frozenPlace(ctx, trigger, frozen)
+    await frozenPlace(ctx, trigger, frozen, true)
     return frozen
   } catch (error) {
-    await rm(place, { recursive: true, force: true })
+    await removeTree(place)
     throw error
   }
 }

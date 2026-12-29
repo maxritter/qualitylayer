@@ -11,6 +11,7 @@ import { loadTask, type Task } from "../task/store.ts"
 import { backgroundEnd, runIsOver } from "./background.ts"
 import { factoryRunsDir } from "./paths.ts"
 import { endLeftAgent } from "./round-agent-left.ts"
+import { dropLeftCopies } from "./round-copies.ts"
 import type { RoundPlan } from "./round-stage.ts"
 import { listFactoryRuns } from "./run-index.ts"
 import { changeSchedulerEntry, type RoundAtWork } from "./scheduler-state.ts"
@@ -34,16 +35,8 @@ async function endLeftAgents(ctx: Ctx, root: string): Promise<void> {
   for (const name of await readdir(root).catch(() => [])) await endLeftAgent(ctx, join(root, name))
 }
 
-/**
- * Ends a round: one that stopped on the way says where and why under Runs and on its trigger, its
- * documents leave the repository, and nothing of it stays behind.
- */
-export async function endRound(
-  ctx: Ctx,
-  started: Task,
-  { ref, automationId, root }: Trigger & { root: string },
-  why: string | null,
-): Promise<void> {
+/** Says in the run's record where and why it stopped, and takes its documents out of the repository. */
+async function closeRecord(ctx: Ctx, started: Task, why: string | null): Promise<void> {
   const task = (await reloaded(ctx, started)) ?? started
   const run = await pinnedRunOf(ctx, task)
   const attempt = run?.attempts.find(({ attemptId }) => attemptId === run.executingAttemptId)
@@ -56,12 +49,30 @@ export async function endRound(
     await advance(ctx, task, "user_abandoned")
   }
   await backgroundEnd(task)
+}
+
+/**
+ * Ends a round: one that stopped on the way says where and why under Runs and on its trigger, and nothing
+ * of it stays behind.
+ */
+export async function endRound(
+  ctx: Ctx,
+  started: Task,
+  { ref, automationId, root }: Trigger & { root: string },
+  why: string | null,
+): Promise<void> {
+  // With its checkout gone, so are the documents of its task; the round ends all the same.
+  await closeRecord(ctx, started, why).catch(async (error) => {
+    if (await ctx.fs.exists(started.repoRoot)) throw error
+  })
   await rm(root, { recursive: true, force: true })
   await changeSchedulerEntry(ctx, ref, automationId, ({ round, ...kept }) => ({
     ...kept,
-    ...(round && round.task !== task.slug ? { round } : {}),
+    ...(round && round.task !== started.slug ? { round } : {}),
     ...(why === null ? {} : { lastOutcome: "failed" as const, lastError: why }),
   }))
+  // Switched off or on anew meanwhile, its copy was kept for it alone.
+  await dropLeftCopies(ctx, ref.projectId)
 }
 
 /** Whether the trigger's round is still at work; one whose process is gone is closed here. */

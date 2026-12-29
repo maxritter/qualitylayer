@@ -17,7 +17,9 @@ import {
   readLocalAutomationRecord,
   setLocalAutomationRecord,
 } from "./local-state.ts"
-import { dropCopies, freeze } from "./round-frozen.ts"
+import type { FrozenCopy } from "./local-state-shape.ts"
+import { dropLeftCopies, holdingCopies } from "./round-copies.ts"
+import { freeze } from "./round-frozen.ts"
 import { entryKey, readSchedulerState, type StoredAutomationEntry } from "./scheduler-state.ts"
 import { nextUtcOccurrence } from "./utc-cron.ts"
 
@@ -125,15 +127,18 @@ export async function setAutomationLocallyEnabled(
   const { ref, checkoutRoot, spec, definitionDigest } = factory
   if (!ownValue(spec.automations, automationId)) return null
   const trigger = { ref, checkoutRoot, automationId }
-  const frozen = enabled && spec.background ? await freeze(ctx, trigger) : undefined
-  await setLocalAutomationRecord(ctx, ref, ref.factoryId, automationId, {
-    enabledLocally: enabled,
-    consentedDefinitionDigest: enabled ? definitionDigest : null,
-    frozen,
-    // Switched on again later, it is shown again first.
-    shown: undefined,
-  })
-  await dropCopies(ctx, trigger, frozen?.id)
+  const write = async (frozen?: FrozenCopy) =>
+    setLocalAutomationRecord(ctx, ref, ref.factoryId, automationId, {
+      enabledLocally: enabled,
+      consentedDefinitionDigest: enabled ? definitionDigest : null,
+      frozen,
+      // Switched on again later, it is shown again first.
+      shown: undefined,
+    })
+  if (enabled && spec.background)
+    await holdingCopies(ctx, ref.projectId, async () => write(await freeze(ctx, trigger)))
+  else await write()
+  await dropLeftCopies(ctx, ref.projectId)
   const states = await listAutomationRuntimeStates(ctx, factory)
   return states.find((s) => s.automationId === automationId) ?? null
 }

@@ -32,10 +32,11 @@ export const wordCount = (line: string): number =>
   Math.max(0, ...[...line.matchAll(/\{([1-9])\}/g)].map(([, n]) => Number(n)))
 
 /** A named command as the program and arguments it starts: no shell reads it, so no word can add to it. */
-function commandOf(limits: RoundLimits, name: unknown, args: unknown): string[] {
-  const line = typeof name === "string" ? ownValue(limits.commands, name) : undefined
-  if (line === undefined)
+function commandOf(ctx: Ctx, limits: RoundLimits, name: unknown, args: unknown): string[] {
+  const written = typeof name === "string" ? ownValue(limits.commands, name) : undefined
+  if (written === undefined)
     throw new Refusal(`The commands here are: ${Object.keys(limits.commands).join(", ")}.`)
+  const line = ctx.env.command?.(written) ?? written
   if (/[|&;<>`$]/.test(line))
     throw new Refusal(`${name} needs a shell, and none runs here; its line belongs in a script.`)
   const words = Array.isArray(args) ? args : []
@@ -68,7 +69,7 @@ export async function runCommand(
   asked: Record<string, unknown>,
   going: () => void,
 ): Promise<{ ok: boolean; text: string }> {
-  const [program = "", ...args] = commandOf(limits, asked.name, asked.args)
+  const [program = "", ...args] = commandOf(ctx, limits, asked.name, asked.args)
   const path = program.includes("/")
     ? resolve(root, program)
     : Bun.which(program, { PATH: ctx.env.get("PATH") ?? "" })

@@ -1,6 +1,6 @@
 // The agents of a scheduled background round, for real: whether each installed one is closed in, works a
-// small stage through its commands, and ends with everything it started. Costs three to five small model
-// calls an agent and reaches nothing but its model. The agents use the person's sign-ins; everything else
+// small stage through its commands, ends with everything it started, and carries a whole round. Costs four
+// to six small model calls an agent and reaches nothing but its model. The agents use the person's sign-ins; everything else
 // is a temporary folder.
 //
 //   bun run tests/release/round-agents.ts [claude-code] [codex] [antigravity]
@@ -12,12 +12,16 @@ import type { RoundFolders } from "../../src/core/factory-runtime/round-contract
 import { openMailbox } from "../../src/core/factory-runtime/round-mailbox.ts"
 import { type RoundAgent, roundParts } from "../../src/core/factory-runtime/round-parts.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { wholeRound } from "./whole-round.ts"
 
 const MODELS: Record<RoundAgent, string> = {
   "claude-code": "haiku",
   codex: "gpt-6-luna",
   antigravity: "gemini-4-neon-low",
 }
+// The round's own process is this program, started as the scheduler starts it.
+process.argv[1] = join(import.meta.dir, "../../src/main.ts")
+process.env.BUN_OPTIONS = "--conditions=engine"
 const all = Object.keys(MODELS) as RoundAgent[]
 const named = all.filter((agent) => process.argv.includes(agent))
 
@@ -107,6 +111,10 @@ try {
       !long.answer.ok && long.answer.reason === "Its time was up." && !stillRuns(),
       long.answer.ok ? "it answered" : long.answer.reason,
     )
+
+    const whole = join(root, `whole-${agent}`)
+    mkdirSync(whole)
+    await wholeRound(whole, { agent, model: MODELS[agent] }, (...told) => says(agent, ...told))
   }
 } finally {
   rmSync(root, { recursive: true, force: true })

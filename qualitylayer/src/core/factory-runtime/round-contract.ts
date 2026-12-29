@@ -87,5 +87,5 @@ export const runsWords = (runs: number): string =>
 /** Said beside the commands a round runs. `since` is the state they stand at; none before the yes. */
 export const frozenNote = (since: string | null): string =>
   since === null
-    ? "They run as they stand when you switch this on. Later pulls, branches and edits change nothing in them; switch it on again to use newer ones. Files Git ignores, such as .env and installed packages, come from your checkout."
+    ? "They run as they stand when you switch this on. Later pulls, branches and edits change nothing in them; switch it on again to use newer ones. Files Git ignores, such as .env and installed packages, are copied from your checkout as each run starts."
     : `They run as they stood on ${since}. Switch it on again to use newer ones.`

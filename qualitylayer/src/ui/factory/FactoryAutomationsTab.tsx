@@ -3,12 +3,9 @@
 // and dry-run 0-token `Test trigger` highlighting the matched stage on Blueprint.
 import { BotIcon, CalendarClockIcon } from "lucide-react"
 import { type ReactElement, useState } from "react"
+import type { AutomationState } from "../../core/factory-runtime/round-terms.ts"
 import { ownValue } from "../../core/own-value.ts"
-import type {
-  FactoryAutomationDef,
-  FactorySpec,
-  LocalAutomationRuntimeState,
-} from "../../factory-contracts.ts"
+import type { FactoryAutomationDef, FactorySpec } from "../../factory-contracts.ts"
 import { Button } from "../components/ui/button.tsx"
 import {
   DryRunResult,
@@ -22,7 +19,7 @@ export type { TestTriggerResult } from "./FactoryAutomationCard.tsx"
 export type FactoryAutomationsTabProps = {
   spec: FactorySpec
   definitionDigest: string
-  automations: readonly LocalAutomationRuntimeState[]
+  automations: readonly AutomationState[]
   /** Turning an automation on belongs to one repository; All repositories can only dry-run it. */
   repositoryChosen: boolean
   onToggleEnabled: (

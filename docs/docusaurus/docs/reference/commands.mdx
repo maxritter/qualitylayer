@@ -211,7 +211,7 @@ Edits take `--if-match <revision>` from `artifact inspect` or `artifact library 
 | `factory show [ref]` | Show a factory's stages and its settings by stage, with your overrides |
 | `factory defaults get\|set <key>=<value>…\|reset [--project <path>]` | Read or change Standard's defaults for you or one project |
 | `factory default-for <global\|project> <ref\|default>` | Choose the factory **New task** starts with; `default` takes the choice back |
-| `factory triggers [<ref>]` · `factory triggers on <ref> <id>` **\*** · `factory triggers off <ref> <id>` · `factory triggers try <ref> <id> [--event <file>]` | Show a factory's [triggers](../factories/triggers.mdx) on this computer and their last run, switch one on or off, or try it without changes. To switch one on, your words name the trigger |
+| `factory triggers [<ref>]` · `factory triggers on <ref> <id>` **\*** · `factory triggers off <ref> <id>` · `factory triggers try <ref> <id> [--event <file>]` | Show a factory's [triggers](../factories/triggers.mdx) on this computer and their last run, switch one on or off, or try it without changes. To switch one on, your words name the trigger; one that [acts by itself](../factories/triggers.mdx#act) first shows what it does, and any yes after that counts |
 | `factory draft show\|save\|discard <ref>` | Read, save or discard the draft an agent made in the App. When the factory changed meanwhile, save with `--merged` or, on your words, `--over` |
 | `task start "<request>" --param <key>=<value>` | Set one of the factory's settings for this task only, such as `--param scanSecrets=false` |
 | `factory runs [ref] [--all-repos]` | List factory runs here or in every repository |

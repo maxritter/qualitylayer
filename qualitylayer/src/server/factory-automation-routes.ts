@@ -9,7 +9,9 @@ import {
   setAutomationLocallyEnabled,
   simulateAutomationTrigger,
 } from "../core/factory-runtime/inbound-scheduler.ts"
-import type { FactoryRef } from "../factory-contracts.ts"
+import { type AutomationState, roundTerms } from "../core/factory-runtime/round-terms.ts"
+import { ownValue } from "../core/own-value.ts"
+import type { FactoryRef, LocalAutomationRuntimeState } from "../factory-contracts.ts"
 import {
   errJson,
   forbiddenWatchOnly,
@@ -27,6 +29,18 @@ export async function handleAutomationReport(deps: FactoryRouteDeps, url: URL) {
     (await readReportPage(deps.ctx, checkout.projectId, url.searchParams.get("runId") ?? ""))
   if (!page) return errJson(404, "not_found", "Report unavailable. The summary is still in Runs.")
   return okJson({ html: reportPage(page) })
+}
+
+/** The state with what the trigger does without asking, when it starts a background factory. */
+async function withTerms(
+  { ctx }: FactoryRouteDeps,
+  factory: Parameters<typeof roundTerms>[1],
+  state: LocalAutomationRuntimeState,
+): Promise<AutomationState> {
+  const automation = ownValue(factory.spec.automations, state.automationId)
+  return factory.spec.background && automation
+    ? { ...state, round: await roundTerms(ctx, factory, automation) }
+    : state
 }
 
 export async function handleAutomationsList(deps: FactoryRouteDeps, url: URL): Promise<Response> {
@@ -47,7 +61,10 @@ export async function handleAutomationsList(deps: FactoryRouteDeps, url: URL): P
     spec: loaded.spec,
     definitionDigest: loaded.treeDigest,
   })
-  return okJson({ items })
+  const factory = { ...loaded, ref, checkoutRoot: checkout.root }
+  return okJson({
+    items: await Promise.all(items.map((item) => withTerms(deps, factory, item))),
+  })
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "")
@@ -102,14 +119,20 @@ async function applyToggle(deps: FactoryRouteDeps, toggle: Toggle): Promise<Resp
       "conflict",
       "This factory changed since the page showed it. Read it again, then switch the automation on.",
     )
+  const factory = { ...loaded, ref, checkoutRoot: checkout.root }
+  const automation = ownValue(loaded.spec.automations, automationId)
+  if (enabled && loaded.spec.background && automation) {
+    const { refusal } = await roundTerms(deps.ctx, factory, automation)
+    if (refusal) return errJson(409, "conflict", refusal)
+  }
   const item = await setAutomationLocallyEnabled(
     deps.ctx,
-    { ref, checkoutRoot: checkout.root, spec: loaded.spec, definitionDigest },
+    { ...factory, definitionDigest: loaded.treeDigest },
     { automationId, enabled },
   )
   if (!item) return errJson(404, "not_found", `Automation "${automationId}" not found.`)
   deps.onMutated?.()
-  return okJson({ item })
+  return okJson({ item: await withTerms(deps, factory, item) })
 }
 
 export async function handleAutomationToggle(

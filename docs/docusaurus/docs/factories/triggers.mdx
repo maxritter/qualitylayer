@@ -1,6 +1,6 @@
 ---
 title: Triggers
-description: Get a report on your open pull requests on a schedule, on your own computer. When nothing changed, it costs no model tokens.
+description: Get a report on your open pull requests on a schedule, or have an agent fix, answer and merge them, on your own computer. When nothing changed, it costs no model tokens.
 mdx:
   format: mdx
 ---
@@ -43,8 +43,38 @@ triggers:
     schedule: { name: hourly, cron: "13 * * * *" }
 x-qualitylayer:
   enabledLocally: false            # always false in Git; each machine switches it on
-  events: { via: polling, interval: 5m }
 ```
+
+### Have the work done too {#act}
+
+With `runs: background`, an agent fixes and answers your own pull requests on that schedule, merges them, and reviews other people's. It does only what the factory names here and reports the rest:
+
+```yaml
+x-qualitylayer:
+  kind: review
+  runs: background
+  triggers:
+    localActivation: required
+    repositories: [acme/web]
+    prPolicy:
+      ownPrs: { push: auto, reply: auto, merge: when-approved }
+      teammatePrs: { review: auto, approve: auto }
+    commands: { ticket: "scripts/ticket {1}" }   # what else the agent may have run, by name
+    read: [~/.bun]                               # folders in your home its tools need
+```
+
+**Switching it on.** Tell your agent: *"Switch on the trigger hourly of pr-rounds."* It first shows you when it runs and where, what it does without asking, the commands it runs with your sign-ins, the home folders it reads and which agent works. Any yes after that switches it on. In the App, the same list stands under the switch. A change to the factory, or to a script its commands run, switches it off until you say yes again.
+
+| Rule | What it means |
+| --- | --- |
+| **Nothing new** | Each stage's `work` command prints what is open. When none prints anything new, no agent starts and no model is called. When one fails, that stage is not run and the others go on. |
+| **Done** | A stage is done when its checks pass. A red check gets a fresh try; if it stays red, the run goes on and says so. |
+| **Access** | The agent has no network and no sign-ins: QualityLayer pushes, replies and merges for it. It reaches Jira, Sonar or a cluster only through `commands`. Each line there is one program with plain words; put anything with a pipe into a script. |
+| **Merging** | Someone else approved the current commit, and there is at least one check and all are green. An approval of an earlier commit does not count. |
+| **Agents** | Claude Code, Codex and Antigravity. Proven on macOS; Linux is untried, and Claude Code cannot do it on native Windows. |
+| **Repositories** | On github.com and Bitbucket Data Center, not on GitHub Enterprise or Bitbucket Cloud. |
+
+The [schema reference](/docs/reference/factory-schema) lists every key. Runs and what each one used stand only under the factory's **Runs**.
 
 ## Built-in automation blueprints {#blueprints}
 
@@ -57,7 +87,7 @@ Both have one stage, `triage`, and no gate. Neither acts on a pull request; you 
 
 ## Move a Claude Code scheduled task {#migrate-scheduled-tasks}
 
-A scheduled prompt that only reports can move to an automation factory. Keep one that pushes, posts or merges where it is.
+A scheduled prompt that only reports becomes an automation factory; one that pushes, posts or merges becomes a [background factory](#act).
 
 | `.claude/scheduled_tasks.json` | Automation factory |
 | --- | --- |
@@ -68,7 +98,7 @@ A scheduled prompt that only reports can move to an automation factory. Keep one
 <Steps>
   <Step title="Write the factory">Ask your agent: *"Using QualityLayer, turn the scheduled task in .claude/scheduled_tasks.json into an automation factory."* Keep `enabledLocally: false`.</Step>
   <Step title="Validate and dry-run">Run `qualitylayer factory validate`, then press **Try without changes** on the factory's **Automations** tab to see which stage a tick would start.</Step>
-  <Step title="Switch over">Turn the automation on under **Automations** in the App, on this machine, or tell your agent: *"Switch on the trigger maintain of my-factory."* Run both for a while, compare, then delete the scheduled task.</Step>
+  <Step title="Switch over">Turn the automation on under **Automations** in the App, on this machine, or tell your agent: *"Switch on the trigger maintain of my-factory."* Run both for a while, compare, then delete the scheduled task. A background factory starts only once `.claude/scheduled_tasks.json` holds no task.</Step>
 </Steps>
 
 ## Zero-token fast path and sleep safety {#reliability}

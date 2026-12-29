@@ -12,6 +12,7 @@ import { ApiError } from "../http.ts"
 import builtinCatalog from "./factory-builtins.json" with { type: "json" }
 import repoCatalog from "./factory-repos.json" with { type: "json" }
 import { PROJECTS } from "./fixtures.ts"
+import { ROUNDS_ENTRY, ROUNDS_FACTORY, ROUNDS_PROJECT } from "./pr-rounds.ts"
 
 /** Factories as the App's server lists and loads them. */
 export type DemoFactoryCatalog = {
@@ -54,24 +55,28 @@ export const REPOS = repoCatalog as unknown as DemoRepoCatalog
 export const checkoutOf = (projectId: string) =>
   PROJECTS.find((p) => p.id === projectId)?.paths[0] ?? ""
 
+/** Every repository factory with the repository it is in; the rounds are kept in pr-rounds.ts. */
+const ownEntries = (project: string, ids: readonly string[]): FactoryDiscoveryEntry[] => [
+  ...REPOS.entries.filter((entry) => ids.includes(entry.id)),
+  ...(project === ROUNDS_PROJECT ? [ROUNDS_ENTRY] : []),
+]
+
 export function repoEntries(projectId?: string): FactoryDiscoveryEntry[] {
   return Object.entries(DEMO_REPO_FACTORIES).flatMap(([project, ids]) =>
     projectId && project !== projectId
       ? []
-      : REPOS.entries
-          .filter((entry) => ids.includes(entry.id))
-          .map((entry) => ({
-            ...entry,
-            projectId: project,
-            projectName: PROJECTS.find((p) => p.id === project)?.name ?? project,
-            checkoutId: checkoutOf(project),
-          })),
+      : ownEntries(project, ids).map((entry) => ({
+          ...entry,
+          projectId: project,
+          projectName: PROJECTS.find((p) => p.id === project)?.name ?? project,
+          checkoutId: checkoutOf(project),
+        })),
   )
 }
 
 export const repoFactory = (projectId: string, factoryId: string) =>
   repoEntries(projectId).some((entry) => entry.id === factoryId)
-    ? REPOS.factories[factoryId]
+    ? { ...REPOS.factories, [ROUNDS_ENTRY.id]: ROUNDS_FACTORY }[factoryId]
     : undefined
 
 export function notFound(what: string): never {

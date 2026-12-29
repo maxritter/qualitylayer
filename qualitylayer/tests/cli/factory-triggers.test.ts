@@ -2,11 +2,11 @@
 // files nor words an agent makes up do it.
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { writeFile } from "node:fs/promises"
+import { chmod, mkdir, writeFile } from "node:fs/promises"
+import { dirname, join } from "node:path"
 import { handleTriggers } from "../../src/cli/commands/factory-trigger-cmds.ts"
 import { tickAllEnabledInboundAutomations } from "../../src/core/factory-runtime/inbound-scheduler.ts"
 import { checkoutIdOf, factoryLocalStatePath } from "../../src/core/factory-runtime/paths.ts"
-import { registerProject } from "../../src/core/task/store-project.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { agentChat } from "../helpers/agentChat.ts"
 import { type World, world } from "../helpers/lastingWorld.ts"
@@ -51,6 +51,33 @@ x-qualitylayer: { enabledLocally: false, missed: coalesce, overlap: skip, task: 
 Poll.
 `
 const OWN = ".qualitylayer/factories/mae"
+const ROUNDS = ".qualitylayer/factories/rounds"
+const WORKER =
+  "---\nworkerRole: foreman\ndescription: Works.\nx-qualitylayer: { uses: ql/builder }\n---\n\nWork.\n"
+const ACTS = `schemaVersion: "0.2.0"
+name: Rounds
+repositories: []
+workerDefaults: { model: ql/role }
+x-qualitylayer:
+  profile: 1
+  kind: review
+  runs: background
+  triggers:
+    localActivation: required
+    repositories: [acme/web]
+    prPolicy: { ownPrs: { push: auto, merge: when-approved } }
+    read: [~/.bun]
+blueprint:
+  worker: lead
+  start: { to: mine }
+  stages:
+    mine:
+      displayName: Mine
+      worker: lead
+      prompt: Fix what is red.
+      to: end
+      x-qualitylayer: { surface: stage, work: scripts/open }
+`
 
 let w: World
 beforeAll(async () => {
@@ -74,12 +101,17 @@ test("a trigger runs only after the person's own words, and stops when its facto
   const repo = await w.repo("triggers")
   await repo.write({
     [`${OWN}/factory.yaml`]: FACTORY,
-    [`${OWN}/workers/lead/worker.md`]:
-      "---\nworkerRole: foreman\ndescription: Works.\nx-qualitylayer: { uses: ql/builder }\n---\n\nWork.\n",
+    [`${OWN}/workers/lead/worker.md`]: WORKER,
     [`${OWN}/automations/poll/automation.md`]: AUTOMATION,
+    [`${ROUNDS}/factory.yaml`]: ACTS,
+    [`${ROUNDS}/workers/lead/worker.md`]: WORKER,
+    [`${ROUNDS}/automations/poll/automation.md`]: AUTOMATION.replace("verify", "mine").replace(
+      ", task: create",
+      "",
+    ),
+    "scripts/open": "#!/bin/sh\necho '#1 red'\n",
   })
   await repo.commit("factory")
-  await registerProject(repo.ctx, repo.ref)
   // A file of 16.0, which also held what the person had allowed to run, is read as before.
   const grant = {
     kind: "command-set",
@@ -89,8 +121,10 @@ test("a trigger runs only after the person's own words, and stops when its facto
     summary: "",
   }
   const held = { epoch: 3, grants: [grant], automations: {}, roleMaps: {}, localTools: {} }
+  const state = factoryLocalStatePath(repo.ctx, repo.ref.id)
+  await mkdir(dirname(state), { recursive: true })
   await writeFile(
-    factoryLocalStatePath(repo.ctx, repo.ref.id),
+    state,
     JSON.stringify({ schemaVersion: 2, checkouts: { [checkoutIdOf(repo.dir)]: held } }),
   )
   // The repository's file has it enabled, and nothing starts.
@@ -112,4 +146,41 @@ test("a trigger runs only after the person's own words, and stops when its facto
 
   await repo.write({ [`${OWN}/factory.yaml`]: FACTORY.replace("Works on", "Runs on") })
   expect(await started(repo.ctx)).toEqual([])
+
+  // One that acts alone first says what it does, and only words typed after that count.
+  const bin = join(w.root, "bin")
+  await mkdir(bin, { recursive: true })
+  await writeFile(join(bin, "claude"), "#!/bin/sh\n")
+  await chmod(join(bin, "claude"), 0o755)
+  await chmod(join(repo.dir, "scripts/open"), 0o755)
+  const ask = "Switch on the poll trigger of rounds."
+  const say = (...messages: string[]) =>
+    agentChat(w.root, repo.dir, messages, { PATH: `${bin}:${process.env.PATH}` })
+  const allow = async (chat: Ctx, quote: string) => {
+    const reply = await handleTriggers(chat, ["on", "rounds", "poll", "--asked", quote])
+    return reply.ok ? (reply.terminalText ?? "") : null
+  }
+  const before = await say(ask)
+  const shown = await allow(before, ask)
+  for (const part of [
+    "poll is off",
+    "Every 5 minutes",
+    "acme/web",
+    "push fixes, merge once someone else approved",
+    "scripts/open",
+    "~/.bun",
+    "Claude Code",
+  ])
+    expect(shown).toContain(part)
+  expect(await allow(before, ask)).toBeNull()
+  expect(await started(repo.ctx)).toEqual([])
+  const after = await say(ask, "Ja, passt so, mach an.")
+  expect(await allow(after, "passt so")).toContain("switched on")
+  expect(await started(repo.ctx)).toEqual(["poll"])
+
+  // A script its commands run changes: it stands still until the person has seen it again.
+  await repo.write({ "scripts/open": "#!/bin/sh\necho '#2 red'\n" })
+  expect(await started(repo.ctx)).toEqual([])
+  expect(await allow(after, "passt so")).toContain("poll is off")
+  expect(await allow(after, "passt so")).toBeNull()
 })

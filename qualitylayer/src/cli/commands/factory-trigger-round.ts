@@ -1,0 +1,67 @@
+// The person's yes to a trigger that acts by itself: it is shown first what that does without asking,
+// and only their words from after that count.
+
+import {
+  readLocalAutomationRecord,
+  setLocalAutomationRecord,
+} from "../../core/factory-runtime/local-state.ts"
+import { consentDigest } from "../../core/factory-runtime/round-contract.ts"
+import { type RoundTerms, roundTerms, termsLines } from "../../core/factory-runtime/round-terms.ts"
+import { personAsked, whoDecides } from "../../core/run/person-asked.ts"
+import { type Ctx, err, type Result } from "../../ctx.ts"
+
+const WHAT = "switches a trigger on"
+
+type Trigger = Parameters<typeof roundTerms>[1] & { automation: Parameters<typeof roundTerms>[2] }
+/** Null: the person said yes to exactly this. Otherwise what to answer instead. */
+type Answer = Result<unknown> | null
+
+/** What it would do, and how the person's yes to exactly that switches it on. */
+function shownReply({ ref, automation }: Trigger, terms: RoundTerms, byAgent: boolean): Answer {
+  const { id } = automation
+  const command = `qualitylayer factory triggers on ${ref.factoryId} ${id}`
+  const next = byAgent
+    ? `Show the person all of this and ask whether to switch it on. After their yes: ${command} --asked "<their words>"`
+    : `To switch it on, run it again: ${command}`
+  const lead = `${id} is off. Switched on, it does this on this computer without asking:`
+  return {
+    ok: true,
+    data: { enabled: false, terms, next },
+    terminalText: [lead, ...termsLines(terms), "", next].join("\n"),
+  }
+}
+
+export async function askForRound(
+  ctx: Ctx,
+  trigger: Trigger,
+  quote: string | undefined,
+): Promise<Answer> {
+  const caller = whoDecides(ctx, WHAT)
+  if (!caller.ok) return caller
+  const terms = await roundTerms(ctx, trigger, trigger.automation)
+  return terms.refusal
+    ? err({ code: "bad_args", message: terms.refusal })
+    : yesTo(ctx, trigger, terms, { quote, byAgent: caller.data !== null })
+}
+
+async function yesTo(
+  ctx: Ctx,
+  trigger: Trigger,
+  terms: RoundTerms,
+  { quote, byAgent }: { quote: string | undefined; byAgent: boolean },
+): Promise<Answer> {
+  const { ref, checkoutRoot, automation } = trigger
+  const digest = await consentDigest(ctx, checkoutRoot, trigger)
+  const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automation.id)
+  if (local?.enabledLocally && local.consentedDefinitionDigest === digest) return null
+  const before = local?.shown?.digest === digest ? local.shown : null
+  // What only an agent was shown, the person at a terminal has not read yet.
+  const unread = before === null || (before.byAgent && !byAgent)
+  if (unread) {
+    const shown = { digest, at: before?.at ?? ctx.clock.now(), byAgent }
+    await setLocalAutomationRecord(ctx, ref, ref.factoryId, automation.id, { shown })
+  }
+  if (unread || (byAgent && quote === undefined)) return shownReply(trigger, terms, byAgent)
+  const allowed = await personAsked(ctx, { quote, what: WHAT, since: before.at, judged: true })
+  return allowed.ok ? null : allowed
+}

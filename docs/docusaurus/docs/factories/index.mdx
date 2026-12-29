@@ -56,9 +56,9 @@ Every factory runs in one of two ways, set with **Runs** in its panel or `runs:`
 | Runs | In the App | Approvals |
 | --- | --- | --- |
 | **Supervised** (default) | Every run is on Home and in the sidebar | It waits for you at each approval |
-| **Background** | Only under the factory's **Runs** | None: your agent works through the stages alone, and QualityLayer publishes nothing |
+| **Background** | Only under the factory's **Runs** | None: your agent works through the stages alone. Only on a [schedule you switched on](/docs/factories/triggers#act) can it push, answer or merge |
 
-A background factory gives your agent steps to follow for work it handles itself, such as an hourly round. Your agent starts it by name (`qualitylayer task start "<request>" --factory ql/health-check`); it can't be the default for new tasks.
+A background factory gives your agent steps to follow for work it handles itself, such as looking after your pull requests. Your agent starts it by name (`qualitylayer task start "<request>" --factory ql/health-check`), or a schedule does; it can't be the default for new tasks.
 
 In a command, a blueprint's name starts with `ql/`, as in `ql/bugfix`; only `factory init --template` takes the bare name. **Preview** in Factories marks one still being tested, and says what is missing.
 
@@ -150,6 +150,6 @@ QualityLayer moves the work from stage to stage without model tokens; your own a
 <NextSteps items={[
   { title: "Building blocks", href: "/docs/factories/components", text: "Create and share Plan blocks, checks and reviews." },
   { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
-  { title: "Triggers", href: "/docs/factories/triggers", text: "Reports on your open pull requests, on a schedule." },
+  { title: "Triggers", href: "/docs/factories/triggers", text: "Reports on your open pull requests, or the work on them, on a schedule." },
   { title: "Factory schema reference", href: "/docs/reference/factory-schema", text: "OFS v0.2.0 and QualityLayer Profile v1 keys." },
 ]} />

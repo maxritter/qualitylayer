@@ -1076,6 +1076,19 @@
   white-space: nowrap;
 }
 
+.fac-round-lines {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fac-round-lines code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  overflow-wrap: anywhere;
+}
+
 .fac-dry-result {
   display: flex;
   align-items: flex-start;

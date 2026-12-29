@@ -1,8 +1,8 @@
 // The demo's factory runs: its own tasks, acme's finished deliveries and the hourly watcher's report.
 
+import type { AutomationState } from "../../core/factory-runtime/round-terms.ts"
 import {
   type AutomationRun,
-  type LocalAutomationRuntimeState,
   type ResolvedFactoryRun,
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
@@ -10,6 +10,7 @@ import type { TaskDetail } from "../api.ts"
 import { checkoutOf, notFound, repoFactory, standardSpec } from "./factory-catalog.ts"
 import { PROJECTS } from "./fixtures.ts"
 import { DEMO_TASK_ID, REPORT_RUN } from "./identity.ts"
+import { roundsRuns, roundsTrigger } from "./pr-rounds.ts"
 import { taskInRuns } from "./run-tasks.ts"
 
 const NOW = Date.now()
@@ -201,12 +202,15 @@ const reportRun = (automationRun: AutomationRun): ResolvedFactoryRun =>
 
 export const demoRuns = (): readonly ResolvedFactoryRun[] => [
   ...REPORTS.map(reportRun),
+  ...roundsRuns(checkoutOf("pay"), PROJECTS.find((p) => p.id === "pay")?.name ?? "pay"),
   ...DELIVERED.map((run, index) => deliveredRun(run, index)),
   ...demoRun("demo-run-billing", DEMO_TASK_ID, { started: 36, updated: 2 }),
   ...demoRun("demo-run-webhook", "webhook", { started: 22, updated: 1 }),
 ]
 
-export const DEMO_AUTOMATIONS: readonly LocalAutomationRuntimeState[] = [
+/** The triggers as this session left their switches. */
+let automations: readonly AutomationState[] = [
+  roundsTrigger(checkoutOf("pay")),
   {
     ref: { projectId: "pay", checkoutId: checkoutOf("pay"), factoryId: "pr-watcher" },
     automationId: "open-pull-requests",
@@ -224,3 +228,17 @@ export const DEMO_AUTOMATIONS: readonly LocalAutomationRuntimeState[] = [
     expiredSlotsSkipped: 0,
   },
 ]
+
+export const demoAutomations = (factoryId: string): readonly AutomationState[] =>
+  automations.filter(({ ref }) => ref.factoryId === factoryId)
+
+export function switchDemoAutomation(
+  factoryId: string,
+  automationId: string,
+  enabledLocally: boolean,
+): AutomationState {
+  const own = (each: AutomationState) =>
+    each.ref.factoryId === factoryId && each.automationId === automationId
+  automations = automations.map((each) => (own(each) ? { ...each, enabledLocally } : each))
+  return automations.find(own) ?? notFound(`Automation "${automationId}"`)
+}

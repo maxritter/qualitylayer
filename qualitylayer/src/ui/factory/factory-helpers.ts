@@ -13,10 +13,10 @@ import {
 import { plural } from "./factory-format.ts"
 import { blockName } from "./factory-words.ts"
 
+export { humanCronSchedule } from "../../core/factory-runtime/utc-cron.ts"
 export {
   automationStatusText,
   automationTone,
-  humanCronSchedule,
   humanMissedPolicy,
   humanOverlapResolution,
 } from "./automation-words.ts"

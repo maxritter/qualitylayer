@@ -8,6 +8,11 @@ export type LocalAutomationToggleRecord = {
   enabledLocally: boolean
   consentedDefinitionDigest: string | null
   overlapResolution?: "keep-existing" | "transfer-to-factory"
+  /**
+   * What a round would do was shown then; only the person's words from after it switch it on. Shown to
+   * an agent alone (`byAgent`), it was not shown to a person at a terminal.
+   */
+  shown?: { digest: string; at: number; byAgent: boolean }
   updatedAt: number
 }
 
@@ -44,13 +49,16 @@ function objectEntries<T extends object>(map: Record<string, T> | undefined): [s
 }
 
 function sanitizeAutomation(raw: LocalAutomationToggleRecord): LocalAutomationToggleRecord {
-  const { overlapResolution, consentedDefinitionDigest, updatedAt } = raw
+  const { overlapResolution, consentedDefinitionDigest, shown, updatedAt } = raw
   const known = overlapResolution === "keep-existing" || overlapResolution === "transfer-to-factory"
   return {
     enabledLocally: raw.enabledLocally,
     consentedDefinitionDigest:
       typeof consentedDefinitionDigest === "string" ? consentedDefinitionDigest : null,
     ...(known ? { overlapResolution } : {}),
+    ...(typeof shown?.digest === "string" && typeof shown.at === "number"
+      ? { shown: { digest: shown.digest, at: shown.at, byAgent: shown.byAgent !== false } }
+      : {}),
     updatedAt: typeof updatedAt === "number" ? updatedAt : 0,
   }
 }

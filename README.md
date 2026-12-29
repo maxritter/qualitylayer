@@ -166,6 +166,7 @@ Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) c
 | [**Board**](https://qualitylayer.dev/docs/app#board) | Rank ideas and drag a card to **With agents** to start planning. |
 | [**Home**](https://qualitylayer.dev/docs/app#home) | See the questions and pages waiting for you, with desktop notifications. |
 | [**Artifacts**](https://qualitylayer.dev/docs/artifacts) | Click through a mockup, change it, share it or start a task from it. |
+| [**Schedules**](https://qualitylayer.dev/docs/factories/triggers) | Have an agent look after your pull requests every hour, within the limits you switched on. |
 | [**Usage**](https://qualitylayer.dev/docs/reference/settings#usage) | Follow daily costs and your agents' plan limits. |
 | [**Memory**](https://qualitylayer.dev/docs/memory) | Agents reuse what they learned about your project. |
 | [**Automations**](https://qualitylayer.dev/docs/automations) | Send task events to your own tools. |

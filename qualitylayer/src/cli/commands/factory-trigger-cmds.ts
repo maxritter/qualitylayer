@@ -12,17 +12,21 @@ import {
   setAutomationLocallyEnabled,
   simulateAutomationTrigger,
 } from "../../core/factory-runtime/inbound-scheduler.ts"
+import { ownValue } from "../../core/own-value.ts"
+import { resolveRepo } from "../../core/paths.ts"
 import { personAsked } from "../../core/run/person-asked.ts"
+import { registerProject } from "../../core/task/store.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import type { LocalAutomationRuntimeState } from "../../factory-contracts.ts"
 import { liveLock } from "../../server/lock.ts"
 import { repoAt } from "./factory-control-cmds.ts"
+import { askForRound } from "./factory-trigger-round.ts"
 import { strictArgs } from "./shared.ts"
 
 const bad = (message: string) => err({ code: "bad_args", message })
 
 export const TRIGGERS_USAGE =
-  'qualitylayer factory triggers [<ref>] | triggers on <ref> <id> --asked "<the person\'s words>" | triggers off <ref> <id> | triggers try <ref> <id> [--event <file>] [--json]   (try is a dry run and changes nothing; the words for on name the trigger)'
+  'qualitylayer factory triggers [<ref>] | triggers on <ref> <id> --asked "<the person\'s words>" | triggers off <ref> <id> | triggers try <ref> <id> [--event <file>] [--json]   (on shows first what a background factory does without asking and switches it on once the person said yes to that; for any other, the words name the trigger. try is a dry run and changes nothing)'
 
 const NOT_RUNNING = "QualityLayer is not running, so none runs now: qualitylayer app ensure"
 /** What people call one, in the App and in triggers.mdx. */
@@ -107,13 +111,16 @@ type Named = {
 /** The factory at `ref`, once it has the trigger `id`. */
 async function withTrigger({ ctx, place, ref, id }: Named) {
   const loaded = await loadAt(ctx, place, ref)
+  const automation = ownValue(loaded.spec.automations, id)
   const known = Object.keys(loaded.spec.automations)
-  if (!known.includes(id))
+  if (!automation)
     throw new Error(
       `${loaded.spec.id} has no trigger "${id}". It has: ${known.join(", ") || "none"}.`,
     )
-  return loaded
+  return { ...loaded, automation }
 }
+
+type Trigger = Awaited<ReturnType<typeof withTrigger>>
 
 async function tryTrigger(named: Named): Promise<Result<unknown>> {
   const { spec } = await withTrigger(named)
@@ -125,8 +132,13 @@ async function tryTrigger(named: Named): Promise<Result<unknown>> {
 
 /** From then on it works without anyone, so an agent switches it on only with the person's own words. */
 async function triggerOn(named: Named): Promise<Result<unknown>> {
-  const { ctx, id, asked } = named
-  const { ref, spec } = await withTrigger(named)
+  const { ctx, place, id, asked } = named
+  const loaded = await withTrigger(named)
+  const { ref, spec } = loaded
+  if (spec.background) {
+    const reply = await askForRound(ctx, { ...loaded, checkoutRoot: place.root }, asked)
+    return reply ?? switchTo(named, true, loaded)
+  }
   const factory = ref.factoryId.split("/").at(-1) ?? ref.factoryId
   const alone = Object.keys(spec.automations).length === 1
   const allowed = await personAsked(ctx, {
@@ -137,12 +149,17 @@ async function triggerOn(named: Named): Promise<Result<unknown>> {
       such: `Switch on the trigger ${id} of ${factory}.`,
     },
   })
-  return allowed.ok ? switchTo(named, true) : allowed
+  return allowed.ok ? switchTo(named, true, loaded) : allowed
 }
 
-async function switchTo(named: Named, enabled: boolean): Promise<Result<unknown>> {
-  const { ctx, place, id } = named
-  const { ref, spec, treeDigest } = await withTrigger(named)
+async function switchTo(
+  { ctx, place, id }: Named,
+  enabled: boolean,
+  { ref, spec, treeDigest }: Trigger,
+): Promise<Result<unknown>> {
+  // The scheduler looks only into projects it knows.
+  const repo = enabled ? await resolveRepo(ctx) : null
+  if (repo?.ok) await registerProject(ctx, repo.data)
   const item = await setAutomationLocallyEnabled(
     ctx,
     { ref, checkoutRoot: place.root, spec, definitionDigest: treeDigest },
@@ -153,13 +170,13 @@ async function switchTo(named: Named, enabled: boolean): Promise<Result<unknown>
   return {
     ok: true,
     data: { item: { ...item, hostRunning } },
-    terminalText: `${id} is ${enabled ? "on" : "off"} on this computer.${waits}`,
+    terminalText: `${id} is switched ${enabled ? "on" : "off"} for this computer.${waits}`,
   }
 }
 
 const ACTIONS = new Map([
   ["on", triggerOn],
-  ["off", (named: Named) => switchTo(named, false)],
+  ["off", async (named: Named) => switchTo(named, false, await withTrigger(named))],
   ["try", tryTrigger],
 ])
 

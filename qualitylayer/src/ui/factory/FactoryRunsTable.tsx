@@ -1,5 +1,6 @@
 // A factory's runs as rows: the task, where it stands now, who works on it and how long it took.
 import { CalendarClockIcon, PanelsTopLeftIcon, SquareTerminalIcon } from "lucide-react"
+import { tokenWords } from "../../core/cost/labels.ts"
 import type { FactoryRunRow, FactorySpec } from "../../factory-contracts.ts"
 import { AgentMark } from "../kit/marks/AgentMark.tsx"
 import {
@@ -62,6 +63,11 @@ function Agents({ run }: { run: FactoryRunRow }) {
   )
 }
 
+function Tokens({ usage }: Pick<FactoryRunRow, "usage">) {
+  if (!usage || usage.tokens === 0) return "—"
+  return `${tokenWords(usage.tokens - usage.cached)} new, ${tokenWords(usage.cached)} cached`
+}
+
 export function FactoryRunsTable({
   spec,
   runs,
@@ -75,6 +81,7 @@ export function FactoryRunsTable({
     id
       ? (spec.blueprint.stages[id]?.displayName ?? (id === "end" ? "Finished" : roleName(id)))
       : "—"
+  const counted = runs.some(({ usage }) => usage && usage.tokens > 0)
   return (
     <div className="fac-card">
       <div className="fac-table-wrap">
@@ -89,6 +96,7 @@ export function FactoryRunsTable({
               <th>Agents</th>
               <th>Updated</th>
               <th>Took</th>
+              {counted ? <th>Tokens</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -115,6 +123,11 @@ export function FactoryRunsTable({
                   </td>
                   <td className="fac-num">{formatRelativeTime(run.updatedAt)}</td>
                   <td className="fac-num">{took > 0 ? formatDuration(took) : "—"}</td>
+                  {counted ? (
+                    <td className="fac-num">
+                      <Tokens usage={run.usage} />
+                    </td>
+                  ) : null}
                 </tr>
               )
             })}

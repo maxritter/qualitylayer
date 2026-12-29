@@ -121,3 +121,19 @@ export function nextUtcOccurrence(cronExpr: string, afterUtcMs: number): number 
   }
   return null
 }
+
+const isNumber = (field: string): boolean => /^\d+$/.test(field)
+const twoDigits = (field: string): string => field.padStart(2, "0")
+
+/** The three schedules people use in words; every other one as it is written. */
+export function humanCronSchedule(cronUtc: string): string {
+  const parts = cronUtc.trim().split(/\s+/)
+  const [min = "", hr = "", ...days] = parts
+  const everyDay = parts.length === 5 && days.every((field) => field === "*")
+  if (!everyDay) return cronUtc
+  const everyHour = hr === "*"
+  if (everyHour && min.startsWith("*/")) return `Every ${min.slice(2)} minutes`
+  if (everyHour && isNumber(min)) return `Hourly at :${twoDigits(min)} UTC`
+  if (isNumber(min) && isNumber(hr)) return `Daily at ${twoDigits(hr)}:${twoDigits(min)} UTC`
+  return cronUtc
+}

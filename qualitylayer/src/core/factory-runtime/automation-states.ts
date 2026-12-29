@@ -9,6 +9,7 @@ import type {
   FactorySpec,
   LocalAutomationRuntimeState,
 } from "../../factory-contracts.ts"
+import { ownValue } from "../own-value.ts"
 import { detectAutomationOverlap, onlyReports } from "./automation-overlap.ts"
 import { readAutomationRuns } from "./automation-runs.ts"
 import {
@@ -16,10 +17,11 @@ import {
   readLocalAutomationRecord,
   setLocalAutomationRecord,
 } from "./local-state.ts"
+import { consentDigest } from "./round-contract.ts"
 import { entryKey, readSchedulerState, type StoredAutomationEntry } from "./scheduler-state.ts"
 import { nextUtcOccurrence } from "./utc-cron.ts"
 
-/** A factory as one checkout holds it now. */
+/** A factory as one checkout holds it now; `definitionDigest` is the digest of its own files. */
 export type FactoryAtCheckout = {
   ref: FactoryRef
   checkoutRoot: string
@@ -83,8 +85,14 @@ export async function listAutomationRuntimeStates(
   for (const auto of Object.values(spec.automations)) {
     const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, auto.id)
     const stored = schedulerState.entries[entryKey(ref, auto.id)]
-    const consent = consentOf(local, definitionDigest)
-    const overlapWarning = onlyReports(auto, spec)
+    const digest = await consentDigest(ctx, checkoutRoot, {
+      spec,
+      automation: auto,
+      treeDigest: definitionDigest,
+    })
+    const consent = consentOf(local, digest)
+    const reports = !spec.background && onlyReports(auto, spec)
+    const overlapWarning = reports
       ? undefined
       : await detectAutomationOverlap(ctx, checkoutRoot, auto, local?.overlapResolution)
     items.push({
@@ -104,17 +112,22 @@ export async function listAutomationRuntimeStates(
   return items
 }
 
-/** Toggle local enablement for one automation, binding consent to `definitionDigest`. */
+/** Switches one automation here; the person's yes holds for exactly the factory as it is now. */
 export async function setAutomationLocallyEnabled(
   ctx: Ctx,
   factory: FactoryAtCheckout,
   { automationId, enabled }: { automationId: string; enabled: boolean },
 ): Promise<LocalAutomationRuntimeState | null> {
-  const { ref, spec, definitionDigest } = factory
-  if (!Object.hasOwn(spec.automations, automationId)) return null
+  const { ref, checkoutRoot, spec, definitionDigest: treeDigest } = factory
+  const automation = ownValue(spec.automations, automationId)
+  if (!automation) return null
   await setLocalAutomationRecord(ctx, ref, ref.factoryId, automationId, {
     enabledLocally: enabled,
-    consentedDefinitionDigest: enabled ? definitionDigest : null,
+    consentedDefinitionDigest: enabled
+      ? await consentDigest(ctx, checkoutRoot, { spec, automation, treeDigest })
+      : null,
+    // Switched on again later, it is shown again first.
+    shown: undefined,
   })
   const states = await listAutomationRuntimeStates(ctx, factory)
   return states.find((s) => s.automationId === automationId) ?? null

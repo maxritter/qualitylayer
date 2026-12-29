@@ -13,7 +13,6 @@ import {
   type FactoryBrowserApi,
   type FactorySpec,
   type FactoryTeammateReadiness,
-  type LocalAutomationRuntimeState,
   type SharedPageView,
   type SharedPlace,
   STANDARD_FACTORY_ID,
@@ -31,7 +30,7 @@ import {
 } from "./factory-catalog.ts"
 import { demoComponentsApi } from "./factory-components.ts"
 import { demoFactoryDrafts } from "./factory-draft.ts"
-import { DEMO_AUTOMATIONS, demoRuns } from "./factory-runs.ts"
+import { demoAutomations, demoRuns, switchDemoAutomation } from "./factory-runs.ts"
 import { demoGitOf, saveDemoFactory, savedDemoSpec, savedDemoYaml } from "./factory-saved.ts"
 import { demoStandardDefaultsApi } from "./factory-standard-defaults.ts"
 import { PROJECTS } from "./fixtures.ts"
@@ -193,22 +192,22 @@ export const demoFactoryApi: FactoryBrowserApi = {
     return { runs }
   },
   automations: async (ref) => ({
-    items: DEMO_AUTOMATIONS.filter((item) => item.ref.factoryId === ref.factoryId),
+    items: demoAutomations(ref.factoryId),
   }),
-  setAutomationEnabled: async (_ref, automationId, enabled, definitionDigest) =>
-    ({
-      ...DEMO_AUTOMATIONS[0],
-      automationId,
-      enabledLocally: enabled,
-      definitionDigest,
-    }) as LocalAutomationRuntimeState,
-  testTrigger: async () => ({
-    matched: true,
-    targetStage: "triage",
-    path: ["triage"],
-    wouldDispatch: true,
-    summary: "Matched schedule/cron_fired -> triage (triage).",
-  }),
+  setAutomationEnabled: async (ref, automationId, enabled) =>
+    switchDemoAutomation(ref.factoryId, automationId, enabled),
+  testTrigger: async (ref, automationId) => {
+    const { automations } = await specFor(ref.projectId, ref.factoryId)
+    const target = automations[automationId]?.target
+    const stage = target?.kind === "stage" ? target.stage : "triage"
+    return {
+      matched: true,
+      targetStage: stage,
+      path: [stage],
+      wouldDispatch: true,
+      summary: `Matched schedule/cron_fired -> ${stage} (${stage}).`,
+    }
+  },
   migrationStatus: async () =>
     ({
       status: "up-to-date",

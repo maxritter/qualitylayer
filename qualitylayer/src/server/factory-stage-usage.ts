@@ -1,5 +1,6 @@
-// What each stage of a factory's run took: the agents' working time and every token they used. Both
-// come from the cost ledger Home already keeps per task, so listing runs opens no transcript.
+// What each stage of a factory's run took: the agents' working time and every token they used. A round
+// recorded its agents' own figures; every other run has them in the cost ledger Home already keeps per
+// task, so listing runs opens no transcript.
 
 import { taskCost } from "../core/cost/index.ts"
 import type { LedgerCall } from "../core/cost/ledger.ts"
@@ -19,8 +20,24 @@ const tokensIn = (calls: readonly LedgerCall[]) => ({
   cached: calls.reduce((sum, call) => sum + call.cacheRead, 0),
 })
 
+const added = (a: FactoryStageUsage, b: FactoryStageUsage): FactoryStageUsage => ({
+  ms: a.ms + b.ms,
+  tokens: a.tokens + b.tokens,
+  cached: a.cached + b.cached,
+  ...(a.output === undefined && b.output === undefined
+    ? {}
+    : { output: (a.output ?? 0) + (b.output ?? 0) }),
+})
+
+const NONE: FactoryStageUsage = { ms: 0, tokens: 0, cached: 0 }
+
 /** The whole run, from its start to its last stage's end: several stages may end within one call. */
-function runUsage(attempts: readonly StageAttemptRecord[], calls: readonly LedgerCall[]) {
+function runUsage(
+  attempts: readonly StageAttemptRecord[],
+  calls: readonly LedgerCall[],
+): FactoryStageUsage {
+  if (attempts.some(({ usage }) => usage))
+    return attempts.map((attempt) => attemptUsage(attempt, [])).reduce(added, NONE)
   const from = Math.min(...attempts.map((attempt) => attempt.startedAt))
   const until = Math.max(...attempts.map((attempt) => attempt.endedAt ?? Number.POSITIVE_INFINITY))
   // The call that ended the run answers after it: its tokens belong to the run too.
@@ -31,7 +48,14 @@ function runUsage(attempts: readonly StageAttemptRecord[], calls: readonly Ledge
 }
 
 /** A stage's own time where no agent call was read: a stage of commands has none. */
-function attemptUsage(attempt: StageAttemptRecord, calls: readonly LedgerCall[]) {
+function attemptUsage(
+  attempt: StageAttemptRecord,
+  calls: readonly LedgerCall[],
+): FactoryStageUsage {
+  if (attempt.usage) {
+    const { fresh, cached, output, ms } = attempt.usage
+    return { ms, tokens: fresh + cached + output, cached, output }
+  }
   const until = attempt.endedAt ?? 0
   const own = calls.filter(({ at }) => at !== null && at >= attempt.startedAt && at < until)
   const times = own.flatMap(({ at }) => at ?? [])
@@ -53,13 +77,8 @@ export function stageUsage(
   const open = new Set(attempts.filter((a) => a.endedAt === null).map((a) => a.stageId))
   for (const attempt of attempts) {
     if (open.has(attempt.stageId)) continue
-    const { ms, tokens, cached } = attemptUsage(attempt, calls)
-    const before = ownValue(usage, attempt.stageId) ?? { ms: 0, tokens: 0, cached: 0 }
-    usage[attempt.stageId] = {
-      ms: before.ms + ms,
-      tokens: before.tokens + tokens,
-      cached: before.cached + cached,
-    }
+    const before = ownValue(usage, attempt.stageId) ?? NONE
+    usage[attempt.stageId] = added(before, attemptUsage(attempt, calls))
   }
   return usage
 }
@@ -91,8 +110,9 @@ export async function stageUsageReader(ctx: Ctx) {
       ? (byTask.get(taskRuntimeDir(ctx, projectId, run.taskSlug)) ?? [])
       : []
     const over = run.attempts.length > 0 && run.attempts.every(({ endedAt }) => endedAt !== null)
+    const recorded = run.attempts.some(({ usage }) => usage)
     const calls =
-      known.length === 0 && over && task?.factory?.background
+      known.length === 0 && over && !recorded && task?.factory?.background
         ? await backgroundCalls(ctx, task)
         : known
     return {

@@ -2,27 +2,30 @@
 // try without changes would start.
 import {
   AlertTriangleIcon,
+  BotIcon,
   CalendarClockIcon,
+  FolderOpenIcon,
   FolderTreeIcon,
+  GitPullRequestIcon,
   HistoryIcon,
   type LucideIcon,
   PlayIcon,
   ShieldCheckIcon,
   ShieldIcon,
+  SquareTerminalIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
-import type {
-  FactoryAutomationDef,
-  FactorySpec,
-  LocalAutomationRuntimeState,
-} from "../../factory-contracts.ts"
+import type { AutomationState, RoundTerms } from "../../core/factory-runtime/round-terms.ts"
+import type { FactoryAutomationDef, FactorySpec } from "../../factory-contracts.ts"
 import { Button } from "../components/ui/button.tsx"
 import { Switch } from "../components/ui/switch.tsx"
+import { AgentMark } from "../kit/marks/AgentMark.tsx"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
 import {
   automationStatusText,
   automationTone,
   formatDateTimeLocal,
+  humanAgentName,
   humanCronSchedule,
   humanMissedPolicy,
   humanOverlapResolution,
@@ -40,7 +43,7 @@ export type TestTriggerResult = {
 
 type AutomationProps = {
   def: FactoryAutomationDef
-  runtime: LocalAutomationRuntimeState | undefined
+  runtime: AutomationState | undefined
 }
 
 type CardProps = AutomationProps & {
@@ -87,9 +90,10 @@ function FactRow({
   )
 }
 
-function switchWords(enabled: boolean, repositoryChosen: boolean): string {
-  if (enabled) return "On"
-  return repositoryChosen ? "Off" : "Choose a repository to turn on"
+function switchWords(on: boolean, repositoryChosen: boolean, round?: RoundTerms): string {
+  if (on) return "On"
+  if (!repositoryChosen) return "Choose a repository to turn on"
+  return round && !round.refusal ? "Off · turning it on allows all of this" : "Off"
 }
 
 function CardHead({
@@ -100,6 +104,9 @@ function CardHead({
   onToggle,
 }: Pick<CardProps, "def" | "runtime" | "busy" | "repositoryChosen" | "onToggle">) {
   const enabled = Boolean(runtime?.enabledLocally)
+  // A changed factory waits for a new yes: its switch stands off, and turning it on gives that.
+  const on = enabled && !runtime?.consentStale
+  const refused = Boolean(runtime?.round?.refusal) && !on
   return (
     <div className="fac-card-head">
       <h3>{roleName(def.id)}</h3>
@@ -114,11 +121,11 @@ function CardHead({
       ) : null}
       <div className="fac-card-end">
         <span style={{ fontSize: 12, color: "var(--ql-text-dim)" }}>
-          {switchWords(enabled, repositoryChosen)}
+          {switchWords(on, repositoryChosen, runtime?.round)}
         </span>
         <Switch
-          checked={enabled}
-          disabled={busy || !repositoryChosen}
+          checked={on}
+          disabled={busy || !repositoryChosen || refused}
           aria-label={`Turn ${roleName(def.id)} on here`}
           onCheckedChange={onToggle}
         />
@@ -129,6 +136,7 @@ function CardHead({
 
 /** Its runs are kept in a log of their own instead of a task each. */
 function keepsRunLog(def: FactoryAutomationDef, spec: FactorySpec): boolean {
+  if (spec.background) return false
   const kindMode = spec.kind === "automation" ? "run-log" : "task"
   return (def.dispatchMode ?? spec.dispatchMode ?? kindMode) === "run-log"
 }
@@ -169,6 +177,68 @@ function ScheduleNote({ def, runtime }: AutomationProps) {
         ? `Last wake combined ${plural(runtime.missedTicksCoalesced, "missed run")}`
         : humanMissedPolicy(def.missed)}
       .
+    </>
+  )
+}
+
+function Lines({ lines }: { lines: readonly string[] }) {
+  return (
+    <ul className="fac-round-lines">
+      {lines.map((line) => (
+        <li key={line}>
+          <code>{line}</code>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** What a round does alone, all of it, for the person to read before they turn it on. */
+function RoundRows({ round }: { round: RoundTerms }) {
+  const { own, others, repositories, commands, read, agents, refusal } = round
+  return (
+    <>
+      <FactRow
+        Icon={GitPullRequestIcon}
+        title="Without asking"
+        note={
+          <>
+            <div>In {repositories.join(", ") || "this repository"}</div>
+            {own.length > 0 ? <div>Your pull requests: {own.join(", ")}</div> : null}
+            {others.length > 0 ? <div>Other people’s: {others.join(", ")}</div> : null}
+            {own.length + others.length === 0 ? <div>It changes no pull request</div> : null}
+          </>
+        }
+      />
+      {commands.length > 0 ? (
+        <FactRow
+          Icon={SquareTerminalIcon}
+          title="Commands with your sign-ins"
+          note={<Lines lines={commands} />}
+        />
+      ) : null}
+      {read.length > 0 ? (
+        <FactRow
+          Icon={FolderOpenIcon}
+          title="Reads in your home folder"
+          note={<Lines lines={read} />}
+        />
+      ) : null}
+      <FactRow
+        Icon={BotIcon}
+        title="Agent"
+        warns={refusal !== undefined}
+        note={refusal ?? "No network and no sign-ins of its own"}
+      >
+        <span className="fac-cell-inline" style={{ fontSize: 13 }}>
+          {agents.map((agent) => (
+            <span key={agent} className="fac-cell-inline">
+              <AgentMark agent={agent} size={14} title={humanAgentName(agent)} />
+              {humanAgentName(agent)}
+            </span>
+          ))}
+        </span>
+      </FactRow>
     </>
   )
 }
@@ -227,10 +297,15 @@ export function FactoryAutomationCard({
           <span>Try without changes</span>
         </Button>
       </FactRow>
+      {runtime?.round ? <RoundRows round={runtime.round} /> : null}
       <FactRow
         Icon={ShieldIcon}
         title="Text from others"
-        note="Pull request and issue text reaches the agent as quoted data. It cannot approve or push anything."
+        note={
+          runtime?.round
+            ? "Pull request and issue text reaches the agent as quoted data. It cannot add to what is allowed here."
+            : "Pull request and issue text reaches the agent as quoted data. It cannot approve or push anything."
+        }
       >
         <span className="fac-cell-inline fac-note">
           <ShieldCheckIcon size={13} aria-hidden="true" />

@@ -57,7 +57,7 @@ export async function setLocalAutomationRecord(
   scope: ComponentScope,
   factoryId: string,
   automationId: string,
-  switched: Pick<LocalAutomationToggleRecord, "enabledLocally" | "consentedDefinitionDigest">,
+  changed: Partial<Omit<LocalAutomationToggleRecord, "updatedAt">>,
 ): Promise<void> {
   const path = factoryLocalStatePath(ctx, scope.projectId)
   await ctx.fs.mkdir(projectRuntimeDir(ctx, scope.projectId))
@@ -67,8 +67,10 @@ export async function setLocalAutomationRecord(
     file.checkouts[scope.checkoutId] = checkout
     const key = `${factoryId}::${automationId}`
     checkout.automations[key] = {
+      enabledLocally: false,
+      consentedDefinitionDigest: null,
       ...checkout.automations[key],
-      ...switched,
+      ...changed,
       updatedAt: ctx.clock.now(),
     }
     await ctx.fs.atomicWrite(path, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600 })

@@ -6,6 +6,7 @@
 
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result, type ValidationError } from "../../ctx.ts"
+import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import { pendingArtifactChecks, unansweredArtifactFindings } from "../artifact-check.ts"
 import { readConfig } from "../config.ts"
 import { parseMarkers } from "../docs/markers.ts"
@@ -63,6 +64,7 @@ async function noReviewReason(ctx: Ctx, task: Task): Promise<string> {
   const words = task.overrides
   if (words.includes("-second-opinion") || words.includes("-second-opinion:plan"))
     return "the task's own words switched it off"
+  if (task.factory && task.factory.id !== STANDARD_FACTORY_ID) return "none is set for this factory"
   const config = await readConfig(ctx)
   if (!config.secondOpinion.enabled) return "Factories › Standard › Second opinion is Off"
   const { flow } = await taskFlow(ctx, task)

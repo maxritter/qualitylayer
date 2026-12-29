@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { roundFile } from "../factory-runtime/background.ts"
 import type { RepoRef } from "../paths.ts"
 import { followsOpenPullRequest } from "../ship/pr-open.ts"
 import { boundSlug, claimedByOthers, sessionKey } from "./binding.ts"
@@ -16,13 +17,33 @@ async function openTasksIn(ctx: Ctx, repo: RepoRef): Promise<Task[]> {
   return open
 }
 
+/**
+ * The tasks a session may be on without naming one: a background run is only its own agent's. An agent
+ * that names no session finds the run it started itself, never a round a schedule started.
+ */
+async function withoutOthersRounds(
+  ctx: Ctx,
+  tasks: Task[],
+  key: string | null,
+  bound: string | null,
+): Promise<Task[]> {
+  const mine: Task[] = []
+  for (const t of tasks) {
+    const own = t.slug === bound || (key === null && !(await ctx.fs.exists(roundFile(t))))
+    if (!t.factory?.background || own) mine.push(t)
+  }
+  return mine
+}
+
 async function pickOpenTaskByContext(
   ctx: Ctx,
   repo: RepoRef,
-  open: Task[],
+  tasks: Task[],
   key: string | null,
 ): Promise<Task | null> {
   const bound = key !== null ? boundSlug(ctx, repo.id, key) : null
+  const open = await withoutOthersRounds(ctx, tasks, key, bound)
+  if (open.length === 0) return null
   const mine = open.find((t) => t.slug === bound)
   if (mine !== undefined) return mine
   if (open.length === 1) return open[0] ?? null

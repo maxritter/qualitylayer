@@ -5,6 +5,8 @@ import {
   loadFactoryForCheckout,
   resolveTeammateReadiness,
 } from "../../core/factory/index.ts"
+import { runRound } from "../../core/factory-runtime/round.ts"
+import { roundParts } from "../../core/factory-runtime/round-parts.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import {
   type FactoryDiscoveryEntry,
@@ -151,6 +153,15 @@ async function handleInspect(ctx: Ctx, args: string[]): Promise<Result<unknown>>
   }
 }
 
+/** A scheduled round's own process; QualityLayer starts it, so no help names it. */
+const ROUND = "round"
+async function roundCmd(ctx: Ctx, [slug = ""]: string[]): Promise<Result<unknown>> {
+  const stop = new AbortController()
+  for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => stop.abort())
+  await runRound(ctx, slug, roundParts, stop.signal)
+  return ok({ task: slug, done: true })
+}
+
 type Sub = (ctx: Ctx, args: string[]) => Promise<Result<unknown>>
 
 /** What a factory's files or folder refuse is this command's own reply. */
@@ -183,6 +194,7 @@ const SUBS = new Map<string, Sub>([
       }),
   ],
   ["retry", retryStageCmd],
+  [ROUND, roundCmd],
   ["check-ignore", refusing(handleCheckIgnore)],
   ["migrate", handleMigrate],
 ])
@@ -190,5 +202,9 @@ const SUBS = new Map<string, Sub>([
 export async function factoryCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub = "", ...rest] = args
   const run = SUBS.get(sub)
-  return run ? run(ctx, rest) : bad(`usage: qualitylayer factory ${[...SUBS.keys()].join(" | ")}`)
+  return run
+    ? run(ctx, rest)
+    : bad(
+        `usage: qualitylayer factory ${[...SUBS.keys()].filter((name) => name !== ROUND).join(" | ")}`,
+      )
 }

@@ -32,6 +32,9 @@ export const gateKeyOf = (run: ResolvedFactoryRun, attempt: Attempt, gate: Attem
 export function projection(run: ResolvedFactoryRun, fallback: Stage): Stage {
   if (run.status === "completed") return "shipped"
   if (run.status === "cancelled") return "abandoned"
+  // Nobody takes a background run up again: one whose last stage failed is over too.
+  if (run.status === "failed" && run.pinnedSpec.background && run.executingStageId === null)
+    return "abandoned"
   return run.executingStageId
     ? (run.pinnedSpec.blueprint.stages[run.executingStageId]?.stepProjection ?? fallback)
     : fallback

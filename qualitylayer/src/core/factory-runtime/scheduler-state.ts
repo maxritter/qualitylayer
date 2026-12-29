@@ -1,9 +1,22 @@
-// What the scheduler remembers per automation between ticks: watermark, PR cursors and counters.
+// What the scheduler remembers per automation between ticks: watermark, PR cursors and counters, and for
+// a background factory the round at work and what each stage last had open.
 
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryRef, LocalAutomationRuntimeState } from "../../factory-contracts.ts"
 import { projectRuntimeDir } from "../paths.ts"
 import { inboundSchedulerStatePath } from "./paths.ts"
+
+/** What a stage's `work` command printed when a round last took it up, and what that round reported. */
+export type StageMemory = { seen: string; report: string }
+
+/** The round at work: its task, its folder and the process that runs it. */
+export type RoundAtWork = {
+  task: string
+  root: string
+  pid?: number
+  procStart?: string | null
+  pidDomain?: string
+}
 
 export type StoredAutomationEntry = {
   lastWatermarkUtcMs: number
@@ -14,6 +27,8 @@ export type StoredAutomationEntry = {
   expiredSlotsSkipped: number
   lastError?: string
   prHeads: Record<string, string>
+  round?: RoundAtWork
+  stages?: Record<string, StageMemory>
 }
 
 type SchedulerStateFile = {
@@ -42,17 +57,45 @@ export async function readSchedulerState(ctx: Ctx, projectId: string): Promise<S
   }
 }
 
-export async function writeSchedulerEntry(
+export const readSchedulerEntry = async (
   ctx: Ctx,
   ref: FactoryRef,
   automationId: string,
-  entry: StoredAutomationEntry,
+): Promise<StoredAutomationEntry | undefined> =>
+  (await readSchedulerState(ctx, ref.projectId)).entries[entryKey(ref, automationId)]
+
+export const neverTicked = (now: number): StoredAutomationEntry => ({
+  lastWatermarkUtcMs: now,
+  lastTickAt: null,
+  lastOutcome: "idle",
+  noOpCountSinceLastDispatch: 0,
+  missedTicksCoalesced: 0,
+  expiredSlotsSkipped: 0,
+  prHeads: Object.create(null) as Record<string, string>,
+})
+
+/** Changes an entry as it stands now: a tick and the round it started write the same one. */
+export async function changeSchedulerEntry(
+  ctx: Ctx,
+  ref: FactoryRef,
+  automationId: string,
+  change: (kept: StoredAutomationEntry) => StoredAutomationEntry,
 ): Promise<void> {
   const path = inboundSchedulerStatePath(ctx, ref.projectId)
   await ctx.fs.mkdir(projectRuntimeDir(ctx, ref.projectId))
   await ctx.fs.withLock(`${path}.lock`, async () => {
     const file = await readSchedulerState(ctx, ref.projectId)
-    file.entries[entryKey(ref, automationId)] = entry
+    const key = entryKey(ref, automationId)
+    file.entries[key] = change(file.entries[key] ?? neverTicked(ctx.clock.now()))
     await ctx.fs.atomicWrite(path, `${JSON.stringify(file, null, 2)}\n`)
   })
 }
+
+/** What a tick found; the round and its stages' memory stay as they are. */
+export const writeSchedulerEntry = (
+  ctx: Ctx,
+  ref: FactoryRef,
+  automationId: string,
+  entry: StoredAutomationEntry,
+): Promise<void> =>
+  changeSchedulerEntry(ctx, ref, automationId, ({ round, stages }) => ({ ...entry, round, stages }))

@@ -1,13 +1,22 @@
 // A run in the background (`runs: background`): an agent works through the stages alone. Nobody is
-// asked, nothing is published, and the App lists it only under its factory's Runs.
+// asked, and the App lists it only under its factory's Runs. One a trigger starts is a round (round.ts).
 
+import { join } from "node:path"
 import { type Ctx, err, type Result } from "../../ctx.ts"
-import type { FactorySpec } from "../../factory-contracts.ts"
+import type { FactorySpec, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { keepDocuments } from "../task/ended-round.ts"
 import type { Task } from "../task/store.ts"
 
 const DONE =
-  "The run is over. It ran in the background: nobody has to approve it, and nothing was published. Its results stand under the factory's Runs."
+  "The run is over. It ran in the background: nobody has to approve it. Its results stand under the factory's Runs."
+
+/** What a round was started for; only a task a trigger started has this file. */
+export const roundFile = (task: Pick<Task, "runtimeDir">): string =>
+  join(task.runtimeDir, "round.json")
+
+/** Whether the run has no stage left: the last one ended, green or red. */
+export const runIsOver = ({ status, executingStageId }: ResolvedFactoryRun): boolean =>
+  executingStageId === null && ["completed", "failed", "cancelled"].includes(status)
 
 /** The last thing such a run does, with its last reply: its documents leave the repository. */
 export async function backgroundEnd(task: Task, lead = "") {

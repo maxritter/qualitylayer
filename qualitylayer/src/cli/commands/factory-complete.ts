@@ -2,7 +2,7 @@
 // core/factory-runtime/stage-complete.ts; the reply is the stage's result and what comes next.
 
 import { resolve } from "node:path"
-import { backgroundEnd } from "../../core/factory-runtime/background.ts"
+import { backgroundEnd, runIsOver } from "../../core/factory-runtime/background.ts"
 import { foundBlock } from "../../core/factory-runtime/found-block.ts"
 import { ownStagePayload } from "../../core/factory-runtime/stage-compass.ts"
 import { type CompletedStage, completeStage } from "../../core/factory-runtime/stage-complete.ts"
@@ -103,8 +103,7 @@ async function completedReply(
   task: Task,
   done: CompletedStage,
 ): Promise<Result<unknown>> {
-  const { pinnedSpec, status } = done.run
-  if (pinnedSpec.background && status === "completed")
+  if (done.run.pinnedSpec.background && runIsOver(done.run))
     return ok(await backgroundEnd(task, resultLine(done)))
   const shown = await shownWords(ctx, done.stage.displayName)
   return nextReply(ctx, task, [resultLine(done), shown].filter(Boolean).join(" "))

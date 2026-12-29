@@ -7,6 +7,7 @@ import type { FactoryRef } from "../../factory-contracts.ts"
 import type { FactoryEnginePort } from "../factory/ports.ts"
 import { type LocalAutomationToggleRecord, readFactoriesLocalState } from "./local-state.ts"
 import { checkoutIdOf } from "./paths.ts"
+import { consentDigest } from "./round-contract.ts"
 
 /** The projects this computer knows; none when their folder is missing or unreadable. */
 export async function knownProjectIds(ctx: Ctx): Promise<string[]> {
@@ -58,7 +59,7 @@ export async function* enabledAutomations(
 export async function currentDefinition(
   ctx: Ctx,
   engine: Pick<FactoryEnginePort, "loadFactory">,
-  { ref, automationId }: EnabledAutomation,
+  { ref, checkoutRoot, automationId }: EnabledAutomation,
 ) {
   const loaded = await engine.loadFactory(ctx, ref).catch(() => null)
   const automation = loaded?.spec.automations[automationId]
@@ -73,5 +74,6 @@ export async function currentDefinition(
   ]
     .filter(Boolean)
     .join("\n")
-  return { automation, spec, instructions, definitionDigest: treeDigest }
+  const definitionDigest = await consentDigest(ctx, checkoutRoot, { spec, automation, treeDigest })
+  return { automation, spec, instructions, definitionDigest }
 }

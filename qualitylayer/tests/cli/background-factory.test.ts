@@ -2,16 +2,27 @@
 // background: an agent works through it alone, and only the factory's Runs know of it.
 
 import { afterAll, expect, test } from "bun:test"
-import { mkdir, readdir, writeFile } from "node:fs/promises"
+import { chmod, mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { factoryCmd } from "../../src/cli/commands/factory.ts"
 import { nextCmd } from "../../src/cli/commands/next.ts"
 import { questionCmd } from "../../src/cli/commands/question.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
+import { factoryEngine } from "../../src/core/factory/index.ts"
+import { dispatchInboundAutomationTask } from "../../src/core/factory-runtime/automation-dispatch.ts"
+import { setAutomationLocallyEnabled } from "../../src/core/factory-runtime/automation-states.ts"
+import { currentDefinition } from "../../src/core/factory-runtime/enabled-automations.ts"
+import { tickAllEnabledInboundAutomations } from "../../src/core/factory-runtime/inbound-scheduler.ts"
+import { checkoutIdOf } from "../../src/core/factory-runtime/paths.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
+import { runRound, startRound } from "../../src/core/factory-runtime/round.ts"
+import type { RoundParts } from "../../src/core/factory-runtime/round-parts.ts"
+import { readSchedulerEntry } from "../../src/core/factory-runtime/scheduler-state.ts"
 import { listInbox } from "../../src/core/inbox/inbox.ts"
 import { setArchived } from "../../src/core/task/archive.ts"
 import { openQuestion } from "../../src/core/task/question.ts"
+import { resolveTask } from "../../src/core/task/store.ts"
+import type { Ctx } from "../../src/ctx.ts"
 import { listAllTasks } from "../../src/server/api.ts"
 import { cleanWorlds, unwrap, type World, world } from "../helpers/stopWorld.ts"
 
@@ -108,6 +119,31 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   // It starts only when it is named: a person's new tasks are never sent there.
   expect((await factoryCmd(w.ctx, ["default-for", "project", "alone"])).ok).toBe(false)
 
+  // One that ends red is as much over: its folder goes too, and no later command finds it open.
+  await factory(w, "red", "background")
+  await writeFile(
+    join(w.cwd, ".qualitylayer/factories/red/factory.yaml"),
+    ROUND.replace(
+      "MODE",
+      "background\n  checks: { suites: { ok: { steps: [{ id: ok, run: exit 1 }] } } }",
+    ).replace("page: none", "page: none, suite: ok"),
+  )
+  const { task: red } = unwrap(
+    await startTaskCmd(w.ctx, ["Round of red", "--factory", "local/red"]),
+  ) as { task: string }
+  const at = await readTaskFactoryRun(w.ctx, (await w.load(red)).runtimeDir)
+  const attempt = at?.executingAttemptId ?? ""
+  const over = await factoryCmd(w.ctx, [
+    "complete",
+    "--attempt",
+    attempt,
+    "--not-run",
+    "It stays so",
+  ])
+  expect(JSON.stringify(unwrap(over))).toContain("The run is over")
+  expect((await w.load(red)).stage).toBe("abandoned")
+  expect(await readdir(join(w.cwd, "docs/plans"))).toEqual([])
+
   expect(await w.git("status", "--short", "docs")).toBe("")
 
   const watched = await round("watched")
@@ -119,3 +155,183 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   const runs = unwrap(await factoryCmd(w.ctx, ["runs", "watched", "--json"]))
   expect(runs).toMatchObject({ runs: [{ archived: true, waitingOnHuman: false }] })
 })
+
+const PULLS = `schemaVersion: "0.2.0"
+name: Pull requests
+repositories: []
+workerDefaults: { model: ql/role }
+x-qualitylayer:
+  profile: 1
+  kind: review
+  runs: background
+  triggers: { localActivation: required }
+  checks:
+    suites:
+      mine: { label: Mine, steps: [{ id: fixed, run: "test -f ../fixed*" }] }
+      told: { label: Told, steps: [{ id: told, run: "test ! -f ../red*" }] }
+blueprint:
+  worker: lead
+  start: { to: mine }
+  stages:
+    mine:
+      displayName: Mine
+      worker: lead
+      prompt: Fix what is red.
+      to: reviews
+      x-qualitylayer: { surface: stage, suite: mine, work: "cat ../mine*" }
+    reviews:
+      displayName: Reviews
+      worker: lead
+      prompt: Read them.
+      to: tell
+      x-qualitylayer: { surface: stage, work: "sh ../reviews* | cat" }
+    tell:
+      displayName: Tell
+      worker: lead
+      prompt: Say what is left.
+      to: end
+      x-qualitylayer: { surface: stage, suite: told }
+`
+const HOURLY = `---
+enabled: true
+stage: mine
+triggers: [{ provider: schedule, event: cron_fired, schedule: { name: hourly, cron: "0 * * * *" } }]
+x-qualitylayer: { enabledLocally: false }
+---
+`
+
+test("a round starts only for something new, skips what cannot run, and ends whatever happens to it", async () => {
+  const w = await world()
+  await factory(w, "pulls", "background")
+  const folder = join(w.cwd, ".qualitylayer/factories/pulls")
+  await writeFile(join(folder, "factory.yaml"), PULLS)
+  await mkdir(join(folder, "automations/hourly"), { recursive: true })
+  await writeFile(join(folder, "automations/hourly/automation.md"), HOURLY)
+  const open = (name: string, text: string) => writeFile(join(w.root, name), text)
+  await open("reviews", "exit 0")
+  await open("mine", "")
+  // An agent of the person's, found on their PATH; what works in its place is below.
+  const bin = join(w.root, "bin")
+  await mkdir(bin)
+  await writeFile(join(bin, "claude"), "#!/bin/sh\n")
+  await chmod(join(bin, "claude"), 0o755)
+  let hours = 0
+  const get = (name: string) =>
+    name === "PATH" ? `${bin}:${process.env.PATH}` : w.ctx.env.get(name)
+  const ctx: Ctx = {
+    ...w.ctx,
+    env: { ...w.ctx.env, get },
+    clock: { ...w.ctx.clock, now: () => Date.now() + hours * 3_600_000 },
+    admission: { check: async () => ({ ok: true, data: {} }) } as unknown as Ctx["admission"],
+  }
+
+  const asked: string[] = []
+  const found: (string | null)[] = []
+  const parts: RoundParts = {
+    holds: async () => ({ ok: true }),
+    agent: async (_ctx, { prompt }) => {
+      asked.push(prompt)
+      found.push((await resolveTask(ctx, w.repo))?.slug ?? null)
+      if (prompt.includes("The try before you")) await open("fixed", "")
+      return { ok: true, text: "Pushed.", usage: { fresh: 1, cached: 2, output: 3, ms: 4 } }
+    },
+    actions: async () => ({
+      act: async () => ({ ok: true, text: "" }),
+      done: () => ["Pushed to #1"],
+      close: async () => {},
+    }),
+    mailbox: async () => ({ close: async () => {} }),
+    help: () => "./round push <n>",
+  }
+
+  const ref = { projectId: w.repo.id, checkoutId: checkoutIdOf(w.cwd), factoryId: "pulls" }
+  const enabled = { ref, checkoutRoot: w.cwd, automationId: "hourly" }
+  const definition = await currentDefinition(ctx, factoryEngine, enabled)
+  if (!definition) throw new Error("No definition")
+  await setAutomationLocallyEnabled(
+    ctx,
+    { ...enabled, ...definition },
+    { automationId: "hourly", enabled: true },
+  )
+  const entry = () => readSchedulerEntry(ctx, ref, "hourly")
+  let slug = ""
+  /** One tick; the round it starts works at once, or its process dies before it did anything. */
+  const tick = async (later: number, dies = false) => {
+    hours += later
+    let started = 0
+    await tickAllEnabledInboundAutomations(ctx, async (event) => {
+      started++
+      if (!event.work) return dispatchInboundAutomationTask(ctx, event)
+      await startRound(ctx, event, event.work, parts, async (_at, task) => {
+        slug = task.slug
+        const gone = Bun.spawn(["true"])
+        await gone.exited
+        return gone.pid
+      })
+      if (!dies) await runRound(ctx, slug, parts)
+    })
+    return started
+  }
+  const run = async () => readTaskFactoryRun(ctx, (await w.load(slug)).runtimeDir)
+
+  await tick(0)
+  expect(await tick(1)).toBe(0)
+  expect((await entry())?.lastOutcome).toBe("no-op")
+
+  // Mine has work and Reviews no sign-in, in a pipe that hides it: the others go on.
+  await open("mine", "#1 red")
+  await open("reviews", "echo 'gh auth login' >&2; exit 4")
+  expect(await tick(1)).toBe(1)
+  expect(asked).toHaveLength(3)
+  expect(asked[0]).toContain("#1 red")
+  expect(asked[1]).toContain("Mine is not done: 1 failed")
+  // The person's own session is never led to it.
+  expect(found).toEqual([null, null, null])
+  expect(await run()).toMatchObject({
+    status: "completed",
+    attempts: [
+      {
+        stageId: "mine",
+        status: "passed",
+        output: expect.stringContaining("Pushed to #1"),
+        usage: { fresh: 2, cached: 4, output: 6, ms: 8 },
+      },
+      { stageId: "reviews", status: "incomplete", output: "Not run: gh auth login" },
+      { stageId: "tell", status: "passed" },
+    ],
+  })
+  expect(await entry()).toMatchObject({
+    lastOutcome: "dispatched",
+    lastError: "Reviews: gh auth login",
+  })
+  expect((await entry())?.round).toBeUndefined()
+
+  // The same as last time is nothing new; a missing sign-in is still said.
+  expect(await tick(1)).toBe(0)
+  expect(await entry()).toMatchObject({
+    lastOutcome: "failed",
+    lastError: "Reviews: gh auth login",
+  })
+  await open("reviews", "exit 0")
+
+  // Its process dies: the next tick closes it, and the work is taken up again.
+  await open("mine", "#2 red")
+  expect(await tick(1, true)).toBe(1)
+  expect(await tick(0)).toBe(0)
+  expect(await run()).toMatchObject({
+    status: "cancelled",
+    attempts: [{ output: expect.stringContaining("The round stopped here") }],
+  })
+  expect((await entry())?.lastOutcome).toBe("failed")
+  await open("red", "")
+  expect(await tick(1)).toBe(1)
+  expect(asked[3]).toContain("Pushed to #1")
+  expect(asked[3]).toContain("#2 red")
+
+  // The last stage stayed red: over, and in nobody's way.
+  expect(await run()).toMatchObject({ status: "failed" })
+  expect((await w.load(slug)).stage).toBe("abandoned")
+  expect(await resolveTask(ctx, w.repo)).toBeNull()
+  expect(await readdir(join(w.cwd, "docs/plans"))).toEqual([])
+  await rm(join(w.root, "red"))
+}, 60_000)

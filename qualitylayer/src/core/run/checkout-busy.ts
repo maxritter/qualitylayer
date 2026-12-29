@@ -96,15 +96,19 @@ async function terminalHere(ctx: Ctx, task: Place, here: string): Promise<boolea
   return false
 }
 
-async function read(ctx: Ctx, task: Place): Promise<CheckoutBusy | null> {
+/** Whether an agent session other than this task's own works in its checkout. */
+export async function sessionHere(ctx: Ctx, task: Place): Promise<boolean> {
   const here = await canonical(task.repoRoot)
+  return (await appRunHere(ctx, task, here)) || (await terminalHere(ctx, task, here))
+}
+
+async function read(ctx: Ctx, task: Place): Promise<CheckoutBusy | null> {
   const changed = await changedFiles(ctx, task)
   // A new worktree starts from HEAD, without the uncommitted edits to a file the Plan changes: the
   // build stays where those edits are, whatever else holds the checkout.
   const overlap = await overlapCount(ctx, task, changed)
   if (overlap > 0) return { kind: "overlap", count: overlap }
-  if ((await appRunHere(ctx, task, here)) || (await terminalHere(ctx, task, here)))
-    return { kind: "session" }
+  if (await sessionHere(ctx, task)) return { kind: "session" }
   return changed.paths.size > 0 ? { kind: "changes", count: changed.paths.size } : null
 }
 

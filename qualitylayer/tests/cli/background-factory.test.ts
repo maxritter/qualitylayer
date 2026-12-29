@@ -24,7 +24,8 @@ import { setArchived } from "../../src/core/task/archive.ts"
 import { openQuestion } from "../../src/core/task/question.ts"
 import { resolveTask, type Task } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
-import { listAllTasks } from "../../src/server/api.ts"
+import { documentsFs } from "../../src/publication-fs.ts"
+import { listAllTasks, taskDetail } from "../../src/server/api.ts"
 import { cleanWorlds, unwrap, type World, world } from "../helpers/stopWorld.ts"
 
 afterAll(cleanWorlds)
@@ -133,8 +134,15 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   })
   expect(alone.said).not.toContain("page-report")
   expect(alone.done).toContain("The run is over")
+  const opened = async (slug: string) =>
+    unwrap(await taskDetail(w.ctx, `${w.repo.id}~${slug}`)).title
+  expect(await opened(alone.slug)).toBe("Round of alone")
   // The answer after its last command is the run's too; what the same chat does later is not.
   const task = await w.load(alone.slug)
+  // Its documents are read where they were kept, and nothing else of the home with them.
+  const beside = documentsFs(w.ctx, { ...task, dir: task.runtimeDir })
+  const other = join(task.runtimeDir, "events.ndjson")
+  expect(await beside.readFile(other).catch(String)).toContain("escapes the task")
   const listed = async () => unwrap(await factoryCmd(w.ctx, ["runs", "alone", "--json"]))
   const spent = { tokens: 2220, cached: 2000, output: 20 }
   await taskCost(w.ctx, task)
@@ -152,7 +160,7 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   expect(await readdir(join(w.cwd, "docs/plans"))).toEqual([cut.task])
   await setArchived(w.ctx, await w.load(cut.task), true)
   expect(await readdir(join(w.cwd, "docs/plans"))).toEqual([])
-  expect((await w.load(cut.task)).title).toBe("Cut round")
+  expect(await opened(cut.task)).toBe("Cut round")
   // It starts only when it is named: a person's new tasks are never sent there.
   expect((await factoryCmd(w.ctx, ["default-for", "project", "alone"])).ok).toBe(false)
 

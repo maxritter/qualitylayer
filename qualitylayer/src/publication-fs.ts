@@ -165,7 +165,22 @@ export function publicationFs(fs: Fs, anchor: string, folder: string): Fs {
   }
 }
 
-export function publicationContext(ctx: Ctx, task: { repoRoot: string; dir: string }): Ctx {
+/** Where a finished background run's documents go (core/task/ended-round.ts). */
+export const keptDocuments = (runtimeDir: string): string => join(runtimeDir, "documents")
+
+type DocumentsPlace = { repoRoot: string; dir: string; runtimeDir?: string | undefined }
+
+/** The folder a task's documents may not leave: its repository, or its own records once they were kept there. */
+const anchorOf = ({ repoRoot, dir, runtimeDir }: DocumentsPlace): string =>
+  runtimeDir !== undefined && resolve(dir) === resolve(keptDocuments(runtimeDir))
+    ? runtimeDir
+    : repoRoot
+
+/** The files of a task's documents, read without following a link out of them. */
+export const documentsFs = (ctx: Ctx, task: DocumentsPlace): Fs =>
+  ctx.fs.forPublication?.(anchorOf(task), task.dir) ?? ctx.fs
+
+export function publicationContext(ctx: Ctx, task: DocumentsPlace): Ctx {
   if (ctx.fs.forPublication === undefined) throw new Error("Safe publication reads are unavailable")
-  return { ...ctx, fs: ctx.fs.forPublication(task.repoRoot, task.dir) }
+  return { ...ctx, fs: documentsFs(ctx, task) }
 }

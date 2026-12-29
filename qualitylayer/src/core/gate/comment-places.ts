@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { documentsFs } from "../../publication-fs.ts"
 import { type ArtifactAnchor, isArtifactDoc } from "../artifact/format.ts"
 import { passageBlocks, placeQuote } from "../docs/passage.ts"
 import type { Task } from "../task/store.ts"
@@ -17,7 +18,7 @@ type PassageBlocks = ReturnType<typeof passageBlocks>
 
 async function loadPassageDocuments(
   ctx: Ctx,
-  task: { dir?: string; repoRoot?: string | null },
+  task: { dir?: string; repoRoot?: string | null; runtimeDir?: string },
   docs: Iterable<string>,
 ): Promise<Map<string, PassageBlocks>> {
   const documents = new Map<string, PassageBlocks>()
@@ -25,9 +26,8 @@ async function loadPassageDocuments(
   for (const doc of docs) {
     if (!/^\d{2}-[a-z-]+\.md$/.test(doc)) continue
     try {
-      const fs = task.repoRoot
-        ? (ctx.fs.forPublication?.(task.repoRoot, task.dir) ?? ctx.fs)
-        : ctx.fs
+      const { repoRoot, dir, runtimeDir } = task
+      const fs = repoRoot ? documentsFs(ctx, { repoRoot, dir, runtimeDir }) : ctx.fs
       documents.set(doc, passageBlocks(await fs.readFile(join(task.dir, doc))))
     } catch {
       /* A missing document leaves its passage unplaced. */
@@ -50,7 +50,7 @@ export async function commentPlaces<
   T extends { doc: string; quote: string; before?: string; after?: string; section?: string },
 >(
   ctx: Ctx,
-  task: { dir?: string; repoRoot?: string | null },
+  task: { dir?: string; repoRoot?: string | null; runtimeDir?: string },
   comments: T[],
 ): Promise<(T & { where: NonNullable<Comment["where"]> })[]> {
   const quotedDocs = new Set(comments.filter((c) => c.quote !== "").map((c) => c.doc))

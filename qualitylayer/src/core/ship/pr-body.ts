@@ -4,6 +4,7 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { documentsFs } from "../../publication-fs.ts"
 import { RECORDS_DIR } from "../docs/names.ts"
 import { sectionRanges } from "../docs/rules/types.ts"
 import { withDataAsText } from "../factory-runtime/data-text.ts"
@@ -70,7 +71,7 @@ export async function describeChange(ctx: Ctx, task: Task, closing?: ClosingPass
   if (drawn !== "") return drawn
   const proof = stop === null ? null : await stopProof(ctx, task, stop, { closing })
   const path = descriptionPath(task)
-  const fs = ctx.fs.forPublication?.(task.repoRoot, task.dir) ?? ctx.fs
+  const fs = documentsFs(ctx, task)
   const body = (await fs.exists(path))
     ? pullRequestBody(await withDataAsText(ctx, task, await fs.readFile(path)), proof?.facts?.words)
     : ""

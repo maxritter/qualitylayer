@@ -1,5 +1,6 @@
 import { dirname, join } from "node:path"
 import type { Ctx } from "../ctx.ts"
+import { documentsFs } from "../publication-fs.ts"
 import type { CheckRecord } from "./checks.ts"
 import { agentFileOf, CHECKS_RECORD } from "./docs/names.ts"
 import { sectionRanges } from "./docs/rules/types.ts"
@@ -65,7 +66,7 @@ export async function hasChecksRecord(ctx: Ctx, task: Pick<RecordTask, "runtimeD
 
 /** Only the legacy section is displayed. Its original file and the receipt's verdicts are untouched. */
 async function earlierChecks(ctx: Ctx, task: RecordTask): Promise<string> {
-  const fs = ctx.fs.forPublication?.(task.repoRoot, task.dir) ?? ctx.fs
+  const fs = documentsFs(ctx, task)
   const source = join(task.dir, agentFileOf("implement"))
   if (!(await fs.exists(source))) return ""
   const markdown = await fs.readFile(source)
@@ -101,7 +102,7 @@ export async function materializeChecksRecord(ctx: Ctx, task: RecordTask): Promi
   const markdown = await checksMarkdown(ctx, task)
   if (markdown === null) return null
   const path = join(task.dir, CHECKS_RECORD)
-  const fs = ctx.fs.forPublication?.(task.repoRoot, task.dir) ?? ctx.fs
+  const fs = documentsFs(ctx, task)
   const current = async () => ((await fs.exists(path)) ? await fs.readFile(path) : null)
   // Ordinary Reader opens must be read-only. A lock directory itself wakes the file watcher.
   if ((await current()) === markdown) return markdown

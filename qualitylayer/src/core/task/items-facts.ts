@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { documentsFs } from "../../publication-fs.ts"
 import { numberedItems } from "../briefs.ts"
 import { withoutAdded } from "../docs/added.ts"
 import { sectionText } from "../docs/build-log.ts"
@@ -67,7 +68,7 @@ export async function checkFacts(ctx: Ctx, task: Task, review: string | null): P
         : `${questions} research ${questions === 1 ? "question" : "questions"} awaiting records`,
     )
   }
-  const fs = ctx.fs.forPublication?.(task.repoRoot, task.dir) ?? ctx.fs
+  const fs = documentsFs(ctx, task)
   const probes = (
     await Promise.all(
       parsePrerequisites(planText).rows.map((row) => hasSavedProbeOutput(fs, task.dir, row)),

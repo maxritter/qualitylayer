@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { documentsFs } from "../../publication-fs.ts"
 import type { DocEntry } from "../../server/api.ts"
 import { hasChecksRecord, materializeChecksRecord } from "../check-receipts.ts"
 import { byCode } from "../code-order.ts"
@@ -15,8 +16,6 @@ import type { Task } from "../task/store.ts"
 
 type Holder = Pick<Task, "dir" | "repoRoot" | "earlier"> &
   Partial<Pick<Task, "repoId" | "slug" | "runtimeDir">>
-const guarded = (ctx: Ctx, task: Holder) =>
-  ctx.fs.forPublication?.(task.repoRoot, task.dir) ?? ctx.fs
 /** A research helper's report as it wrote it (`research/r1.md`). Arbitrary files are not records. */
 const RESEARCH_REPORT = new RegExp(`^${RESEARCH_DIR}/[A-Za-z0-9][\\w-]{0,80}\\.md$`)
 /** A recorded terminal output: of the acceptance test (core/review/screens.ts names it), or of `check step`. */
@@ -34,7 +33,7 @@ export async function readRecord(ctx: Ctx, task: Task, path: string): Promise<st
     return memoryActivityText(await readMemoryActivity(ctx, task.repoId, task.slug))
   }
   if (path === PULL_REQUEST_BODY_RECORD) {
-    const fs = guarded(ctx, task)
+    const fs = documentsFs(ctx, task)
     const sent = join(task.dir, PULL_REQUEST_BODY_RECORD)
     if (await fs.exists(sent)) return (await fs.readFile(sent)).slice(0, 200000)
     if (!(await fs.exists(join(task.dir, NAMES.verify))))
@@ -43,10 +42,10 @@ export async function readRecord(ctx: Ctx, task: Task, path: string): Promise<st
   }
   if (!RESEARCH_REPORT.test(path) && !OUTPUT_RECORD.test(path))
     throw new Error("Only this task's registered text records can be read.")
-  return (await guarded(ctx, task).readFile(join(task.dir, path))).slice(0, 200000)
+  return (await documentsFs(ctx, task).readFile(join(task.dir, path))).slice(0, 200000)
 }
 export async function recordIndex(ctx: Ctx, task: Holder): Promise<DocEntry[]> {
-  const fs = guarded(ctx, task)
+  const fs = documentsFs(ctx, task)
   const rows: DocEntry[] = []
   if (task.runtimeDir && (await hasChecksRecord(ctx, { ...task, runtimeDir: task.runtimeDir }))) {
     rows.push({

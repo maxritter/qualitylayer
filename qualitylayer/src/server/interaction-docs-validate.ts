@@ -8,7 +8,7 @@ import {
 } from "../core/interaction-docs/attachments.ts"
 import type { Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
-import { publicationReadRefusal } from "../publication-fs.ts"
+import { documentsFs, publicationReadRefusal } from "../publication-fs.ts"
 import { type DocumentReadFailure, failDocs } from "./interaction-docs-read.ts"
 
 export type DocumentReadContext = { doc: string; artifact: boolean; thread: unknown }
@@ -144,7 +144,7 @@ export async function verifyTargetDocument(
       ? failDocs("This is not a document of this task.")
       : null
   }
-  const fs = ctx.fs.forPublication?.(task.repoRoot, task.dir) ?? ctx.fs
+  const fs = documentsFs(ctx, task)
   if (!(await fs.exists(join(task.dir, doc)))) return failDocs("This artifact no longer exists.")
   // A phase note is the person's input; commentPlaces independently locates its supplied quote.
   if (

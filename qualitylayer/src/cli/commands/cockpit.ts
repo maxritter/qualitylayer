@@ -9,6 +9,7 @@ import { NAMES } from "../../core/docs/names.ts"
 import { loginPath, mergedPath } from "../../core/login-path.ts"
 import { resolveRepo } from "../../core/paths.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { documentsFs } from "../../publication-fs.ts"
 import {
   cockpitUrl,
   ensureCockpit,
@@ -68,7 +69,7 @@ async function cockpitLink(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
     .trim()
   let slug = headingSlug(words)
   if (words && Object.values(NAMES).includes(doc)) {
-    const fs = ctx.fs.forPublication?.(task.data.repoRoot, task.data.dir) ?? ctx.fs
+    const fs = documentsFs(ctx, task.data)
     const markdown = await fs.readFile(join(task.data.dir, doc)).catch(() => "")
     slug = documentHeadings(markdown).find((each) => each.text === words)?.slug ?? slug
   }

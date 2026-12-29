@@ -29,13 +29,14 @@ Run `qualitylayer factory schema --list` to inspect the pinned JSON Schemas bund
 | --- | --- | --- |
 | `profile` | `1` | Pins QualityLayer Factory Profile v1 |
 | `kind` | `task` \| `review` \| `automation` | A task, a review of an existing change or an automation |
-| `runs` | `supervised` \| `background` | Whether every run is in the App and waits for you (default), or an agent works through it alone and it stands only under **Runs** |
+| `runs` | `supervised` \| `background` | Whether every run is in the App and waits for you (default), or an agent works through it alone and it stands only under **Runs**. With a trigger it runs as a round, see `triggers` |
 | `workspace` | `{ mode: worktree \| branch \| checkout \| launch-choice }` | Describes where the factory expects to build; you choose it in New task or when the build starts |
 | `parameters` | Map of `enum`, `boolean`, `number` or `string` parameters | Exposed on the New task card (e.g. `approvalCadence`, `securityScans`) |
 | `checks.suites.<id>` | `{ label, steps[], parallel?, concurrency? }` | Named 0-token check suite referenced by `stage.x-qualitylayer.suite`. With `parallel: true`, up to `concurrency.max` checks (default 3) run at once |
 | `reviews.<id>` | `{ kind, mode, worker, blocking?, familyConstraint? }` | Review lane referenced by `stage.x-qualitylayer.parallel` |
 | `pr` | `{ forge, create: { gate, confirm }, merge, watch }` | Separate PR creation (`publish` gate); `merge: never` by default |
 | `triggers` | `{ from, localActivation, missed, overlap, minPlanLeftPercent }` | Trigger policy and sleep coalescing |
+| `triggers`, for a round | `{ repositories, prPolicy, commands, read }` | What a `runs: background` factory may do when a trigger starts it: `prPolicy` with `ownPrs: { push: auto, reply: auto, merge: when-approved }` and `teammatePrs: { review: auto, approve: auto }`, your own `commands` by name, and folders in your home its tools `read`. What is not named, it only reports |
 
 ## Stage `x-qualitylayer` keys {#stage-keys}
 
@@ -43,7 +44,8 @@ Run `qualitylayer factory schema --list` to inspect the pinned JSON Schemas bund
 | --- | --- |
 | `surface` | `plan` \| `build` \| `checks` \| `reviews` \| `verify` \| `stage` |
 | `page` | On a `plan`, `build` or `verify` stage: a Markdown file with [what its page always shows or leaves out](../factories/authoring.mdx#page-sections), such as `pages/plan.md`. It takes the place of `sections` and the Plan's `blocks`. On any other stage only `none`: no page is drawn, and you read the stage's output before you decide |
-| `suite` | Check suite QualityLayer runs itself when the agent completes this stage. A red required check sends the change back; one that cannot run is recorded as not run |
+| `suite` | Check suite QualityLayer runs itself when the agent completes this stage. A red required check takes the stage's `suite.failed` edge; without one the stage stays until the check passes. `onFail: evidence-only` records it and goes on. One that cannot run is recorded as not run |
+| `work` | In a round: a command that prints what is open for this stage. When it prints nothing, or the same as last time, no agent starts. When it fails, the stage is recorded as not run and the round goes on |
 | `sections` | On the `plan` stage: the building blocks and your own sections the Plan shows, as in the example below |
 | `parallel` | Reviews handed to fresh reviewers in this stage. When you or the factory named another agent for a review, QualityLayer starts that agent itself, read-only. With **Second opinion** on in Settings it also does so for a review that asks for another model family. One whose `when` does not hold is not needed; one whose `mode` is `off` is not run |
 | `loop` | `{ maxRounds: number \| null, onBlocked: "ask" \| "handback" \| "stop" }` |

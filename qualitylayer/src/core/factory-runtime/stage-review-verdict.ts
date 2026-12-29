@@ -86,7 +86,7 @@ function recordFrom(
     summary:
       findings.length === 0
         ? "No findings"
-        : `${findings.length} ${findings.length === 1 ? "finding" : "findings"}`,
+        : `${findings.length} ${findings.length === 1 ? "finding" : "findings"}${blocking > 0 ? "" : ", none blocks"}`,
     ...(reason ? { reason } : {}),
     durationMs: Math.max(0, now - assignment.at),
     findings,

@@ -669,6 +669,8 @@ export type FactoryStageDef = {
   /** Stage component this stage instantiates (data schema + Tier 1/2 renderer resolve through it). */
   component?: ComponentRef
   suite?: string
+  /** Rounds only: the command that prints what is open for this stage; nothing printed, nothing to do. */
+  work?: string
   parallel?: readonly string[]
   concurrencyMax?: number
   span?: SourceSpan
@@ -699,8 +701,17 @@ export type AutomationPolicy = {
       reply?: "confirm" | "auto"
       merge?: "never" | "confirm" | "when-approved"
     }
-    teammatePrs?: { review?: "draft" | "auto"; push?: "never"; merge?: "never" }
+    teammatePrs?: {
+      review?: "draft" | "auto"
+      approve?: "never" | "auto"
+      push?: "never"
+      merge?: "never"
+    }
   }
+  /** Rounds only: commands the agent may have run by name, with the person's sign-ins. */
+  commands?: Readonly<Record<string, string>>
+  /** Rounds only: folders in the home (`~/.bun`) its tools need; the rest of the home is closed. */
+  read?: readonly string[]
   escalations?: { mode: "runs-inbox"; on?: readonly string[] }
 }
 export type FactoryAutomationDef = AutomationPolicy & {
@@ -714,28 +725,11 @@ export type FactoryAutomationDef = AutomationPolicy & {
     filter?: Readonly<Record<string, unknown>>
     schedule?: { name?: string; cronUtc: string }
   }>
-  eventsVia?: { via: "polling" | "local-listener"; intervalSeconds: number }
   missed: "coalesce" | "skip"
   maxLatenessSeconds?: number
   overlap: "skip" | "queue-one"
   pullRequests?: "authored-by-me" | "all-open"
-  dedupeKey?: readonly (
-    | "forge"
-    | "repository"
-    | "pull-request"
-    | "event"
-    | "head"
-    | "delivery-id"
-  )[]
   dedupeAgainst?: readonly ("standard-pr-watch" | "claude-scheduled-tasks" | "forge-webhook")[]
-  taskMode: "none" | "link-existing" | "create"
-  grants: readonly OutwardAction[]
-  worktreeCleanup?: {
-    when: "never" | "merged"
-    requireClean: true
-    requireOwned: true
-    requireInactive: true
-  }
   automationFile: string
 }
 
@@ -919,6 +913,8 @@ export type StageAttemptRecord = {
   evidenceRefs: readonly string[]
   /** What a stage of the factory's own produced, in Markdown, as its page shows it. */
   output?: string
+  /** What the round's agent used for this stage, as it reported it itself; all its tries together. */
+  usage?: AgentUsage
   /** Structured check & command-review records executed in this attempt. */
   checkRecords?: readonly ComponentCheckRecord[]
   /** Reviews handed to a fresh reviewer in this attempt; each verdict lands in `checkRecords`. */
@@ -998,7 +994,10 @@ export type FactoryRunRow = Pick<
   }
 
 /** `cached` is the part of `tokens` read again from the model's cache, which costs a fraction. */
-export type FactoryStageUsage = { ms: number; tokens: number; cached: number }
+export type FactoryStageUsage = { ms: number; tokens: number; cached: number; output?: number }
+
+/** Tokens and time of one headless agent: `fresh` is input the cache did not hold. */
+export type AgentUsage = { fresh: number; cached: number; output: number; ms: number }
 
 export type ResolvedFactoryRun = {
   reducerVersion: 1

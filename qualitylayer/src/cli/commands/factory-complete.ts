@@ -26,6 +26,17 @@ const WORD: Record<ComponentCheckRecord["outcome"], string> = {
   unverified: "not run",
 }
 
+/** What passed with findings still says so: nobody may read "passed" as "nothing found". */
+function heldNothing(records: readonly ComponentCheckRecord[]): string {
+  const count = records
+    .filter(({ outcome }) => outcome === "passed")
+    .reduce((sum, { findings }) => sum + findings.length, 0)
+  if (count === 0) return ""
+  return count === 1
+    ? "1 finding does not block: fix it or name it in the result."
+    : `${count} findings do not block: fix them or name them in the result.`
+}
+
 /** `Pre-PR Checks: 2 passed, 1 not run.`, with one line per result that is not a pass. */
 function resultLine({ stage, records, page = "" }: CompletedStage): string {
   if (records.length === 0)
@@ -38,6 +49,7 @@ function resultLine({ stage, records, page = "" }: CompletedStage): string {
   const open = records.filter((r) => r.outcome === "unavailable" || r.outcome === "unverified")
   return [
     `${stage.displayName}: ${[...counts].map(([word, n]) => `${n} ${word}`).join(", ")}.`,
+    heldNothing(records),
     foundBlock(open),
     page,
   ]

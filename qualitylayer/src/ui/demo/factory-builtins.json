@@ -2775,16 +2775,10 @@
                 }
               }
             ],
-            "eventsVia": {
-              "via": "polling",
-              "intervalSeconds": 300
-            },
             "missed": "coalesce",
             "maxLatenessSeconds": 3000,
             "overlap": "skip",
             "pullRequests": "all-open",
-            "taskMode": "none",
-            "grants": [],
             "automationFile": "automations/maintain/automation.md"
           }
         },
@@ -2793,11 +2787,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "0f5de4421cba109c0775f2f9d70821729fe8aa9b4104a62c0a155279974db3e0",
+      "treeDigest": "911e3fc249149bbd00747e6db5a94919c9ae37c24879823e17814d3bd80d4012",
       "files": {
         "automations/maintain/automation.md": {
-          "content": "---\ndisplayName: Report on open pull requests\nenabled: true\nstage: triage\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      name: hourly-at-13\n      cron: \"13 * * * *\"\nx-qualitylayer:\n  enabledLocally: false\n  events:\n    via: polling\n    interval: 5m\n  missed: coalesce\n  maxLateness: 50m\n  overlap: skip\n  pullRequests: all-open\n  task: none\n  dispatchMode: run-log\n  delta: { heads: true, comments: true, builds: true, approvals: true }\n  prPolicy:\n    ownPrs: { push: confirm, reply: confirm, merge: confirm }\n    teammatePrs: { review: draft, push: never, merge: never }\n  escalations:\n    mode: runs-inbox\n---\n\nAt minute 13 of every hour (UTC), compare each open pull request's head, comments, build and approvals with the last check through your own forge CLI. Nothing new ends the check at once and costs no tokens. A change is reported as one run in this factory's Runs tab.\n",
-          "sha256": "6f49c4c5e80a25d680729c84de74f0d6213c6575e559bded74cdce70c743d115"
+          "content": "---\ndisplayName: Report on open pull requests\nenabled: true\nstage: triage\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      name: hourly-at-13\n      cron: \"13 * * * *\"\nx-qualitylayer:\n  enabledLocally: false\n  missed: coalesce\n  maxLateness: 50m\n  overlap: skip\n  pullRequests: all-open\n  dispatchMode: run-log\n  delta: { heads: true, comments: true, builds: true, approvals: true }\n  prPolicy:\n    ownPrs: { push: confirm, reply: confirm, merge: confirm }\n    teammatePrs: { review: draft, push: never, merge: never }\n  escalations:\n    mode: runs-inbox\n---\n\nAt minute 13 of every hour (UTC), compare each open pull request's head, comments, build and approvals with the last check through your own forge CLI. Nothing new ends the check at once and costs no tokens. A change is reported as one run in this factory's Runs tab.\n",
+          "sha256": "078dff160a6068f058b1b7d761ca6155e3aecc951445a822c45087727aa55458"
         },
         "factory.yaml": {
           "content": "# ql/blueprint/continuous-pr-maintainer: an hourly report on every open pull request, across repositories.\n# Open Factory Spec 0.2.0 + x-qualitylayer profile 1. It only reads: nothing is pushed, posted or merged.\nschemaVersion: \"0.2.0\"\nname: Pull request report\ndescription: \"Every hour, a report on all open pull requests in this repository or the ones you list: what changed and what needs you. It only reads.\"\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: automation\n  category: Pull requests\n  icon: git-pull-request-arrow\n  permissions:\n    max: own\n    unattendedMax: own\n  triggers:\n    from: []\n    localActivation: required\n    missed: coalesce\n    overlap: skip\n    minPlanLeftPercent: 20\n    dispatchMode: run-log\n\nblueprint:\n  worker: lead\n  start:\n    to: triage\n  stages:\n    triage:\n      displayName: Triage\n      worker: lead\n      prompt: { file: stages/triage.md }\n      inputs: The pull requests whose head, comments, build or approvals changed since the last check, per repository.\n      outputs: One line per pull request with what changed and what needs you, in this factory's Runs tab.\n      to: end\n      x-qualitylayer:\n        surface: stage\n        icon: git-pull-request\n        questions: \"off\"\n        session: { start: fresh, writes: none }\n        memory: read-only\n",
@@ -7524,6 +7518,10 @@
             "kind": "security",
             "label": "Security audit",
             "mode": "always",
+            "when": {
+              "param": "blockOnMedium",
+              "is": false
+            },
             "worker": "auditor",
             "briefFile": "prompts/security-audit.md",
             "isolation": "auto",
@@ -7531,6 +7529,26 @@
             "fallbackOtherwise": "fresh-session",
             "required": true,
             "writes": "none",
+            "blockingSeverities": ["critical", "high"],
+            "recheck": "failed-only"
+          },
+          "audit-strict": {
+            "id": "audit-strict",
+            "kind": "security",
+            "label": "Security audit, medium findings block",
+            "mode": "always",
+            "when": {
+              "param": "blockOnMedium",
+              "is": true
+            },
+            "worker": "auditor",
+            "briefFile": "prompts/security-audit.md",
+            "isolation": "auto",
+            "familyConstraint": "any",
+            "fallbackOtherwise": "fresh-session",
+            "required": true,
+            "writes": "none",
+            "blockingSeverities": ["critical", "high", "medium"],
             "recheck": "failed-only"
           },
           "independent": {
@@ -7564,7 +7582,7 @@
           },
           "requires": {
             "suites": ["security"],
-            "reviews": ["audit"],
+            "reviews": ["audit", "audit-strict"],
             "finalTree": true
           },
           "create": {
@@ -7599,8 +7617,8 @@
                   "final": false,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 125,
-                    "endLine": 127
+                    "startLine": 136,
+                    "endLine": 138
                   }
                 }
               },
@@ -7613,8 +7631,8 @@
                   "gate": "plan",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 129,
-                    "endLine": 131
+                    "startLine": 140,
+                    "endLine": 142
                   }
                 },
                 {
@@ -7624,8 +7642,8 @@
                   "gate": "plan",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 132,
-                    "endLine": 134
+                    "startLine": 143,
+                    "endLine": 145
                   }
                 }
               ],
@@ -7655,8 +7673,8 @@
               ],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 119,
-                "endLine": 141
+                "startLine": 130,
+                "endLine": 152
               }
             },
             "implement": {
@@ -7688,8 +7706,8 @@
               "memory": "auto",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 143,
-                "endLine": 152
+                "startLine": 154,
+                "endLine": 163
               }
             },
             "checks": {
@@ -7707,8 +7725,8 @@
                   "fact": "suite.failed",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 159,
-                    "endLine": 161
+                    "startLine": 170,
+                    "endLine": 172
                   }
                 },
                 {
@@ -7717,8 +7735,8 @@
                   "fact": "suite.passed",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 162,
-                    "endLine": 164
+                    "startLine": 173,
+                    "endLine": 175
                   }
                 }
               ],
@@ -7738,8 +7756,8 @@
               "suite": "security",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 154,
-                "endLine": 170
+                "startLine": 165,
+                "endLine": 181
               }
             },
             "audit": {
@@ -7757,8 +7775,8 @@
                   "fact": "reviews.blocking",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 177,
-                    "endLine": 179
+                    "startLine": 188,
+                    "endLine": 190
                   }
                 },
                 {
@@ -7767,8 +7785,8 @@
                   "fact": "reviews.clear",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 180,
-                    "endLine": 182
+                    "startLine": 191,
+                    "endLine": 193
                   }
                 }
               ],
@@ -7785,12 +7803,12 @@
                 "onBlocked": "ask"
               },
               "memory": "read-only",
-              "parallel": ["security", "security-strict", "audit"],
+              "parallel": ["security", "security-strict", "audit", "audit-strict"],
               "concurrencyMax": 3,
               "span": {
                 "file": "factory.yaml",
-                "startLine": 172,
-                "endLine": 188
+                "startLine": 183,
+                "endLine": 199
               }
             },
             "verify": {
@@ -7809,8 +7827,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 197,
-                    "endLine": 199
+                    "startLine": 208,
+                    "endLine": 210
                   }
                 },
                 "publish": {
@@ -7823,8 +7841,8 @@
                   "action": "pr.create",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 201,
-                    "endLine": 204
+                    "startLine": 212,
+                    "endLine": 215
                   }
                 }
               },
@@ -7837,8 +7855,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 206,
-                    "endLine": 208
+                    "startLine": 217,
+                    "endLine": 219
                   }
                 },
                 {
@@ -7848,8 +7866,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 209,
-                    "endLine": 211
+                    "startLine": 220,
+                    "endLine": 222
                   }
                 }
               ],
@@ -7874,8 +7892,8 @@
               "parallel": ["independent"],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 190,
-                "endLine": 217
+                "startLine": 201,
+                "endLine": 228
               }
             }
           },
@@ -7929,11 +7947,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "ab01cd2d98bf28c25b7747b33595bd86827b63912d1eb6054633407dc3fc0007",
+      "treeDigest": "bf731ba2bd8ff25b9b0fe5964292d4ee9031459bdd541de09075303ccea00de1",
       "files": {
         "factory.yaml": {
-          "content": "# ql/blueprint/security-hardening: close known weaknesses with a threat model, a deterministic suite,\n# an independent audit and a human sign-off. Open Factory Spec 0.2.0 + x-qualitylayer profile 1.\nschemaVersion: \"0.2.0\"\nname: Security hardening\ndescription: For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Security\n  icon: shield-half\n  taskTypes: [feature, bugfix]\n  permissions:\n    unattendedMax: own\n  parameters:\n    securityScans:\n      type: enum\n      label: Security scans\n      description: Auto scans what changed by kind; Always scans on every round.\n      choices:\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: always\n      scope: task\n      stage: checks\n    blockOnMedium:\n      type: boolean\n      label: Block on medium findings\n      description: Medium security findings also go back to the build, not only critical and high.\n      default: true\n      scope: task\n      stage: audit\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      security:\n        label: Security suite\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: zizmor, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }\n\n  reviews:\n    # One security reviewer reads the change; the parameter decides whether a medium finding blocks.\n    security:\n      kind: security\n      label: Security review\n      mode: always\n      when: { param: blockOnMedium, is: false }\n      worker: security-reviewer\n      isolation: read-only-copy\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high] }\n    security-strict:\n      kind: security\n      label: Security review, medium findings block\n      mode: always\n      when: { param: blockOnMedium, is: true }\n      worker: security-reviewer\n      isolation: read-only-copy\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high, medium] }\n    audit:\n      kind: security\n      label: Security audit\n      mode: always\n      worker: auditor\n      brief: { file: prompts/security-audit.md }\n      required: true\n    independent:\n      kind: independent\n      label: Independent review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    writing: { maxWords: 300, firstPerson: true, noEmDash: true }\n    text:\n      checksSummary: one-line-per-check\n    requires:\n      suites: [security]\n      reviews: [audit]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Threat & Trust-Boundary Plan\n      worker: lead\n      prompt: { file: stages/plan.md }\n      outputs: The threat matrix, the mitigations with their tests, and Done means.\n      gates:\n        plan:\n          prompt: Review the trust boundaries, each threat and its mitigation.\n          outputs: Approve, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: The person requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: The person approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n        sections:\n          - { component: ql/plan/threat-matrix, after: approach }\n    implement:\n      displayName: Implement\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The approved Plan and its threat matrix.\n      outputs: The hardened change with one test per mitigation.\n      to: checks\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    checks:\n      displayName: Deterministic Security Suite\n      worker: lead\n      prompt: { file: stages/checks.md }\n      outputs: Recorded scanner and project check results on this exact tree.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: audit\n          when: Every required check passed on this tree.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: security\n        loop: { maxRounds: 5, onBlocked: ask }\n        memory: \"off\"\n    audit:\n      displayName: Security Audit\n      worker: lead\n      prompt: { file: stages/audit.md }\n      outputs: Verified findings with file, line, severity and disposition.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: Every required review ran and its blocking findings are settled.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [security, security-strict, audit]\n        concurrency: { max: 3 }\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: read-only\n    verify:\n      displayName: Human Security Sign-Off\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The hardened change, the suite results and the audit verdicts.\n      outputs: Each mitigation proven on the final tree, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review each threat's mitigation, the proof that it holds, the scan results and the audit verdicts.\n          outputs: Sign off, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person signed off.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: security\n        parallel: [independent]\n        loop: { maxRounds: 3, onBlocked: handback }\n        memory: { read: true, capture: true, maintain: true }\n",
-          "sha256": "66fd13afcf4bd0af9c8e96bdc9a660c9dc7ce1612c5b590637ae8f856e856361"
+          "content": "# ql/blueprint/security-hardening: close known weaknesses with a threat model, a deterministic suite,\n# an independent audit and a human sign-off. Open Factory Spec 0.2.0 + x-qualitylayer profile 1.\nschemaVersion: \"0.2.0\"\nname: Security hardening\ndescription: For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Security\n  icon: shield-half\n  taskTypes: [feature, bugfix]\n  permissions:\n    unattendedMax: own\n  parameters:\n    securityScans:\n      type: enum\n      label: Security scans\n      description: Auto scans what changed by kind; Always scans on every round.\n      choices:\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: always\n      scope: task\n      stage: checks\n    blockOnMedium:\n      type: boolean\n      label: Block on medium findings\n      description: Medium security findings also go back to the build, not only critical and high.\n      default: true\n      scope: task\n      stage: audit\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      security:\n        label: Security suite\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: zizmor, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }\n\n  reviews:\n    # One security reviewer and one auditor read the change; the parameter decides whether a medium finding blocks.\n    security:\n      kind: security\n      label: Security review\n      mode: always\n      when: { param: blockOnMedium, is: false }\n      worker: security-reviewer\n      isolation: read-only-copy\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high] }\n    security-strict:\n      kind: security\n      label: Security review, medium findings block\n      mode: always\n      when: { param: blockOnMedium, is: true }\n      worker: security-reviewer\n      isolation: read-only-copy\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high, medium] }\n    audit:\n      kind: security\n      label: Security audit\n      mode: always\n      when: { param: blockOnMedium, is: false }\n      worker: auditor\n      brief: { file: prompts/security-audit.md }\n      required: true\n      blocking: { severities: [critical, high] }\n    audit-strict:\n      kind: security\n      label: Security audit, medium findings block\n      mode: always\n      when: { param: blockOnMedium, is: true }\n      worker: auditor\n      brief: { file: prompts/security-audit.md }\n      required: true\n      blocking: { severities: [critical, high, medium] }\n    independent:\n      kind: independent\n      label: Independent review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    writing: { maxWords: 300, firstPerson: true, noEmDash: true }\n    text:\n      checksSummary: one-line-per-check\n    requires:\n      suites: [security]\n      reviews: [audit, audit-strict]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Threat & Trust-Boundary Plan\n      worker: lead\n      prompt: { file: stages/plan.md }\n      outputs: The threat matrix, the mitigations with their tests, and Done means.\n      gates:\n        plan:\n          prompt: Review the trust boundaries, each threat and its mitigation.\n          outputs: Approve, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: The person requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: The person approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n        sections:\n          - { component: ql/plan/threat-matrix, after: approach }\n    implement:\n      displayName: Implement\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The approved Plan and its threat matrix.\n      outputs: The hardened change with one test per mitigation.\n      to: checks\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    checks:\n      displayName: Deterministic Security Suite\n      worker: lead\n      prompt: { file: stages/checks.md }\n      outputs: Recorded scanner and project check results on this exact tree.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: audit\n          when: Every required check passed on this tree.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: security\n        loop: { maxRounds: 5, onBlocked: ask }\n        memory: \"off\"\n    audit:\n      displayName: Security Audit\n      worker: lead\n      prompt: { file: stages/audit.md }\n      outputs: Verified findings with file, line, severity and disposition.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: Every required review ran and its blocking findings are settled.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [security, security-strict, audit, audit-strict]\n        concurrency: { max: 3 }\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: read-only\n    verify:\n      displayName: Human Security Sign-Off\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The hardened change, the suite results and the audit verdicts.\n      outputs: Each mitigation proven on the final tree, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review each threat's mitigation, the proof that it holds, the scan results and the audit verdicts.\n          outputs: Sign off, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person signed off.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: security\n        parallel: [independent]\n        loop: { maxRounds: 3, onBlocked: handback }\n        memory: { read: true, capture: true, maintain: true }\n",
+          "sha256": "6f611cc7eb48b411c8b3ac2617171710a3eba5b0d3900e089c5c919ea42b00d7"
         },
         "prompts/security-audit.md": {
           "content": "# You are the independent security audit\n\nYou did not build this change. Read the Plan's threat matrix, then the change. You change nothing.\n\n1. Re-derive the trust boundaries yourself before reading the builder's list; name any boundary the matrix missed.\n2. For each mitigation, check that the code enforces it on every path to the sink, not only the tested one.\n3. Look for what a builder tends to miss: time-of-check races, encoding mismatches, default-open error paths, and secrets in logs or URLs.\n\nReport `file:line · severity · reach · what an attacker gains · fix`. Keep only issues you can reach from input; list what you could not check under **Not checked**.\n",
@@ -8556,15 +8574,9 @@
                 }
               }
             ],
-            "eventsVia": {
-              "via": "polling",
-              "intervalSeconds": 300
-            },
             "missed": "coalesce",
             "overlap": "skip",
             "pullRequests": "authored-by-me",
-            "taskMode": "none",
-            "grants": [],
             "automationFile": "automations/watch/automation.md"
           }
         },
@@ -8573,11 +8585,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "f807d43bee5ee42d9f1d2815662c582808144e65c0e145a948cb87e0404a548b",
+      "treeDigest": "d856775c2d4abbe2581323bf2c0e602470a3cddf3bfb4a3dba22718de414fec3",
       "files": {
         "automations/watch/automation.md": {
-          "content": "---\ndisplayName: Watch my pull requests\nenabled: true\nstage: triage\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      name: pr-poll\n      cron: \"*/5 * * * *\"\nx-qualitylayer:\n  enabledLocally: false\n  events:\n    via: polling\n    interval: 5m\n  missed: coalesce\n  overlap: skip\n  pullRequests: authored-by-me\n  task: none\n  dispatchMode: run-log\n  delta: { heads: true, comments: true, builds: true, approvals: true }\n  prPolicy:\n    ownPrs: { push: confirm, reply: confirm, merge: confirm }\n  escalations:\n    mode: runs-inbox\n---\n\nEvery five minutes, compare your open pull requests with the last check through your own forge CLI. Nothing new ends the check at once and costs no tokens.\n",
-          "sha256": "0ad7100e419828f56a2a5f10fe616269633fad07790c2af337a55afe8a2f1141"
+          "content": "---\ndisplayName: Watch my pull requests\nenabled: true\nstage: triage\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      name: pr-poll\n      cron: \"*/5 * * * *\"\nx-qualitylayer:\n  enabledLocally: false\n  missed: coalesce\n  overlap: skip\n  pullRequests: authored-by-me\n  dispatchMode: run-log\n  delta: { heads: true, comments: true, builds: true, approvals: true }\n  prPolicy:\n    ownPrs: { push: confirm, reply: confirm, merge: confirm }\n  escalations:\n    mode: runs-inbox\n---\n\nEvery five minutes, compare your open pull requests with the last check through your own forge CLI. Nothing new ends the check at once and costs no tokens.\n",
+          "sha256": "25738a1584f8a99bffc762c315c0be71f8426c66f0c2a0341e2fd91ede62a18e"
         },
         "factory.yaml": {
           "content": "# ql/blueprint/watcher: reports on the person's own open pull requests as they change.\n# Open Factory Spec 0.2.0 + x-qualitylayer profile 1. It only reads: nothing is pushed, posted or merged.\nschemaVersion: \"0.2.0\"\nname: Pull request watcher\ndescription: \"Every five minutes, a report when one of your own open pull requests changed: what is new and what needs you. It only reads.\"\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: automation\n  category: Pull requests\n  icon: eye\n  permissions:\n    max: own\n    unattendedMax: own\n  triggers:\n    from: []\n    localActivation: required\n    missed: coalesce\n    overlap: skip\n    minPlanLeftPercent: 10\n    dispatchMode: run-log\n\nblueprint:\n  worker: lead\n  start:\n    to: triage\n  stages:\n    triage:\n      displayName: Triage\n      worker: lead\n      prompt: { file: stages/triage.md }\n      inputs: Your open pull requests that changed since the last check, with their build, approval and comments.\n      outputs: One line per pull request with what changed and what needs you, in this factory's Runs tab.\n      to: end\n      x-qualitylayer:\n        surface: stage\n        icon: git-pull-request\n        questions: \"off\"\n        session: { start: fresh, writes: none }\n        memory: read-only\n",

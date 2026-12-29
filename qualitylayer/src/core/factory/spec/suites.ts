@@ -39,13 +39,16 @@ const stepIdOf = (step: Fields, idx: number): string =>
 /** What every step has, whichever way it runs. */
 function commonStepFields(step: Fields, idx: number) {
   const when = recordOf(step.when)
+  const required = step.required !== false
   return {
     id: stepIdOf(step, idx),
     ...given({ label: textOf(step.label) }),
-    required: step.required !== false,
+    required,
     timeoutSeconds: parseDurationSeconds(step.timeout, step.use === "tla-ts" ? 60 : 120),
     onUnavailable: oneOf(step.onUnavailable, ["recover", "warn", "fail"] as const) ?? "warn",
-    onFail: oneOf(step.onFail, ["loop-to-implement", "evidence-only"] as const) ?? "evidence-only",
+    onFail:
+      oneOf(step.onFail, ["loop-to-implement", "evidence-only"] as const) ??
+      (required ? "loop-to-implement" : "evidence-only"),
     ...given({
       when: when as WhenCondition | undefined,
       whenChanged: stringsOf(when?.changed),

@@ -1,6 +1,6 @@
 // Sorts a factory's files into the tree the rules read, by the place each kind of file has.
 import type { FactoryDiagnostic } from "../../../factory-contracts.ts"
-import { recordOf } from "../document-values.ts"
+import { extensionOf, recordOf } from "../document-values.ts"
 import { type ParsedYamlDocument, parseYamlCst, splitFrontmatterCst } from "../yaml-cst.ts"
 import type { LoadedFactoryTree } from "./tree.ts"
 
@@ -21,6 +21,18 @@ const parsedYaml = ({ content, relPath, diagnostics }: FoundFile) => {
 const frontmatterOf = ({ content, relPath, diagnostics }: FoundFile, required: boolean) =>
   splitFrontmatterCst(content, relPath, diagnostics, required)
 
+/**
+ * An automation without the trigger keys nothing acted on.
+ * Until version 18: automations written for 16.0 still hold them, and they load as if they did not.
+ */
+function automationOf(file: FoundFile) {
+  const document = frontmatterOf(file, true)
+  const ext = extensionOf(document.frontmatter ?? {})
+  for (const key of ["events", "task", "grants", "cleanup"]) delete ext[key]
+  delete recordOf(ext.dedupe)?.key
+  return document
+}
+
 /** The place of each kind of file, and how it enters the tree under the names its path holds. */
 const FILE_KINDS: readonly {
   pattern: RegExp
@@ -35,7 +47,7 @@ const FILE_KINDS: readonly {
   {
     pattern: /^automations\/([^/]+)\/automation\.md$/,
     read: (file, name) => {
-      file.model.automations[name] = frontmatterOf(file, true)
+      file.model.automations[name] = automationOf(file)
     },
   },
   {

@@ -56,8 +56,8 @@ const RULE_FIX_HINTS: Readonly<Record<string, string>> = {
     "Set `x-qualitylayer.pr.merge: own-on-request` when using a `pr.merge-own` publish gate.",
   "ql.automation":
     "Automation factories cannot declare `triggers.from` and require at least one `automations/<name>/automation.md`.",
-  "ql.automation-grants":
-    "Add every publish gate action used by this factory to `x-qualitylayer.grants` in automation.md.",
+  "ql.round":
+    "In a background factory with a trigger, keep to `surface: stage` and `surface: checks`: give each stage a prompt, a `suite` or `work`, and no `parallel` reviews.",
   "ql.sections":
     "Keep `done-means` when verify/checks/reviews exist, place section edits in one spot on a `plan` stage, and reference existing section anchors.",
   "ql.page":

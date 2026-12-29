@@ -132,6 +132,7 @@ function stageDef(
       verifyBlocks: blocks.verify.length > 0 ? blocks.verify : undefined,
       component: textOf(ext.component) as ComponentRef | undefined,
       suite: textOf(ext.suite),
+      work: textOf(ext.work),
       parallel: stringsOf(ext.parallel),
       concurrencyMax: numberOf(recordOrEmpty(ext.concurrency).max),
       span: yamlSpanAt(parsedDoc, stagePath, "factory.yaml"),

@@ -5,16 +5,24 @@ import { afterAll, expect, test } from "bun:test"
 import { appendFile, cp, mkdir, mkdtemp, realpath, rename, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { factoryCmd } from "../../src/cli/commands/factory.ts"
+import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
+import { loadFactoryForCheckout } from "../../src/core/factory/discovery.ts"
 import { copyFactory } from "../../src/core/factory/eject.ts"
 import { factoryEngine } from "../../src/core/factory/index.ts"
+import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
+import { roundLimits } from "../../src/core/factory-runtime/round-contract.ts"
 import { realCtx } from "../../src/ctx.ts"
+import type { FactoryAutomationDef } from "../../src/factory-contracts.ts"
 import { taskFactoryProblem } from "../../src/server/api-projects.ts"
+import { cleanWorlds, unwrap, world } from "../helpers/stopWorld.ts"
 
 const SOURCES = join(import.meta.dir, "../../src/ui/demo/factories")
 const CARD = join(import.meta.dir, "../../../factory/examples/api-diff-card")
 
 const root = await realpath(await mkdtemp(join(tmpdir(), "ql-personal-")))
 afterAll(() => rm(root, { recursive: true, force: true }))
+afterAll(cleanWorlds)
 
 test("a personal factory runs its own files in every repository, and a repository's of its name wins", async () => {
   const repo = join(root, "repo")
@@ -65,4 +73,84 @@ test("a personal factory runs its own files in every repository, and a repositor
 
   await cp(join(SOURCES, "acme-bugfix"), join(theirs, "factories", "mae"), { recursive: true })
   expect((await load()).relDir).toBe(".qualitylayer/factories/mae")
+})
+
+const ROUND = `schemaVersion: "0.2.0"
+name: Round
+repositories: []
+workerDefaults: { model: ql/role }
+x-qualitylayer:
+  profile: 1
+  kind: review
+  runs: background
+  triggers:
+    localActivation: required
+    prPolicy: { teammatePrs: { review: auto, approve: auto } }
+    commands: { ticket: "scripts/ticket {1}" }
+    read: [~/.bun]
+  checks: { suites: { done: { label: Done, steps: [{ id: open, run: "test -f done.txt" }] } } }
+blueprint:
+  worker: lead
+  start: { to: mine }
+  stages:
+    mine:
+      displayName: Mine
+      worker: lead
+      prompt: Close what is open.
+      to: end
+      x-qualitylayer: { surface: stage, suite: done, work: scripts/open-prs }
+`
+// `events` and `task` are keys of 16.0 that are gone: a file with them still loads.
+const HOURLY = `---
+displayName: Every hour
+enabled: true
+stage: mine
+triggers: [{ provider: schedule, event: cron_fired, schedule: { name: hourly, cron: "13 * * * *" } }]
+x-qualitylayer: { enabledLocally: false, events: { via: polling }, task: none }
+---
+`
+
+test("a person's own round has its trigger, takes no Plan, and a red check holds its stage", async () => {
+  const w = await world()
+  const own = join(w.ctx.home, "factories", "round")
+  const put = (path: string, text: string) => Bun.write(join(own, path), text)
+  await put("factory.yaml", ROUND)
+  await put("automations/hourly/automation.md", HOURLY)
+  await put(
+    "workers/lead/worker.md",
+    "---\nworkerRole: foreman\ndescription: Works.\nx-qualitylayer: { uses: ql/builder }\n---\n\nWork.\n",
+  )
+  const ref = { projectId: "here", checkoutId: "here", factoryId: "round" }
+  const load = () => loadFactoryForCheckout(w.ctx, w.cwd, ref)
+  const { spec } = await load()
+  expect(spec.diagnostics).toEqual([])
+  expect(roundLimits(spec.automations.hourly as FactoryAutomationDef)).toEqual({
+    repositories: [],
+    own: { push: false, reply: false, merge: false },
+    others: { review: true, approve: true },
+    commands: { ticket: "scripts/ticket {1}" },
+    read: ["~/.bun"],
+  })
+
+  const { task: slug } = unwrap(
+    await startTaskCmd(w.ctx, ["Look after them", "--factory", "round"]),
+  ) as { task: string }
+  const { runtimeDir } = await w.load(slug)
+  const run = await readTaskFactoryRun(w.ctx, runtimeDir)
+  const complete = (...more: string[]) =>
+    factoryCmd(w.ctx, ["complete", "--attempt", run?.executingAttemptId ?? "", ...more])
+  expect(await complete()).toMatchObject({
+    ok: false,
+    error: { message: expect.stringContaining("Mine is not done: 1 failed") },
+  })
+  // It goes on red only with a reason, and stays recorded as failed.
+  unwrap(await complete("--not-run", "the forge is down"))
+  const after = await readTaskFactoryRun(w.ctx, runtimeDir)
+  expect(after?.status).toBe("failed")
+  expect(after?.attempts[0]?.checkRecords).toMatchObject([
+    { outcome: "failed", reason: expect.stringContaining("the forge is down") },
+  ])
+
+  await put("factory.yaml", ROUND.replace("surface: stage", "surface: plan"))
+  expect((await load()).spec.diagnostics.map(({ code }) => code)).toContain("ql.round")
 })

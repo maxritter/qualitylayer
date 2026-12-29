@@ -76,9 +76,12 @@ async function componentClosure(
   return closure
 }
 
-/** A schedule or webhook works in one repository, so the person's own factory cannot have one. */
-const personalTriggerProblems = ({ automations }: FactorySpec): FactoryDiagnostic[] =>
-  Object.values(automations).map(({ automationFile }) => ({
+/**
+ * A schedule or webhook works in one repository, so the person's own factory cannot have one, unless
+ * it is a round: that one is switched on in a repository and names the ones it covers.
+ */
+const personalTriggerProblems = ({ automations, background }: FactorySpec): FactoryDiagnostic[] =>
+  (background ? [] : Object.values(automations)).map(({ automationFile }) => ({
     severity: "error",
     code: "ql.personal-trigger",
     message:

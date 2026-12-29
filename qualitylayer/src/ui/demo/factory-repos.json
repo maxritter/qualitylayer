@@ -117,7 +117,7 @@
       "name": "Pull request watcher",
       "description": "Every hour, a report when one of your own open pull requests changed: what is new and what needs you. It only reads.",
       "builtIn": false,
-      "contentDigest": "480e49f0c66145d9a6982902d6ce9722ee84bf80491aeb19928a3edcc83bf1ac",
+      "contentDigest": "0d23c21808580a96dccae63a7d586a4a72c8d180ec7eea13e4e340320602088f",
       "kind": "automation",
       "taskTypes": ["feature", "bugfix"],
       "relDir": ".qualitylayer/factories/pr-watcher",
@@ -1310,15 +1310,9 @@
                 }
               }
             ],
-            "eventsVia": {
-              "via": "polling",
-              "intervalSeconds": 300
-            },
             "missed": "coalesce",
             "overlap": "skip",
             "pullRequests": "authored-by-me",
-            "taskMode": "none",
-            "grants": [],
             "automationFile": "automations/open-pull-requests/automation.md"
           }
         },
@@ -1327,11 +1321,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "480e49f0c66145d9a6982902d6ce9722ee84bf80491aeb19928a3edcc83bf1ac",
+      "treeDigest": "0d23c21808580a96dccae63a7d586a4a72c8d180ec7eea13e4e340320602088f",
       "files": {
         "automations/open-pull-requests/automation.md": {
-          "content": "---\ndisplayName: Report on my pull requests\nenabled: true\nstage: triage\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      name: hourly\n      cron: \"13 * * * *\"\nx-qualitylayer:\n  enabledLocally: false\n  events: { via: polling, interval: 5m }\n  missed: coalesce\n  overlap: skip\n  pullRequests: authored-by-me\n  task: none\n  dispatchMode: run-log\n  delta: { heads: true, comments: true, builds: true, approvals: true }\n---\n\nAt minute 13 of every hour (UTC), compare your open pull requests with the last check. When nothing changed, no agent starts.\n",
-          "sha256": "23517136815b2e7418f3107ed098278dacf38d6d4ee4709297db1fd797a7fc53"
+          "content": "---\ndisplayName: Report on my pull requests\nenabled: true\nstage: triage\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      name: hourly\n      cron: \"13 * * * *\"\nx-qualitylayer:\n  enabledLocally: false\n  missed: coalesce\n  overlap: skip\n  pullRequests: authored-by-me\n  dispatchMode: run-log\n  delta: { heads: true, comments: true, builds: true, approvals: true }\n---\n\nAt minute 13 of every hour (UTC), compare your open pull requests with the last check. When nothing changed, no agent starts.\n",
+          "sha256": "50ebb16b4ecb139743256b8d2d2db435c603a122f8c5b95d66ffbd2d25b9e255"
         },
         "factory.yaml": {
           "content": "schemaVersion: \"0.2.0\"\nname: Pull request watcher\ndescription: \"Every hour, a report when one of your own open pull requests changed: what is new and what needs you. It only reads.\"\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: automation\n  triggers:\n    from: []\n    localActivation: required\n    missed: coalesce\n    overlap: skip\n    minPlanLeftPercent: 10\n    dispatchMode: run-log\n\nblueprint:\n  worker: reader\n  start:\n    to: triage\n  stages:\n    triage:\n      displayName: Triage\n      worker: reader\n      prompt: { file: stages/triage.md }\n      inputs: Your open pull requests that changed since the last check.\n      outputs: One line per pull request with what changed and what needs you.\n      to: end\n      x-qualitylayer: { surface: stage, icon: git-pull-request, questions: \"off\", memory: read-only }\n",

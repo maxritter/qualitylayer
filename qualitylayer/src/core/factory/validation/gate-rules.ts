@@ -81,10 +81,7 @@ function checkPublishGates(
   }
 }
 
-function checkAutomationFactory(
-  { model, root, kind, out }: RuleContext,
-  actions: readonly string[],
-): void {
+function checkAutomationFactory({ model, root, kind, out }: RuleContext): void {
   if (kind !== "automation") return
   if (listOf(recordOrEmpty(root.triggers).from).length > 0) {
     addDiag(
@@ -97,16 +94,21 @@ function checkAutomationFactory(
   if (Object.keys(model.automations).length === 0) {
     addDiag(out, "ql.automation", "automations/", "an automation factory needs an automation")
   }
-  for (const [name, { frontmatter }] of Object.entries(model.automations)) {
-    const granted = listOf(extensionOf(frontmatter).grants).map(String)
-    for (const action of actions.filter((each) => !granted.includes(each))) {
-      addDiag(
-        out,
-        "ql.automation-grants",
-        `automations/${name}/automation.md`,
-        `${action} is asked for by a gate and missing from grants`,
-      )
-    }
+}
+
+/** A trigger starts a background factory as a round: one agent alone in each stage, and no Plan. */
+function checkRound({ model, root, stages, out }: RuleContext): void {
+  if (root.runs !== "background" || Object.keys(model.automations).length === 0) return
+  for (const { stage, path } of stages) {
+    const { surface = "stage", parallel } = extensionOf(stage)
+    const why = !["stage", "checks"].includes(String(surface))
+      ? `a trigger cannot start a ${surface} stage`
+      : listOf(parallel).length > 0
+        ? "a stage a trigger starts hands out no reviews"
+        : isRecord(stage.stages)
+          ? "a stage a trigger starts holds no stages of its own"
+          : null
+    if (why !== null) addDiag(out, "ql.round", `factory.yaml#${path}`, why)
   }
 }
 
@@ -120,5 +122,6 @@ export function checkGates(context: RuleContext): void {
     .filter(({ ext }) => ext.kind === "publish")
     .map(({ ext }) => String(ext.action ?? ""))
   checkPublishGates(context, gates, actions)
-  checkAutomationFactory(context, actions)
+  checkAutomationFactory(context)
+  checkRound(context)
 }

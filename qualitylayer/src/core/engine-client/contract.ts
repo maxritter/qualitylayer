@@ -1,5 +1,6 @@
 import type { Ctx, Result, ValidationError } from "../../ctx.ts"
 import type {
+  AgentUsage,
   CandidateProofDigest,
   ComponentCheckRecord,
   DeterministicEdgeFact,
@@ -58,6 +59,7 @@ export type ReducerEvent =
       reviewAssignments?: readonly FactoryReviewAssignment[]
       candidate?: CandidateProofDigest
       output?: string
+      usage?: AgentUsage
     }
   | {
       type: "reviews.completed"

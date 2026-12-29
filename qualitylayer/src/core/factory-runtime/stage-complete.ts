@@ -4,22 +4,18 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type {
-  CandidateProofDigest,
   ComponentCheckRecord,
   FactoryStageDef,
   ResolvedFactoryRun,
-  StageAttemptRecord,
 } from "../../factory-contracts.ts"
-import { type Missing, refused } from "../next/refusal.ts"
-import { quotedBlock } from "../quoted.ts"
+import { refused } from "../next/refusal.ts"
 import { consumePendingWakes, readPendingWakes } from "../run/pending-wake.ts"
 import { notedPage } from "../stop/reply.ts"
 import { currentStop } from "../stop/stops.ts"
 import { advance } from "../task/machine.ts"
 import type { Task } from "../task/store.ts"
 import { computeCandidateProofDigest } from "./candidate-digest.ts"
-import { changedLine, foundBlock } from "./found-block.ts"
-import type { ReducerEvent, SuiteFact } from "./reducer.ts"
+import type { ReducerEvent } from "./reducer.ts"
 import { stageGateHold, standardSurface } from "./stage-hold.ts"
 import { outsideOpen } from "./stage-review-outside.ts"
 import {
@@ -30,12 +26,11 @@ import {
   stageChange,
   stageReviews,
 } from "./stage-reviews.ts"
-import { keepSuite, runStageSuite, suiteInputs, suiteOnRun } from "./stage-suite.ts"
+import { keepSuite } from "./stage-suite.ts"
+import { type At, type StageResult, suiteResult } from "./stage-suite-result.ts"
 import { pinnedRunOf } from "./stage-text.ts"
 
 const bad = (message: string) => err({ code: "bad_args", message })
-
-type At = { run: ResolvedFactoryRun; stage: FactoryStageDef; attempt: StageAttemptRecord }
 
 /** The factory's own stage at work, named by its attempt. */
 async function stageAtWork(ctx: Ctx, task: Task, attemptId?: string): Promise<Result<At>> {
@@ -56,89 +51,6 @@ async function stageAtWork(ctx: Ctx, task: Task, attemptId?: string): Promise<Re
   if (standardSurface(stage))
     return bad("Use the task's Plan, build or Verify command for this stage.")
   return ok({ run, stage, attempt })
-}
-
-type StageResult = {
-  records: ComponentCheckRecord[]
-  candidate: CandidateProofDigest
-  fact: SuiteFact
-}
-
-const goOn = (attemptId: string): Missing => ({
-  what: "or go on without it, with the reason; the person sees it as not run",
-  move: `qualitylayer factory complete --attempt ${attemptId} --not-run "<why>"`,
-})
-
-type StageSuiteRun = Awaited<ReturnType<typeof runStageSuite>>
-
-function driftRefusal({ stage, attempt }: At, ran: StageSuiteRun) {
-  return refused(
-    [
-      `The code changed while ${stage.displayName} ran, so its results cover neither version.`,
-      quotedBlock(changedLine(ran.driftedFiles)),
-    ]
-      .filter(Boolean)
-      .join("\n"),
-    [
-      {
-        what: "the checks on the code as it is now",
-        move: `qualitylayer factory complete --attempt ${attempt.attemptId}`,
-      },
-    ],
-  )
-}
-
-function missedRefusal({ stage, attempt }: At, ran: StageSuiteRun) {
-  return refused(
-    `${stage.displayName}: ${ran.held.length} required ${ran.held.length === 1 ? "check" : "checks"} could not run.\n${foundBlock(ran.held)}`,
-    [
-      ...ran.held.map((record) => ({
-        what: record.stepId,
-        move: `make it run, then qualitylayer factory complete --attempt ${attempt.attemptId}`,
-      })),
-      goOn(attempt.attemptId),
-    ],
-  )
-}
-
-/** Why the suite's results do not complete the stage, once they are kept; null when they do. */
-async function suiteHold(ctx: Ctx, task: Task, at: At, ran: StageSuiteRun) {
-  const drifted = ran.treeDrifted && ran.fact !== "suite.failed"
-  if (!drifted && ran.held.length === 0) return null
-  const saved = await keepSuite(ctx, task, at.attempt.attemptId, ran)
-  if (!saved.ok) return saved
-  return drifted ? driftRefusal(at, ran) : missedRefusal(at, ran)
-}
-
-/** The suite's result, or the refusal that names what holds the stage. */
-async function suiteResult(
-  ctx: Ctx,
-  task: Task,
-  at: At,
-  notRun: string | undefined,
-): Promise<Result<StageResult>> {
-  const { run, stage } = at
-  const candidate = await computeCandidateProofDigest(ctx, task.repoRoot)
-  if (!stage.suite) return ok({ records: [], candidate, fact: "suite.passed" })
-  // Results that stand on this very code are not run twice; a red or held one is.
-  const inputs = await suiteInputs(ctx, task, run, stage)
-  const on = { digest: candidate.combinedDigest, inputs }
-  const { suite: kept } = await suiteOnRun(task, run, stage, on)
-  if (kept && kept.fact !== "suite.failed" && kept.held.length === 0)
-    return ok({ records: kept.records, candidate, fact: kept.fact })
-  const ran = await runStageSuite(ctx, task, { run, stage, change: await stageChange(ctx, task) })
-  if (notRun === undefined) {
-    const hold = await suiteHold(ctx, task, at, ran)
-    if (hold !== null) return hold
-  }
-  const why = notRun?.trim()
-  const held = new Set(ran.held.map((record) => record.stepId))
-  const records = ran.records.map((record) =>
-    why && held.has(record.stepId)
-      ? { ...record, reason: `${record.reason ?? "Not run."} The agent went on: ${why}` }
-      : record,
-  )
-  return ok({ records, candidate: ran.candidate, fact: ran.fact })
 }
 
 /** The stage's reviews as records, or the refusal that names the ones without a verdict. */

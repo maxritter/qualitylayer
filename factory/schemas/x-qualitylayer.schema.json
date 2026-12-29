@@ -439,7 +439,7 @@
               "default": "never"
             }
           },
-          "description": "The person's own pull requests: which moves a run may suggest. `confirm`, `auto` and `when-approved` all let it suggest the move, and the person makes it. `never` leaves merging out."
+          "description": "The person's own pull requests. In a round, `auto` lets it push and reply, `when-approved` lets it merge once someone else approved and every check is green; `confirm` and `never` leave the move to the person. An automation suggests every move but `never`."
         },
         "teammatePrs": {
           "type": "object",
@@ -453,6 +453,15 @@
               ],
               "default": "draft"
             },
+            "approve": {
+              "type": "string",
+              "enum": [
+                "never",
+                "auto"
+              ],
+              "default": "never",
+              "description": "auto: a round may approve a teammate's pull request, at the commit it read."
+            },
             "push": {
               "const": "never",
               "default": "never"
@@ -462,10 +471,10 @@
               "default": "never"
             }
           },
-          "description": "Teammates' pull requests. Never pushed to or merged."
+          "description": "Teammates' pull requests. In a round, `review: auto` posts the review and `approve: auto` may approve. Never pushed to or merged."
         }
       },
-      "description": "What an automation may do on pull requests without asking first."
+      "description": "What a run may do on pull requests. A round (`runs: background`, started by a trigger) does by itself what stands on auto or when-approved and reports the rest; an automation only suggests."
     },
     "escalations": {
       "type": "object",
@@ -546,7 +555,7 @@
             "background"
           ],
           "default": "supervised",
-          "description": "supervised: the App shows every run, and the person approves at the gates. background: an agent works through the stages alone. No gate asks anyone, nothing is published, and the App lists the run only under the factory's Runs."
+          "description": "supervised: the App shows every run, and the person approves at the gates. background: an agent works through the stages alone, no gate asks anyone, and the App lists the run only under the factory's Runs. Started by hand it publishes nothing; started by a trigger it is a round, which may do what triggers.prPolicy allows."
         },
         "category": {
           "$ref": "#/$defs/label",
@@ -1045,8 +1054,7 @@
             "loop-to-implement",
             "evidence-only"
           ],
-          "default": "evidence-only",
-          "description": "loop-to-implement: the writer session fixes it and the suite reruns. evidence-only: the red result is evidence for the reviews and the person, never a stop."
+          "description": "What a red required check does to its stage. loop-to-implement: the stage takes its suite.failed edge, or without one stays until the check passes. evidence-only: it is recorded and the stage goes on. Omitted: loop-to-implement for a required check, evidence-only for another."
         },
         "when": {
           "$ref": "#/$defs/whenCondition",
@@ -1883,6 +1891,31 @@
         },
         "escalations": {
           "$ref": "#/$defs/escalations"
+        },
+        "commands": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 20,
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/command"
+          },
+          "description": "Rounds only: commands of the person's own that the agent may ask QualityLayer to run, by name. They run with the person's sign-ins, the agent has none. {1} to {9} take the agent's words as single arguments."
+        },
+        "read": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^~(/[A-Za-z0-9._@+-]+)+$",
+            "not": {
+              "pattern": "/\\.\\.?(/|$)|^~/(\\.ssh|\\.aws|\\.gnupg|\\.config|\\.qualitylayer|\\.claude|\\.codex|\\.gemini|Library)(/|$)"
+            }
+          },
+          "description": "Rounds only: folders in the home that the agent's tools need, such as ~/.bun. Everything else in the home is closed to it, and folders that hold sign-ins cannot be named."
         }
       }
     },
@@ -2358,7 +2391,12 @@
           }
         },
         "suite": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/id",
+          "description": "The check suite QualityLayer runs when the stage is completed."
+        },
+        "work": {
+          "$ref": "#/$defs/command",
+          "description": "Rounds only: prints what is open for this stage, run in the main checkout with the person's sign-ins. No output, or the same as last time: the stage has nothing to do and no agent starts. An error: the stage is recorded as not run and the round goes on."
         },
         "parallel": {
           "$ref": "#/$defs/parallelLanes",
@@ -2827,27 +2865,6 @@
           "const": false,
           "description": "Always false in a tracked file. Each machine keeps its own switch in factories.local.json; a pull never turns it on."
         },
-        "events": {
-          "type": "object",
-          "required": [
-            "via"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "via": {
-              "type": "string",
-              "enum": [
-                "polling",
-                "local-listener"
-              ]
-            },
-            "interval": {
-              "$ref": "#/$defs/duration",
-              "default": "2m"
-            }
-          },
-          "description": "How forge events arrive. polling: the person's forge CLI is asked on an interval. local-listener: an authenticated receiver the person made reachable. There is no relay."
-        },
         "missed": {
           "type": "string",
           "enum": [
@@ -2878,21 +2895,6 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "key": {
-              "type": "array",
-              "minItems": 1,
-              "uniqueItems": true,
-              "items": {
-                "enum": [
-                  "forge",
-                  "repository",
-                  "pull-request",
-                  "event",
-                  "head",
-                  "delivery-id"
-                ]
-              }
-            },
             "against": {
               "type": "array",
               "uniqueItems": true,
@@ -2903,33 +2905,6 @@
                   "forge-webhook"
                 ]
               }
-            }
-          }
-        },
-        "task": {
-          "type": "string",
-          "enum": [
-            "none",
-            "link-existing",
-            "create"
-          ],
-          "default": "link-existing",
-          "description": "none: a tick leaves only a run record. link-existing: work on a pull request joins the task that opened it. create: real work without a task gets one."
-        },
-        "grants": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/outwardAction"
-          },
-          "description": "The outward actions this automation may ASK for. Listing one grants nothing: each waits for the person."
-        },
-        "cleanup": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "worktrees": {
-              "$ref": "#/$defs/worktreeCleanup"
             }
           }
         },

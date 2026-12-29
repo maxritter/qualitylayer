@@ -22,7 +22,7 @@ import {
 } from "./document-values.ts"
 import { stageOrderFrom } from "./graph.ts"
 import { isRecord, recordOrEmpty } from "./plain-record.ts"
-import { buildAutomations, factoryPolicy, ownedCleanTreeCleanup } from "./spec/automations.ts"
+import { buildAutomations, factoryPolicy } from "./spec/automations.ts"
 import { parseEdges } from "./spec/conditions.ts"
 import { buildReviews } from "./spec/reviews.ts"
 import { buildStagesMap, type StageSources } from "./spec/stages.ts"
@@ -39,7 +39,15 @@ function workspaceOf(raw: unknown): FactorySpec["workspace"] {
     branchTemplate: textOf(workspace.branch) ?? "{type}/{slug}",
     ...given({
       worktreeRoot: textOf(worktree.root),
-      cleanup: isRecord(worktree.cleanup) ? ownedCleanTreeCleanup(worktree.cleanup) : undefined,
+      // Cleanup never takes a dirty, foreign or active worktree, whatever the file asks for.
+      cleanup: isRecord(worktree.cleanup)
+        ? {
+            when: oneOf(worktree.cleanup.when, ["merged"] as const) ?? "never",
+            requireClean: true as const,
+            requireOwned: true as const,
+            requireInactive: true as const,
+          }
+        : undefined,
     }),
   }
 }

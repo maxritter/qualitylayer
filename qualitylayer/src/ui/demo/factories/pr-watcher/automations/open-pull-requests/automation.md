@@ -10,11 +10,9 @@ triggers:
       cron: "13 * * * *"
 x-qualitylayer:
   enabledLocally: false
-  events: { via: polling, interval: 5m }
   missed: coalesce
   overlap: skip
   pullRequests: authored-by-me
-  task: none
   dispatchMode: run-log
   delta: { heads: true, comments: true, builds: true, approvals: true }
 ---

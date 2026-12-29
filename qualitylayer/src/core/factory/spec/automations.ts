@@ -1,9 +1,5 @@
 // Every `automations/<name>/automation.md`, with the policy the factory itself sets as its default.
-import type {
-  AutomationPolicy,
-  FactoryAutomationDef,
-  OutwardAction,
-} from "../../../factory-contracts.ts"
+import type { AutomationPolicy, FactoryAutomationDef } from "../../../factory-contracts.ts"
 import { parseDurationSeconds } from "../components/manifest.ts"
 import {
   extensionOf,
@@ -33,6 +29,8 @@ function automationPolicy(ext: Fields): AutomationPolicy & { repositories?: stri
     timeoutSeconds: numberOf(ext.timeoutSeconds),
     prPolicy: recordOf(ext.prPolicy) as AutomationPolicy["prPolicy"],
     escalations: escalationsOf(ext.escalations),
+    commands: recordOf(ext.commands) as AutomationPolicy["commands"],
+    read: stringsOf(ext.read),
   })
 }
 
@@ -64,26 +62,6 @@ const triggersOf = (raw: unknown): Trigger[] =>
       ...given({ filter: recordOf(trigger.filter), schedule: scheduleOf(trigger.schedule) }),
     }))
 
-function eventsViaOf(raw: unknown): FactoryAutomationDef["eventsVia"] {
-  const events = recordOrEmpty(raw)
-  const via = oneOf(events.via, ["polling", "local-listener"] as const)
-  if (via === undefined) return undefined
-  return { via, intervalSeconds: parseDurationSeconds(events.interval, 120) }
-}
-
-function worktreeCleanupOf(raw: unknown): FactoryAutomationDef["worktreeCleanup"] {
-  const cleanup = recordOrEmpty(raw).worktrees
-  return isRecord(cleanup) ? ownedCleanTreeCleanup(cleanup) : undefined
-}
-
-/** Cleanup never takes a dirty, foreign or active worktree, whatever the file asks for. */
-export const ownedCleanTreeCleanup = (cleanup: Fields) => ({
-  when: cleanup.when === "merged" ? ("merged" as const) : ("never" as const),
-  requireClean: true as const,
-  requireOwned: true as const,
-  requireInactive: true as const,
-})
-
 function buildAutomation(
   id: string,
   frontmatter: Fields,
@@ -102,7 +80,6 @@ function buildAutomation(
         ? { kind: "stage", stage: frontmatter.stage }
         : { kind: "worker", worker: String(frontmatter.worker ?? "lead") },
     triggers: triggersOf(frontmatter.triggers),
-    ...given({ eventsVia: eventsViaOf(ext.events) }),
     missed: ext.missed === "skip" ? "skip" : "coalesce",
     ...given({
       maxLatenessSeconds: maxLateness === undefined ? undefined : parseDurationSeconds(maxLateness),
@@ -110,16 +87,10 @@ function buildAutomation(
     overlap: ext.overlap === "queue-one" ? "queue-one" : "skip",
     ...given({
       pullRequests: oneOf(ext.pullRequests, ["authored-by-me", "all-open"] as const),
-      dedupeKey: Array.isArray(dedupe.key)
-        ? (dedupe.key as FactoryAutomationDef["dedupeKey"])
-        : undefined,
       dedupeAgainst: Array.isArray(dedupe.against)
         ? (dedupe.against as FactoryAutomationDef["dedupeAgainst"])
         : undefined,
     }),
-    taskMode: oneOf(ext.task, ["none", "create"] as const) ?? "link-existing",
-    grants: listOf(ext.grants) as OutwardAction[],
-    ...given({ worktreeCleanup: worktreeCleanupOf(ext.cleanup) }),
     automationFile: `automations/${id}/automation.md`,
   }
 }

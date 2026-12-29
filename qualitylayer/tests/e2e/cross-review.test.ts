@@ -84,7 +84,8 @@ const USAGE_EVENT = JSON.stringify({
 /**
  * A `codex` that records how it was started, streams JSON events and answers like
  * `codex exec --json -o`. `hold` waits for the files `step2` and `release` in the
- * repository root; `hang` never answers; `fail` exits 1 with nothing. `hold-change` approves the
+ * repository root; `hang` never answers; `fail` exits 1 with nothing, after one run that gives `answer`
+ * when that is no review. `hold-change` approves the
  * Plan at once and holds only the review of the built change, which then gives `answer`.
  */
 async function fakeCodex(mode: Mode, answer = "REVISE: 2 items\n\n1. A.\n2. B."): Promise<void> {
@@ -120,7 +121,10 @@ async function fakeCodex(mode: Mode, answer = "REVISE: 2 items\n\n1. A.\n2. B.")
               ? ["await Bun.sleep(30_000)"]
               : []),
         ...(mode === "fail"
-          ? ['console.error("reviewer failed on purpose"); process.exit(1)']
+          ? [
+              `if (${!answer.startsWith("REVISE")} && !existsSync(join(root,"said"))) { writeFileSync(join(root,"said"),""); writeFileSync(args[args.indexOf("-o")+1],${JSON.stringify(answer)}); process.exit(0) }`,
+              'console.error("reviewer failed on purpose"); process.exit(1)',
+            ]
           : [
               `writeFileSync(args[args.indexOf("-o")+1],${mode === "hold-change" ? `change ? ${JSON.stringify(`${answer}\n`)} : "APPROVE\\n"` : JSON.stringify(`${answer}\n`)})`,
               `console.log(${JSON.stringify(USAGE_EVENT)})`,
@@ -160,6 +164,7 @@ done
 echo '${FIRST_EVENT}'
 answer=${JSON.stringify(answer)}
 ${waits}
+${mode === "fail" && !answer.startsWith("REVISE") ? `if [ ! -f "${root}/said" ]; then touch "${root}/said"; printf '%s' "$answer" > "$out"; exit 0; fi` : ""}
 ${mode === "fail" ? 'echo "reviewer failed on purpose" >&2\nexit 1' : `printf '%b\\n' "$answer" > "$out"`}
 ${mode === "fail" ? "" : `echo '${USAGE_EVENT}'`}
 `,
@@ -467,12 +472,15 @@ describe("independent review by the other agent", () => {
   })
 
   test("a reviewer that fails is written down, and the review is advice, not a lock", async () => {
-    await fakeCodex("fail")
+    // Neither a verdict nor a finding first, then an error: both are said, and neither is a review.
+    await fakeCodex("fail", "I could not open the repository.")
     const { folder } = await designed()
     await repo.run(["gate", "open", "plan"])
     const waited = await waitReview("plan")
     expect(waited).toMatchObject({ state: "failed" })
     const review = await Bun.file(join(folder, "reviews", "plan.md")).text()
+    expect(review).toContain("Codex gave neither a verdict nor a finding. What Codex said:")
+    expect(review).toContain("I could not open the repository.")
     expect(review).toContain("The review did not complete (exit 1)")
     expect(review).toContain("reviewer failed on purpose")
     expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)

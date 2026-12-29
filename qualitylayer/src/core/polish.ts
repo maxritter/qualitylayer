@@ -7,7 +7,8 @@ import { join } from "node:path"
 import { type Ctx, err, type Result } from "../ctx.ts"
 import { appendToSection, sectionText, verifyLogPath } from "./docs/build-log.ts"
 import { removeLeftoverSlots } from "./docs/slots.ts"
-import { type Owed, owedQuality, parseQualityPass, SECURITY_SECTION } from "./polish-parse.ts"
+import { type Owed, owedQuality } from "./polish-owed.ts"
+import { parseQualityPass, SECURITY_SECTION } from "./polish-parse.ts"
 import type { Flow } from "./scaling.ts"
 import type { Task } from "./task/store.ts"
 
@@ -41,7 +42,7 @@ export type QualityBlock = {
   recheckResult: string | null
   /** Scope the reviewer explicitly did not reach. */
   notChecked: string[]
-  /** Lines that speak of a finding and could not be read as one. */
+  /** Lines that speak of a finding and could not be read as one, or carry another finding's number. */
   unread: string[]
 }
 

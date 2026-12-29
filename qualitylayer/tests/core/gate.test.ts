@@ -912,6 +912,10 @@ describe("the final gate of a task", () => {
     }
     expect((await found("- Dropped: a medium one, test code only"))[0]).toBeUndefined()
     expect((await found("- [ ] **S1**: High · src/main.ts:1 · unchecked"))[0]).toBe("fix")
+    const twins = "- [ ] S1 high · src/main.ts:1 · unchecked\n- [ ] S1 high · src/main.ts:9 · leaks"
+    const [twice, second] = await found(twins)
+    expect(twice).toBe("rewrite")
+    expect(second).toContain("src/main.ts:9 · leaks")
     const [step, said] = await found("S1 lets anyone in, src/main.ts:1")
     expect(step).toBe("rewrite")
     expect(said).toContain("S1 lets anyone in, src/main.ts:1")

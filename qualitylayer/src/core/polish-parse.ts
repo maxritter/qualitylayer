@@ -1,7 +1,7 @@
-// Parsing and coverage evaluation for the Verify quality pass (`## Security` section).
+// Parsing the Verify quality pass (`## Security` section).
 
 import { sectionText } from "./docs/build-log.ts"
-import type { QualityBlock, QualityCoverageGap, QualityItem, QualityRole } from "./polish.ts"
+import type { QualityBlock, QualityRole } from "./polish.ts"
 import {
   qualityFinding,
   qualityHeading,
@@ -14,10 +14,6 @@ export const SECURITY_SECTION = "Security"
 
 const RECHECK_HEADING = "Security re-check"
 const RECHECK_FIXED = /^[-*]\s+(S\d+)\s+fixed\b/
-
-/** Fixed before the judge: a critical or high security finding. */
-export const isSevereFinding = (item: QualityItem): boolean =>
-  item.severity === "critical" || item.severity === "high"
 
 function readCoverageLine(block: QualityBlock, line: string, collecting: boolean): boolean {
   const uncovered = line.match(/^\s*\*\*Not checked:\*\*(.*)/i)
@@ -52,7 +48,11 @@ function emptyBlock(): QualityBlock {
 function recordBlockLine(
   block: QualityBlock,
   line: string,
-  { recheck, outside }: { recheck: boolean; outside: boolean },
+  {
+    recheck,
+    outside,
+    numbers,
+  }: { recheck: boolean; outside: boolean; numbers: ParseCursor["numbers"] },
 ): void {
   block[recheck ? "recheckResult" : "result"] ??= qualityResult(line)
   // A re-check clears a finding only with its own `- S<n> fixed` line; the latest line of an id stands.
@@ -66,6 +66,12 @@ function recordBlockLine(
     if (!outside) block.unread.push(...unreadFinding(line, block.items.length > 0))
     return
   }
+  // Two findings under one number in one report: neither may replace the other, so the writer numbers it.
+  if ((numbers.get(found.id) ?? found.text) !== found.text) {
+    block.unread.push(line.trim())
+    return
+  }
+  numbers.set(found.id, found.text)
   // A finding written again as a box, by the re-check or after it, is unchecked until checked again.
   block.rechecked.delete(found.id)
   const at = block.items.findIndex((i) => i.id === found.id)
@@ -84,6 +90,8 @@ type ParseCursor = {
   fromSlot: boolean
   recheck: boolean
   notCheckedList: boolean
+  /** The findings of the report being read, by number. */
+  numbers: Map<string, string>
 }
 
 function advanceHeader(
@@ -94,6 +102,7 @@ function advanceHeader(
   const slot = SLOT_START.exec(line)
   if (slot) {
     cursor.notCheckedList = false
+    cursor.numbers = new Map()
     cursor.recheck = slot[1] === "security-recheck"
     cursor.block = blocks.get("security") ?? emptyBlock()
     cursor.fromSlot = true
@@ -108,6 +117,7 @@ function advanceHeader(
   const heading = qualityHeading(line)
   if (heading === undefined) return false
   cursor.notCheckedList = false
+  cursor.numbers = new Map()
   cursor.recheck = heading === RECHECK_HEADING.toLowerCase()
   cursor.block =
     heading === "security" || cursor.recheck ? (blocks.get("security") ?? emptyBlock()) : null
@@ -124,69 +134,15 @@ export function parseQualityPass(log: string): Map<QualityRole, QualityBlock> {
     fromSlot: false,
     recheck: false,
     notCheckedList: false,
+    numbers: new Map(),
   }
   for (const line of sectionText(log, SECURITY_SECTION).split(/\r?\n/)) {
     if (advanceHeader(line, blocks, cursor) || cursor.block === null) continue
     const listed = cursor.notCheckedList
     cursor.notCheckedList = readCoverageLine(cursor.block, line, listed)
     const outside = listed && cursor.notCheckedList
-    recordBlockLine(cursor.block, line, { recheck: cursor.recheck, outside })
+    recordBlockLine(cursor.block, line, { ...cursor, outside })
     if (cursor.fromSlot && hasBlockContent(cursor.block)) blocks.set("security", cursor.block)
   }
   return blocks
-}
-
-const INCOMPLETE_RESULT =
-  /^(?:partial|partly|incomplete|blocked|not checked|not done|not reviewed|not run|unfinished|stopped|skipped|inconclusive|unverified|unable)\b/i
-
-export function remainingCoverage(role: QualityRole, block: QualityBlock): QualityCoverageGap[] {
-  const remaining: QualityCoverageGap[] = [...new Set(block.notChecked)].map((scope) => ({
-    role,
-    scope,
-  }))
-  for (const result of [block.result, block.recheckResult]) {
-    if (result && INCOMPLETE_RESULT.test(result))
-      remaining.push({ role, scope: `Incomplete report: ${result}` })
-  }
-  return remaining
-}
-
-/** What the pass still owes, in the order it is handed out. */
-export type Owed =
-  | { kind: "run"; role: QualityRole }
-  | { kind: "unread"; role: QualityRole; lines: string[] }
-  | { kind: "fix"; role: QualityRole; items: QualityItem[] }
-  | { kind: "recheck"; ids: string[] }
-  | { kind: "coverage"; role: QualityRole; remaining: QualityCoverageGap[] }
-
-export function owedQuality(
-  roles: readonly QualityRole[],
-  blocks: Map<QualityRole, QualityBlock>,
-): Owed[] {
-  const found: Owed[] = []
-  for (const role of roles) {
-    const block = blocks.get(role)
-    // A heading alone is a helper that has not finished: the step is done once its result line is written.
-    if (block === undefined || block.result === null) {
-      found.push({ kind: "run", role })
-      continue
-    }
-    if (block.unread.length > 0) {
-      found.push({ kind: "unread", role, lines: block.unread })
-      continue
-    }
-    const open = block.items.filter((item) => isSevereFinding(item) && !item.ticked)
-    if (open.length > 0) {
-      found.push({ kind: "fix", role, items: open })
-      continue
-    }
-    // A security finding that was fixed is checked again.
-    const unchecked = block.items.filter(
-      (item) => isSevereFinding(item) && !block.rechecked.has(item.id),
-    )
-    if (unchecked.length > 0) found.push({ kind: "recheck", ids: unchecked.map((item) => item.id) })
-    const remaining = remainingCoverage(role, block)
-    if (remaining.length > 0) found.push({ kind: "coverage", role, remaining })
-  }
-  return found
 }

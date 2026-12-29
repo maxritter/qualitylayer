@@ -54,6 +54,7 @@ import {
 } from "./cross-step.ts"
 import { answerOf, progressOf } from "./events.ts"
 import { mockupShots, shotPaths } from "./mockup-shots.ts"
+import { firstRound } from "./panel-parse.ts"
 import { capturePlanReviewInput, type PlanReviewInput } from "./plan-input.ts"
 import { wakeReviewed } from "./review-wake.ts"
 import { installedAgents } from "./vendors.ts"
@@ -122,6 +123,13 @@ function makeThrottledProgress(
   return { seen, stop }
 }
 
+/** Why an answer is no review: its own reader refuses it, or it holds neither a verdict nor a finding. */
+async function refusedAnswer(step: CrossReviewStep, answer: string): Promise<string | null> {
+  if (step.take !== undefined) return step.take(answer)
+  const read = firstRound(answer).verdict !== null || reviewFindings(answer).length > 0
+  return read ? null : `${step.name} gave neither a verdict nor a finding`
+}
+
 async function runSingleAttempt(
   ctx: Ctx,
   task: Task,
@@ -185,7 +193,7 @@ async function runSingleAttempt(
     await ctx.fs.remove(lastMessage)
   }
   const answered = !outcome.timedOut && outcome.code === 0 && answer !== ""
-  const refused = answered ? ((await step.take?.(answer)) ?? null) : null
+  const refused = answered ? await refusedAnswer(step, answer) : null
   const good = answered && refused === null
   return { step, outcome, answer, good, reason: refused ?? failureReason(step.name, outcome) }
 }

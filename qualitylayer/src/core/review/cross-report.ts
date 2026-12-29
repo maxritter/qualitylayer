@@ -6,6 +6,9 @@ import type { Attempt } from "./cross-runner.ts"
 import { isStagePoint, type ReviewPoint } from "./cross-step.ts"
 
 function formatAttemptFailure(a: Attempt): string {
+  // It answered, and the answer is no review: its words say why.
+  if (a.outcome.code === 0 && a.answer !== "")
+    return `The review did not complete: ${a.reason}. What ${a.step.name} said:\n\n${a.answer}`
   const tail = (a.outcome.stderr || a.outcome.stdout.join("\n"))
     .trim()
     .split("\n")

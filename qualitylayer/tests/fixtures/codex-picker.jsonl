@@ -1,4 +1,0 @@
-{"type":"session_meta","payload":{"id":"session-one","cwd":"/repo"}}
-{"type":"response_item","timestamp":"2026-10-19T07:00:01.000Z","payload":{"type":"function_call","call_id":"call-one","name":"request_user_input","arguments":"{\"questions\":[{\"id\":\"q1\",\"question\":\"Continue?\",\"options\":[{\"label\":\"Yes\"}]}]}"}}
-{"type":"response_item","timestamp":"2026-10-19T07:00:02.000Z","payload":{"type":"function_call_output","call_id":"call-one","output":"{\"answers\":{\"q1\":{\"answers\":[\"Yes\"]}}}"}}
-{"type":"event_msg","timestamp":"2026-10-19T07:00:03.000Z","payload":{"type":"user_message","message":"Please continue"}}

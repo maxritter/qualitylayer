@@ -76,7 +76,9 @@ async function waitForPageReady(
   deadline: number,
 ): Promise<void> {
   const sameLocation = sameLocationExpression(url, capture)
-  const readyCheck = readySelectorScript(capture?.waitFor ?? "")
+  // With clicks, `--wait-for` names what they open, so it is waited for after them.
+  const waitFor = capture?.clicks?.length ? "" : (capture?.waitFor ?? "")
+  const readyCheck = readySelectorScript(waitFor)
   for (; Date.now() < deadline; await Bun.sleep(40)) {
     const state = await evaluate<string>(
       `${sameLocation} ? document.readyState : "navigating"`,
@@ -88,7 +90,7 @@ async function waitForPageReady(
   }
   throw new Error(
     capture
-      ? `Page unavailable: ${capture.waitFor ? `selector ${capture.waitFor} unavailable` : "loading timed out or navigated away"}`
+      ? `Page unavailable: ${waitFor ? `selector ${waitFor} unavailable` : "loading timed out or navigated away"}`
       : "The artifact navigated away or did not finish loading",
   )
 }

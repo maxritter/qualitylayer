@@ -1,25 +1,33 @@
 // A page's states a picture is taken in: `evidence shot --click <selector>` clicks through, in
-// order, to the dialog or state a planned screen shows, then waits for the part that is cropped.
+// order, to the dialog or state a planned screen shows, then waits for `--wait-for` and the cropped part.
 
 /** The most clicks one picture takes: a state is a few steps away, not a script. */
 export const MAX_CLICKS = 5
+
+/** How long a click waits for its target: a page may draw it after it loaded. */
+const CLICK_WAIT_MS = 5000
 
 type Evaluate = <T>(expression: string) => Promise<T>
 
 const nextFrames =
   "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
 
-/** Whether the selector's first element is there, shown and enabled, and was clicked. */
-const click = (selector: string) => `(() => {
+/** Clicks the selector's first element once it is there, shown and enabled; false after `ms`. */
+const click = (selector: string, ms: number) => `(async () => {
   const selector = ${JSON.stringify(selector)}
   if (selector.length > 512) return false
+  const until = Date.now() + ${Math.max(1, ms)}
   try {
-    const e = document.querySelector(selector)
-    if (!(e instanceof HTMLElement) || e.hasAttribute("disabled")) return false
-    const r = e.getBoundingClientRect()
-    if (r.width <= 0 || r.height <= 0) return false
-    e.click()
-    return true
+    for (;;) {
+      const e = document.querySelector(selector)
+      const r = e instanceof HTMLElement && !e.hasAttribute("disabled") && e.getBoundingClientRect()
+      if (r && r.width > 0 && r.height > 0) {
+        e.click()
+        return true
+      }
+      if (Date.now() >= until) return false
+      await new Promise(r => setTimeout(r, 40))
+    }
   } catch (_) { return false }
 })()`
 
@@ -37,19 +45,22 @@ const shown = (selector: string, ms: number) => `(async () => {
 /** Click through `spec.clicks`; throws naming the first target that is missing, hidden or disabled. */
 export async function openStates(
   evaluate: Evaluate,
-  spec: { clicks?: string[]; crop?: string } | undefined,
+  spec: { clicks?: string[]; waitFor?: string; crop?: string } | undefined,
   deadline: number,
 ): Promise<void> {
   const clicks = spec?.clicks ?? []
   if (clicks.length > MAX_CLICKS) throw new Error(`at most ${MAX_CLICKS} clicks are taken`)
+  if (clicks.length === 0) return
+  const left = () => deadline - Date.now()
   for (const selector of clicks) {
-    if (!(await evaluate<boolean>(click(selector))))
+    if (!(await evaluate<boolean>(click(selector, Math.min(CLICK_WAIT_MS, left())))))
       throw new Error(`click selector ${selector} unavailable`)
     await evaluate(nextFrames)
   }
   // What a click opens may mount a moment later.
-  if (clicks.length > 0 && spec?.crop)
-    await evaluate(shown(spec.crop, Math.min(3000, deadline - Date.now())))
+  if (spec?.waitFor && !(await evaluate<boolean>(shown(spec.waitFor, left()))))
+    throw new Error(`selector ${spec.waitFor} unavailable after the clicks`)
+  if (spec?.crop) await evaluate(shown(spec.crop, Math.min(3000, left())))
 }
 
 /** Every `--click <selector>` in the arguments, in the order given. */

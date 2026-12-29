@@ -44,7 +44,8 @@ async function verifyAskedWords(
   const theirs =
     asked !== undefined &&
     (approving
-      ? await approvalAsked(ctx, task, session, asked, floor, {
+      ? await approvalAsked(ctx, task, session, asked, {
+          after: floor,
           plan: currentGate?.target === PLAN_TARGET,
         })
       : await responseAsked(ctx, task, session, asked, after))

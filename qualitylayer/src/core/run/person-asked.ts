@@ -3,15 +3,13 @@
 // and about this very thing. Every command that decides, deletes, publishes or steers asks here.
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import { resolveRepo } from "../paths.ts"
-import { isArchived } from "../task/archive.ts"
 import { keyOf } from "../task/binding.ts"
 import { observedTarget } from "../task/bound-target.ts"
 import { asksBack, NOT_THEIRS, saidInFull } from "../task/prompt-words.ts"
 import { userMessages } from "../task/session-proof.ts"
 import { readSessionRecords } from "../task/session-proof-records.ts"
 import { asObject, type UserMessageProof } from "../task/session-proof-types.ts"
-import { isTerminal, listTasks, type Task } from "../task/store.ts"
+import type { Subject } from "./asked-about.ts"
 import { mentions, namesIt, ownNames, shortName } from "./names-in-words.ts"
 import { readRun } from "./registry.ts"
 import { type CallerSession, HELPER, refuse, sessionCaller, UNKNOWN } from "./session-caller.ts"
@@ -19,19 +17,6 @@ import { typedByApp } from "./typed-by-app.ts"
 
 /** The person's words for one thing hold this long. */
 const WORDS_HOLD_MS = 12 * 60 * 60 * 1000
-
-/** What a decision is about, so that words about something else do not count for it. */
-export type Subject = {
-  /** The task it belongs to, as `<repo>~<slug>`: a session that works on it need not name it. */
-  task: string | null
-  /** What the person may call it, the plainest first: its title, its short name, its id. */
-  names: readonly string[]
-  /**
-   * The names of the others there are, and whether the words could mean one of them as well: `alike`
-   * are the titles of those, where they are kept.
-   */
-  others: () => Promise<{ names: readonly string[]; several: boolean; alike?: readonly string[] }>
-}
 
 export type Wish = {
   /** The person's words as the agent quotes them. */
@@ -166,33 +151,3 @@ async function taskOfCaller(ctx: Ctx, { session, run }: CallerSession): Promise<
   if (target.kind === "bound") return `${target.repo.id}~${target.slug}`
   return target.kind === "absent" ? null : ""
 }
-
-const idOf = (task: Pick<Task, "repoId" | "slug">) => `${task.repoId}~${task.slug}`
-
-export const taskNames = (task: Pick<Task, "repoId" | "slug" | "title">): string[] => [
-  task.title,
-  task.slug,
-  // The date in front of a short name is nothing a person says.
-  task.slug.replace(/^\d{4}-\d{2}-\d{2}-/, ""),
-  idOf(task),
-]
-
-/** A task as what a decision is about; words could mean those of its project that stand as it does. */
-export const aboutTask = (ctx: Ctx, task: Task): Subject => ({
-  task: idOf(task),
-  names: taskNames(task),
-  others: async () => {
-    const repo = await resolveRepo({ ...ctx, env: { ...ctx.env, cwd: () => task.repoRoot } })
-    if (!repo.ok) return { names: [], several: false }
-    const archived = await isArchived(ctx, task)
-    const names: string[] = []
-    const alike: string[] = []
-    for (const other of await listTasks(ctx, repo.data)) {
-      if (other.slug === task.slug) continue
-      names.push(...taskNames(other))
-      if (isTerminal(other.stage) !== isTerminal(task.stage)) continue
-      if ((await isArchived(ctx, other)) === archived) alike.push(other.title)
-    }
-    return { names, several: alike.length > 0, alike }
-  },
-})

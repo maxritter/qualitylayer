@@ -1,7 +1,8 @@
 // `task delete | rename | jira-sync`: what the App does with one task beside its workflow.
 
 import { syncTaskToJira } from "../../core/integrations/jira-sync.ts"
-import { aboutTask, personAsked } from "../../core/run/person-asked.ts"
+import { aboutTask } from "../../core/run/asked-about.ts"
+import { personAsked } from "../../core/run/person-asked.ts"
 import { renameTask } from "../../core/task/rename.ts"
 import { readmeFrontmatter, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"

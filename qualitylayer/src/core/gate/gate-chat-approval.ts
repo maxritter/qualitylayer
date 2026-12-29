@@ -62,7 +62,8 @@ export async function recordChatApproval(
   const only = await findSingleSessionGate(ctx, input.session)
   if (only === null || (await isTerminalOwnerMismatch(ctx, only.task, input.session))) return null
   const floor = await approvalFloor(ctx, only.task, only.gate)
-  if (!(await approvalAsked(ctx, only.task, input.session, input.prompt, floor))) return null
+  if (!(await approvalAsked(ctx, only.task, input.session, input.prompt, { after: floor })))
+    return null
   const recorded = await record(ctx, only.task, "approved", { by: "chat", asked: input.prompt })
   if (!recorded.ok) return null
   return `${CHAT_APPROVAL} ${only.gate.target === FINAL ? "the final review" : only.gate.target}.`

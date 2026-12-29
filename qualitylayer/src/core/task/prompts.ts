@@ -213,8 +213,7 @@ export async function approvalAsked(
   task: Pick<Task, "runtimeDir">,
   session: string | null,
   quote: string,
-  after = -Infinity,
-  { plan = false } = {},
+  { after = -Infinity, plan = false }: { after?: number; plan?: boolean } = {},
 ): Promise<boolean> {
   if (!approves(quote) && !(plan && startsTheBuild(quote))) return false
   return (await personMessages(ctx, task, session, after)).some((said) => heldIn(said, quote, true))

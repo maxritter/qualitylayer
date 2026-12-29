@@ -28,8 +28,10 @@ export async function personDecides(
   if (!caller.ok) return caller
   const foreign = await foreignBuildLead(ctx, task)
   if (foreign !== null) return foreignLeadRefusal(foreign.message, task.slug)
-  const said = options.approving ? approvalAsked : responseAsked
-  const theirs = await said(ctx, task, caller.data?.session ?? null, words, options.since)
+  const session = caller.data?.session ?? null
+  const theirs = options.approving
+    ? await approvalAsked(ctx, task, session, words, { after: options.since })
+    : await responseAsked(ctx, task, session, words, options.since)
   const notApproved = approves(words) ? ASK_REFUSAL : NOT_AN_APPROVAL
   const message = options.approving ? notApproved : NOT_THEIRS
   return theirs ? ok({ atTerminal: false }) : err({ code: "bad_args", message })

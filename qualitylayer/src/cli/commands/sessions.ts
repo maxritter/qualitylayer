@@ -4,15 +4,10 @@
 
 import { AGENT_NAMES } from "../../core/agents/ids.ts"
 import { ownValue } from "../../core/own-value.ts"
+import { type Subject, taskNames } from "../../core/run/asked-about.ts"
 import type { RunRecord } from "../../core/run/contracts.ts"
 import { listedRun } from "../../core/run/listed-run.ts"
-import {
-  type PersonAsked,
-  personAsked,
-  type Subject,
-  taskNames,
-  type Wish,
-} from "../../core/run/person-asked.ts"
+import { type PersonAsked, personAsked, type Wish } from "../../core/run/person-asked.ts"
 import { listRuns, readRun } from "../../core/run/registry.ts"
 import { wordsId } from "../../core/run/session-words.ts"
 import type { StopOutcome } from "../../core/run/sessions-view.ts"

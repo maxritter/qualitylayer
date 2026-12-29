@@ -13,6 +13,7 @@ import { agentBinary } from "../agents/binary.ts"
 import { AGENT_NAMES } from "../agents/ids.ts"
 import { saveReport } from "../automations/report-log.ts"
 import { agentLimits, limitSources, tightestLeft } from "../limits/index.ts"
+import { CODEX_NO_CONNECTORS } from "../review/cross-command.ts"
 import { buildScrubbedCheckEnv } from "./component-commands.ts"
 import type { PrDeltaItem } from "./forge-adapter.ts"
 
@@ -72,7 +73,15 @@ export type HeadlessRunner = (input: {
 /** The agents a tick can run on, first installed first. Each only reads, in a worktree of its own. */
 const TICK_AGENTS = {
   codex: {
-    args: ["exec", "--ephemeral", "--ignore-user-config", "--sandbox", "read-only", "-"],
+    args: [
+      "exec",
+      "--ephemeral",
+      "--ignore-user-config",
+      ...CODEX_NO_CONNECTORS,
+      "--sandbox",
+      "read-only",
+      "-",
+    ],
     env: ["CODEX_HOME"],
   },
   "claude-code": {

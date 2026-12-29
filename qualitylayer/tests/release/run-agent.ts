@@ -67,6 +67,7 @@ import { pinnedRunOf } from "../../src/core/factory-runtime/stage-text.ts"
 import { type GateFile, readGate } from "../../src/core/gate/gate.ts"
 import { renderSkills } from "../../src/core/install/skills.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
+import { CODEX_NO_CONNECTORS } from "../../src/core/review/cross-command.ts"
 import { acceptedStopSequence } from "../../src/core/run/bind.ts"
 import type {
   ProcessIdentity,
@@ -2121,7 +2122,8 @@ async function main(): Promise<void> {
         ],
       }
     }
-    const sandbox = ["--dangerously-bypass-approvals-and-sandbox"]
+    // Without the account's connectors: a test never reaches the person's real GitHub, mail or chat.
+    const sandbox = ["--dangerously-bypass-approvals-and-sandbox", ...CODEX_NO_CONNECTORS]
     const modelArgs = model !== undefined ? ["--model", model] : []
     const args =
       resume !== null

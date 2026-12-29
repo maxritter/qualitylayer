@@ -8,6 +8,7 @@ import { join } from "node:path"
 import { isNativeAgent, type NativeAgent } from "../../src/core/agents/ids.ts"
 import { implementPrompt } from "../../src/core/handoff/prompt.ts"
 import { renderSkills } from "../../src/core/install/skills.ts"
+import { CODEX_NO_CONNECTORS } from "../../src/core/review/cross-command.ts"
 import { agentInvocation } from "../../src/core/run/launch-spec.ts"
 import { parseCards } from "../helpers/cardFiles.ts"
 import { BUG_CARDS } from "../helpers/scriptedAgent.ts"
@@ -581,6 +582,7 @@ for (const agent of agents) {
                   "exec",
                   "--json",
                   "--skip-git-repo-check",
+                  ...CODEX_NO_CONNECTORS,
                   "--dangerously-bypass-hook-trust",
                   "-C",
                   dir,
@@ -592,6 +594,7 @@ for (const agent of agents) {
                   "resume",
                   "--json",
                   "--skip-git-repo-check",
+                  ...CODEX_NO_CONNECTORS,
                   "--dangerously-bypass-hook-trust",
                   session,
                   prompt,

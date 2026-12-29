@@ -7,6 +7,12 @@ import { hasHeadlessReview, headlessCommand } from "./headless.ts"
 /** Every review thinks at high effort; it is no setting. An extra planner reads at its own. */
 export const REVIEW_EFFORT = "high"
 
+/**
+ * A Codex that only reads gets none of the account's connectors: they act on GitHub, mail and chat
+ * with the person's sign-in from outside its sandbox, and it reads text others wrote.
+ */
+export const CODEX_NO_CONNECTORS = ["--disable", "apps", "--disable", "plugins"] as const
+
 /** The headless, read-only command line for one reviewer, streaming JSON events. */
 export function reviewCommand(
   ...args: [
@@ -102,6 +108,7 @@ function builtInReviewCommand(
       `model_reasoning_effort="${effort}"`,
       "--sandbox",
       "read-only",
+      ...CODEX_NO_CONNECTORS,
       "--ephemeral",
       "--skip-git-repo-check",
       "--json",

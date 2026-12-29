@@ -366,6 +366,7 @@ describe("independent review by the other agent", () => {
       'model_reasoning_effort="high"',
     ])
     expect(args).toContain("read-only")
+    expect(args.join(" ")).toContain("--disable apps --disable plugins")
     await until(() => Bun.file(join(repo.root, "codex-brief.txt")).exists(), "the brief")
     const brief = await Bun.file(join(repo.root, "codex-brief.txt")).text()
     expect(brief).toContain("You are the independent reviewer from another agent")

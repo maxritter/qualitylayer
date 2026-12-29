@@ -14,6 +14,7 @@ import {
 } from "node:fs"
 import { isAbsolute, join, relative, resolve } from "node:path"
 import { SKILL_NAME } from "../../src/core/install/skill-names.ts"
+import { CODEX_NO_CONNECTORS } from "../../src/core/review/cross-command.ts"
 import { fileMagic, fileSha256 } from "./native-file.ts"
 import { assertSelectedReviewer, type SelectedReviewer } from "./native-profile-set.ts"
 import { prepareClaudeAccount } from "./person-login.ts"
@@ -421,8 +422,17 @@ export function profileCommand(
         ...modelArgs,
       ]
     : resume
-      ? [executable, "exec", "resume", "--json", ...modelArgs, resume, prompt]
-      : [executable, "exec", "--json", "-C", repo, ...modelArgs, prompt]
+      ? [
+          executable,
+          "exec",
+          "resume",
+          "--json",
+          ...CODEX_NO_CONNECTORS,
+          ...modelArgs,
+          resume,
+          prompt,
+        ]
+      : [executable, "exec", "--json", ...CODEX_NO_CONNECTORS, "-C", repo, ...modelArgs, prompt]
 }
 
 export function profileEnvironment(

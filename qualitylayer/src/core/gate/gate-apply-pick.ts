@@ -27,8 +27,11 @@ export type GatePickInput = {
   gateId?: string
   /** The labels of the choices of the question being answered, when there is one. */
   choices?: readonly string[]
+  /** The answer is the person's own words in the agent's question dialog, none of its choices. */
+  typed?: boolean
 }
 
+const PLAN_LABELS = ["Approve Plan", "Give feedback", "Show the Plan"]
 const approvalLabels = () => [APPROVE, APPROVE_PULL_REQUEST, APPROVE_ONLY, REQUEST_CHANGES]
 
 /** Strips leading/trailing `(Recommended)` markers and flat-option ` — <detail>` suffixes. */
@@ -130,7 +133,9 @@ async function applyApprovalPick(
  * The person's answer to one question of a gate's review, wherever they gave it (the App's card,
  * or the agent's picker): on a decision it is their answer to that item, on a confirmation their
  * attestation, and on the approval question the gate's decision. `refused` when the answer does
- * not fit the question (words instead of Confirmed); an error when the gate refuses the decision.
+ * not fit the question (words instead of Confirmed), and for anything but QualityLayer's own choices at
+ * an approval in the agent's chat: the agent reads what it means (`gate decide … --asked`). An error when the
+ * gate refuses the decision.
  */
 export async function applyGatePick(
   ctx: Ctx,
@@ -138,9 +143,13 @@ export async function applyGatePick(
   gate: GateFile,
   input: GatePickInput,
 ): Promise<Result<"recorded" | "refused">> {
-  if (approvesInAgent(task) && gate.target === PLAN_TARGET && input.item === undefined)
-    return applyAgentPlanPick(ctx, task, gate, input)
   if (input.item !== undefined) return applyItemPick(ctx, task, gate, input)
-  if (offersApprovalChoice(gate, input.choices)) return applyApprovalPick(ctx, task, gate, input)
-  return ok("recorded")
+  const planInAgent = approvesInAgent(task) && gate.target === PLAN_TARGET
+  if (!planInAgent && !offersApprovalChoice(gate, input.choices)) return ok("recorded")
+  const offered = planInAgent ? PLAN_LABELS : approvalLabels()
+  const worded = input.typed || !offered.some((label) => samePick(input.pick, label))
+  if (input.by === "chat" && worded) return ok("refused")
+  return planInAgent
+    ? applyAgentPlanPick(ctx, task, gate, input)
+    : applyApprovalPick(ctx, task, gate, input)
 }

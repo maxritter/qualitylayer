@@ -205,5 +205,7 @@ export async function reviewItems(ctx: Ctx, task: Task): Promise<Item[]> {
     openGapItems(ctx, task, parsed, seen),
     evidencePictureItems(ctx, task, last),
   ])
-  return [...confirms, ...notes, ...gaps, ...pictures]
+  // The screens are there to look at: none waits for an answer.
+  const shown = pictures.map((picture) => ({ ...picture, uncounted: true as const }))
+  return [...confirms, ...notes, ...gaps, ...shown]
 }

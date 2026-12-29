@@ -1,5 +1,5 @@
 import type { Ctx } from "../../ctx.ts"
-import { matchesChatQuestion } from "../task/chat-questions.ts"
+import { matchesChatQuestion, rewordedApproval } from "../task/chat-questions.ts"
 import type { Question } from "../task/question.ts"
 import type { SessionProof } from "../task/session-proof.ts"
 import { approvesInAgent } from "../task/sides.ts"
@@ -56,6 +56,7 @@ async function directCandidateMatches(
 ): Promise<boolean> {
   if (!input.proof) return false
   if (await matchesChatQuestion(ctx, candidate, input.question, input.proof.agent)) return true
+  if (rewordedApproval(candidate, input.proof, input)) return true
   const trimmed = input.question.trim().toLowerCase()
   const base = candidate.question.trim().toLowerCase()
   return trimmed.startsWith(base) && inputHasMatchingId(input.proof, candidate.id, input.question)

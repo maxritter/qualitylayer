@@ -1,7 +1,7 @@
 import type { Ctx } from "../../ctx.ts"
 import type { BatchAnswer } from "../../interaction/contracts.ts"
 import { readGate } from "../gate/gate.ts"
-import { matchesChatQuestion, terminalTaskFor } from "./chat-questions.ts"
+import { matchesChatQuestion, offersOwnChoices, terminalTaskFor } from "./chat-questions.ts"
 import { consumePickedCall, type PickedTarget } from "./picked-calls.ts"
 import { matchOptions, type Question } from "./question.ts"
 import { answerBatch } from "./question-batch-answer.ts"
@@ -116,6 +116,7 @@ export async function recordPickedBatchAnswer(
       return sameOpenBatchQuestion(q, only.q) ? target : null
     },
     apply: async (answer) =>
+      (!only.q.gate || only.q.item !== undefined || offersOwnChoices(only.q, pick.proof, answer)) &&
       (
         await answerBatch(ctx, only.task, pickedBatchAnswer(only.q, only.batch, answer), {
           via: "chat",

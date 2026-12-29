@@ -2,6 +2,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { answerableGate, applyGatePick, questionIsOf } from "../gate/gate.ts"
 import { markSet, needQuestionText, readNeeds } from "../need/need.ts"
 import type { AnswerUpload } from "./answer-files.ts"
+import { IN_OWN_WORDS } from "./prompt-words.ts"
 import type { Question } from "./question.ts"
 import type { HomeHost } from "./question-app-parse.ts"
 import { readBatch } from "./question-batch.ts"
@@ -49,10 +50,12 @@ export async function applyGateChoice(
     open: Question
     words: string
     options: AnswerUpload & { expected?: Question; note?: string }
+    /** The person's own words in the agent's chat, none of the choices. */
+    typed: boolean
     originReceipt: string
   },
 ): Promise<Result<void>> {
-  const { open, words, options, originReceipt } = params
+  const { open, words, options, typed, originReceipt } = params
   if (open.gate === undefined) return ok(undefined)
   const resolved = await resolveOpenGate(ctx, task, open)
   if (!resolved.ok) return resolved
@@ -63,10 +66,14 @@ export async function applyGateChoice(
     by: options.via === "chat" ? "chat" : "cockpit",
     choices: open.choices.map((c) => c.label),
     question: { id: open.id, number: open.number, receipt: originReceipt },
+    typed,
     ...(open.gateId !== undefined ? { gateId: open.gateId } : {}),
   })
   if (!applied.ok) return applied
   return applied.data === "refused"
-    ? err({ code: "bad_args", message: "pick one of the choices for this question" })
+    ? err({
+        code: "bad_args",
+        message: typed ? IN_OWN_WORDS : "pick one of the choices for this question",
+      })
     : ok(undefined)
 }

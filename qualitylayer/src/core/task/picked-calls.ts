@@ -2,6 +2,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { isNativeAgent } from "../agents/ids.ts"
 import { isSessionProof, type SessionAnswer, type SessionProof } from "./session-proof.ts"
+import type { UserMessageProof } from "./session-proof-types.ts"
 import type { Task } from "./store.ts"
 
 export type PickedTarget = {
@@ -48,6 +49,22 @@ export async function pickedCallComplete(
     )
   } catch {
     return false
+  }
+}
+
+/** Whether words typed into a dialog already answered another question of this task: they decide nothing else. */
+export async function answeredAnother(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+): Promise<(said: UserMessageProof) => boolean> {
+  const ledger = await readLedger(ctx, join(task.runtimeDir, "picked-calls.json")).catch(() => null)
+  return ({ session, dialog }) => {
+    if (dialog === undefined) return false
+    if (ledger === null) return true
+    const answered = ledger.calls
+      .filter((call) => call.session === session && call.callId === dialog.callId)
+      .flatMap((call) => call.members)
+    return answered.some((member) => same(member.question, dialog.question))
   }
 }
 

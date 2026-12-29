@@ -1,7 +1,18 @@
 import { createHash } from "node:crypto"
 import type { NativeAgent } from "../agents/ids.ts"
 
-export type SessionAnswer = { question: string; answer: string; labels?: string[]; notes?: string }
+export type SessionAnswer = {
+  question: string
+  answer: string
+  labels?: string[]
+  notes?: string
+  /** What the person typed instead of, or beside, a choice the question offered. */
+  typed?: string
+  /** The labels this question offered in the dialog, as the agent wrote them. */
+  offered?: string[]
+}
+/** `person`: the client's record says they answered it themselves; `nobody`: the dialog ran out of time. */
+export type AnsweredBy = "person" | "nobody"
 export type SessionProof = {
   agent: NativeAgent
   session: string
@@ -10,15 +21,24 @@ export type SessionProof = {
   input: unknown
   answers: SessionAnswer[]
   completionDigest?: string
+  /** Unsaid where the record names someone else, or no one. */
+  by?: AnsweredBy
 }
 export type SessionRequest = { agent: NativeAgent; session: string; cwd?: string }
-export type UserMessageProof = SessionRequest & { recordedAt: number; prompt: string }
+export type UserMessageProof = SessionRequest & {
+  /** When the person sent it; for words in a dialog when it was asked, for they answer what stood then. */
+  recordedAt: number
+  prompt: string
+  /** The question of the agent's own dialog these words were typed into. */
+  dialog?: { callId: string; question: string }
+}
 export type Row = Record<string, unknown>
 export type Call = {
   input: unknown
   result?: unknown
   recordedAt: number | null
   questions?: unknown
+  by?: AnsweredBy
 }
 export type NativeCall = Call & { id: string }
 

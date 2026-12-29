@@ -155,6 +155,13 @@ export function chatApproval(words: string): boolean {
 /** How the agent records the person's approval from its chat, at every gate. */
 export const APPROVE_BY_WORDS = 'qualitylayer gate decide approve --asked "<their exact words>"'
 
+/** How it records a change the person asks for there. */
+export const CHANGES_BY_WORDS =
+  'qualitylayer gate decide changes "<what should change>" --asked "<their exact words>"'
+
+/** Why words are no answer to an approval by themselves. */
+export const IN_OWN_WORDS = `These are the person's own words, none of the choices: read what they mean and record an approval with \`${APPROVE_BY_WORDS}\` or a change with \`${CHANGES_BY_WORDS}\`.`
+
 /** What the agent goes by when it reads the person's words as their approval; wherever it is told how. */
 export const GO_AHEAD =
   "Any clear go-ahead of theirs for what is shown now counts, in any words and language; an answer to a question, a wish for a change, a condition that is not met yet or a request for the pull request alone is none. When in doubt, ask them once."
@@ -165,7 +172,7 @@ export const ASK_REFUSAL =
 
 /** What the CLI says when the words of an approval are not the person's, or older than what waits. */
 export const NOT_SAID_HERE =
-  "These words are not in a message the person typed in this chat since this began to wait for them. Quote such a message, the whole or a part, or ask them once to say it here or to decide in the QualityLayer App."
+  "These words are not in a message the person typed in this chat, or in an answer they typed into your question dialog, since this began to wait for them. Quote what they typed, the whole or a part, or ask them once to say it here or to decide in the QualityLayer App."
 
 /** What the CLI says when a decision's words are no whole sentence of the person's, or an old one. */
 export const NOT_THEIRS =

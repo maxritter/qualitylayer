@@ -1,14 +1,12 @@
 import { isDeepStrictEqual } from "node:util"
 import type { Ctx } from "../../ctx.ts"
 import { sessionAnswers } from "./session-proof-answers.ts"
-import { callIn, hookedCallIds } from "./session-proof-hooked-calls.ts"
-import { nativeCalls } from "./session-proof-native-calls.ts"
+import { callIn, pickerCallsIn } from "./session-proof-hooked-calls.ts"
 import { readSessionRecords } from "./session-proof-records.ts"
 import {
   type Call,
   emptySelection,
   pickerCallInput,
-  RECORDED_PICKERS,
   type SessionAnswer,
   type SessionProof,
   type SessionRequest,
@@ -46,13 +44,7 @@ export async function observedPickerCalls(
   try {
     const rows = await readSessionRecords(ctx, request)
     if (rows === null) return []
-    const calls = RECORDED_PICKERS.has(request.agent)
-      ? nativeCalls(rows, request.agent)
-      : hookedCallIds(rows, request.agent).flatMap((id) => {
-          const call = callIn(rows, request.agent, id)
-          return call === null ? [] : [{ id, ...call }]
-        })
-    return calls.flatMap((call) =>
+    return pickerCallsIn(rows, request.agent).flatMap((call) =>
       call.recordedAt === null
         ? []
         : [{ callId: call.id, recordedAt: call.recordedAt, input: call.input }],
@@ -119,6 +111,7 @@ function buildVerifiedProof(
     recordedAt: call.recordedAt,
     input: call.input,
     answers,
+    ...(call.by === undefined ? {} : { by: call.by }),
   }
   if (
     request.agent === "claude-code" &&

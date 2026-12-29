@@ -9,6 +9,7 @@ import { lineOf, roundFeedback } from "../gate/comment-listing.ts"
 import { onStop, openFeedback } from "../gate/comment-round.ts"
 import { type Comment, readComments } from "../gate/comments.ts"
 import { gateKey, readGate } from "../gate/gate-types.ts"
+import { CHANGES_BY_WORDS } from "../task/prompt-words.ts"
 import type { Task } from "../task/store.ts"
 import {
   changesGoTo,
@@ -114,11 +115,9 @@ export function chatRequestMove(
 ): { command: string; does: string; words: string } | null {
   const to = run?.status === "waiting-human" ? changesGoTo(run)?.displayName : undefined
   if (to === undefined) return null
-  const command =
-    'qualitylayer gate decide changes "<what should change>" --asked "<their exact words>"'
   return {
-    command,
+    command: CHANGES_BY_WORDS,
     does: `when the person asks for a change in this chat: it goes back to ${to}`,
-    words: `When the person asks for a change in this chat, run \`${command}\`: it goes back to ${to}, and the stages after it run again.`,
+    words: `When the person asks for a change in this chat, run \`${CHANGES_BY_WORDS}\`: it goes back to ${to}, and the stages after it run again.`,
   }
 }

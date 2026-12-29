@@ -6,6 +6,10 @@ export type RenderedChoice = { label: string; description: string; preview?: str
 
 export const PLAN_APPROVAL_QUESTION_ID = "review-approve-plan"
 
+/** The picker's tab: clients cut it after twelve characters. */
+const headerOf = ({ gate, id }: Question): string =>
+  gate === undefined ? id.slice(0, 12) : gate === folderDoc("plan") ? "Plan" : "Review"
+
 export function buildNativeEntry(params: {
   agent: NativeAgent | "other"
   q: Question
@@ -21,12 +25,9 @@ export function buildNativeEntry(params: {
     const schema = several ? { items: { type: "string", enum: labels } } : { enum: labels }
     return { type: several ? "array" : "string", title: q.question, ...schema, text: question }
   }
-  const isPlanApproval =
-    q.gate === folderDoc("plan") &&
-    (q.id === PLAN_APPROVAL_QUESTION_ID || q.id === `${PLAN_APPROVAL_QUESTION_ID}-${q.gateId}`)
   return {
     ...(agent === "codex" || agent === "pi" || agent === "oh-my-pi" ? { id: q.id } : {}),
-    header: isPlanApproval ? "Plan" : q.id.slice(0, 12),
+    header: headerOf(q),
     question,
     options: nativeOptions,
     ...(agent === "claude-code" ? { multiSelect: several } : {}),

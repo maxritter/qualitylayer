@@ -78,7 +78,8 @@ function clientQuestion(part: Row): Call | null {
     if (!validQuestion || !validSelected) return null
     answers[question] = selected as string[]
   }
-  return completedCall({ input: header.input, recordedAt: header.began }, { answers }, header.ended)
+  const call = { input: header.input, recordedAt: header.began, by: "person" as const }
+  return completedCall(call, { answers }, header.ended)
 }
 
 export function stepOpencodePart(

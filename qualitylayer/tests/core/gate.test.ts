@@ -329,6 +329,123 @@ describe("the one gate before any code", () => {
       })
       expect(await openQuestion(fresh.mem.ctx, fresh.task)).toBeNull()
     }
+
+    // The agent's own question dialog, as Claude Code records it: only what the person typed into it counts.
+    const [label, typed] = ["Go ahead and build it", "Passt, aber erst morgen bauen"]
+    const questions = [{ question: "Approve the Plan?", options: [{ label }], multiSelect: false }]
+    const answers = { "Approve the Plan?": typed }
+    const waiting = async () => {
+      const fresh = await chat()
+      const shown = fresh.mem.clock.now()
+      fresh.mem.clock.set(shown + 5000)
+      expect((await open(fresh.mem.ctx, fresh.task, DOC)).ok).toBe(true)
+      fresh.mem.clock.set(shown + 8000)
+      return { ...fresh, shown }
+    }
+    const inDialog = async (
+      { mem: { fs }, task: at, shown }: Awaited<ReturnType<typeof waiting>>,
+      {
+        input = { questions } as object,
+        result = {},
+        row = {},
+        block = {},
+        earlier = false,
+        taken = false,
+      } = {},
+    ) => {
+      const base = { sessionId: "words-session" }
+      const use = { type: "tool_use", id: "ask", name: "AskUserQuestion", input }
+      const rows = [
+        {
+          ...{ ...base, type: "assistant", timestamp: earlier ? shown : shown + 6000 },
+          message: { role: "assistant", content: [use] },
+        },
+        {
+          ...{ ...base, type: "user", timestamp: shown + 7000 },
+          permissionDecision: { decision: "accept", source: "user_temporary" },
+          toolUseResult: { questions, answers, annotations: {}, ...result },
+          message: {
+            role: "user",
+            content: [{ type: "tool_result", tool_use_id: "ask", content: "", ...block }],
+          },
+          ...row,
+        },
+      ]
+      const text = rows.map((each) => `${JSON.stringify(each)}\n`).join("")
+      await fs.writeFile("/home/test/.claude/projects/-repo/words-session.jsonl", text)
+      const call = { agent: "claude-code", session: "words-session", callId: "ask" }
+      const members = [{ id: "d1", question: "Approve the Plan?" }]
+      if (taken)
+        await fs.writeFile(
+          join(at.runtimeDir, "picked-calls.json"),
+          JSON.stringify({ version: 1, calls: [{ ...call, recordedAt: shown + 6000, members }] }),
+        )
+    }
+    const by = (source: string) => ({ row: { permissionDecision: { decision: "accept", source } } })
+    const standing = await waiting()
+    for (const [why, quote, dialog] of [
+      ["a choice the agent wrote", label, { result: { answers: { "Approve the Plan?": label } } }],
+      ["the agent's question", "Approve the Plan", {}],
+      ["a hook's answer", typed, by("hook")],
+      ["a host's answer", typed, by("config")],
+      ["a record that does not say who answered", typed, { row: { permissionDecision: null } }],
+      ["a dialog that ran out of time", typed, { result: { afkTimeoutMs: 60_000 } }],
+      ["a dismissed dialog", typed, { block: { is_error: true } }],
+      ["an answer in the agent's own call", typed, { input: { questions, answers } }],
+      ["another question than it asked", typed, { result: { questions: [] } }],
+      ["a helper's dialog", typed, { row: { isSidechain: true } }],
+      ["a question asked before the Plan was there", typed, { earlier: true }],
+      ["the answer to another question", typed, { taken: true }],
+    ] as const) {
+      await inDialog(standing, dialog)
+      expect([why, (await standing.approve(quote)).ok]).toEqual([why, false])
+      expect((await readGateFile(standing.mem, standing.task)).decision).toBe("pending")
+    }
+    const [yes, no] = [await waiting(), await waiting()]
+    await inDialog(yes)
+    expect((await yes.approve("Passt")).ok).toBe(true)
+    await inDialog(no)
+    const changes = ["decide", "changes", "Build it tomorrow", "--asked", typed]
+    expect((await gateCmd(no.mem.ctx, changes)).ok).toBe(true)
+    expect((await readGateFile(no.mem, no.task)).decision).toBe("changes")
+
+    // A click decides by the label alone, however the agent words the question, and only where the
+    // dialog offers QualityLayer's own choices for this stop, all of them and no others.
+    const pick = "Approve Plan (Recommended)"
+    const own = [pick, "Give feedback", "Show the Plan", "Tell me more"]
+    const [reworded, exact] = ["Passt der Plan so?", "Approve the Plan?"]
+    const click = (question: string, labels: string[], more: object = {}) => {
+      const options = labels.map((each) => ({ label: each, description: "" }))
+      const asked = [{ question, options, multiSelect: false }]
+      return {
+        input: { questions: asked },
+        result: { questions: asked, answers: { [question]: pick }, ...more },
+      }
+    }
+    const [only] = click(reworded, own).input.questions
+    const two = [only, { ...only, question: "And the name?" }]
+    const clicked = await waiting()
+    for (const [why, dialog] of [
+      ["a renamed choice", click(reworded, own.with(1, "Say what is wrong"))],
+      ["a missing choice", click(reworded, own.toSpliced(2, 1))],
+      ["one more choice", click(reworded, [...own, "Approve and push"])],
+      ["a missing choice under the exact question", click(exact, own.toSpliced(2, 1))],
+      [
+        "a second question",
+        { input: { questions: two }, result: { questions: two, answers: { [reworded]: pick } } },
+      ],
+      ["an older stop's dialog", { ...click(reworded, own), earlier: true }],
+      ["a dialog that ran out of time", click(reworded, own, { afkTimeoutMs: 60_000 })],
+      ["the exact question out of time", click(exact, own, { afkTimeoutMs: 60_000 })],
+      ["a hook's click", { ...click(reworded, own), ...by("hook") }],
+    ] as const) {
+      await inDialog(clicked, dialog)
+      expect([why, (await clicked.approve(pick)).ok]).toEqual([why, false])
+      expect((await readGateFile(clicked.mem, clicked.task)).decision).toBe("pending")
+    }
+    await inDialog(clicked, click(reworded, own))
+    expect((await clicked.approve(pick)).ok).toBe(true)
+    expect((await readGateFile(clicked.mem, clicked.task)).decision).toBe("approved")
   })
 
   test("a plain human agreement is preserved and handled without blocking the reopened Plan", async () => {
@@ -952,9 +1069,17 @@ describe("the final gate of a task", () => {
     const unnamed = "the runner stopped\n"
     const [a, b] = ["(fail) old one\n", "(fail) old one\n(fail) new one\n"]
     const why = async (now: string, before: string) => (await reviewRed(now, before))[0]?.why
-    expect(await why(unnamed, unnamed)).toBe(
-      "Not known to be red before: it needs the licence server",
+    // What names no test is red before only when it says the same, whatever the time it took.
+    expect(await why(`${unnamed}in 1.2s\n`, `${unnamed}in 340ms\n`)).toBe(
+      "Red before this change: it needs the licence server",
     )
+    const silent = '$ make check\nerror: script "check" exited with code 1\n'
+    for (const [now, before] of [
+      ["2 labels differ\n", "1 labels differ\n"],
+      ["1c1\n< a\n> b\n", "1c1\n< a\n> c\n"],
+      [silent, silent],
+    ] as const)
+      expect(await why(now, before)).toBe("Not known to be red before: it needs the licence server")
     expect(await why(a, a)).toBe("Red before this change: it needs the licence server")
     expect(await why(b, a)).toBe("New with this change: it needs the licence server")
   })
@@ -1008,22 +1133,23 @@ describe("the final gate of a task", () => {
   })
 
   test("an approval of an earlier review is refused, the Approve in the picker counts", async () => {
-    const { f, task } = await inReview()
-    const opened = await open(f.ctx, task, "final")
-    if (!opened.ok) throw new Error(opened.error.message)
-    const gate = await readGate(f.ctx, task)
-    if (gate === null) throw new Error("no gate")
-    const old = { by: "cockpit", gateId: "earlier-review" } as const
-    expect(await record(f.ctx, task, "approved", old)).toMatchObject({
-      ok: false,
-      error: { code: "no_gate" },
-    })
-    const applied = await applyGatePick(f.ctx, task, gate, {
-      item: undefined,
-      pick: "(Recommended) Approve — Nothing is pushed",
-      by: "chat",
-    })
-    expect(applied).toEqual({ ok: true, data: "recorded" })
-    expect((await readGate(f.ctx, task))?.decision).toBe("approved")
+    for (const [pick, decision] of [
+      ["Request changes", "changes"],
+      ["(Recommended) Approve — Nothing is pushed", "approved"],
+    ] as const) {
+      const { f, task } = await inReview()
+      const opened = await open(f.ctx, task, "final")
+      if (!opened.ok) throw new Error(opened.error.message)
+      const gate = await readGate(f.ctx, task)
+      if (gate === null) throw new Error("no gate")
+      const old = { by: "cockpit", gateId: "earlier-review" } as const
+      expect(await record(f.ctx, task, "approved", old)).toMatchObject({
+        ok: false,
+        error: { code: "no_gate" },
+      })
+      const applied = await applyGatePick(f.ctx, task, gate, { item: undefined, pick, by: "chat" })
+      expect(applied).toEqual({ ok: true, data: "recorded" })
+      expect((await readGate(f.ctx, task))?.decision).toBe(decision)
+    }
   })
 })

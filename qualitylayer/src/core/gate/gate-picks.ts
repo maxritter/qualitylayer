@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
 import { resolveRepo } from "../paths.ts"
 import { isArchived } from "../task/archive.ts"
-import { matchesChatQuestion } from "../task/chat-questions.ts"
+import { matchesChatQuestion, offersOwnChoices } from "../task/chat-questions.ts"
 import { consumePickedCall } from "../task/picked-calls.ts"
 import { answerQuestion, openQuestion, requestMore } from "../task/question.ts"
 import type { SessionProof } from "../task/session-proof.ts"
@@ -110,7 +110,8 @@ async function applyVerifiedPick(
   pick: string,
 ): Promise<boolean> {
   const asked = match.direct ?? (await openQuestion(ctx, match.task))
-  if (!asked) return false
+  if (!asked || !input.proof) return false
+  if (match.item === undefined && !offersOwnChoices(asked, input.proof, input)) return false
   if (/^(?:tell me )?more$/i.test(pick)) {
     return match.direct
       ? true
@@ -124,6 +125,7 @@ async function applyVerifiedPick(
     by: "chat",
     choices: asked.choices.map((c) => c.label),
     question: { ...match.question, receipt },
+    typed: input.typed !== undefined,
     ...(asked.gateId !== undefined ? { gateId: asked.gateId } : {}),
   })
   if (!applied.ok || applied.data === "refused") return false

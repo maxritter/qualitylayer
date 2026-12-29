@@ -1,18 +1,18 @@
 import type { NativeAgent } from "../agents/ids.ts"
+import { answeredBy } from "./session-proof-answered-by.ts"
 import { nativeCalls } from "./session-proof-native-calls.ts"
-import { stepOpencodePart } from "./session-proof-opencode.ts"
+import { hookedCallIds, stepOpencodePart } from "./session-proof-opencode.ts"
 import {
   asObject,
   type Call,
   completedCall,
   contentText,
+  type NativeCall,
   parseJsonValue,
   parseStamp,
   RECORDED_PICKERS,
   type Row,
 } from "./session-proof-types.ts"
-
-export { hookedCallIds } from "./session-proof-opencode.ts"
 
 function skipClaudeRow(row: Row, message: Record<string, unknown> | null): boolean {
   if (row.type === "api-request-blob" || parseStamp(row.timestamp) === null) return true
@@ -43,7 +43,7 @@ function stepClaudePart(
   if (isMatchingResult && call) {
     const own = asObject(row.toolUseResult)
     return completedCall(
-      call,
+      { ...call, by: answeredBy(row, call.input) },
       own?.answers !== undefined ? own : parseJsonValue(contentText(part.content)),
       row.timestamp,
     )
@@ -57,7 +57,11 @@ function stepCodexRow(row: Row, id: string, call: Call | null): Call | null {
   if (p.type === "function_call" && p.name === "request_user_input")
     return { input: parseJsonValue(p.arguments), recordedAt: parseStamp(row.timestamp) }
   if (p.type === "function_call_output" && call)
-    return completedCall(call, parseJsonValue(p.output), row.timestamp)
+    return completedCall(
+      { ...call, by: "person" as const },
+      parseJsonValue(p.output),
+      row.timestamp,
+    )
   return call
 }
 
@@ -121,7 +125,8 @@ export function callIn(rows: Row[], agent: NativeAgent, id: string): Call | null
       continue
     }
     if (agent === "pi" && call && isPiToolResult(message, id)) {
-      call = completedCall(call, parseJsonValue(contentText(message?.content)), row.timestamp)
+      const said = parseJsonValue(contentText(message?.content))
+      call = completedCall({ ...call, by: "person" as const }, said, row.timestamp)
       continue
     }
     const stepped = stepRowParts({ row, agent, message, id, call })
@@ -130,3 +135,12 @@ export function callIn(rows: Row[], agent: NativeAgent, id: string): Call | null
   }
   return call
 }
+
+/** Every picker call a record holds, oldest first. */
+export const pickerCallsIn = (rows: Row[], agent: NativeAgent): NativeCall[] =>
+  RECORDED_PICKERS.has(agent)
+    ? nativeCalls(rows, agent)
+    : hookedCallIds(rows, agent).flatMap((id) => {
+        const call = callIn(rows, agent, id)
+        return call === null ? [] : [{ id, ...call }]
+      })

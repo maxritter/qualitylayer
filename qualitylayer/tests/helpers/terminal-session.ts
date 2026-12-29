@@ -113,7 +113,7 @@ export async function terminalSession(
     opencode: "question",
   }[agent]
   const picker = async (
-    input: { questions: { id?: string; question: string }[] },
+    input: { questions: { id?: string; question: string; options?: { label: string }[] }[] },
     label: string,
     id: string,
     save = true,
@@ -121,7 +121,14 @@ export async function terminalSession(
     const at = Date.now() + 1
     const question = input.questions[0]
     if (!question) throw new Error("fixture picker has no question")
-    const answer = { answers: { [question.id ?? question.question]: [label] } }
+    // Words that are no choice are what the person typed into the dialog's own field.
+    const typed = !question.options?.some((option) => option.label.startsWith(label))
+    const answer =
+      agent === "claude-code"
+        ? { ...input, answers: { [question.question]: label }, annotations: {} }
+        : agent === "codex" && typed
+          ? { answers: { [question.id ?? ""]: ["None of the above", `user_note: ${label}`] } }
+          : { answers: { [question.id ?? question.question]: [label] } }
     if (save) {
       // What the agent's hook reports as it opens its question tool.
       await repo.run(["hook", agent === "codex" ? "live" : "ask"], {
@@ -189,9 +196,14 @@ export async function terminalSession(
             timestamp: new Date(at + 1).toISOString(),
             message: {
               role: "user",
-              content: [{ type: "tool_result", tool_use_id: id, content: JSON.stringify(answer) }],
+              content: [{ type: "tool_result", tool_use_id: id, content: "answered" }],
             },
             toolUseResult: answer,
+            permissionDecision: {
+              decision: "accept",
+              source: "user_temporary",
+              grantScope: "once",
+            },
           },
         ]
       if (agent === "opencode") {

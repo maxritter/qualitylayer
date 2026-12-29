@@ -1,4 +1,4 @@
-import { labelsOf } from "./session-proof-labels.ts"
+import { labelsOf, typedIn } from "./session-proof-labels.ts"
 import { asObject, parseJsonValue, type SessionAnswer } from "./session-proof-types.ts"
 
 function quotedField(value: string): string | null {
@@ -9,17 +9,32 @@ function quotedField(value: string): string | null {
   }
 }
 
-type QuestionIndex = { texts: Map<string, string>; choices: Map<string, string[]> }
+type QuestionIndex = {
+  texts: Map<string, string>
+  choices: Map<string, string[]>
+  /** The questions that take several choices. */
+  several: Set<string>
+}
+
+/** What was offered, and `typed` where the answer holds words no choice did. */
+function besideChoices(index: QuestionIndex, question: string, labels: string[], value: unknown) {
+  const joined = !Array.isArray(value) && index.several.has(question)
+  const offered = index.choices.get(question) ?? []
+  const typed = typedIn(labels, offered, joined)
+  return { offered, ...(typed === undefined ? {} : { typed }) }
+}
 
 function indexQuestions(input: unknown): QuestionIndex | null {
   const questions = asObject(input)?.questions
   if (!Array.isArray(questions) || questions.length === 0) return null
   const texts = new Map<string, string>()
   const choices = new Map<string, string[]>()
+  const several = new Set<string>()
   for (const q of questions) {
     const entry = asObject(q)
     if (typeof entry?.question !== "string") return null
     texts.set(entry.question, entry.question)
+    if (entry.multiSelect || entry.multiple || entry.multi) several.add(entry.question)
     choices.set(
       entry.question,
       Array.isArray(entry.options)
@@ -35,7 +50,7 @@ function indexQuestions(input: unknown): QuestionIndex | null {
     )
     if (typeof entry.id === "string") texts.set(entry.id, entry.question)
   }
-  return { texts, choices }
+  return { texts, choices, several }
 }
 
 function decodeObjectAnswers(
@@ -54,6 +69,7 @@ function decodeObjectAnswers(
       answer: labels.join(", "),
       labels,
       ...(typeof note === "string" && note !== "" ? { notes: note } : {}),
+      ...besideChoices(index, question, labels, asObject(value)?.answers ?? value),
     })
   }
   return picked
@@ -71,7 +87,7 @@ function decodeQuotedAnswers(body: string, index: QuestionIndex): SessionAnswer[
       return []
     const labels = labelsOf(answer, index.choices.get(question) ?? [])
     if (!labels) return []
-    picked.push({ question, answer, labels })
+    picked.push({ question, answer, labels, ...besideChoices(index, question, labels, answer) })
     consumed = pair.index + pair[0].length
   }
   return body.slice(consumed).includes('"') ? [] : picked

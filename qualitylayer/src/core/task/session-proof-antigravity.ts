@@ -63,6 +63,7 @@ function collectPlannerTools(row: Row, calls: NativeCall[], waiting: Waiting[]):
       return {
         question: asObject(q)?.question,
         options: (Array.isArray(options) ? options : []).map((label) => ({ label })),
+        multiSelect: asObject(q)?.is_multi_select === true,
       }
     })
     const call: NativeCall = {
@@ -97,7 +98,11 @@ function applyGenericAnswer(row: Row, waiting: Waiting | undefined): void {
       if (typeof question === "string" && text && text !== "User Skipped") answers[question] = text
     }
   }
-  const found = completedCall({ ...call, recordedAt: shown }, { answers }, done)
+  const found = completedCall(
+    { ...call, recordedAt: shown, by: "person" as const },
+    { answers },
+    done,
+  )
   if (found) Object.assign(call, found)
 }
 

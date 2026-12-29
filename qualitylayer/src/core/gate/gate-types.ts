@@ -292,6 +292,10 @@ export type PickedAnswer = {
   answer: string
   /** What they wrote beside the choice, when the picker takes notes. */
   notes?: string
+  /** What they typed instead of a choice (`SessionAnswer.typed`). */
+  typed?: string
+  /** The labels the dialog offered (`SessionAnswer.offered`). */
+  offered?: string[]
   proof?: SessionProof
 }
 

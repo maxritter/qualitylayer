@@ -1,10 +1,12 @@
 import { beforeAll, expect, test } from "bun:test"
 import { watch } from "node:fs/promises"
+import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { type ChatQuestion, readGate } from "../../src/core/gate/gate.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { answeredQuestions, openQuestion } from "../../src/core/task/question.ts"
 import { loadTask } from "../../src/core/task/store.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { underItsAgent } from "../helpers/processesAbove.ts"
 import { fixtureOutputPath, runAgent } from "../helpers/scriptedAgent.ts"
 import { terminalSession } from "../helpers/terminal-session.ts"
 import { ensureBuilt } from "../helpers/tmpRepo.ts"
@@ -128,10 +130,19 @@ for (const agent of ["claude-code", "codex"] as const) {
                 "version",
               )
             }
-            await ask(
-              q.gate === "01-plan.md" ? "Approve Plan" : "Approve",
-              `approve-${q.gate.replaceAll(".", "-")}`,
-            )
+            const call = `approve-${q.gate.replaceAll(".", "-")}`
+            // A click approves by itself; words typed into the dialog do once the agent has read them.
+            if (q.gate !== "01-plan.md" && agent === "codex") await ask("Approve", call)
+            else {
+              await ask("Looks good to me. No pull request yet.", call)
+              const said = async (words: string) =>
+                gateCmd(underItsAgent(f.ctx), ["decide", "approve", "--asked", words])
+              expect((await said("Clears this revision for building")).ok).toBe(false)
+              expect(await said("Looks good to me")).toMatchObject({
+                ok: true,
+                data: { decision: "approved" },
+              })
+            }
           }
           const result = await original(args, options)
           // Before a stop nothing is there to read, so nothing opens on the desktop.

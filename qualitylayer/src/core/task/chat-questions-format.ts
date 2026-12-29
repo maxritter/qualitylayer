@@ -60,6 +60,13 @@ function escapeChoicesFor(
   return [...(largest < maximum ? ["Tell me more"] : []), ...(allowUnsure ? ["Not sure"] : [])]
 }
 
+/** The labels QualityLayer hands this agent's dialog for one question, its escape choices included. */
+export function offeredLabels(q: Question, agent: NativeAgent, format: "current" | "v7"): string[] {
+  const limit = choiceCeiling(agent)
+  const labels = q.choices.map((choice) => choice.label)
+  return [...labels, ...escapeChoicesFor([q], limit, format)].slice(0, limit)
+}
+
 async function renderChoices(q: Question, format: "current" | "v7"): Promise<RenderedChoice[]> {
   const recommended =
     q.ownerRequest?.kind === "budget" ? [] : (q.recommendedChoices ?? [q.recommended])

@@ -74,6 +74,7 @@ async function recordClosedAppAnswer(
     open,
     words,
     options,
+    typed: options.via === "chat" && "text" in answer,
     originReceipt: originReceipt ?? "",
   })
   if (!gateResult.ok) return gateResult

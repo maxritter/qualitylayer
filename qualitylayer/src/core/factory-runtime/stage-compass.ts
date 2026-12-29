@@ -10,7 +10,7 @@ import type { Move } from "../next/moves.ts"
 import { designField } from "../share/task-design.ts"
 import { stopOf, stopPageName } from "../stop/names.ts"
 import { titleForAgent } from "../task/adoption-context.ts"
-import { APPROVE_BY_WORDS, GO_AHEAD } from "../task/prompt-words.ts"
+import { APPROVE_BY_WORDS, CHANGES_BY_WORDS, GO_AHEAD } from "../task/prompt-words.ts"
 import type { Task } from "../task/store.ts"
 import { blockedAlone } from "./background.ts"
 import { foundBlock } from "./found-block.ts"
@@ -55,7 +55,7 @@ export function stageCompassOf(run: ResolvedFactoryRun): StageCompass | null {
     const inChat =
       hold.gate.kind === "publish"
         ? `When they ask for the pull request in this chat, also with the words that approved the change, run \`qualitylayer ship create --asked "<their exact words>"\`; when they say to go on without one, run \`qualitylayer ship skip --asked "<their exact words>"\`.`
-        : `When they decide in this chat, run \`${APPROVE_BY_WORDS}\` or \`qualitylayer gate decide changes "<what should change>" --asked "<their exact words>"\`. ${GO_AHEAD}`
+        : `When they decide in this chat, run \`${APPROVE_BY_WORDS}\` or \`${CHANGES_BY_WORDS}\`. ${GO_AHEAD}`
     const decide = `They decide on ${label}'s page in the App, and QualityLayer wakes you with their decision. ${inChat}`
     return {
       message: `${label} waits for the person's decision.${ask} ${decide} End your turn now.`,

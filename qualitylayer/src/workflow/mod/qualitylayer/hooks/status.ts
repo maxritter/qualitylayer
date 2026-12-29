@@ -88,7 +88,7 @@ export function statusToastMessages(before: Snapshot | null, next: Snapshot): st
   const messages: string[] = []
   const gateChanged = before === null || !gateReady(before) || next.gate?.target !== before.gate?.target
   if (gateReady(next) && gateChanged) {
-    messages.push(`QualityLayer: ${waitingWords(next)} in the App`)
+    messages.push(`QualityLayer: ${waitingWords(next)}${next.task.approvals === 'terminal' ? '' : ' in the App'}`)
   }
   const fixing = next.quality.find(row => row.state === 'fixing')
   if (fixing !== undefined && fixing.open !== before?.quality.find(row => row.step === fixing.step)?.open) {

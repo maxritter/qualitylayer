@@ -7,6 +7,8 @@ export type Snapshot = {
     title: string
     kind: string
     stage: string
+    /** Where the person approves: in this chat (`terminal`) or in the App. */
+    approvals?: 'app' | 'terminal'
     /** How many items wait for the person, when the report carries it (the task summary's count). */
     openItems?: number
     /** What the person has to do, when the report carries the task summary's word for it. */

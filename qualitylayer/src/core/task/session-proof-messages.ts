@@ -1,4 +1,7 @@
 import type { Ctx } from "../../ctx.ts"
+import { sessionAnswers } from "./session-proof-answers.ts"
+import { codexAnswers } from "./session-proof-codex-answers.ts"
+import { pickerCallsIn } from "./session-proof-hooked-calls.ts"
 import {
   claudeCommandWords,
   extractCodexMessage,
@@ -86,10 +89,35 @@ function rowToUserMessage(request: SessionRequest, row: Row): UserMessageProof |
     : null
 }
 
+const messagesIn = (rows: Row[], request: SessionRequest) =>
+  rows.flatMap((row) => {
+    const message = rowToUserMessage(request, row)
+    return message === undefined ? [] : [message]
+  })
+
+/** What the person typed into the agent's own question dialog, never a choice they clicked there. */
+const dialogWords = (rows: Row[], request: SessionRequest): UserMessageProof[] =>
+  pickerCallsIn(rows, request.agent).flatMap(({ id, input, questions, result, ...call }) =>
+    call.by === "person" && call.recordedAt !== null
+      ? sessionAnswers(questions ?? input, result).flatMap(({ question, typed }) =>
+          typed === undefined
+            ? []
+            : [
+                {
+                  ...request,
+                  prompt: typed,
+                  recordedAt: call.recordedAt as number,
+                  dialog: { callId: id, question },
+                },
+              ],
+        )
+      : [],
+  )
+
 /**
- * Every message the person typed in the session, oldest first; a message whose words are cut off or
- * have no time is null, so the latest one is only taken when it can be read. A long record is read
- * from its end; with `since` as far back as then.
+ * Everything the person typed in the session, oldest first: their messages, and their own words in the
+ * agent's question dialog. A message whose words are cut off or have no time is null. A long record is
+ * read from its end; with `since` the messages as far back as then.
  */
 export async function userMessages(
   ctx: Ctx,
@@ -99,10 +127,11 @@ export async function userMessages(
   try {
     const rows = await readSessionRecords(ctx, request, since)
     if (!rows) return null
-    const found: (UserMessageProof | null)[] = []
-    for (const row of rows) {
-      const msg = rowToUserMessage(request, row)
-      if (msg !== undefined) found.push(msg)
+    const found: (UserMessageProof | null)[] = messagesIn(rows, request)
+    const typed = request.agent === "codex" ? codexAnswers(rows, request) : []
+    for (const words of [...dialogWords(rows, request), ...typed]) {
+      const next = found.findIndex((m) => m !== null && m.recordedAt > words.recordedAt)
+      found.splice(next < 0 ? found.length : next, 0, words)
     }
     return found
   } catch {
@@ -110,9 +139,11 @@ export async function userMessages(
   }
 }
 
+/** The last message of the chat itself; null when its words are cut off or have no time. */
 export async function latestUserMessage(
   ctx: Ctx,
   request: SessionRequest,
 ): Promise<UserMessageProof | null> {
-  return ((await userMessages(ctx, request)) ?? []).at(-1) ?? null
+  const rows = await readSessionRecords(ctx, request).catch(() => null)
+  return rows === null ? null : (messagesIn(rows, request).at(-1) ?? null)
 }

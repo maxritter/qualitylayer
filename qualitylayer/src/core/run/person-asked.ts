@@ -1,6 +1,7 @@
 // Whether the person decided what a command does. At a terminal of their own the command itself says
-// so. From an agent it takes their words: whole sentences they typed in that agent's own chat, lately,
-// and about this very thing. Every command that decides, deletes, publishes or steers asks here.
+// so. From an agent it takes their words: whole sentences they typed in that agent's own chat or its
+// question dialog, lately, and about this very thing. Every command that decides, deletes, publishes or
+// steers asks here.
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { keyOf } from "../task/binding.ts"
@@ -42,6 +43,8 @@ export type Wish = {
   judged?: boolean
   /** It can be undone: a chat record that cannot be read does not stop it. */
   undoable?: boolean
+  /** Words the person said about something else, which decide nothing here. */
+  elsewhere?: (said: UserMessageProof) => boolean
 }
 
 /** `by` is null for the person at a terminal of their own; `at` is when they typed the words. */
@@ -83,7 +86,7 @@ function lacking(quote: string, { what, says }: Wish): string | null {
     : `These words do not say so. Only the person ${what}: ask them to say it in this chat.${such}`
 }
 
-/** The message the person typed in the caller's own session that holds the words, or why none does. */
+/** What the person typed in the caller's own session that holds the words, or why nothing does. */
 export async function askedInChat(
   ctx: Ctx,
   caller: CallerSession,
@@ -116,14 +119,14 @@ function holding(
   messages: readonly (UserMessageProof | null)[],
   wish: Wish & { quote: string; since: number },
 ): UserMessageProof[] {
-  const { quote, passedOn, judged, since, began = since } = wish
+  const { quote, passedOn, judged, since, began = since, elsewhere } = wish
   // Asking about something is no request for it; a question can still be passed on.
   if (!passedOn && !judged && asksBack(quote)) return []
   const appTyped = typedByApp(ctx.home, session)
   return messages
     .filter((entry, index) => index === messages.length - 1 || (entry?.recordedAt ?? 0) >= began)
     .flatMap((entry) => (entry !== null && entry.recordedAt > since ? [entry] : []))
-    .filter(({ prompt }) => !appTyped(prompt))
+    .filter((entry) => !appTyped(entry.prompt) && !elsewhere?.(entry))
     .filter(({ prompt }) =>
       judged ? saidByThem(prompt, quote) : saidInFull(prompt, quote, { passedOn }),
     )

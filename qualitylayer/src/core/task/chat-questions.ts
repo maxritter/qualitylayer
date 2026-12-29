@@ -1,11 +1,13 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { withoutRecommendationMarker } from "../../interaction/question-recommendations.ts"
 import type { NativeAgent } from "../agents/ids.ts"
 import { resolveRepo } from "../paths.ts"
 import { keyOf } from "./binding.ts"
 import { observedTarget } from "./bound-target.ts"
-import { formattedQuestions } from "./chat-questions-format.ts"
+import { formattedQuestions, offeredLabels } from "./chat-questions-format.ts"
 import type { Question } from "./question.ts"
+import type { SessionAnswer, SessionProof } from "./session-proof-types.ts"
 import { inAgent } from "./sides.ts"
 import { loadTask, type Task } from "./store.ts"
 
@@ -70,6 +72,42 @@ export async function matchesChatQuestion(
     )
   if (matches(await chatQuestions(ctx, [q], { agent }))) return true
   return matches(await formattedQuestions(ctx, [q], { agent }, "v7"))
+}
+
+/** Answers beside the choices proper, which QualityLayer offers where the agent's dialog has room. */
+const ESCAPES = new Set(["Tell me more", "Not sure"])
+
+/**
+ * Whether the dialog offered QualityLayer's own choices for this question, all of them, with their labels
+ * and no others: only then does a click decide an approval. Beside other questions the escapes may differ.
+ */
+export function offersOwnChoices(
+  q: Question,
+  { agent, answers, by }: SessionProof,
+  { offered = [] }: SessionAnswer,
+): boolean {
+  if (by === "nobody") return false
+  const read = (labels: readonly string[]) =>
+    labels
+      .map(withoutRecommendationMarker)
+      .filter((label) => answers.length === 1 || !ESCAPES.has(label))
+      .sort()
+      .join("\n")
+  return (["current", "v7"] as const).some(
+    (format) => read(offeredLabels(q, agent, format)) === read(offered),
+  )
+}
+
+/**
+ * Whether the person, by the client's own record, answered a dialog of this one question in the agent's
+ * own wording: QualityLayer's choices say which approval it is, and the label they clicked decides.
+ */
+export function rewordedApproval(q: Question, proof: SessionProof, answer: SessionAnswer): boolean {
+  const questions = (proof.input as { questions?: unknown } | null)?.questions
+  const alone = Array.isArray(questions) && questions.length === 1
+  return (
+    alone && proof.by === "person" && q.item === undefined && offersOwnChoices(q, proof, answer)
+  )
 }
 
 /** Ready native inputs, or a numbered turn when the current agent has no available picker. */

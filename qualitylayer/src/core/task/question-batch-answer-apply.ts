@@ -4,6 +4,7 @@ import type { BatchAnswer, DeliveryReceipt } from "../../interaction/contracts.t
 import { recommendedLabel } from "../../interaction/question-recommendations.ts"
 import { applyGatePick, readGate } from "../gate/gate.ts"
 import { type AnswerUpload, withAnswerFiles } from "./answer-files.ts"
+import { IN_OWN_WORDS } from "./prompt-words.ts"
 import { type AnsweredQuestion, answerQuestion, picksProblem, type Question } from "./question.ts"
 import {
   type BatchHost,
@@ -62,6 +63,7 @@ async function applyBatchGatePick(
   if (!q.item && (await currentBatchView(ctx, task, batch)).questions.some((o) => o.id !== q.id))
     return badBatch("answer the remaining questions before approval")
   const pick = "choice" in answer ? (q.choices[answer.choice]?.label ?? "") : words
+  const typed = options.via === "chat" && "text" in answer
   const applied = await applyGatePick(ctx, task as Task, gate, {
     item: q.item,
     pick,
@@ -69,9 +71,11 @@ async function applyBatchGatePick(
     by: options.via === "chat" ? "chat" : "cockpit",
     choices: q.choices.map((c) => c.label),
     question: { id: q.id, number: q.number, receipt: originReceipt },
+    typed,
   })
   if (!applied.ok) return applied
-  return applied.data === "refused" ? badBatch("use this review's current choices") : ok(undefined)
+  if (applied.data !== "refused") return ok(undefined)
+  return badBatch(typed ? IN_OWN_WORDS : "use this review's current choices")
 }
 
 async function saveAnsweredBatchMember(

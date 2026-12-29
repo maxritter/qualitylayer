@@ -1021,9 +1021,11 @@ test('a toast tells when a gate opens, once, and when the security review needs 
 test('a toast says that the final review waits for your review, without the retired words', async ($, on) => {
   const { world: seen, clock } = world(on, { ...at('verify'), quality: [] })
   await start($)
-  seen.report = { ...at('verify'), quality: [], gate: { ...WAITING.gate, target: 'final' } }
+  // Approvals given in this chat name no other place.
+  const task = { ...at('verify').task, approvals: 'terminal' }
+  seen.report = { ...at('verify'), task, quality: [], gate: { ...WAITING.gate, target: 'final' } }
   await clock.advance(5000)
-  expect(seen.toasts).toEqual(['QualityLayer: the change waits for your review in the App'])
+  expect(seen.toasts).toEqual(['QualityLayer: the change waits for your review'])
   for (const toast of seen.toasts) expect(toast).not.toMatch(/judge|gate|helper|verdict|stopped/i)
 })
 

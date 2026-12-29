@@ -1,0 +1,40 @@
+// What `done` says. One reply names one state and one next move; the CLI prints it, the App never
+// reads it.
+
+import type { ChatQuestions } from "../task/chat-questions.ts"
+
+export type MissingItem = {
+  /** `check:bun run test`, `point:2`, `finding:S1`, `comment:<id>` or `factory:<id>`. */
+  id: string
+  /** One line; words that are not QualityLayer's are quoted. */
+  what: string
+  log?: string
+  /** May be left with a reason: `done --leave <id> --why "<why>"`. */
+  leave: boolean
+}
+
+/** One reviewer to start: its brief is a file, and it records its own verdict. */
+export type Handout = {
+  id: string
+  name: string
+  brief_file: string
+  model?: string
+  effort?: string
+  minutes?: number
+}
+
+export type DoneReply = { task: string; say: string } & (
+  | { kind: "missing"; missing: MissingItem[]; then: string }
+  | { kind: "review"; start: Handout[]; atWork: string[]; then: string }
+  | { kind: "waiting"; for: string[]; wait?: string }
+  | { kind: "stage"; stage: string; instructions: string; then: string }
+  | { kind: "ready"; wait?: string; chat_questions?: ChatQuestions }
+)
+
+export type DoneOptions = {
+  leave?: { what: string; why: string }
+  /** A factory's own stage: its attempt, the file that holds what it found, and what did not run. */
+  attemptId?: string
+  output?: string
+  notRun?: string
+}

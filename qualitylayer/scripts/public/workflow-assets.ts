@@ -17,6 +17,7 @@ import type {
 export const PACKAGE_ROOT = resolve(import.meta.dir, "../..")
 
 const PHASE_INPUTS: Record<string, string[]> = {
+  task: ["task"],
   "artifact-authoring": ["artifact-authoring"],
   "artifact-check": ["artifact-check"],
   plan: ["plan", "_style"],

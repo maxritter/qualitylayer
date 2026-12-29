@@ -8,6 +8,7 @@ import type { Ctx } from "../../ctx.ts"
 import { plannedPaths, within } from "../gate/build-paths.ts"
 import { windows } from "../platform.ts"
 import { shellQuote } from "../shell.ts"
+import { dirtyPaths } from "../ship/change-paths.ts"
 import type { Task } from "../task/store.ts"
 import { type Assignment, codeDiff, codePaths } from "../verification-types.ts"
 import { buildBase } from "./base.ts"
@@ -58,6 +59,21 @@ async function sortLoose(ctx: Ctx, task: Task, paths: string[]) {
     (foreign[path]?.sameMode === true || (await before(path)) ? others : unclear).push(path)
   // Without a record of the build's start nothing tells the task's files from older ones.
   return { others, unclear: (await readBuildStart(ctx, task)) === null ? [] : unclear }
+}
+
+/** The uncommitted files of the task's checkout: `own` is the task's, and holds what is `unclear`. */
+export type TaskFiles = { own: string[]; others: string[]; unclear: string[] }
+
+/**
+ * The one answer to whose an uncommitted file is. Everything changed is the task's but for what is
+ * surely not: older than the task and untouched since, or exactly as another task's session left it.
+ */
+export async function taskFiles(ctx: Ctx, task: Task): Promise<TaskFiles> {
+  const dirty = await dirtyPaths(ctx, task.repoRoot)
+  if (dirty.length === 0) return { own: [], others: [], unclear: [] }
+  const { others, unclear } = await sortLoose(ctx, task, dirty)
+  const out = new Set(others)
+  return { own: dirty.filter((path) => !out.has(path)), others, unclear }
 }
 
 export type TaskChange = WorkingTreeDiffSummary & {

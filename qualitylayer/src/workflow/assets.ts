@@ -38,6 +38,7 @@ import reviewTriage from "./phases/review-triage.md" with { type: "text" }
 import ship from "./phases/ship.md" with { type: "text" }
 import showMe from "./phases/show-me.md" with { type: "text" }
 import stageReview from "./phases/stage-review.md" with { type: "text" }
+import task from "./phases/task.md" with { type: "text" }
 import verify from "./phases/verify.md" with { type: "text" }
 import verifyBugfix from "./phases/verify-bugfix.md" with { type: "text" }
 import verifyJudge from "./phases/verify-judge.md" with { type: "text" }
@@ -65,6 +66,8 @@ const join = (...parts: string[]) =>
  * A bug's Plan and Implement texts add their differences to the feature's text.
  */
 const phases: Record<string, string> = {
+  // What an agent gets for a task, once, from the request to the finished change (core/task-text.ts).
+  task: join(task),
   "artifact-authoring": join(artifactAuthoring),
   "artifact-check": join(artifactCheck),
   // The Plan: understand, read, ask, write, draft and gate, in one text for the whole step.

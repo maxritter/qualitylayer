@@ -27,7 +27,13 @@ export type BuildLine = { task: string | null; line: string; at: number; step?: 
  */
 export type BuildReport = { line: string; at: number; started: number }
 
-type BuildFile = BuildLine & { reports?: Record<string, BuildReport> }
+type BuildFile = BuildLine & {
+  reports?: Record<string, BuildReport>
+  /** The newest lines, oldest first. */
+  lines?: { line: string; at: number }[]
+}
+
+const KEPT_LINES = 5
 
 const buildPath = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "build-progress.json")
 
@@ -55,8 +61,22 @@ export async function reportBuild(
       started: reports[entry.task]?.started ?? entry.at,
     }
   }
-  await ctx.fs.atomicWrite(buildPath(task), `${JSON.stringify({ ...entry, reports })}\n`)
+  const lines = [...(await buildLines(ctx, task)), { line: entry.line, at: entry.at }].slice(
+    -KEPT_LINES,
+  )
+  await ctx.fs.atomicWrite(buildPath(task), `${JSON.stringify({ ...entry, reports, lines })}\n`)
   return entry
+}
+
+/** What the agent last said it does, oldest first. */
+export async function buildLines(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+): Promise<{ line: string; at: number }[]> {
+  const file = await readBuild(ctx, task)
+  if (file === null) return []
+  // Until version 17: 16.0 kept the newest line alone.
+  return file.lines ?? [{ line: file.line, at: file.at }]
 }
 
 async function readBuild(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<BuildFile | null> {

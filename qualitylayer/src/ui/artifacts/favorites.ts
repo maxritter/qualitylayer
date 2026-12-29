@@ -5,14 +5,14 @@ export const FAVORITES_PREF = "qualitylayer-artifact-favorites-v1"
 const CHANGED = "qualitylayer:artifact-favorites"
 const MAX_FAVORITES = 500
 
-export const favoriteId = (project: string, name: string): string =>
+export const favoriteKey = (project: string, name: string): string =>
   JSON.stringify(["lasting", project, name])
 export const personalFavoriteKey = (project: string, file: string): string =>
   JSON.stringify(["personal", project, file])
 
 export const rowFavoriteKey = (row: Exclude<LibraryRow, { kind: "broken" }>): string =>
   row.kind === "lasting"
-    ? favoriteId(row.owner, row.artifact.name)
+    ? favoriteKey(row.owner, row.artifact.name)
     : personalFavoriteKey(row.owner, row.artifact.file)
 
 export function favoriteRows(

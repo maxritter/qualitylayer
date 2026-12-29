@@ -33,26 +33,29 @@ function keyAnswer(world: World, says: Says, method: string, typed: unknown): Re
 }
 
 /** Why this deletion does not go through, as the address asks for. */
-const REFUSALS: Record<string, (deletes: number) => Response | null> = {
-  key: () => refusedShare("key", "ShipStatic no longer accepts your key, so the link still works."),
-  offline: () =>
-    refusedShare("offline", "ShipStatic did not answer, so the link still works. Try again."),
-  some: (deletes) =>
-    deletes % 3 === 0
-      ? refusedShare("refused", "ShipStatic refused it, so the link still works.")
-      : null,
-  busy: (deletes) =>
-    deletes > 2
-      ? refusedShare("busy", "ShipStatic asks to wait. Try again in 2 minutes.", {
-          retryAfter: 120,
-        })
-      : null,
-}
+const REFUSALS = new Map<string, (deletes: number) => Response | null>(
+  Object.entries({
+    key: () =>
+      refusedShare("key", "ShipStatic no longer accepts your key, so the link still works."),
+    offline: () =>
+      refusedShare("offline", "ShipStatic did not answer, so the link still works. Try again."),
+    some: (deletes) =>
+      deletes % 3 === 0
+        ? refusedShare("refused", "ShipStatic refused it, so the link still works.")
+        : null,
+    busy: (deletes) =>
+      deletes > 2
+        ? refusedShare("busy", "ShipStatic asks to wait. Try again in 2 minutes.", {
+            retryAfter: 120,
+          })
+        : null,
+  }),
+)
 
 async function remove(world: World, says: Says, id: unknown): Promise<Response> {
   await new Promise((done) => setTimeout(done, 250))
   world.deletes++
-  const refuse = REFUSALS[says ?? ""]
+  const refuse = REFUSALS.get(says ?? "")
   const refusal = typeof refuse === "function" ? refuse(world.deletes) : null
   if (refusal !== null) return refusal
   if (says === "slow") {

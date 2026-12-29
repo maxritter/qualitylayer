@@ -15,12 +15,12 @@ const FILE_MARKS = new RegExp(
   "gi",
 )
 /** What the packer could not include, by file name: in a page, and in a style or a script. */
-const PACK_NOTES: [RegExp, string][] = [
-  [/<!--\s*ql:pack\b/, "-->"],
-  [/\/\*\s*left out "/, "*/"],
+const PACK_NOTES = [
+  { start: /<!--\s*ql:pack\b/, end: "-->" },
+  { start: /\/\*\s*left out "/, end: "*/" },
 ]
 const withoutPackNotes = (text: string): string =>
-  PACK_NOTES.reduce((left, [start, end]) => withoutSpans(left, spansOf(left, start, end)), text)
+  PACK_NOTES.reduce((left, { start, end }) => withoutSpans(left, spansOf(left, start, end)), text)
 /** The Library artifact a draft was made from: a name that means nothing elsewhere. */
 function withoutDraftMark(text: string): string {
   const marks = spansOf(text, /<meta\s/i, ">").filter(({ from, to }) =>

@@ -1,7 +1,7 @@
 // Bootstrap and event wiring helpers for the standalone demo entry point (main.tsx).
 
 import type { Api } from "../api.ts"
-import { FAVORITES_PREF, favoriteId } from "../artifacts/favorites.ts"
+import { FAVORITES_PREF, favoriteKey } from "../artifacts/favorites.ts"
 import { parseRoute, routeHash } from "../hooks.ts"
 import { asNativeShell } from "../native-shell.ts"
 import type { DemoRunAdapter, RunDemoMoment } from "./agent-window.ts"
@@ -122,17 +122,19 @@ export function installDemoWindowListeners(onReset: () => void): void {
   })
 }
 
+const FAVORITES = [
+  { project: "platform", name: "platform-backend" },
+  { project: "platform", name: "billing-admin" },
+  { project: "platform", name: "api-reference" },
+  { project: "web", name: "design-system" },
+]
+
 export function seedStoryFavorites(): void {
   try {
     if (localStorage.getItem(FAVORITES_PREF) === null)
       localStorage.setItem(
         FAVORITES_PREF,
-        JSON.stringify([
-          favoriteId("platform", "platform-backend"),
-          favoriteId("platform", "billing-admin"),
-          favoriteId("platform", "api-reference"),
-          favoriteId("web", "design-system"),
-        ]),
+        JSON.stringify(FAVORITES.map(({ project, name }) => favoriteKey(project, name))),
       )
   } catch {
     // Without storage the Library opens with no favorites.

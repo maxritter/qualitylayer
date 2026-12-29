@@ -9,7 +9,7 @@ import { DESCRIPTION } from "./src/lib/product";
 const template = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 
 function schemas(head: string): Record<string, unknown>[] {
-  return [...head.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
+  return [...head.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script[^>]*>/gi)]
     .flatMap((match) => JSON.parse(match[1]));
 }
 
@@ -29,7 +29,7 @@ describe("HTML available before JavaScript runs", () => {
     expect(head).toContain(`rel="canonical" href="https://qualitylayer.dev${route}"`);
     expect(body).toMatch(/<h1[ >]/);
     expect(body).toContain('<main id="main">');
-    expect(body).not.toMatch(/<script[\s>]/);
+    expect(body).not.toMatch(/<script[\s>]/i);
     expect(body).not.toContain('id="S:');
     expect(html).not.toContain("<noscript>");
     expect(html).not.toContain("noindex");

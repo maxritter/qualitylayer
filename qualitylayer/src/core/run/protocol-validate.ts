@@ -109,6 +109,9 @@ const FRAME_VALIDATORS: Record<keyof typeof FRAME_SCHEMA, (f: Record<string, unk
     exit: (f) => integer(f.code, -2147483648, 2147483647) && typeof f.cleanupComplete === "boolean",
   }
 
+/** By name in a map: what a message calls itself can reach nothing but these. */
+const VALIDATORS = new Map(Object.entries(FRAME_VALIDATORS))
+
 export function validateFrame(value: unknown, direction?: Direction): Frame {
   if (!value || typeof value !== "object") throw new Error("invalid frame")
   const f = value as Record<string, unknown>
@@ -116,7 +119,7 @@ export function validateFrame(value: unknown, direction?: Direction): Frame {
   const schema = Object.hasOwn(FRAME_SCHEMA, type) ? FRAME_SCHEMA[type] : undefined
   if (!schema || (direction && schema.direction !== direction))
     throw new Error("unknown or wrong-direction frame")
-  const valid = FRAME_VALIDATORS[type]
+  const valid = VALIDATORS.get(type)
   if (typeof valid !== "function" || !valid(f)) throw new Error(`invalid ${type} frame`)
   return value as Frame
 }

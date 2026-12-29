@@ -84,7 +84,7 @@ export function configuredBypassStartupInput(
     !text.includes(
       "By proceeding, you accept all responsibility for actions taken while running in Bypass Permissions mode.",
     ) ||
-    !text.split(" ").includes("https://code.claude.com/docs/en/security")
+    !text.split(" ").some((word) => word === "https://code.claude.com/docs/en/security")
   )
     return null
   const choices = lines.filter((line) => /^\s*[❯›]?\s*(?:No, exit|Yes, I accept)\s*$/.test(line))

@@ -31,7 +31,7 @@ import {
 import { ArtifactViewerShell, useArtifactSide } from "./ArtifactViewerShell.tsx"
 import { artifactContextTarget } from "./artifact-context.ts"
 import { FavoriteFeedback, FavoriteMenuItem } from "./FavoriteButton.tsx"
-import { favoriteId } from "./favorites.ts"
+import { favoriteKey } from "./favorites.ts"
 import { LastingDesign } from "./LastingDesign.tsx"
 import { useLibraryMenu } from "./LibraryActions.tsx"
 import { originOf } from "./origin.ts"
@@ -193,7 +193,7 @@ function LastingViewer({
   const ownItems = (
     <>
       {board.item}
-      <FavoriteMenuItem id={favoriteId(route.project, entry.name)} title={entry.title} />
+      <FavoriteMenuItem id={favoriteKey(route.project, entry.name)} title={entry.title} />
       {manage.items}
     </>
   )

@@ -63,11 +63,13 @@ function wokenWithAnswers(ctx: Ctx, task: Host): boolean {
   return slug && repoRoot ? !outsideApp(ctx, { repoId: task.repoId, slug, repoRoot }) : false
 }
 
+/** How the agent waits for the answer; without `wait`, the App wakes it. */
+type WaitReply = { then_do: string; wait?: string }
+
 /** How the agent waits for the answer to one question the App shows. */
-export function appWaitReply(ctx: Ctx, task: Host): { then_do: string; wait: string } {
+export function appWaitReply(ctx: Ctx, task: Host): WaitReply {
   return wokenWithAnswers(ctx, task)
     ? {
-        wait: "qualitylayer question poll",
         then_do:
           "No answer yet; the question stays in the App. Keep working on what does not depend on it, then end your turn: QualityLayer wakes this session with the answer (or check with `qualitylayer question poll`).",
       }
@@ -77,14 +79,9 @@ export function appWaitReply(ctx: Ctx, task: Host): { then_do: string; wait: str
       }
 }
 
-function appBatchWaitReply(
-  ctx: Ctx,
-  task: Host,
-  batchId: string,
-): { then_do: string; wait: string } {
+function appBatchWaitReply(ctx: Ctx, task: Host, batchId: string): WaitReply {
   if (wokenWithAnswers(ctx, task)) {
     return {
-      wait: `qualitylayer question poll --batch ${batchId}`,
       then_do: `Questions are open in the App. Say "🔔 Your turn: open the QualityLayer App." once, now: never again for the answers that follow. Keep working on what does not depend on an answer, then end your turn so the App wakes you when the batch is answered (or check with \`qualitylayer question poll --batch ${batchId}\`). Fold the answers, then run \`qualitylayer question reply <id> --text "<what you did>"\` for each.`,
     }
   }

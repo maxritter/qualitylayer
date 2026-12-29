@@ -3,7 +3,6 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { agentSession, detectAgent } from "../agents/detect.ts"
 import { patchFrontmatter } from "../docs/frontmatter.ts"
 import { skipsPlanGate } from "../flow.ts"
-import { unwrittenNote } from "../plan-proof.ts"
 import {
   crossReviewStep,
   handleOf,
@@ -16,9 +15,7 @@ import { planReviewCoverage } from "../review/plan-input.ts"
 import { dropPlanReviewWake } from "../review/review-wake.ts"
 import { notedPage, pageFields } from "../stop/reply.ts"
 import { finalStop, planStop } from "../stop/stops.ts"
-import { settleProfile } from "../task/intake-profile.ts"
 import { questionsHoldNote } from "../task/question-waiting.ts"
-import { approvesInAgent } from "../task/sides.ts"
 import { appendEvent, patchReadme, type Task, touchSession } from "../task/store.ts"
 import { withPushPlace } from "./final-review-build.ts"
 import { tryAutoApprovePlanGate } from "./gate-auto-approve.ts"
@@ -26,13 +23,12 @@ import { chatReview, chatReviewPickerCalls } from "./gate-chat.ts"
 import { ensureFinalReviewUnlocked } from "./gate-final-review.ts"
 import { lateAnswerMove, planReviewQuestionMove } from "./gate-late.ts"
 import {
-  chatTurn,
-  finalOpenBatchFields,
+  approvalAsk,
   formatOpenGateMessage,
   resolveOpenIdentity,
   resolveReviewedCoverage,
 } from "./gate-open-format.ts"
-import { checkPendingOpenComments, validateOpenStageAndDocs } from "./gate-open-helpers.ts"
+import { checkPendingOpenComments, openRefusal } from "./gate-open-helpers.ts"
 import { approvalPhase } from "./gate-phase.ts"
 import {
   FINAL,
@@ -79,9 +75,8 @@ async function openFinalGate(ctx: Ctx, task: Task): Promise<Result<OpenResult>> 
     gateId: asked.id ?? String(asked.opened),
     target: FINAL,
     opened: asked.opened,
-    message: "Review the change, give feedback or approve once.",
+    message: approvalAsk(FINAL, picker.chat_questions),
     ...pageFields(page),
-    your_turn: "Ready for code review and approval",
     then_do: "qualitylayer next",
     chat_review: review,
     ...picker,
@@ -171,33 +166,29 @@ async function openDocumentGate(ctx: Ctx, task: Task, target: string): Promise<R
     plannerWork !== null && plannerWork.pending.length > 0
       ? await planReviewQuestionMove(ctx, task)
       : null
-  const yourTurn = !skipHumanApproval && approvesInAgent(task) ? chatTurn(target) : undefined
   const picker = await chatReviewPickerCalls(ctx, task, openedGate, chat)
-  const asked =
+  const open =
     target === PLAN_TARGET && findingQuestion === null ? await questionsHoldNote(ctx, task) : null
   const message = formatOpenGateMessage({
-    task,
     target,
+    asked: picker.chat_questions,
     gateMode,
     review,
     plannerWork,
     shownCoverage,
-    unwritten: target === PLAN_TARGET ? await unwrittenNote(ctx, task) : null,
     folding,
     findingQuestion,
   })
   return ok({
     gateId: identity.id,
     gateMode,
-    message: asked === null ? message : `${message} ${asked}`,
+    message: open === null ? message : `${message} ${open}`,
     ...pageFields(page),
     target,
     opened: identity.opened,
     ...(review !== null ? { reviews: [handleOf(task, review, outsideApp(ctx, task))] } : {}),
     chat_review: chat,
     ...picker,
-    ...finalOpenBatchFields(task, target, identity.id, chat),
-    ...(yourTurn !== undefined ? { your_turn: yourTurn } : {}),
     then_do: folding?.then_do ?? findingQuestion?.then_do ?? "qualitylayer next",
   })
 }
@@ -205,16 +196,15 @@ async function openDocumentGate(ctx: Ctx, task: Task, target: string): Promise<R
 async function openUnlocked(ctx: Ctx, task: Task, target: string): Promise<Result<OpenResult>> {
   if (target !== FINAL && target !== PLAN_TARGET)
     return err({ code: "bad_args", message: ONE_GATE })
-  if (target === PLAN_TARGET && task.stage === "plan") await settleProfile(ctx, task)
   if (target === FINAL && task.stage === "verify") return openFinalGate(ctx, task)
-  const validated = await validateOpenStageAndDocs(ctx, task, target)
-  if (!validated.ok) return validated
+  const refused = await openRefusal(ctx, task, target)
+  if (!refused.ok) return refused
   const commentsOk = await checkPendingOpenComments(ctx, task, target)
   if (!commentsOk.ok) return commentsOk
   return openDocumentGate(ctx, task, target)
 }
 
-/** Open a gate. Validates first; refuses with validation_failed. Every gate waits for the user unless gateMode skips Plan. */
+/** Open a gate. Every gate waits for the user unless gateMode skips Plan. */
 export async function open(ctx: Ctx, task: Task, target: string): Promise<Result<OpenResult>> {
   const opened = await ctx.fs.withLock(lockPath(task), () => openUnlocked(ctx, task, target))
   return tryAutoApprovePlanGate(ctx, task, opened)

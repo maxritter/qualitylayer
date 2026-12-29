@@ -18,17 +18,6 @@ export function replaceBody(current: string, text: string): string {
   return `${head}${body}`
 }
 
-/**
- * The agents' Plan file `text` with the request section of `current` (the words the person gave,
- * quoted by `task start`); a text with no request section is returned as it is.
- */
-export function keepRequest(current: string, text: string): string {
-  const request = current.match(/^## Your request\n[\s\S]*?(?=\n## |$)/m)?.[0]
-  return request === undefined
-    ? text
-    : text.replace(/^## Your request\n[\s\S]*?(?=\n## |$)/m, request.trimEnd())
-}
-
 /** The contract the Plan's agents' file holds and the cards name. */
 export const PLAN_CONTRACT = "The build embeds one version constant"
 /** A line only the Plan holds: a brief that carries the Plan whole would show it. */

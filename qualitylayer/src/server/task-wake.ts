@@ -123,7 +123,7 @@ async function handleFreshPlanHandover(
     handover: "fresh",
     ...(run?.nativeSession ? { sessionId: run.nativeSession } : {}),
     canTakeOverInApp: Boolean(run?.nativeSession),
-    copyCommand: `qualitylayer build start --task ${task.slug}`,
+    copyCommand: `qualitylayer task takeover ${task.slug}`,
   }
 }
 
@@ -274,7 +274,7 @@ async function wakeManagedOrExternal(
     ...(run?.nativeSession ? { sessionId: run.nativeSession } : {}),
     canTakeOverInApp: Boolean(run?.nativeSession),
     copyCommand: promoteOnPlan
-      ? `qualitylayer build start --task ${task.slug}`
+      ? `qualitylayer task takeover ${task.slug}`
       : `qualitylayer next --task ${task.slug}`,
   }
 }

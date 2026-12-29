@@ -7,14 +7,17 @@ import { implementLogPath, readBuildRecord } from "../docs/build-log.ts"
 import { agentFileOf } from "../docs/names.ts"
 import { allTasks, type Outline, progress } from "../docs/outline.ts"
 import { validateDoc } from "../docs/validate.ts"
+import { noteBuilder } from "../done/build.ts"
 import { taskConfig } from "../factory/task-settings.ts"
+import { wordsAhead } from "../factory-runtime/stage-done.ts"
+import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { type GateFile, readGate } from "../gate/gate-types.ts"
 import { recordCheckout } from "../git/branch.ts"
 import { recordBuildStart, stagedBaseline, withStagedBaseline } from "../git/build-start.ts"
 import { finishPlannerForOutsideBuild } from "../handoff/outside.ts"
 import { implementPrompt } from "../handoff/prompt.ts"
 import { humanNeedBlockedTasks } from "../open-items.ts"
-import { consumePendingWakes, dropWakes, readPendingWakes } from "../run/pending-wake.ts"
+import { dropWakes } from "../run/pending-wake.ts"
 import { CHECK_STEPS } from "../step-proof.ts"
 import { sessionKey } from "../task/binding.ts"
 import { advance } from "../task/machine.ts"
@@ -22,16 +25,15 @@ import { countLeftRound, ensureBuildLog, ensureVerifyLog } from "../task/reconci
 import {
   appendEvent,
   patchReadme,
-  readEvents,
   readmeFrontmatter,
   setCheckout,
   type Task,
   touchSession,
 } from "../task/store.ts"
-import { plannedSizeOf, taskFlow } from "../task-flow.ts"
+import { taskFlow } from "../task-flow.ts"
 import { noteBuildLead, readBuildLead } from "./build-lead.ts"
 import { type Missing, refused } from "./refusal.ts"
-import { at, base, flowFields, type NextPayload } from "./shared.ts"
+import { base, type NextPayload } from "./shared.ts"
 import { pictureCommand, unprovenSteps } from "./steps.ts"
 
 const handoffMarker = (task: Task) => join(task.runtimeDir, "handoff.json")
@@ -96,77 +98,33 @@ export function freshPreferred(gate: Pick<GateFile, "decision" | "handover"> | n
 }
 
 /**
- * The Plan's approval was applied: honour its recorded choice, or let the person choose.
- * Every build is still taken explicitly with `build start`.
+ * The Plan's approval was applied: this session builds, unless the approval or Settings give the build
+ * to a fresh session or leave the choice to the person. `here`: the App sent the build to this session.
  */
-export async function implementStop(
-  ctx: Ctx,
-  task: Task,
-  chosen?: { compact?: boolean },
-): Promise<NextPayload> {
-  const flow = await taskFlow(ctx, task)
-  const agent = detectAgent(ctx.env)
-  const outline = flow.plan
-  // Before the build session writes the cards, the Plan's Size line says how big the build is.
-  const planText =
-    outline === null && (await ctx.fs.exists(at(task, "plan")))
-      ? await ctx.fs.readFile(at(task, "plan"))
-      : ""
-  const planned = outline === null ? plannedSizeOf(planText) : null
+export async function implementStop(ctx: Ctx, task: Task, here = false): Promise<NextPayload> {
   const gate = await readGate(ctx, task)
-  const handover = approvedHandover(gate, await taskConfig(ctx, task))
-  const stop = implementPrompt(
-    task,
-    agent,
-    flow.line,
-    outline !== null
-      ? { slices: outline.slices.length, tasks: allTasks(outline).length }
-      : { slices: planned?.slices ?? 0, tasks: planned?.tasks ?? 0, planned: true },
-    handover === "fresh" ? "fresh" : "continue",
-  )
-  const build = `qualitylayer build start --task ${task.slug}`
-  const headline = stop.message.split("\n")[0] ?? `Plan approved · ${task.slug}.`
-  if (chosen !== undefined) {
+  const handover = here ? "continue" : approvedHandover(gate, await taskConfig(ctx, task))
+  if (handover === "continue") {
+    await noteBuilder(ctx, task)
+    const run = await pinnedRunOf(ctx, task)
+    const words = run === null ? "" : wordsAhead(run).trim()
     return base(task, {
-      next: build,
-      prompt: stop.prompt,
-      ...flowFields(flow),
-      message: `${headline} Starting implementation now.`,
-      instructions: `Plan is approved. Start implementation immediately by running \`${build}\` (no manual compact step needed).`,
+      message: `The Plan is approved. Build it and test it, then run \`qualitylayer done\`.`,
+      then_do: "qualitylayer done",
+      ...(words === "" ? {} : { instructions: words }),
     })
   }
+  const agent = detectAgent(ctx.env)
   await touchSession(ctx, task, agent, "waiting")
-  // Once per approved gate: a repeated `gate wait` or `gate decide` shows the same stop again.
-  const shown = (await readEvents(ctx, task)).some(
-    (e) => e.event === "implement_stop_shown" && e.gate === gate?.id,
-  )
-  if (!shown)
-    await appendEvent(ctx, task, {
-      event: "implement_stop_shown",
-      ...(gate?.id !== undefined ? { gate: gate.id } : {}),
-    })
-  // Approve ▾ › Choose where to build: the person starts the build from the App, so this reply
-  // names no build command and no way to build here.
-  if (handover === "manual")
-    return base(task, {
-      stop: "implement",
-      ...flowFields(flow),
-      message: `${headline} The person chooses where the build runs in the App.`,
-      instructions: `Plan is approved. The person chooses where the build runs in the App: end your turn without running \`${build}\`.`,
-    })
-  const instructions =
-    handover === "fresh"
-      ? `Plan is approved. ${freshPreferred(gate)} a fresh build session: share the build prompt for a fresh session, or run \`${build}\` to continue here.`
-      : `Plan is approved. Start implementation immediately by running \`${build}\` (no manual compact step needed).`
-  return base(task, {
-    stop: "implement",
-    next: build,
-    prompt: stop.prompt,
-    advice: stop.advice,
-    ...flowFields(flow),
-    message: stop.message,
-    instructions,
-  })
+  // Approve ▾ › Choose where to build: the reply names no way to build here.
+  if (handover === "manual") {
+    const message =
+      "The Plan is approved. The person chooses in the App where it is built: end your turn."
+    return base(task, { message, then_do: message })
+  }
+  const { prompt } = implementPrompt(task, agent, "", { slices: 0, tasks: 0 })
+  const message = `The Plan is approved. ${freshPreferred(gate)} a fresh build session: give the person its prompt, \`${prompt}\`, and end your turn. Should they want it built here, run \`qualitylayer task takeover ${task.slug}\`.`
+  return base(task, { message, prompt, then_do: message })
 }
 
 /**
@@ -175,24 +133,10 @@ export async function implementStop(
  * Implement payload (its text, the cards' template or the next card). Repeated by the lead it is
  * the same payload, `already`.
  */
-async function clearPlanApprovalWakes(ctx: Ctx, task: Task): Promise<void> {
-  const wakes = (await readPendingWakes(ctx, task).catch(() => [])).filter(
-    (item) => item.trigger.kind === "gate-approved",
-  )
-  if (wakes.length === 0) return
-  await consumePendingWakes(
-    ctx,
-    task,
-    "build-start",
-    wakes.map((item) => item.id),
-  ).catch(() => {})
-}
-
 export async function buildStart(ctx: Ctx, task: Task): Promise<Result<NextPayload>> {
   const recorded = await recordApproval(ctx, task)
   if (!recorded.ok) return recorded
   await recordHandoff(ctx, task)
-  await clearPlanApprovalWakes(ctx, task)
   const before = await readBuildLead(ctx, task)
   const mine = before !== null && before.session === sessionKey(ctx.env)
   const started = await ctx.fs.exists(implementLogPath(task))

@@ -5,6 +5,7 @@ import { canonicalPath } from "../platform.ts"
 import type { RunRecord } from "../run/contracts.ts"
 import { controlRun } from "../run/control.ts"
 import { releaseRunLeases } from "../run/lease.ts"
+import { isPlanningRunRecord } from "../run/promote-build.ts"
 import { activeRun, listRuns, readRun } from "../run/registry.ts"
 import { reapFinishedLingeringHost, settleDeadHost } from "../run/settle.ts"
 import { belongsToTask, stopTaskRuns } from "../run/task-stop.ts"
@@ -106,7 +107,12 @@ export async function settleOtherRuns(
   const matched = listRuns(ctx.home).filter((run) => matchesTaskRun(run, task))
   const otherRuns = matched.filter((run) => !isOwnRun(ctx, run))
   const hasOwnRun = otherRuns.length < matched.length
-  const { reaped, live } = await reapAndFindLiveRuns(ctx, otherRuns)
+  // The App's planner is done once its Plan is built: it stands in nobody's way.
+  const built = task.stage !== "plan"
+  const { reaped, live } = await reapAndFindLiveRuns(
+    ctx,
+    otherRuns.filter((run) => !(built && (run.handedOff || isPlanningRunRecord(run)))),
+  )
   if (live.length === 0) return ok(reaped)
   if (!force) {
     const names = live.map((run) => `${run.id} (${run.agent}, ${run.status})`).join(", ")

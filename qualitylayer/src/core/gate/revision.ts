@@ -22,10 +22,10 @@ import { answeredQuestions } from "../task/question.ts"
 import type { Task } from "../task/store.ts"
 import { digest } from "./build-paths.ts"
 import { buildRevision } from "./build-revision.ts"
-import { documentArtifacts } from "./doc-artifacts.ts"
+import { agentsFileArtifact, documentArtifacts } from "./doc-artifacts.ts"
 
+export { buildOwnPaths } from "../git/task-change.ts"
 export {
-  buildOwnPaths,
   evidenceFolder,
   evidenceRevision,
   fileRevision,
@@ -91,16 +91,17 @@ const STATE_FIELDS = new Set([
  * approved by a build that still counted `answers` and `startup_owner` keeps the digest it was
  * stamped with, so a task approved then is never refused when a newer build opens it: every value
  * derived from that digest (the Plan's basis, a judge's receipt, a check's proof) stays as it was.
- * `legacy` asks for that older digest outright, `page` for the one with this page of the Plan (null:
- * without one) instead of the page on disk.
+ * `legacy` asks for that older digest outright, `agents` for the one of 16.0, which covered the step's
+ * agents' file, and `page` for the one with this page of the Plan (null: without one) instead of the
+ * page on disk.
  */
-type RevisionOptions = { legacy?: boolean; page?: PageStamp | null | undefined }
+type RevisionOptions = { legacy?: boolean; agents?: boolean; page?: PageStamp | null | undefined }
 
 export async function documentRevision(
   ctx: Ctx,
   task: Task,
   name: string,
-  { legacy = false, page }: RevisionOptions = {},
+  { legacy = false, agents = false, page }: RevisionOptions = {},
 ): Promise<string> {
   const path = join(task.dir, name)
   if (!(await ctx.fs.exists(path))) return "missing"
@@ -124,19 +125,22 @@ export async function documentRevision(
   const legacyFields = fieldsWithout(
     (key) => STATE_FIELDS.has(key) && !(BOOKKEEPING as readonly string[]).includes(key),
   )
+  // Until version 17: an approval given under 16.0 covers the agents' file as well.
+  const covered = [...artifacts, ...(await agentsFileArtifact(ctx, task, name))]
   const olderWith = (answers: unknown) =>
     digest(
       JSON.stringify({
         fields: legacyFields.map(([key, value]) => [key, key === "answers" ? answers : value]),
         content,
-        artifacts,
+        artifacts: covered,
       }),
     )
   if (legacy) return olderWith(frontmatter?.answers)
-  const current = digest(
-    JSON.stringify({ fields: fieldsWithout((key) => STATE_FIELDS.has(key)), content, artifacts }),
-  )
+  const fields = fieldsWithout((key) => STATE_FIELDS.has(key))
+  const current = digest(JSON.stringify({ fields, content, artifacts }))
+  const withAgents = digest(JSON.stringify({ fields, content, artifacts: covered }))
   const stamped = frontmatter?.review_digest
+  if (agents || stamped === withAgents) return withAgents
   // A build that counted `answers` also rewrote it after the approval (Copy prompt or a start in
   // the App flipped app/terminal): that stamp still describes the approved document.
   const matchesLegacy =
@@ -210,14 +214,18 @@ async function addedBy(
   return added
 }
 
-/** Whether a recorded revision still describes the documents. */
+/** Whether a recorded revision still describes the documents; one of 16.0 covers the agents' file too. */
 export async function revisionMatches(
   ctx: Ctx,
   task: Task,
   target: string,
   recorded: string | undefined,
 ): Promise<boolean> {
-  return recorded !== undefined && recorded === (await gateRevision(ctx, task, target))
+  if (recorded === undefined) return false
+  return (
+    recorded === (await gateRevision(ctx, task, target)) ||
+    (target !== "final" && recorded === (await gateRevision(ctx, task, target, { agents: true })))
+  )
 }
 
 /** Whether an existing Plan approval still binds the current Plan, including a legacy digest. */
@@ -231,6 +239,7 @@ export async function planApprovalMatches(
   const target = folderDoc("plan")
   return (
     recorded === (revision ?? (await gateRevision(ctx, task, target))) ||
+    recorded === (await gateRevision(ctx, task, target, { agents: true })) ||
     recorded === (await gateRevision(ctx, task, target, { legacy: true }))
   )
 }

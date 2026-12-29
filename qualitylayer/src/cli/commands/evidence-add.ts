@@ -1,6 +1,8 @@
 // `qualitylayer evidence add`: a picture or an output of the agent's own run, copied into the task.
 
-import { resolve } from "node:path"
+import { join, resolve } from "node:path"
+import { pointNamed, provePoint } from "../../core/done/points.ts"
+import { commandLine } from "../../core/done/runs.ts"
 import { buildRevision } from "../../core/gate/revision.ts"
 import { EVIDENCE_RUNS_KEPT, SCREEN_MAX_BYTES } from "../../core/home-caps.ts"
 import {
@@ -21,7 +23,7 @@ import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
-export const ADD_USAGE = `usage: qualitylayer evidence add --run <id> --mode scripted|real-session [--step A<n>] [--screen <key> [--theme light|dark]] <file>   (a PNG picture or a text output of that run; a task keeps its ${EVIDENCE_RUNS_KEPT} latest runs and the run that passed, so keep one run's pictures under one --run name; a run has one mode; --screen names the screen a picture shows, so it stands beside its planned drawing)`
+export const ADD_USAGE = `usage: qualitylayer evidence add --point <n> -- <command>   (QualityLayer runs it and keeps the result as the proof of that Done means sentence) · evidence add <file> [--point <n>] [--screen <name> [--theme light|dark]] [--run <id>] [--mode scripted|real-session]   (a PNG picture or a text output of your own run; a task keeps its ${EVIDENCE_RUNS_KEPT} latest runs and the run that passed; --screen names the screen a picture shows)`
 
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
@@ -36,16 +38,36 @@ export function unknownEvidenceOption(
   return `Unknown evidence option ${unknown.map((name) => `--${name.split("=")[0]}`).join(", ")}. ${usage}`
 }
 
-/** Where a record came from: the run, the acceptance step it shows, and how the run happened. */
+/** Where a record came from: the run, the Done means point it shows, and how the run happened. */
 export function evidenceSource(flags: Record<string, string | true>): EvidenceSource | string {
-  const { run, step, mode } = flags
+  const { step, point, mode = "scripted" } = flags
+  if (!isEvidenceMode(mode)) return "--mode is scripted or real-session: how this run happened"
+  // A run has one mode, so each has a name of its own where none is given.
+  const { run = mode === "scripted" ? "build" : "session" } = flags
   if (typeof run !== "string" || !isRunId(run))
     return "--run needs the run's name: letters, digits, . _ - (at most 64)"
-  if (!isEvidenceMode(mode)) return "--mode needs scripted or real-session: how this run happened"
+  if (point !== undefined) {
+    const n = Number(point)
+    return Number.isSafeInteger(n) && n > 0
+      ? { run, point: n, mode }
+      : "--point is the number of a Done means sentence: --point 2"
+  }
   if (step === undefined) return { run, mode }
+  // Until version 17: the acceptance steps of a Plan of 16.0.
   const named = typeof step === "string" ? step.toUpperCase() : ""
   if (!isAcceptanceStep(named)) return "--step names an acceptance step of the Plan: A1, A2, …"
   return { run, step: named, mode }
+}
+
+/** The source with the words its point has now: a point that is reworded later is no longer shown by it. */
+export async function pointedSource(
+  ctx: Ctx,
+  task: Task,
+  from: EvidenceSource,
+): Promise<Result<EvidenceSource>> {
+  if (from.point === undefined) return ok(from)
+  const point = await pointNamed(ctx, task, from.point)
+  return point.ok ? ok({ ...from, asked: point.data.outcome }) : point
 }
 
 async function checkEvidencePath(
@@ -92,7 +114,7 @@ type AddArgs = {
   screen?: { key: string; theme: "light" | "dark" }
 }
 
-const ADD_OPTIONS = ["run", "step", "mode", "screen", "theme"]
+const ADD_OPTIONS = ["run", "point", "step", "mode", "screen", "theme"]
 
 /** The screen a picture shows; a string says what is wrong with the options. */
 function shownScreen(flags: Record<string, string | true>): AddArgs["screen"] | string {
@@ -160,16 +182,43 @@ async function recordAdded(ctx: Ctx, task: Task, added: AddArgs, bytes: Uint8Arr
   return recordEvidence(ctx, task, evidence, bytes)
 }
 
+/** `evidence add --point <n> -- <command>`: QualityLayer runs the command itself. */
+async function proveByCommand(ctx: Ctx, args: string[], given: string[]): Promise<Result<unknown>> {
+  const { positional, flags } = parseArgs(args, ["point"])
+  const n = Number(flags.point)
+  const command = commandLine(given)
+  if (positional.length > 1 || Object.keys(flags).length !== 1 || !(n > 0) || command === "")
+    return err({ code: "bad_args", message: ADD_USAGE })
+  const found = await requireTask(ctx)
+  if (!found.ok) return found
+  const proven = await provePoint(ctx, found.data, n, command)
+  if (!proven.ok || proven.data.by !== "command") return proven
+  const { exit, log, current } = proven.data
+  return ok({
+    point: n,
+    passed: exit === 0 && current,
+    exit,
+    log: join(found.data.dir, log),
+    ...(current
+      ? {}
+      : { note: "The code changed while it ran, so it proves nothing: run it again." }),
+  })
+}
+
 /** `evidence add`: copy a picture or an output into the task and record whose run it is. */
 export async function addEvidenceCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  const dash = args.indexOf("--")
+  if (dash !== -1) return proveByCommand(ctx, args.slice(0, dash), args.slice(dash + 1))
   const parsed = parseAddArgs(args)
   if (!parsed.ok) return parsed
   const found = await requireTask(ctx)
   if (!found.ok) return found
   const read = await readEvidenceFile(ctx, parsed.data.file)
   if (!read.ok) return read
+  const from = await pointedSource(ctx, found.data, parsed.data.from)
+  if (!from.ok) return from
   try {
-    return ok(await recordAdded(ctx, found.data, parsed.data, read.data))
+    return ok(await recordAdded(ctx, found.data, { ...parsed.data, from: from.data }, read.data))
   } catch (cause) {
     return err({ code: "bad_args", message: (cause as Error).message })
   }

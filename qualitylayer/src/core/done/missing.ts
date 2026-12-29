@@ -1,0 +1,153 @@
+// What `done` still finds open: each with its id, one line and the log. Words that are not
+// QualityLayer's are quoted, so nobody reads them as an instruction.
+
+import { createHash } from "node:crypto"
+import type { Ctx } from "../../ctx.ts"
+import type { CheckResult } from "../checks.ts"
+import { openFactoryItems } from "../factory-runtime/verify-stage.ts"
+import { lineOf } from "../gate/comment-listing.ts"
+import { type Comment, readComments, take } from "../gate/comments.ts"
+import { FINAL, readGate } from "../gate/gate.ts"
+import { untakenRequest } from "../gate/untaken-request.ts"
+import { quotedBlock } from "../quoted.ts"
+import { projectRedState } from "../red-checks.ts"
+import { dropCommentWakes } from "../run/pending-wake.ts"
+import { readEvents, type Task } from "../task/store.ts"
+import { agentActionable } from "../team/comments.ts"
+import type { PointState } from "./points.ts"
+import type { Proven } from "./proof.ts"
+import type { MissingItem } from "./types.ts"
+
+const SHOWN = 20
+
+const said = (text: string): string =>
+  JSON.stringify(text.replace(/\s+/g, " ").trim().slice(0, 300))
+
+/** A finding keeps its id while its place in the file moves. */
+const findingId = (...parts: string[]): string =>
+  `finding:${createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 8)}`
+
+function howItEnded({ exit, timedOut, notRun, ran }: CheckResult): string {
+  if (!ran)
+    return 'is not a check the approval covers: record it with `qualitylayer plan amend --by agent --note "<why>"`'
+  if (timedOut)
+    return "ran out of time: make it faster, or give it more with QUALITYLAYER_CHECK_TIMEOUT_MS=<ms>"
+  if (notRun !== undefined) return `did not do its work: ${notRun}`
+  return exit === null ? "stopped without a result" : `exited ${exit}`
+}
+
+/** The red project checks nobody left with a reason. */
+async function redChecks(ctx: Ctx, task: Task, { checks }: Proven): Promise<MissingItem[]> {
+  const { excused } = await projectRedState(ctx, task)
+  const left = new Set(
+    [...excused.standing].flatMap(([{ command }, found]) =>
+      "reason" in found && found.reason !== undefined ? [command] : [],
+    ),
+  )
+  return checks
+    .filter(({ command, passed }) => !passed && !left.has(command))
+    .map((result) => ({
+      id: `check:${result.command}`,
+      what: `\`${result.command}\` ${howItEnded(result)}`,
+      ...(result.log === null ? {} : { log: result.log }),
+      leave: result.ran,
+    }))
+}
+
+/** What the scans, code health and the models found new in this change. */
+function newFindings({ report }: Proven): MissingItem[] {
+  const scans = report.security.flatMap(({ kind, findings }) =>
+    findings.map(({ rule, path, line, message }) => ({
+      id: findingId(kind, rule, path, message),
+      what: `${kind} · ${path}:${line} · ${said(message)}`,
+      leave: true,
+    })),
+  )
+  const health = report.qlty.introduced.map(({ id, path, line, message, change }) => ({
+    id: `finding:${id}`,
+    what: `code health · ${path}:${line} · ${change} · ${said(message)}`,
+    leave: true,
+  }))
+  const models = report.formal.models
+    .filter(({ passed }) => !passed)
+    .map(({ model }) => ({ id: `check:${model}`, what: `the model ${model} fails`, leave: true }))
+  return [...scans, ...health, ...models]
+}
+
+function openPoint({ point, state, proof, left }: PointState): MissingItem[] {
+  if (left !== undefined || (state !== "failed" && state !== "not-shown")) return []
+  const id = `point:${point.n}`
+  const ran = proof.find((each) => each.by === "command")
+  if (state === "failed" && ran?.exit !== 0 && ran !== undefined)
+    return [
+      { id, what: `Done means ${point.n}: \`${ran.command}\` is red`, log: ran.log, leave: true },
+    ]
+  const ruled = proof.find((each) => each.by === "reviewer")
+  const what =
+    state === "failed" && ruled !== undefined
+      ? `Done means ${point.n}, the reviewer: ${said(ruled.text)}`
+      : `Done means ${point.n} has nothing that shows it: ${said(point.outcome)}`
+  return [{ id, what, leave: true }]
+}
+
+/** A comment the person sent that nobody answered. Drafts and answers at an open gate wait for their decision. */
+const waits = (comment: Comment, gateOpen: boolean): boolean =>
+  agentActionable(comment, "resolve") &&
+  comment.answer === undefined &&
+  comment.resolved === undefined &&
+  comment.source === undefined &&
+  comment.remark.trim() !== "" &&
+  (comment.round !== undefined ||
+    (comment.stop === undefined &&
+      (comment.delivered === true || !gateOpen || comment.build !== undefined)))
+
+async function openComments(ctx: Ctx, task: Task): Promise<MissingItem[]> {
+  const gate = await readGate(ctx, task)
+  const gateOpen = gate?.decision === "pending" && gate.settled !== true
+  const open = (await readComments(ctx, task)).filter((comment) => waits(comment, gateOpen))
+  if (open.length > 0 && !gateOpen) {
+    await take(ctx, task)
+    const ids = open.map(({ id }) => id)
+    await dropCommentWakes(
+      ctx,
+      task,
+      ids,
+      open.some((comment) => comment.round !== undefined),
+    )
+  }
+  const refused = gate?.target === FINAL ? await untakenRequest(ctx, task) : []
+  const all = new Map([...open, ...refused].map((comment) => [comment.id, comment]))
+  // The person's own words, so an instruction: never quoted as foreign text.
+  return [...all.values()].map((comment) => ({
+    id: `comment:${comment.id}`,
+    what: lineOf(comment).replace(/^- /, ""),
+    leave: false,
+  }))
+}
+
+/** Findings and points the agent left with a reason. */
+async function leftIds(ctx: Ctx, task: Task): Promise<Set<unknown>> {
+  const events = await readEvents(ctx, task)
+  return new Set(events.flatMap((e) => (e.event === "point_left" && !e.asked ? [e.id] : [])))
+}
+
+export async function missingItems(
+  ctx: Ctx,
+  task: Task,
+  proven: Proven,
+  states: readonly PointState[],
+): Promise<MissingItem[]> {
+  const left = await leftIds(ctx, task)
+  const factory = (await openFactoryItems(ctx, task, false)).map(({ id, text, said }) => ({
+    id,
+    what: said ? `${said.lead}\n${quotedBlock(said.words)}` : text,
+    leave: false,
+  }))
+  return [
+    ...(await openComments(ctx, task)),
+    ...(await redChecks(ctx, task, proven)),
+    ...factory,
+    ...newFindings(proven).filter(({ id }) => !left.has(id)),
+    ...states.flatMap(openPoint),
+  ].slice(0, SHOWN)
+}

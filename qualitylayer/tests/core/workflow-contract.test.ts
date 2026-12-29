@@ -9,13 +9,13 @@ import { writeBaseline } from "../../src/core/gate/baseline.ts"
 import { approvalFields, documentRevision } from "../../src/core/gate/revision.ts"
 import { brief, buildStartVerb, taskStart } from "../../src/core/next.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
+import { planIsUnwritten } from "../../src/core/plan-written.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { createTask, loadTask, patchReadme } from "../../src/core/task/store.ts"
 import { everyText } from "../../src/workflow/assets.ts"
 import { writeCardsIn } from "../helpers/cardFiles.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 import {
-  keepRequest,
   replaceBody,
   TASK_CARDS,
   TASK_PLAN,
@@ -36,10 +36,7 @@ async function at(stage: "plan" | "implement", env: Record<string, string> = {})
   const plan = join(task.dir, "01-plan.md")
   const agents = join(task.dir, "agents", "01-plan.md")
   await mem.ctx.fs.writeFile(plan, replaceBody(await mem.ctx.fs.readFile(plan), TASK_PLAN))
-  await mem.ctx.fs.writeFile(
-    agents,
-    keepRequest(await mem.ctx.fs.readFile(agents), `${TASK_PLAN_AGENTS}\n${TASK_QUESTIONS}`),
-  )
+  await mem.ctx.fs.writeFile(agents, `${TASK_PLAN_AGENTS}\n${TASK_QUESTIONS}`)
   for (const path of ["src/main.ts", "scripts/build.ts"])
     await mem.ctx.fs.writeFile(join(mem.repoRoot, path), "// fixture\n")
   if (stage === "implement") {
@@ -178,15 +175,23 @@ describe("one document per step", () => {
     }
   })
 
-  test("a default new task gets the three steps' files: its start names the Plan and the Plan's agents' file", async () => {
+  test("a start says everything once: the text, the file to fill in with the project's checks, under 6,000 characters", async () => {
     const mem = memCtx()
-    const started = await taskStart(mem.ctx, "Export the report as CSV")
+    await mem.ctx.fs.writeFile(
+      join(mem.repoRoot, "package.json"),
+      '{"scripts":{"test":"vitest run","lint":"eslint .","dev":"vite"}}',
+    )
+    const started = await taskStart(mem.ctx, "Export the report as CSV", { answers: "terminal" })
     if (!started.ok) throw new Error(started.error.message)
-    expect(started.data.phase).toBe("plan")
-    expect(String(started.data.document)).toEndWith("01-plan.md")
-    expect(String(started.data.agents_document)).toEndWith("agents/01-plan.md")
-    expect(started.data.research_doc).toBeUndefined()
-    expect(started.data.details).toBeUndefined()
+    const text = String(started.data.instructions)
+    const file = `docs/plans/${String(started.data.task)}/01-plan.md`
+    expect(text).toContain(`Fill in \`${file}\``)
+    expect(text).toContain("qualitylayer artifact new page-plan")
+    expect(text).not.toMatch(/\{[a-z_]+\}/)
+    expect(JSON.stringify(started.data).length).toBeLessThan(6_000)
+    const plan = await mem.ctx.fs.readFile(join(mem.repoRoot, file))
+    expect(plan).toContain("**Project checks:** `npm run lint` · `npm run test`")
+    expect(planIsUnwritten(plan)).toBe(true)
   })
 })
 

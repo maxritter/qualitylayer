@@ -23,7 +23,8 @@ async function waitOnTask(ctx: Ctx, task: Result<Task>, rest: string[]): Promise
 
 export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub, ...rest] = args
-  const task = await (sub === "decide" ? requireOwnTask(ctx) : requireTask(ctx))
+  // An agent that wrote the whole Plan file dropped its front matter: opening puts it back.
+  const task = await (sub === "decide" ? requireOwnTask(ctx) : requireTask(ctx, sub === "open"))
   if (task.ok && isOneStepType(task.data.type)) return chatWorkflowRefusal(task.data.type)
   if (sub === "open") return openGateCmd(ctx, task, rest)
   if (sub === "decide") return task.ok ? decideGateCmd(ctx, task.data, rest) : task

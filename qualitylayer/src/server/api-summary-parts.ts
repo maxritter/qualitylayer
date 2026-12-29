@@ -1,14 +1,13 @@
 import { join } from "node:path"
-import { implementLogPath } from "../core/docs/build-log.ts"
 import { parseOutline, progress } from "../core/docs/outline.ts"
 import { cardsPath } from "../core/docs/outline-files.ts"
+import { buildStarted } from "../core/done/build.ts"
 import { ownStageActive } from "../core/factory-runtime/stage-hold.ts"
 import { readDecided } from "../core/gate/decided.ts"
 import { planEdit } from "../core/gate/edit-told.ts"
 import type { GateFile } from "../core/gate/gate.ts"
 import { reviewTargets } from "../core/gate/revision.ts"
 import { activity } from "../core/helpers.ts"
-import { readBuildLead } from "../core/next/build-lead.ts"
 import { REVIEW_RECORD } from "../core/review/review-only.ts"
 import { readClosedPass } from "../core/ship/closing-record.ts"
 import { approvalsOf } from "../core/task/sides.ts"
@@ -138,9 +137,7 @@ export async function resolveTaskAction(
   if (buildRunLive(ctx, taskKey) || freshHandoverPending(ctx, taskKey)) {
     return { pending, action: null }
   }
-  const started =
-    (await ctx.fs.exists(implementLogPath(task))) || (await readBuildLead(ctx, task)) !== null
-  return { pending, action: started ? null : "implement" }
+  return { pending, action: (await buildStarted(ctx, task)) ? null : "implement" }
 }
 
 export async function buildClosingSummary(ctx: Ctx, task: Task): Promise<TaskSummary["closing"]> {

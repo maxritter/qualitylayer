@@ -165,7 +165,7 @@ export async function checkPlanningBuildEntry(
   return err({
     code: "bad_args",
     message: awaitingFresh
-      ? "A fresh build session is queued to start as soon as this planning turn ends. End your turn cleanly without running build start."
+      ? "A fresh build session is queued to start as soon as this planning turn ends. End your turn."
       : "This run is for planning. Start the approved build from this task's Agent panel in the App.",
   })
 }

@@ -6,9 +6,8 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { lastIteration, readBuildRecord } from "../docs/build-log.ts"
 import type { VerifyExit } from "../engine-client/contract.ts"
-import { buildOwnPaths } from "../gate/revision.ts"
-import { revisionPaths } from "../git/revision-paths.ts"
 import { secondMoved } from "../git/second-code.ts"
+import { taskFiles } from "../git/task-change.ts"
 import { needKey, personNeeds, readNeeds } from "../need/need.ts"
 import { readVerifyExit } from "../next/verify-exit-file.ts"
 import { movedSinceChecks, proofByChecks } from "../step-proof.ts"
@@ -103,10 +102,8 @@ const standings = new Map<string, { key: string; withdrawn: boolean }>()
  * reuses it.
  */
 async function ownFilesDirty(ctx: Ctx, task: Task): Promise<string> {
-  const own = await buildOwnPaths(ctx, task).catch(() => null)
-  if (own === null || own.length === 0) return ""
-  const local = revisionPaths(task.repoRoot, own).local
-  if (local.length === 0) return ""
+  const { own } = await taskFiles(ctx, task)
+  if (own.length === 0) return ""
   const status = await ctx.git
     .run(task.repoRoot, [
       "status",
@@ -114,7 +111,7 @@ async function ownFilesDirty(ctx: Ctx, task: Task): Promise<string> {
       "-z",
       "--untracked-files=all",
       "--",
-      ...local.map((path) => `:(literal)${path}`),
+      ...own.map((path) => `:(literal)${path}`),
       ":(exclude)docs/plans/**",
     ])
     .catch(() => null)

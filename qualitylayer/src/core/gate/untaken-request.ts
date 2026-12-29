@@ -37,7 +37,6 @@ export function requestMoves(asked: readonly Comment[]): string {
   return [
     "The person sent the review back, and the code and the Plan are still the ones they refused. They asked:",
     said,
-    "Change what they ask for, then run `qualitylayer verify recheck`. When nothing has to change, say why with " +
-      `\`qualitylayer comments resolve <id> --answer "<why>"\`, then run \`qualitylayer verify judge\`.`,
+    'Do it, or say why nothing has to change with `qualitylayer comments resolve <id> --answer "<why>"`. Then run `qualitylayer done`.',
   ].join("\n")
 }

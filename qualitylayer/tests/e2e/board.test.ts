@@ -101,7 +101,6 @@ test("CLI → App → native planning session → Plan review releases the next 
     const runs = await server.json("/api/agent-runs")
     expect((runs.runs as unknown[]).length).toBe(1)
     await writePlanBody(f.repo, slug, TASK_PLAN, TASK_PLAN_AGENTS)
-    await cli("plan", "draft", "--task", slug)
     await cli("gate", "open", "plan", "--task", slug)
     await active(1)
     expect((await read()).cards[0]?.state).toBe("needs-you")

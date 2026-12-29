@@ -18,6 +18,7 @@ import { checkCmd } from "./cli/commands/check.ts"
 import { serveCmd } from "./cli/commands/cockpit.ts"
 import { componentCmd } from "./cli/commands/component.ts"
 import { designCmd } from "./cli/commands/design.ts"
+import { DONE_USAGE, doneCmd } from "./cli/commands/done.ts"
 import { evidenceCmd } from "./cli/commands/evidence.ts"
 import { factoryCmd } from "./cli/commands/factory.ts"
 import { feedbackCmd } from "./cli/commands/feedback.ts"
@@ -114,6 +115,7 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer build schedule [<task>] --at <ISO time> [--agent <id>] [--model <id>] [--effort <level>] [--workers <model>] [--branch <name> | --worktree[=<name>]] · build schedules · build reschedule <task> --at <ISO time> · build start-now <task> · build unschedule <task>   (the same start, later; it starts while QualityLayer runs on this computer; changing or replacing a saved schedule takes --asked "<the person's words>")
   qualitylayer progress "<line>" [--for T<n>] [--agent <id>]   (one line on what is being done; progress done --agent <id> says a helper is over)
   qualitylayer check slice <n> | task T<n> [--repo <approved checkout>] | step A<n> [-- <command>] | all [--background] | all --base   (runs the commands the Plan approved and records them; step A<n> runs a Done means step on the built tree; --base runs the project checks on the task's base commit, to show a red check was red before the task)
+  ${DONE_USAGE}   (the build is finished: runs the project's checks, the scans and code health on the code as it stands, says what is missing, hands out the reviewers that are due, and opens the person's review when nothing is; repeats only what is older than the code. --leave records why something open cannot be fixed)
   qualitylayer build done [--defer "<why>"]   (the build is ready: Verify starts; refused with each missing card or Done means step and its move; --defer takes what is open to Verify)
   qualitylayer verify [--base <rev>] [--security] [--no-security] [--no-qlty] [--no-formal] [--no-checks]   (deterministic 0-token verification over git diff <base>...HEAD + working tree + untracked files: checks, optional diff-scoped security, Qlty, optional tla-ts/Sonar)
   qualitylayer verify judge | recheck | fix | keep-red "<why>" [--check "<command>"]   (hand out the fresh reviewer and read its verdicts · a fresh reviewer rechecks what failed and the lines the fix changed · what is left to fix · record why a red project check cannot be fixed: the person's review opens and shows it red with the reason)
@@ -190,8 +192,9 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer artifact tokens <name> [--project] [--page <page>] [--refresh --if-match <revision>]   (design tokens that differ from the design file; --refresh rewrites exactly those values in a task or project draft)
   qualitylayer artifact review <name> [--page <page>] [--request "<what was asked for>"] · artifact review <name> [--page <page>] --done --report <file>   (when Factories › Standard › Design review is on: a fresh check of a finished design, for you to hand to a fresh subagent before you tell the person it is ready; --done records its report)
   qualitylayer artifact shot <name> [--page <page>] [--query <parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--frame <canvas view> | --revision <id>] [--views] [--out <file>]   (a picture of it, to look at your own work; --views shows every side of a switch; --matrix draws its width and 390 px, or a second desktop width on a ql:surface desktop page, light and dark)
-  qualitylayer evidence add --run <id> --mode scripted|real-session [--step A<n>] [--screen <key> [--theme light|dark]] <file>   (keep a picture or a terminal output as proof of one run of the Done means steps; the run, step and mode are recorded with it; --screen names the screen a picture shows; a task keeps its 3 latest runs and the run that passed, so keep one run's pictures under one --run name)
-  qualitylayer evidence shot <key> --url <loopback-url> --run <id> --mode scripted|real-session [--step A<n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>]   (record a built screen or why it could not be captured; --click opens a dialog or state first, in order, and --wait-for then waits for what it opened; a single-file task artifact artifacts/page.html#section uses key page#section; where the Plan names no screens, any name in letters, digits and dashes)
+  qualitylayer evidence shot <name> --url <local address> [--point <n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>]   (a picture of the running product; --point says which Done means sentence it shows; --click opens a dialog or state first, in order, and --wait-for then waits for what it opened)
+  qualitylayer evidence add --point <n> -- <command>   (QualityLayer runs the command and keeps its result as the proof of that Done means sentence)
+  qualitylayer evidence add <file> [--point <n>] [--screen <name> [--theme light|dark]]   (keep a picture or a terminal output of your own; a task keeps its 3 latest runs, named with --run, and the run that passed)
   qualitylayer validate <document>${isDevBuild ? "\n  qualitylayer show <phase>   (a development build prints a phase's text)" : ""}
   qualitylayer guide   (the skill's rules as text, for a goal that names QualityLayer)
 
@@ -275,6 +278,7 @@ export const commands: Record<string, Handler> = {
   next: nextCmd,
   brief: briefCmd,
   build: buildCmd,
+  done: doneCmd,
   verify: verifyOrExportCmd,
   factory: factoryCmd,
   component: componentCmd,
@@ -341,6 +345,7 @@ const KEEPS_ALIVE = new Set([
   "helper",
   "brief",
   "build",
+  "done",
   "ship",
   "comments",
   "check",
@@ -372,6 +377,7 @@ const SIGNS_OF_LIFE = new Set(["review"])
 const REFRESHES = new Set([
   "evidence",
   "build",
+  "done",
   "ship",
   "gate",
   "plan",

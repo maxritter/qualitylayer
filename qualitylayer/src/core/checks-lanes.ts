@@ -76,16 +76,21 @@ export async function executeCheckCommands(
       await writeCheckProgress(ctx, task, state.progress)
       if (!approved.includes(command)) {
         recordRefusedCommand(ctx, state, command)
+        await state.save()
         continue
       }
       const beside = (await readers.get(command)) ?? null
       const keys = beside?.keys ?? (await state.keysOf(command))
-      if (tryReusePrevious(ctx, state, command, keys)) continue
+      if (tryReusePrevious(ctx, state, command, keys)) {
+        await state.save()
+        continue
+      }
       const index = commands.now.indexOf(command)
       await runAndRecordCommand(ctx, task, checkout, state, {
         ...{ index, command, keys },
         ...(beside ? { ran: beside.ran } : {}),
       })
+      await state.save()
     }
   } finally {
     await Promise.all(readers.values())

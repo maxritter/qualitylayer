@@ -6,10 +6,10 @@ import { taskStart } from "../../core/next.ts"
 import { quotedBlock } from "../../core/quoted.ts"
 import { type ExtraPlanner, plannerSpec, writePlanners } from "../../core/review/planners.ts"
 import { withManagedRunNext } from "../../core/run/bind.ts"
-import { withPlanPresentation } from "../../core/run/presentation.ts"
 import { designRequest } from "../../core/share/task-design.ts"
-import { readmePath, type Task } from "../../core/task/store.ts"
+import type { Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { withTaskMemory } from "../../task-memory.ts"
 import { textWithLine } from "../output.ts"
 import { withTaskExtras } from "./next.ts"
 import type { ParsedTaskStart } from "./task-start-args.ts"
@@ -79,8 +79,8 @@ export function buildLaunch(
   }
 }
 
-export function startManagedTask(ctx: Ctx, launch: StartLaunch): Promise<Result<unknown>> {
-  return withManagedRunNext(
+export async function startManagedTask(ctx: Ctx, launch: StartLaunch): Promise<Result<unknown>> {
+  const reply = await withManagedRunNext(
     ctx,
     [],
     async (bound) => {
@@ -101,10 +101,11 @@ export function startManagedTask(ctx: Ctx, launch: StartLaunch): Promise<Result<
           launch.linked,
           launch.input.planners,
         )
-      return ok({ ...withPlanPresentation(bound, started.data), ...launch.replyExtras })
+      return ok({ ...started.data, ...launch.replyExtras })
     },
     { allowRebindFromClosed: true },
   )
+  return withTaskMemory(ctx, reply)
 }
 
 export async function startScriptTask(ctx: Ctx, launch: StartLaunch): Promise<Result<unknown>> {
@@ -125,15 +126,10 @@ export async function startScriptTask(ctx: Ctx, launch: StartLaunch): Promise<Re
           files: launch.files,
         })
       : { planning: "waiting" as const }
-  const template =
-    launch.input.gateMode && named?.layout === "factory-v1"
-      ? await ctx.fs.readFile(readmePath(named))
-      : undefined
   const data = {
     ...started.data,
     ...launch.replyExtras,
     ...planning,
-    ...(template ? { template } : {}),
   }
   if (planning.planning !== "waiting") return ok(data)
   return { ok: true, data, terminalText: textWithLine(data, WAITS_ON_HOME) }

@@ -2,7 +2,10 @@
 // (with the card it is on, `--for`), or a helper's (`--agent`); `progress done --agent <id>` says the
 // helper is over, so the App stops showing it as running.
 
+import { buildStarted, noteBuilder } from "../../core/done/build.ts"
+import { taskAtHand } from "../../core/done/done.ts"
 import { reportBuild, reportProgress } from "../../core/helpers.ts"
+import { BUILD_STAGES } from "../../core/next/shared.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
@@ -31,8 +34,12 @@ export async function progressCmd(ctx: Ctx, args: string[]): Promise<Result<unkn
     return err({ code: "bad_args", message: USAGE })
   if (typeof flags.agent === "string")
     return reportHelperProgress(ctx, flags.agent, line, flags.for)
-  const task = await requireTask(ctx)
+  const seen = await requireTask(ctx)
+  const builds = !seen.ok || BUILD_STAGES.includes(seen.data.stage)
+  const task = builds ? await taskAtHand(ctx) : seen
   if (!task.ok) return task
+  if (task.data.stage === "implement" && !(await buildStarted(ctx, task.data)))
+    await noteBuilder(ctx, task.data)
   const recorded = await reportBuild(ctx, task.data, {
     line,
     ...(typeof flags.for === "string" ? { task: flags.for } : {}),

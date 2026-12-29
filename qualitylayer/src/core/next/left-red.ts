@@ -12,7 +12,7 @@ import { refused } from "./refusal.ts"
 export type LeftRed = { why: string; check?: string }
 
 const moveFor = (command: string) =>
-  `qualitylayer verify keep-red "<why it cannot be fixed>" --check ${JSON.stringify(command)}`
+  `qualitylayer done --leave ${JSON.stringify(`check:${command}`)} --why "<why it cannot be fixed>"`
 
 /** The one red check meant, or how to say which. */
 function meant(red: readonly CheckRecord[], check: string | undefined): Result<CheckRecord> {
@@ -20,7 +20,7 @@ function meant(red: readonly CheckRecord[], check: string | undefined): Result<C
   if (only !== undefined && (check !== undefined || red.length === 1)) return ok(only)
   return red.length === 0
     ? refused("No project check is red on the code as it is.", [
-        { what: "the review", move: "qualitylayer verify judge" },
+        { what: "the review", move: "qualitylayer done" },
       ])
     : refused(
         check === undefined
@@ -41,7 +41,7 @@ export async function leaveRed(
   const reason = why.replace(/\s+/g, " ").trim()
   if (reason === "")
     return refused("Say why it cannot be fixed, in one line the person reads in their review.", [
-      { what: "the reason", move: 'qualitylayer verify keep-red "<why>"' },
+      { what: "the reason", move: 'qualitylayer done --leave "<id>" --why "<why>"' },
     ])
   const { red, excused } = await projectRedState(ctx, task)
   const before = [...excused.standing].flatMap(([each, found]) =>

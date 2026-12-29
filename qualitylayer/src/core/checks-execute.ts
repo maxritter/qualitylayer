@@ -162,7 +162,6 @@ function buildExecutedRecord(
       ? {
           key: ranKeys.key,
           inputs: ranKeys.inputs,
-          ...(ranKeys.parts ? { parts: ranKeys.parts } : {}),
           ...(run.content !== null ? { content: run.content, tools: ranKeys.tools } : {}),
         }
       : {}),

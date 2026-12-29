@@ -3,6 +3,7 @@
 import { folderDoc } from "../../core/docs/names.ts"
 import { skipsPlanGate } from "../../core/flow.ts"
 import * as gate from "../../core/gate/gate.ts"
+import type { OpenResult } from "../../core/gate/gate-types.ts"
 import {
   GATE_WAIT,
   outsideApp,
@@ -15,13 +16,11 @@ import { recordHandoff } from "../../core/next/implement.ts"
 import { missingOf, refused } from "../../core/next/refusal.ts"
 import { withTaskComments } from "../../core/planning-comments.ts"
 import { aboutTask } from "../../core/run/asked-about.ts"
-import { inManagedTaskTerminal } from "../../core/run/bind.ts"
 import { personAsked } from "../../core/run/person-asked.ts"
-import { planPresentation } from "../../core/run/presentation.ts"
-import { approvalsOf } from "../../core/task/sides.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { openInBrowser } from "../browser.ts"
+import { designChecks, preparePlan } from "./gate-open-plan.ts"
 import { showStop } from "./stop-shown.ts"
 
 const OPEN_USAGE =
@@ -56,7 +55,7 @@ async function openViaOutside(
   ctx: Ctx,
   task: Task,
   via: NonNullable<ReturnType<typeof viaOf>>,
-  gatedData: Record<string, unknown>,
+  gatedData: OpenResult,
 ): Promise<Result<unknown>> {
   const sent = await sendFinal(ctx, task)
   // The gate is open all the same: the person can approve in the App while the send waits on them.
@@ -84,7 +83,7 @@ async function openViaOutside(
       ? `The change is pushed to ${sent.data.branch}; its pull request follows: ${sent.data.url}. ${settles}; your own approval goes in the App.${reviewTail}`
       : `The change is pushed to ${sent.data.branch}. The person creates the pull request on GitHub's prefilled page${opened ? ", open in their browser now" : ""}: ${link}. Give them this link. ${settles}; their own approval goes in the App.${reviewTail}`
   return ok({
-    ...gatedData,
+    ...replyOf(gatedData),
     sent: {
       via,
       branch: sent.data.branch,
@@ -112,74 +111,62 @@ function outsideWaitNote(
       ? `If the review is still running, ${waitWords(ctx, `${GATE_WAIT} --json`, "the review is in")}`
       : null
   return !autonomousPlan && waitsOutside(ctx, task)
-    ? `Announce the review in the QualityLayer App, then ${personWait(ctx)}`
+    ? `Tell the person, then ${personWait(ctx)}`
     : null
+}
+
+/** What of an opened approval the agent needs: its words, how it asks, and what is left to do. */
+function replyOf(data: OpenResult): Record<string, unknown> {
+  const { gateId: _, opened: _o, target: _t, gateMode: _m, chat_review: _c, ...rest } = data
+  const { then_do, reviews, ...said } = rest
+  return {
+    ...said,
+    ...(reviews === undefined
+      ? {}
+      : { reviews: reviews.map(({ name, state, file }) => ({ name, state, file })) }),
+    ...(then_do === "qualitylayer next" ? {} : { then_do }),
+  }
 }
 
 async function presentLocalGate(
   ctx: Ctx,
   task: Task,
   target: string,
-  gated: Extract<Awaited<ReturnType<typeof gate.open>>, { ok: true }>,
+  data: OpenResult,
 ): Promise<Result<unknown>> {
+  const plan = target === folderDoc("plan")
   // Where the Plan lives, recorded as it goes to the person: a build started in another
   // checkout (a fresh worktree) copies the Plan from here.
-  if (target === folderDoc("plan")) await recordHandoff(ctx, task)
-  const baseData = await withTaskComments(ctx, task, gated.data)
-  if (gated.data.autoApproved === true) {
-    return { ok: true, data: baseData }
-  }
-  const standingGate = await gate.readGate(ctx, task)
-  const waitingOnReview = standingGate?.waitsFor !== undefined
-  const autonomousPlan =
-    target === folderDoc("plan") && skipsPlanGate(gated.data.gateMode ?? "two-gates")
-  const externalWaitNote = outsideWaitNote(ctx, task, waitingOnReview, autonomousPlan)
-  const externalGateWait = externalWaitNote
-    ? {
-        wait: GATE_WAIT,
-        ...(gated.data.then_do === "qualitylayer next" ? { then_do: GATE_WAIT } : {}),
-      }
-    : {}
+  if (plan) await recordHandoff(ctx, task)
   // A comment the person left meanwhile comes back with the reply, before they are told.
-  const presentation =
-    target === folderDoc("plan") && !autonomousPlan
-      ? {
-          presentation: planPresentation(
-            inManagedTaskTerminal(ctx, task),
-            approvalsOf(task),
-            waitingOnReview,
-          ),
-        }
-      : {}
-  const opened = {
-    ...gated,
-    data: {
-      ...baseData,
-      ...(externalWaitNote ? { message: `${baseData.message} ${externalWaitNote}` } : {}),
-      ...presentation,
-      ...externalGateWait,
-    },
-  }
+  const reply = await withTaskComments(ctx, task, {
+    ...replyOf(data),
+    ...(plan ? await designChecks(ctx, task) : {}),
+  })
+  if (data.autoApproved === true) return ok(reply)
+  const waitingOnReview = (await gate.readGate(ctx, task))?.waitsFor !== undefined
+  const autonomousPlan = plan && skipsPlanGate(data.gateMode ?? "two-gates")
+  const waitNote = outsideWaitNote(ctx, task, waitingOnReview, autonomousPlan)
+  const wait = waitNote ? { wait: data.wait ?? GATE_WAIT } : {}
   // The Plan is read beside its second opinion: the person is told now, with Approve locked.
-  if (autonomousPlan || (waitingOnReview && target !== folderDoc("plan"))) return opened
-  // The person is needed now: the page opens once, and the reply says where they read it.
-  const shown = await showStop(
-    ctx,
-    task,
-    waitingOnReview
-      ? "read the Plan; Approve asks whether to wait for its review"
-      : target === gate.FINAL
-        ? "review the finished change"
-        : "read the Plan",
-  )
-  return {
-    ok: true,
-    data: {
-      ...opened.data,
-      ...(shown.url === undefined ? {} : { app: shown.url, cockpit: shown.url }),
-      message: [baseData.message, shown.words, externalWaitNote].filter(Boolean).join(" "),
-    },
-  }
+  const shown =
+    autonomousPlan || (waitingOnReview && !plan)
+      ? null
+      : await showStop(
+          ctx,
+          task,
+          waitingOnReview
+            ? "read the Plan; Approve asks whether to wait for its review"
+            : plan
+              ? "read the Plan"
+              : "review the finished change",
+        )
+  return ok({
+    ...reply,
+    message: [data.message, shown?.words, waitNote].filter(Boolean).join(" "),
+    ...(shown?.url === undefined ? {} : { app: shown.url }),
+    ...wait,
+  })
 }
 
 export async function openGateCmd(
@@ -200,9 +187,10 @@ export async function openGateCmd(
     })
     if (!allowed.ok) return allowed
   }
+  if (target !== gate.FINAL) await preparePlan(ctx, task.data)
   const gated = await gate.open(ctx, task.data, target)
   if (!gated.ok) return gated
   return via !== undefined
     ? openViaOutside(ctx, task.data, via, gated.data)
-    : presentLocalGate(ctx, task.data, target, gated)
+    : presentLocalGate(ctx, task.data, target, gated.data)
 }

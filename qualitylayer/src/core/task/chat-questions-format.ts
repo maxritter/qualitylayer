@@ -181,13 +181,13 @@ export async function formattedQuestions(
   const entries = await Promise.all(
     questions.map((q) => formatOneQuestion(q, agent, escapeChoices, format)),
   )
-  const numbered = entries.map((entry) => entry.numbered)
-  const fallback = {
-    agent: "other" as const,
-    calls: questions.length ? [numbered.join("\n\n")] : [],
-    ids: questions.length ? [questions.map((q) => q.id)] : [],
-  }
-  if (agent === "other") return fallback
+  // One form per agent: its own picker's input, or the numbered text to print.
+  if (agent === "other")
+    return {
+      agent,
+      calls: questions.length ? [entries.map((entry) => entry.numbered).join("\n\n")] : [],
+      ids: questions.length ? [questions.map((q) => q.id)] : [],
+    }
   const { calls, ids } = packNativeCalls(
     agent,
     questions,
@@ -199,6 +199,5 @@ export async function formattedQuestions(
     ...(PICKER_TOOLS[agent] ? { tool: PICKER_TOOLS[agent] } : {}),
     calls,
     ids,
-    fallback,
   }
 }

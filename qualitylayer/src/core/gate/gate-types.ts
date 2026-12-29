@@ -211,11 +211,6 @@ export type OpenResult = {
   chat_review: ChatQuestion[]
   /** Ready native picker calls for `chat_review` when approvals happen in the agent's chat. */
   chat_questions?: import("../task/chat-questions.ts").ChatQuestions
-  /** Ready input for the next confirmation batch; approval follows only after confirmations settle. */
-  question_batch?: { id: string; title: string; questions: ChatQuestion[]; small?: string }
-  approval_question?: ChatQuestion
-  confirmations_remaining?: number
-  your_turn?: string
   /** True when `verify-only` or `autonomous` gate mode auto-approved the Plan into Implement. */
   autoApproved?: true
   gateMode?: import("../flow.ts").GateMode

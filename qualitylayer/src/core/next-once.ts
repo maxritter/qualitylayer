@@ -23,18 +23,6 @@ export function stepPhaseText(task: Task, step: "plan" | "implement" | "verify")
 /** What the text that hands out the reviewer opens with (phases/verify-judge.md). */
 const HAND_OUT_HEADING = "# Run the fresh reviewer"
 
-/** Whether the current session already received a brief for `step` on `task`. */
-export async function hasBriefBeenSeen(ctx: Ctx, task: Task, step: string): Promise<boolean> {
-  const session = sessionKey(ctx.env) ?? "unbound"
-  try {
-    const seen = JSON.parse(await ctx.fs.readFile(briefMarker(task, step))) as BriefSeen
-    if (seen.session !== session) return false
-    return Object.keys(seenEntries(seen)).length > 0
-  } catch {
-    return false
-  }
-}
-
 type BriefSeen = {
   session?: string
   /** Legacy single-digest fields, still read for continuity. */

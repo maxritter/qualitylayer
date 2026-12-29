@@ -19,7 +19,6 @@ export {
   readBatch,
 } from "./question-batch-store.ts"
 export {
-  batchEcho,
   batchReceipts,
   batchStrip,
   clarificationInstructions,

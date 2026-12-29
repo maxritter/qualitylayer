@@ -12,7 +12,6 @@ import { planReviewQuestionMove, readGate } from "../gate/gate.ts"
 import { approvalsOf } from "../gate/plan-approval.ts"
 import { type SharedCheckoutOverlap, sharedOverlapNotice } from "../git/session-edits.ts"
 import { matchingStartRoute, readStart } from "../handoff/start.ts"
-import { hasBriefBeenSeen } from "../next-once.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
 import { reviewCompass } from "../review/review-only-brief.ts"
 import { openPageFields, type PageField } from "../stop/reply.ts"
@@ -29,7 +28,7 @@ import {
   type Task,
 } from "../task/store.ts"
 import { planNotes } from "./compass-notes.ts"
-import { briefStepOf, type Move, type MoveState, meantVerb, movesOf, waitingFor } from "./moves.ts"
+import { type Move, type MoveState, meantVerb, movesOf, waitingFor } from "./moves.ts"
 import { timeoutSignal } from "./shared.ts"
 import { shipCommand, waitingShips } from "./ship.ts"
 
@@ -53,14 +52,12 @@ export type Compass = {
   request?: string
   step: "plan" | "implement" | "verify" | null
   stage?: string
-  pace?: "fast" | "thorough"
   timeout_seconds?: number
   shared_checkout_overlap?: SharedCheckoutOverlap
   mode?: VerifyMode
   open?: CompassOpen
   waiting_for?: string
   moves: Move[]
-  brief?: string
   /** The page the person reads now, while something is left to do on it. */
   page?: PageField["page"]
   message: string
@@ -117,21 +114,17 @@ function compassMessage(
   findingMessage: string | undefined,
   gateMode: GateMode | undefined,
 ): string {
-  if (chosen === null) return findingMessage ?? messageOf(task, state, gateMode)
-  return chosen.compact === true
-    ? "Implement: Plan approved. Building directly from the Plan."
-    : "Implement: Keep this conversation was chosen; this session builds it next."
+  return chosen === null
+    ? (findingMessage ?? messageOf(task, state, gateMode))
+    : "Implement: the Plan is approved. Build it here, then run `qualitylayer done`."
 }
 
-/** What can be done now: the open review question first, without a brief this session has read. */
+/** What can be done now: the open review question first. */
 function offeredMoves(
   state: MoveState,
-  readBrief: string | null,
   question: Awaited<ReturnType<typeof planReviewQuestionMove>>,
 ): Compass["moves"] {
-  const moves = movesOf(state).filter(
-    (move) => readBrief === null || move.command !== `qualitylayer brief ${readBrief}`,
-  )
+  const moves = movesOf(state)
   if (question === null) return moves
   return [
     { command: question.then_do, does: "hear the answer to the review question", by: "person" },
@@ -160,12 +153,10 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
       ? await planReviewQuestionMove(ctx, task)
       : null
   const chosen = await chosenStartRoute(ctx, task, state)
-  const briefed = briefStepOf(state)
-  const briefSeen = briefed !== null && (await hasBriefBeenSeen(ctx, task, briefed))
   const waiting = waitingFor(state)
   const named = words.toLowerCase().includes(task.slug)
   const meant = words === "" || named ? null : (meantVerb(words, state) ?? startOf(words))
-  const moves = offeredMoves(state, briefSeen ? briefed : null, findingQuestion)
+  const moves = offeredMoves(state, findingQuestion)
   const gateMode = state.stage === "plan" ? await approvalsOf(ctx, task) : undefined
   const outside = outsideWaitOf(ctx, task, state, gateMode)
   const line =
@@ -183,7 +174,6 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
       : {}),
     step: flowStepOf(task.stage),
     stage: task.stage,
-    pace: task.profile === "small" ? "fast" : "thorough",
     ...timeoutSignal(ctx),
     ...(await overlapFieldForStage(ctx, task, state.stage)),
     ...(state.stage === "verify" ? { mode: state.mode } : {}),
@@ -193,7 +183,6 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
       ...(outside === null ? moves : moves.map((move) => (isWaitMove(move) ? outside.move : move))),
       ...plan.moves,
     ],
-    ...(briefed !== null ? { brief: `qualitylayer brief ${briefed}` } : {}),
     message: [line, ...plan.notes].join(" "),
     ...(meant !== null ? { meant } : {}),
   })

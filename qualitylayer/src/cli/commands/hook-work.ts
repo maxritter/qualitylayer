@@ -3,6 +3,7 @@
 import { dirname, isAbsolute, relative, resolve } from "node:path"
 import { detectAgent } from "../../core/agents/detect.ts"
 import { recordQualityEdit } from "../../core/code-quality/hook.ts"
+import { buildStarted, noteBuilder } from "../../core/done/build.ts"
 import { approvedCheckouts, placeByEdit } from "../../core/git/implement-repository.ts"
 import {
   editedPaths,
@@ -18,7 +19,7 @@ import { toolContext } from "../../core/live/hook-payload.ts"
 import { recordHook } from "../../core/live/record.ts"
 import { ownValue } from "../../core/own-value.ts"
 import { recordRunHook } from "../../core/run/bind.ts"
-import { keyOf } from "../../core/task/binding.ts"
+import { keyOf, sessionKey } from "../../core/task/binding.ts"
 import {
   applyPickerProof,
   observePickerCompletion,
@@ -114,6 +115,10 @@ export async function recordOwnWork(
   const touched = await recordEdits(at, { repo, key, task: task.slug, cwd, paths: edited })
   const shelled = await recordShellEdits(at, { repo, key, task: task.slug, cwd, paths: patched })
   await recordApprovedCheckoutWork(at, task, { key, cwd, edited, patched }).catch(() => {})
+  // The first edit after the approval starts the build: nobody has to say so.
+  const builds = touched.length + shelled.length > 0 && task.stage === "implement"
+  if (builds && sessionKey(at.env) === key && !(await buildStarted(at, task)))
+    await noteBuilder(at, task).catch(() => {})
   await noteOwnChange(at, task, {
     files: [...touched, ...shelled],
     commits: settled.made,

@@ -1,11 +1,11 @@
 // A build whose approval sent it to another session, picked up outside the App. From that session's
-// first look on it is the build's, before `build start` records it as the lead.
+// first look on it is the build's, before its first edit or `task takeover` records it as the lead.
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { sessionIdentity } from "../agents/detect.ts"
+import { buildStarted } from "../done/build.ts"
 import { readGate } from "../gate/gate.ts"
-import { readBuildStart } from "../git/build-start.ts"
 import { bindSession, boundSlug, keyOf } from "../task/binding.ts"
 import { heldIn, turnWords } from "../task/prompt-words.ts"
 import { latestUserMessage } from "../task/session-proof.ts"
@@ -23,7 +23,7 @@ async function unbuiltApproval(ctx: Ctx, task: Task, session: string): Promise<n
   if (task.stage !== "implement" || managed(ctx) !== null) return null
   const gate = await readGate(ctx, task)
   if (gate?.decision !== "approved" || !gate.session || gate.session === session) return null
-  return (await readBuildStart(ctx, task)) === null ? gate.opened : null
+  return (await buildStarted(ctx, task)) ? null : gate.opened
 }
 
 /** Whether the person asked this session, outside the App, to build the approved Plan nobody builds yet. */

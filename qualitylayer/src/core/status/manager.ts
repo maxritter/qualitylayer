@@ -1,6 +1,6 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { implementLogPath } from "../docs/build-log.ts"
+import { buildStarted } from "../done/build.ts"
 import { readDecided } from "../gate/decided.ts"
 import { type GateFile, readGate } from "../gate/gate.ts"
 import type { Activity } from "../helpers.ts"
@@ -26,8 +26,7 @@ export type DecisionSummary = {
 export async function awaitingBuildStart(ctx: Ctx, task: Task): Promise<boolean> {
   if (task.stage !== "implement") return false
   return (
-    (await ctx.fs.exists(join(task.runtimeDir, "handoff.json"))) &&
-    !(await ctx.fs.exists(implementLogPath(task)))
+    (await ctx.fs.exists(join(task.runtimeDir, "handoff.json"))) && !(await buildStarted(ctx, task))
   )
 }
 

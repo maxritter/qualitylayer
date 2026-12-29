@@ -37,6 +37,8 @@ export type RunLoopState = {
   running: { log: string; ran?: Ran } | null
   finish: (result: CheckResult) => void
   keysOf: (command: string) => Promise<CheckedSource | null>
+  /** Writes the results so far to disk. */
+  save: () => Promise<void>
   judge: CommandRunner
 }
 
@@ -115,7 +117,6 @@ export function tryReusePrevious(
   state.records.push({
     ...passed,
     ...{ key: now.key, inputs: now.inputs },
-    ...(now.parts ? { parts: now.parts } : {}),
     ...(state.head !== undefined ? { head: state.head } : {}),
     scope: state.name,
     revision: state.revision,

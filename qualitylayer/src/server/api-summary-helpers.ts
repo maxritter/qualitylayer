@@ -1,9 +1,9 @@
 import { readCheckRecords } from "../core/checks.ts"
 import { folderDoc } from "../core/docs/names.ts"
+import { buildStarted } from "../core/done/build.ts"
 import { readComments } from "../core/gate/comments.ts"
 import { FINAL, type GateFile, lateAnswerAt, lateAnswerLock, readGate } from "../core/gate/gate.ts"
 import { reviewTargets } from "../core/gate/revision.ts"
-import { readBuildStart } from "../core/git/build-start.ts"
 import { agentEntry } from "../core/handoff/prompt.ts"
 import type { readStart } from "../core/handoff/start.ts"
 import type { DecidedElsewhere } from "../core/items.ts"
@@ -162,7 +162,7 @@ export async function startCheckoutBusy(
   task: Task,
 ): Promise<{ checkoutBusy?: CheckoutBusy | null }> {
   if (!["plan", "implement"].includes(task.stage)) return {}
-  if ((await readBuildStart(ctx, task)) !== null) return {}
+  if (await buildStarted(ctx, task)) return {}
   return { checkoutBusy: await checkoutBusy(ctx, task) }
 }
 

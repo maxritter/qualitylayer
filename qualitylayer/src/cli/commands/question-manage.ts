@@ -23,16 +23,9 @@ import {
   pollBatch,
   readBatch,
 } from "../../core/task/question-batch.ts"
-import { askedInAgent } from "../../core/task/sides.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { thenDoOf } from "./question-batch.ts"
-import {
-  decidedGateForPoll,
-  type Host,
-  NEVER,
-  questionUsage,
-  TERMINAL_NEVER,
-} from "./question-shared.ts"
+import { decidedGateForPoll, type Host, questionUsage } from "./question-shared.ts"
 import { parseWaitSeconds } from "./wait-seconds.ts"
 
 type Flags = Record<string, string | true>
@@ -86,16 +79,15 @@ async function validatePollBatch(
   ctx: Ctx,
   task: Host,
   batch: string | undefined,
-): Promise<Result<string>> {
-  const polled = batch ? await readBatch(ctx, task, batch) : await readBatch(ctx, task)
-  const never = askedInAgent(task, polled?.questions ?? []) ? TERMINAL_NEVER : NEVER
+): Promise<Result<void>> {
+  const polled = batch ? await readBatch(ctx, task, batch) : null
   if (batch && !polled) return err({ code: "bad_args", message: "unknown batch id" })
   if (batch && polled?.session && polled.session !== agentSession(ctx.env))
     return err({
       code: "bad_args",
       message: "Only the native session that asked this batch may poll its answers.",
     })
-  return ok(never)
+  return ok(undefined)
 }
 
 type PollReplyInput = {
@@ -103,7 +95,6 @@ type PollReplyInput = {
   clarifications: Awaited<ReturnType<typeof pendingClarifications>>
   batch: string | undefined
   timedOut: boolean
-  never: string
   decidedGate: { target: string; decision: string } | null
 }
 
@@ -112,7 +103,6 @@ function formatPollReply({
   clarifications,
   batch,
   timedOut,
-  never,
   decidedGate,
 }: PollReplyInput): Record<string, unknown> {
   if (clarifications.length) {
@@ -120,7 +110,6 @@ function formatPollReply({
       ...taken,
       more_requests: clarifications,
       then_do: clarificationInstructions(clarifications),
-      never,
     }
   }
   if (timedOut) {
@@ -143,14 +132,12 @@ function formatPollReply({
       ...taken,
       gate: decidedGate,
       then_do: "The gate decision is recorded. Run `qualitylayer next` to continue.",
-      never,
     }
   }
   return {
     ...taken,
     then_do:
-      "Fold each answer into its linked Done means points before dependent work. Record what you did with `qualitylayer question reply <id> --text <reply>`. Keep working on independent tasks.",
-    never,
+      'Work each answer in, then say what you did with it: `qualitylayer question reply <id> --text "<what>"`.',
   }
 }
 
@@ -182,12 +169,9 @@ export async function pollQuestionCmd(
       ...taken,
       ...more,
       then_do: thenDoOf(more, undefined, false, false),
-      never: NEVER,
     })
   const decidedGate = await decidedGateForPoll(ctx, task, taken)
-  return ok(
-    formatPollReply({ taken, clarifications, batch, timedOut, never: validated.data, decidedGate }),
-  )
+  return ok(formatPollReply({ taken, clarifications, batch, timedOut, decidedGate }))
 }
 
 export async function progressQuestionCmd(

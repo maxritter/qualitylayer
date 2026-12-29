@@ -3,9 +3,22 @@
 // agent's word, also as a file it brought, never does. Proof is kept with the point's words: reworded
 // or renumbered, the point has none.
 
-import { type Ctx, err, type Result } from "../../ctx.ts"
+import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { type CommandRunner, shellRunner } from "../checks.ts"
 import { type DonePoint, doneMeansOf } from "../docs/done-means.ts"
-import type { Task } from "../task/store.ts"
+import { screenRows } from "../review/screens.ts"
+import { readStepRuns } from "../step-proof.ts"
+import { readEvents, type Task } from "../task/store.ts"
+import {
+  type Attempt,
+  attempt,
+  type CodeNow,
+  codeNow,
+  keepOutput,
+  type PointRun,
+  readPointRuns,
+  savePointRun,
+} from "./runs.ts"
 
 export type PointProof =
   | { by: "reviewer"; verdict: "pass" | "fail" | "user"; text: string; evidence?: string }
@@ -21,16 +34,119 @@ export type PointState = {
   left?: string
 }
 
+/** The command that proves a point, as it last ran. */
+const commandProof = (run: PointRun, now: CodeNow): PointProof => ({
+  by: "command",
+  command: run.command,
+  exit: run.exit,
+  log: run.log,
+  current: run.code !== null && run.code === now.code,
+})
+
+/**
+ * Until version 17: 16.0 proved the steps of a point, each by a command of its own. Together they prove
+ * the point; they ran on a record of the code this version does not read, so they run once more.
+ */
+async function stepProof(ctx: Ctx, task: Task, { steps = [] }: DonePoint): Promise<PointProof[]> {
+  if (steps.length === 0) return []
+  const latest = new Map((await readStepRuns(ctx, task)).map((run) => [run.step, run]))
+  const runs = steps.flatMap((id) => latest.get(id) ?? [])
+  const last = runs.at(-1)
+  if (runs.length < steps.length || last === undefined) return []
+  const command = [...new Set(runs.map((run) => run.command))].join(" && ")
+  return [{ by: "command", command, exit: last.exit, log: last.log, current: false }]
+}
+
+function stateOf(proof: readonly PointProof[]): PointState["state"] {
+  const ruled = proof.find((each) => each.by === "reviewer")
+  if (ruled?.verdict === "fail") return "failed"
+  const ran = proof.find((each) => each.by === "command")
+  if (ran?.current && ran.exit !== 0) return "failed"
+  if (ruled?.verdict === "pass" || ran?.current || proof.some(({ by }) => by === "picture"))
+    return "proven"
+  if (ruled?.verdict === "user") return "yours"
+  return proof.some(({ by }) => by === "file") ? "shown" : "not-shown"
+}
+
+/** Why points were left without proof, by the words they had then. */
+async function leftPoints(ctx: Ctx, task: Task): Promise<Map<unknown, string>> {
+  const events = (await readEvents(ctx, task)).filter((e) => e.event === "point_left")
+  return new Map(events.map((e) => [e.asked, String(e.why)]))
+}
+
 export async function pointStates(ctx: Ctx, task: Task): Promise<PointState[]> {
-  return (await doneMeansOf(ctx, task)).map((point) => ({ point, state: "not-shown", proof: [] }))
+  const points = await doneMeansOf(ctx, task)
+  if (points.length === 0) return []
+  const [now, runs, rows, left] = await Promise.all([
+    codeNow(ctx, task),
+    readPointRuns(ctx, task),
+    screenRows(ctx, task),
+    leftPoints(ctx, task),
+  ])
+  return Promise.all(
+    points.map(async (point): Promise<PointState> => {
+      const last = runs.findLast((run) => run.point === point.n && run.asked === point.outcome)
+      const files = rows.flatMap((row): PointProof[] =>
+        row.point === point.n && row.asked === point.outcome && row.file !== null
+          ? [
+              {
+                by: row.kind === "picture" ? "picture" : "file",
+                file: row.file,
+                current: row.buildRevision === now.revision,
+              },
+            ]
+          : [],
+      )
+      const proof = [
+        ...(last ? [commandProof(last, now)] : await stepProof(ctx, task, point)),
+        ...files,
+      ]
+      const why = left.get(point.outcome)
+      return { point, state: stateOf(proof), proof, ...(why ? { left: why } : {}) }
+    }),
+  )
+}
+
+/** The point of Done means with this number, or what there is instead. */
+export async function pointNamed(ctx: Ctx, task: Task, n: number): Promise<Result<DonePoint>> {
+  const points = await doneMeansOf(ctx, task)
+  const point = points.find((each) => each.n === n)
+  if (point !== undefined) return ok(point)
+  const known = points.map((each) => each.n).join(", ")
+  return err({
+    code: "bad_args",
+    message:
+      points.length === 0
+        ? "The Plan has no numbered Done means sentence to prove."
+        : `Done means has no point ${n}. It has ${known}.`,
+  })
+}
+
+/** Keep a finished run as the proof of a point. */
+export async function recordPoint(
+  ctx: Ctx,
+  task: Task,
+  point: DonePoint,
+  command: string,
+  { ran, on }: Attempt,
+): Promise<PointProof> {
+  const log = await keepOutput(ctx, task, `point-${point.n}`, command, ran)
+  const at = ctx.clock.now()
+  const run = { point: point.n, asked: point.outcome, command, exit: ran.exit, at, log, ...on }
+  await savePointRun(ctx, task, run)
+  return { by: "command", command, exit: ran.exit, log, current: on.code !== null }
 }
 
 /** Run `command` in the checkout and keep its result as the proof of point `n`. */
 export async function provePoint(
-  _ctx: Ctx,
-  _task: Task,
-  _n: number,
-  _command: string,
+  ctx: Ctx,
+  task: Task,
+  n: number,
+  command: string,
+  runner: CommandRunner = shellRunner,
 ): Promise<Result<PointProof>> {
-  return err({ code: "bad_args", message: "not built yet" })
+  const point = await pointNamed(ctx, task, n)
+  if (!point.ok) return point
+  const done = await attempt(ctx, task, command, runner)
+  return ok(await recordPoint(ctx, task, point.data, command, done))
 }

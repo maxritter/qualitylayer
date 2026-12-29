@@ -38,10 +38,13 @@ export function taskRedCommands(task: Pick<OutlineTask, "redCheck">): string[] {
   return backticked(task.redCheck ?? "")
 }
 
-/** The Plan's `**Project checks:**` commands: what `check all` runs. */
+/**
+ * The commands named after `**Project checks:**`: what `done` runs. The line stands in the Plan; a
+ * Plan of 16.0 has it in its agents' file, so every such line counts.
+ */
 export function projectChecks(details: string): string[] {
-  const line = details.match(/^\*\*Project checks:\*\*(.*)$/im)?.[1]
-  return line !== undefined ? backticked(line) : []
+  const lines = [...details.matchAll(/^\*\*Project checks:\*\*(.*)$/gim)]
+  return [...new Set(lines.flatMap((line) => backticked(line[1] ?? "")))]
 }
 
 /** The backticked commands in the Action cell of a step of the Plan's Done means. */

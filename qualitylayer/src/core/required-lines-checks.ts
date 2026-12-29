@@ -1,21 +1,12 @@
 // Check-state inspection, Plan check validation and Known limits for task required lines.
 
-import { type Ctx, err, ok, type Result, type ValidationError } from "../ctx.ts"
+import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { type CheckRecord, readCheckRecords } from "./checks.ts"
-import { projectChecks } from "./docs/commands.ts"
-import type { FlowStepId } from "./flow.ts"
 import type { Limit } from "./limits-text.ts"
-import {
-  type RequiredState,
-  readStoredRequiredLines,
-  requiredView,
-  taskLines,
-} from "./required-lines.ts"
-import { isProjectCheck, type RequiredLine, stepLabel } from "./required-parse.ts"
+import { type RequiredState, readStoredRequiredLines, requiredView } from "./required-lines.ts"
+import { isProjectCheck, stepLabel } from "./required-parse.ts"
 import { requiredLinesPath } from "./required-skips.ts"
-import { planDetailsText, type Task } from "./task/store.ts"
-
-const key = (step: FlowStepId, n: number) => `${step} ${n}`
+import type { Task } from "./task/store.ts"
 
 export function validateRequiredLineNote(input: {
   step: string
@@ -59,30 +50,6 @@ export async function checkStatesOf(
     })
   return out
 }
-
-/**
- * The Project-check commands the Plan must name before its draft: each `run:` line of Implement or
- * Verify not on the **Project checks:** line and not skipped.
- */
-export async function missingFromPlan(ctx: Ctx, task: Task): Promise<RequiredLine[]> {
-  if (task.type === "chat" || task.type === "review") return []
-  const stored = await taskLines(ctx, task)
-  const wanted = stored.lines.filter(
-    (line) => isProjectCheck(line) && stored.records[key(line.step, line.n)]?.state !== "skipped",
-  )
-  if (wanted.length === 0) return []
-  const named = projectChecks((await planDetailsText(ctx, task)) ?? "")
-  return wanted.filter((line) => !named.includes(line.run as string))
-}
-
-/** The validation error for a required Project check the Plan does not name, with both ways on. */
-export const missingCheckError = (line: RequiredLine): ValidationError => ({
-  line: 0,
-  rule: "required-project-check",
-  message: `The person's instructions require \`${line.run}\` as a Project check.`,
-  fix_hint: `Add \`${line.run}\` to the Plan's **Project checks:** line; if it cannot apply to this task, run \`qualitylayer instructions skip ${line.step} ${line.n} --reason "<why>"\`.`,
-  severity: "error",
-})
 
 /**
  * What the final approval's *Known limits* adds for the lines: each one skipped, not done or

@@ -22,7 +22,6 @@ import { checkKey } from "./check-key.ts"
 import { iterationBlock } from "./fixtures.ts"
 import { memCtx } from "./memCtx.ts"
 import {
-  keepRequest,
   replaceBody,
   TASK_CARDS,
   TASK_FIRST_LOOK,
@@ -191,10 +190,7 @@ export async function verifyFixture(
   // The Plan's agents' file keeps the request; the first look at the code is its Findings.
   await mem.ctx.fs.writeFile(
     agentsFile,
-    keepRequest(
-      await mem.ctx.fs.readFile(agentsFile),
-      `${TASK_PLAN_AGENTS.replaceAll("bun test", command)}${small ? `\n${TASK_FIRST_LOOK}` : ""}`,
-    ),
+    `${TASK_PLAN_AGENTS.replaceAll("bun test", command)}${small ? `\n${TASK_FIRST_LOOK}` : ""}`,
   )
   // Every task is built: no box is left open.
   const whole = cards.replaceAll("- [ ]", "- [x]")

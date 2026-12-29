@@ -9,11 +9,9 @@ import {
   unanimousKeptLine,
 } from "../review/cross.ts"
 import { type PlanReviewCoverage, planReviewCoverageNote } from "../review/plan-input.ts"
-import { TERMINAL_YOUR_TURN } from "../task/chat-questions.ts"
-import { APPROVE_BY_WORDS, CHANGES_BY_WORDS, GO_AHEAD } from "../task/prompt-words.ts"
-import { approvesInAgent } from "../task/sides.ts"
-import type { Task } from "../task/store.ts"
-import { type ChatQuestion, FINAL, type GateFile, type OpenResult } from "./gate-types.ts"
+import type { ChatQuestions } from "../task/chat-questions.ts"
+import { APPROVE_BY_WORDS, CHANGES_BY_WORDS } from "../task/prompt-words.ts"
+import { FINAL, type GateFile } from "./gate-types.ts"
 
 function isSameWaitingGate(
   standing: GateFile | null,
@@ -73,84 +71,56 @@ export function resolveReviewedCoverage(input: {
   return { reviewed, shownCoverage }
 }
 
-/** The person approves in this chat: it is their turn, and how the page's words are printed here. */
-export function chatTurn(target: string): string {
+const IN_WORDS = `A go-ahead in their own words counts as well, in any language: \`${APPROVE_BY_WORDS}\`; a wish for a change: \`${CHANGES_BY_WORDS}\`. A question or a condition is neither.`
+
+/** How the person's approval is asked for: in this agent's chat the one way it has, else in the App. */
+export function approvalAsk(target: string, form: ChatQuestions | undefined): string {
   const [what, doc] = target === FINAL ? ["change", NAMES.verify] : ["Plan", NAMES.plan]
-  return `${TERMINAL_YOUR_TURN} To print the ${what} here, run \`qualitylayer read ${doc} --lead\`. Word the picker's question as they speak, but keep its choices as returned, untranslated and all of them: only then does a click count. When they answer in their own words, in the picker or in the chat, run \`${APPROVE_BY_WORDS}\` or \`${CHANGES_BY_WORDS}\`. ${GO_AHEAD}`
+  if (form === undefined) return `The ${what} is ready for the person in the App. ${IN_WORDS}`
+  const ask = form.tool
+    ? `ask with ${form.tool}, \`chat_questions\` as given (the question may be in their language, the choices stay)`
+    : "print `chat_questions.calls` and end your turn"
+  return `Say in two sentences what they approve (\`qualitylayer read ${doc} --lead\` prints it), then ${ask}. ${IN_WORDS}`
 }
 
 type ReviewRun = Awaited<ReturnType<typeof readRun>>
 type PlannerWork = Awaited<ReturnType<typeof planReviewWork>>
 
-/** What the person can do while another agent still reviews. */
-function reviewingBody(review: NonNullable<ReviewRun>, target: string, gateMode: GateMode): string {
-  if (target !== FINAL && skipsPlanGate(gateMode)) {
-    return `${reviewerOf(review)} is reviewing the Plan; wait for it to finish, fold in its findings, and run \`qualitylayer gate open plan\` again to auto-approve (${gateMode} mode) into Implement.`
-  }
-  return `${reviewerOf(review)} is reviewing ${target === FINAL ? "the change" : "the Plan"}; the person can read it now, and Approve unlocks once you fold in its findings and open the gate again.`
-}
-
-function openGateBody(input: {
-  task: Task
+/** What is left while another agent still reviews, or once its findings are in. */
+function reviewBody(input: {
   target: string
-  gateMode?: GateMode
+  gateMode: GateMode
   review: ReviewRun
   plannerWork: PlannerWork
-  unwritten: string | null
-}): string {
-  const { task, target, gateMode = "two-gates", review, plannerWork } = input
-  if (review?.state === "running") return reviewingBody(review, target, gateMode)
-  if (plannerWork !== null && plannerWork.pending.length > 0) {
-    return `${reviewerOf(plannerWork.run)}'s review is in and needs planner work in ${plannerWork.file}: read it, write an Answer line under each finding (Answer: Taken · <what changed>, Answer: Kept · <why>, or Answer: Ask · <the question>), then open the gate again.${unanimousKeptLine(plannerWork.unanimousKept)}`
-  }
-  if (approvesInAgent(task)) return chatTurn(target)
-  if (input.unwritten !== null) return "The Plan's approval is open in the App."
-  return `${target === FINAL ? "The change" : "The Plan"} is ready for the person in the App.`
+}): string | null {
+  const { target, gateMode, review, plannerWork } = input
+  const what = target === FINAL ? "the change" : "the Plan"
+  const next =
+    target !== FINAL && skipsPlanGate(gateMode)
+      ? "approves it"
+      : "lets the person approve; they can read it already"
+  if (review?.state === "running")
+    return `${reviewerOf(review)} reads ${what} now. When the review is in, answer each finding, then \`qualitylayer gate open plan\` again ${next}.`
+  if (plannerWork === null || plannerWork.pending.length === 0) return null
+  return `${reviewerOf(plannerWork.run)}'s review is in: ${plannerWork.file}. Under each finding write \`Answer: Taken · <what changed>\`, \`Answer: Kept · <why>\` or \`Answer: Ask · <the question>\`; then \`qualitylayer gate open plan\` again ${next}.${unanimousKeptLine(plannerWork.unanimousKept)}`
 }
 
 export function formatOpenGateMessage(input: {
-  task: Task
   target: string
-  gateMode?: GateMode
+  gateMode: GateMode
   review: ReviewRun
   plannerWork: PlannerWork
   shownCoverage: PlanReviewCoverage | undefined
-  /** What the agent is told of an approval opened before the Plan was written. */
-  unwritten: string | null
+  /** The approval question as this agent asks it; undefined where the App asks. */
+  asked: ChatQuestions | undefined
   folding: { message: string; then_do: string } | null
   findingQuestion: { message: string; then_do: string } | null
 }): string {
   const prefix = couldNotRunLead(input.review) + planReviewCoverageNote(input.shownCoverage)
-  const body = input.folding?.message ?? input.findingQuestion?.message ?? openGateBody(input)
-  return [prefix + body, input.unwritten].filter((part) => part !== null).join(" ")
-}
-
-export function finalOpenBatchFields(
-  task: Task,
-  target: string,
-  gateId: string,
-  chat: ChatQuestion[],
-): Partial<OpenResult> {
-  if (target !== FINAL || approvesInAgent(task)) return {}
-  const confirmations = chat.filter((question) => question.item !== undefined)
-  const batch = confirmations.slice(0, 6)
-  const approval = chat.find((question) => question.item === undefined)
-  return {
-    ...(batch.length
-      ? {
-          question_batch: {
-            id: `review-${gateId}`,
-            title: "Review the finished change",
-            questions: batch,
-            ...(batch.length < 3
-              ? { small: "These are the only remaining confirmations for this change." }
-              : {}),
-          },
-        }
-      : {}),
-    ...(approval ? { approval_question: approval } : {}),
-    ...(confirmations.length > batch.length
-      ? { confirmations_remaining: confirmations.length - batch.length }
-      : {}),
-  }
+  const body =
+    input.folding?.message ??
+    input.findingQuestion?.message ??
+    reviewBody(input) ??
+    approvalAsk(input.target, input.asked)
+  return prefix + body
 }

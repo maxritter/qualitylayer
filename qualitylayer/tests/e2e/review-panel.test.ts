@@ -235,21 +235,16 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
 
     // Acceptance step 1: one review that names both. Each stand-in waits for the other before it
     // answers, so the review only ends when they ran side by side.
-    const drafted = await repo.run(["plan", "draft"])
-    expect(drafted.json.ok).toBe(true)
-    const reviews = drafted.json.reviews as Record<string, unknown>[]
-    expect(reviews).toHaveLength(1)
-    expect(reviews[0]).toMatchObject({
-      point: "plan",
-      by: "codex",
-      name: "Codex and Grok",
-      // Outside the App nothing wakes an ended turn: the planner waits with `gate wait`.
-      wait: "qualitylayer gate wait",
-    })
-
-    // Acceptance step 2: the gate opens at once and Approve is locked.
+    // The gate opens at once and Approve is locked.
     const opened = await repo.run(["gate", "open", "plan"])
     expect(opened.json.ok).toBe(true)
+    const reviews = opened.json.reviews as Record<string, unknown>[]
+    expect(reviews).toHaveLength(1)
+    expect(reviews[0]).toMatchObject({ name: "Codex and Grok" })
+    // Outside the App nothing wakes an ended turn: the planner waits with `gate wait`.
+    expect(opened.json.wait).toBe("qualitylayer gate wait")
+
+    // Acceptance step 2: it says who is read for.
     // The lock line names the panel (and its round while it runs; the stand-ins may be done already).
     expect((await row(server)).gate?.locked ?? "").toContain("the panel's review")
     const early = await decide(server, (await row(server)).id, "approved")
@@ -407,7 +402,7 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
   test("a reviewer that fails is left out and the other's review stands alone with no second round", {}, async () => {
     await scripted({ codex: { 1: ONE_EACH.codex[1] } }, 2)
     const { folder } = await designed(false, false, PLANNERS)
-    expect((await repo.run(["plan", "draft"])).json.ok).toBe(true)
+    expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
     expect(await waitPlanReview()).toMatchObject({
       state: "done",
       findings: 1,

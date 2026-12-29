@@ -1,11 +1,9 @@
-// What a command's reply says of the stop's page: which file it is, and the one move when it is
-// missing, broken or older than the code. It never holds the stop: without a page the person reads
-// the plain document.
+// What a command's reply says of the stop's page: which file it is, and the one move when it is broken
+// or older than the code. It never holds the stop: without a page the person reads the plain document.
 
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
 import { showStopPage } from "./decision.ts"
-import { stopPageName } from "./names.ts"
 import { lookAtStopPage } from "./page.ts"
 import { pageOlderThan, stampStopPage } from "./record.ts"
 import { stopState } from "./standing.ts"
@@ -13,7 +11,7 @@ import { currentStop, type Stop, taskStops } from "./stops.ts"
 
 type PageReply = {
   file: string
-  state: "missing" | "broken" | "older" | "ready"
+  state: "broken" | "older" | "ready"
   /** The task's files that changed after it was drawn. */
   older?: string[]
   /** The move in words; empty while the page is ready. */
@@ -32,18 +30,10 @@ async function pageReply(ctx: Ctx, task: Task, stop: Stop): Promise<PageReply> {
     return {
       file: broken.file,
       state: "broken",
-      words: `The App cannot show \`${broken.file}\`: ${broken.why.replace(/\.$/, "")}. Correct it; until then the person reads the plain document. Nothing waits for it.`,
+      words: `The App cannot show \`${broken.file}\`: ${broken.why.replace(/\.$/, "")}. Correct it; until then the person reads the plain document.`,
     }
-  if (page === null && stop.noPage) return { file: "", state: "ready", words: "" }
-  if (page === null) {
-    const file = `artifacts/${stopPageName(stop.id)}.html`
-    const ask = stop.ask === null ? "" : ` It is for this: ${stop.ask}`
-    return {
-      file,
-      state: "missing",
-      words: `The page the person reads here is not drawn yet: draw \`${file}\` now, as *Draw the page* in the brief says.${ask} They are called once it stands.`,
-    }
-  }
+  // The agent decides whether a page is worth it: without one the person reads the document.
+  if (page === null) return { file: "", state: "ready", words: "" }
   const older = await pageOlderThan(ctx, task, stop, page)
   if (older === null) return { file: page.file, state: "ready", words: "" }
   return {

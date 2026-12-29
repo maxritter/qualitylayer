@@ -5,32 +5,22 @@
 import { stat } from "node:fs/promises"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { plannedPaths, within } from "../gate/build-paths.ts"
 import { windows } from "../platform.ts"
 import { shellQuote } from "../shell.ts"
-import { dirtyPaths } from "../ship/change-paths.ts"
+import { dirtyPaths, gitRows, SOURCE } from "../ship/change-paths.ts"
 import type { Task } from "../task/store.ts"
 import { type Assignment, codeDiff, codePaths } from "../verification-types.ts"
 import { buildBase } from "./base.ts"
 import { readBuildStart, untouchedSinceBuildStart } from "./build-start.ts"
 import { fileRevision } from "./entry-revision.ts"
-import { revisionPaths } from "./revision-paths.ts"
 import { exactForeignEdits, otherTasksOnly, ownEdits } from "./session-edits.ts"
 import { taskCommitDiff } from "./task-diff.ts"
 import { verifyPaths } from "./verify-paths.ts"
 import { type WorkingTreeDiffSummary, workingTreeDiffSummary } from "./verify-range.ts"
 
-/** The files the task's cards name in this checkout, and the ones its sessions edited. */
-export async function ownPaths(ctx: Ctx, task: Task) {
-  const planned = revisionPaths(
-    task.repoRoot,
-    (await plannedPaths(ctx, task).catch(() => null)) ?? [],
-  )
-  const edited = await ownEdits(ctx, { id: task.repoId, root: task.repoRoot }, task.slug).catch(
-    () => [] as string[],
-  )
-  return { planned, edited }
-}
+/** The files the task's sessions edited in this checkout, by their agents' own records. */
+export const editedByTask = (ctx: Ctx, task: Task): Promise<string[]> =>
+  ownEdits(ctx, { id: task.repoId, root: task.repoRoot }, task.slug).catch(() => [] as string[])
 
 /**
  * Whether a file was changed before the task and by nobody since: its content is what the build
@@ -47,19 +37,28 @@ async function fromBeforeTask(ctx: Ctx, task: Task): Promise<(path: string) => P
 
 /** Of `paths`, uncommitted in the task's checkout: not the task's, and without a known author. */
 async function sortLoose(ctx: Ctx, task: Task, paths: string[]) {
-  const { planned, edited } = await ownPaths(ctx, task)
-  const own = [...planned.local, ...edited]
-  const open = paths.filter((path) => !within(own, path))
+  const edited = new Set(await editedByTask(ctx, task))
+  const open = paths.filter((path) => !edited.has(path))
+  if (open.length === 0) return { others: [], unclear: [] }
+  const start = await readBuildStart(ctx, task)
+  // A build that moved here found these staged: they can be another pull request's.
+  const foundStaged = new Set(start?.staged.filter((path) => !Object.hasOwn(start.state, path)))
   const repo = { id: task.repoId, root: task.repoRoot }
   const foreign = await exactForeignEdits(ctx, repo, task.slug, open, true)
   const before = await fromBeforeTask(ctx, task)
   const others: string[] = []
   const unclear: string[] = []
   for (const path of open)
-    (foreign[path]?.sameMode === true || (await before(path)) ? others : unclear).push(path)
+    (foreign[path]?.sameMode === true || foundStaged.has(path) || (await before(path))
+      ? others
+      : unclear
+    ).push(path)
   // Without a record of the build's start nothing tells the task's files from older ones.
-  return { others, unclear: (await readBuildStart(ctx, task)) === null ? [] : unclear }
+  return { others, unclear: start === null ? [] : unclear }
 }
+
+/** The App asks on every refresh: the server's git answers again only when a file changed. */
+const KEPT = { fresh: false }
 
 /** The uncommitted files of the task's checkout: `own` is the task's, and holds what is `unclear`. */
 export type TaskFiles = { own: string[]; others: string[]; unclear: string[] }
@@ -69,11 +68,24 @@ export type TaskFiles = { own: string[]; others: string[]; unclear: string[] }
  * surely not: older than the task and untouched since, or exactly as another task's session left it.
  */
 export async function taskFiles(ctx: Ctx, task: Task): Promise<TaskFiles> {
-  const dirty = await dirtyPaths(ctx, task.repoRoot)
+  const dirty = await dirtyPaths(ctx, task.repoRoot, SOURCE, KEPT)
   if (dirty.length === 0) return { own: [], others: [], unclear: [] }
   const { others, unclear } = await sortLoose(ctx, task, dirty)
   const out = new Set(others)
   return { own: dirty.filter((path) => !out.has(path)), others, unclear }
+}
+
+/**
+ * Every file the build changed: what its branch committed since the base, and its uncommitted files.
+ * Null while the base is not known: nothing is then left out.
+ */
+export async function buildOwnPaths(ctx: Ctx, task: Task): Promise<string[] | null> {
+  const base = await buildBase(ctx, task).catch(() => null)
+  if (base === null) return null
+  const range = ["diff", "--name-only", "--no-renames", "-z", `${base}..HEAD`, "--", ...SOURCE]
+  const committed = await gitRows(ctx, task.repoRoot, range, KEPT)
+  if (committed === null) return null
+  return [...new Set([...committed, ...(await taskFiles(ctx, task)).own])]
 }
 
 export type TaskChange = WorkingTreeDiffSummary & {

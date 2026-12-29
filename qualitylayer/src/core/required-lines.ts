@@ -13,11 +13,7 @@ import { isProjectCheck, type RequiredLine, requiredLines, stepLabel } from "./r
 import { requiredLinesPath } from "./required-skips.ts"
 import { appendEvent, type Task } from "./task/store.ts"
 
-export {
-  missingCheckError,
-  missingFromPlan,
-  requiredLimits,
-} from "./required-lines-checks.ts"
+export { requiredLimits } from "./required-lines-checks.ts"
 export { requiredJudgeSection, requiredReply } from "./required-lines-text.ts"
 export type { RequiredLine } from "./required-parse.ts"
 

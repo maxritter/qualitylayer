@@ -207,12 +207,17 @@ export async function runBaseCheck(
   task: Task,
   options: {
     runner?: CommandRunner
+    /** Only these of the approved commands. */
+    only?: readonly string[]
     checkout?: (ctx: Ctx, task: Task, commit: string) => Promise<Result<BaseCheckout>>
   } = {},
 ): Promise<Result<CheckReply>> {
   const found = await commandsFor(ctx, task, { kind: "all" })
   if (!found.ok) return found
-  const commands = found.data.now.filter((command) => found.data.approved?.includes(command))
+  const commands = found.data.now.filter(
+    (command) =>
+      found.data.approved?.includes(command) && (options.only?.includes(command) ?? true),
+  )
   if (commands.length === 0)
     return err({
       code: "bad_args",

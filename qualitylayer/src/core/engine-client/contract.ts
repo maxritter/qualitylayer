@@ -145,8 +145,6 @@ export type CompassOpen = {
   questions?: number
   /** The start's one question: where the person answers from now on (`chat_questions`). */
   place?: true
-  cards?: number
-  steps?: string[]
   findings?: number
 }
 
@@ -195,7 +193,12 @@ export type EngineAccess = {
   implementPayload(ctx: Ctx, task: Task, flow: TaskFlow, log: BuildLog): Promise<NextPayload>
   fixReply(ctx: Ctx, task: Task, flow: TaskFlow, log: BuildLog): Promise<NextPayload>
   gapsResolved(log: BuildLog, outline: Outline, task: Task, deferred?: ReadonlySet<string>): boolean
-  adoptPlan(ctx: Ctx, repo: RepoRef, requested: string | null): Promise<Result<boolean>>
+  adoptPlan(
+    ctx: Ctx,
+    repo: RepoRef,
+    requested: string | null,
+    free?: (task: Task) => Promise<Result<unknown>>,
+  ): Promise<Result<boolean>>
   shippedPayload(ctx: Ctx, task: Task): Promise<NextPayload>
 
   // Verify: its rounds, its record and its exit.

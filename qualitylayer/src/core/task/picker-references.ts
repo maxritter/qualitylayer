@@ -119,7 +119,7 @@ export function pickerPending(
       native_picker_unanswered: {
         count: state.unanswered,
         status:
-          "The native picker closed without an answer; that is not an answer. Ask the same question again as numbered chat choices (chat_questions.fallback), then end your turn and record the person's next message with qualitylayer question answered.",
+          "The picker closed without a pick, which is no answer. Print the question with its choices numbered, end your turn, and record the person's next message with qualitylayer question answered.",
       },
     }
   if (!state.pending && !state.unavailable) return {}

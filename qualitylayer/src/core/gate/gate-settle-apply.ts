@@ -1,6 +1,7 @@
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseDoc, patchFrontmatter } from "../docs/frontmatter.ts"
+import { recordApprovedBuild } from "../done/build.ts"
 import { refreshPages } from "../pages/refresh.ts"
 import { hasReviewCandidate, selectedReviewCandidate } from "../review-candidate.ts"
 import { readShipRecord, writeShipRecord } from "../ship/choice.ts"
@@ -105,7 +106,10 @@ export async function applyApprovedDecision(
   const advanced = await advanceGateStage(ctx, task, gate)
   if (!advanced.ok) return advanced
   await patchReadme(ctx, advanced.data, { gate: null })
-  return gate.target === FINAL ? publishFinalClosing(ctx, advanced.data) : ok(undefined)
+  if (gate.target === FINAL) return publishFinalClosing(ctx, advanced.data)
+  // The approval stands without it: `done` records the build's start where Git could not answer now.
+  await recordApprovedBuild(ctx, advanced.data).catch(() => undefined)
+  return ok(undefined)
 }
 
 /** The person's request, applied: their words are a comment and the task is where the factory fixes it. */

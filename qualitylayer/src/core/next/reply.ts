@@ -20,6 +20,7 @@ import {
   readBatch,
 } from "../task/question-batch.ts"
 import { loadTask, type Task } from "../task/store.ts"
+import { TASK_PHASE } from "../task-text.ts"
 import { agentActionable } from "../team/comments.ts"
 import { updateNotice } from "../update/notice.ts"
 import type { NextPayload } from "./shared.ts"
@@ -121,7 +122,10 @@ async function withStepText({ ctx, task }: About, payload: NextPayload): Promise
     return rest
   }
   const out = { ...payload }
-  const full = await stepTextAsServed(ctx, task, payload.phase, String(out.instructions ?? ""))
+  const given = String(out.instructions ?? "")
+  // The one text of a task already holds the person's instructions for every step.
+  const full =
+    payload.phase === TASK_PHASE ? given : await stepTextAsServed(ctx, task, payload.phase, given)
   if (full !== "" || out.instructions !== undefined) out.instructions = full
   // A reply with no step text (a refused record's) stays as it is: an empty file is no text to read.
   if (

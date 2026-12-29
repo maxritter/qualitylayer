@@ -85,6 +85,7 @@ export async function planned(w: World) {
   const task = await w.load(String(started.task))
   const plan = join(task.dir, "01-plan.md")
   await writeFile(plan, replaceBody(await w.ctx.fs.readFile(plan), TASK_PLAN))
+  await mkdir(join(task.dir, "agents"), { recursive: true })
   await writeFile(join(task.dir, "agents/01-plan.md"), TASK_PLAN_AGENTS)
   return { task, plan, id: `${w.repo.id}~${task.slug}` }
 }

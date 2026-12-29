@@ -190,7 +190,7 @@ async function userDecisionGuardError(
     message:
       `${why === "" ? "" : `${why}\n`}this amendment changes what the person approved (the Problem, the Scope or a Done means point in ${plan}, ` +
       `its ${DECIDED_BY_YOU} or the drawn page), which only they change. Put those passages back as approved; adding a step under a point is yours. ` +
-      "Where the code of a named repository stands is no part of that: a worktree of the task's own is taken with `qualitylayer build start --task <task>` run there, another one's with `qualitylayer check task T<n> --repo <worktree>`. " +
+      "Where the code stands is no part of that: `qualitylayer task takeover <task>`, run in a worktree, takes the task there. " +
       "Complete the approved promise; if it requires a decision only the person can make, ask them through the question flow " +
       'and pass their answer on with `--by user --asked "<their exact words>"`.',
   })

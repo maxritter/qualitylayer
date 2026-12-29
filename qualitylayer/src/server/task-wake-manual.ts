@@ -144,10 +144,7 @@ export async function retryPendingWakes(ctx: Ctx, task: Task): Promise<WakeOutco
   const runs = taskRunsSorted(ctx, task)
   const run = newestTaskRun(ctx, task)
   const hasError = hasTaskHandoverError(runs, taskKey)
-  const copyCommand =
-    task.stage === "implement"
-      ? `qualitylayer build start --task ${task.slug}`
-      : `qualitylayer next --task ${task.slug}`
+  const copyCommand = `qualitylayer next --task ${task.slug}`
   if (wakes.length === 0 && !hasError) return { status: "no-wake-needed" }
 
   if (run && run.status === "running" && !run.startupPrompt && !run.terminalPrompt) {

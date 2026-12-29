@@ -4,10 +4,10 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { type CheckRecord, readCheckRecords } from "../checks.ts"
+import { codeNow } from "../done/runs.ts"
 import { checkoutContent } from "../git/checkout-content.ts"
 import { readStepRuns, type StepRun } from "../step-proof.ts"
 import type { Task } from "../task/store.ts"
-import { codeNow } from "./steps.ts"
 
 /**
  * Keeps the passes of the checkout the build left (its records now lie in `records`) that ran on the

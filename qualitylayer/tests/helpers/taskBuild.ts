@@ -13,7 +13,6 @@ import { createTask, type Task } from "../../src/core/task/store.ts"
 import { writeCards } from "./cardFiles.ts"
 import { memCtx } from "./memCtx.ts"
 import {
-  keepRequest,
   replaceBody,
   TASK_CARDS,
   TASK_CARDS_SMALL,
@@ -50,10 +49,8 @@ export async function taskBuild(options: TaskBuildOptions = {}) {
   const plan = options.plan ?? (small ? TASK_PLAN_SMALL : TASK_PLAN)
   const head = replaceBody(await read("01-plan.md"), plan)
   await write("01-plan.md", small ? patchFrontmatter(head, { profile: "small" }) : head)
-  const agents = keepRequest(
-    await read("agents/01-plan.md"),
-    options.planAgents ?? (small ? `${TASK_PLAN_AGENTS}\n${TASK_FIRST_LOOK}` : TASK_PLAN_AGENTS),
-  )
+  const agents =
+    options.planAgents ?? (small ? `${TASK_PLAN_AGENTS}\n${TASK_FIRST_LOOK}` : TASK_PLAN_AGENTS)
   await write("agents/01-plan.md", agents)
   if (small) task = { ...task, profile: "small" }
   const advanced = await advance(mem.ctx, task, "gate_approved")

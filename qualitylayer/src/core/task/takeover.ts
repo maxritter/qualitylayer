@@ -1,13 +1,21 @@
-// Transfer an open task's session ownership to the calling session.
+// Transfer an open task's session ownership to the calling session, which gets the task's one text.
 // Reaps dead/lingering hosts automatically; refuses live runs owned by another session unless forced.
 
+import { join } from "node:path"
+import { messageOf, moveStateOf } from "#engine"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { leadInstructions } from "../../workflow/notice.ts"
 import { detectAgent } from "../agents/detect.ts"
 import { noteCostSession } from "../cost/index.ts"
-import { noteBuildLead, readBuildLead } from "../next/build-lead.ts"
-import { type RepoRef, resolveBoundRepo } from "../paths.ts"
+import { noteBuilder, takeTaskHere } from "../done/build.ts"
+import { factoryStageCompass } from "../factory-runtime/stage-compass.ts"
+import { flowStepOf } from "../flow.ts"
+import { BUILD_STAGES } from "../next/shared.ts"
+import { applyDecision, wrongCheckout } from "../next-build.ts"
+import { type RepoRef, resolveBoundRepo, taskRuntimeDir } from "../paths.ts"
+import { TASK_PHASE, taskText } from "../task-text.ts"
 import { isArchived } from "./archive.ts"
-import { bindSession, clearTaskBindings, sessionKey } from "./binding.ts"
+import { bindSession, boundSlug, clearTaskBindings, sessionKey } from "./binding.ts"
 import type { Stage } from "./machine.ts"
 import {
   appendEvent,
@@ -39,8 +47,13 @@ export type TakeoverResult = {
   previous_agent?: string
   stopped_runs?: string[]
   message: string
-  then_do: string
+  then_do?: string
+  phase?: string
+  instructions?: string
 }
+
+/** Refuses, or stops, the runs another session still has on the task. */
+type Free = (task: Task) => Promise<Result<unknown>>
 
 async function validateTakeoverTarget(ctx: Ctx, task: Task): Promise<Result<Task>> {
   if (!isCurrentLayout(task)) return err({ code: "earlier_layout", message: EARLIER_LAYOUT_REASON })
@@ -64,19 +77,30 @@ async function findNamedTakeoverTask(
   repo: RepoRef,
   tasks: Task[],
   named: string,
+  free: Free,
 ): Promise<Result<Task>> {
   const found = tasks.find(
     (entry) => entry.slug === named || `${entry.repoId}~${entry.slug}` === named,
   )
-  if (!found) {
-    const lost = await lostIdentity(ctx, repo)
-    if (lost !== null) return err({ code: "task_unreadable", message: lost.message })
+  const lost = found ? null : await lostIdentity(ctx, repo)
+  if (lost !== null) return err({ code: "task_unreadable", message: lost.message })
+  // The task's documents are in another checkout of this repository: they come to this one.
+  const slug = found?.slug ?? named.split("~").at(-1) ?? named
+  const elsewhere = !found || (await wrongCheckout(ctx, found)) !== null
+  if (elsewhere && (await heldElsewhere(ctx, repo, slug)))
+    return takeTaskHere(ctx, repo, slug, free)
+  if (!found)
     return err({
       code: "no_task",
       message: `No task named ${named} in this repository. \`qualitylayer tasks\` lists them.`,
     })
-  }
   return validateTakeoverTarget(ctx, found)
+}
+
+/** The task this session already works on. */
+function ownSlug(ctx: Ctx, repo: RepoRef): string | null {
+  const key = sessionKey(ctx.env)
+  return key === null ? null : boundSlug(ctx, repo.id, key)
 }
 
 async function findSoleOpenTask(ctx: Ctx, tasks: Task[]): Promise<Result<Task>> {
@@ -96,12 +120,35 @@ async function findSoleOpenTask(ctx: Ctx, tasks: Task[]): Promise<Result<Task>> 
   return ok(open[0] as Task)
 }
 
-async function resolveTakeoverTask(ctx: Ctx, explicit?: string): Promise<Result<Task>> {
+/** Whether another checkout of this repository holds an approved task by this name. */
+const heldElsewhere = (ctx: Ctx, repo: RepoRef, slug: string): Promise<boolean> =>
+  ctx.fs.exists(join(taskRuntimeDir(ctx, repo.id, slug), "handoff.json"))
+
+async function resolveTakeoverTask(
+  ctx: Ctx,
+  explicit: string | undefined,
+  free: Free,
+): Promise<Result<Task>> {
   const repo = await resolveBoundRepo(ctx)
   if (!repo.ok) return repo
   const tasks = await listTasks(ctx, repo.data)
   const named = (explicit ?? ctx.env.get("QUALITYLAYER_TASK"))?.trim()
-  return named ? findNamedTakeoverTask(ctx, repo.data, tasks, named) : findSoleOpenTask(ctx, tasks)
+  const own = named ?? ownSlug(ctx, repo.data)
+  return own
+    ? findNamedTakeoverTask(ctx, repo.data, tasks, own, free)
+    : findSoleOpenTask(ctx, tasks)
+}
+
+/** What the session that takes a task works by: the task's one text, and where it stands. */
+async function textOf(ctx: Ctx, task: Task, message: string): Promise<Record<string, unknown>> {
+  if (flowStepOf(task.stage) === null || task.type === "review")
+    return { then_do: `qualitylayer next --json --task ${task.slug}` }
+  const { state } = await moveStateOf(ctx, task)
+  const stands = (await factoryStageCompass(ctx, task))?.message ?? messageOf(task, state)
+  return {
+    phase: TASK_PHASE,
+    instructions: leadInstructions(await taskText(ctx, task), `${message} ${stands}`),
+  }
 }
 
 /** Transfer session ownership of an open task to the calling session. */
@@ -109,13 +156,18 @@ export async function takeoverTask(
   ctx: Ctx,
   options: TakeoverOptions = {},
 ): Promise<Result<TakeoverResult>> {
-  const target = await resolveTakeoverTask(ctx, options.slug)
-  if (!target.ok) return target
-  const task = target.data
   const force = options.force === true
-  const settled = await settleOtherRuns(ctx, task, force)
+  const target = await resolveTakeoverTask(ctx, options.slug, (task) =>
+    settleOtherRuns(ctx, task, force),
+  )
+  if (!target.ok) return target
+  const settled = await settleOtherRuns(ctx, target.data, force)
   if (!settled.ok) return settled
   const stoppedRuns = settled.data
+  // What the person decided meanwhile counts first: an approved Plan is taken as its build.
+  const applied = await applyDecision(ctx, target.data)
+  if (!applied.ok) return applied
+  const { task } = applied.data
 
   const owningCtx: Ctx = ctx.visitsTask ? { ...ctx, visitsTask: false } : ctx
   const previous = await readSession(owningCtx, task)
@@ -130,9 +182,8 @@ export async function takeoverTask(
     await setCheckout(owningCtx, task, task.repoRoot)
   }
   await noteCostSession(owningCtx, task)
-  if ((await readBuildLead(owningCtx, task)) !== null) {
-    await noteBuildLead(owningCtx, task)
-  }
+  if (BUILD_STAGES.includes(task.stage) && task.type !== "review")
+    await noteBuilder(owningCtx, task)
 
   const fm = await readmeFrontmatter(owningCtx, task)
   if (fm.startup_owner !== undefined && key !== null && fm.startup_owner !== key) {
@@ -160,6 +211,6 @@ export async function takeoverTask(
     ...(previousAgent ? { previous_agent: previousAgent } : {}),
     ...(stoppedRuns.length > 0 ? { stopped_runs: stoppedRuns } : {}),
     message,
-    then_do: `qualitylayer next --json --task ${task.slug}`,
+    ...(await textOf(owningCtx, task, message)),
   })
 }

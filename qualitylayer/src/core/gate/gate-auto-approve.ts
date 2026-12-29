@@ -3,6 +3,7 @@
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { readConfig } from "../config.ts"
+import { noteBuilder } from "../done/build.ts"
 import { taskConfig } from "../factory/task-settings.ts"
 import { type GateMode, skipsPlanGate } from "../flow.ts"
 import { approvedHandover } from "../next/implement.ts"
@@ -11,7 +12,7 @@ import { managed } from "../run/bind.ts"
 import { isPlanningRunRecord } from "../run/promote-build.ts"
 import { updateRun } from "../run/registry.ts"
 import { approvesInAgent, asksInAgent } from "../task/sides.ts"
-import { appendEvent, type Task } from "../task/store.ts"
+import { appendEvent, loadTask, type Task } from "../task/store.ts"
 import {
   OPEN_PLAN_DECISIONS,
   OPEN_PLAN_QUESTIONS,
@@ -116,11 +117,15 @@ async function autoApprovedReply(
   }
   const here: OpenResult = {
     ...base,
-    message: `Plan validated and auto-approved (${gateMode} mode). Do not wait for the person — run \`qualitylayer build start\` now to proceed directly to Implement.`,
-    then_do: "qualitylayer build start",
+    message: `Approved at once, as the person set it (${gateMode}). Build it now; \`qualitylayer done\` when it is finished.`,
+    then_do: "qualitylayer done",
   }
   // The same handover the stop guard reads, so the reply and the guard agree on who builds.
-  if (approvedHandover(approved, await taskConfig(ctx, task)) === "continue") return here
+  if (approvedHandover(approved, await taskConfig(ctx, task)) === "continue") {
+    const now = await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)
+    if (now !== null) await noteBuilder(ctx, now)
+    return here
+  }
   const run = managed(ctx)
   if (run !== null && run.status === "running" && isPlanningRunRecord(run)) {
     try {
@@ -133,10 +138,10 @@ async function autoApprovedReply(
         },
       })
       const handover =
-        "Settings start a fresh build session: end your turn now, without running build start; QualityLayer starts the build as soon as it ends."
+        "A fresh session builds it, as the person set it: end your turn now, and QualityLayer starts the build."
       return {
         ...base,
-        message: `Plan validated and auto-approved (${gateMode} mode). ${handover}`,
+        message: `Approved at once (${gateMode}). ${handover}`,
         then_do: handover,
       }
     } catch {
@@ -152,7 +157,7 @@ async function autoApprovedReply(
     ...stop,
     ...base,
     message: said(stop.message, here.message),
-    then_do: said(stop.instructions, here.then_do),
+    then_do: said(stop.then_do, here.then_do),
   }
 }
 

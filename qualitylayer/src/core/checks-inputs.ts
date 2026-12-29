@@ -2,7 +2,7 @@
 
 import { dirname, join, resolve } from "node:path"
 import type { Ctx } from "../ctx.ts"
-import { fileRevision, within } from "./gate/revision.ts"
+import { fileRevision } from "./gate/revision.ts"
 
 /** A link's identity and current terminal content, with no directory walk or cycle following. */
 export async function inputEntry(ctx: Ctx, absolute: string): Promise<unknown> {
@@ -36,6 +36,8 @@ export async function inputEntry(ctx: Ctx, absolute: string): Promise<unknown> {
   throw new Error(`Link chain at ${absolute} exceeds 40 links; remove the cycle or shorten it`)
 }
 
+const NONE: ReadonlySet<string> = new Set()
+
 async function gitlinkEntry(ctx: Ctx, absolute: string, depth: number): Promise<unknown> {
   const entry = await ctx.fs.lstat?.(absolute)
   const marker = await ctx.fs.lstat?.(join(absolute, ".git"))
@@ -52,15 +54,15 @@ async function gitlinkEntry(ctx: Ctx, absolute: string, depth: number): Promise<
     kind: "gitlink",
     head: head.stdout.trim(),
     executable: entry.mode & 0o111,
-    contents: await repositoryInputs(ctx, absolute, null, depth + 1),
+    contents: await repositoryInputs(ctx, absolute, NONE, depth + 1),
   }
 }
 
-/** Parent queries keep their namespace/index; modules use their own actual checkout. */
+/** What the files of a checkout hold, without `others`. Parent queries keep their namespace/index; modules use their own actual checkout. */
 export async function repositoryInputs(
   ctx: Ctx,
   root: string,
-  own: string[] | null,
+  others: ReadonlySet<string>,
   depth = 0,
 ): Promise<unknown[]> {
   if (depth > 32) throw new Error(`Submodule nesting exceeds 32 levels at ${root}`)
@@ -82,7 +84,7 @@ export async function repositoryInputs(
   const contents: unknown[] = []
   for (const path of [...paths].sort((a, b) => a.localeCompare(b))) {
     if (depth === 0 && path.startsWith("docs/plans/")) continue
-    if (depth === 0 && own !== null && !modules.has(path) && !within(own, path)) continue
+    if (depth === 0 && others.has(path)) continue
     const absolute = join(root, path)
     contents.push([
       path,

@@ -166,6 +166,7 @@ const DECIDES = new Map<string, readonly (string | undefined)[]>([
 /** The calls that hand over a step's text. */
 function givesStepText(command: string, rest: string[]): boolean {
   if (command === "build") return rest[0] === "start" && takesBuild(rest)
+  if (command === "task") return rest[0] === "takeover"
   if (command === "ship") return !["status", "create"].includes(rest[0] ?? "")
   return command === "brief"
 }

@@ -48,28 +48,25 @@ function newArtifactMessage(
   path: string,
   folder: boolean,
   wire: boolean,
-  scopeNote = "",
+  lead: string,
 ): string {
   if (folder) {
     return (
-      AUTHORING_GUIDE +
-      scopeNote +
+      lead +
       `This artifact is a folder: start in ${path}. Its pages are the .html files at the top of ${dirname(path)}/ (index.html first); scripts (JSX allowed, React is provided), styles, fonts and pictures sit beside them, and nothing loads from the network. ` +
       `Run \`qualitylayer artifact show ${base}\` as soon as it renders (\`--page <page>\` for another page): the App lists it under Artifacts. It stays on this machine.`
     )
   }
   if (wire) {
     return (
-      AUTHORING_GUIDE +
-      scopeNote +
+      lead +
       `This is a wireframe: grey boxes and real labels in ${path}. ` +
       "Use it only to answer an unresolved placement question; what the person approves shows the real product's look. " +
       `Run \`qualitylayer artifact show ${base}\` as soon as it renders: the App lists it under Artifacts. It stays on this machine.`
     )
   }
   return (
-    AUTHORING_GUIDE +
-    scopeNote +
+    lead +
     `Draw it in ${path}: one self-contained page (inline CSS and JS, data: images, no network), in the project's own design system. ` +
     `Run \`qualitylayer artifact show ${base}\` as soon as it renders: the App lists it under Artifacts. It stays on this machine.`
   )
@@ -79,9 +76,9 @@ function newArtifactMessage(
 const isStopPage = async (ctx: Ctx, home: ArtifactHome, name: string): Promise<boolean> =>
   home.scope === "task" && (await reservedPages(ctx, home)).has(stopPageOfFile(name) ?? "")
 
-/** A stop's page has its own instruction in the stage's text, and the App shows it at the stop. */
-const stopPageMessage = (path: string): string =>
-  `Draw it in ${path} as *Draw the page* in your stage's text says: one self-contained page (inline CSS and JS, data: images, no network), in the project's own look where it has one.`
+/** A stop's page: the task's one text says what belongs on it, and the App shows it at the stop. */
+const stopPageMessage = (name: string): string =>
+  `Draw it there, over the start it holds: one self-contained page (inline CSS and JS, data: images). \`qualitylayer artifact check ${name} --render\` shows it.`
 
 async function resolveNewTemplate(
   ctx: Ctx,
@@ -179,6 +176,7 @@ async function createNewArtifact(
         (await listTasks(ctx, at.repo)).filter((t) => !isTerminal(t.stage)).map((t) => t.slug),
       )
     : ""
+  if (stopPage) return ok({ artifact: base, path: made.data.path, message: stopPageMessage(base) })
   return ok({
     artifact: base,
     scope: home.scope,
@@ -187,12 +185,17 @@ async function createNewArtifact(
     path: made.data.path,
     revision: initial.data.revision,
     ...(wire ? { wireframe: true } : {}),
-    ...(home.scope === "task" && !wire && !stopPage
+    ...(home.scope === "task" && !wire
       ? { fence: `\`\`\`artifact\n${made.data.file}\n\`\`\`` }
       : {}),
     ...(folder ? { folder: true } : {}),
-    message: stopPage
-      ? stopPageMessage(made.data.path)
-      : newArtifactMessage(base, made.data.path, folder, wire, scopeNote),
+    message: newArtifactMessage(
+      base,
+      made.data.path,
+      folder,
+      wire,
+      // Inside a task its one text says how to draw; the guide is for work on an artifact alone.
+      `${home.scope === "task" ? "" : AUTHORING_GUIDE}${scopeNote}`,
+    ),
   })
 }

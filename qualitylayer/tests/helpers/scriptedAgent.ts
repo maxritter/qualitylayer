@@ -11,13 +11,13 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { agentFileOf, NAMES } from "../../src/core/docs/names.ts"
 import { keepOwnChanges, recordEdits } from "../../src/core/git/session-edits.ts"
 import { resolveRepo, taskRuntimeDir } from "../../src/core/paths.ts"
+import { planIsUnwritten } from "../../src/core/plan-written.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { readCardsParsed, writeCardsFile } from "./cardFiles.ts"
 import { approveInCockpit } from "./cockpit.ts"
 import { iterationBlock } from "./fixtures.ts"
 import { completeResearchFixture } from "./researchFixture.ts"
 import {
-  keepRequest,
   planWithDoneMeans,
   replaceBody,
   TASK_CARDS,
@@ -184,9 +184,8 @@ export async function waitForGateDecision(
   waiting: RunResult,
   externalDone?: () => boolean,
 ): Promise<RunResult> {
-  if (!taskSlug || typeof waiting.json.then_do !== "string")
-    throw new Error("The fixture gate supplied no task-bound wait command")
-  const args = commandArgs(waiting.json.then_do)
+  if (!taskSlug) throw new Error("The fixture gate names no task")
+  const args = commandArgs(String(waiting.json.wait ?? waiting.json.then_do ?? "qualitylayer next"))
   if (args[0] === "wait" || args[0] === "next" || (args[0] === "gate" && args[1] === "wait")) {
     const deadline = Date.now() + 30_000
     let settleBy: number | undefined
@@ -501,8 +500,7 @@ export async function writePlanBody(
   await Bun.write(path, replaceBody(await Bun.file(path).text(), template))
   if (agents !== undefined) {
     const agentsPath = join(taskFolder(root, slug), agentFileOf("plan"))
-    const current = (await Bun.file(agentsPath).exists()) ? await Bun.file(agentsPath).text() : ""
-    await Bun.write(agentsPath, keepRequest(current, agents))
+    await Bun.write(agentsPath, agents)
   }
 }
 
@@ -767,7 +765,9 @@ export async function runAgent(
       continue
     }
 
-    const phase = typeof data.stop === "string" ? `stop:${data.stop}` : String(data.phase ?? "")
+    const said = typeof data.stop === "string" ? `stop:${data.stop}` : String(data.phase ?? "")
+    // A start brings the one text of the task: the Plan is written next.
+    const phase = said === "task" ? "plan" : said
     if (phases[phases.length - 1] !== phase) phases.push(phase)
     if (options.build === false && ["implement", "verify", "final", "ship"].includes(phase))
       return done(reply)
@@ -812,10 +812,10 @@ export async function runAgent(
         continue
       }
       const plan = String(data.document ?? planPath(root, taskSlug))
-      const agents = String(data.agents_document ?? join(root, "docs", agentFileOf("plan")))
+      const agents = join(taskFolder(root, taskSlug), agentFileOf("plan"))
       // The Plan is written over the template the task started with, and its agents' file with the
       // request the person gave kept.
-      if (unwritten(await Bun.file(plan).text())) {
+      if (planIsUnwritten(await Bun.file(plan).text())) {
         await Bun.write(
           plan,
           replaceBody(
@@ -834,10 +834,7 @@ export async function runAgent(
             : options.risky === true
               ? `${TASK_PLAN_AGENTS}\n## Risks\n\n- ${SCRIPTED_RISK}. Guarded by: \`tests/version.test.ts\`.\n`
               : TASK_PLAN_AGENTS)
-        await Bun.write(
-          agents,
-          keepRequest(await Bun.file(agents).text(), `${agentsText}${questions}`),
-        )
+        await Bun.write(agents, `${agentsText}${questions}`)
         // The scaling the Plan's text asks the agent to state.
         await run(["task", "set", `profile=${options.profile ?? "full"}`])
       }
@@ -853,25 +850,20 @@ export async function runAgent(
         })
         if (researched.json.ok !== true) return done(researched)
       }
-      // The Plan's draft starts its review; the gate opens after it.
-      let opened = await run(["plan", "draft"])
-      if (opened.json.ok !== true) return done(opened)
       const again = ["gate", "open", "plan"]
-      opened = await run(again)
+      let opened = await run(again)
       if (opened.json.ok !== true) return done(opened)
       // The other agent's review started with the gate: fold it in, then open the gate again.
       opened = await settleReviews(opened, again)
       if (opened.json.ok !== true) return done(opened)
       let outcome = await answerGate(NAMES.plan, opened)
-      // The person asked for changes: the agent revises the Plan, validates it and asks again.
+      // The person asked for changes: the agent revises the Plan and asks again.
       while (outcome.json.ok === true && outcome.json.decision === "changes") {
         await Bun.write(
           plan,
           `${(await Bun.file(plan).text()).trimEnd()}\n\n<!-- revised after review -->\n`,
         )
         await answerComments(options.commentAnswer ?? "revised the Plan as asked")
-        const drafted = await run(["plan", "draft"])
-        if (drafted.json.ok !== true) return done(drafted)
         const reopened = await settleReviews(await run(again), again)
         if (reopened.json.ok !== true) return done(reopened)
         outcome = await answerGate(NAMES.plan, reopened)

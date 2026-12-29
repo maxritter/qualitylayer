@@ -4,21 +4,21 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { artifactCmd } from "../../src/cli/commands/artifact.ts"
+import { designChecks } from "../../src/cli/commands/gate-open-plan.ts"
 import { helperCmd } from "../../src/cli/commands/helper.ts"
-import { planCmd } from "../../src/cli/commands/plan.ts"
 import { checkArtifactSource } from "../../src/core/artifact/check.ts"
 import { createFolderArtifact } from "../../src/core/artifact/folder-new.ts"
 import { artifactFolder, createArtifact } from "../../src/core/artifact/store.ts"
+import { pendingArtifactChecks, unansweredArtifactFindings } from "../../src/core/artifact-check.ts"
 import { shotsOf } from "../../src/core/artifact-check-handout.ts"
 import { writeConfig } from "../../src/core/config.ts"
-import { draftPlan } from "../../src/core/gate/draft.ts"
 import { brief as briefOf } from "../../src/core/next.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { createTask, loadTask, readmePath } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { findChrome, NO_CHROME } from "../../src/server/render.ts"
 import { memCtx } from "../helpers/memCtx.ts"
-import { keepRequest, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
+import { TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
 
 test("artifact source uniqueness counts actual HTML anchors, not alternative script templates", () => {
   const source = `<!doctype html><html lang="en"><head><title>Launch</title><meta name="description" content="Choose a session"></head><body><h1 id="launch">Launch</h1><script>const template = '<h1 id="launch">Launch</h1>'</script></body></html>`
@@ -50,10 +50,7 @@ async function world() {
   const created = await createTask(mem.ctx, repo.data, "Orders")
   await mem.ctx.fs.writeFile(readmePath(created), PLAN)
   const agents = join(created.dir, "agents/01-plan.md")
-  await mem.ctx.fs.writeFile(
-    agents,
-    keepRequest(await mem.ctx.fs.readFile(agents), TASK_PLAN_AGENTS),
-  )
+  await mem.ctx.fs.writeFile(agents, TASK_PLAN_AGENTS)
   const task = await loadTask(mem.ctx, repo.data, created.slug)
   if (task === null) throw new Error("missing fixture task")
   const home = { scope: "task" as const, dir: task.dir, runtimeDir: task.runtimeDir }
@@ -70,23 +67,11 @@ async function world() {
   return { ...mem, task, artifact: (name: string) => join(artifactFolder(home), `${name}.html`) }
 }
 
-test("the first plan draft is taken and hands out the missing artifact checks beside it", async () => {
+test("opening the Plan hands out the missing artifact checks beside it", async () => {
   const w = await world()
-  const reply = await planCmd(w.ctx, ["draft"])
-  expect(reply.ok, JSON.stringify(reply)).toBe(true)
-  if (!reply.ok) throw new Error(reply.error.message)
-  const data = reply.data as {
-    drafted: boolean
+  const data = (await designChecks(w.ctx, w.task)) as {
     helpers: { role: string; when: string; brief_file: string }[]
-    then_do: string
-    design_check: string
-    warnings: { rule: string; severity: string }[]
   }
-  expect(data.drafted).toBe(true)
-  expect(data.then_do).toBe("qualitylayer gate open plan")
-  expect(data.design_check).toContain("artifact-check")
-  // The reply hands the checks out, so it does not also warn that none was handed out yet.
-  expect(data.warnings.filter((w) => w.rule.startsWith("artifact-check"))).toEqual([])
   expect(data.helpers.map((h) => [h.role, h.when])).toEqual([
     ["artifact-check", "after-draft"],
     ["artifact-check", "after-draft"],
@@ -102,9 +87,7 @@ test("the first plan draft is taken and hands out the missing artifact checks be
 
 test("saving each returned artifact report through helper result settles its existing missing-report warning", async () => {
   const w = await world()
-  const reply = await planCmd(w.ctx, ["draft"])
-  if (!reply.ok) throw new Error(reply.error.message)
-  const helpers = (reply.data as { helpers: { id: string }[] }).helpers
+  const { helpers } = (await designChecks(w.ctx, w.task)) as { helpers: { id: string }[] }
   expect(helpers).toHaveLength(2)
   const report = "Result: done\n\nNot checked: keyboard focus.\n"
   for (const [index, helper] of helpers.entries()) {
@@ -386,7 +369,7 @@ test("a task without a user interface, or a Plan that shows no artifact, gets no
   expect(plain.data.artifact_checks).toBeUndefined()
 })
 
-test("with design review off no check is handed out and plan draft lists nothing", async () => {
+test("with design review off no check is handed out or named", async () => {
   const w = await world()
   await writeConfig(w.ctx, { designReview: "off" })
   expect(await artifactRules(w)).toEqual([])
@@ -401,7 +384,7 @@ test("with design review off no check is handed out and plan draft lists nothing
   expect(await artifactRules(w)).toEqual([])
 })
 
-test("turning design review off after a check was handed out stops plan draft listing its report", async () => {
+test("turning design review off after a check was handed out drops its report", async () => {
   const w = await world()
   const handed = await briefOf(w.ctx)
   if (!handed.ok) throw new Error(handed.error.message)
@@ -425,12 +408,12 @@ test("design review set back to designs hands out the checks that were skipped w
   expect((on.data.helpers as unknown[]).length).toBe(2)
 })
 
-/** The artifact-check warnings `plan draft` lists, each with the artifact its message names. */
+/** What is open of the design checks, each with the artifact its message names. */
 async function artifactRules(w: Awaited<ReturnType<typeof world>>): Promise<string[]> {
-  const drafted = await draftPlan(w.ctx, w.task)
-  if (!drafted.ok) throw new Error(`plan draft refused: ${JSON.stringify(drafted.error)}`)
-  return drafted.data.warnings
-    .filter((e) => e.rule.startsWith("artifact-check"))
+  return [
+    ...(await pendingArtifactChecks(w.ctx, w.task)),
+    ...(await unansweredArtifactFindings(w.ctx, w.task)),
+  ]
     .map(
       (e) =>
         `${e.rule} ${/artifact (\w+)|artifact-(\w+)\.md/.exec(e.message)?.slice(1).find(Boolean)}`,
@@ -441,7 +424,7 @@ async function artifactRules(w: Awaited<ReturnType<typeof world>>): Promise<stri
 const ANSWERED =
   "Result: fine\n\n1. The phone layout, dark: the status chips are low on contrast.\n   Answer: Taken · the chips use the darker border.\n\nNot checked: the keyboard path.\n"
 
-test("plan draft lists the check of each artifact that has not reported, and never refuses for it", async () => {
+test("the check of each artifact that has not reported is named", async () => {
   const w = await world()
   // No check was handed out for either artifact yet.
   expect(await artifactRules(w)).toEqual([
@@ -469,48 +452,18 @@ test("plan draft lists the check of each artifact that has not reported, and nev
   expect(await artifactRules(w)).toEqual([])
 })
 
-test("plan draft lists a finding of an artifact's report that has no answer, and stops listing it once answered", async () => {
+test("a finding of an artifact's report without an answer is named until it has one", async () => {
   const w = await world()
   const report = (answer: string) =>
     `Result: needs work\n\n1. The phone layout, light: the Save button sits below the fold.\n${answer}\n2. The empty state is not drawn.\n   Answer: Kept · the Done means do not ask for it.\n\nNot checked: the keyboard path.\n`
-  await w.ctx.fs.writeFile(join(w.task.dir, "reviews", "artifact-list.md"), report(""))
-  const listed = await draftPlan(w.ctx, w.task)
-  if (!listed.ok) throw new Error("plan draft refused for an unanswered finding")
-  const unanswered = listed.data.warnings.filter((e) => e.rule === "artifact-check-answered")
-  expect(unanswered).toHaveLength(1)
-  expect(unanswered[0]?.message).toContain("finding 1 of reviews/artifact-list.md")
-  expect(unanswered[0]?.message).toContain("Save button")
-  expect(unanswered[0]?.severity).toBe("warning")
-
-  await w.ctx.fs.writeFile(
-    join(w.task.dir, "reviews", "artifact-list.md"),
-    report("   Answer: Taken · the button is above the list now."),
-  )
-  const answered = await draftPlan(w.ctx, w.task)
-  if (!answered.ok) throw new Error("plan draft refused")
-  expect(answered.data.warnings.map((e) => e.rule)).not.toContain("artifact-check-answered")
-  // The gate is opened with its word, not the Plan's file name.
-  expect(answered.data.then_do).toBe("qualitylayer gate open plan")
-})
-
-test("plan draft names an unclosed `ql:artifact` marker as a warning and still drafts", async () => {
-  const w = await world()
-  const whole = await draftPlan(w.ctx, w.task)
-  if (!whole.ok) throw new Error("plan draft refused")
-  expect(whole.data.warnings.filter((e) => e.rule === "ql-marker")).toEqual([])
-  const plan = readmePath(w.task)
-  await w.ctx.fs.writeFile(
-    plan,
-    (await w.ctx.fs.readFile(plan)).replace(
-      "<!-- ql:artifact detail -->\n<!-- /ql:artifact -->",
-      "<!-- ql:artifact detail -->",
-    ),
-  )
-  const drafted = await draftPlan(w.ctx, w.task)
-  if (!drafted.ok) throw new Error("plan draft refused for an unclosed marker")
-  const markers = drafted.data.warnings.filter((e) => e.rule === "ql-marker")
-  expect(markers.every((e) => e.severity === "warning")).toBe(true)
-  expect(markers.some((e) => e.message === "`ql:artifact` is never closed")).toBe(true)
+  const file = join(w.task.dir, "reviews", "artifact-list.md")
+  await w.ctx.fs.writeFile(file, report(""))
+  const [unanswered, ...rest] = await unansweredArtifactFindings(w.ctx, w.task)
+  expect(rest).toEqual([])
+  expect(unanswered?.message).toContain("finding 1 of reviews/artifact-list.md")
+  expect(unanswered?.message).toContain("Save button")
+  await w.ctx.fs.writeFile(file, report("   Answer: Taken · the button is above the list now."))
+  expect(await unansweredArtifactFindings(w.ctx, w.task)).toEqual([])
 })
 
 test("a desktop product's page is looked at in two desktop widths, never at a phone's", () => {

@@ -5,12 +5,12 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { Config } from "../config.ts"
 import { folderDoc } from "../docs/names.ts"
+import { buildStarted } from "../done/build.ts"
 import { taskConfig } from "../factory/task-settings.ts"
 import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { standardSurface } from "../factory-runtime/stage-hold.ts"
 import { skipsPlanGate } from "../flow.ts"
 import { readGate } from "../gate/gate.ts"
-import { readBuildStart } from "../git/build-start.ts"
 import { approvedHandover } from "../next/implement.ts"
 import { openExitQuestion, readVerifyExit } from "../next/verify-exit.ts"
 import { verifyWait } from "../next/verify-wait.ts"
@@ -29,6 +29,8 @@ import { listRuns } from "./registry.ts"
 type GateRecord = Awaited<ReturnType<typeof readGate>>
 type AutonomousStepHint = { stepLabel: string; finishLabel: string }
 
+const FINISH = "`qualitylayer done` opens the person's review"
+
 /** The cadence approved the Plan and hands its build to the session that planned it. */
 function buildsOnAfterApproval(gate: GateRecord, config: Config): boolean {
   if (gate?.decision !== "approved" || gate.target !== folderDoc("plan")) return false
@@ -45,11 +47,8 @@ async function planAutoApproveStep(
   if (!skipsPlanGate(task.gateMode ?? config.gateMode)) return null
   if ((await readCrossRun(ctx, task, "plan"))?.state === "running") return null
   if (!buildsOnAfterApproval(gate, config)) return null
-  if ((await readBuildStart(ctx, task)) !== null) return null
-  return {
-    stepLabel: "Plan (auto-approved)",
-    finishLabel: "`qualitylayer build start` starts Implement",
-  }
+  if (await buildStarted(ctx, task)) return null
+  return { stepLabel: "Plan (auto-approved)", finishLabel: FINISH }
 }
 
 /**
@@ -97,13 +96,7 @@ async function implementAutonomousStep(
   gate: GateRecord,
 ): Promise<AutonomousStepHint | null> {
   if (await waitsInChat(ctx, task)) return null
-  const started = (await readBuildStart(ctx, task)) !== null
-  if (started) {
-    return {
-      stepLabel: "Implement",
-      finishLabel: "all tasks are checked and `qualitylayer build done` starts Verify",
-    }
-  }
+  if (await buildStarted(ctx, task)) return { stepLabel: "Implement", finishLabel: FINISH }
   // The planner stops where its reply sent the build elsewhere: the approval's handover (Approve ▾,
   // else Settings, also when the cadence auto-approved the Plan) is a fresh session or the person's
   // own pick in the App, or the App queued this run's fresh handover. Under `continue` it builds.
@@ -114,20 +107,7 @@ async function implementAutonomousStep(
     (current ? isAwaitingFreshRun(current) : listedRunAwaitsFreshHandover(ctx, task, session))
   const sentHere = isBuildRun(ctx, task, session) || (await picksUpBuild(ctx, task, session))
   if (handsOver && !sentHere) return null
-  return {
-    stepLabel: "Implement",
-    finishLabel: "`qualitylayer build start` starts the build and tasks complete",
-  }
-}
-
-// A review already belongs to the person, and so does what only they can do once they are asked.
-const VERIFY_FINISH: Record<VerifyMode, string | null> = {
-  yours: null,
-  asked:
-    "the person is asked for what only they can do, or their answer is acted on (`qualitylayer verify judge`)",
-  fixing: "the fixes are verified with `qualitylayer verify recheck`",
-  rechecking: "`qualitylayer verify recheck` settles the review",
-  checking: "checks pass and the review turns to the person (follow each reply's `then_do`)",
+  return { stepLabel: "Implement", finishLabel: FINISH }
 }
 
 async function verifyAutonomousStep(
@@ -136,12 +116,12 @@ async function verifyAutonomousStep(
   verifyMode: VerifyMode,
 ): Promise<AutonomousStepHint | null> {
   if ((await readCrossRun(ctx, task, "verify"))?.state === "running") return null
-  const finishLabel = VERIFY_FINISH[verifyMode]
-  if (finishLabel === null) return null
+  // A review already belongs to the person.
+  if (verifyMode === "yours") return null
   const exit = verifyMode === "asked" ? await readVerifyExit(ctx, task) : null
   if (exit !== null && (await openExitQuestion(ctx, task, exit.id)) !== null) return null
   if (await verifyWait(ctx, task, verifyMode, await openQuestion(ctx, task))) return null
-  return { stepLabel: `Verify (${verifyMode})`, finishLabel }
+  return { stepLabel: `Verify (${verifyMode})`, finishLabel: FINISH }
 }
 
 async function factoryAutonomousStep(ctx: Ctx, task: Task): Promise<AutonomousStepHint | null> {

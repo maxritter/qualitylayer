@@ -3,7 +3,7 @@
 import { detectAgent } from "../../core/agents/detect.ts"
 import { ANSWER_WAIT, outsideApp, waitWords } from "../../core/gate/outside-wait.ts"
 import type { AskReply } from "../../core/task/question.ts"
-import { askBatch, batchEcho, readBatch } from "../../core/task/question-batch.ts"
+import { askBatch, readBatch } from "../../core/task/question-batch.ts"
 import { askedInAgent } from "../../core/task/sides.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -11,7 +11,6 @@ import {
   askWaits,
   chatAsk,
   type Host,
-  NEVER,
   parsedQuestionJson,
   terminalQuestions,
 } from "./question-shared.ts"
@@ -80,15 +79,17 @@ export function appWaitReply(ctx: Ctx, task: Host): WaitReply {
 }
 
 function appBatchWaitReply(ctx: Ctx, task: Host, batchId: string): WaitReply {
-  if (wokenWithAnswers(ctx, task)) {
-    return {
-      then_do: `Questions are open in the App. Say "🔔 Your turn: open the QualityLayer App." once, now: never again for the answers that follow. Keep working on what does not depend on an answer, then end your turn so the App wakes you when the batch is answered (or check with \`qualitylayer question poll --batch ${batchId}\`). Fold the answers, then run \`qualitylayer question reply <id> --text "<what you did>"\` for each.`,
-    }
-  }
-  return {
-    wait: `qualitylayer question poll --batch ${batchId} --wait`,
-    then_do: `Questions are open in the App. Say "🔔 Your turn: open the QualityLayer App." once, now: never again for the answers that follow. Do any independent work that does not depend on an answer, then ${waitWords(ctx, `qualitylayer question poll --batch ${batchId} --wait --json`, "the person has answered")} Fold the answers, then run \`qualitylayer question reply <id> --text "<what you did>"\` for each.`,
-  }
+  const poll = `qualitylayer question poll --batch ${batchId}`
+  const lead =
+    'Say once: "🔔 Your turn: open the QualityLayer App." Go on with what does not depend on an answer, then'
+  const fold =
+    'Work the answers in and say what you did with each: `qualitylayer question reply <id> --text "<what>"`.'
+  return wokenWithAnswers(ctx, task)
+    ? { then_do: `${lead} end your turn: QualityLayer wakes you with the answers. ${fold}` }
+    : {
+        wait: `${poll} --wait`,
+        then_do: `${lead} ${waitWords(ctx, `${poll} --wait --json`, "the person has answered")} ${fold}`,
+      }
 }
 
 async function readBatchSource(
@@ -109,7 +110,7 @@ async function readBatchSource(
   }
 }
 
-export async function askBatchCmd(
+export async function askBatchJson(
   ctx: Ctx,
   task: Host,
   raw: string,
@@ -118,20 +119,30 @@ export async function askBatchCmd(
   const source = await readBatchSource(ctx, raw, flags)
   if (!source.ok) return source
   const input = parsedQuestionJson(source.data)
-  if (!input.ok) return input
-  const named = (input.data as { id?: unknown } | null)?.id
+  return input.ok ? askBatchCmd(ctx, task, input.data) : input
+}
+
+/** The batch as the reply names it: `question show <id>` has it whole. */
+const said = ({ id, questions }: { id: string; questions: { id: string }[] }) => ({
+  id,
+  questions: questions.map((question) => question.id),
+})
+
+/** Ask several questions at once, given as the JSON form's fields. */
+export async function askBatchCmd(ctx: Ctx, task: Host, input: unknown): Promise<Result<unknown>> {
+  const named = (input as { id?: unknown } | null)?.id
   const standing =
     typeof named === "string" && /^[A-Za-z0-9_-]{1,120}$/.test(named)
       ? await readBatch(ctx, task, named)
       : null
-  const result = await askBatch(ctx, task, input.data, { agent: detectAgent(ctx.env) })
+  const result = await askBatch(ctx, task, input, { agent: detectAgent(ctx.env) })
   if (!result.ok) return result
   if (askedInAgent(task, result.data.questions)) {
     const again =
       standing !== null &&
       result.data.questions.every((q) => standing.questions.some((s) => s.id === q.id))
     return ok({
-      batch: batchEcho(result.data),
+      batch: said(result.data),
       ...(await terminalQuestions(
         ctx,
         result.data.questions,
@@ -144,7 +155,7 @@ export async function askBatchCmd(
   return ok({
     // `then_do` leads, so the line to say comes before the echoed batch.
     then_do: waitingReply ? waitingReply.then_do : buildBatchAsked(result.data.id),
-    batch: batchEcho(result.data),
+    batch: said(result.data),
     ...(result.data.warnings?.length ? { warnings: result.data.warnings } : {}),
     ...(result.data.kept?.length
       ? {
@@ -152,6 +163,5 @@ export async function askBatchCmd(
         }
       : {}),
     ...(waitingReply ? { wait: waitingReply.wait } : {}),
-    never: NEVER,
   })
 }

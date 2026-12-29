@@ -5,23 +5,21 @@ import { buildBase } from "../git/base.ts"
 import { submodulesIn } from "../git/entry-revision.ts"
 import { secondChanges } from "../git/implement-repository.ts"
 import { untrackedFiles } from "../git/repo.ts"
-import { revisionPaths } from "../git/revision-paths.ts"
+import { taskFiles } from "../git/task-change.ts"
 import { hasReviewCandidate, selectedReviewCandidate } from "../review-candidate.ts"
 import { readmeFrontmatter, type Task } from "../task/store.ts"
-import {
-  digest,
-  fileRevision,
-  plannedPaths,
-  savedRevision,
-  savedRevisionPath,
-  within,
-} from "./build-paths.ts"
+import { digest, fileRevision, savedRevision, savedRevisionPath } from "./build-paths.ts"
 
 type RevisionScope = {
   base: string
-  planned: string[] | null
+  /** The uncommitted files that are not the task's: another session's edit expires nothing here. */
+  others: ReadonlySet<string>
+  /** What `git diff HEAD` is asked about; null when nothing uncommitted is the task's. */
+  specs: string[] | null
   external: [string, string][]
 }
+
+const NO_RECORDS = ":(exclude)docs/plans/**"
 
 /** The last revision of each task, with what it was read from. */
 const revisions = new WeakMap<Ctx["git"], Map<string, { seen: string; revision: string }>>()
@@ -36,27 +34,18 @@ async function revisionInputs(
   task: Task,
   scope: RevisionScope,
 ): Promise<{ seen: string; submodules: [string, string][] } | null> {
-  const { base, planned, external } = scope
+  const { base, others, specs, external } = scope
   const head = await ctx.git.run(task.repoRoot, ["rev-parse", "HEAD"])
   const raw =
-    planned?.length === 0
+    specs === null
       ? { code: 0, stdout: "" }
       : await ctx.git.run(task.repoRoot, [
-          "diff",
-          "--raw",
-          "-z",
-          "--abbrev=40",
-          "HEAD",
-          "--",
-          ...(planned === null ? ["."] : planned.map((p) => `:(literal)${p}`)),
-          ":(exclude)docs/plans/**",
+          ...["diff", "--raw", "-z", "--abbrev=40", "HEAD", "--", ...specs],
         ])
   const fresh = await untrackedFiles(ctx, task.repoRoot)
   if (head.code !== 0 || raw.code !== 0 || fresh === null) return null
   const changed = raw.stdout.split("\0").filter((field) => field !== "" && !field.startsWith(":"))
-  const added = fresh.filter(
-    (p) => !p.startsWith("docs/plans/") && (planned === null || within(planned, p)),
-  )
+  const added = fresh.filter((p) => !p.startsWith("docs/plans/") && !others.has(p))
   const contents: [string, string][] = []
   for (const path of [...new Set([...changed, ...added])])
     contents.push([path, await fileRevision(ctx, join(task.repoRoot, path))])
@@ -66,7 +55,6 @@ async function revisionInputs(
       base,
       head: head.stdout,
       raw: raw.stdout,
-      planned,
       contents,
       ...(external.length === 0 ? {} : { external }),
     }),
@@ -97,33 +85,26 @@ async function readRevision(
   scope: RevisionScope,
   submodules: [string, string][],
 ): Promise<string> {
-  const { base, planned, external } = scope
+  const { base, others, specs, external } = scope
   const revision = revisionDigest(base)
   const append = async (target: string, paths: string[]) => {
-    const result = await ctx.git.run(
-      task.repoRoot,
-      ["diff", "--binary", target, "--", ...paths, ":(exclude)docs/plans/**"],
-      { onStdout: revision.write },
-    )
+    const result = await ctx.git.run(task.repoRoot, ["diff", "--binary", target, "--", ...paths], {
+      onStdout: revision.write,
+    })
     if (result.code !== 0 && memoryFailure(result.stderr)) throw new Error("Out of memory")
     // Buffered Git adapters return the text directly.
     if (result.stdout) revision.write(result.stdout)
     return result.code
   }
-  const committed = await append(`${base}...HEAD`, ["."])
+  const committed = await append(`${base}...HEAD`, [".", NO_RECORDS])
   if (committed !== 0) throw revisionReadError(task, committed, 0)
   revision.write("\0")
-  const working =
-    planned?.length === 0
-      ? 0
-      : await append("HEAD", planned === null ? ["."] : planned.map((p) => `:(literal)${p}`))
+  const working = specs === null ? 0 : await append("HEAD", specs)
   if (working !== 0) throw revisionReadError(task, 0, working)
   const fresh = await untrackedFiles(ctx, task.repoRoot)
   if (fresh === null) throw revisionReadError(task, 0, 0)
   const files = [...submodules]
-  for (const path of fresh.filter(
-    (p) => !p.startsWith("docs/plans/") && (planned === null || within(planned, p)),
-  )) {
+  for (const path of fresh.filter((p) => !p.startsWith("docs/plans/") && !others.has(p))) {
     files.push([path, await fileRevision(ctx, join(task.repoRoot, path))])
   }
   return revision.finish(files, external)
@@ -176,6 +157,14 @@ async function reviewCandidateRevision(ctx: Ctx, task: Task): Promise<string> {
   )
 }
 
+/** The shorter way to say which uncommitted files count: all but the others', or the task's own. */
+function uncommittedSpecs(own: string[], others: string[]): string[] | null {
+  if (others.length > 0 && own.length === 0) return null
+  return others.length <= own.length
+    ? [".", NO_RECORDS, ...others.map((path) => `:(exclude,literal)${path}`)]
+    : own.map((path) => `:(literal)${path}`)
+}
+
 async function resolveScope(ctx: Ctx, task: Task): Promise<RevisionScope> {
   const fm = await readmeFrontmatter(ctx, task)
   if (typeof fm.base !== "string" || fm.base === "")
@@ -185,22 +174,16 @@ async function resolveScope(ctx: Ctx, task: Task): Promise<RevisionScope> {
   const base = await buildBase(ctx, task)
   if (base === null)
     throw new Error("The recorded build base is unavailable; restore it before verification")
-  const named = await plannedPaths(ctx, task)
-  const paths = named === null ? null : revisionPaths(task.repoRoot, named)
+  const { own, others } = await taskFiles(ctx, task)
   const external: [string, string][] = []
-  for (const path of [
-    ...(paths?.external ?? []),
-    ...(await secondChanges(ctx, task)).map(({ root }) => root),
-  ])
-    external.push([path, await fileRevision(ctx, path)])
-  return { base, planned: paths?.local ?? null, external }
+  for (const { root } of await secondChanges(ctx, task))
+    external.push([root, await fileRevision(ctx, root)])
+  return { base, others: new Set(others), specs: uncommittedSpecs(own, others), external }
 }
 
 /**
- * Includes every committed change since the base, and the staged, unstaged and new code of the files
- * the plan's tasks name; workflow records are bound separately. A commit is always this build's
- * word, wherever it lands (a review fix may touch a file no task named); work in progress outside
- * the plan's files may be another session's, and must not expire a run.
+ * Every committed change since the base, and what the checkout holds uncommitted but for the files that
+ * are surely not the task's (`taskFiles`); workflow records are bound separately.
  */
 export async function buildRevision(ctx: Ctx, task: Task): Promise<string> {
   if (task.stage === "verify" && (await hasReviewCandidate(ctx, task)))

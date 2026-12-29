@@ -92,13 +92,20 @@ export async function documentArtifacts(
     const bound = page === undefined ? await planPage(ctx, task, fields) : page
     if (bound !== null) artifacts.push([`page:${bound.file}`, bound.digest])
   }
-  // The step's agents' file is part of what the approval covers: later agents work from it, and an
-  // edit to it after approval shows as a change, as an edit to the step file does.
-  const role = roleOf(name)
-  if (role !== null) {
-    const agents = join(task.dir, agentFileOf(role))
-    if (await ctx.fs.exists(agents))
-      artifacts.push([`agents:${agentFileOf(role)}`, digest(await ctx.fs.readFile(agents))])
-  }
   return artifacts
+}
+
+/**
+ * Until version 17: the step's agents' file, which an approval given under 16.0 covers beside the
+ * document. The agents' files are notes since, and expire nothing.
+ */
+export async function agentsFileArtifact(
+  ctx: Ctx,
+  task: Task,
+  name: string,
+): Promise<[string, string][]> {
+  const role = roleOf(name)
+  const agents = role === null ? null : join(task.dir, agentFileOf(role))
+  if (role === null || agents === null || !(await ctx.fs.exists(agents))) return []
+  return [[`agents:${agentFileOf(role)}`, digest(await ctx.fs.readFile(agents))]]
 }

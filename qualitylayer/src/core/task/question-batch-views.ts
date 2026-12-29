@@ -89,19 +89,15 @@ export async function batchStrip(
 }
 
 /** The stored batch in the form `question ask --batch` takes, so an edit and resend needs no file. */
-export function questionEcho<
-  T extends Pick<Question, "recommended" | "recommendedChoices" | "multi">,
->(question: T) {
+function questionEcho<T extends Pick<Question, "recommended" | "recommendedChoices" | "multi">>(
+  question: T,
+) {
   return {
     ...question,
     recommended: question.multi
       ? [...(question.recommendedChoices ?? [question.recommended])]
       : question.recommended,
   }
-}
-
-export function batchEcho<T extends { questions: Question[] }>(batch: T) {
-  return { ...batch, questions: batch.questions.map(questionEcho) }
 }
 
 export async function showBatch(

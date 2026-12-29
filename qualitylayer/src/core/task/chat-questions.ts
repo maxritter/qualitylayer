@@ -19,7 +19,6 @@ export type ChatQuestions = {
   tool?: string
   calls: unknown[]
   ids: string[][]
-  fallback?: { agent: "other"; calls: string[]; ids: string[][] }
 }
 
 export const TERMINAL_YOUR_TURN = "🔔 Your turn: answer in your agent's chat."

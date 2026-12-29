@@ -4,10 +4,10 @@ import { createHash } from "node:crypto"
 import { join, resolve } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { inputEntry, repositoryInputs } from "./checks-inputs.ts"
-import { type CheckParts, shellRunner } from "./checks-runner.ts"
+import { shellRunner } from "./checks-runner.ts"
 import { commandBun } from "./checks-runtime.ts"
-import { buildOwnPaths, fileRevision } from "./gate/revision.ts"
-import { keptOwnChanges, ownEdits } from "./git/session-edits.ts"
+import { fileRevision } from "./gate/revision.ts"
+import { taskFiles } from "./git/task-change.ts"
 import type { Task } from "./task/store.ts"
 
 const LOCKFILE_PATHS = [
@@ -48,16 +48,6 @@ async function readLockInputs(ctx: Ctx, repoRoot: string): Promise<[string, unkn
   return locks
 }
 
-/**
- * `named` with every file the task's own sessions edited: the scope its checks answer for. A test the
- * reviewer adds stands on no card and in no commit; another task's edits are never in it.
- */
-export async function withOwnEdits(ctx: Ctx, task: Task, named: string[]): Promise<string[]> {
-  const edited = await ownEdits(ctx, { id: task.repoId, root: task.repoRoot }, task.slug)
-  const kept = await keptOwnChanges(ctx, task.runtimeDir)
-  return [...new Set([...named, ...edited, ...kept.files.keys()])]
-}
-
 /** What a command runs on: its proof of freshness, and the whole checkout as `content`. */
 export type CheckedSource = NonNullable<Awaited<ReturnType<typeof checkKeys>>> & {
   content: string | null
@@ -72,7 +62,7 @@ export async function checkKeys(
   task: Task,
   command: string,
   options: { bunVersion?: string; unavailable?: (reason: string) => void; external?: boolean } = {},
-): Promise<{ key: string; inputs: string; tools: string; parts?: CheckParts } | null> {
+): Promise<{ key: string; inputs: string; tools: string } | null> {
   const { external, unavailable } = options
   const resolvedBun = await resolveBunForCommand(
     ctx,
@@ -85,11 +75,10 @@ export async function checkKeys(
   let contents: unknown[]
   let locks: [string, unknown][]
   let program: string | null = null
-  let own: string[] | null = null
   try {
-    const named = external ? null : await buildOwnPaths(ctx, task)
-    own = named === null ? null : await withOwnEdits(ctx, task, named)
-    contents = await repositoryInputs(ctx, task.repoRoot, own)
+    // Another session's unfinished file is not this task's code: saving it expires nothing here.
+    const others = external ? [] : (await taskFiles(ctx, task)).others
+    contents = await repositoryInputs(ctx, task.repoRoot, new Set(others))
     locks = await readLockInputs(ctx, task.repoRoot)
     const supplied = ctx.env.get("QUALITYLAYER_TEST_BINARY")
     if (supplied !== undefined && supplied.trim() !== "")
@@ -118,15 +107,5 @@ export async function checkKeys(
     key: digest({ ...inputs, path }),
     inputs: digest(inputs),
     tools: short([toolchain, path]),
-    ...(own !== null
-      ? {
-          parts: {
-            files: Object.fromEntries(
-              (contents as [string, unknown][]).map(([path, entry]) => [path, short(entry)]),
-            ),
-            toolchain,
-          },
-        }
-      : {}),
   }
 }

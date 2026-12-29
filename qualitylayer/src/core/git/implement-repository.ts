@@ -39,7 +39,7 @@ async function admittedCheckout(
     await ctx.fs.readFile(join(task.dir, folderDoc("plan"))),
   )
   const unnamed = refused(
-    `${root} is neither named as a Repository under In scope in the approved Plan’s Scope nor a worktree of one that is.`,
+    `${root} is neither named as a Repository in the approved Plan nor a worktree of one that is.`,
   )
   const found = await resolveExtraCheckout(ctx, task, root)
   if (!found.ok) return names.includes(root) ? found : unnamed
@@ -47,7 +47,7 @@ async function admittedCheckout(
   if (names.includes(root)) return ok({ named: root, repo })
   if (repo.id === task.repoId)
     return refused(
-      `${root} is a worktree of the task’s own repository. When the code is built there, take the task there: cd ${shellQuote(root)} && qualitylayer build start --task ${task.slug}`,
+      `${root} is a worktree of the task’s own repository. When the code is built there, take the task there: cd ${shellQuote(root)} && qualitylayer task takeover ${task.slug}`,
     )
   for (const named of names) {
     if ((await ctx.git.commonDir(named)) !== repo.commonDir) continue

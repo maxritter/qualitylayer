@@ -1,11 +1,9 @@
 // `build start` verb and shared decision/readiness guards.
 
-import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../ctx.ts"
-import { LOGS } from "./docs/names.ts"
+import { buildStarted } from "./done/build.ts"
 import { factoryStageCompass } from "./factory-runtime/stage-compass.ts"
 import { ensurePlanBaseline } from "./gate/amend.ts"
-import { within } from "./gate/build-paths.ts"
 import {
   FINAL,
   type GateFile,
@@ -17,7 +15,6 @@ import {
   settle,
 } from "./gate/gate.ts"
 import { readBuildStart } from "./git/build-start.ts"
-import { ownPaths } from "./git/task-change.ts"
 import { otherBuildLead, readBuildLead } from "./next/build-lead.ts"
 import { buildStart } from "./next/implement.ts"
 import { actionable, refused } from "./next/refusal.ts"
@@ -26,7 +23,7 @@ import { adoptPlan } from "./next/ship.ts"
 import { finish, START_MOVE, taskOf } from "./next.ts"
 import { onceText, stepPhaseText } from "./next-once.ts"
 import { buildDoneVerb, verifyVerbCmd } from "./next-verify.ts"
-import { type RepoRef, resolveRepo, taskDir } from "./paths.ts"
+import { type RepoRef, resolveRepo } from "./paths.ts"
 import { closingReadyPath, shipStatePath } from "./ship/closing-record.ts"
 import { names } from "./ship/commit-stopped.ts"
 import { isArchived } from "./task/archive.ts"
@@ -86,7 +83,7 @@ export async function approvedPlan(ctx: Ctx, repo: RepoRef): Promise<Result<Task
       `${waiting.length} approved Plans wait for their build.`,
       waiting.map((task) => ({
         what: task.title,
-        move: `qualitylayer build start --task ${task.slug}`,
+        move: `qualitylayer task takeover ${task.slug}`,
       })),
     )
   }
@@ -109,7 +106,7 @@ async function settledRefusal(
     await ctx.fs.remove(shipStatePath(task))
     await reopenVerify(ctx, task)
     return refused("The approved review's papers moved since the approval; the review reopens.", [
-      { what: "the change rechecked", move: "qualitylayer verify recheck" },
+      { what: "the change checked again", move: "qualitylayer done" },
     ])
   }
   return { ok: false, error: actionable(settled.error) }
@@ -133,15 +130,11 @@ export async function applyDecision(
  * A build lives in one checkout; say so instead of working on a stale copy. Before the build has
  * started anywhere, any checkout may start it.
  */
-async function wrongCheckout(ctx: Ctx, task: Task): Promise<Result<never> | null> {
+export async function wrongCheckout(ctx: Ctx, task: Task): Promise<Result<never> | null> {
   const session = await readSession(ctx, task)
   if (session === null || session.checkout === task.repoRoot) return null
   if (!BUILD_STAGES.includes(session.phase) || !(await ctx.fs.exists(session.checkout))) return null
-  if (
-    task.stage === "implement" &&
-    !(await ctx.fs.exists(join(taskDir(session.checkout, task.slug), LOGS.implement)))
-  )
-    return null
+  if (task.stage === "implement" && !(await buildStarted(ctx, task))) return null
   return refused(
     `This task's build lives in ${session.checkout}.`,
     [{ what: "the build continued there", move: `cd ${session.checkout} && qualitylayer next` }],
@@ -247,15 +240,12 @@ async function movedReply(
 ): Promise<Result<NextPayload>> {
   if (!reply.ok) return reply
   const { message, already: _, ...rest } = reply.data
-  const { planned } = await ownPaths(ctx, task)
-  const staged = ((await readBuildStart(ctx, task))?.staged ?? []).filter(
-    (path) => !within(planned.local, path),
-  )
+  const staged = (await readBuildStart(ctx, task))?.staged ?? []
   const loose =
     staged.length === 0
       ? ""
-      : ` Nothing says who staged ${names(staged)}: that stays out of this task's commit. When this build made it, name it under a card's **Files**.`
-  const lives = `${task.slug} now lives in ${task.repoRoot}. Its change is measured from where this branch began; its checks and reviews start again here. Run a card of another repository's worktree with \`--repo <that worktree>\`.${loose}`
+      : ` Nothing says who staged ${names(staged)}: that stays out of this task's commit until this build changes it.`
+  const lives = `${task.slug} now lives in ${task.repoRoot}. Its change is measured from where this branch began; its checks and reviews start again here.${loose}`
   return ok({
     ...rest,
     message: task.stage === "implement" && message ? `${lives} ${message}` : lives,

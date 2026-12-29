@@ -36,7 +36,6 @@ import { planReviewDigest } from "../../src/core/review/plan-input.ts"
 import { ensureDraftDescription } from "../../src/core/ship/closing-record.ts"
 import { projectChecks } from "../../src/core/stop/facts-checks.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
-import { TERMINAL_YOUR_TURN } from "../../src/core/task/chat-questions.ts"
 import { placeQuestion } from "../../src/core/task/place.ts"
 import { recordPrompt } from "../../src/core/task/prompts.ts"
 import { openQuestion, showQuestion } from "../../src/core/task/question.ts"
@@ -59,13 +58,7 @@ import { taskSummary } from "../../src/server/api.ts"
 import { writeCardsIn } from "../helpers/cardFiles.ts"
 import { iterationBlock } from "../helpers/fixtures.ts"
 import { memCtx } from "../helpers/memCtx.ts"
-import {
-  keepRequest,
-  replaceBody,
-  TASK_CARDS,
-  TASK_PLAN,
-  TASK_PLAN_AGENTS,
-} from "../helpers/taskDocs.ts"
+import { replaceBody, TASK_CARDS, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
 import { verifyFixture, writeAgentVerify } from "../helpers/verifyFixture.ts"
 
 const DOC = "01-plan.md"
@@ -88,10 +81,7 @@ async function planTask(
   const task = await createTask(mem.ctx, repo.data, "add a --version flag", { answers })
   await writePlan(mem, task, PLAN)
   const agents = join(task.dir, "agents/01-plan.md")
-  await mem.ctx.fs.writeFile(
-    agents,
-    keepRequest(await mem.ctx.fs.readFile(agents), TASK_PLAN_AGENTS),
-  )
+  await mem.ctx.fs.writeFile(agents, TASK_PLAN_AGENTS)
   // references-resolve checks that cited paths exist in the repository.
   await mem.ctx.fs.writeFile(join(mem.repoRoot, "src", "main.ts"), "// fixture\n")
   await mem.ctx.fs.writeFile(join(mem.repoRoot, "scripts", "build.ts"), "// fixture\n")
@@ -140,9 +130,9 @@ describe("the one gate before any code", () => {
     expect(asked.ok ? "ok" : JSON.stringify(asked.error)).toBe("ok")
     if (asked.ok) {
       expect(asked.data.chat_review.map((q) => q.question)).toEqual(["Approve the Plan?"])
-      expect(JSON.stringify(asked.data)).toContain(TERMINAL_YOUR_TURN)
+      expect(asked.data.chat_questions?.calls).toHaveLength(1)
       // The person sees the Plan's summary in the agent: the reply names the file to read.
-      expect(asked.data.your_turn).toContain(`qualitylayer read ${NAMES.plan} --lead`)
+      expect(asked.data.message).toContain(`qualitylayer read ${NAMES.plan} --lead`)
     }
     // Both approval sides now start implementation immediately via `build start` without a second build-route picker.
     expect((await implementStop(inAgent.mem.ctx, agentSide)).next).toBe(
@@ -155,7 +145,7 @@ describe("the one gate before any code", () => {
     expect(handed.ok ? "ok" : JSON.stringify(handed.error)).toBe("ok")
     if (handed.ok) {
       expect(handed.data.chat_review).toEqual([])
-      expect(JSON.stringify(handed.data)).not.toContain(TERMINAL_YOUR_TURN)
+      expect(handed.data.chat_questions).toBeUndefined()
     }
     expect((await implementStop(inApp.mem.ctx, appSide)).next).toBe(
       `qualitylayer build start --task ${appSide.slug}`,

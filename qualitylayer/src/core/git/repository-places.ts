@@ -31,22 +31,27 @@ function parseRepositoryBulletLine(line: string): string | null {
   return resolve(rest)
 }
 
-/**
- * The additional repository roots a Plan's Scope approves: the ones under `### In scope` (or `### In`).
- * Under any other heading a repository is only named; a Scope without headings is one approved list.
- */
+const prose = (markdown: string): string[] =>
+  proseLines(markdown.replace(/<!--[\s\S]*?(?:-->|$)/g, "")).map(({ text }) => text)
+
+/** The lines of a Plan that agree to something: all but what stands under *Out*. */
+function agreedLines(plan: string): string[] {
+  // Until version 17: a Scope of 16.0 approves what stands under `### In scope`, or all of it without headings.
+  const scope = prose(sectionText(plan, "Scope"))
+  const parts = scopeText(scope.join("\n"))
+  const old = parts.headed ? parts.in.split("\n") : scope
+  let out = false
+  const rest = prose(plan).filter((line) => {
+    const heading = /^##\s+(.*)$/.exec(line)?.[1]
+    if (heading !== undefined) out = /^(?:out\b|scope\b|what stays out)/i.test(heading)
+    return !out
+  })
+  return [...old, ...rest]
+}
+
+/** The additional repository roots a Plan agrees to: its `- **Repository:** \`/path\`` lines. */
 export function approvedRepositoriesFromPlan(plan: string): string[] {
-  const scope = proseLines(sectionText(plan, "Scope").replace(/<!--[\s\S]*?(?:-->|$)/g, ""))
-    .map(({ text }) => text)
-    .join("\n")
-  const parts = scopeText(scope)
-  const section = parts.headed ? parts.in : scope
-  const repos: string[] = []
-  for (const line of section.split("\n")) {
-    const parsed = parseRepositoryBulletLine(line)
-    if (parsed !== null) repos.push(parsed)
-  }
-  return repos
+  return [...new Set(agreedLines(plan).flatMap((line) => parseRepositoryBulletLine(line) ?? []))]
 }
 
 /** The named folder, to the worktree its work stands in. */

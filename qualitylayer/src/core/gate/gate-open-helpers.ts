@@ -1,11 +1,10 @@
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { validateDoc } from "../docs/validate.ts"
-import { missingCheckError, missingFromPlan } from "../required-lines.ts"
+import { doneMeansOf } from "../docs/done-means.ts"
 import { isAdopted, originalChanged, originalIntact } from "../task/adoption.ts"
 import { currentTaskRecordOwner } from "../task/answer-migration.ts"
 import type { Task } from "../task/store.ts"
 import { type Comment, delivered, resolveComments } from "./comments.ts"
-import { expectedTarget, isDocument, ONE_GATE, PLAN_TARGET } from "./gate-types.ts"
+import { expectedTarget, ONE_GATE, PLAN_TARGET } from "./gate-types.ts"
 import { reviewTargets } from "./revision.ts"
 
 function checkOpenStageTarget(task: Task, target: string): Result<void> {
@@ -22,47 +21,18 @@ function checkOpenStageTarget(task: Task, target: string): Result<void> {
   return ok(undefined)
 }
 
-async function validateGateDocuments(ctx: Ctx, task: Task, target: string): Promise<Result<void>> {
-  for (const document of reviewTargets(target, task)) {
-    const report = await validateDoc(ctx, task.dir, document, { runtimeDir: task.runtimeDir })
-    if (!report.ok) return report
-    if (!report.data.valid) {
-      const errors = report.data.errors
-      const count = errors.filter((e) => e.severity === "error").length
-      return err({
-        code: "validation_failed",
-        message: `${target} has ${count} validation error(s); fix them and open the gate again`,
-        errors,
-      })
-    }
-  }
-  return ok(undefined)
-}
+const NO_POINT =
+  "The Plan has no numbered sentence under *Done means*. Write there, as `1. …`, what somebody can check when the change is done, then run `qualitylayer gate open plan` again."
 
-export async function validateOpenStageAndDocs(
-  ctx: Ctx,
-  task: Task,
-  target: string,
-): Promise<Result<void>> {
+/** What keeps an approval from opening: the wrong step, an original that was edited, nothing to check. */
+export async function openRefusal(ctx: Ctx, task: Task, target: string): Promise<Result<void>> {
   const stageCheck = checkOpenStageTarget(task, target)
-  if (!stageCheck.ok) return stageCheck
-  if (target === PLAN_TARGET && isAdopted(task) && !(await originalIntact(ctx, task)))
+  if (!stageCheck.ok || target !== PLAN_TARGET) return stageCheck
+  if (isAdopted(task) && !(await originalIntact(ctx, task)))
     return err({ code: "validation_failed", message: await originalChanged(ctx, task), errors: [] })
-  if (isDocument(target)) {
-    const docsOk = await validateGateDocuments(ctx, task, target)
-    if (!docsOk.ok) return docsOk
-  }
-  if (target === PLAN_TARGET) {
-    const missing = await missingFromPlan(ctx, task)
-    if (missing.length > 0) {
-      return err({
-        code: "validation_failed",
-        message: `${target} does not name ${missing.length === 1 ? "a Project check" : `${missing.length} Project checks`} the instructions require; fix it and open the gate again`,
-        errors: missing.map(missingCheckError),
-      })
-    }
-  }
-  return ok(undefined)
+  return (await doneMeansOf(ctx, task)).length > 0
+    ? ok(undefined)
+    : err({ code: "validation_failed", message: NO_POINT, errors: [] })
 }
 
 function isPlainPlanAgreement(comment: Comment, target: string, targets: string[]): boolean {

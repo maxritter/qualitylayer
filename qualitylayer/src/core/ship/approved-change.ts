@@ -5,10 +5,10 @@
 // Everything that pushes, lands or shows an approved change asks here. Git and the disk only.
 
 import type { Ctx } from "../../ctx.ts"
-import { within } from "../gate/build-paths.ts"
+import { freshFinalContext } from "../gate/gate-phase.ts"
 import { effectiveBase } from "../git/base.ts"
-import { readBuildStart, untouchedSinceBuildStart } from "../git/build-start.ts"
-import { ownPaths } from "../git/task-change.ts"
+import { readBuildStart } from "../git/build-start.ts"
+import { editedByTask, taskFiles } from "../git/task-change.ts"
 import { readmeFrontmatter, type Task } from "../task/store.ts"
 import { dirtyPaths, gitRows, literal, SOURCE } from "./change-paths.ts"
 import { type Content, type Contents, contentsNow, missingIn } from "./file-contents.ts"
@@ -24,30 +24,9 @@ export type ApprovedChange = {
 
 const COMMIT_SCAN = 100
 
-/** The task's own files in this checkout, as far as its Plan and its sessions name them. */
-export async function ownFiles(ctx: Ctx, task: Task): Promise<string[]> {
-  const { planned, edited } = await ownPaths(ctx, task)
-  return [...new Set([...planned.local, ...edited])]
-}
-
-/**
- * The task's files no commit holds. Its own are the ones its Plan names or its sessions edited, so
- * another session's files in the same checkout stay out. When no edit was ever recorded, none of the
- * Plan's files is changed and nothing was committed, an agent without edit hooks built it: then
- * every file changed since the build began counts.
- */
-export async function openFiles(ctx: Ctx, task: Task, committed: boolean): Promise<string[]> {
-  const before = await untouchedSinceBuildStart(ctx, task)
-  const dirty: string[] = []
-  for (const path of await dirtyPaths(ctx, task.repoRoot))
-    if (!(await before(path))) dirty.push(path)
-  if (dirty.length === 0) return []
-  const { planned, edited } = await ownPaths(ctx, task)
-  const mine = dirty.filter((path) => within([...planned.local, ...edited], path))
-  if (mine.length > 0 || committed || edited.length > 0) return mine
-  const elsewhere = planned.external.length > 0 && planned.local.length === 0
-  return elsewhere ? [] : dirty
-}
+/** The task's files no commit holds, as the checkout is now. */
+export const openFiles = async (ctx: Ctx, task: Task): Promise<string[]> =>
+  (await taskFiles(freshFinalContext(ctx), task)).own
 
 /** Whether `head` holds work of this task made since the build began; true when git cannot say. */
 export async function holdsWork(ctx: Ctx, task: Task, head: string): Promise<boolean> {
@@ -74,7 +53,7 @@ export async function holdsWork(ctx: Ctx, task: Task, head: string): Promise<boo
 /** What the approval of `head` covers, read as it is given. */
 export async function approvedChange(ctx: Ctx, task: Task, head: string): Promise<ApprovedChange> {
   const committed = await holdsWork(ctx, task, head)
-  const files = await openFiles(ctx, task, committed)
+  const files = await openFiles(ctx, task)
   const unsure = files.length === 0 ? [] : await unsureOf(ctx, task, files)
   return {
     committed,
@@ -85,14 +64,13 @@ export async function approvedChange(ctx: Ctx, task: Task, head: string): Promis
 
 /**
  * Of the task's files, the ones that were changed or staged already when its build began here, and the
- * ones neither its Plan nor its sessions name.
+ * ones no session of it is known to have written.
  */
 async function unsureOf(ctx: Ctx, task: Task, files: string[]): Promise<string[]> {
   const start = await readBuildStart(ctx, task)
-  const { planned, edited } = await ownPaths(ctx, task)
+  const edited = new Set(await editedByTask(ctx, task))
   const before = new Set([...Object.keys(start?.state ?? {}), ...(start?.staged ?? [])])
-  const own = [...planned.local, ...edited]
-  return files.filter((path) => before.has(path) || !within(own, path))
+  return files.filter((path) => before.has(path) || !edited.has(path))
 }
 
 /**

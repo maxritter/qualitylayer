@@ -1,12 +1,13 @@
-// question ask '<json>' · question show '<json>' · question link <id> --points 1,3 · question more <id> --file <json> · question show <batch-id> · question progress "<line>" · question answered
+// question ask "<question>" "<choice>" … | '<json>' · question show '<json>' · question link <id> --points 1,3 · question more <id> --file <json> · question show <batch-id> · question progress "<line>" · question answered
 // "<choice>": thin CLI dispatcher over sibling question modules.
 
 import { unreadQuestion } from "../../core/factory-runtime/background.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import { answeredQuestionCmd } from "./question-answered.ts"
-import { askSingleCmd } from "./question-ask.ts"
-import { askBatchCmd } from "./question-batch.ts"
+import { askSingleCmd, askSingleJson } from "./question-ask.ts"
+import { askBatchCmd, askBatchJson } from "./question-batch.ts"
 import { cancelQuestionCmd, pollQuestionCmd, progressQuestionCmd } from "./question-manage.ts"
+import { markNextQuestion, plainQuestions } from "./question-plain.ts"
 import { linkQuestionCmd, replyQuestionCmd } from "./question-reply.ts"
 import { type Host, hostOf, questionUsage, reviewOf } from "./question-shared.ts"
 import { moreQuestionCmd, showQuestionCmd } from "./question-show.ts"
@@ -41,8 +42,8 @@ function dispatchQuestionSub(
     link: () => linkQuestionCmd(ctx, task, raw, flags.points),
     ask: () =>
       flags.batch !== undefined || flags["batch-file"] !== undefined || flags.file !== undefined
-        ? askBatchCmd(ctx, task, typeof flags.batch === "string" ? flags.batch : raw, flags)
-        : askSingleCmd(ctx, task, raw, flags),
+        ? askBatchJson(ctx, task, typeof flags.batch === "string" ? flags.batch : raw, flags)
+        : askSingleJson(ctx, task, raw, flags),
     show: () => showQuestionCmd(ctx, task, raw),
     progress: () => progressQuestionCmd(ctx, task, raw),
     answered: () =>
@@ -61,7 +62,7 @@ async function runQuestionCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
     sub === "ask"
       ? rest.flatMap((arg) => (arg.startsWith("--batch=") ? ["--batch", arg.slice(8)] : [arg]))
       : rest
-  const { positional, flags } = parseArgs(normalized, [
+  const { positional, flags } = parseArgs(markNextQuestion(normalized), [
     "wait-seconds",
     "batch-file",
     "text",
@@ -79,6 +80,14 @@ async function runQuestionCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
       message:
         "new intake questions belong to a task's Plan; start the task, then ask there. Legacy Home questions remain available through poll, answered and cancel.",
     })
+  const plain = sub === "ask" ? plainQuestions(positional) : null
+  if (plain !== null) {
+    const host = await hostOf(ctx, false)
+    if (!host.ok) return host
+    return "single" in plain
+      ? askSingleCmd(ctx, host.data, plain.single, flags)
+      : askBatchCmd(ctx, host.data, plain.batch)
+  }
   const raw = positional.join(" ").trim()
   const isBatchFlag =
     flags.batch !== undefined || flags["batch-file"] !== undefined || flags.file !== undefined

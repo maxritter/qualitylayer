@@ -77,24 +77,17 @@ describe("Workflow settings real E2E matrix", () => {
       })
       const started = await seedPlanTask(f, "Autonomous terminal task", { withArtifactFence: true })
 
-      // 1. Verify ```artifact fence discovery in mockupShots + plan draft.
-      const drafted = await f.run(["plan", "draft", "--json"])
-      expect(drafted.code).toBe(0)
-
+      // 1. Verify ```artifact fence discovery in mockupShots.
       const shots = await mockupShots(started.ctx, started.record)
       expect(shots.some((s) => s.artifact === "demo-preview")).toBe(true)
 
-      // 2. gate open plan under autonomous mode: autoApproved:true, then:"qualitylayer build start",
-      //    NO presentation.planHandoff, NO chat_review.
+      // 2. gate open plan under autonomous mode: approved at once, nobody is asked.
       const opened = await f.run(["gate", "open", "plan", "--json"])
       expect(opened.code).toBe(0)
       const payload = opened.json as Record<string, unknown>
       expect(payload.autoApproved).toBe(true)
-      expect(payload.gateMode).toBe("autonomous")
-      expect(payload.then_do).toBe("qualitylayer build start")
-      expect(payload.presentation).toBeUndefined()
-      expect(payload.chat_review).toEqual([])
-      expect(String(payload.message)).toContain("qualitylayer build start")
+      expect(payload.then_do).toBe("qualitylayer done")
+      expect(payload.chat_questions).toBeUndefined()
 
       // 3. Cockpit API returns the cadence the task started with: "autonomous".
       const server = await startCockpit(f)
@@ -114,7 +107,7 @@ describe("Workflow settings real E2E matrix", () => {
     }
   })
 
-  test("verify-only + app: waits without emitting chat_review while review runs, then auto-approves into build start once findings are answered", async () => {
+  test("verify-only + app: waits without emitting the approval question while review runs, then auto-approves into build start once findings are answered", async () => {
     const f = await tmpRepo()
     try {
       await writeConfig(f.home, {
@@ -136,13 +129,12 @@ describe("Workflow settings real E2E matrix", () => {
         pid: process.pid,
       })
 
-      // While review is running: no auto-approve, no chat_review, no presentation.planHandoff!
+      // While review is running: no auto-approve, and nobody is asked.
       const whileRunning = await f.run(["gate", "open", "plan", "--json"])
       expect(whileRunning.code).toBe(0)
       const p1 = whileRunning.json as Record<string, unknown>
       expect(p1.autoApproved).toBeUndefined()
-      expect(p1.chat_review).toEqual([])
-      expect(p1.presentation).toBeUndefined()
+      expect(p1.chat_questions).toBeUndefined()
 
       // Now finish the review cleanly with an answered finding.
       const reviewsDir = join(started.dir, "reviews")
@@ -167,15 +159,13 @@ describe("Workflow settings real E2E matrix", () => {
       expect(afterFold.code).toBe(0)
       const p2 = afterFold.json as Record<string, unknown>
       expect(p2.autoApproved).toBe(true)
-      expect(p2.gateMode).toBe("verify-only")
-      expect(p2.then_do).toBe("qualitylayer build start")
-      expect(p2.presentation).toBeUndefined()
+      expect(p2.then_do).toBe("qualitylayer done")
     } finally {
       await f.cleanup()
     }
   })
 
-  test("two-gates + terminal: blocks chat_review while review has unanswered findings, then emits chat_review once answered", async () => {
+  test("two-gates + terminal: blocks the approval question while review has unanswered findings, then emits the approval question once answered", async () => {
     const f = await tmpRepo()
     try {
       await writeConfig(f.home, {
@@ -203,16 +193,15 @@ describe("Workflow settings real E2E matrix", () => {
         findings: 1,
       })
 
-      // With unanswered finding: NO chat_review asking the person to approve!
+      // With unanswered finding: NO the approval question asking the person to approve!
       const pendingRes = await f.run(["gate", "open", "plan", "--json"])
       expect(pendingRes.code).toBe(0)
       const pPending = pendingRes.json as Record<string, unknown>
       expect(pPending.autoApproved).toBeUndefined()
-      expect(pPending.chat_review).toEqual([])
-      expect(pPending.your_turn).toBeUndefined()
+      expect(pPending.chat_questions).toBeUndefined()
       expect(String(pPending.message)).toContain("reviews/plan.md")
 
-      // Answer the finding -> now chat_review opens cleanly for human approval!
+      // Answer the finding -> now the approval question opens cleanly for human approval!
       await writeFile(
         join(reviewsDir, "plan.md"),
         "# Plan review by Claude Code (opus)\n\n## Findings\n\n1. Clarify fallback behavior.\n\nAnswer: Taken · Documented fallback.\n",
@@ -221,9 +210,7 @@ describe("Workflow settings real E2E matrix", () => {
       expect(readyRes.code).toBe(0)
       const pReady = readyRes.json as Record<string, unknown>
       expect(pReady.autoApproved).toBeUndefined()
-      expect(Array.isArray(pReady.chat_review)).toBe(true)
-      expect((pReady.chat_review as unknown[]).length).toBeGreaterThan(0)
-      expect(typeof pReady.your_turn).toBe("string")
+      expect(JSON.stringify(pReady.chat_questions)).toContain("Approve the Plan?")
     } finally {
       await f.cleanup()
     }
@@ -324,7 +311,7 @@ describe("Workflow settings real E2E matrix", () => {
     }
   })
 
-  test("task start --gates: the reply's Plan template carries the task's own gate mode, as the written Plan does", async () => {
+  test("task start --gates: the written Plan carries the task's own gate mode", async () => {
     const f = await tmpRepo()
     try {
       await writeConfig(f.home, {
@@ -344,13 +331,11 @@ describe("Workflow settings real E2E matrix", () => {
           env,
         })
         expect(started.code).toBe(0)
-        const reply = started.json as { task: string; template?: string }
+        const reply = started.json as { task: string }
         const written = await Bun.file(
           join(f.repo, "docs", "plans", reply.task, "01-plan.md"),
         ).text()
         expect(written).toContain("gate_mode: two-gates")
-        expect(reply.template).toContain("gate_mode: two-gates")
-        expect(reply.template).not.toContain("gate_mode: autonomous")
       }
     } finally {
       await f.cleanup()

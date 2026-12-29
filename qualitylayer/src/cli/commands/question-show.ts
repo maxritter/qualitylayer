@@ -11,7 +11,6 @@ import {
   asExitQuestion,
   chatAsk,
   type Host,
-  NEVER,
   parsedQuestionJson,
   questionUrl,
   terminalQuestions,
@@ -149,6 +148,5 @@ export async function moreQuestionCmd(
   return ok({
     ...answered.data,
     then_do: `The request is answered and the App shows the new wording.${answered.data.ignored ? ` Passed over, the stored question keeps them: ${answered.data.ignored.join(", ")}.` : ""} Poll for the rest of the batch with qualitylayer question poll --batch ${answered.data.batch}.`,
-    never: NEVER,
   })
 }

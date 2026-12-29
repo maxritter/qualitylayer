@@ -39,35 +39,18 @@ async function finalizeCheckRun(
     scope: CheckScope
     state: RunLoopState
     results: CheckResult[]
-    initialRecords: number
     commandsBegan: number
-    branch: string | null
     rev: string
     scanned: Awaited<ReturnType<typeof runTaskScans>> | null
     unavailableInputs: Set<string>
   },
 ): Promise<Result<CheckReply>> {
-  const {
-    scope,
-    state,
-    results,
-    initialRecords,
-    commandsBegan,
-    branch,
-    rev,
-    scanned,
-    unavailableInputs,
-  } = params
+  const { scope, state, results, commandsBegan, rev, scanned, unavailableInputs } = params
   const external = state.additionalRoot !== undefined
   if (scanned !== null)
     for (const result of scanned.results)
       state.lines.push(`- scans · ${scanned.head.slice(0, 7)} · ${scanLine(result)}`)
-  const receipt = state.records.slice(initialRecords).map(({ branch: _branch, ...row }) => ({
-    ...row,
-    ...(external ? { repository: state.additionalRoot } : {}),
-    ...(branch === null ? {} : { branch }),
-  }))
-  await saveCheckReceipt(ctx, task, state.checkId, receipt, state.lines)
+  await state.save()
   Object.assign(state.progress, {
     running: false,
     ended: ctx.clock.now(),
@@ -186,6 +169,14 @@ async function runCheckInsideLock(
     changedWhileRunning: false,
     running: null,
     finish,
+    save: () => {
+      const rows = records.slice(initialRecords).map(({ branch: _branch, ...row }) => ({
+        ...row,
+        ...(external ? { repository: additionalRoot } : {}),
+        ...(branch === null ? {} : { branch }),
+      }))
+      return saveCheckReceipt(ctx, task, checkId, rows, state.lines)
+    },
     keysOf: async (command: string) => {
       const [keys, content] = await Promise.all([
         checkKeys(ctx, checkout, command, {
@@ -210,9 +201,7 @@ async function runCheckInsideLock(
     scope,
     state,
     results,
-    initialRecords,
     commandsBegan,
-    branch,
     rev,
     scanned: await scans,
     unavailableInputs,

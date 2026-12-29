@@ -6,7 +6,6 @@ import { realpathSync } from "node:fs"
 import { factoryStageCompass } from "../../core/factory-runtime/stage-compass.ts"
 import { moveStateOf } from "../../core/next/compass.ts"
 import { movesOf } from "../../core/next/moves.ts"
-import { hasBriefBeenSeen } from "../../core/next-once.ts"
 import { reviewCompass } from "../../core/review/review-only-brief.ts"
 import { readBoard } from "../../core/status/board.ts"
 import { GitSilent, probeCheckout, statusFor } from "../../core/status/report.ts"
@@ -63,22 +62,13 @@ async function readCheckoutStatus(ctx: Ctx, session: string): Promise<Result<unk
   if (report === null || checkout === null) return ok({ task: null })
   // The same moves `next` lists, from the one table, so the two can never disagree.
   const task = selected ?? (await loadTask(ctx, checkout.repo, report.task.slug))
-  const rawMoves =
+  const moves =
     task === null
       ? []
       : task.type === "review"
         ? (await reviewCompass(ctx, task)).moves
         : ((await factoryStageCompass(ctx, task))?.moves ??
           movesOf((await moveStateOf(ctx, task)).state))
-  const step =
-    task !== null &&
-    (task.stage === "plan" || task.stage === "implement" || task.stage === "verify")
-      ? task.stage
-      : null
-  const moves =
-    task !== null && step !== null && (await hasBriefBeenSeen(ctx, task, step))
-      ? rawMoves.filter((move) => move.command !== `qualitylayer brief ${step}`)
-      : rawMoves
   return ok({ ...compactReport(report), moves })
 }
 

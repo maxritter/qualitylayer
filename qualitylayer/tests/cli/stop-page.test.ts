@@ -67,10 +67,8 @@ async function started(factory: string, ...flags: string[]) {
 test("a stop's page starts from its own scaffold: the proof's place, no draft's sections, no second guide", async () => {
   const { ctx, task } = await started("ql/standard")
   const made = unwrap(await artifactCmd(ctx, ["new", "page-plan"])) as Record<string, unknown>
-  expect(made.file).toBe("artifacts/page-plan.html")
-  expect(made.fence).toBeUndefined()
-  expect(String(made.message)).toContain("*Draw the page*")
-  expect(String(made.message)).not.toContain("artifact guide")
+  expect(made.path).toBe(join(task.dir, "artifacts/page-plan.html"))
+  expect(String(made.message)).toContain("artifact check page-plan --render")
   const html = await ctx.fs.readFile(join(task.dir, "artifacts/page-plan.html"))
   expect(html).toContain("<section data-ql-proof></section>")
   expect(html).not.toContain("What this shows")
@@ -79,8 +77,8 @@ test("a stop's page starts from its own scaffold: the proof's place, no draft's 
   for (const name of ["settings", "page-layout"]) {
     const draft = unwrap(await artifactCmd(ctx, ["new", name])) as Record<string, unknown>
     expect(await ctx.fs.readFile(join(task.dir, String(draft.file)))).toContain("What this shows")
-    expect(String(draft.fence)).toContain(`artifacts/${name}.html`)
-    expect(String(draft.message)).toContain("artifact guide")
+    // Inside a task its one text says how to draw.
+    expect(String(draft.message)).not.toContain("artifact guide")
   }
 })
 
@@ -130,7 +128,7 @@ test("where no browser opens, the person gets the page as the App shows it, else
   expect(await readFile(source, "utf8")).toBe(PAGE)
 })
 
-test("a stage of the factory's own says once that its page is missing, then where the drawn one is", async () => {
+test("a stage of the factory's own waits for the person with or without a page, and says where the drawn one is", async () => {
   const { ctx, task, root } = await started("ql/bugfix", "--type", "bug")
   await ctx.fs.writeFile(join(root, "found.md"), "# Reproduced\n\nThe line is missing.\n")
   const run = await readTaskFactoryRun(ctx, task.runtimeDir)
@@ -143,7 +141,8 @@ test("a stage of the factory's own says once that its page is missing, then wher
       join(root, "found.md"),
     ]),
   ) as { message: string }
-  expect(reply.message.match(/is not drawn yet/g)).toHaveLength(1)
+  // A page is the agent's choice: without one nobody is told that something is missing.
+  expect(reply.message).not.toContain("page-reproduce")
   expect(reply.message).toContain("waits for the person's decision")
   // Nothing is drawn: the agent shows what it found itself, never the empty start of a page.
   unwrap(await artifactCmd(ctx, ["new", "page-reproduce"]))

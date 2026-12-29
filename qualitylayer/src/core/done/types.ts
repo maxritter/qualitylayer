@@ -35,6 +35,8 @@ export type DoneOptions = {
   leave?: { what: string; why: string }
   /** A factory's own stage: its attempt, the file that holds what it found, and what did not run. */
   attemptId?: string
+  /** This call just entered the stage: its work is still to be done. */
+  entered?: true
   output?: string
   notRun?: string
 }

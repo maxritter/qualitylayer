@@ -7,8 +7,8 @@ import type { FactoryLaunchSelection, ResolvedFactoryRun } from "../../factory-c
 import { readConfig } from "../config.ts"
 import type { Answers } from "../config-values.ts"
 import { type Frontmatter, withFrontmatter } from "../docs/frontmatter.ts"
-import { AGENTS_DIR, agentFileOf, FACTORY_LAYOUT, folderDoc } from "../docs/names.ts"
-import { agentsTemplateFor, schemaForDoc, templateFrom } from "../docs/schema.ts"
+import { FACTORY_LAYOUT } from "../docs/names.ts"
+import { checksSection, newPlan } from "../docs/plan-file.ts"
 import { bindStagedFactoryPin, stageFactoryPin } from "../factory-runtime/pin-store.ts"
 import { advanceFactoryRun } from "../factory-runtime/reducer.ts"
 import { type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
@@ -16,6 +16,7 @@ import { answerModeStamp, approvalModeStamp } from "./answer-mode.ts"
 import { placeFor } from "./answers.ts"
 import { factoryTaskType, resolveTaskLaunch } from "./factory-start.ts"
 import { isOneStepType } from "./kinds.ts"
+import { knownChecks } from "./known-checks.ts"
 import type { Task, TaskType } from "./store.ts"
 import {
   factoryFields,
@@ -28,7 +29,7 @@ import { readmePath } from "./store-paths.ts"
 import { registerProject } from "./store-project.ts"
 import { claimTaskReservation } from "./store-reservation.ts"
 import { appendEvent } from "./store-session.ts"
-import { slugify, taskTitle, withoutBareSlots } from "./store-title.ts"
+import { slugify, taskTitle } from "./store-title.ts"
 
 async function uniqueSlug(ctx: Ctx, repo: RepoRef, base: string): Promise<string> {
   let slug = base
@@ -54,10 +55,7 @@ export type CreateOptions = {
   title?: string
   /** A startup journal reserved this filename for this session. */
   reservation?: { slug: string; owner: string }
-  /**
-   * The task starts from a plan the person already has: its Plan file starts as the task's record only
-   * (front matter and Your request, as a Chat's); the Plan then maps the original.
-   */
+  /** The task starts from a plan the person already has; its Plan maps that original. */
   origin?: "existing-plan"
 }
 
@@ -83,29 +81,24 @@ function quoteRequest(request: string): string {
     .join("\n")
 }
 
-async function writeNewTaskFiles(
+/** The Plan's file: the agreement to fill in, or the request alone where nobody writes one. */
+async function writeNewPlan(
   ctx: Ctx,
+  repo: RepoRef,
   task: Task,
-  { frontmatter, request, plain }: { frontmatter: Frontmatter; request: string; plain: boolean },
+  { frontmatter, request, kind }: { frontmatter: Frontmatter; request: string; kind: NewFile },
 ): Promise<void> {
-  const quoted = quoteRequest(request)
-  const withRequest = (text: string): string =>
-    text.replace(
-      /(## Your request\n)(?:\n<!-- fill: [\s\S]*? -->)?/,
-      (_match, heading: string) => `${heading}\n${quoted}\n`,
-    )
-  const schema = plain ? undefined : schemaForDoc(folderDoc("plan"), { type: task.type })
+  const checks = kind === "words" ? [] : await knownChecks(ctx, repo)
+  const words = `# ${task.title}\n\n## Your request\n\n${quoteRequest(request)}\n`
   const body =
-    schema === undefined
-      ? `# ${task.title}\n\n## Your request\n`
-      : withoutBareSlots(templateFrom(schema, task.title))
-  await ctx.fs.writeFile(readmePath(task), withFrontmatter(frontmatter, withRequest(body)))
-  const agents = plain ? undefined : agentsTemplateFor(folderDoc("plan"), task, task.title)
-  if (agents !== undefined) {
-    await ctx.fs.mkdir(join(task.dir, AGENTS_DIR))
-    await ctx.fs.writeFile(join(task.dir, agentFileOf("plan")), withRequest(agents))
-  }
+    kind === "agreement"
+      ? newPlan(task.title, checks)
+      : `${words}${kind === "checks" ? `\n${checksSection(checks)}` : ""}`
+  await ctx.fs.writeFile(readmePath(task), withFrontmatter(frontmatter, body))
 }
+
+/** What a new task's file holds: the agreement, the request with the checks to run, or the request. */
+type NewFile = "agreement" | "checks" | "words"
 
 /** A task as it is made: its cadence and layout are always known. */
 type NewTask = Task & Required<Pick<Task, "gateMode" | "layout">>
@@ -208,11 +201,10 @@ export async function createTask(
   if (background) await ctx.fs.writeFile(join(dir, ".gitignore"), "*\n")
   await ctx.fs.mkdir(runtimeDir)
   await registerProject(ctx, repo)
-  const plain = oneStep || options.origin === "existing-plan" || plansNothing(run)
-  await writeNewTaskFiles(ctx, task, {
+  await writeNewPlan(ctx, repo, task, {
     frontmatter: newTaskFrontmatter(ctx, task, request, options),
     request,
-    plain,
+    kind: oneStep ? "words" : plansNothing(run) ? "checks" : "agreement",
   })
   if (staged !== null) await startPinnedRun(ctx, task, staged.launchId)
   const { factory } = task

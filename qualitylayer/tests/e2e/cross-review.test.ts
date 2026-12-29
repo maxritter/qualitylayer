@@ -20,7 +20,7 @@ import type { StageAttemptRecord } from "../../src/factory-contracts.ts"
 import { approveInCockpit, type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
-import { keepRequest, replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
+import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
 import { BUILDER_EDITOR_ARTIFACT } from "../helpers/taskWalk.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -231,12 +231,9 @@ async function designed(
   const agents = join(folder, "agents", "01-plan.md")
   await Bun.write(
     agents,
-    keepRequest(
-      await Bun.file(agents).text(),
-      risky
-        ? `${TASK_PLAN_AGENTS}\n## Risks\n\n- A new dependency on the tokenizer crate. Guarded by: \`tests/version.test.ts\`.\n`
-        : TASK_PLAN_AGENTS,
-    ),
+    risky
+      ? `${TASK_PLAN_AGENTS}\n## Risks\n\n- A new dependency on the tokenizer crate. Guarded by: \`tests/version.test.ts\`.\n`
+      : TASK_PLAN_AGENTS,
   )
   return { slug: planned.taskSlug, folder }
 }
@@ -354,13 +351,9 @@ describe("independent review by the other agent", () => {
     const opened = await repo.run(["gate", "open", "plan"])
     expect(opened.json.ok).toBe(true)
     const reviews = opened.json.reviews as Record<string, unknown>[]
-    expect(reviews[0]).toMatchObject({
-      point: "plan",
-      by: "codex",
-      state: "running",
-      // Outside the App the planner waits for the review with `gate wait`.
-      wait: "qualitylayer gate wait",
-    })
+    expect(reviews[0]).toMatchObject({ name: "Codex", state: "running" })
+    // Outside the App the planner waits for the review with `gate wait`.
+    expect(opened.json.wait).toBe("qualitylayer gate wait")
 
     // Started read-only on the setting's model, at high effort, with its documents named.
     await until(() => Bun.file(join(repo.root, "codex-args.txt")).exists(), "the reviewer to start")

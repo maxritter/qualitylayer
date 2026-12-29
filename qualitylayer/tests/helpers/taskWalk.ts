@@ -8,7 +8,7 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { leaveAtPlan, runAgent } from "./scriptedAgent.ts"
-import { keepRequest, replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "./taskDocs.ts"
+import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "./taskDocs.ts"
 import type { TmpRepo } from "./tmpRepo.ts"
 
 /**
@@ -115,7 +115,7 @@ export async function seedPlanWithArtifact(repo: TmpRepo, slug: string): Promise
       ),
     ),
   )
-  await Bun.write(agents, keepRequest(await Bun.file(agents).text(), TASK_PLAN_AGENTS))
+  await Bun.write(agents, TASK_PLAN_AGENTS)
   await mkdir(join(folder, "artifacts"), { recursive: true })
   await Bun.write(join(folder, "artifacts", "builder-editor.html"), BUILDER_EDITOR_ARTIFACT)
   return folder

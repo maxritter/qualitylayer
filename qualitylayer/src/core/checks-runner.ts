@@ -17,7 +17,7 @@ export const CHECK_LOCK_WAIT_MS = 20 * 60_000
 
 /** What to do with a red project check, for every reply that reports one. */
 export const RED_CHECK_MOVES =
-  "Fix a red project check, also when it was red before this task and in files the task does not otherwise change; a mistyped command in `**Project checks:**` or a missing test env with `qualitylayer plan amend --by agent`. Then run `qualitylayer check all` again. `qualitylayer check all --base` shows whether it was red before: it runs the same checks on the task's base commit and compares what fails. Only what truly cannot be fixed here stays red: `qualitylayer verify keep-red \"<why>\"` records the reason, and the person's review opens with it red. Never ask the person how to go on."
+  'Fix a red project check, also one that was red before this task; a mistyped command in `**Project checks:**` with `qualitylayer plan amend --by agent`. Then run `qualitylayer done` again. Only what truly cannot be fixed stays red: `qualitylayer done --leave "check:<command>" --why "<why>"` shows the person your reason. Never ask them how to go on.'
 
 /** An explicit budget for a slow approved check; invalid values keep the default. */
 export function checkTimeoutMs(ctx: Ctx): number {
@@ -83,16 +83,12 @@ export type CheckReply = {
   message?: string
 }
 
-/** What a check's key was made of, per own file, so a reply can name what changed since. */
-export type CheckParts = { files: Record<string, string>; toolchain: string }
-
 /** One record per run, kept in the runtime folder: what the judge and Verify read. */
 export type CheckRecord = {
   timedOut?: true
   timeoutMs?: number
   key?: string
   inputs?: string
-  parts?: CheckParts
   /** Every file of the checkout it ran in, whatever its folder, commit or branch (`checkoutContent`). */
   content?: string
   /** What it ran with: the toolchain and the PATH. */

@@ -1,15 +1,14 @@
 // A stop's page as the person gets it, in the App, a file or a kept copy: packed into one page, its
 // recorded pictures and its proof rows filled in. The agent's file is never written.
 
-import { basename, dirname, join } from "node:path"
+import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { packFolderPage } from "../../server/artifact-pack.ts"
 import { withPageFont } from "../../server/page-font.ts"
-import { withoutNotice } from "../../workflow/notice.ts"
 import { screenRows } from "../review/screens-store.ts"
 import type { Task } from "../task/store.ts"
 import { evidenceNamed, fillEvidencePictures } from "./evidence-pictures.ts"
-import { readStopPage, type StopPageFile } from "./page.ts"
+import { resultFallback } from "./fallback.ts"
+import { packed, readStopPage } from "./page.ts"
 import { stopProof } from "./proof.ts"
 import { fillProofSection, withoutProofGap } from "./proof-section.ts"
 import { type Stop, stopOfFile } from "./stops.ts"
@@ -78,15 +77,15 @@ export async function fillArtifactPage(
   return stop === null ? html : filled(ctx, task, stop, html)
 }
 
-export async function packed(ctx: Ctx, page: StopPageFile): Promise<string | null> {
-  if (!page.folder) return withoutNotice(await ctx.fs.readFile(page.path))
-  const whole = await packFolderPage(dirname(page.path), basename(page.path))
-  return whole.ok ? whole.data.html : null
-}
-
-/** The stop's page, packed and filled in; null while there is none that can be shown. */
+/**
+ * The stop's page, packed and filled in; for a result without one the approved page with the pictures of
+ * the running product. Null while there is none that can be shown: the plain document stands for it.
+ */
 export async function filledStopPage(ctx: Ctx, task: Task, stop: Stop): Promise<string | null> {
   const page = await readStopPage(ctx, task, stop.id)
-  const html = page === null ? null : await packed(ctx, page).catch(() => null)
+  const html =
+    page === null
+      ? ((await resultFallback(ctx, task, stop))?.html ?? null)
+      : await packed(ctx, page).catch(() => null)
   return html === null ? null : filled(ctx, task, stop, html)
 }

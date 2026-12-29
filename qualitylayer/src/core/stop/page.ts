@@ -128,3 +128,10 @@ export const readStopPage = async (
   task: At,
   stop: string,
 ): Promise<StopPageFile | null> => (await lookAtStopPage(ctx, task, stop)).page
+
+/** The page in one file, its folder's scripts, styles and pictures inside. */
+export async function packed(ctx: Ctx, page: StopPageFile): Promise<string | null> {
+  if (!page.folder) return withoutNotice(await ctx.fs.readFile(page.path))
+  const whole = await packFolderPage(dirname(page.path), basename(page.path))
+  return whole.ok ? whole.data.html : null
+}

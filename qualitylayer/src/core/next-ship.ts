@@ -1,12 +1,11 @@
 // Ship landing verb and post-decision wait transitions (`ship`, `afterDecision`).
 
 import { type Ctx, ok, type Result } from "../ctx.ts"
+import { buildStarted } from "./done/build.ts"
 import { FINAL, readGate } from "./gate/gate.ts"
 import { approvedCommit } from "./gate/gate-types.ts"
 import { matchingStartRoute, readStart } from "./handoff/start.ts"
-import { moveStateOf } from "./next/compass.ts"
 import { implementStop } from "./next/implement.ts"
-import { movesOf } from "./next/moves.ts"
 import { refused } from "./next/refusal.ts"
 import type { NextPayload } from "./next/shared.ts"
 import { pendingShip, shippedPayload, waitingShips } from "./next/ship.ts"
@@ -24,7 +23,7 @@ function unshippedStageRefusal(ctx: Ctx, task: Task): Reply | null {
   if (task.stage === "implement") {
     return Promise.resolve(
       refused(`${task.slug} is still in Implement.`, [
-        { what: "the build declared ready", move: "qualitylayer build done" },
+        { what: "the finished change, checked", move: "qualitylayer done" },
       ]),
     )
   }
@@ -91,21 +90,15 @@ export async function shipVerb(ctx: Ctx): Reply {
 /**
  * The reply to the session that hears the Plan's approval (`gate wait`, `gate decide approve`): the
  * recorded App route, or the stop that honours Settings' handover (build here, or a fresh session).
- * Null while the approval is not applied yet: the caller keeps its plain `build start` reply.
+ * Null while the approval is not applied yet: the caller keeps its plain reply.
  */
 export async function planApprovedReply(ctx: Ctx, task: Task): Promise<NextPayload | null> {
   const now = (await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)) ?? task
   if (now.stage !== "implement") return null
-  const { state } = await moveStateOf(ctx, now)
-  const chosen =
-    state.stage === "implement" && !state.started
-      ? matchingStartRoute(await readStart(ctx, now), await readGate(ctx, now), sessionKey(ctx.env))
-      : null
-  const stop = await implementStop(ctx, now, chosen ?? undefined)
-  // Under "Choose where to build" the stop names no build command: neither do its moves.
-  const moves =
-    stop.next === undefined
-      ? movesOf(state).filter((move) => !move.command.startsWith("qualitylayer build start"))
-      : movesOf(state)
-  return { ...stop, moves }
+  // The App's "Keep this conversation" sent the build to this very session.
+  const here =
+    !(await buildStarted(ctx, now)) &&
+    matchingStartRoute(await readStart(ctx, now), await readGate(ctx, now), sessionKey(ctx.env)) !==
+      null
+  return implementStop(ctx, now, here)
 }

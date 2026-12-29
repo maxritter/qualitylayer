@@ -4,7 +4,7 @@ import type { Ctx } from "../ctx.ts"
 import { readCheckRecords } from "./check-receipts.ts"
 import { commandsFor } from "./checks-commands.ts"
 import { checkKeys } from "./checks-keys.ts"
-import type { CheckParts, CheckRecord } from "./checks-runner.ts"
+import type { CheckRecord } from "./checks-runner.ts"
 import { agentFileOf } from "./docs/names.ts"
 import { buildRevision } from "./gate/revision.ts"
 import { skippedRequiredRuns } from "./required-skips.ts"
@@ -12,31 +12,6 @@ import { hasReviewCandidate, selectedReviewCandidate } from "./review-candidate.
 import type { Task } from "./task/store.ts"
 
 export { checksRanSinceAsked, noteChecksAsked, verifiedTasks } from "./checks-asked.ts"
-
-/**
- * What differs between a record's key parts and the current ones, for the reply that names why a
- * check no longer stands: ` (changed: a.ts, b.ts; the toolchain)`, or nothing when unknown.
- */
-function changedParts(was: CheckParts | undefined, now: CheckParts | undefined): string {
-  if (was === undefined || now === undefined) return ""
-  const paths = [...new Set([...Object.keys(was.files), ...Object.keys(now.files)])].sort((a, b) =>
-    a < b ? -1 : a > b ? 1 : 0,
-  )
-  const files = paths.filter((path) => was.files[path] !== now.files[path])
-  const named = files
-    .slice(0, 5)
-    .map((path) =>
-      was.files[path] === undefined
-        ? `${path} (new)`
-        : now.files[path] === undefined
-          ? `${path} (gone)`
-          : path,
-    )
-  if (files.length > 5) named.push(`${files.length - 5} more`)
-  if (was.toolchain !== now.toolchain)
-    named.push("the toolchain (lockfile, Bun or the test program)")
-  return named.length > 0 ? ` (changed: ${named.join(", ")})` : ""
-}
 
 function recordOutcomeGap(
   name: string,
@@ -72,9 +47,7 @@ async function freshnessGap(
   if (current === null) return `the inputs of ${name} cannot be read now.`
   const stale =
     last.inputs === undefined ? current.key !== last.key : current.inputs !== last.inputs
-  return stale
-    ? `the source changed after ${name} last ran${changedParts(last.parts, current.parts)}.`
-    : null
+  return stale ? `the source changed after ${name} last ran.` : null
 }
 
 /** The one gap a rerun cannot close: the check has to be named first, which is the agent's to do. */

@@ -6,23 +6,17 @@
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { proofOf } from "../acceptance.ts"
-import { type CommandRunner, checkTimeoutMs, type Ran, shellRunner } from "../checks.ts"
-import { checkKeys } from "../checks-keys.ts"
+import { type CommandRunner, shellRunner } from "../checks.ts"
 import { sectionText } from "../docs/build-log.ts"
 import { backticked } from "../docs/commands.ts"
 import { agentFileOf, RECORDS_DIR } from "../docs/names.ts"
 import { proofOrderLineOf } from "../docs/outline-proof-order.ts"
 import type { ProofStep } from "../docs/proof-list.ts"
-import { plannedPaths } from "../gate/build-paths.ts"
-import { buildRevision, fileRevision } from "../gate/revision.ts"
-import { checkoutContent } from "../git/checkout-content.ts"
-import { approvedCheckouts } from "../git/implement-repository.ts"
+import { type Attempt, attempt, commandLine } from "../done/runs.ts"
 import { readPlaces } from "../git/repository-places.ts"
-import { revisionPaths } from "../git/revision-paths.ts"
 import { leftRunningWords } from "../left-running.ts"
 import { screenRows } from "../review/screens-store.ts"
 import { selectedReviewCandidate } from "../review-candidate.ts"
-import { shellQuote } from "../shell.ts"
 import { readStepRuns, recordsBeforeMove, type StepRun, saveStepRuns } from "../step-proof.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 
@@ -105,25 +99,6 @@ export type StepReply = {
   note?: string
 }
 
-/** One argument for the shell the runner starts, taken literally. */
-const quoted = (word: string): string =>
-  process.platform === "win32"
-    ? /[\s"&|<>^%]/.test(word)
-      ? `"${word.replaceAll('"', '""')}"`
-      : word
-    : /^[\w@%+=:,./-]+$/.test(word)
-      ? word
-      : shellQuote(word)
-
-/**
- * The command line for the words after `--`: one word is a shell line as written; several are an
- * argv, each quoted so the program receives exactly what the agent's shell passed.
- */
-export function stepCommandLine(given: string | readonly string[]): string {
-  if (typeof given === "string") return given.trim()
-  return given.length === 1 ? (given[0] ?? "").trim() : given.map(quoted).join(" ")
-}
-
 /** Why no command ran: the Action names one that is never run on its own, or it holds only words. */
 function noCommandWords(step: Pick<ProofStep, "id" | "action">): string {
   const [command, ...more] = backticked(step.action)
@@ -133,66 +108,13 @@ function noCommandWords(step: Pick<ProofStep, "id" | "action">): string {
     : `Name the command that proves ${step.id} after \`--\`: qualitylayer check step ${step.id} -- <program> <args…> (each argument reaches it as given).`
 }
 
-/** What a step's run rests on, as it is now. */
-type CodeNow = Required<Pick<StepRun, "revision" | "code" | "content">>
-
-/** Every file of these checkouts and each input the Plan names outside them; null while one cannot be read. */
-async function contentOf(ctx: Ctx, task: Task, others: string[]): Promise<string | null> {
-  const { external } = revisionPaths(task.repoRoot, (await plannedPaths(ctx, task)) ?? [])
-  const held = await Promise.all([
-    ...[task.repoRoot, ...others].map((root) => checkoutContent(ctx, root)),
-    ...external.map((path) => fileRevision(ctx, path)),
-  ])
-  return held.includes(null) ? null : held.join(":")
-}
-
-/**
- * The build's revision, and beside it every file the task edited though no card names it and every
- * checkout of the Plan's other repositories. A value that cannot be read is null and proves nothing.
- */
-export async function codeNow(ctx: Ctx, task: Task): Promise<CodeNow> {
-  const others = approvedCheckouts(ctx, task).then((all) => all.map(({ root }) => root))
-  const [revision, own, second, content] = await Promise.all([
-    buildRevision(ctx, task).catch(() => null),
-    checkKeys(ctx, task, ""),
-    others.then((all) => Promise.all(all.map((root) => fileRevision(ctx, root)))).catch(() => null),
-    others.then((all) => contentOf(ctx, task, all)).catch(() => null),
-  ])
-  return {
-    revision,
-    code: own !== null && second !== null ? [own.inputs, ...second].join(":") : null,
-    content: own !== null && content !== null ? `${own.tools}:${content}` : null,
-  }
-}
-
-/** A finished command and the code it ran on; what moved while it ran is null there. */
-export type StepAttempt = { ran: Ran; on: CodeNow; moved: boolean }
-
-/** Run a step's command in the checkout; nothing is recorded yet. */
-export async function attemptStep(
-  ctx: Ctx,
-  task: Task,
-  command: string,
-  runner: CommandRunner,
-): Promise<StepAttempt> {
-  const before = await codeNow(ctx, task)
-  const ran = await runner(command, task.repoRoot, checkTimeoutMs(ctx))
-  const after = await codeNow(ctx, task)
-  const on = {
-    revision: after.revision === before.revision ? before.revision : null,
-    code: after.code === before.code ? before.code : null,
-    content: after.content === before.content ? before.content : null,
-  }
-  return { ran, on, moved: on.revision !== before.revision || on.code !== before.code }
-}
-
 /** Record one run for every step it proves, each with its own copy of the output. */
 export async function recordStep(
   ctx: Ctx,
   task: Task,
   steps: readonly Pick<ProofStep, "id" | "text">[],
   command: string,
-  { ran, on, moved }: StepAttempt,
+  { ran, on, moved }: Attempt,
 ): Promise<StepReply> {
   const candidate = task.stage === "verify" ? await selectedReviewCandidate(ctx, task) : null
   const suffix = candidate ? `-candidate-${candidate.id.slice(0, 12)}` : ""
@@ -262,9 +184,10 @@ export async function runStep(
       code: "bad_args",
       message: `The Plan's Done means has no step ${unknown ?? ""}. Its steps are named A1, A2 … in the Plan.`,
     })
-  const command = given !== null ? stepCommandLine(given) : await commandOf(ctx, task, first)
+  const command =
+    given !== null
+      ? commandLine(typeof given === "string" ? [given] : given)
+      : await commandOf(ctx, task, first)
   if (command === "") return err({ code: "bad_args", message: noCommandWords(first) })
-  return ok(
-    await recordStep(ctx, task, steps, command, await attemptStep(ctx, task, command, runner)),
-  )
+  return ok(await recordStep(ctx, task, steps, command, await attempt(ctx, task, command, runner)))
 }

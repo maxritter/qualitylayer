@@ -11,6 +11,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { proofOf } from "../acceptance.ts"
 import { type CommandRunner, shellRunner } from "../checks.ts"
 import type { ProofStep } from "../docs/proof-list.ts"
+import { type Attempt, attempt, codeNow } from "../done/runs.ts"
 import { selectedReviewCandidate } from "../review-candidate.ts"
 import {
   CHECK_STEPS,
@@ -29,16 +30,7 @@ import {
   type StepsReply,
   withCards,
 } from "./check-cards.ts"
-import {
-  attemptStep,
-  codeNow,
-  commandOf,
-  pictureBuilds,
-  pictureCommand,
-  recordStep,
-  type StepAttempt,
-  unprovenSteps,
-} from "./steps.ts"
+import { commandOf, pictureBuilds, pictureCommand, recordStep, unprovenSteps } from "./steps.ts"
 
 /** How much runs at once: the steps' commands, and the cards as one of them. */
 const LANES = 3
@@ -57,7 +49,7 @@ const needOf = (id: string, pictured: boolean, shown: boolean): StepsReply["need
  * Every step's last run, one on these very files as a run of the code as it is now. That is recorded, so
  * the pass counts wherever it is read: with the time and the output of the run it was.
  */
-async function runsNow(ctx: Ctx, task: Task, now: StepAttempt["on"]): Promise<StepRun[]> {
+async function runsNow(ctx: Ctx, task: Task, now: Attempt["on"]): Promise<StepRun[]> {
   const latest = new Map((await readStepRuns(ctx, task)).map((run) => [run.step, run]))
   if (now.revision === null || now.code === null || now.content === null)
     return [...latest.values()]
@@ -125,8 +117,8 @@ async function runDue(
   const cards = new Map<DueCard, CardOutcome>()
   const steps = new Map<string, StepRan>()
   const alone: string[] = []
-  const attempt = (command: string) => attemptStep(ctx, task, command, runner)
-  const record = async (command: string, done: StepAttempt) => {
+  const tryOut = (command: string) => attempt(ctx, task, command, runner)
+  const record = async (command: string, done: Attempt) => {
     const { step, ...rest } = await recordStep(
       ctx,
       task,
@@ -141,7 +133,7 @@ async function runDue(
   }
   const single = due.cards.length === 0 && due.steps.size === 1
   const stepBeside = async (command: string) => {
-    const done = await attempt(command)
+    const done = await tryOut(command)
     const clean = done.ran.exit === 0 && !done.moved
     if (clean || single || done.ran.timedOut) await record(command, done)
     else alone.push(command)
@@ -153,7 +145,7 @@ async function runDue(
   await Promise.all(Array.from({ length: LANES }, lane))
   for (const [card, { red }] of cards)
     if (red && due.steps.size > 0) cards.set(card, await checkCard(ctx, task, card, runner))
-  for (const command of alone) await record(command, await attempt(command))
+  for (const command of alone) await record(command, await tryOut(command))
   return {
     cards: [...cards.values()],
     steps: [...due.steps.keys()].flatMap((command) => steps.get(command) ?? []),

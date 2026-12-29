@@ -18,7 +18,7 @@ function formatGateApproved(
     return `The final Verify review for task ${task.slug} was approved in the QualityLayer App. Run \`qualitylayer next --json\` if any closing step remains.`
   }
   const note = trigger.remark ? ` Note: ${trigger.remark}` : ""
-  return `The Plan for task ${task.slug} was approved in the QualityLayer App.${note} Check the recorded decision with \`qualitylayer next --task ${task.slug} --json\`. If it calls for Implement, run \`qualitylayer build start --task ${task.slug} --json\` and start implementing${branchNoteOf(task)}.`
+  return `The Plan for task ${task.slug} was approved in the QualityLayer App.${note} Build it here${branchNoteOf(task)} and test it, then run \`qualitylayer done --task ${task.slug}\`.`
 }
 
 function formatGateChanges(
@@ -29,8 +29,8 @@ function formatGateChanges(
   if (trigger.stage !== undefined)
     return `Changes were requested in Verify for task ${task.slug}, so it is back at ${trigger.stage}.${note} Run \`qualitylayer next --task ${task.slug} --json\`: it holds what they asked for and this stage's moves.`
   return trigger.target === "plan"
-    ? `Changes were requested on the Plan for task ${task.slug} in the QualityLayer App.${note} Run \`qualitylayer comments list --json\`, update the Plan, then run \`qualitylayer plan draft\` and \`qualitylayer gate open plan\`.`
-    : `Changes were requested in Verify for task ${task.slug}.${note} Run \`qualitylayer comments list --json\`, fix every item in this single session${branchNoteOf(task)}, then run \`qualitylayer verify recheck\`.`
+    ? `Changes were requested on the Plan for task ${task.slug} in the QualityLayer App.${note} Run \`qualitylayer comments list --json\`, change the Plan, answer each one, then run \`qualitylayer gate open plan\`.`
+    : `Changes were requested in Verify for task ${task.slug}.${note} Run \`qualitylayer comments list --json\`, do what each asks in this session${branchNoteOf(task)}, then run \`qualitylayer done\`.`
 }
 
 function formatFeedbackBatch(
@@ -44,7 +44,7 @@ function formatFeedbackBatch(
     return `The person left ${said} on the code of task ${task.slug}${extra}. Run \`qualitylayer comments take --json\`, apply each one, answer it with \`qualitylayer comments resolve <id> --answer "<what changed>"\`, then go on where you were.`
   }
   return trigger.step === "verify"
-    ? `${trigger.count} Verify feedback/annotation ${noun}${extra} submitted for task ${task.slug}. Run \`qualitylayer comments list --json\` and fix all of them sequentially in this single build session${branchNoteOf(task)} (never spawn parallel sessions on main), then run \`qualitylayer verify recheck\`.`
+    ? `${trigger.count} Verify feedback/annotation ${noun}${extra} submitted for task ${task.slug}. Run \`qualitylayer comments list --json\` and do what each asks in this session${branchNoteOf(task)}, then run \`qualitylayer done\`.`
     : `${trigger.count} Plan feedback ${noun}${extra} submitted for task ${task.slug}. Run \`qualitylayer comments list --json\`, fold them into the Plan, and update the gate.`
 }
 

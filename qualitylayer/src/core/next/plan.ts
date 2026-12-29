@@ -12,7 +12,6 @@ import { sectionText } from "../docs/build-log.ts"
 import { parseDoc, withFrontmatter } from "../docs/frontmatter.ts"
 import { agentFileOf, folderDoc, RESEARCH_QUESTIONS } from "../docs/names.ts"
 import { GUIDANCE_PREFIX, schemaForDoc, templateFrom } from "../docs/schema.ts"
-import { wasDrafted } from "../gate/draft.ts"
 import { outsideApp } from "../gate/outside-wait.ts"
 import { staff } from "../helper-staff.ts"
 import { helperResults, startHelpers } from "../helpers.ts"
@@ -69,7 +68,7 @@ async function artifactChecksDue(ctx: Ctx, task: Task, planExists: boolean): Pro
 }
 
 /**
- * The design checks due for the Plan's artifacts, handed out now (`plan draft` and `brief plan`):
+ * The design checks due for the Plan's artifacts, handed out now (`gate open plan`):
  * the helpers started, their handles, and the brief for the session when helpers run here.
  */
 export async function artifactCheckHelpers(
@@ -80,7 +79,7 @@ export async function artifactCheckHelpers(
   const staffed = await staff(ctx, checks.helpers)
   await startHelpers(ctx, task, staffed.on)
   await noteArtifactChecksOffered(ctx, task, checks.seen, checks.ids)
-  // Each with its brief in a file: `plan draft` hands them out in a reply of its own.
+  // Each with its brief in a file: `gate open plan` hands them out in a reply of its own.
   const on = await withBriefFiles(ctx, task, staffed.on)
   return { on, off: staffed.off, handles: checks.handles }
 }
@@ -118,8 +117,7 @@ async function agentsFileFields(ctx: Ctx, task: Task): Promise<NextPayload> {
 
 /**
  * `brief plan`: the Plan's text, its two files' templates while they are unwritten, the research
- * helpers once their questions are written, and the artifact checks that are due. Its move is
- * `plan draft`, then `gate open plan`.
+ * helpers once their questions are written, and the artifact checks that are due.
  */
 export async function planPayload(
   ctx: Ctx,
@@ -131,8 +129,7 @@ export async function planPayload(
   const planContent = exists ? await ctx.fs.readFile(plan) : ""
   const flow = await taskFlow(ctx, task)
   const original = isAdopted(task) ? await originalFile(ctx, task) : null
-  const drafted = await wasDrafted(ctx, task)
-  const review = drafted ? await readRun(ctx, task, "plan") : null
+  const review = await readRun(ctx, task, "plan")
   const research = await researchStart(ctx, task)
   const reports = await helperResults(ctx, task)
   const staffed = await artifactCheckHelpers(ctx, task)
@@ -162,7 +159,7 @@ export async function planPayload(
     ...(task.ui ? await artifactToolsField(ctx, task) : {}),
     ...flowFields(flow),
     ...(review !== null ? { reviews: [handleOf(task, review, outsideApp(ctx, task))] } : {}),
-    then_do: drafted ? "qualitylayer gate open plan" : "qualitylayer plan draft",
+    then_do: "qualitylayer gate open plan",
     ...(errors !== undefined ? { errors } : {}),
   })
 }

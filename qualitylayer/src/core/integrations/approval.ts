@@ -11,7 +11,7 @@
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { currentBranch, headSha } from "../git/repo.ts"
 import { refused } from "../next/refusal.ts"
-import { holdsWork, openFiles } from "../ship/approved-change.ts"
+import { openFiles } from "../ship/approved-change.ts"
 import { ensureDraftDescription } from "../ship/closing-record.ts"
 import { commitsSince } from "../ship/landing-commits.ts"
 import { isAncestor } from "../ship/landing-git.ts"
@@ -67,7 +67,7 @@ async function nothingToSend(
   head: string,
   base: string,
 ): Promise<string | null> {
-  const files = await openFiles(ctx, task, await holdsWork(ctx, task, head))
+  const files = await openFiles(ctx, task)
   if (files.length === 1) return `${files[0]} is not committed yet, so a push would leave it out.`
   if (files.length > 1)
     return `${files.length} changed files are not committed yet, so a push would leave them out.`

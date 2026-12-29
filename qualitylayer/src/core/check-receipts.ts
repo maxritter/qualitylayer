@@ -23,7 +23,10 @@ export async function readCheckRecords(ctx: Ctx, task: CheckTask): Promise<Check
   }
 }
 
-/** The display payload and structured results commit together, in the existing array format. */
+/**
+ * What a run has so far, in the place of what it saved before: a run that is cut off keeps every check
+ * that ended. The display payload and structured results commit together, in the existing array format.
+ */
 export async function saveCheckReceipt(
   ctx: Ctx,
   task: CheckTask,
@@ -35,8 +38,7 @@ export async function saveCheckReceipt(
   if (last === undefined) return
   const path = recordsPath(task)
   await ctx.fs.withLock(`${path}.lock`, async () => {
-    const current = await readCheckRecords(ctx, task)
-    if (current.some((record) => record.check === check && record.display?.version === 1)) return
+    const current = (await readCheckRecords(ctx, task)).filter((record) => record.check !== check)
     const display = { version: 1 as const, lines }
     const receipt = [...results.slice(0, -1), { ...last, display }]
     await ctx.fs.atomicWrite(path, `${JSON.stringify([...current, ...receipt], null, 2)}\n`)

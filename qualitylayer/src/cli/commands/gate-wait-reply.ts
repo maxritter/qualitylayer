@@ -31,7 +31,7 @@ async function approvedReply(ctx: Ctx, task: Task, approved: gate.GateFile): Pro
   if (approved.handover === "manual")
     return {
       then_do:
-        "The Plan was approved in the QualityLayer App; the person chooses there where the build runs. End your turn without running `qualitylayer build start`.",
+        "The Plan was approved in the QualityLayer App; the person chooses there where the build runs. End your turn.",
     }
   // The wait wakes on the saved decision, often before its settle has moved the task to Implement:
   // apply it here (settle runs once and waits for one in progress), so the stop honours the handover.
@@ -39,9 +39,9 @@ async function approvedReply(ctx: Ctx, task: Task, approved: gate.GateFile): Pro
   const stop = await planApprovedReply(ctx, task)
   if (stop === null)
     return {
-      then_do: `The Plan was approved in the QualityLayer App. Run \`qualitylayer build start --task ${task.slug} --json\` to start implementing.`,
+      then_do: `The Plan was approved in the QualityLayer App. Build it and test it, then run \`qualitylayer done --task ${task.slug}\`.`,
     }
-  return { ...stop, then_do: stop.instructions as string }
+  return stop
 }
 
 /** The step whose review a wait may be for; other steps have none. */
@@ -123,7 +123,7 @@ async function decidedReply(ctx: Ctx, task: Task, current: gate.GateFile): Promi
       asked !== null
         ? "Run `qualitylayer next --json` for this stage's moves."
         : final
-          ? 'Changes were requested in the QualityLayer App. Run `qualitylayer comments list --json`, apply each comment test first, answer each with `qualitylayer comments resolve <id> --answer "<what changed>"`, then run `qualitylayer verify recheck`.'
+          ? 'Changes were requested in the QualityLayer App. Run `qualitylayer comments list --json`, apply each comment test first, answer each with `qualitylayer comments resolve <id> --answer "<what changed>"`, then run `qualitylayer done`.'
           : "Changes were requested in the QualityLayer App. Run `qualitylayer comments list --json` to read the feedback and address it.",
   }
 }

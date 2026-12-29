@@ -2,8 +2,8 @@
 
 import { isNativeAgent } from "../core/agents/ids.ts"
 import { readConfig } from "../core/config.ts"
+import { buildStarted } from "../core/done/build.ts"
 import { pinnedRunOf } from "../core/factory-runtime/stage-text.ts"
-import { readBuildStart } from "../core/git/build-start.ts"
 import { outsidePlanner } from "../core/handoff/outside.ts"
 import { buildAgentOf } from "../core/handoff/start-values.ts"
 import type { RunRecord, StartRequest } from "../core/run/contracts.ts"
@@ -146,7 +146,7 @@ export async function launchFreshBuild(
 ): Promise<RunRecord | null> {
   if (!planner && (await outsidePlanner(ctx, task)) !== null) return null
   // A build already started (here or in another session): it leads, and the queued handover is spent.
-  if ((await readBuildStart(ctx, task)) !== null) {
+  if (await buildStarted(ctx, task)) {
     if (planner) clearPendingHandover(ctx, planner)
     return null
   }

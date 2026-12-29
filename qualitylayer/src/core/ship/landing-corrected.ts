@@ -4,8 +4,9 @@
 
 import type { Ctx } from "../../ctx.ts"
 import { readGate } from "../gate/gate-types.ts"
+import { editedByTask } from "../git/task-change.ts"
 import type { Task } from "../task/store.ts"
-import { approvedChange, ownFiles } from "./approved-change.ts"
+import { approvedChange } from "./approved-change.ts"
 import { UNKNOWN } from "./file-contents.ts"
 import { COMMITTED, keep } from "./landing-change.ts"
 import { baseTips, commitOf } from "./landing-git.ts"
@@ -17,7 +18,7 @@ import { waitsForCommit } from "./landing-uncommitted.ts"
  * since the build began, or its branch is gone and nothing of it is left in the checkout.
  */
 async function wentElsewhere(ctx: Ctx, task: Task, record: LandingRecord, open: string[]) {
-  const files = [...new Set([...(await ownFiles(ctx, task)), ...open])]
+  const files = [...new Set([...(await editedByTask(ctx, task)), ...open])]
   if (await baseChanged(ctx, task, record, files)) return true
   if (record.landed === null || record.branch === null || open.length > 0) return false
   return (await commitOf(ctx, task.repoRoot, `refs/heads/${record.branch}`)) === null

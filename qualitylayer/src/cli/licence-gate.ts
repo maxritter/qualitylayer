@@ -52,6 +52,7 @@ export const DECISIONS: Record<string, Decision> = {
   next: "work",
   brief: "work",
   build: workUnless("schedules", "unschedule"),
+  done: "work",
   ship: workUnless("status"),
   gate: "work",
   task: "work",

@@ -1,17 +1,16 @@
-// Whether the page of the stop that waits for the person is still to come: missing, or older than the
-// code, while an agent is at work. It decides only when they are called (drawing.ts), never whether
-// they may decide.
+// Whether the page of the stop that waits for the person is still to come: broken, or older than the
+// code, while an agent is at work. A stop without a page is not waited for: they read the document. It
+// decides only when they are called (drawing.ts), never whether they may decide.
 
 import type { Ctx } from "../../ctx.ts"
 import { readGate } from "../gate/gate-types.ts"
 import { activity } from "../helpers-activity.ts"
 import type { LiveSignals } from "../live/liveness.ts"
 import { readLive } from "../live/read.ts"
-import { planUnwritten } from "../plan-proof.ts"
 import type { Session, Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { agentDraws, workedOn } from "./drawing.ts"
-import { readStopPage } from "./page.ts"
+import { lookAtStopPage } from "./page.ts"
 import { pageOlderThan } from "./record.ts"
 import { stopState } from "./standing.ts"
 import { currentStop, type Stop, taskStops } from "./stops.ts"
@@ -34,7 +33,7 @@ export async function openStopOf(ctx: Ctx, task: Task): Promise<OpenStop | null>
   return since === undefined ? null : { stop, since }
 }
 
-/** The page that is due, or null: it stands, the stop is not open, or no agent is at work on it. */
+/** The page that is due, or null: it stands, there is none, the stop is not open, or no agent is at work on it. */
 export async function pageDue(
   ctx: Ctx,
   task: Task,
@@ -47,11 +46,9 @@ export async function pageDue(
   // Before the page and the code are read: most tasks that wait have no agent at work.
   const live = signals === undefined ? await readLive(ctx, task).catch(() => null) : signals
   if (!agentDraws(live, session, since, ctx.clock.now())) return null
-  // Without a Plan there is nothing to draw: the App asks for the Plan itself.
-  if (stop.surface === "plan" && (await planUnwritten(ctx, task))) return null
-  const page = await readStopPage(ctx, task, stop.id)
-  if (page !== null && (await pageOlderThan(ctx, task, stop, page)) === null) return null
-  return { since }
+  const { page, broken } = await lookAtStopPage(ctx, task, stop.id)
+  if (page === null) return broken === undefined ? null : { since }
+  return (await pageOlderThan(ctx, task, stop, page)) === null ? null : { since }
 }
 
 /** An agent is checking the finished change again; one that only moved since its review waits for the person. */

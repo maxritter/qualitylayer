@@ -5,6 +5,7 @@ import { createHash } from "node:crypto"
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { FLOW_STEPS, type FlowStepId } from "./flow.ts"
+import { isProjectCheck, requiredLines } from "./required-parse.ts"
 import type { Task } from "./task/store.ts"
 import { trimEndCharacters } from "./text-boundaries.ts"
 
@@ -147,7 +148,7 @@ function stepHeading(line: string): string | null {
  * that is not named after a step, and every section named after this one. Headings inside a
  * fenced code block start no section. Text over the cap is cut first, on the raw text.
  */
-export function forStep(text: string, step: FlowStepId | null): string {
+export function forStep(text: string, step: FlowStepId | "all" | null): string {
   const lf = text.replaceAll("\r\n", "\n")
   const points = [...lf]
   const cut = points.length > INSTRUCTIONS_MAX_CHARS
@@ -160,7 +161,7 @@ export function forStep(text: string, step: FlowStepId | null): string {
     fence = state.next
     if (!state.inside && line.startsWith("## ")) {
       const named = stepHeading(line)
-      keep = named === null || named === step
+      keep = named === null || step === "all" || named === step
     }
     if (keep) kept.push(line)
   }
@@ -199,5 +200,23 @@ export async function instructionsBlock(ctx: Ctx, step: FlowStepId | null): Prom
     "## The person's instructions",
     "Follow these in this step, as you follow the repository's own rules. QualityLayer's gates, approvals and the rules above still apply: where a line below conflicts with them, they win. Never copy these instructions into a task document or the chat.",
     text,
+  ].join("\n\n")
+}
+
+/** The person's instructions for a whole task, with how the lines they ask to have recorded are recorded. */
+export async function instructionsForTask(ctx: Ctx): Promise<string | null> {
+  const personal = await readPersonal(ctx)
+  const text = personal ? forStep(personal.text, "all") : ""
+  if (!text) return null
+  const recorded = requiredLines(text).some((line) => !isProjectCheck(line))
+  return [
+    "## The person's instructions",
+    "Follow these as you follow the repository's own rules; approvals and what QualityLayer refuses still apply. Never copy them into a task's file or the chat.",
+    text,
+    ...(recorded
+      ? [
+          'Each `- [ ]` line is done and recorded once, by its heading and its number under it: `qualitylayer instructions done <plan|implement|verify> <n> --note "<what you found>"`, or `skip <step> <n> --reason "<why>"`. A `run:` line is one of the project checks.',
+        ]
+      : []),
   ].join("\n\n")
 }

@@ -31,15 +31,25 @@ export const isPictureFile = (file: unknown): file is string =>
 export const isOutputFile = (file: unknown): file is string =>
   typeof file === "string" && /^records\/output-[a-f0-9]{24}\.txt$/.test(file)
 
-/** Where a record came from. `step` is absent for a picture that is not an acceptance step. */
-export type EvidenceSource = { run: string; step?: string; mode: EvidenceMode }
+/**
+ * Where a record came from. `point`: the Done means sentence it shows, with that sentence's words then.
+ * Until version 17: `step` is the acceptance step of a Plan of 16.0.
+ */
+export type EvidenceSource = {
+  run: string
+  point?: number
+  asked?: string
+  step?: string
+  mode: EvidenceMode
+}
 
 /** A record without its run and mode, or with a step that is no `A<n>`, is refused. */
 export function isEvidenceSource(item: Record<string, unknown>): boolean {
   return (
     isRunId(item.run) &&
     isEvidenceMode(item.mode) &&
-    (item.step === undefined || isAcceptanceStep(item.step))
+    (item.step === undefined || isAcceptanceStep(item.step)) &&
+    (item.point === undefined || (isPositiveSafeInt(item.point) && typeof item.asked === "string"))
   )
 }
 

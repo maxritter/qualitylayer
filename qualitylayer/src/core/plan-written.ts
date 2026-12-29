@@ -2,15 +2,11 @@
 // none of them offers a template as a Plan that is ready.
 
 import { marked, type Token } from "marked"
-import planSchema from "../workflow/schemas/plan.json" with { type: "json" }
 import { parseDoc } from "./docs/frontmatter.ts"
 import { parseMarkers, withoutMarkerText } from "./docs/markers.ts"
+import { AGREEMENT_SECTIONS } from "./docs/plan-file.ts"
 
-const PLAN_LEAD = new Set(
-  planSchema.sections
-    .filter((section) => section.show === "lead")
-    .map((section) => section.heading),
-)
+const PLAN_LEAD = new Set(AGREEMENT_SECTIONS)
 
 function isPlaceholder(token: Token): boolean {
   if (token.type === "space") return true

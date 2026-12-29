@@ -1,19 +1,18 @@
 // Whether an approved Plan still waits for its build, for every start nobody clicked: a schedule that
 // fires and `build start` from the command line.
 
-import { implementLogPath } from "../core/docs/build-log.ts"
-import { readBuildLead } from "../core/next/build-lead.ts"
+import { buildStarted } from "../core/done/build.ts"
 import { listRuns } from "../core/run/registry.ts"
 import type { Ctx } from "../ctx.ts"
 import { locate } from "./api-locate.ts"
 
-/** The App's own "build started" test (resolveTaskAction): an implement log or a build lead. */
+/** The App's own "build started" test (resolveTaskAction): a session took the build. */
 export async function buildStartedElsewhere(ctx: Ctx, taskId: string): Promise<boolean> {
   const located = await locate(ctx, taskId)
   if (!located.ok) return false
   const { task } = located.data
   if (["verify", "shipped", "abandoned"].includes(task.stage)) return true
-  return (await ctx.fs.exists(implementLogPath(task))) || (await readBuildLead(ctx, task)) !== null
+  return buildStarted(ctx, task)
 }
 
 const COMING_UP = ["validated", "starting", "running"]

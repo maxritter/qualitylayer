@@ -1,23 +1,24 @@
 import { join } from "node:path"
 import { buildRevision } from "../../core/gate/revision.ts"
+import { taskFiles } from "../../core/git/task-change.ts"
 import { forTask } from "../../core/handoff/pick-build.ts"
 import { type EvidenceSource, safeScreenKey } from "../../core/review/screen-evidence.ts"
-import {
-  checkedScreenPng,
-  recordScreen,
-  type ScreenOutcome,
-  screenSurfaces,
-} from "../../core/review/screens.ts"
+import { checkedScreenPng, recordScreen, screenSurfaces } from "../../core/review/screens.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { findChrome, loopbackUrl, renderUrl, type UrlShotSpec } from "../../server/render.ts"
 import { clickOptions } from "../../server/render-states.ts"
-import { ADD_USAGE, addEvidenceCmd, evidenceSource, unknownEvidenceOption } from "./evidence-add.ts"
-import { captureSource } from "./evidence-capture.ts"
+import {
+  ADD_USAGE,
+  addEvidenceCmd,
+  evidenceSource,
+  pointedSource,
+  unknownEvidenceOption,
+} from "./evidence-add.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 const SHOT_USAGE =
-  "usage: qualitylayer evidence shot <key> --url <loopback URL> --run <id> --mode scripted|real-session [--step A<n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>]\nkey: use the Plan's named surface; a single-file task artifact artifacts/page.html#section uses page#section, keeping the section. Where the Plan names none, any name for the screen: letters, digits and dashes"
+  "usage: qualitylayer evidence shot <name> --url <local address> [--point <n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>] [--run <id>] [--mode scripted|real-session]   (a picture of the running product; --point says which Done means sentence it shows; the name is letters, digits and dashes)"
 
 const SHOT_OPTIONS = [
   "url",
@@ -28,6 +29,7 @@ const SHOT_OPTIONS = [
   "crop",
   "click",
   "run",
+  "point",
   "step",
   "mode",
 ]
@@ -149,14 +151,31 @@ async function screenNamed(ctx: Ctx, task: Task, key: string): Promise<NamedScre
     : null
 }
 
+/**
+ * What the task's code is right now, its commit and its own uncommitted files: the same before and after a
+ * picture means it shows one state of them. The address says nothing of which code it serves.
+ */
+async function captureSource(ctx: Ctx, task: Task): Promise<string> {
+  const head = await ctx.git.run(task.repoRoot, ["rev-parse", "--verify", "HEAD"], { fresh: true })
+  const { own } = await taskFiles(ctx, task)
+  const saved = own.map(async (path) => {
+    const at = await ctx.fs.stat?.(join(task.repoRoot, path)).catch(() => null)
+    return `${path} ${at?.mtimeMs ?? "gone"} ${at?.size ?? ""}`
+  })
+  return [head.stdout.trim(), ...(await Promise.all(saved))].join("\n")
+}
+
 async function captureSurfacePng(
   ctx: Ctx,
   task: Task,
   surface: { key: string; artifactDigest?: string },
   spec: { url: string; options: UrlShotSpec; revision: string },
-): Promise<{ outcome: ScreenOutcome; png?: Uint8Array }> {
+): Promise<Result<Uint8Array>> {
   const chrome = findChrome((name) => ctx.env.get(name))
-  if (!chrome) return { outcome: "skipped: no browser" }
+  if (!chrome)
+    return bad(
+      "No browser is installed that QualityLayer can use, so there is no picture. Take one with your own tool: qualitylayer evidence add <file> --point <n>",
+    )
   try {
     const source = await captureSource(ctx, task)
     const png = await renderUrl(chrome, spec.url, spec.options)
@@ -170,11 +189,10 @@ async function captureSurfacePng(
       throw new Error(
         "Task source or planned screen changed during capture; retry from a stable preview",
       )
-    return { outcome: "captured", png }
+    return ok(png)
   } catch (cause) {
-    return {
-      outcome: `unavailable: ${(cause as Error).message.replace(/\s+/g, " ").slice(0, 300)}`,
-    }
+    const why = (cause as Error).message.replace(/\s+/g, " ").slice(0, 300)
+    return bad(`No picture was taken: ${why}`)
   }
 }
 
@@ -186,28 +204,36 @@ async function saveScreenRecord(
   spec: { options: UrlShotSpec; height: number },
 ): Promise<Result<unknown>> {
   const revision = await buildRevision(ctx, task)
-  const { outcome, png } = await captureSurfacePng(ctx, task, surface, {
+  const from = await pointedSource(ctx, task, parsed.from)
+  if (!from.ok) return from
+  const taken = await captureSurfacePng(ctx, task, surface, {
     url: parsed.url,
     options: spec.options,
     revision,
   })
+  if (!taken.ok) return taken
   try {
     const row = await recordScreen(
       ctx,
       task,
       {
-        ...parsed.from,
+        ...from.data,
         key: parsed.key,
         url: parsed.url,
         ...spec.options,
         height: spec.height,
-        outcome,
+        outcome: "captured",
         artifactDigest: surface.artifactDigest,
         buildRevision: revision,
       },
-      png,
+      taken.data,
     )
-    return ok({ ...row, ...(row.file === null ? {} : { path: join(task.dir, row.file) }) })
+    const file = row.file ?? ""
+    return ok({
+      ...(row.point === undefined ? {} : { point: row.point }),
+      file,
+      path: join(task.dir, file),
+    })
   } catch (cause) {
     return bad((cause as Error).message)
   }

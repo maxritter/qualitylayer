@@ -29,7 +29,6 @@ import {
   chatAsk,
   type Host,
   msOf,
-  NEVER,
   parsedQuestionJson,
   questionUrl,
   terminalQuestions,
@@ -147,7 +146,6 @@ async function formatAppReply(
     ...(await takeMeanwhile(ctx, task)),
     ...(app !== undefined ? { app, cockpit: app } : {}),
     ...next,
-    never: NEVER,
   })
 }
 
@@ -181,7 +179,6 @@ async function askInApp(
       ...(await takeMeanwhile(ctx, task)),
       ...(app !== undefined ? { app, cockpit: app } : {}),
       then_do: already ? BUILD_ALREADY_ASKED : BUILD_ASKED,
-      never: NEVER,
     })
   }
   return formatAppReply(
@@ -193,10 +190,21 @@ async function askInApp(
   )
 }
 
-export async function askSingleCmd(
+export async function askSingleJson(
   ctx: Ctx,
   task: Host,
   raw: string,
+  flags: Record<string, string | true>,
+): Promise<Result<unknown>> {
+  const input = parsedQuestionJson(raw)
+  return input.ok ? askSingleCmd(ctx, task, input.data, flags) : input
+}
+
+/** Ask one question, given as the JSON form's fields. */
+export async function askSingleCmd(
+  ctx: Ctx,
+  task: Host,
+  input: unknown,
   flags: Record<string, string | true>,
 ): Promise<Result<unknown>> {
   if (flags["wait-seconds"] !== undefined && typeof flags["wait-seconds"] !== "string")
@@ -204,9 +212,7 @@ export async function askSingleCmd(
   const seconds = flags["wait-seconds"] === undefined ? undefined : Number(flags["wait-seconds"])
   if (seconds !== undefined && (!Number.isInteger(seconds) || seconds < 1 || seconds > 510))
     return err({ code: "bad_args", message: "--wait-seconds must be an integer from 1 to 510" })
-  const input = parsedQuestionJson(raw)
-  if (!input.ok) return input
-  const asked = await askQuestion(ctx, task, await asExitQuestion(ctx, task, input.data), {
+  const asked = await askQuestion(ctx, task, await asExitQuestion(ctx, task, input), {
     agent: detectAgent(ctx.env),
   })
   if (!asked.ok) return asked
@@ -214,7 +220,7 @@ export async function askSingleCmd(
     ? await askInChat(ctx, task, asked.data)
     : await askInApp(ctx, task, asked.data, seconds)
   // A fact over its limit was trimmed rather than refused: the reply says so once.
-  const warning = longFactsWarning(input.data)
+  const warning = longFactsWarning(input)
   return warning !== null && replied.ok && typeof replied.data === "object"
     ? ok({ ...replied.data, warnings: [warning] })
     : replied

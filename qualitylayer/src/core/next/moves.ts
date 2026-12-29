@@ -32,24 +32,9 @@ export type MoveState =
   | { stage: "none" }
   | { stage: "chat" }
   | { stage: "plan"; gate: PlanGate }
-  | {
-      stage: "implement"
-      started: boolean
-      unticked: number
-      unproven: number
-      /** The Plan has no Done means step: nothing is unproven because nothing can be proven. */
-      noStep?: true
-    }
-  | {
-      stage: "verify"
-      mode: VerifyMode
-      waiting?: "question"
-      noStep?: true
-      /** No fresh reviewer is due: the steps no green check proves on this code, or that the code moved. */
-      unjudged?: readonly string[] | "moved"
-      /** The Done means points the reviewer left for the person, not confirmed yet. */
-      confirm?: readonly number[]
-    }
+  /** `started`: a session builds it. */
+  | { stage: "implement"; started: boolean }
+  | { stage: "verify"; mode: VerifyMode; waiting?: "question" }
   | { stage: "shipped"; done?: boolean }
   | { stage: "abandoned" }
 
@@ -58,12 +43,17 @@ const START: Move = {
   does: "start a task at Plan",
   by: "agent",
 }
-const brief = (step: string): Move => ({
-  command: `qualitylayer brief ${step}`,
-  does: "the step's text, once per session",
+const DONE: Move = {
+  command: "qualitylayer done",
+  does: "once it is built and tested: the checks, what is missing, then the person's review",
   by: "agent",
-})
-const wait = (_what: string, does: string, by: Move["by"] = "person"): Move => ({
+}
+const TAKE: Move = {
+  command: "qualitylayer task takeover",
+  does: "this session works on the task: its text, where you do not have it",
+  by: "agent",
+}
+const wait = (does: string, by: Move["by"] = "person"): Move => ({
   command: "qualitylayer next",
   does,
   by,
@@ -97,66 +87,36 @@ const STATIC_STAGE_MOVES: Record<"none" | "chat" | "shipped" | "abandoned", Move
 /** The moves legal now. Every state holds a move the agent can take alone, or a wait on the person. */
 export function movesOf(state: MoveState): Move[] {
   if (state.stage === "plan") return planMoves(state.gate)
-  if (state.stage === "implement") return implementMoves(state)
+  if (state.stage === "implement") return [DONE, TAKE]
   if (state.stage === "verify")
     return state.waiting
-      ? [wait(state.waiting, "end your turn and check again after the person responds")]
-      : [...unprovenMoves(state.unjudged), ...verifyMoves(state.mode)]
+      ? [wait("end your turn and check again after the person responds")]
+      : VERIFY_MOVES[state.mode]
   if (state.stage === "shipped" && state.done === true) return []
   return STATIC_STAGE_MOVES[state.stage]
 }
 
-const PLAN_NONE_MOVES: Move[] = [
-  brief("plan"),
-  {
-    command: "qualitylayer plan draft",
-    does: "validate the Plan; start the enabled review or reuse its existing run",
-    by: "agent",
-  },
-  {
-    command: "qualitylayer gate open plan",
-    does: "ask the person to approve the Plan",
-    by: "agent",
-  },
-]
+const ASK_APPROVAL: Move = {
+  command: "qualitylayer gate open plan",
+  does: "once the agreement is written: ask the person to approve it",
+  by: "agent",
+}
 
 const PLAN_GATE_MOVES: Record<PlanGate, Move[]> = {
+  none: [ASK_APPROVAL, TAKE],
+  "earlier-approval": [ASK_APPROVAL, TAKE],
   reviewing: [
-    wait(
-      "review",
-      "end your turn cleanly; QualityLayer wakes you when the Plan's reviewers finish",
-      "agent",
-    ),
-    brief("plan"),
+    wait("end your turn cleanly; QualityLayer wakes you when the Plan's reviewers finish", "agent"),
   ],
   reviewed: [
-    {
-      command: "qualitylayer gate open plan",
-      does: "unlock Approve once each finding in reviews/plan.md is answered",
-      by: "agent",
-    },
-    {
-      command: "qualitylayer plan draft",
-      does: "validate the Plan; start the enabled review or reuse its existing run",
-      by: "agent",
-    },
+    { ...ASK_APPROVAL, does: "unlock Approve once each finding in reviews/plan.md is answered" },
   ],
   open: [
     wait(
-      "approval",
       "end your turn cleanly while the person reads; QualityLayer wakes you when they approve or comment",
     ),
     APPROVED_HERE,
-    {
-      command: "qualitylayer plan draft",
-      does: "validate the Plan; start the enabled review or reuse its existing run",
-      by: "agent",
-    },
-    {
-      command: "qualitylayer gate open plan",
-      does: "reopen the gate after folding a comment in; under Verify only or Autonomous, auto-approve once nothing blocks it",
-      by: "agent",
-    },
+    { ...ASK_APPROVAL, does: "ask again after you changed the agreement" },
   ],
   changes: [
     {
@@ -164,142 +124,26 @@ const PLAN_GATE_MOVES: Record<PlanGate, Move[]> = {
       does: "read the person's comments, then apply and resolve them",
       by: "agent",
     },
-    {
-      command: "qualitylayer gate open plan",
-      does: "ask again once they are applied",
-      by: "agent",
-    },
+    { ...ASK_APPROVAL, does: "ask again once they are applied" },
   ],
-  approved: [
-    {
-      command: "qualitylayer build start",
-      does: "take the approved Plan's build here",
-      by: "agent",
-    },
+  approved: [DONE, TAKE],
+}
+
+const planMoves = (gate: PlanGate): Move[] => PLAN_GATE_MOVES[gate]
+
+const VERIFY_MOVES: Record<VerifyMode, Move[]> = {
+  checking: [DONE, TAKE],
+  fixing: [DONE, TAKE],
+  asked: [DONE, TAKE],
+  yours: [
+    wait("end your turn cleanly; QualityLayer wakes you when the person approves or comments"),
+    APPROVED_HERE,
+    { ...DONE, does: "after a change to the code" },
   ],
-  "earlier-approval": PLAN_NONE_MOVES,
-  none: PLAN_NONE_MOVES,
-}
-
-function planMoves(gate: PlanGate): Move[] {
-  return PLAN_GATE_MOVES[gate]
-}
-
-function implementMoves(state: Extract<MoveState, { stage: "implement" }>): Move[] {
-  if (!state.started)
-    return [
-      {
-        command: "qualitylayer build start",
-        does: "take the build here and get its text",
-        by: "agent",
-      },
-    ]
-  const moves: Move[] = [
-    {
-      command: 'qualitylayer progress "<line>" --for T<n>',
-      does: "say what is being built",
-      by: "agent",
-    },
-    { command: "qualitylayer check task T<n>", does: "record a card's focused check", by: "agent" },
-  ]
-  if (state.unproven > 0) moves.push(PROVE_STEP)
-  if (state.unticked === 0 && state.unproven === 0)
-    moves.unshift({
-      command: "qualitylayer build done",
-      does: "the build is ready: start Verify",
-      by: "agent",
-    })
-  else
-    moves.push({
-      command: 'qualitylayer build done --defer "<why>"',
-      does: "start Verify with cards or steps still open",
-      by: "agent",
-    })
-  return [...moves, brief("implement")]
-}
-
-const PROVE_STEP: Move = {
-  command: "qualitylayer check step A<n> -- <program> <args…>",
-  does: "run the command that proves a Done means step on the built tree and record it",
-  by: "agent",
-}
-
-const PROVE_ALL: Move = {
-  command: "qualitylayer check steps",
-  does: "prove every card and Done means step whose pass is missing or older than the code, in one call",
-  by: "agent",
-}
-
-/** The steps no check proves on this code, where no fresh reviewer is due, come before every other move. */
-const unprovenMoves = (unjudged: readonly string[] | "moved" | undefined): Move[] =>
-  unjudged !== undefined && unjudged !== "moved" && unjudged.length > 0 ? [PROVE_ALL] : []
-
-function verifyMoves(mode: VerifyMode): Move[] {
-  switch (mode) {
-    case "checking":
-      return [
-        brief("verify"),
-        {
-          command: "qualitylayer verify --json",
-          does: "0-token deterministic checks, security scans, and Qlty",
-          by: "agent",
-        },
-        {
-          command: "qualitylayer verify judge",
-          does: "hand out the fresh reviewer, or read its verdict once it has finished",
-          by: "agent",
-        },
-      ]
-    case "fixing":
-      return [
-        {
-          command: "qualitylayer verify fix",
-          does: "fix actionable failures within the approved scope",
-          by: "agent",
-        },
-        {
-          command: "qualitylayer verify recheck",
-          does: "a fresh reviewer rechecks what failed and what the change affected",
-          by: "agent",
-        },
-        {
-          command: "qualitylayer check steps T<n> A<n> …",
-          does: "while the reviewer reads: prove again only the cards and steps the fix affects, named in one call",
-          by: "agent",
-        },
-      ]
-    case "asked":
-      return [
-        wait("answer", "end your turn cleanly once they are asked; QualityLayer wakes you"),
-        {
-          command: "qualitylayer verify judge",
-          does: "the question for the person, or what their answer calls for",
-          by: "agent",
-        },
-      ]
-    case "yours":
-      return [
-        wait(
-          "approval",
-          "end your turn cleanly; QualityLayer wakes you when the person approves or comments",
-        ),
-        APPROVED_HERE,
-        { command: "qualitylayer verify recheck", does: "recheck after a fix", by: "agent" },
-      ]
-    case "rechecking":
-      return [
-        {
-          command: "qualitylayer verify recheck",
-          does: "recheck the fix for their comment",
-          by: "agent",
-        },
-        wait(
-          "approval",
-          "end your turn cleanly while waiting; their approval still saves during recheck",
-        ),
-        APPROVED_HERE,
-      ]
-  }
+  rechecking: [
+    { ...DONE, does: "check the change made since the review opened; their approval still saves" },
+    APPROVED_HERE,
+  ],
 }
 
 /** Who a state waits for, when it waits for someone other than the agent; null when the agent moves. */
@@ -311,37 +155,21 @@ export function waitingFor(state: MoveState): string | null {
         ? "the Plan's reviewers"
         : null
   if (state.stage === "verify" && state.waiting) return "the person's answer"
-  if (state.stage === "verify")
-    return state.mode === "asked"
-      ? "what only the person can do"
-      : state.mode === "yours"
-        ? "the person's review and approval"
-        : null
-  return null
-}
-
-/** The step a state's brief is for, or null where no step text applies. */
-export function briefStepOf(state: MoveState): "plan" | "implement" | "verify" | null {
-  return state.stage === "plan" || state.stage === "implement" || state.stage === "verify"
-    ? state.stage
+  return state.stage === "verify" && state.mode === "yours"
+    ? "the person's review and approval"
     : null
 }
 
-const DONE_VERB_BY_STAGE: Partial<Record<MoveState["stage"], string>> = {
-  plan: "qualitylayer plan draft, then qualitylayer gate open plan",
-  implement: "qualitylayer build done",
-  verify: "qualitylayer verify judge",
-}
+const BUILDS: ReadonlySet<string> = new Set(["implement", "verify"])
 
 const STATIC_MEANT_VERBS: Record<string, string> = {
-  judge: "qualitylayer verify judge",
-  rerun: "qualitylayer verify recheck",
-  round: "qualitylayer verify fix",
-  keep: 'qualitylayer verify keep-red "<why>"',
+  judge: DONE.command,
+  rerun: DONE.command,
+  round: DONE.command,
+  keep: 'qualitylayer done --leave "<id>" --why "<why>"',
   abandon: "qualitylayer task abandon",
-  implement: "qualitylayer build start",
+  implement: TAKE.command,
   accept: "qualitylayer next",
-  "outline-early": "qualitylayer build start, once the Plan is approved",
 }
 
 /**
@@ -360,6 +188,7 @@ export function meantVerb(words: string, state: MoveState): string | null {
   if (/^show\s+me\b/i.test(said))
     return `qualitylayer show ${said.replace(/^show\s+me\b[:,]?\s*/i, "") || "<topic>"}`
   const word = said.toLowerCase().split(/\s+/)[0] ?? ""
-  if (word === "done") return DONE_VERB_BY_STAGE[state.stage] ?? null
+  if (word === "done" && state.stage === "plan") return ASK_APPROVAL.command
+  if (word === "done") return BUILDS.has(state.stage) ? DONE.command : null
   return ownValue(STATIC_MEANT_VERBS, word) ?? null
 }

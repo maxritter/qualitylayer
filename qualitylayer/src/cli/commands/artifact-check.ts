@@ -4,7 +4,7 @@ import { basename, relative } from "node:path"
 import { artifactMeta } from "../../core/artifact/format.ts"
 import { missingTargets } from "../../core/artifact/missing-targets.ts"
 import { pageSections, plainArtifactCheck } from "../../core/artifact/plain-check.ts"
-import type { ArtifactFile } from "../../core/artifact/store.ts"
+import type { ArtifactFile, ArtifactHome } from "../../core/artifact/store.ts"
 import { quotedBlock } from "../../core/quoted.ts"
 import { isReceivedAt } from "../../core/share/received.ts"
 import { stopOfFile } from "../../core/stop/stops.ts"
@@ -22,6 +22,7 @@ import {
   pagesToCheck,
   type Where,
 } from "./artifact-shared.ts"
+import { saveSheet } from "./artifact-sheet.ts"
 import { drawViews, matrixViews } from "./artifact-shot.ts"
 import { codeFindings, drawnPage, pictureFindings, taskOfHome } from "./artifact-stop-page.ts"
 
@@ -40,13 +41,21 @@ function undrawn<S extends Source>(source: S, next = NOT_SEEN) {
   return { ...checked, next }
 }
 
-/** `artifact check --render`: the source check, then the matrix; what the page raised is a finding. */
+/** What `artifact check --render` looks at. */
+type Looked = {
+  at: Where
+  home: ArtifactHome
+  entry: ArtifactFile
+  /** The page the person reads at a stop; null for any other artifact. */
+  stopPage: string | null
+}
+
+/** `artifact check --render`: the source check, then every view in one picture; what the page raised is a finding. */
 async function renderCheck<S extends Source>(
   ctx: Ctx,
   html: string,
   source: S,
-  /** The name of a stop's page, which the person reads inside the App; null for any other artifact. */
-  stopPage: string | null,
+  { stopPage, ...of }: Looked,
 ) {
   const chrome = findChrome((n) => ctx.env.get(n))
   const unrendered = (reason: string, next?: string) => ({
@@ -54,19 +63,25 @@ async function renderCheck<S extends Source>(
     notes: [...(source.notes ?? []), `Not rendered, so runtime errors are unchecked: ${reason}`],
   })
   if (chrome === null) return unrendered(NO_CHROME)
+  const views =
+    stopPage === null
+      ? matrixViews(artifactMeta(html).width ?? 1280, html)
+      : matrixViews(STOP_WIDTH, html, stopPage)
   let drawn: Awaited<ReturnType<typeof drawViews>>
+  let sheet: string | null
   // The page as it drew itself: a page that builds its sections with JavaScript lists them here.
   let rendered: string | undefined
   try {
     drawn = await drawViews(
       chrome,
       html,
-      matrixViews(artifactMeta(html).width ?? 1280, html, stopPage ?? ""),
+      views,
       { probeResponsive: true, probeBlank: true, probeCuts: true },
       (drawnHtml) => {
         rendered = drawnHtml
       },
     )
+    sheet = await saveSheet(ctx, chrome, of, drawn)
   } catch (cause) {
     return unrendered(cause instanceof Error ? cause.message : String(cause), NOT_DRAWN)
   }
@@ -77,33 +92,41 @@ async function renderCheck<S extends Source>(
     ...(rendered === undefined ? [] : missingTargets(rendered)),
   ]
   const findings = [...source.findings, ...renderIssues]
-  const sizes = [...new Set(drawn.map((v) => v.width))].join(" and ")
-  const switched = declaresViews(html)
-  const look =
-    stopPage === null
-      ? `${DESIGN_LOOK}${switched ? " --views shows every side of its switches in one picture." : ""}`
-      : `Look at it: qualitylayer artifact shot ${stopPage}${switched ? " --views, which shows every side of its switches" : ""}, and once with --width ${drawn.at(-1)?.width}, as the App shows it beside the agent.`
-  const next = `The page loaded at ${sizes} px in light and dark, ${renderIssues.length ? "with the issues above" : "with no runtime errors or blocked requests"}. ${[unseenWords(drawn), look].filter(Boolean).join(" ")}`
+  const sides = declaresViews(html)
+    ? ` It shows each switch as the page opens; \`qualitylayer artifact shot ${stopPage ?? of.entry.name} --views\` shows every side.`
+    : ""
+  const next = [
+    findings.length > 0 ? "Correct the findings, and look" : "Look",
+    ` at \`picture\`, the whole page in both themes and widths.${sides}`,
+    ...[unseenWords(drawn)].filter(Boolean).map((words) => ` ${words}`),
+  ].join("")
   // The source check's follow-up asks for the render that just happened.
-  const { then_do: _render, ...checked } = source as S & { then_do?: string }
+  const {
+    then_do: _render,
+    sections: _sections,
+    ...checked
+  } = source as S & {
+    then_do?: string
+    sections?: unknown
+  }
   return {
     ...checked,
-    ...(rendered !== undefined ? { sections: pageSections(rendered) } : {}),
+    ...(stopPage === null && rendered !== undefined ? { sections: pageSections(rendered) } : {}),
     valid: findings.length === 0,
     findings,
-    verification: "source and render",
+    ...(sheet === null ? {} : { picture: sheet }),
     next,
   }
 }
+
+/** A stop's page is read at up to this width; beside the agent it is the narrow one. */
+const STOP_WIDTH = 1200
 
 const STAYS_LIGHT = {
   rule: "dark-theme",
   message:
     'The page does not follow the dark theme: there it stays light, and the App shows it as a light card. Use the --ql- variables it started with for its ground and text, or give your own colours a dark value under :root[data-theme="dark"].',
 }
-
-const DESIGN_LOOK =
-  "Look at the pictures with artifact shot --matrix and exercise the main path and recovery."
 
 function collectRenderFindings(drawn: Awaited<ReturnType<typeof drawViews>>) {
   const findings: { rule: string; message: string }[] = []
@@ -137,8 +160,8 @@ const sourceCheck = <S extends Source>(ctx: Ctx, source: S) =>
 
 async function checkDesign(
   ctx: Ctx,
-  root: string,
-  scope: string,
+  at: Where,
+  home: ArtifactHome,
   entry: ArtifactFile,
   flags: ArtifactFlags,
 ): Promise<Result<unknown>> {
@@ -147,11 +170,15 @@ async function checkDesign(
   const checked = await designCheck(entry)
   if (!checked.ok) return checked
   const { html, source } = checked.data
-  const about = { scope, file: relative(root, entry.path), path: entry.path }
+  const about = {
+    scope: home.scope,
+    file: relative(at.repo.root, entry.path),
+    path: entry.path,
+  }
   return ok({
     ...about,
     ...(flags.render === true
-      ? await renderCheck(ctx, html, source, null)
+      ? await renderCheck(ctx, html, source, { at, home, entry, stopPage: null })
       : sourceCheck(ctx, source)),
   })
 }
@@ -171,7 +198,7 @@ export async function checkArtifactCmd(
   const found = await locateArtifact(ctx, at, name, flags.project === true)
   if (!found.ok) return found
   if (isDesign(found.data.entry))
-    return checkDesign(ctx, at.repo.root, found.data.home.scope, found.data.entry, flags)
+    return checkDesign(ctx, at, found.data.home, found.data.entry, flags)
   const selected = await pagesToCheck(at, found.data, flags.page)
   if (!selected.ok) return selected
   const results = []
@@ -208,7 +235,14 @@ export async function checkArtifactCmd(
     }
     const drawn = await drawnPage(ctx, task, entry, checked.data.html)
     const asked = { ...source, findings: [...findings, ...drawn.findings] }
-    results.push(await renderCheck(ctx, drawn.html, asked, stopPage ? name : null))
+    results.push(
+      await renderCheck(ctx, drawn.html, asked, {
+        at,
+        home: found.data.home,
+        entry,
+        stopPage: stopPage ? name : null,
+      }),
+    )
   }
   const told = (await isReceivedAt(ctx, found.data.entry.path))
     ? results.map(withTheirSections)

@@ -62,7 +62,6 @@ describe("planning: the Plan to the stop before Implement", () => {
     expect((await repo.run(["question", "answered", "Text"])).json.ok).toBe(false)
     await typedInChat(repo, "plan-session", "Text")
     expect((await repo.run(["question", "answered", "Text"])).json.ok).toBe(true)
-    expect((await repo.run(["plan", "draft"])).json.ok).toBe(true)
   })
 
   test("a feature runs the Plan and stops with the prompt for Implement", async () => {
@@ -133,7 +132,6 @@ describe("planning: the Plan to the stop before Implement", () => {
     // The chat cannot approve anything: `accept` after `next` is no way past the Plan.
     expect((await repo.run(["next", "accept"])).json.ok).not.toBe(false)
     expect(frontmatterOf(await Bun.file(join(dir, "01-plan.md")).text()).stage).toBe("plan")
-    expect((await repo.run(["plan", "draft"])).json.ok).toBe(true)
     expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
     expect(frontmatterOf(await Bun.file(join(dir, "01-plan.md")).text()).stage).toBe("plan")
     expect((await approveInCockpit(repo, { slug })).status).toBe(200)
@@ -182,7 +180,6 @@ describe("planning: the Plan to the stop before Implement", () => {
     expect(
       (await repo.run(["comments", "resolve", "all", "--answer", "Named it."])).json.remaining,
     ).toBe(0)
-    expect((await repo.run(["plan", "draft"])).json.ok).toBe(true)
     expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
     expect((await approveInCockpit(repo, { slug: trace.taskSlug })).status).toBe(200)
     expect((await repo.run(["next"])).json).toMatchObject({

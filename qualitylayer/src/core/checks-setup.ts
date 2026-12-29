@@ -3,7 +3,6 @@
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { readCheckProgress } from "./check-progress.ts"
 import { commandsFor } from "./checks-commands.ts"
-import { withOwnEdits } from "./checks-keys.ts"
 import { notRunReason } from "./checks-messages.ts"
 import {
   type CheckScope,
@@ -12,10 +11,11 @@ import {
   scopeName,
   shortRev,
 } from "./checks-runner.ts"
-import { buildOwnPaths, buildRevision } from "./gate/revision.ts"
+import { buildRevision } from "./gate/revision.ts"
 import { implementRepository } from "./git/implement-repository.ts"
 import { foreignLooseEdits } from "./git/session-edits.ts"
 import { onSliceTree, ownFiles } from "./git/slice-tree.ts"
+import { taskFiles } from "./git/task-change.ts"
 import { selectedReviewCandidate } from "./review-candidate.ts"
 import type { Task } from "./task/store.ts"
 
@@ -100,14 +100,10 @@ export async function buildIsolatedJudge(
   },
 ): Promise<{ judge: CommandRunner; hasOwnScope: boolean }> {
   const { scope, runner, skipIsolation, whose } = params
-  const named = skipIsolation
-    ? null
-    : scope.kind === "all"
-      ? await buildOwnPaths(ctx, task).catch(() => null)
-      : await ownFiles(ctx, task, scope)
-  if (named === null) return { judge: runner, hasOwnScope: false }
+  if (skipIsolation) return { judge: runner, hasOwnScope: false }
   const repoIds = { id: task.repoId, root: task.repoRoot }
-  const own = await withOwnEdits(ctx, task, named)
+  const { own: changed } = await taskFiles(ctx, task)
+  const own = scope.kind === "all" ? changed : await ownFiles(ctx, task, scope)
   const notRunIn = (ran: Ran, command: string, cwd: string) => notRunReason(ctx, command, cwd, ran)
   const theirs = (paths: string[]) => foreignLooseEdits(ctx, repoIds, task.slug, paths)
   return {

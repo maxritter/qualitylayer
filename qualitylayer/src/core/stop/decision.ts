@@ -4,9 +4,9 @@
 
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
-import { filled, packed } from "./fill.ts"
+import { filled } from "./fill.ts"
 import { stopPageName } from "./names.ts"
-import { readStopPage, type StopPageFile } from "./page.ts"
+import { packed, readStopPage, type StopPageFile } from "./page.ts"
 import { mixedDigest, type PageStamp, unopenedDigest } from "./page-stamp.ts"
 import { forgetPageCopy, type KeptCopy, keepPageCopy } from "./record.ts"
 import { keepShown, lastShown, readShown, wasShown } from "./shown.ts"

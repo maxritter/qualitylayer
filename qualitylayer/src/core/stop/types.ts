@@ -59,6 +59,8 @@ export type StopPage = {
   changedSinceApproval: boolean
   /** An earlier copy the person saw or approved is kept, so the two can be compared. */
   compare: boolean
+  /** The Plan's approved page, shown for a result that has no page of its own. */
+  standsIn?: true
 }
 
 export type StopView = {

@@ -1,6 +1,7 @@
 // `qualitylayer task takeover [<task>] [--task <slug>] [--force]`:
-// transfer an open task's session ownership to the calling session.
+// this session works on the task from now on, and gets its text.
 
+import { withManagedRunNext } from "../../core/run/bind.ts"
 import { takeoverTask } from "../../core/task/takeover.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import { extractTaskFlag, parseArgs } from "./shared.ts"
@@ -26,8 +27,7 @@ export async function takeoverCmd(ctx: Ctx, rawArgs: string[]): Promise<Result<u
       message: `pass either <task> or --task <slug>, not two different tasks (${positionalSlug} vs ${flagSlug})`,
     })
   }
-  return takeoverTask(ctx, {
-    slug: positionalSlug || flagSlug,
-    force: flags.force === true,
-  })
+  return withManagedRunNext(ctx, [], (bound) =>
+    takeoverTask(bound, { slug: positionalSlug || flagSlug, force: flags.force === true }),
+  )
 }

@@ -1,26 +1,20 @@
 // A new task's first Plan reply names the open tasks of the project that look like the same work,
 // so the agent can reuse one, archive it or deliberately diverge before two builds write the same
-// files. Cheap on purpose: the tasks' titles, a word overlap, at most three tasks, one cards file
-// read for each; nothing is kept and nothing runs in the background.
+// files. Cheap on purpose: the tasks' titles, a word overlap, at most three tasks; nothing is kept and
+// nothing runs in the background.
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { allTasks } from "../docs/outline.ts"
-import { readCards } from "../docs/outline-files.ts"
 import type { RepoRef } from "../paths.ts"
-import { STAGE_ORDER } from "./stages.ts"
 import { isTerminal, listTasks, type Task } from "./store.ts"
 
 export type SimilarTask = {
   task: string
   title: string
   stage: string
-  /** The Files its task cards plan to change, when it has them. */
-  files: string[]
 }
 
 const SHOWN = 3
-const FILES_SHOWN = 5
 /** Tasks looked at: the newest ones; an older folder is not what a new request repeats. */
 const SCANNED = 40
 
@@ -49,12 +43,6 @@ export function overlap(a: Set<string>, b: Set<string>): { shared: number; share
   return { shared, share: smaller === 0 ? 0 : shared / smaller }
 }
 
-async function plannedFiles(ctx: Ctx, task: Task): Promise<string[]> {
-  if (STAGE_ORDER.indexOf(task.stage) < STAGE_ORDER.indexOf("implement")) return []
-  const files = allTasks(await readCards(ctx, task.dir)).flatMap((t) => t.files)
-  return [...new Set(files)].slice(0, FILES_SHOWN)
-}
-
 /**
  * The open tasks of the repository whose title looks like this one's, best match first. Titles
  * only: a request repeats the words every request is written with, which made unrelated tasks match.
@@ -77,40 +65,15 @@ export async function similarOpenTasks(
     if (shared >= 2 && share >= 0.4) scored.push({ task, shared })
   }
   scored.sort((a, b) => b.shared - a.shared)
-  return Promise.all(
-    scored.slice(0, SHOWN).map(async ({ task }) => ({
-      task: task.slug,
-      title: task.title,
-      stage: task.stage,
-      files: await plannedFiles(ctx, task),
-    })),
-  )
+  return scored
+    .slice(0, SHOWN)
+    .map(({ task }) => ({ task: task.slug, title: task.title, stage: task.stage }))
 }
 
-/**
- * What a started task's reply adds: the sentence (with its leading space) and the `similar_open_tasks`
- * field. Both are empty when the task is only continued or nothing looks alike.
- */
-export async function similarNote(
-  ctx: Ctx,
-  repo: RepoRef,
-  task: Task,
-  created: boolean,
-): Promise<{ line: string; fields: { similar_open_tasks?: SimilarTask[] } }> {
-  const similar = created ? await similarOpenTasks(ctx, repo, task) : []
-  const line = similarLine(similar)
-  return {
-    line: line === "" ? "" : ` ${line}`,
-    fields: similar.length > 0 ? { similar_open_tasks: similar } : {},
-  }
-}
-
-/** One sentence for the first Plan reply, empty without a similar task. */
-export function similarLine(similar: SimilarTask[]): string {
+/** The sentence a new task's reply adds, with its leading space; empty when nothing looks alike. */
+export async function similarNote(ctx: Ctx, repo: RepoRef, task: Task): Promise<string> {
+  const similar = await similarOpenTasks(ctx, repo, task)
   if (similar.length === 0) return ""
-  const parts = similar.map(
-    (s) =>
-      `\`${s.task}\` (${s.stage}${s.files.length > 0 ? `; plans ${s.files.map((f) => `\`${f}\``).join(", ")}` : ""})`,
-  )
-  return `This project already has ${similar.length === 1 ? "an open task" : "open tasks"} that ${similar.length === 1 ? "looks" : "look"} like the same work: ${parts.join("; ")}. Ask the user whether to reuse ${similar.length === 1 ? "it" : "one"} or start a separate task (never archive an existing task unless the user explicitly asks).`
+  const named = similar.map(({ task: slug, stage }) => `\`${slug}\` (${stage})`).join(", ")
+  return ` Open here already and much alike: ${named}. Ask whether this belongs to ${similar.length === 1 ? "it" : "one of them"}; archive none unasked.`
 }

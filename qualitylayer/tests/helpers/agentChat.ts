@@ -7,7 +7,8 @@ import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { claudeTranscript } from "./pickerTranscript.ts"
 import { underItsAgent } from "./processesAbove.ts"
 
-const SESSION = "5a1f0c52-8d1e-4c55-9d57-2f2b6c1d7e10"
+/** The chat's id: a walk of the same agent sets it as its CLAUDE_CODE_SESSION_ID. */
+export const SESSION = "5a1f0c52-8d1e-4c55-9d57-2f2b6c1d7e10"
 
 /** The context of an agent in `cwd` whose person typed `messages`; none leaves no record at all. */
 export async function agentChat(

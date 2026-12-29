@@ -7,12 +7,10 @@ import type { Answers } from "./config-values.ts"
 import { factoryStartPayload } from "./factory-runtime/stage-compass.ts"
 import { flowStepOf } from "./flow.ts"
 import { movesOf } from "./next/moves.ts"
-import { planPayload, planText } from "./next/plan.ts"
 import type { NextPayload } from "./next/shared.ts"
 import { waitingShips } from "./next/ship.ts"
-import { askPlaceFirst, startedPayload } from "./next/start.ts"
+import { startedPayload } from "./next/start.ts"
 import { finish } from "./next.ts"
-import { onceText } from "./next-brief.ts"
 import type { RepoRef } from "./paths.ts"
 import { reviewBrief } from "./review/review-only-brief.ts"
 import { startReviewTask } from "./review/review-only-start.ts"
@@ -54,21 +52,13 @@ export async function startFromPlan(
   })
   if (!adopted.ok) return adopted
   const { task, created } = adopted.data
-  const message = `${created ? "Started a new task" : "Continuing the task"} from your existing plan: ${task.slug}. The plan is kept exactly as given in ${await originalFile(ctx, task)}; the Plan maps it.`
   if (options.script === true)
-    return ok({ ...waitingAtPlan(task), title: await titleForAgent(ctx, task), message })
-  const payload = await planPayload(ctx, task)
-  const raw = {
-    ...payload,
-    ...(created ? { created: true } : { already: true }),
-    message,
-    ...(await askPlaceFirst(ctx, task, String(payload.instructions ?? ""), message)),
-  }
-  const deduped = await onceText(ctx, task, "plan", raw, {
-    setAlready: false,
-    baseText: planText(task),
-  })
-  return finish(ctx, task, "task start", ok(deduped))
+    return ok({
+      ...waitingAtPlan(task),
+      title: await titleForAgent(ctx, task),
+      message: `The plan is kept exactly as given in ${await originalFile(ctx, task)}.`,
+    })
+  return finish(ctx, task, "task start", ok(await startedPayload(ctx, repo, task, { created })))
 }
 
 /** The answers and script mark `startTask` takes from a start's options, each only when given. */
@@ -145,18 +135,15 @@ export async function startWorkflowTask(
         ? { ...scriptedStart(task, "chat"), moves: movesOf({ stage: "chat" }) }
         : waitingAtPlan(task),
     )
-  const payload = await startedPayload(ctx, repo, task, created)
-  const waiting = (await waitingShips(ctx, repo)).map(({ slug }) => ({
-    task: slug,
-    command: `qualitylayer ship --task ${slug}`,
-  }))
-  const deduped = chat
-    ? payload
-    : await onceText(ctx, task, "plan", payload, { setAlready: false, baseText: planText(task) })
+  const waiting = (await waitingShips(ctx, repo)).map(({ slug }) => `\`${slug}\``)
+  const lead =
+    waiting.length > 0
+      ? ` Approved and not shipped yet: ${waiting.join(", ")} (\`qualitylayer ship --task <name>\`).`
+      : ""
   return finish(
     ctx,
     task,
     "task start",
-    ok(waiting.length ? { ...deduped, ship_waiting: waiting } : deduped),
+    ok(await startedPayload(ctx, repo, task, { created, lead })),
   )
 }

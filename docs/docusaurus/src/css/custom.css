@@ -168,7 +168,7 @@
 
 /* Blog: a centred title, one column of text and pictures wider than it. */
 .qb-page { --qb-text: 680px; --qb-wide: 1000px; width: min(100% - 40px, var(--qb-wide)); margin: 0 auto; padding: 72px 0 96px; }
-.qb-head { max-width: 820px; margin: 0 auto 56px; text-align: center; }
+.qb-head { max-width: 820px; margin: 0 auto 40px; text-align: center; }
 .qb-page h1 { margin: 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.08; letter-spacing: -.04em; text-wrap: balance; }
 .qb-date { margin: 0 0 16px; color: var(--ql-text-dim); font-size: 15px; }
 .qb-lead { max-width: 640px; margin: 20px auto 0; color: var(--ql-text-muted); font-size: 20px; line-height: 1.5; text-wrap: balance; }
@@ -184,6 +184,7 @@
 .qb-body > .ql-table { margin-block: 32px; }
 .qb-body > .ql-table table { font-size: 16px; font-variant-numeric: tabular-nums; }
 .qb-body > .qb-figure { max-width: var(--qb-wide); margin-block: 44px; }
+.qb-body > .qb-figure:first-child { margin-top: 0; }
 .qb-figure img { border: 0; }
 .qb-figure figcaption { max-width: var(--qb-text); margin: 16px auto 0; color: var(--ql-text-dim); font-size: 14.5px; line-height: 1.5; text-align: center; text-wrap: balance; }
 .qb-back { max-width: var(--qb-text); margin: 64px auto 0; padding-top: 24px; border-top: 1px solid var(--ql-border); }

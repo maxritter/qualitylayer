@@ -1,6 +1,6 @@
 /**
  * A factory's YAML in four parts beside its Blueprint.
- * Each snippet validates as printed: tests/scripts/documented-factory-yaml.test.ts pastes it into a factory.
+ * Each snippet is valid as printed.
  */
 import { useRef, useState, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowRight, Blocks, FileCode2, Layers, Zap } from "lucide-react";

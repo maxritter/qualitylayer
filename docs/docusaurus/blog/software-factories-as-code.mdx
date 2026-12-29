@@ -1,6 +1,6 @@
 ---
 title: Software factories as code
-description: With QualityLayer 16, the way your coding agents work is a file in your repository. Wherever they need you, you get one page to read instead of a long document.
+description: With QualityLayer 16, the way your coding agents work is a file in your repository.
 slug: software-factories-as-code
 date: 2026-12-28
 category: Announcement
@@ -14,25 +14,21 @@ mdx:
 
 import { FactoryAsCode, Screenshot } from "@site/src/components/blog";
 
-Give a coding agent the same bug on Monday and again on Thursday. On Monday it reproduces the problem, writes a test and makes a small fix. On Thursday it edits five files and tells you that everything works. During the review you find out that it never ran the tests.
+<Screenshot
+  name="software-factories-as-code/factory"
+  alt="The Standard factory in the QualityLayer App: Plan, Implement and Verify as a drawing with the two approvals, and its settings beside it"
+  width={2664}
+  height={1824}
+  caption="Change a setting beside the drawing, edit the file, or ask your agent. The drawing follows."
+/>
 
 {/* truncate */}
 
-The model is rarely what went wrong. What is missing is the part a good team puts around every change: what has to be shown first, who looks at the code, and when somebody asks you. Most of us keep that in our heads, or in a long prompt that the agent follows on good days.
+Give a coding agent the same bug twice. On Monday it writes a test and makes a small fix. On Thursday it edits five files, tells you that everything works, and never ran the tests.
 
-With QualityLayer 16 you write it down. A factory is a YAML file in your repository that names the stages a change goes through, the checks between them and the points where a person decides. Your own agents do the work. QualityLayer moves the change from stage to stage, runs the checks itself and stops when it is your turn. There the agent hands you one page, drawn for this change.
+A factory gives both days the same path. The file names the stages, the checks between them and where you approve. Your own agents do the work.
 
 <FactoryAsCode caption="The Bugfix factory, shortened, and the path it draws. The agent waits at every stage you approve." />
-
-In the App you see both sides at once. Copy a factory into your repository, then edit the file, change its settings beside the drawing or ask your agent. The drawing follows.
-
-<Screenshot
-  name="software-factories-as-code/studio"
-  alt="The Bugfix factory in the QualityLayer App: its stages as a drawing on the left, its YAML on the right"
-  width={2256}
-  height={2100}
-  caption="The same factory in the App, with the drawing on the left and the YAML on the right."
-/>
 
 ## Why it is a file, and why it is yours
 

@@ -30,8 +30,7 @@ type Tone = "plan" | "implement" | "verify";
 type Stage = { yaml: string; name: string; line: string; tone: Tone; yours: boolean };
 
 /**
- * The Bugfix factory, stage by stage. Every line is in factory/blueprints/bugfix/factory.yaml:
- * qualitylayer/tests/scripts/documented-factory-yaml.test.ts compares them.
+ * The Bugfix factory, stage by stage. Every line is in factory/blueprints/bugfix/factory.yaml.
  */
 const BUGFIX: Stage[] = [
   {

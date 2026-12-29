@@ -108,7 +108,7 @@ async function eventOf(
 }
 
 describe("the live checklist", () => {
-  test("a judge's verdict calls fill the list step by step, and the server streams the change", async () => {
+  test("a judge's verdict calls fill the list step by step, and no finding is lost on the way", async () => {
     const trace = await atVerify()
     // Follow the final source/check mode that the current admission selected.
     const assigned = await buildHelpers(() => repo).assignJudge()
@@ -184,6 +184,30 @@ describe("the live checklist", () => {
     // A verdict for an assignment that is not the current one is refused.
     const wrong = await repo.run(["verdict", "not-the-assignment", "review", "pass", "fine"])
     expect(wrong.json.ok).toBe(false)
+
+    // A finding whose line was refused holds the record until it is recorded again or withdrawn.
+    const say = (...words: string[]) => repo.run(["verdict", assignment, ...words])
+    const finish = () => repo.run(["verdict", "finish", assignment])
+    expect((await say("done:2", "pass", "the help text names the flag")).json.ok).toBe(true)
+    expect((await say("review", "pass", "docs: no doc impact")).json.ok).toBe(true)
+    expect((await say("finding 1", "fail", "an empty file crashes it")).json.ok).toBe(false)
+    expect((await say("review", "[FAIL] a second run loses rows")).json.ok).toBe(false)
+    const held = JSON.stringify((await finish()).json)
+    expect(held).toContain("an empty file crashes it")
+    expect(held).toContain("a second run loses rows")
+    await say("review", "note", "an empty file crashes it")
+    expect(JSON.stringify((await finish()).json)).not.toContain("an empty file crashes it")
+    await say("acceptance", "A2", "fail", "the flag prints nothing")
+    await say("review", "fail", "a second run loses rows")
+    expect((await finish()).json).toMatchObject({ ok: true, result: "fail" })
+
+    // Its fix is there before the agent reads the record: one recheck counts it and asks a fresh judge.
+    await repo.run(["progress", "done", "--agent", judge])
+    const built = join(repo.repo, "src/main.ts")
+    await Bun.write(built, `${await Bun.file(built).text()}// keeps its rows\n`)
+    const again = (await repo.run(["verify", "recheck"])).json
+    expect(again.assignment).toBeString()
+    expect(again.assignment).not.toBe(assignment)
   }, 180_000)
 })
 

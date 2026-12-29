@@ -10,7 +10,7 @@ export const verdictsDir = (task: Pick<Task, "runtimeDir">) => join(task.runtime
 export const verdictsPath = (task: Pick<Task, "runtimeDir">, assignment: string) =>
   join(verdictsDir(task), `${assignment.replace(/[^A-Za-z0-9-]/g, "")}.jsonl`)
 
-function parseVerdictLines(content: string): VerdictEntry[] {
+export function parseVerdictLines(content: string): VerdictEntry[] {
   const entries: VerdictEntry[] = []
   for (const line of content.split("\n")) {
     if (line.trim() === "") continue

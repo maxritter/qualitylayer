@@ -14,6 +14,7 @@ import { severityMeetsThreshold } from "../factory/components/result.ts"
 import type { Task } from "../task/store.ts"
 import type { VerdictEntry } from "../verdicts.ts"
 import { readAllVerdictEntries, verdictsDir, verdictsPath } from "../verdicts-read.ts"
+import { refuseLine, unansweredRefusals } from "../verdicts-refused.ts"
 import { keepOnAttempt, reviewLabel, reviewRecord } from "./stage-reviews.ts"
 import { pinnedRunOf } from "./stage-text.ts"
 
@@ -112,11 +113,13 @@ export async function recordReviewLine(
 ): Promise<Result<unknown>> {
   const refused = closed(assigned)
   if (refused) return refused
+  const refuse = (reason: string) =>
+    refuseLine(ctx, task, { ...line, assignment: assigned.assignment.id }, reason)
   const verdict = line.verdict.toLowerCase()
   if (line.item.trim().toLowerCase() !== "review" || !["pass", "fail", "note"].includes(verdict))
-    return bad('This assignment is one review: use `review pass|fail|note "<text>"`.')
+    return refuse('This assignment is one review: use `review pass|fail|note "<text>"`.')
   const text = line.text.replace(/[\r\n\t]+/g, " ").trim()
-  if (text === "") return bad("A verdict needs the evidence behind it, in words.")
+  if (text === "") return refuse("A verdict needs the evidence behind it, in words.")
   const entry = { at: ctx.clock.now(), item: "review", verdict, text } as VerdictEntry
   await ctx.fs.mkdir(verdictsDir(task))
   await ctx.fs.append(verdictsPath(task, assigned.assignment.id), `${JSON.stringify(entry)}\n`)
@@ -138,6 +141,8 @@ export async function finishReview(
   if (refused) return refused
   const { assignment, attempt, review } = assigned
   const entries = await readAllVerdictEntries(ctx, task, assignment.id)
+  const refusals = await unansweredRefusals(ctx, task, assignment.id, entries, { items: "review" })
+  if (refusals !== null) return refusals
   if (!entries.some((entry) => entry.verdict === "pass" || entry.verdict === "fail"))
     return bad(
       `Record the verdict first: \`qualitylayer verdict ${assignment.id} review pass|fail "<text>" --task ${task.slug}\`.`,

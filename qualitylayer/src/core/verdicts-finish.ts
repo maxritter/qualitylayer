@@ -9,8 +9,9 @@ import { evidenceIn } from "./docs/outline.ts"
 import { helperLines } from "./helpers.ts"
 import { ensureVerifyLog } from "./task/reconcile.ts"
 import type { Task } from "./task/store.ts"
-import type { VerdictEntry } from "./verdicts.ts"
+import { ITEM_FORMS, type VerdictEntry } from "./verdicts.ts"
 import { readAllVerdictEntries } from "./verdicts-read.ts"
+import { shareLines, unansweredRefusals } from "./verdicts-refused.ts"
 import { readAssignment } from "./verification.ts"
 
 export type FinishVerdictsInput = {
@@ -105,11 +106,12 @@ async function judgeOf(ctx: Ctx, task: Task, iteration: number): Promise<string>
   return reported ? "fresh helper" : "not confirmed (no helper reported)"
 }
 
-async function resolveFinishScope(
+/** The number of the round this assignment is still open for. */
+async function openRound(
   ctx: Ctx,
   task: Task,
   input: FinishVerdictsInput,
-): Promise<Result<{ iteration: number; collapsed: VerdictEntry[] }>> {
+): Promise<Result<number>> {
   const current = await readAssignment(ctx, task)
   if (current === null || current.id !== input.assignment) {
     return err({
@@ -128,12 +130,24 @@ async function resolveFinishScope(
   if (input.share !== undefined && (!Number.isSafeInteger(input.share) || input.share < 1)) {
     return err({ code: "bad_args", message: "--share must be a positive integer" })
   }
+  return ok(current.iteration)
+}
+
+async function resolveFinishScope(
+  ctx: Ctx,
+  task: Task,
+  input: FinishVerdictsInput,
+): Promise<Result<{ iteration: number; collapsed: VerdictEntry[] }>> {
+  const round = await openRound(ctx, task, input)
+  if (!round.ok) return round
   const raw = await readAllVerdictEntries(ctx, task, input.assignment)
+  const refusals = await unansweredRefusals(ctx, task, input.assignment, raw, {
+    items: ITEM_FORMS,
+    ...(input.share !== undefined ? { share: input.share } : {}),
+  })
+  if (refusals !== null) return refusals
   const hasShareTags = raw.some((entry) => entry.share !== undefined)
-  const scoped =
-    input.share !== undefined && hasShareTags
-      ? raw.filter((entry) => entry.share === input.share)
-      : raw
+  const scoped = input.share !== undefined && hasShareTags ? shareLines(raw, input.share) : raw
   const collapsed = collapseVerdicts(scoped)
   if (collapsed.length === 0) {
     const shareNote = input.share !== undefined ? ` (share ${input.share})` : ""
@@ -142,7 +156,7 @@ async function resolveFinishScope(
       message: `no verdicts recorded for assignment ${input.assignment}${shareNote}; record each item with \`qualitylayer verdict ${input.assignment} ...\` first`,
     })
   }
-  return ok({ iteration: current.iteration, collapsed })
+  return ok({ iteration: round.data, collapsed })
 }
 
 /**

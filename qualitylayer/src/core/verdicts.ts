@@ -17,6 +17,7 @@ import {
   verdictsDir,
   verdictsPath,
 } from "./verdicts-read.ts"
+import { refuseLine } from "./verdicts-refused.ts"
 import { readAssignment } from "./verification.ts"
 
 export { acceptanceVerdicts, finishVerdicts, passedRun, readVerdicts }
@@ -45,6 +46,9 @@ export type VerdictEntry = {
 
 /** What the call answers: the entry as kept, and a warning that is not stored. */
 export type RecordedVerdict = VerdictEntry & { warning?: string }
+
+/** The items a line can name, as a refusal lists them. */
+export const ITEM_FORMS = "scenario <n>, done <n>, dod T<n>, acceptance A<n>, review or check"
 
 const KINDS: Record<string, RegExp> = {
   scenario: /^\d+$/,
@@ -140,9 +144,7 @@ async function validateVerdictTarget(
 ): Promise<Result<{ item: string; verdict: VerdictWord; text: string }>> {
   const item = itemId(input.item)
   if (item === null) {
-    return badVerdict(
-      `"${input.item}" is not an item; use scenario <n>, done <n>, dod T<n>, acceptance A<n>, review or check`,
-    )
+    return badVerdict(`"${input.item}" is not an item; use ${ITEM_FORMS}`)
   }
   const verdict = input.verdict.toLowerCase()
   if (!(VERDICT_WORDS as readonly string[]).includes(verdict))
@@ -182,14 +184,11 @@ async function checkOpenAssignment(
   return ok(undefined)
 }
 
-/** Append one verdict to the current assignment's file; refuses what the build log would refuse. */
-export async function recordVerdict(
+async function checkedEntry(
   ctx: Ctx,
   task: Task,
   input: VerdictInput,
-): Promise<Result<RecordedVerdict>> {
-  const open = await checkOpenAssignment(ctx, task, input.assignment)
-  if (!open.ok) return open
+): Promise<Result<VerdictEntry>> {
   const target = await validateVerdictTarget(ctx, task, input)
   if (!target.ok) return target
   const meta = validateRunMetadata(input)
@@ -198,7 +197,7 @@ export async function recordVerdict(
   const checkedEvidence = await validateVerdictEvidence(ctx, task, item, verdict, input.evidence)
   if (!checkedEvidence.ok) return checkedEvidence
   const evidence = checkedEvidence.data
-  const entry: VerdictEntry = {
+  return ok({
     at: ctx.clock.now(),
     item,
     verdict,
@@ -208,8 +207,26 @@ export async function recordVerdict(
       ? { run: input.run, mode: input.mode }
       : {}),
     ...(input.share !== undefined ? { share: input.share } : {}),
-  }
+  })
+}
+
+/** Append one verdict to the current assignment's file; refuses what the build log would refuse. */
+export async function recordVerdict(
+  ctx: Ctx,
+  task: Task,
+  input: VerdictInput,
+): Promise<Result<RecordedVerdict>> {
+  const open = await checkOpenAssignment(ctx, task, input.assignment)
+  if (!open.ok) return open
+  const entry = await checkedEntry(ctx, task, input)
+  if (!entry.ok)
+    return refuseLine(
+      ctx,
+      task,
+      { ...input, item: itemId(input.item) ?? input.item },
+      entry.error.message,
+    )
   await ctx.fs.mkdir(verdictsDir(task))
-  await ctx.fs.append(verdictsPath(task, input.assignment), `${JSON.stringify(entry)}\n`)
-  return ok(entry)
+  await ctx.fs.append(verdictsPath(task, input.assignment), `${JSON.stringify(entry.data)}\n`)
+  return entry
 }

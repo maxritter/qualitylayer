@@ -478,7 +478,7 @@ describe("independent review by the other agent", () => {
   })
 
   test("a factory's review staffed with Codex is Codex's own; without its verdict the review is a helper's or not run", async () => {
-    await fakeCodex("hold", "FAIL high app.ts:1 the total is wrong\n- **FAIL** low app.ts:2 a typo")
+    await fakeCodex("hold", "FAIL high app.ts:1 the total is wrong\n- [FAIL] low app.ts:2 a typo")
     // New files only, as a build that was never committed leaves them.
     await Bun.write(join(repo.repo, "app.ts"), "export const total = 1\n")
     await twoReviewsFactory()
@@ -540,5 +540,15 @@ describe("independent review by the other agent", () => {
       outcome: "unavailable",
       reason: expect.stringContaining("Codex stopped with an error"),
     })
+
+    // The helper's refused finding is not lost: its pass is not taken before the finding is settled.
+    const id = /verdict finish (\S+)/.exec(brief)?.[1] as string
+    const say = (...words: string[]) => repo.run(["verdict", id, ...words])
+    await say("review", "pass", "read app.ts")
+    await say("app.ts", "fail", "high app.ts:1 the total is wrong")
+    const held = await repo.run(["verdict", "finish", id])
+    expect(JSON.stringify(held.json)).toContain("app.ts:1 the total is wrong")
+    await say("review", "fail", "high app.ts:1 the total is wrong")
+    expect((await repo.run(["verdict", "finish", id])).json).toMatchObject({ outcome: "failed" })
   })
 })

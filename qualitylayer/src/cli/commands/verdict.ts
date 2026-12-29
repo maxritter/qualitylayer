@@ -13,6 +13,7 @@ import { judgeRun } from "../../core/judge-run.ts"
 import { resolveBoundRepo } from "../../core/paths.ts"
 import { isTerminal, listTasks, loadTask, type Task } from "../../core/task/store.ts"
 import { finishVerdicts, recordVerdict, VERDICT_WORDS } from "../../core/verdicts.ts"
+import { NEGATIVE } from "../../core/verdicts-refused.ts"
 import { readAssignment } from "../../core/verification.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs, requireTask } from "./shared.ts"
@@ -104,10 +105,12 @@ function parseVerdictLine(args: string[]): Result<VerdictLine> {
   const { positional, flags } = parseArgs(args, ["evidence", "run", "mode", "share"])
   const [assignment, ...rest] = positional
   // The item may be one word (`scenario:2`, `review`) or two (`scenario 2`); the verdict word ends it.
-  const at = rest.findIndex(
+  const known = rest.findIndex(
     (word, i) => i > 0 && (VERDICT_WORDS as readonly string[]).includes(word.toLowerCase()),
   )
-  if (assignment === undefined || at < 1) return err({ code: "bad_args", message: USAGE })
+  // A line that says something fails is read even when it is written wrong, so that its refusal is kept.
+  const at = known > 0 ? known : rest.findIndex((word) => NEGATIVE.test(word))
+  if (assignment === undefined || at < 0) return err({ code: "bad_args", message: USAGE })
   const text = rest
     .slice(at + 1)
     .join(" ")

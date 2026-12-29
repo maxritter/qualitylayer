@@ -5,7 +5,7 @@ import { reopenVerify, reviewStanding } from "../gate/gate.ts"
 import { personWait, waitsOutside } from "../gate/outside-wait.ts"
 import { hasReviewCandidate } from "../review-candidate.ts"
 import { openStepsMove, proofByChecks } from "../step-proof.ts"
-import { readEvents, type Task } from "../task/store.ts"
+import { loadTask, readEvents, type Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { taskFlow } from "../task-flow.ts"
 import { lostEvidence } from "../verification.ts"
@@ -82,18 +82,26 @@ async function verifyRecheckVerb(ctx: Ctx, task: Task, mode: string): Promise<Re
     if (!reopened.ok) return reopened
   }
   const reply = await runVerify(ctx, task, "judge")
-  if (
+  // The failed review was read only now, after its fixes: it is counted, and the recheck asked for
+  // goes on with the code as it is.
+  const fixedSince =
     reply.ok &&
     reply.data.mode === "fixing" &&
     Array.isArray(reply.data.moved) &&
     reply.data.moved.length > 0
-  )
-    return ok({
-      ...reply.data,
-      message:
-        "Recorded the earlier failed review after the worktree changed. If you’ve fixed what it found, run qualitylayer verify recheck again to request a fresh judge for the current code.",
-    })
-  return reply
+  const counted = fixedSince
+    ? await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)
+    : null
+  if (!reply.ok || counted === null) return reply
+  const recheck = await runVerify(ctx, counted, "judge")
+  const { message } = recheck.ok ? recheck.data : {}
+  return recheck.ok
+    ? ok({
+        ...recheck.data,
+        message: `The earlier review is recorded as failed.${message ? ` ${message}` : ""}`,
+        ...(reply.data.failed_lines ? { failed_lines: reply.data.failed_lines } : {}),
+      })
+    : recheck
 }
 
 async function verifyFixVerb(ctx: Ctx, task: Task, mode: string): Promise<Result<NextPayload>> {

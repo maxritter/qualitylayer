@@ -11,10 +11,12 @@ import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { showStop } from "../../src/cli/commands/stop-shown.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
+import { unprovenSteps } from "../../src/core/next/steps.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
+import { recordEvidence } from "../../src/core/review/screens-record.ts"
 import { loadTask, registerProject } from "../../src/core/task/store.ts"
 import { type Result, realCtx } from "../../src/ctx.ts"
-import { replaceBody } from "../helpers/taskDocs.ts"
+import { TASK_PLAN as PLAN, replaceBody } from "../helpers/taskDocs.ts"
 
 const roots: string[] = []
 afterEach(async () => {
@@ -153,4 +155,22 @@ test("a stage of the factory's own says once that its page is missing, then wher
   expect(early).toMatchObject({
     error: { message: expect.stringContaining("approved Root cause, and Reproduce waits now") },
   })
+})
+
+test("a step the Plan proves by a screenshot is shown by its picture, never by a made-up command", async () => {
+  const { ctx, task } = await started("ql/standard")
+  const plan = join(task.dir, "01-plan.md")
+  const text = PLAN.replace("`app --version` prints", "By a screenshot: `app --version` prints")
+  await ctx.fs.writeFile(plan, replaceBody(await ctx.fs.readFile(plan), text))
+  expect(await unprovenSteps(ctx, task)).toMatchObject([{ id: "A1", shown: true }, { id: "A2" }])
+  const pixel =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+  for (const step of ["A1", "A2"])
+    await recordEvidence(
+      ctx,
+      task,
+      { kind: "picture", run: step, step, mode: "scripted", buildRevision: "r1" },
+      Buffer.from(pixel, "base64"),
+    )
+  expect((await unprovenSteps(ctx, task)).map(({ id }) => id)).toEqual(["A2"])
 })

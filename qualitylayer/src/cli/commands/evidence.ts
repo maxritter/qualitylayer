@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { buildRevision } from "../../core/gate/revision.ts"
 import { forTask } from "../../core/handoff/pick-build.ts"
 import { type EvidenceSource, safeScreenKey } from "../../core/review/screen-evidence.ts"
@@ -191,23 +192,22 @@ async function saveScreenRecord(
     revision,
   })
   try {
-    return ok(
-      await recordScreen(
-        ctx,
-        task,
-        {
-          ...parsed.from,
-          key: parsed.key,
-          url: parsed.url,
-          ...spec.options,
-          height: spec.height,
-          outcome,
-          artifactDigest: surface.artifactDigest,
-          buildRevision: revision,
-        },
-        png,
-      ),
+    const row = await recordScreen(
+      ctx,
+      task,
+      {
+        ...parsed.from,
+        key: parsed.key,
+        url: parsed.url,
+        ...spec.options,
+        height: spec.height,
+        outcome,
+        artifactDigest: surface.artifactDigest,
+        buildRevision: revision,
+      },
+      png,
     )
+    return ok({ ...row, ...(row.file === null ? {} : { path: join(task.dir, row.file) }) })
   } catch (cause) {
     return bad((cause as Error).message)
   }

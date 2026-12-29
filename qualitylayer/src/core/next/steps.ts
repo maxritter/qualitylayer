@@ -13,6 +13,7 @@ import { agentFileOf, RECORDS_DIR } from "../docs/names.ts"
 import type { ProofStep } from "../docs/proof-list.ts"
 import { buildRevision } from "../gate/revision.ts"
 import { leftRunningWords } from "../left-running.ts"
+import { screenRows } from "../review/screens-store.ts"
 import { selectedReviewCandidate } from "../review-candidate.ts"
 import { shellQuote } from "../shell.ts"
 import { readStepRuns, type StepRun, stepRunsPath } from "../step-proof.ts"
@@ -31,15 +32,32 @@ async function commandsOf(ctx: Ctx, task: Task, id: string): Promise<string[]> {
   return line === undefined ? [] : backticked(line)
 }
 
-/** The Plan's Done means steps whose latest recorded run is not green, in the Plan's order. */
-export async function unprovenSteps(ctx: Ctx, task: Task): Promise<{ id: string; text: string }[]> {
-  const steps = (await proofOf(ctx, task)).steps
+/** A step of the Plan's Done means nothing has shown yet; `shown` where the Plan proves it by a picture. */
+export type UnprovenStep = { id: string; text: string; shown?: true }
+
+const BY_PICTURE = /^[*_\s]*by\s+(?:an?\s+)?(?:screenshot|picture)s?\b/i
+
+/**
+ * The Plan's Done means steps whose latest recorded run is not green, in the Plan's order. Where the
+ * point says it is proven by a screenshot, a picture recorded for the step is its run: a command could
+ * only say that the file exists. Verify's reviewer judges what it shows.
+ */
+export async function unprovenSteps(ctx: Ctx, task: Task): Promise<UnprovenStep[]> {
+  const { steps, points } = await proofOf(ctx, task)
   if (steps.length === 0) return []
   const latest = new Map<string, StepRun>()
   for (const run of await readStepRuns(ctx, task)) latest.set(run.step, run)
-  return steps
-    .filter((step) => latest.get(step.id)?.exit !== 0)
-    .map((step) => ({ id: step.id, text: step.text }))
+  const pictured = new Set(
+    (await screenRows(ctx, task)).flatMap((row) =>
+      row.kind === "picture" && row.file !== null && row.step ? [row.step] : [],
+    ),
+  )
+  const byPicture = new Set(points.filter(({ how }) => BY_PICTURE.test(how)).map(({ n }) => n))
+  return steps.flatMap(({ id, text, points: proves }) => {
+    const shown = proves.some((n) => byPicture.has(n))
+    if (latest.get(id)?.exit === 0 || (shown && pictured.has(id))) return []
+    return [{ id, text, ...(shown ? { shown } : {}) }]
+  })
 }
 
 export type StepReply = {

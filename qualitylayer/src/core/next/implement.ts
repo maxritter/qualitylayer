@@ -312,8 +312,12 @@ async function checkBuildDoneReady(
           move: `qualitylayer check task ${card.id}, then tick it in ${cardsFile}`,
         })),
         ...unproven.map((step) => ({
-          what: `${step.id} never ran green on the built tree`,
-          move: stepCommand(step.id),
+          what: step.shown
+            ? `${step.id} has no picture yet`
+            : `${step.id} never ran green on the built tree`,
+          move: step.shown
+            ? `qualitylayer evidence shot <screen> --url <loopback URL> --run <id> --mode scripted --step ${step.id}`
+            : stepCommand(step.id),
         })),
         {
           what: "or take what is open to Verify, with the reason",

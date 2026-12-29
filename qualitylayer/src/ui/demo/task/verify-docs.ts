@@ -17,7 +17,7 @@ import {
   lightProof,
 } from "./light.ts"
 import { atReview, type Moment } from "./moments.ts"
-import { billingRows, OPEN_POINT, OPEN_WORDS } from "./proof.ts"
+import { billingRows, OPEN_POINT, WAITING_POINT } from "./proof.ts"
 import { DEMO_WHY } from "./walkthrough.ts"
 
 /** Verify's modes as the demo draws them; `red` is checking with a red project check. */
@@ -117,7 +117,7 @@ const FIX_LANE: Record<Mode, Omit<LaneRow, "id" | "who">> = {
   checking: { state: "waiting", result: "" },
   red: { state: "waiting", result: "" },
   fixing: { state: "done", result: laneResult("done", ["1 round"]) },
-  asked: { state: "fail", result: laneResult("fail", ["2 rounds"]) },
+  asked: { state: "done", result: laneResult("done", ["1 round"]) },
   rechecking: { state: "done", result: laneResult("done", ["1 recheck"]) },
   yours: { state: "done", result: laneResult("done", ["1 recheck"]) },
 }
@@ -154,8 +154,8 @@ const FIX_ROUNDS: Record<Mode, string> = {
     `- Recheck · point ${OPEN_POINT} being checked`,
   ].join("\n"),
   asked: [
-    "- Round 1 · the build session changed when the email is sent",
-    `- Round 2 · point ${OPEN_POINT} still open`,
+    "- Round 1 · the build session fixed the late email",
+    `- Recheck · point ${WAITING_POINT} waits for the Stripe test key`,
   ].join("\n"),
   rechecking: [
     "- Round 1 · the build session fixed the late email",
@@ -180,8 +180,8 @@ const MOMENT_OF: Record<Mode, Moment> = {
 
 /** The words in the Proof column of one result, and its status word. */
 const cells = (state: string, n: number): [proof: string, status: string] =>
-  state === "failed"
-    ? [OPEN_WORDS, "failed"]
+  state === "not-run"
+    ? ["waits for the Stripe test key", "not run"]
     : state === "checking"
       ? ["the Independent review is on it", "checking"]
       : [`acceptance A${n}`, "passed"]
@@ -209,7 +209,8 @@ function verificationBlocks(mode: Mode): string {
   const failed = (n: number) => block(n, `fail · point ${OPEN_POINT} · Passed: 5`)
   if (reading(mode)) return block(1, "running · point 4 of 6")
   if (mode === "fixing") return [failed(1), block(2, `running · point ${OPEN_POINT}`)].join("\n")
-  if (mode === "asked") return [failed(1), failed(2)].join("\n")
+  if (mode === "asked")
+    return [failed(1), block(2, `blocked · point ${WAITING_POINT} · Passed: 5`)].join("\n")
   return [failed(1), block(2, "pass · Passed: 6")].join("\n")
 }
 
@@ -218,7 +219,7 @@ const RECHECK: Record<Mode, { state: LaneState; result: string }> = {
   checking: { state: "waiting", result: "" },
   red: { state: "waiting", result: "" },
   fixing: { state: "running", result: `point ${OPEN_POINT}` },
-  asked: { state: "fail", result: `point ${OPEN_POINT} still open` },
+  asked: { state: "you", result: `point ${WAITING_POINT}` },
   rechecking: { state: "running", result: `point ${OPEN_POINT}` },
   yours: { state: "done", result: "everything checked passed" },
 }
@@ -272,7 +273,7 @@ const FIX_ROUND: Record<Mode, string> = {
   checking: "Not judged yet.",
   red: "Not judged yet.",
   fixing: "Nothing open yet: the recheck is reading the points the fix reached.",
-  asked: `- **Point ${OPEN_POINT}.** ${OPEN_WORDS}.`,
+  asked: `Nothing for the agents: point ${WAITING_POINT} waits for the Stripe test key.`,
   rechecking: `- **Point ${OPEN_POINT}.** Your comment: send the email at 100 % at once. The fix is being rechecked.`,
   yours: "Nothing to fix: every point passes.",
 }

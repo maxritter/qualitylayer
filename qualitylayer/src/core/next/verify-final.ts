@@ -2,7 +2,7 @@
 // agent runs the focused checks it chooses for the code it changed, and the reviewer rechecks only
 // the points the fix touched. The person's review opens once `qualitylayer verify --json`, Verify's
 // one deterministic entry, has passed the full project checks on the source that would ship. A red
-// result withdraws the standing pass and sends Verify back to the failing check.
+// result withdraws the standing pass and goes to the agent; no red check is a question for the person.
 
 import { fixReply } from "#engine"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
@@ -19,9 +19,9 @@ import { readBuildRecord } from "../docs/build-log.ts"
 import { projectRedState, type RedStanding } from "../red-checks.ts"
 import { fixRoundsOf } from "../task/stages.ts"
 import { appendEvent, readEvents, type Task } from "../task/store.ts"
+import { readVerifyMode } from "../task/verify-mode.ts"
 import { taskFlow } from "../task-flow.ts"
 import { base, flowFields, type NextPayload } from "./shared.ts"
-import { openExit } from "./verify-exit.ts"
 import { factoryGate } from "./verify-factory.ts"
 
 /** Whether a fix round is under way: a judgement failed and the reviewer has not passed since. */
@@ -30,17 +30,12 @@ export async function inFixRound(ctx: Ctx, task: Task): Promise<boolean> {
 }
 
 /**
- * Whether the person's review may open on a standing pass. Null when it may: no project check is red as the
- * task's own, whatever the reviewer ruled (a check red on the base too, or kept red by the person,
- * is not). Otherwise the reply: the check to run, or the route a red one takes. The checks must
- * also have run on the final source: after a fix round, and after a commit the pass carries without
+ * Whether the person's review may open on a standing pass. Null when it may. Otherwise the reply: the
+ * check to run, or what to do about a red one, whatever the reviewer ruled. The checks must also have
+ * run on the final source: after a fix round, and after a commit the pass carries without
  * a reviewer (the reviewer's own tests, a later test-only commit).
  */
-export async function finalCheckGate(
-  ctx: Ctx,
-  task: Task,
-  explicitJudge = false,
-): Promise<Result<NextPayload> | null> {
+export async function finalCheckGate(ctx: Ctx, task: Task): Promise<Result<NextPayload> | null> {
   const ready = await checksReadyForReview(ctx, task)
   const recorded = !ready && (await checksRanSinceAsked(ctx, task))
   if (!ready && !recorded) {
@@ -56,47 +51,65 @@ export async function finalCheckGate(
       }),
     )
   }
-  return redCheckGate(ctx, task, recorded, explicitJudge)
+  return redCheckGate(ctx, task, recorded)
 }
 
 /**
- * With Independent review off nobody rules on a red project check, so a red latest result keeps the
- * page from the person: the same route as a red final check. Null when no project check is red and
- * nothing the task's factory adds is open.
+ * Null when no project check is red on the source and nothing the task's factory adds is open. A red
+ * one is the agent's to fix, also when it was red before the task; one it cannot fix is recorded with
+ * the reason, and the person's review opens with it red.
+ * `asRecorded`: the latest runs stand for the source though it moved since (checksRanSinceAsked).
  */
-/** `asRecorded`: the latest runs stand for the source though it moved since (checksRanSinceAsked). */
 export async function redCheckGate(
   ctx: Ctx,
   task: Task,
   asRecorded = false,
-  explicitJudge = false,
 ): Promise<Result<NextPayload> | null> {
   const { red, excused } = await projectRedState(ctx, task, undefined, asRecorded)
   const [first] = red
-  return first === undefined
-    ? factoryGate(ctx, task)
-    : withdraw(ctx, task, first, excused.standing.get(first), explicitJudge)
+  if (first !== undefined) return withdraw(ctx, task, first, excused.standing.get(first))
+  const before = [...excused.standing]
+    .filter(([, found]) => found.state === "on_base" && found.reason === undefined)
+    .map(([check]) => check)
+  // A review that is open already stays with the person.
+  if (before.length === 0 || (await readVerifyMode(ctx, task)) === "yours")
+    return factoryGate(ctx, task)
+  return ok(
+    base(task, {
+      phase: "verify",
+      message: `The task did not break ${before.map((check) => `\`${check.command}\``).join(", ")}, and it is still yours to fix. ${RED_CHECK_MOVES}`,
+      ...flowFields(await taskFlow(ctx, task)),
+      then_do: "qualitylayer verify judge",
+    }),
+  )
 }
 
-/** A red result on the final source: the pass no longer stands; the way on is a fix or the exit question. */
+function howItEnded(red: CheckRecord): string {
+  if (red.timedOut === true)
+    return "ran out of time, so it proves nothing yet: split it, make it faster, or give it more time with `QUALITYLAYER_CHECK_TIMEOUT_MS=<up to 7200000> qualitylayer check all`"
+  return red.exit === null ? "stopped without an exit result" : `exited ${red.exit}`
+}
+
+/** What the comparison with the task's base says of a red check, for the agent. */
+function againstBaseWords(standing: RedStanding | undefined): string {
+  if (standing?.state === "unmatched")
+    return " It is red on the task's base too; its output names nothing to match."
+  if (standing?.state !== "new_failures") return ""
+  const known = standing.known > 0 ? `; ${standing.known} more also fail on the base` : ""
+  return ` ${failureWords(standing.names)}${known}.`
+}
+
+/** A red result on the final source: the pass no longer stands, and the agent has a fix round. */
 async function withdraw(
   ctx: Ctx,
   task: Task,
   red: CheckRecord,
   standing: RedStanding | undefined,
-  explicitJudge = false,
 ): Promise<Result<NextPayload>> {
-  // Red on the base too, with no test name to match: a fix round cannot tell whether the task broke
-  // it, so the person decides whether to keep it red.
-  if (red.timedOut !== true && standing?.state === "unmatched")
-    return ok(await openExit(ctx, task, "red_base", { fixable: true }))
-  const fresh = standing?.state === "new_failures" ? standing : null
   const seen = (await readCheckRecords(ctx, task)).length
   const again = (await readEvents(ctx, task)).findLast(
     (e) => e.event === "verify_withdrawn" && e.iteration === task.iterations,
   )
-  if (explicitJudge && red.timedOut !== true && again !== undefined && again.seen === seen)
-    return ok(await openExit(ctx, task, "red_check", { fixable: true }))
   if (again?.seen !== seen)
     await appendEvent(ctx, task, {
       event: "verify_withdrawn",
@@ -104,23 +117,16 @@ async function withdraw(
       command: red.command,
       seen,
     })
-  if (red.timedOut === true)
-    return ok(await openExit(ctx, task, "check_budget", { fixable: false }))
-  // The withdrawn pass is a failed judgement: the task stays in Verify, in a fix round.
   const build = await fixReply(
     ctx,
     task,
     await taskFlow(ctx, task),
     await readBuildRecord(ctx, task),
   )
-  const how = red.exit === null ? "stopped without an exit result" : `exited ${red.exit}`
-  // Only what is new is named: the failures the base run shares count as red on the base.
-  const named =
-    fresh === null
-      ? ""
-      : ` ${failureWords(fresh.names)}${fresh.known > 0 ? `; ${fresh.known} more also fail on the base` : ""}.`
   return ok({
     ...build,
-    message: `The project checks failed on the final source: \`${red.command}\` ${how}${red.log ? ` (log: ${red.log})` : ""}.${named} The reviewer's pass does not stand while a check is red. ${RED_CHECK_MOVES}`,
+    message: `The project checks failed on the final source: \`${red.command}\` ${howItEnded(red)}${red.log ? ` (log: ${red.log})` : ""}.${againstBaseWords(standing)} ${RED_CHECK_MOVES}`,
+    // It rechecks a change, and turns to the person where the pass still stands.
+    then_do: "qualitylayer verify judge",
   })
 }

@@ -15,14 +15,7 @@ import { resolveRepo } from "../../src/core/paths.ts"
 import { ensureDraftDescription } from "../../src/core/ship/closing-record.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { ensureBuildLog, ensureVerifyLog } from "../../src/core/task/reconcile.ts"
-import { fixRoundsOf } from "../../src/core/task/stages.ts"
-import {
-  createTask,
-  loadTask,
-  patchReadme,
-  readEvents,
-  type Task,
-} from "../../src/core/task/store.ts"
+import { createTask, loadTask, patchReadme, type Task } from "../../src/core/task/store.ts"
 import { REVIEWER_TEST_PATHS } from "../../src/core/verification-types.ts"
 import { writeCardsIn } from "./cardFiles.ts"
 import { checkKey } from "./check-key.ts"
@@ -326,8 +319,6 @@ export async function verifyFixture(
     ...mem,
     task,
     reload,
-    /** Where the fix rounds stand, from the task's events. */
-    rounds: async () => fixRoundsOf(await readEvents(mem.ctx, await reload())),
     judge,
     finishFix,
     recordChecks,

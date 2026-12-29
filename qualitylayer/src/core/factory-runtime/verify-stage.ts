@@ -165,7 +165,12 @@ async function openChecks(
     return [item(suite.id, "check", lead, changedLine(changed))]
   }
   if (ran.fact !== "suite.failed") return []
-  const required = new Set(suite.steps.filter((step) => step.required).map((step) => step.id))
+  // Verify settles the project checks itself, also one that cannot be fixed (next/verify-final.ts).
+  const required = new Set(
+    suite.steps
+      .filter((step) => step.required && !("use" in step && step.use === "project-checks"))
+      .map((step) => step.id),
+  )
   return ran.records
     .filter((record) => record.outcome === "failed" && required.has(record.stepId))
     .map((record) =>

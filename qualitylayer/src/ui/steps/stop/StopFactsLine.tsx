@@ -9,7 +9,7 @@ import {
   ShieldCheckIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
-import { KEPT_RED, PLAN_MOVED } from "../../../core/stop/facts-words.ts"
+import { PLAN_MOVED, redBefore } from "../../../core/stop/facts-words.ts"
 import type { StopFacts } from "../../../core/stop/types.ts"
 import { BarFact } from "../../shell/bar-slots.tsx"
 
@@ -31,21 +31,24 @@ export type FactChip = {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-/** The checks that are red and hold nothing: from before this change, and those the person kept. */
+/** The checks no agent could fix: those not shown to be red before this change come first. */
 function redChips(red: StopFacts["red"]): FactChip[] {
-  const kept = red.filter(({ why }) => why === KEPT_RED)
-  const before = red.filter(({ why }) => why !== KEPT_RED)
   const groups = [
-    { key: "red", checks: before, words: "red before this change" },
-    { key: "kept", checks: kept, words: "kept red by you" },
+    {
+      key: "kept",
+      checks: red.filter((each) => !redBefore(each)),
+      words: "still red",
+      tone: "danger",
+    },
+    { key: "red", checks: red.filter(redBefore), words: "red before this change", tone: "warn" },
   ] as const
   return groups
     .filter(({ checks }) => checks.length > 0)
-    .map(({ key, checks, words }) => ({
+    .map(({ key, checks, words, tone }) => ({
       key,
       strong: plural(checks.length, "check"),
       words,
-      tone: "warn",
+      tone,
       opens: "checks",
       title: checks.map(({ name, why }) => `${name}: ${why}`).join("\n"),
     }))

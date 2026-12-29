@@ -25,7 +25,7 @@ async function captureStatus(
   ctx: Ctx,
   task: Task,
 ): Promise<{ verified: boolean; accepted: boolean }> {
-  // Verified: Verify's last judgement passed (a kept-red review or a spent budget passed none).
+  // Verified: Verify's last judgement passed (an environment block passed none).
   const judged = (await readEvents(ctx, task)).findLast((event) => event.event === "verify_result")
   const verified = judged?.passed === true
   // Accepted: checked or shipped.

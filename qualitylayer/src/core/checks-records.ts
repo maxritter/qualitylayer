@@ -3,7 +3,7 @@
 import type { Ctx } from "../ctx.ts"
 import type { CheckProgress } from "./check-progress.ts"
 import { REFUSED_CHECK } from "./check-receipts.ts"
-import type { checkKeys } from "./checks-keys.ts"
+import type { CheckedSource } from "./checks-keys.ts"
 import {
   type CheckRecord,
   type CheckResult,
@@ -36,7 +36,7 @@ export type RunLoopState = {
   changedWhileRunning: boolean
   running: { log: string; ran?: Ran } | null
   finish: (result: CheckResult) => void
-  keysOf: (command: string) => ReturnType<typeof checkKeys>
+  keysOf: (command: string) => Promise<CheckedSource | null>
   judge: CommandRunner
 }
 
@@ -55,32 +55,48 @@ export function recordRefusedCommand(ctx: Ctx, state: RunLoopState, command: str
   })
 }
 
-function isReusablePass(record: CheckRecord | undefined, key: string): record is CheckRecord {
-  if (record === undefined || record.key !== key) return false
+/** The same inputs; or every file of the checkout the same, also in another folder, with the same tools. */
+function sameSource(record: CheckRecord, now: CheckedSource): boolean {
+  if (record.key === now.key) return true
+  return now.content !== null && record.content === now.content && record.tools === now.tools
+}
+
+function isReusablePass(
+  record: CheckRecord | undefined,
+  now: CheckedSource,
+): record is CheckRecord {
+  if (record === undefined || !sameSource(record, now)) return false
   return record.ran && record.exit === 0 && !record.notRun && !record.timedOut
 }
 
-function isOriginalPass(record: CheckRecord, command: string, key: string): boolean {
-  if (record.command !== command || record.key !== key || record.reused) return false
+function isOriginalPass(record: CheckRecord, command: string, now: CheckedSource): boolean {
+  if (record.command !== command || record.reused || !sameSource(record, now)) return false
   return record.ran && record.exit === 0 && !record.notRun
+}
+
+const reusableIn = (state: RunLoopState) =>
+  state.records.filter(
+    (record) =>
+      record.repository === state.additionalRoot &&
+      (!state.hasCandidate || record.revision === state.revision),
+  )
+
+/** The command's last run where it passed on these very inputs: it need not run again. */
+export function previousPass(state: RunLoopState, command: string, now: CheckedSource) {
+  const previous = reusableIn(state).findLast(
+    (record) => record.scope !== "base" && record.command === command,
+  )
+  return isReusablePass(previous, now) ? previous : null
 }
 
 export function tryReusePrevious(
   ctx: Ctx,
   state: RunLoopState,
   command: string,
-  key: string | null,
+  now: CheckedSource | null,
 ): boolean {
-  if (key === null) return false
-  const reusable = state.records.filter(
-    (record) =>
-      record.repository === state.additionalRoot &&
-      (!state.hasCandidate || record.revision === state.revision),
-  )
-  const previous = reusable.findLast(
-    (record) => record.scope !== "base" && record.command === command,
-  )
-  if (!isReusablePass(previous, key)) return false
+  const previous = now === null ? null : previousPass(state, command, now)
+  if (now === null || previous === null) return false
   state.finish({
     command,
     ran: true,
@@ -90,13 +106,16 @@ export function tryReusePrevious(
     passed: true,
     reused: true,
   })
-  const passedAt = reusable.findLast((r) => isOriginalPass(r, command, key))?.at ?? previous.at
+  const passedAt =
+    reusableIn(state).findLast((r) => isOriginalPass(r, command, now))?.at ?? previous.at
   state.lines.push(
     `- ${state.name} · ${state.workingTree} · \`${command}\` · reused: nothing changed since it passed at ${clockTime(passedAt)}`,
   )
   const { display: _display, ...passed } = previous
   state.records.push({
     ...passed,
+    ...{ key: now.key, inputs: now.inputs },
+    ...(now.parts ? { parts: now.parts } : {}),
     ...(state.head !== undefined ? { head: state.head } : {}),
     scope: state.name,
     revision: state.revision,

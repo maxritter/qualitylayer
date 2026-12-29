@@ -4,7 +4,7 @@ import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { boundedLog } from "./bounded-log.ts"
 import { progressParser } from "./check-progress.ts"
-import type { checkKeys } from "./checks-keys.ts"
+import type { CheckedSource } from "./checks-keys.ts"
 import { failedLine, notRunReason, runOutcome } from "./checks-messages.ts"
 import type { RunLoopState } from "./checks-records.ts"
 import { checkTimeoutMs, type Ran } from "./checks-runner.ts"
@@ -22,9 +22,11 @@ type AttemptResult = {
   ran: Ran
   notRun: string | null
   exitCode: number | null
-  keys: Awaited<ReturnType<typeof checkKeys>>
+  keys: CheckedSource | null
   stable: boolean
   moved: boolean
+  /** What the checkout held from start to end; null where it changed or a clean copy was judged. */
+  content: string | null
 }
 
 async function runSingleAttempt(
@@ -35,19 +37,23 @@ async function runSingleAttempt(
     command: string
     log: string
     timeoutMs: number
-    before: Awaited<ReturnType<typeof checkKeys>>
+    before: CheckedSource | null
+    /** The run itself, when it already took place beside another check. */
+    done?: Ran
     earlier: string
     append: (chunk: string) => Promise<void>
     parse: (chunk: string) => void
   },
 ): Promise<AttemptResult> {
   const { command, log, timeoutMs, before, earlier, append, parse } = params
-  const ran = await state.judge(command, checkout.repoRoot, timeoutMs, {
-    output: async (chunk: string) => {
-      await append(chunk)
-      parse(chunk)
-    },
-  })
+  const ran =
+    params.done ??
+    (await state.judge(command, checkout.repoRoot, timeoutMs, {
+      output: async (chunk: string) => {
+        await append(chunk)
+        parse(chunk)
+      },
+    }))
   if (state.running !== null) state.running.ran = ran
   for (const file of ran.isolated ?? []) state.isolatedFiles.add(file)
   for (const file of ran.strays ?? []) state.strayFiles.add(file)
@@ -61,7 +67,8 @@ async function runSingleAttempt(
         ? "the run on the clean copy did not say whether it did its work"
         : ran.notRun
   const exitCode = ran.timedOut ? null : notRun !== null && ran.exit === 0 ? 1 : ran.exit
-  const afterKey = (await state.keysOf(command))?.key ?? null
+  const after = await state.keysOf(command)
+  const afterKey = after?.key ?? null
   const startKey = before?.key ?? null
   return {
     ran,
@@ -70,6 +77,10 @@ async function runSingleAttempt(
     keys: before,
     stable: startKey !== null && startKey === afterKey,
     moved: startKey !== null && afterKey !== null && startKey !== afterKey,
+    content:
+      ran.isolated === undefined && before?.content === after?.content
+        ? (before?.content ?? null)
+        : null,
   }
 }
 
@@ -152,6 +163,7 @@ function buildExecutedRecord(
           key: ranKeys.key,
           inputs: ranKeys.inputs,
           ...(ranKeys.parts ? { parts: ranKeys.parts } : {}),
+          ...(run.content !== null ? { content: run.content, tools: ranKeys.tools } : {}),
         }
       : {}),
     check: state.checkId,
@@ -228,7 +240,7 @@ export async function runAndRecordCommand(
   task: Task,
   checkout: Task,
   state: RunLoopState,
-  params: { index: number; command: string; keys: Awaited<ReturnType<typeof checkKeys>> },
+  params: { index: number; command: string; keys: CheckedSource | null; ran?: Ran },
 ): Promise<void> {
   const { index, command, keys } = params
   const log = join(state.logs, `${state.checkId}-${index + 1}.log`)
@@ -242,6 +254,7 @@ export async function runAndRecordCommand(
     log,
     timeoutMs,
     before: keys,
+    ...(params.ran ? { done: params.ran } : {}),
     earlier: "",
     append,
     parse,

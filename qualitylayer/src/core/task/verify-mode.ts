@@ -1,75 +1,28 @@
 // Verify's mode for a task, read from its record: what the App, `next` and `status` show while a task is
-// in Verify. Reading only: an exit whose cause is gone no longer counts as asked here, and the verbs
+// in Verify. Reading only: an exit that no longer stands does not count as asked here, and the verbs
 // (`pendingExit`) remove its record.
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { type CheckRecord, checksReadyForReview, latestRuns, readCheckRecords } from "../checks.ts"
 import { lastIteration, readBuildRecord } from "../docs/build-log.ts"
+import type { VerifyExit } from "../engine-client/contract.ts"
 import { buildOwnPaths } from "../gate/revision.ts"
 import { revisionPaths } from "../git/revision-paths.ts"
 import { secondMoved } from "../git/second-code.ts"
-import { releaseWaiting } from "../judge-environment.ts"
-import { openNeeds, readNeeds } from "../need/need.ts"
-import { openExitQuestion, readVerifyExit, type VerifyExit } from "../next/verify-exit.ts"
-import { projectRedState, redProjectChecks } from "../red-checks.ts"
+import { needKey, personNeeds, readNeeds } from "../need/need.ts"
+import { readVerifyExit } from "../next/verify-exit-file.ts"
 import { movedSinceChecks, proofByChecks } from "../step-proof.ts"
 import { passStanding, readAssignment } from "../verification.ts"
-import { answeredQuestions } from "./question.ts"
 import { type VerifyMode, verifyModeOf } from "./stages.ts"
 import { readEvents, type Task } from "./store.ts"
 
-function isFreshPassingRun(r: CheckRecord, at: number): boolean {
-  if (r.at <= at || !r.ran || r.reused === true) return false
-  return r.exit === 0 && !r.notRun && r.timedOut !== true
-}
-
-/** The project checks show the environment works again: each latest run is a fresh pass after the exit. */
-async function checksWorkSince(ctx: Ctx, task: Task, at: number): Promise<boolean> {
-  const latest = latestRuns(await readCheckRecords(ctx, task)).filter((r) => r.scope === "all")
-  return (
-    latest.length > 0 &&
-    latest.every((r) => isFreshPassingRun(r, at)) &&
-    (await checksReadyForReview(ctx, task))
-  )
-}
-
-const exitGoneChecks: Partial<
-  Record<VerifyExit["reason"], (ctx: Ctx, task: Task, exit: VerifyExit) => Promise<boolean>>
-> = {
-  fix_cap: async (ctx, task, exit) => {
-    // Old automatic stops lift unless this exact question already reached the person.
-    const base = exit.id.replace(/-r\d+$/, "")
-    return (
-      (await openExitQuestion(ctx, task, exit.id)) === null &&
-      !(await answeredQuestions(ctx, task)).some((a) => a.id?.replace(/-r\d+$/, "") === base)
-    )
-  },
-  person_needed: async (ctx, task) => openNeeds(await readNeeds(ctx, task)).length === 0,
-  release_wait: async (ctx, task) => (await releaseWaiting(ctx, task))?.exhausted !== true,
-  check_budget: async (ctx, task) =>
-    (await checksReadyForReview(ctx, task)) &&
-    (await redProjectChecks(ctx, task)).every((record) => record.timedOut !== true),
-  environment: async (ctx, task, exit) => {
-    const open = openNeeds(await readNeeds(ctx, task)).map((need) => need.for)
-    const needs = exit.needs ?? []
-    if (needs.length > 0 && needs.every((id) => !open.includes(id))) return true
-    return checksWorkSince(ctx, task, exit.at)
-  },
-  red_base: async (ctx, task) => {
-    const { red, excused } = await projectRedState(ctx, task)
-    return !red.some((r) => excused.standing.get(r)?.state === "unmatched")
-  },
-  red_check: async (ctx, task) => (await projectRedState(ctx, task)).red.length === 0,
-}
-
-/**
- * Whether what an exit was written for is gone: the needs done, the release no longer waited for,
- * the timed-out checks passed since, the environment working again, the red base matched or fixed.
- */
-export async function exitCauseGone(ctx: Ctx, task: Task, exit: VerifyExit): Promise<boolean> {
-  const check = exitGoneChecks[exit.reason]
-  return check ? check(ctx, task, exit) : false
+/** Whether the exit still waits: a need it asks about is open, and the person has not changed the result since. */
+export async function exitStands(ctx: Ctx, task: Task, exit: VerifyExit): Promise<boolean> {
+  const open = personNeeds(await readNeeds(ctx, task))
+  if (open.length === 0 || !open.every((need) => exit.needs.includes(needKey(need)))) return false
+  return !(await readEvents(ctx, task))
+    .slice(exit.seen)
+    .some((e) => e.event === "plan_amended" && e.by === "user")
 }
 
 /** The mode of a task in Verify, or null for a task in any other stage. */
@@ -77,12 +30,7 @@ export async function readVerifyMode(ctx: Ctx, task: Task): Promise<VerifyMode |
   if (task.stage !== "verify") return null
   const events = await readEvents(ctx, task)
   const exit = await readVerifyExit(ctx, task)
-  const answered =
-    exit !== null &&
-    events
-      .slice(exit.seen)
-      .some((e) => e.event === "fix_round_asked" || (e.event === "plan_amended" && e.by === "user"))
-  const stands = exit !== null && !answered && !(await exitCauseGone(ctx, task, exit))
+  const stands = exit !== null && (await exitStands(ctx, task, exit))
   const mode = verifyModeOf(events, stands)
   // A recheck pass still awaiting `check all` + `verify judge` has counted `last.result === "pass"`
   // without recording `verify_result { passed: true }` yet; report `checking` instead of stale `fixing`.

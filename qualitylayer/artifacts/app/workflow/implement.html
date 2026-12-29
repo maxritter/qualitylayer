@@ -65,20 +65,20 @@
 <tr><td>Task cards</td><td>Objective, Files, Notes, Test first and Done when. Files name changed source only. Parallel builders get separate files.</td></tr>
 <tr><td>Status</td><td>A card ticks when its check passes. No commit is needed and none holds the status back.</td></tr>
 <tr><td>Helpers</td><td>The lead builds a small change itself. On a larger one it hands out whole slices, reviews and joins them.</td></tr>
-<tr><td>Where it runs</td><td>A build under way can move to the worktree that holds its code; checks and reviews start again there.</td></tr>
+<tr><td>Where it runs</td><td>A build under way can move to the worktree that holds its code; reviews start again there, and a check that passed on the same files still counts.</td></tr>
 <tr><td>Decided while building</td><td>Stands under the steps. What changes your approval or limits the result stands first on the next page.</td></tr>
 <tr><td>Changing the agreement</td><td><code>plan amend</code> with a note. What you approved changes only with your words, from the chat or the App.</td></tr></tbody></table></section>
 
 <section><h2>Inside: checks, reviews and fix rounds</h2>
 <table><tbody><tr><td>One command</td><td><code>qualitylayer verify --json</code> runs the project's checks and the scans on the working tree. It uses no tokens.</td></tr>
 <tr><td>Proven once</td><td>The second opinion reads beside the checks and the security review. When everything they found is fixed, <code>qualitylayer check steps</code> proves in one call every card and step whose pass is missing or older than the code. Then come the page and the reviewer.</td></tr>
-<tr><td>The reviewer</td><td>A fresh agent that never wrote the code. It reads the agreement, the page exactly as you approved it (none when you approved without one), the result page and the change, runs each point and records a verdict for it. Nothing changes the checkout while it works.</td></tr>
+<tr><td>The reviewer</td><td>A fresh agent that never wrote the code. It reads the agreement, the page exactly as you approved it (none when you approved without one), the result page and the change, runs each point and records a verdict for it. Nothing changes the code while it works; checks that read the same code can run beside it. For each defect it names every other case of its kind.</td></tr>
 <tr><td>What fails</td><td>A Done means point, a red project check, a critical or high security finding, or lost data. Anything else is a finding, answered Taken or Kept with a reason.</td></tr>
 <tr><td>A page that says too much</td><td>The reviewer notes it as <code>[NOTE] review: page untrue: …</code> and the author corrects the page. It never fails a round of code.</td></tr>
 <tr><td>A recheck</td><td>Judges what failed and the lines the fix changed. Other passes stand with their evidence. Tests or docs added later need no new reviewer.</td></tr>
-<tr><td>Red before this change</td><td><code>check all --base</code> runs the same checks on the starting commit. Only what was red there too is excused, tests by name and lint or type findings by file and message, and the facts line says so. A check that could not run there excuses nothing.</td></tr>
-<tr><td>Fix rounds</td><td>Agents go on while they make progress, up to the rounds the factory allows. A fix that changes nothing means another approach, not another try.</td></tr>
-<tr><td>A blocker they can't clear</td><td>An outage or a missing access becomes one question. It ends by itself when a check shows that the cause is gone.</td></tr>
+<tr><td>Red before this change</td><td>The agents fix it all the same. <code>check all --base</code> runs the same checks on the starting commit and shows what was red there too, tests by name and lint or type findings by file and message. What truly cannot be fixed here stays red with the reason (<code>verify keep-red</code>), and the review opens with it.</td></tr>
+<tr><td>Fix rounds</td><td>Agents go on until the change is ready for you and never ask whether to. Only a factory's own setting limits the rounds. A mistake means a search for every case of its kind; a fix that changes nothing means another approach, not another try.</td></tr>
+<tr><td>A blocker they can't clear</td><td>A sign-in, a right or anything else only you can supply becomes one question, once everything else is done. It comes to the front, names what is needed and ends by itself when it is there.</td></tr>
 <tr><td>Who leads</td><td>A resumed session you told to go on takes the build over with <code>build start --task</code>; the old one is told to stop.</td></tr></tbody></table>
 <p class="note">The full rules of evidence stay in <code>verify-proof-contract.md</code>.</p></section>
 </main>

@@ -6,6 +6,7 @@ import { ownStagePayload } from "./factory-runtime/stage-compass.ts"
 import { FINAL, pendingDecision } from "./gate/gate.ts"
 import { noteBuildLead, readBuildLead } from "./next/build-lead.ts"
 import { buildDone } from "./next/implement.ts"
+import type { LeftRed } from "./next/left-red.ts"
 import { refused } from "./next/refusal.ts"
 import { base, type NextPayload } from "./next/shared.ts"
 import { shippedPayload } from "./next/ship.ts"
@@ -104,7 +105,7 @@ async function verifyStageGuard(
 }
 
 /** `verify judge | recheck | fix | keep-red`. */
-export async function verifyVerbCmd(ctx: Ctx, verb: VerifyVerb): Reply {
+export async function verifyVerbCmd(ctx: Ctx, verb: VerifyVerb, left?: LeftRed): Reply {
   return onTask(ctx, `verify ${verb}`, async (task) => {
     const stage = await stageReviewsReply(ctx, task)
     if (stage !== null) return stage
@@ -119,6 +120,6 @@ export async function verifyVerbCmd(ctx: Ctx, verb: VerifyVerb): Reply {
     }
     const ready = await buildReady(ctx, task)
     if (!ready.ok) return ready
-    return dedupeVerifyReply(ctx, task, await verifyVerb(ctx, task, verb))
+    return dedupeVerifyReply(ctx, task, await verifyVerb(ctx, task, verb, left))
   })
 }

@@ -1,10 +1,8 @@
 // Who may change what the person approved: the person at a terminal of their own, or an agent that
 // quotes what they said since the approval, in its chat or in the App.
 
-import { pickOf } from "#engine"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { wroteOnPage } from "../artifact/page-changes.ts"
-import { readVerifyExit } from "../next/verify-exit-file.ts"
 import { aboutTask } from "../run/asked-about.ts"
 import { askedInChat, whoDecides } from "../run/person-asked.ts"
 import { asksBack, saidInFull } from "../task/prompt-words.ts"
@@ -34,15 +32,6 @@ async function saidOnTask(ctx: Ctx, task: Task, quote: string, since = 0): Promi
     note ?? "",
     ...pickedLabels,
   ])
-  // Verify's exit hands the agent the words behind the choice's number: "1, only the API".
-  const exit = await readVerifyExit(ctx, task)
-  const picked =
-    exit &&
-    pickOf(
-      exit,
-      answered.findLast(({ id }) => id === exit.id),
-    )
-  if (picked?.words) answers.push(picked.words)
   const plan = await gateStop(ctx, task, PLAN_TARGET)
   // A note on the Plan that nobody had answered when they approved it went along as work to do.
   const wentAlong = (c: Comment) =>

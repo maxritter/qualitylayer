@@ -3,8 +3,8 @@
 
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { recordNeed } from "../../src/core/need/need.ts"
-import { openExit } from "../../src/core/next/verify-exit.ts"
+import { markReopened, markSet, recordNeed } from "../../src/core/need/need.ts"
+import { needsExit } from "../../src/core/next/verify-exit.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { activeAutonomousStep } from "../../src/core/run/autonomous-step.ts"
 import type { RunRecord } from "../../src/core/run/contracts.ts"
@@ -55,13 +55,27 @@ test("Verify's exit waits for the person only while its question is open", async
     kind: "login",
   })
   expect(need.ok).toBe(true)
-  const exit = await openExit(ctx, task, "person_needed", { fixable: false })
+  // An exit 16.0.1 left behind, here for a red check, waits for nobody.
+  await ctx.fs.atomicWrite(
+    join(task.runtimeDir, "verify-exit.json"),
+    JSON.stringify({ schema: 1, id: "verify-exit-1-1", reason: "red_base", items: [], seen: 0 }),
+  )
+  expect((await activeAutonomousStep(ctx, task, "lead"))?.stepLabel).toBe("Verify (checking)")
+  const exit = await needsExit(ctx, task)
+  if (exit === null) throw new Error("no exit")
   const step = () => activeAutonomousStep(ctx, task, "lead")
   expect((await step())?.stepLabel).toBe("Verify (asked)")
-  const question = exit.question as unknown as Parameters<typeof showQuestion>[2]
+  const question = exit.question as { question: string }
+  expect(question.question).toContain("Sign in to the staging account")
   expect((await showQuestion(ctx, task, question)).ok).toBe(true)
   expect(await step()).toBeNull()
   const answered = await answerQuestion(ctx, task, "Stop the task")
   expect(answered.ok, JSON.stringify(answered)).toBe(true)
   expect((await step())?.finishLabel).toContain("acted on")
+  // Said to be done, it is the agent's to check; not found, it is asked again.
+  await markSet(ctx, task, "T1", "")
+  expect((await step())?.stepLabel).toBe("Verify (checking)")
+  await markReopened(ctx, task, "T1", "The page still asks for a password")
+  const again = await needsExit(ctx, task)
+  expect(JSON.stringify(again?.question)).toContain("still asks for a password")
 })

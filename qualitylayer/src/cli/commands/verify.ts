@@ -112,16 +112,19 @@ export async function verifyOrExportCmd(ctx: Ctx, args: string[]): Promise<Resul
 export async function verifyCmd(ctx: Ctx, args: string[]): Promise<Result<VerifyCommandReply>> {
   const [first, ...rest] = args
   if (first !== undefined && VERBS.includes(first as VerifyVerb)) {
-    if (rest.length > 0)
-      return err({
-        code: "bad_args",
-        message:
-          "usage: qualitylayer verify [run] [--base <rev>] [--security] [--no-security] [--no-qlty] [--no-formal] [--no-checks] · verify judge | recheck | fix | keep-red",
-      })
+    const { positional: why, flags } = parseArgs(rest, ["check"])
+    const { check, ...unknown } = flags
+    if (
+      Object.keys(unknown).length > 0 ||
+      check === true ||
+      (first !== "keep-red" && rest.length > 0)
+    )
+      return err({ code: "bad_args", message: `usage: ${VERB_USAGE[first as VerifyVerb]}` })
+    const left = { why: why.join(" "), ...(typeof check === "string" ? { check } : {}) }
     return withManagedRunNext(ctx, [], async (bound) =>
       withTaskExtras(
         bound,
-        await withReviewShown(bound, await verifyVerbCmd(bound, first as VerifyVerb)),
+        await withReviewShown(bound, await verifyVerbCmd(bound, first as VerifyVerb, left)),
       ),
     )
   }
@@ -131,7 +134,7 @@ export async function verifyCmd(ctx: Ctx, args: string[]): Promise<Result<Verify
     return err({
       code: "bad_args",
       message:
-        "usage: qualitylayer verify [--base <rev>] [--security] [--no-security] [--no-qlty] [--no-formal] [--no-checks] · verify judge | recheck | fix | keep-red",
+        'usage: qualitylayer verify [--base <rev>] [--security] [--no-security] [--no-qlty] [--no-formal] [--no-checks] · verify judge | recheck | fix | keep-red "<why>"',
     })
   }
   const includeSecurity =
@@ -160,9 +163,9 @@ const VERB_USAGE: Record<VerifyVerb, string> = {
     "qualitylayer verify judge [--task <task>] [--json]   (hand out the fresh reviewer with its brief and where it records, or read its verdicts once it has finished)",
   recheck:
     "qualitylayer verify recheck [--task <task>] [--json]   (after a fix: a fresh reviewer rechecks what failed and the lines the fix changed)",
-  fix: "qualitylayer verify fix [--task <task>] [--json]   (one more fix round within the approved scope: after a failed judgement, or on the person's answer at the exit)",
+  fix: "qualitylayer verify fix [--task <task>] [--json]   (what the failed judgement or a red check left to fix)",
   "keep-red":
-    "qualitylayer verify keep-red [--task <task>] [--json]   (on the person's answer: keep the red project checks red and open their review)",
+    'qualitylayer verify keep-red "<why it cannot be fixed>" [--check "<command>"] [--task <task>] [--json]   (a red project check nobody could fix here: the person\'s review opens and shows it red with the reason)',
 }
 
 /** `verify <verb> --help`: that verb's own usage; null for plain `verify --help`. */

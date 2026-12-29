@@ -17,7 +17,7 @@ Three steps carry a task: **Plan** (read code, ask only what the person must dec
 - `qualitylayer inbox [list | show | comment | resolve | approve | changes]`: plain git task folder (`01-plan.md` and its artifacts), inline comments and gate decisions.
 - `qualitylayer plan [draft | amend | export]` · `qualitylayer gate open plan|final` · `qualitylayer gate decide approve|changes`.
 - `qualitylayer build start|done` · `qualitylayer progress "<line>"` · `qualitylayer task friction "<what happened>" [--kind environment|harness]`.
-- `qualitylayer verify` (deterministic 0-token checks + diff-scoped security + Qlty + optional `tla-ts`) · `qualitylayer verify judge|recheck|fix|keep-red`.
+- `qualitylayer verify` (deterministic 0-token checks + diff-scoped security + Qlty + optional `tla-ts`) · `qualitylayer verify judge|recheck|fix|keep-red "<why>"`.
 - `qualitylayer review` · `qualitylayer ship` · `qualitylayer status --json` · `qualitylayer usage` · `qualitylayer memory`.
 
 You drive. Adapt when a reply does not fit what you see. Three boundaries stay fixed:

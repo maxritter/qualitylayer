@@ -1,9 +1,9 @@
 // `check all --base`: the task's approved project checks run on an isolated copy of the commit the
 // build started from, recorded as the base run. A check is red on the base when every test that
 // fails now also failed there, matched by name (check-failures.ts), or every finding of a lint or type
-// check by file and message: the task did not break it, so it is the person's to see and never holds
-// Review. What fails now and not there is new, output that names neither excuses nothing, and a command
-// that could not start there says nothing. The agent's word is not that evidence; this run is.
+// check by file and message: the task did not break it, and the person's review says so. What fails now and
+// not there is new, output that names neither shows nothing, and a command that could not start there
+// says nothing. The agent's word is not that evidence; this run is.
 
 import { randomUUID } from "node:crypto"
 import { join } from "node:path"
@@ -22,6 +22,7 @@ import {
   lockPath,
   notRunReason,
   type Ran,
+  RED_CHECK_MOVES,
   readCheckRecords,
   recordsPath,
   shellRunner,
@@ -124,7 +125,7 @@ async function comparison(ctx: Ctx, task: Task): Promise<string> {
   const revision = await buildRevision(ctx, task).catch(() => null)
   const { standing, unfair } = await excusedChecks(ctx, task, records, revision)
   if (unfair.length > 0)
-    return `Nothing is excused: ${unfair.join(", ")} changed since the base, and the base run borrowed this checkout's installed dependencies, so it proves nothing about them.`
+    return `This shows nothing: ${unfair.join(", ")} changed since the base, and the base run borrowed this checkout's installed dependencies, so it proves nothing about them.`
   return latestRuns(records.filter((r) => r.scope === "all"))
     .filter((now) => now.revision === revision && !(now.ran && now.exit === 0 && !now.notRun))
     .map((now) => {
@@ -132,20 +133,20 @@ async function comparison(ctx: Ctx, task: Task): Promise<string> {
       const found = standing.get(now)
       switch (found?.state) {
         case "on_base":
-          return `${name} is red on the base too.`
+          return `${name} was red before this task.`
         case "kept":
-          return `${name} is kept red by the person.`
+          return `${name} is left red with its reason.`
         case "new_failures":
-          return `${name}: ${failureWords(found.names)}; the others also fail on the base. It stays open.`
+          return `${name}: ${failureWords(found.names)}; the others also fail on the base.`
         case "unmatched":
-          return `${name} is red on the base too, but its output names no test and no \`file:line: message\` to match, so it stays open. \`qualitylayer next\` asks the person now; no fix round is spent.`
+          return `${name} is red on the base too, but its output names no test and no \`file:line: message\` to match.`
         default: {
           const base = latestRuns(records.filter((r) => r.scope === "base")).find(
             (r) => r.command === now.command,
           )
           return base?.notRun === undefined
-            ? `${name} stays open: the base run did not fail the same way (it passed or ran out of time).`
-            : `${name} stays open: it could not run on the base (${base.notRun}), so nothing shows that it was red before this task. Fix it; when nothing here can, \`qualitylayer verify judge\` asks the person.`
+            ? `${name} did not fail the same way on the base (it passed or ran out of time).`
+            : `${name}: it could not run on the base (${base.notRun}), so nothing shows that it was red before this task.`
         }
       }
     })
@@ -269,7 +270,7 @@ export async function runBaseCheck(
           revision: base.slice(0, 7),
           passed: results.every((r) => r.passed),
           results,
-          message: `These ran on a copy of the task's base commit, not on this change. A check is red on the base when everything that fails now also failed there: its tests by name, a lint or type check's findings by file and message; it then does not hold Review, and Review shows it as red on the base. ${await comparison(ctx, task)}`,
+          message: `These ran on a copy of the task's base commit, not on this change. A check is red on the base when everything that fails now also failed there: its tests by name, a lint or type check's findings by file and message. ${await comparison(ctx, task)} ${RED_CHECK_MOVES}`,
         })
       } finally {
         await made.data.remove().catch(() => {})

@@ -126,7 +126,7 @@ Evidence freshness uses the same existing combined-review authority in the App a
 - A page that does not open gives way to the document, with "The drawn page did not open. Here is the same as a document." and Try again.
 - A decision on a page that was drawn again meanwhile is refused under the header: "The page changed while you were reading. Look at the new version, then decide."
 - While the page is drawn, only the line under the title says so; the decision stays possible.
-- The line of facts tells a check red before this change from one kept red by the person. On a review, the counts of points and checks open their lists.
+- The line of facts tells a check red before this change from one that is still red. A click shows why the agents could not fix it. On a review, the counts of points and checks open their lists.
 - Comments on a review of its own are "Sent to the agent"; at other stops they go with the decision.
 - Screens side by side stands there for every recorded screen, also one that no row of the proof names.
-- After the fix rounds the second choice is Change the agreed result.
+- When only the person can do what is left, the question names it; its second choice is Change the agreed result.

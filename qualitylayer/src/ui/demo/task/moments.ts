@@ -59,7 +59,7 @@ export const MOMENT_IDS = [
   "verify-red",
   /** The first judgement failed: the build session fixed, and Verify looks at the fix (`verify.ts`). */
   "verify-fixing",
-  /** The fix rounds are spent: one question asks the person how Verify goes on. */
+  /** Everything else is done: one question asks for what only the person can do. */
   "verify-asked",
   /** Verify of a small change: one fresh reviewer, two rounds (`light.ts`, `verify.ts`). */
   "verify-light",
@@ -258,7 +258,7 @@ export const MOMENTS: Record<Moment, Where> = {
     stage: "verify",
     mode: "asked",
     session: "waiting",
-    words: "waits for your answer · one result is open after two fix rounds",
+    words: "waits for you · one result needs a test key from you",
   },
   "verify-light": {
     stage: "verify",

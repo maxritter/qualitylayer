@@ -712,26 +712,6 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
       expect(await stop()).toContain(CONTINUATION_MARKER)
       expect((await f.run(["next", "--json"], { env })).json.waiting_for).toBeUndefined()
 
-      const permission = await f.run(
-        [
-          "need",
-          "Allow a sample export. The test needs permission.",
-          "--for",
-          "T1",
-          "--kind",
-          "permission",
-        ],
-        { env },
-      )
-      expect(permission.code, permission.stdout).toBe(0)
-      const pending = await f.run(["next", "--json"], { env })
-      expect(pending.json).toMatchObject({ mode: "fixing", waiting_for: "the person's permission" })
-      expect(await stop()).toBe("")
-      const resolved = await f.run(["need", "resolved", "T1"], { env })
-      expect(resolved.code, resolved.stdout).toBe(0)
-      await recordTurnPrompt(ctx, await load(), "conv-agy-1", "continue verify")
-      expect(await stop()).toContain(CONTINUATION_MARKER)
-
       await appendEvent(ctx, await load(), { event: "verify_result", passed: true })
       const dVerifyYours = await evaluateStopGuard(ctx, await load(), "conv-agy-1", cleanStop)
       expect(dVerifyYours.action).toBe("allow")

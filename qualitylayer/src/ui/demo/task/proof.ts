@@ -35,9 +35,10 @@ const pointsOf = (capped: boolean): DemoPoint[] =>
     evidence: evidenceOf(capped)[point.n] ?? [],
   }))
 
-/** The result whose second email came late: found in the first round, fixed, and asked about again. */
+/** The result whose second email came late: found in the first round, then fixed. */
 export const OPEN_POINT = 5
-export const OPEN_WORDS = "the email at 100 % arrived twenty minutes late, after the next total"
+/** The result that cannot run before the person set up the test key the build asked for. */
+export const WAITING_POINT = 3
 
 /** How far the independent review is: the first three are proven, the fourth is measured now. */
 const WHILE_CHECKING = 3
@@ -46,7 +47,7 @@ const STATE: Partial<Record<Moment, (n: number) => ProofRowState>> = {
   "verify-checking": (n) => (n <= WHILE_CHECKING ? "proven" : "checking"),
   "verify-red": (n) => (n <= WHILE_CHECKING ? "proven" : "checking"),
   "verify-fixing": (n) => (n === OPEN_POINT ? "checking" : "proven"),
-  "verify-asked": (n) => (n === OPEN_POINT ? "failed" : "proven"),
+  "verify-asked": (n) => (n === WAITING_POINT ? "not-run" : "proven"),
   "verify-rechecking": (n) => (n === OPEN_POINT ? "checking" : "proven"),
 }
 
@@ -59,7 +60,6 @@ export const billingRows = (at: Moment): ProofRow[] =>
 
 const CHECK: Partial<Record<ProofRowState, CheckRow["state"]>> = {
   proven: "passed",
-  failed: "failed",
 }
 
 /** The same results as the server's checklist holds them, for the task's live words. */

@@ -41,7 +41,7 @@ export type StopFacts = {
   checks: { passed: number; failed: number } | null
   /** What was due and did not run; what a setting turned off is not listed. */
   notRun: { name: string; why?: string }[]
-  /** Red before this change, or kept red by the person. */
+  /** Red, and no agent could fix it: `why` says since when and the reason. */
   red: { name: string; why: string }[]
   /** The code, the Plan or its review changed since the pass these facts come from; `words` says which. */
   moved: boolean

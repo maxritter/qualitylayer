@@ -6,10 +6,10 @@ The agents are done, so Verify turns to the person to review and ship. The final
 
 ## Closing checklist
 
-1. **Leave the changes in the working tree,** without unrelated noise; commit or push only when the person asks.
-2. **Read the result page once against the diff:** add to its checks what the reviews found and what came of it, and correct what a fix made untrue. Its text becomes the pull request's. Without a page, write **Why** in `{verify_doc}`: one plain sentence, then one line per visible change.
+1. **Leave the changes in the working tree,** without noise; commit or push only when the person asks.
+2. **Read the result page once against the diff:** correct what a fix made untrue, and give each review's result, and why a check stays red, in a few words. How it was fixed belongs in the agents' record. Without a page, write **Why** in `{verify_doc}`: one plain sentence, then one line per visible change.
 3. **Answer every finding in `{reviews_dir}/verify.md`:** add `Answer: Taken · <change>` or `Answer: Kept · <why>` (ask genuine user choices via `question ask` with `Answer: Ask · <question>`).
-4. **Fold artifact drafts** into lasting artifacts when applicable, preserving newer work.
+4. **Fold artifact drafts** into lasting artifacts preserving newer work.
 
 ## Hand over
 

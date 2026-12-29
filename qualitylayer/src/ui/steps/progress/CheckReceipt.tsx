@@ -54,13 +54,14 @@ export function CheckReceipt({ receipt }: { receipt: Receipt }) {
         <p className="sl-elsewhere">These checks ran on another version of the code.</p>
       ) : null}
       <ul>
-        {receipt.commands.map(({ command, outcome, exit }) => (
+        {receipt.commands.map(({ command, outcome, exit, why }) => (
           <li key={command} data-outcome={outcome}>
             <code>{command}</code>
             <small>
               {OUTCOME[outcome]}
               {outcome === "failed" && exit !== null ? ` (exit ${exit})` : ""}
             </small>
+            {why ? <p>{why}</p> : null}
           </li>
         ))}
       </ul>

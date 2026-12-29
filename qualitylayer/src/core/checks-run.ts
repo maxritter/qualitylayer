@@ -6,14 +6,9 @@ import { type Ctx, ok, type Result } from "../ctx.ts"
 import { type CheckProgress, type CommandResult, writeCheckProgress } from "./check-progress.ts"
 import { materializeChecksRecord, readCheckRecords, saveCheckReceipt } from "./check-receipts.ts"
 import { commandsFor } from "./checks-commands.ts"
-import {
-  type RunLoopState,
-  recordInterruptedCommand,
-  recordRefusedCommand,
-  runAndRecordCommand,
-  tryReusePrevious,
-} from "./checks-execute.ts"
+import { type RunLoopState, recordInterruptedCommand } from "./checks-execute.ts"
 import { checkKeys } from "./checks-keys.ts"
+import { executeCheckCommands, inPlanOrder } from "./checks-lanes.ts"
 import { buildCheckReplyMessages } from "./checks-messages.ts"
 import {
   CHECK_LOCK_WAIT_MS,
@@ -30,42 +25,12 @@ import {
 import { buildIsolatedJudge, noCommandsError, prepareLockedCheckContext } from "./checks-setup.ts"
 import { scanLine } from "./code-quality/scanners/scan.ts"
 import { runTaskScans } from "./code-quality/scanners/task-scans.ts"
+import { checkoutContent } from "./git/checkout-content.ts"
 import { implementRepository } from "./git/implement-repository.ts"
 import { currentBranch } from "./git/repo.ts"
 import { CHECKS_ALL_KIND, recordDuration } from "./helper-history.ts"
 import { selectedReviewCandidate } from "./review-candidate.ts"
 import type { Task } from "./task/store.ts"
-
-async function executeCheckCommands(
-  ctx: Ctx,
-  task: Task,
-  checkout: Task,
-  commands: { now: string[]; approved: string[] | null },
-  state: RunLoopState,
-): Promise<void> {
-  for (const [i, command] of commands.now.entries()) {
-    state.running = null
-    delete state.progress.queued
-    Object.assign(state.progress, {
-      command,
-      i: i + 1,
-      of: commands.now.length,
-      updated: ctx.clock.now(),
-      files: { done: 0, total: null },
-      passed: 0,
-      failed: 0,
-      reused: false,
-    })
-    await writeCheckProgress(ctx, task, state.progress)
-    if (commands.approved?.includes(command) !== true) {
-      recordRefusedCommand(ctx, state, command)
-      continue
-    }
-    const keys = await state.keysOf(command)
-    if (tryReusePrevious(ctx, state, command, keys?.key ?? null)) continue
-    await runAndRecordCommand(ctx, task, checkout, state, { index: i, command, keys })
-  }
-}
 
 async function finalizeCheckRun(
   ctx: Ctx,
@@ -221,20 +186,26 @@ async function runCheckInsideLock(
     changedWhileRunning: false,
     running: null,
     finish,
-    keysOf: (command: string) =>
-      checkKeys(ctx, checkout, command, {
-        unavailable: (reason) => unavailableInputs.add(reason),
-        external,
-      }),
+    keysOf: async (command: string) => {
+      const [keys, content] = await Promise.all([
+        checkKeys(ctx, checkout, command, {
+          unavailable: (reason) => unavailableInputs.add(reason),
+          external,
+        }),
+        checkoutContent(ctx, checkout.repoRoot),
+      ])
+      return keys && { ...keys, content }
+    },
     judge,
   }
   try {
-    await executeCheckCommands(ctx, task, checkout, commands, state)
+    await executeCheckCommands(ctx, task, checkout, commands, { state, runner })
   } catch (error) {
     recordInterruptedCommand(ctx, state, results, error)
   } finally {
     await flushWrites()
   }
+  inPlanOrder(commands.now, state, { results, initialRecords })
   return finalizeCheckRun(ctx, task, {
     scope,
     state,
@@ -249,8 +220,8 @@ async function runCheckInsideLock(
 }
 
 /**
- * Run a scope's approved commands, one after another, and record each. Two checks of one task
- * never run at the same time.
+ * Run a scope's approved commands and record each: one after another, those that only read beside them.
+ * Two checks of one task never run at the same time.
  */
 export async function runCheck(
   ctx: Ctx,

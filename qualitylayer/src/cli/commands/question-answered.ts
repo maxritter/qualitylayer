@@ -93,7 +93,7 @@ async function resolvePendingAnswerTarget(
   const exit = task.stage === "verify" ? await readVerifyExit(ctx, task) : null
   if (exit && (id === undefined || exit.id === id))
     return refused(`Verify's exit question (id ${exit.id}) has not been asked.`, [
-      { what: "the exit question to ask", move: "qualitylayer brief verify" },
+      { what: "the exit question to ask", move: "qualitylayer verify judge" },
     ])
   return err({
     code: "bad_args",

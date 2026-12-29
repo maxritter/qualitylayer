@@ -98,7 +98,7 @@ export async function openItemsOf(ctx: Ctx, task: Task): Promise<OpenItem[]> {
   const quality = await blockingQualityLeft(ctx, task, passRoles(flow.flow))
   const records = await readCheckRecords(ctx, task)
   // A red check stays open whatever the reviewer ruled, until it is fixed, shown to be red on the
-  // task's base too (`check all --base`, test by test), or kept red by the person. The project
+  // task's base too (`check all --base`, test by test), or left red with a reason. The project
   // checks are the final gate's own result, so the two never disagree; a check that QualityLayer
   // did not run and the slice and task checks keep their own rule.
   const { red, excused } = await projectRedState(ctx, task, records)

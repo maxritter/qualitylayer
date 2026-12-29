@@ -15,9 +15,9 @@ const CHECK_TIMEOUT_MS = 15 * 60_000
 /** How long a check waits for another running check of the task: longer than one check may run. */
 export const CHECK_LOCK_WAIT_MS = 20 * 60_000
 
-/** What to do with a red project check: the moves in the order to think of them, for every reply that reports one. */
+/** What to do with a red project check, for every reply that reports one. */
 export const RED_CHECK_MOVES =
-  "A project check is red. Fix what the task caused within the approved scope. If an agent-authored command in `**Project checks:**` is mistyped or missing its project test env, fix it autonomously with `qualitylayer plan amend --by agent` and re-run `qualitylayer check all`. If you believe it was red before this task, run `qualitylayer check all --base` autonomously: it runs the same checks on a copy of the task's base commit and matches failing tests by name, a lint or type check's findings by file and message. Only what also fails there is excused; a check that could not start there is not. Reserve questions for real product, scope or regression decisions — never ask the person how to close or maneuver a QualityLayer gate."
+  "Fix a red project check, also when it was red before this task and in files the task does not otherwise change; a mistyped command in `**Project checks:**` or a missing test env with `qualitylayer plan amend --by agent`. Then run `qualitylayer check all` again. `qualitylayer check all --base` shows whether it was red before: it runs the same checks on the task's base commit and compares what fails. Only what truly cannot be fixed here stays red: `qualitylayer verify keep-red \"<why>\"` records the reason, and the person's review opens with it red. Never ask the person how to go on."
 
 /** An explicit budget for a slow approved check; invalid values keep the default. */
 export function checkTimeoutMs(ctx: Ctx): number {
@@ -93,6 +93,10 @@ export type CheckRecord = {
   key?: string
   inputs?: string
   parts?: CheckParts
+  /** Every file of the checkout it ran in, whatever its folder, commit or branch (`checkoutContent`). */
+  content?: string
+  /** What it ran with: the toolchain and the PATH. */
+  tools?: string
   reused?: true
   check?: string
   head?: string

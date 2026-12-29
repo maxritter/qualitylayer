@@ -463,7 +463,7 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
     task("sso", "SSO group sync", {
       branch: "sso-group-sync",
       project: "web",
-      // Two checking rounds did not settle one check: it was kept red, and the person's review lists it first.
+      // The first checking round found one point open, the second passed it: the person reviews.
       stage: "verify",
       action: "final",
       gate: gate("final"),
@@ -471,14 +471,17 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
       iterations: 2,
       verification: [1, 2].map((n) => ({
         n,
-        result: "fail",
+        result: n === 1 ? "fail" : "pass",
         judge: "Codex",
         verdicts: [
           {
-            verdict: "fail",
+            verdict: n === 1 ? "fail" : "pass",
             kind: "scenario",
             subject: "Removed group",
-            text: "A removed group still grants access after the sync.",
+            text:
+              n === 1
+                ? "A removed group still grants access after the sync."
+                : "A removed group grants no access after the sync.",
           },
         ],
       })),

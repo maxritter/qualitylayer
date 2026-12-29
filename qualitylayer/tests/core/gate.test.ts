@@ -6,6 +6,7 @@ import { questionCmd } from "../../src/cli/commands/question.ts"
 import { maybeFastPassSmallTask } from "../../src/cli/commands/verify-small-task.ts"
 import { proofOf } from "../../src/core/acceptance.ts"
 import { readAttestations } from "../../src/core/attestations.ts"
+import { type CheckRecord, readCheckRecords } from "../../src/core/checks.ts"
 import { parseDoc } from "../../src/core/docs/frontmatter.ts"
 import { NAMES } from "../../src/core/docs/names.ts"
 import { readBaseline } from "../../src/core/gate/baseline.ts"
@@ -33,11 +34,12 @@ import { verifyVerbCmd } from "../../src/core/next.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { planReviewDigest } from "../../src/core/review/plan-input.ts"
 import { ensureDraftDescription } from "../../src/core/ship/closing-record.ts"
+import { projectChecks } from "../../src/core/stop/facts-checks.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
 import { TERMINAL_YOUR_TURN } from "../../src/core/task/chat-questions.ts"
 import { placeQuestion } from "../../src/core/task/place.ts"
 import { recordPrompt } from "../../src/core/task/prompts.ts"
-import { answerQuestion, openQuestion, showQuestion } from "../../src/core/task/question.ts"
+import { openQuestion, showQuestion } from "../../src/core/task/question.ts"
 import {
   answerBatch,
   askBatch,
@@ -861,7 +863,7 @@ describe("the final gate of a task", () => {
     })
   })
 
-  test("what a review leaves open: a security finding however it is written, a small task's green checks nothing, an untrue page claim one correction, a check red on the base the person's Keep", async () => {
+  test("what a review leaves open: a security finding however it is written, a small task's green checks nothing, an untrue page claim one correction, a red check the agent's reason", async () => {
     const small = await verifyFixture(undefined, { small: true, independentReview: false })
     const built = await small.reload()
     for (const { id } of (await proofOf(small.ctx, built)).steps)
@@ -920,27 +922,41 @@ describe("the final gate of a task", () => {
     expect(step).toBe("rewrite")
     expect(said).toContain("S1 lets anyone in, src/main.ts:1")
 
-    // Red on the base too, with output that names nothing to match: keeping it red is recommended.
-    const old = await verifyFixture()
-    await old.recordChecks(1, "the runner stopped\n")
-    const task = await old.reload()
-    await appendEvent(old.ctx, task, { event: "gate_approved", from: "plan" })
-    await old.clock.sleep(1_000)
-    const file = join(task.runtimeDir, "checks.json")
-    const records = JSON.parse(await old.ctx.fs.readFile(file)) as Record<string, unknown>[]
-    const base = { ...records.at(-1), scope: "base", revision: await buildBase(old.ctx, task) }
-    await old.ctx.fs.writeFile(file, JSON.stringify([...records, base]))
-    const exit = await old.judge(true, true, { recordChecks: false })
-    if (!exit.ok) throw new Error(exit.error.message)
-    const asked = exit.data.question as { recommended: number; choices: { label: string }[] }
-    expect(asked.choices[asked.recommended]?.label).toBe("Keep it red and review it")
-    await old.clock.sleep(1_000)
-    // Not sure takes a recommendation, and never this one.
-    const shown = exit.data.question as Parameters<typeof showQuestion>[2]
-    expect(await showQuestion(old.ctx, task, shown)).toMatchObject({ ok: true })
-    expect(await answerQuestion(old.ctx, task, "", { unsure: true })).toMatchObject({ ok: true })
-    const again = await verifyVerbCmd(old.ctx, "keep-red")
-    expect(JSON.stringify(again)).toContain("answered Not sure, which cannot keep")
+    // A red check is the agent's to fix, never a question; the review opens with it only for a reason.
+    const reviewRed = async (now: string, before: string) => {
+      const red = await verifyFixture()
+      await red.recordChecks(1, now)
+      const task = await red.reload()
+      await appendEvent(red.ctx, task, { event: "gate_approved", from: "plan" })
+      await red.clock.sleep(1_000)
+      const file = join(task.runtimeDir, "checks.json")
+      const records = JSON.parse(await red.ctx.fs.readFile(file)) as CheckRecord[]
+      const log = join(task.runtimeDir, "checks/base.log")
+      await red.ctx.fs.writeFile(log, before)
+      const last = records.at(-1) as CheckRecord
+      const base = { ...last, log, scope: "base", revision: await buildBase(red.ctx, task) }
+      await red.ctx.fs.writeFile(file, JSON.stringify([...records, base]))
+      const held = await red.judge(true, true, { recordChecks: false })
+      expect(held).toMatchObject({ ok: true, data: { phase: "verify" } })
+      expect(JSON.stringify(held)).toContain("verify keep-red")
+      expect(held.ok && held.data.question).toBeUndefined()
+      expect(await readGate(red.ctx, task)).toBeNull()
+      expect(await verifyVerbCmd(red.ctx, "keep-red")).toMatchObject({ ok: false })
+      const why = "it needs the licence server"
+      expect(await verifyVerbCmd(red.ctx, "keep-red", { why })).toMatchObject({
+        ok: true,
+        data: { phase: "final" },
+      })
+      return (await projectChecks(red.ctx, task, await readCheckRecords(red.ctx, task))).red
+    }
+    const unnamed = "the runner stopped\n"
+    const [a, b] = ["(fail) old one\n", "(fail) old one\n(fail) new one\n"]
+    const why = async (now: string, before: string) => (await reviewRed(now, before))[0]?.why
+    expect(await why(unnamed, unnamed)).toBe(
+      "Not known to be red before: it needs the licence server",
+    )
+    expect(await why(a, a)).toBe("Red before this change: it needs the licence server")
+    expect(await why(b, a)).toBe("New with this change: it needs the licence server")
   })
 
   test("words typed on a confirm question reach the agent as the person's note, never as a confirmation", async () => {

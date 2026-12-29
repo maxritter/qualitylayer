@@ -23,81 +23,43 @@ export type TaskEvent =
    */
   | "follow_up"
 
-type Counts = { judgeRuns: number; asked: number }
-/** The counts so far, the counts before the last pass and whether that pass stands. */
-type Rounds = Counts & { before: Counts; passStands: boolean }
-const START: Rounds = {
-  judgeRuns: 0,
-  asked: 0,
-  before: { judgeRuns: 0, asked: 0 },
-  passStands: false,
-}
-
-function verifyResultStep(r: Rounds, event: Record<string, unknown>): Rounds {
-  if (event.passed === true)
-    return {
-      judgeRuns: 0,
-      asked: 0,
-      before: { judgeRuns: r.judgeRuns, asked: r.asked },
-      passStands: true,
-    }
-  return {
-    ...r,
-    judgeRuns: r.judgeRuns + (event.budgeted !== false ? 1 : 0),
-    passStands: false,
-  }
-}
+/** The failed judgements so far, those before the last pass, and whether that pass stands. */
+type Rounds = { judgeRuns: number; before: number; passStands: boolean }
+const START: Rounds = { judgeRuns: 0, before: 0, passStands: false }
 
 function roundStep(r: Rounds, event: Record<string, unknown>): Rounds {
   switch (event.event) {
-    // Straight after a pass it undoes that pass (its counts are spent again); withdrawn again with no
+    // Straight after a pass it undoes that pass (its count is spent again); withdrawn again with no
     // pass between (no independent reviewer), each is one more failed judgement.
     case "verify_withdrawn":
-      return r.passStands
-        ? {
-            ...r,
-            judgeRuns: r.before.judgeRuns + 1,
-            asked: r.before.asked + r.asked,
-            passStands: false,
-          }
-        : { ...r, judgeRuns: r.judgeRuns + 1 }
+      return { ...r, judgeRuns: (r.passStands ? r.before : r.judgeRuns) + 1, passStands: false }
     case "verify_result":
-      return verifyResultStep(r, event)
+      return event.passed === true
+        ? { judgeRuns: 0, before: r.judgeRuns, passStands: true }
+        : { ...r, judgeRuns: r.judgeRuns + (event.budgeted !== false ? 1 : 0), passStands: false }
     case "plan_amended":
       return event.by === "user" ? START : r
-    case "fix_round_asked":
-      return { ...r, asked: r.asked + 1 }
     default:
       return r
   }
 }
 
 /**
- * Where Verify's rounds stand, read from the task's events (the record, so a crash loses nothing).
- * `judgeRuns` counts the failed judgements since the latest pass or the person's amendment; an
- * environment block spends none. The first judgement is no round: the rounds done are one fewer.
- * The person adds a round with `fix_round_asked`; their amendment (`plan_amended` by user) resets.
- * A pass the final full check then failed (`verify_withdrawn`) counts as one more failed judgement.
+ * The failed judgements since the latest pass or the person's amendment, read from the task's events
+ * (the record, so a crash loses nothing). An environment block spends none; a pass the final full
+ * check then failed (`verify_withdrawn`) counts as one more.
  */
-export function fixRoundsOf(events: readonly Record<string, unknown>[]): {
-  judgeRuns: number
-  done: number
-  asked: number
-} {
-  const { judgeRuns, asked } = events.reduce<Rounds>(
-    (rounds, event) => roundStep(rounds, event),
-    START,
-  )
-  const done = Math.max(0, judgeRuns - 1)
-  return { judgeRuns, done, asked }
-}
+export const fixRoundsOf = (
+  events: readonly Record<string, unknown>[],
+): Pick<Rounds, "judgeRuns"> =>
+  events.reduce<Rounds>((rounds, event) => roundStep(rounds, event), START)
 
 /**
  * What Verify is doing, read from the task's events like the rounds above:
  * - `checking`: no judgement stands and none failed last (the first check, or after the person's
  *   amendment or their request that an earlier stage took up);
  * - `fixing`: the last judgement failed;
- * - `asked`: a real blocker has an exit question;
+ * - `asked`: only the person can do what is left, and the exit question is theirs;
  * - `yours`: the last judgement passed and stands, so the person reviews;
  * - `rechecking`: a pass stood, then the person's comment or a moved base reopened it; their approval still saves.
  */

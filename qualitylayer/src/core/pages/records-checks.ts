@@ -38,7 +38,7 @@ function passedChecksLane(
   failed: readonly CheckRecord[],
   standing: Standing,
 ): LaneRow {
-  // A red check that is not the task's to fix still shows red: on the base, or kept by the person.
+  // A red check the review opens with still shows red: from before this change, or left with a reason.
   const onBase = failed.filter((r) => standing.get(r)?.state === "on_base").length
   const kept = failed.filter((r) => standing.get(r)?.state === "kept").length
   const reused = rows.filter((r) => r.reused === true).length
@@ -47,7 +47,7 @@ function passedChecksLane(
     state: "done",
     result: laneResult("done", [
       ...(onBase > 0 ? [`${onBase} red before this change`] : []),
-      ...(kept > 0 ? [`${kept} kept red by you`] : []),
+      ...(kept > 0 ? [`${kept} still red`] : []),
       plural(rows.length, "check"),
       ...(reused > 0 ? [`${reused} reused`] : []),
     ]),
@@ -76,13 +76,13 @@ export function settledChecksLane(
     : passedChecksLane(rows, failed, standing)
 }
 
-/** The project checks lane from the records, with the red results that are not the task's to fix. */
+/** The project checks lane from the records, with the red results the review opens with. */
 export async function checksLaneOf(
   ctx: Ctx,
   task: Task,
   records: readonly CheckRecord[],
 ): Promise<LaneRow> {
-  // Only a failed check can have a base comparison or a kept-red decision.
+  // Only a failed check can have a base comparison or a reason it was left red.
   const recorded = settledChecksLane(records)
   if (recorded.state !== "fail") return recorded
   const revision = await buildRevision(ctx, task).catch(() => null)

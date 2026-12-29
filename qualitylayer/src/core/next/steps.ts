@@ -13,9 +13,12 @@ import { backticked } from "../docs/commands.ts"
 import { agentFileOf, RECORDS_DIR } from "../docs/names.ts"
 import { proofOrderLineOf } from "../docs/outline-proof-order.ts"
 import type { ProofStep } from "../docs/proof-list.ts"
+import { plannedPaths } from "../gate/build-paths.ts"
 import { buildRevision, fileRevision } from "../gate/revision.ts"
+import { checkoutContent } from "../git/checkout-content.ts"
 import { approvedCheckouts } from "../git/implement-repository.ts"
 import { readPlaces } from "../git/repository-places.ts"
+import { revisionPaths } from "../git/revision-paths.ts"
 import { leftRunningWords } from "../left-running.ts"
 import { screenRows } from "../review/screens-store.ts"
 import { selectedReviewCandidate } from "../review-candidate.ts"
@@ -131,24 +134,35 @@ function noCommandWords(step: Pick<ProofStep, "id" | "action">): string {
 }
 
 /** What a step's run rests on, as it is now. */
-type CodeNow = { revision: string | null; code: string | null }
+type CodeNow = Required<Pick<StepRun, "revision" | "code" | "content">>
+
+/** Every file of these checkouts and each input the Plan names outside them; null while one cannot be read. */
+async function contentOf(ctx: Ctx, task: Task, others: string[]): Promise<string | null> {
+  const { external } = revisionPaths(task.repoRoot, (await plannedPaths(ctx, task)) ?? [])
+  const held = await Promise.all([
+    ...[task.repoRoot, ...others].map((root) => checkoutContent(ctx, root)),
+    ...external.map((path) => fileRevision(ctx, path)),
+  ])
+  return held.includes(null) ? null : held.join(":")
+}
 
 /**
  * The build's revision, and beside it every file the task edited though no card names it and every
  * checkout of the Plan's other repositories. A value that cannot be read is null and proves nothing.
  */
 export async function codeNow(ctx: Ctx, task: Task): Promise<CodeNow> {
-  const others = async () => {
-    const checkouts = await approvedCheckouts(ctx, task)
-    return Promise.all(checkouts.map(({ root }) => fileRevision(ctx, root)))
-  }
-  const [revision, own, second] = await Promise.all([
+  const others = approvedCheckouts(ctx, task).then((all) => all.map(({ root }) => root))
+  const [revision, own, second, content] = await Promise.all([
     buildRevision(ctx, task).catch(() => null),
     checkKeys(ctx, task, ""),
-    others().catch(() => null),
+    others.then((all) => Promise.all(all.map((root) => fileRevision(ctx, root)))).catch(() => null),
+    others.then((all) => contentOf(ctx, task, all)).catch(() => null),
   ])
-  const read = own !== null && second !== null
-  return { revision, code: read ? [own.inputs, ...second].join(":") : null }
+  return {
+    revision,
+    code: own !== null && second !== null ? [own.inputs, ...second].join(":") : null,
+    content: own !== null && content !== null ? `${own.tools}:${content}` : null,
+  }
 }
 
 /** A finished command and the code it ran on; what moved while it ran is null there. */
@@ -167,6 +181,7 @@ export async function attemptStep(
   const on = {
     revision: after.revision === before.revision ? before.revision : null,
     code: after.code === before.code ? before.code : null,
+    content: after.content === before.content ? before.content : null,
   }
   return { ran, on, moved: on.revision !== before.revision || on.code !== before.code }
 }

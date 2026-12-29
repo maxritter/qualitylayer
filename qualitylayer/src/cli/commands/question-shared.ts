@@ -3,7 +3,8 @@
 import { fillNames } from "../../core/docs/names.ts"
 import { isAutonomousBuildStage } from "../../core/flow.ts"
 import { readGate } from "../../core/gate/gate.ts"
-import { exitQuestion, exitQuestionNow, readVerifyExit } from "../../core/next/verify-exit.ts"
+import { personNeeds, readNeeds } from "../../core/need/need.ts"
+import { exitQuestion, readVerifyExit } from "../../core/next/verify-exit.ts"
 import { projectRuntimeDir, resolveBoundRepo, resolveRepo } from "../../core/paths.ts"
 import { chatQuestions, TERMINAL_YOUR_TURN } from "../../core/task/chat-questions.ts"
 import { type Question, reviewedTask } from "../../core/task/question.ts"
@@ -129,10 +130,10 @@ export async function terminalQuestions(ctx: Ctx, questions: Question[], how: Ch
 
 /**
  * Whether `question ask` waits for the answer. In Plan it does, and in Verify once it turns to the
- * person. In Implement and Verify's checks no question holds the build.
+ * person or nothing is left without them. In Implement and Verify's checks no question holds the build.
  */
 export const askWaits = (task: Pick<Host, "stage" | "verifyMode">) =>
-  !isAutonomousBuildStage(task.stage, task.verifyMode ?? undefined)
+  task.verifyMode === "asked" || !isAutonomousBuildStage(task.stage, task.verifyMode ?? undefined)
 
 export function chatAsk(task: Host, questions: readonly unknown[], again = false): ChatAsk {
   if (askWaits(task) || questions.length === 0) return "waits"
@@ -153,20 +154,14 @@ export const questionUrl = (ctx: Ctx, task: Host) =>
   task.slug !== undefined ? taskCockpitUrl(ctx, task.slug) : homeUrl(ctx)
 
 /**
- * The question a Verify exit asks is QualityLayer's own: its words and choices (Keep among them) are
- * what the exit built, so an agent cannot reword the person's options.
+ * The question a Verify exit asks is QualityLayer's own: its words and choices are what the exit
+ * built, so an agent cannot reword the person's options.
  */
 export async function asExitQuestion(ctx: Ctx, task: Host, input: unknown): Promise<unknown> {
-  const given = input as { id?: unknown; recommended?: unknown; why?: unknown } | null
+  const given = input as { id?: unknown } | null
   if (typeof given?.id !== "string" || task.slug === undefined) return input
   const exit = await readVerifyExit(ctx, task)
-  if (exit === null || exit.id !== given.id) return input
-  const own = "dir" in task ? await exitQuestionNow(ctx, task as Task, exit) : exitQuestion(exit)
-  return {
-    ...own,
-    ...(typeof given.recommended === "number" ? { recommended: given.recommended } : {}),
-    ...(typeof given.why === "string" && given.why.trim() !== "" ? { why: given.why } : {}),
-  }
+  return exit?.id === given.id ? exitQuestion(exit, personNeeds(await readNeeds(ctx, task))) : input
 }
 
 const hostFor = async (ctx: Ctx, task: Task): Promise<Host & Task> => ({

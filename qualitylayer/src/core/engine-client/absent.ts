@@ -41,14 +41,7 @@ const access: EngineAccess = {
   finalPayload: stopLater,
   verifyRecordErrors: stopLater,
   pendingExit: stopLater,
-  currentFacts: stopLater,
-  keepHolds: stopLater,
-  exitPick: stop,
-  pickOf: stop,
-  explicitKeep: stop,
   exitQuestion: stop,
-  exitQuestionNow: stopLater,
-  answerMove: stop,
 }
 
 export const {
@@ -72,12 +65,5 @@ export const {
   finalPayload,
   verifyRecordErrors,
   pendingExit,
-  currentFacts,
-  keepHolds,
-  exitPick,
-  pickOf,
-  explicitKeep,
   exitQuestion,
-  exitQuestionNow,
-  answerMove,
 } = access

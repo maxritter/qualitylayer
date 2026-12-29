@@ -34,7 +34,11 @@ Choosing a section from On this page scrolls to and focuses its heading, on a dr
 
 ## Fix rounds and rechecks
 
-Agents choose the next move within the approved scope. They can continue fixing and rechecking while the evidence supports meaningful progress. If the result is unchanged, they investigate or change approach before another recheck. A real blocker that requires the person uses the existing question path. Historical cap questions already asked or answered keep their authority, and the final review still needs the person's approval.
+Agents choose the next move within the approved scope and drive the change to the person's review. Rounds have no limit, and nobody is asked whether to go on. If the result is unchanged, they investigate or change approach before another recheck. For each defect the reviewer names every other case of its kind, and the agent searches for more before the recheck.
+
+A red project check is theirs to fix, also when it was red before the task and in files the task does not otherwise change. One that truly cannot be fixed is recorded with the reason (`verify keep-red "<why>"`), and the reviewer rules on that reason. Nothing passes by it: the review opens, shows the check red, and says whether it was red before this change, is new with it, or was not compared. The reason covers what failed then; a new failure needs a fix or a reason of its own. A Done means point cannot be left open this way: only an amendment changes what was agreed.
+
+Verify asks the person only for what they alone can supply, a recorded need, and only once everything else is done. The question names the need, comes to the front and offers three answers: it is done, change the agreed result, or stop the task. The agent checks an answer that it is done; when it does not find it, it asks again and says so.
 
 During the agents’ checks, a question in the App stays open while independent work continues. For terminal answers, finish the independent work before opening the picker supplied by QualityLayer, which waits for the person. A terminal without a picker shows the numbered choices in the question reply. The task’s answer and approval settings still determine where decisions happen.
 
@@ -56,7 +60,7 @@ Shipping a shared branch still discloses its complete source change separately f
 
 `03-verify.md` holds the result page as text under What changed, right before Code. QualityLayer writes it between `<!-- ql:page -->` and `<!-- /ql:page -->` once the page is drawn and follows every redraw: headings, paragraphs, lists, tables and code, never what an agent wrote in place of the proof rows. The section stays when the page's file is gone, so the pull request can still tell the story. Without a drawn page there is no such section, and the agent writes Why as plain text.
 
-*Code* in that file is one line from the records: the points that pass, then the open checks in the words of the line of facts (failed, not run, red before this change, kept red by the person), the task's own commits and the security counts. When the code or the Plan moved since the pass, the points name the commit they were judged on. In the App the same facts stand above the page.
+*Code* in that file is one line from the records: the points that pass, then the open checks in the words of the line of facts (failed, not run, red before this change, still red), the task's own commits and the security counts. When the code or the Plan moved since the pass, the points name the commit they were judged on. In the App the same facts stand above the page.
 
 A failed review, and a failed recheck, say how many points are proven and what else failed: “failed · 10 of 10 Done means proven · 2 findings”. *Fix rounds* in the agents' file counts the same way: “2 findings still open”.
 

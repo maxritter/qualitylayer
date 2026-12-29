@@ -43,7 +43,7 @@ export type MoveState =
   | {
       stage: "verify"
       mode: VerifyMode
-      waiting?: "question" | "permission"
+      waiting?: "question"
       noStep?: true
       /** No fresh reviewer is due: the steps no green check proves on this code, or that the code moved. */
       unjudged?: readonly string[] | "moved"
@@ -265,19 +265,10 @@ function verifyMoves(mode: VerifyMode): Move[] {
       ]
     case "asked":
       return [
+        wait("answer", "end your turn cleanly once they are asked; QualityLayer wakes you"),
         {
-          command: "qualitylayer next",
-          does: "check the person's answer to the exit question; end your turn cleanly until answered",
-          by: "agent",
-        },
-        {
-          command: "qualitylayer verify fix",
-          does: "one more fix round, on their answer",
-          by: "agent",
-        },
-        {
-          command: "qualitylayer verify keep-red",
-          does: "keep red checks and review it, on their answer",
+          command: "qualitylayer verify judge",
+          does: "the question for the person, or what their answer calls for",
           by: "agent",
         },
       ]
@@ -314,11 +305,10 @@ export function waitingFor(state: MoveState): string | null {
       : state.gate === "reviewing"
         ? "the Plan's reviewers"
         : null
-  if (state.stage === "verify" && state.waiting)
-    return state.waiting === "question" ? "the person's answer" : "the person's permission"
+  if (state.stage === "verify" && state.waiting) return "the person's answer"
   if (state.stage === "verify")
     return state.mode === "asked"
-      ? "the person's answer to the exit question"
+      ? "what only the person can do"
       : state.mode === "yours"
         ? "the person's review and approval"
         : null
@@ -342,7 +332,7 @@ const STATIC_MEANT_VERBS: Record<string, string> = {
   judge: "qualitylayer verify judge",
   rerun: "qualitylayer verify recheck",
   round: "qualitylayer verify fix",
-  keep: "qualitylayer verify keep-red",
+  keep: 'qualitylayer verify keep-red "<why>"',
   abandon: "qualitylayer task abandon",
   implement: "qualitylayer build start",
   accept: "qualitylayer next",

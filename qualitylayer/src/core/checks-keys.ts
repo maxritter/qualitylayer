@@ -58,16 +58,21 @@ export async function withOwnEdits(ctx: Ctx, task: Task, named: string[]): Promi
   return [...new Set([...named, ...edited, ...kept.files.keys()])]
 }
 
+/** What a command runs on: its proof of freshness, and the whole checkout as `content`. */
+export type CheckedSource = NonNullable<Awaited<ReturnType<typeof checkKeys>>> & {
+  content: string | null
+}
+
 /**
  * `key` is the proof of freshness a rerun may reuse. `inputs` is the same hash without the calling
- * process's PATH: what the source and the toolchain were.
+ * process's PATH: what the source and the toolchain were. `tools` is what `key` holds beside the source.
  */
 export async function checkKeys(
   ctx: Ctx,
   task: Task,
   command: string,
   options: { bunVersion?: string; unavailable?: (reason: string) => void; external?: boolean } = {},
-): Promise<{ key: string; inputs: string; parts?: CheckParts } | null> {
+): Promise<{ key: string; inputs: string; tools: string; parts?: CheckParts } | null> {
   const { external, unavailable } = options
   const resolvedBun = await resolveBunForCommand(
     ctx,
@@ -107,16 +112,19 @@ export async function checkKeys(
   const digest = (value: unknown) =>
     createHash("sha256").update(JSON.stringify(value)).digest("hex")
   const short = (value: unknown) => digest(value).slice(0, 16)
+  const toolchain = short({ ...inputs, contents: undefined })
+  const path = ctx.env.get("PATH") ?? ""
   return {
-    key: digest({ ...inputs, path: ctx.env.get("PATH") ?? "" }),
+    key: digest({ ...inputs, path }),
     inputs: digest(inputs),
+    tools: short([toolchain, path]),
     ...(own !== null
       ? {
           parts: {
             files: Object.fromEntries(
               (contents as [string, unknown][]).map(([path, entry]) => [path, short(entry)]),
             ),
-            toolchain: short({ ...inputs, contents: undefined }),
+            toolchain,
           },
         }
       : {}),

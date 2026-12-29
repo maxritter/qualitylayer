@@ -193,6 +193,15 @@
     gap: 10px;
     padding: 5px 0;
   }
+  .sl-receipt li {
+    flex-wrap: wrap;
+  }
+  .sl-receipt li > p {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--ql-text-dim);
+    font-size: 12px;
+  }
   .sl-parts li > span,
   .sl-findings li > span,
   .sl-receipt li > code {

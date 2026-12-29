@@ -2,6 +2,7 @@
 
 import { join } from "node:path"
 import { detectAgent } from "../../core/agents/detect.ts"
+import { readVerifyExit } from "../../core/next/verify-exit.ts"
 import { projectRuntimeDir } from "../../core/paths.ts"
 import { FRONT_DUE } from "../../core/task/prompts.ts"
 import {
@@ -74,16 +75,18 @@ async function announceAppQuestion(
   app: string | undefined,
 ): Promise<void> {
   const due = join(projectRuntimeDir(ctx, task.repoId), FRONT_DUE)
-  const first =
-    (await ctx.fs.exists(due)) || (fresh && question.number === 1 && question.front !== true)
+  // Verify's exit comes when nothing goes on without the person: it is brought to them like the first.
+  const leads = question.number === 1 || (await readVerifyExit(ctx, task))?.id === question.id
+  const first = (await ctx.fs.exists(due)) || (fresh && leads && question.front !== true)
   if (first) {
     await ctx.fs.remove(due).catch(() => {})
-    await markFront(ctx, task, question.id)
-    if (app !== undefined)
-      await needsYou(ctx, app, {
-        title: `Question ${question.number} for you`,
-        body: question.question,
-      })
+    const shown = app && {
+      title: `Question ${question.number} for you`,
+      body: question.question,
+    }
+    // A page that is open already tells the person itself, unless the question says that was done.
+    if (!shown || (await needsYou(ctx, app, shown)) !== "page-open")
+      await markFront(ctx, task, question.id)
   }
   if (fresh)
     await appendEvent(ctx, task, {

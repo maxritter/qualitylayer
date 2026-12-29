@@ -144,8 +144,8 @@ export const IMPLEMENT_CHECKS = `# Checks
 - all · a41c9e2 · \`npm run lint\` · exit 0 · 8.6s
 `
 
-/** The one thing only the person can set at `impl-need`: the build goes on with every other slice. */
-const STRIPE_KEY: Need = {
+/** The one thing only the person can set: the build goes on without it, and Verify asks for it at the end. */
+export const STRIPE_KEY: Need = {
   for: "T22",
   what: "A Stripe test key for the usage products",
   why: "Usage lines are sent to Stripe's test mode. The agent cannot create a key in your Stripe account.",

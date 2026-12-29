@@ -32,13 +32,10 @@ export async function openFindings(
 }
 
 /** An App question can wait in parallel with independent fixes. A need marked set still needs checking. */
-async function waitingFix(ctx: Ctx, task: Task, asked: boolean, findings?: number) {
-  const needs = await readNeeds(ctx, task)
-  const permission = needs.some((n) => n.kind === "permission" && n.state === "open")
-  if ((!permission && !asked) || needs.some((n) => n.state === "set")) return null
+async function questionWait(ctx: Ctx, task: Task, findings?: number): Promise<"question" | null> {
+  if ((await readNeeds(ctx, task)).some((n) => n.state === "set")) return null
   const unanswered = findings ?? (await openFindings(ctx, task, "verify"))
-  if (unanswered > 0 || (await openCards(ctx, task)) > 0) return null
-  return asked ? ("question" as const) : ("permission" as const)
+  return unanswered > 0 || (await openCards(ctx, task)) > 0 ? null : "question"
 }
 
 /** Preserve the actual Verify mode. Waiting for an answer is not an exit or a new verdict. */
@@ -48,8 +45,10 @@ export async function verifyWait(
   mode: VerifyMode,
   question: Question | null,
   findings?: number,
-): Promise<"question" | "permission" | null> {
+): Promise<"question" | null> {
   if (mode === "asked" || mode === "yours") return null
+  // Until version 17: what 16.0.1 or earlier asked at an exit, such as a red check, waits for nobody.
+  if (question?.id.startsWith("verify-exit-")) return null
   if (question) {
     // The person can ask for more detail about any member of an open batch.
     if (
@@ -59,7 +58,7 @@ export async function verifyWait(
       return null
     if (question.gate !== "final" && sideOf(task, question) === "terminal") return "question"
   }
-  return mode === "fixing"
-    ? waitingFix(ctx, task, question !== null && question.gate !== "final", findings)
+  return mode === "fixing" && question !== null && question.gate !== "final"
+    ? questionWait(ctx, task, findings)
     : null
 }

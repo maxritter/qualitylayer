@@ -8,6 +8,7 @@ import { realpathSync, rmSync } from "node:fs"
 import { chmod, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { compareFindings } from "../../src/core/check-failures.ts"
+import { onlyReads } from "../../src/core/checks-readers.ts"
 import { amendPlan } from "../../src/core/gate/amend.ts"
 import { repoIdFrom, resolveRepo } from "../../src/core/paths.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
@@ -164,6 +165,19 @@ describe("build: Implement to shipped", () => {
     expect(compareFindings(eslint(here), eslint(there))).toEqual({ state: "known" })
     expect(compareFindings(eslint(here + there), eslint(there))).toMatchObject({ known: 2 })
     expect(compareFindings(`${old}Traceback: the lint crashed\n`, old)).toEqual({ state: "open" })
+    // Only a check known to read runs beside the suite; one that may write or share a port waits.
+    const ctx = realCtx({ cwd: repo.repo, env: repo.env })
+    const scripts = { lint: "eslint .", prelock: "gen", lock: "eslint .", fix: "eslint . --fix" }
+    await Bun.write(join(repo.root, "scripts", "package.json"), JSON.stringify({ scripts }))
+    const reads = (line: string) => onlyReads(ctx, join(repo.root, "scripts"), line)
+    for (const line of [
+      "uv run ruff check . && uv run mypy src",
+      "bun run lint",
+      "npx tsc --noEmit",
+    ])
+      expect(await reads(line), line).toBe(true)
+    for (const line of ["bun test", "tsc -b", "bun run lock", "npm run fix", "eslint . | tee a"])
+      expect(await reads(line), line).toBe(false)
     await red.write(green)
     const done = await carryOn(repo, trace, { build: true, verify: [false, true] })
     expect(done.final.json.done).toBe(true)
@@ -287,6 +301,20 @@ describe("build: Implement to shipped", () => {
     expect((await again()).ran).toEqual(expect.arrayContaining(["T1", "A1, A8"]))
     await Bun.write(join(worktree, "usage.ts"), "export const usage = 2\n")
     expect(await again()).toMatchObject({ ran: expect.arrayContaining(["A1, A8"]), stood: ["T1"] })
+    // Only what a fix affects, when named; the rest is said to be older. A commit changes no file.
+    await Bun.write(join(worktree, "usage.ts"), "export const usage = 3\n")
+    const named = (await steps(["steps", "A8"], worktree)) as unknown as Record<string, unknown>
+    expect(named).toMatchObject({ passed: true, ran: [{ proves: "A8" }], needs: [] })
+    expect(named.older).toEqual(expect.arrayContaining(["A1", "A9"]))
+    await again()
+    const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    const commit = async (cwd: string) => {
+      await repo.git(["add", "usage.ts"], cwd)
+      await repo.git([...identity, "commit", "--quiet", "-m", "usage"], cwd)
+    }
+    await commit(worktree)
+    expect(await again()).toEqual({ ran: [], stood: expect.arrayContaining(["T1", "A1", "A8"]) })
+    await repo.git(["reset", "--quiet", "--mixed", "HEAD~1"], worktree)
     const checked = await repo.run(["verify", "--json"], { cwd: worktree })
     expect((checked.json.diff as { allFiles: string[] }).allFiles).toEqual([
       "pull-request.ts",
@@ -317,6 +345,17 @@ describe("build: Implement to shipped", () => {
       "usage.ts",
       "wt-second/usage.ts",
     ])
+    // The same files in one more worktree: what passed on them goes along, reviews start again.
+    const same = join(root, "wt-same")
+    await repo.git(["worktree", "add", "--quiet", "-b", "same", same, "open-pull-request"], main)
+    await Bun.write(join(same, "usage.ts"), "export const usage = 3\n")
+    expect((await repo.run(start, { cwd: same })).json).toMatchObject({ ok: true })
+    const there = await steps(["steps"], same)
+    expect(there.stood).toEqual(expect.arrayContaining(["A1", "A8"]))
+    expect(there.ran.map(({ proves }) => proves)).toEqual(["T1"])
+    const { checks } = (await repo.run(["verify", "--no-security", "--no-qlty"], { cwd: same }))
+      .json
+    expect(checks).toMatchObject([{ passed: true, reused: expect.stringContaining("earlier") }])
   })
 
   test("a linked worktree adopts the named Plan before considering any other handoff", async () => {

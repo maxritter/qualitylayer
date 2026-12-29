@@ -11,11 +11,7 @@ function exitPending(events: readonly Record<string, unknown>[]): boolean {
   if (at < 0) return false
   return !events
     .slice(at + 1)
-    .some(
-      (event) =>
-        event.event === "fix_round_asked" ||
-        (event.event === "plan_amended" && event.by === "user"),
-    )
+    .some((event) => event.event === "plan_amended" && event.by === "user")
 }
 
 export function resolveVerifyPhase(

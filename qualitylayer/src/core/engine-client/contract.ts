@@ -14,11 +14,10 @@ import type { Outline } from "../docs/outline.ts"
 import type { FactoryOutboxIntent } from "../factory-runtime/pin-store.ts"
 import type { GateMode } from "../flow.ts"
 import type { matchingStartRoute } from "../handoff/start.ts"
+import type { Need } from "../need/need.ts"
 import type { Move, MoveState } from "../next/moves.ts"
 import type { NextPayload } from "../next/shared.ts"
-import type { OpenItem } from "../open-items.ts"
 import type { RepoRef } from "../paths.ts"
-import type { AnsweredQuestion } from "../task/question.ts"
 import type { Stage, TaskEvent } from "../task/stages.ts"
 import type { Task } from "../task/store.ts"
 import type { TaskFlow } from "../task-flow.ts"
@@ -124,64 +123,22 @@ export type ReducerResult =
       currentRevision?: number
     }
 
-export type ExitReason =
-  | "fix_cap"
-  | "environment"
-  | "check_budget"
-  | "person_needed"
-  | "release_wait"
-  | "red_base"
-  | "red_check"
-
-/** The three answers, as the question words them. The labels are how an answer is recognised. */
+/** The answers to the exit question, as it words them. */
+export const EXIT_DONE = "It is done, go on"
 export const EXIT_AMEND = "Change the agreed result"
-export const EXIT_ROUND = "One more fix round"
 export const EXIT_STOP = "Stop the task"
-/** Offered when a red project check is open: the person's own authority to review the change with it red. */
-export const EXIT_KEEP = "Keep it red and review it"
 
-export const SAYS: Record<ExitReason, string> = {
-  fix_cap: "This earlier Verify exit still has open findings.",
-  environment: "What still fails is blocked by the environment, not by the code.",
-  check_budget: "A project check ran out of its time budget, so it proves nothing yet.",
-  person_needed: "Something only the person can do is still open.",
-  release_wait: "The release these checks need cannot be redeployed from here.",
-  red_base:
-    "A project check is red here and on the base too, but its output names nothing to match, so only the person can say whether this task broke it.",
-  red_check: "A project check is still red with no change since the reviewer's pass was withdrawn.",
-}
-
-/** What a Keep answer covers. */
-export type KeepFacts = { revision: string; checks: { command: string; fresh: string[] }[] }
-
+/** Verify waits: everything else is done, and only the person can do what is left. */
 export type VerifyExit = {
-  schema: 1
+  schema: 2
   /** The question's id, unique to this exit. */
   id: string
-  reason: ExitReason
   at: number
-  iteration: number
-  /** How many events the task had when the exit was written: only later ones answer it. */
+  /** How many events the task had when the exit was written: only a later amendment ends it. */
   seen: number
-  rounds: { done: number; allowed?: number }
-  /** Whether a fix round has anything to fix: the last judgement failed. */
-  fixable: boolean
-  /**
-   * Set when red project checks are the only open points, so the person may choose to keep them red:
-   * the revision and the checks (with the tests that are new) that a Keep answer covers. A change to
-   * any of it makes the answer a new decision.
-   */
-  red?: KeepFacts
-  /** The needs that were open when an environment exit was written: done, they lift it. */
-  needs?: string[]
-  /** The first open points; `total` counts them all. */
-  items: Pick<OpenItem, "id" | "source" | "text" | "said">[]
-  total: number
+  /** The needs it asks about, each as it stood then (`needKey`). */
+  needs: string[]
 }
-
-export type ExitAnswer = Pick<AnsweredQuestion, "choice" | "words" | "via" | "kind">
-/** The exit choice an answer picked (`label`), the person's words for a change, or null: unresolved. */
-export type ExitPick = { label: string; words?: string } | null
 
 /** What is open beside the task's step, for the compass. */
 export type CompassOpen = {
@@ -247,12 +204,5 @@ export type EngineAccess = {
   finalPayload(ctx: Ctx, task: Task): Promise<NextPayload>
   verifyRecordErrors(ctx: Ctx, task: Task): Promise<ValidationError[]>
   pendingExit(ctx: Ctx, task: Task): Promise<VerifyExit | null>
-  currentFacts(ctx: Ctx, task: Task): Promise<KeepFacts | null>
-  keepHolds(ctx: Ctx, task: Task, exit: VerifyExit): Promise<boolean>
-  exitPick(exit: VerifyExit, answer: ExitAnswer): ExitPick
-  pickOf(exit: VerifyExit, answer: ExitAnswer | undefined): ExitPick | undefined
-  explicitKeep(exit: VerifyExit, answer: ExitAnswer | undefined): boolean
-  exitQuestion(exit: VerifyExit): Record<string, unknown>
-  exitQuestionNow(ctx: Ctx, task: Task, exit: VerifyExit): Promise<Record<string, unknown>>
-  answerMove(label: string | undefined): string
+  exitQuestion(exit: VerifyExit, needs: readonly Need[]): Record<string, unknown>
 }

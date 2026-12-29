@@ -12,7 +12,13 @@ import type { FactoryReviewDef } from "../../../factory-contracts.ts"
 import type { TaskDetail } from "../../api.ts"
 import { fixingVerify, personVerify } from "../../model.ts"
 import { verifyModeOf } from "../../model-core.ts"
-import { excusedChecks, executingCheck, failedChecks, projectCheckWords } from "../verify/checks.ts"
+import {
+  checkReceiptOf,
+  excusedChecks,
+  executingCheck,
+  failedChecks,
+  projectCheckWords,
+} from "../verify/checks.ts"
 import {
   filledDetail,
   type StageItem,
@@ -99,24 +105,31 @@ export function verifyRun(task: TaskDetail): VerifyRun {
   return { phase, round, lanes, activity }
 }
 
+function laneState(lane: LaneRow, stillRed: boolean): StageItemState {
+  if (lane.state === "done" && stillRed) return "failed"
+  return lane.state === "done" && lane.notRun ? "not-run" : LANE[lane.state]
+}
+
 function laneItem(
   lane: LaneRow,
   task: TaskDetail,
   proof: readonly ProofRow[],
   activity: VerifyRun["activity"],
 ): StageItem {
-  const state = lane.state === "done" && lane.notRun ? "not-run" : LANE[lane.state]
+  const receipt = lane.id === "checks" ? checkReceiptOf(task) : undefined
+  // A check the review opens with although it is red still shows red.
+  const stillRed = receipt?.commands.some(({ why }) => why !== undefined) === true
+  const state = laneState(lane, stillRed)
   const at = state === "working" ? activity[lane.id] : undefined
   const result = lane.result === "" ? "" : withoutStateWord(lane.result)
   const files =
     lane.id === "checks" && state === "working"
       ? runningFiles(executingCheck(task.checkProgress))
       : undefined
-  const receipt = task.verifyActivity?.projectChecks
   const detail: StageItemDetail = {
     ...(at?.line ? { text: at.line } : {}),
     ...(lane.id === "judge" ? { parts: pointsOf(proof) } : {}),
-    ...(lane.id === "checks" && receipt ? { receipt } : {}),
+    ...(receipt ? { receipt } : {}),
   }
   return {
     key: `lane-${lane.id}`,

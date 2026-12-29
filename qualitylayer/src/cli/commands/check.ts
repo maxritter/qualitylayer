@@ -16,9 +16,9 @@ import { type CheckArgs, parseCheckArgs } from "./check-args.ts"
 import { requireTask } from "./shared.ts"
 
 const USAGE =
-  "usage: qualitylayer check slice <n> | task T<n> [--repo <approved checkout>] | step A<n> [A<n> …] [-- <program> <args…>] | steps | all [--background] | all --base\n" +
+  "usage: qualitylayer check slice <n> | task T<n> [--repo <approved checkout>] | step A<n> [A<n> …] [-- <program> <args…>] | steps [T<n>|A<n> …] | all [--background] | all --base\n" +
   "`step A<n> -- <program> <args…>` runs that command on the built tree and records its exit code and output under records/: each argument reaches the program as given (`-- bun test tests/cli.test.ts`, `-- bash -c '<script>'`); one argument alone runs as a shell line (`-- 'bun test && bun run lint'`). Without `--` it runs the command the step ran last, or the backticked one on its *Proof order* line; the Plan's Action is prose and never runs. Several steps named together are proven by that one run.\n" +
-  "`steps` proves every card and step whose pass is missing or older than the code, each with the command it ran last (a step that never ran, with the one on its *Proof order* line). What passed stays recorded, so a call that was cut off goes on where it stopped.\n" +
+  "`steps` proves every card and step whose pass is missing or older than the code, each with the command it ran last (a step that never ran, with the one on its *Proof order* line); `steps T2 A3 A5` only those, for a fix that touches nothing else. A few run at once. What passed stays recorded, so a call that was cut off goes on where it stopped.\n" +
   "`all --base` runs the same project checks on a copy of the task's base commit and excuses only the failing tests that also fail there.\n" +
   "Checks have a 15-minute limit. Set QUALITYLAYER_CHECK_TIMEOUT_MS to an explicit budget in milliseconds (up to 2 hours) for a slower approved command. A command that ended counts by its own exit code; a program it left running is stopped and named."
 
@@ -93,15 +93,22 @@ async function stepCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   )
 }
 
-/** `check steps`: every card and step whose pass is missing or older than the code. */
-async function stepsCmd(ctx: Ctx): Promise<Result<unknown>> {
+/** `check steps [T<n>|A<n> …]`: every card and step whose pass is missing or older than the code, or those named. */
+async function stepsCmd(ctx: Ctx, names: string[]): Promise<Result<unknown>> {
+  if (!names.every((name) => /^[AT]\d+$/i.test(name)))
+    return err({ code: "bad_args", message: USAGE })
   const task = await builtTask(ctx)
-  return task.ok ? runCheckSteps(ctx, task.data) : task
+  if (!task.ok) return task
+  return runCheckSteps(
+    ctx,
+    task.data,
+    names.map((name) => name.toUpperCase()),
+  )
 }
 
 export async function checkCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   if (args[0] === "step") return stepCmd(ctx, args.slice(1))
-  if (args.join(" ") === "steps") return stepsCmd(ctx)
+  if (args[0] === "steps") return stepsCmd(ctx, args.slice(1))
   const parsed = parseCheckArgs(args)
   // The base run has no background worker: it waits for the check lock and runs in the foreground.
   if (parsed === null || (parsed.onBase && parsed.background))

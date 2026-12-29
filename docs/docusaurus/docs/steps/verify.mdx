@@ -54,13 +54,13 @@ A check or review with nothing to do shows **Not needed**. One that is switched 
 
 ## Fix and recheck {#rounds}
 
-Your agent fixes what fails, runs `qualitylayer verify` again, and a fresh reviewer rechecks what failed and what changed. This goes on by itself within the approved scope; a blocker that does not change between rounds goes to you. A build under way can move to the worktree that holds its code; checks and reviews start again there.
+Your agent fixes what fails, runs `qualitylayer verify` again, and a fresh reviewer rechecks what failed and what changed. This goes on by itself, however many rounds it takes, until the change is ready for you. A check that was red before the task is fixed too; one your agent truly cannot fix stays red in your review, with the reason. A build under way can move to the worktree that holds its code; reviews start again there; a check that passed on the same files still counts.
 
 A review fails on a result that isn't proven, a red check, a critical or high security finding, lost data, or a bug it reproduces in the changed lines.
 
 ## When the checks cannot finish {#when-it-stops}
 
-If a check needs access or a decision only you can give, your agent asks and other checks go on; **Owner requests** in the App lists each one. A result that failed still needs recorded evidence to pass.
+If something needs access or a decision only you can give, your agent finishes everything else first, then asks you once, at the front of the App; **Owner requests** lists each one. A result that failed still needs recorded evidence to pass.
 
 ## Read the result {#items}
 

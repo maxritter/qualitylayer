@@ -96,6 +96,14 @@ export const untold = (need: Need): boolean => need.state === "set" && !need.tol
 export const openNeeds = (needs: readonly Need[]): Need[] =>
   needs.filter((n) => n.state !== "resolved")
 
+/** What only the person can do and has not: one they said is set is the agent's to check. */
+export const personNeeds = (needs: readonly Need[]): Need[] =>
+  needs.filter((need) => need.state === "open")
+
+/** A need as it stands now: one the agent opened again is a new thing to ask. */
+export const needKey = (need: Need): string =>
+  `${need.for}@${need.opened}${need.reopened ? `+${need.reopened.at}` : ""}`
+
 /** The task ids that wait for a need, upper case. */
 export const neededTasks = (needs: readonly Need[]): Set<string> =>
   new Set(openNeeds(needs).map((n) => n.for.toUpperCase()))

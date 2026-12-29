@@ -1,4 +1,4 @@
-import { fixReply, pendingExit, runVerify } from "#engine"
+import { fixReply, runVerify } from "#engine"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { lastIteration, readBuildRecord } from "../docs/build-log.ts"
 import { reopenVerify, reviewStanding } from "../gate/gate.ts"
@@ -7,8 +7,9 @@ import { hasReviewCandidate } from "../review-candidate.ts"
 import { openStepsMove, proofByChecks } from "../step-proof.ts"
 import { loadTask, readEvents, type Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
-import { taskFlow } from "../task-flow.ts"
+import { independentReviewActive, taskFlow } from "../task-flow.ts"
 import { lostEvidence } from "../verification.ts"
+import { type LeftRed, leaveRed } from "./left-red.ts"
 import { refused } from "./refusal.ts"
 import { base, type NextPayload } from "./shared.ts"
 
@@ -26,11 +27,6 @@ async function recordedPassStands(ctx: Ctx, task: Task): Promise<boolean> {
 
 /** The words of Verify's verbs. */
 export type VerifyVerb = "judge" | "recheck" | "fix" | "keep-red"
-
-const ANSWER_FIRST = {
-  what: "the person's answer to Verify's exit question",
-  move: "qualitylayer next",
-}
 
 /** `brief verify`: Verify's text and what runs first (the security review, the checks, the review). */
 export async function verifyBrief(ctx: Ctx, task: Task): Promise<Result<NextPayload>> {
@@ -105,7 +101,7 @@ async function verifyRecheckVerb(ctx: Ctx, task: Task, mode: string): Promise<Re
 }
 
 async function verifyFixVerb(ctx: Ctx, task: Task, mode: string): Promise<Result<NextPayload>> {
-  if (mode === "asked") return runVerify(ctx, task, "round")
+  if (mode === "asked") return runVerify(ctx, task, "judge")
   if (mode !== "fixing")
     return refused(
       mode === "checking"
@@ -118,7 +114,6 @@ async function verifyFixVerb(ctx: Ctx, task: Task, mode: string): Promise<Result
         },
       ],
     )
-  await pendingExit(ctx, task)
   const started = (await readEvents(ctx, task)).some(
     (e) => e.event === "round_started" && e.n === task.iterations,
   )
@@ -127,28 +122,34 @@ async function verifyFixVerb(ctx: Ctx, task: Task, mode: string): Promise<Result
   return ok(started ? { ...reply, already: true } : reply)
 }
 
-async function verifyKeepRedVerb(ctx: Ctx, task: Task, mode: string): Promise<Result<NextPayload>> {
-  if (mode === "yours")
-    return ok(base(task, { already: true, message: "The person's review is open." }))
-  return runVerify(ctx, task, "keep")
+/** The reason is recorded, then Verify goes on: with a reviewer as its brief would, and to the person where none is due. */
+async function verifyKeepRedVerb(
+  ctx: Ctx,
+  task: Task,
+  left: LeftRed,
+): Promise<Result<NextPayload>> {
+  const recorded = await leaveRed(ctx, task, left)
+  if (!recorded.ok) return recorded
+  return runVerify(ctx, task, (await independentReviewActive(ctx, task)) ? "" : "judge")
 }
 
 /**
  * `verify judge | recheck | fix | keep-red`: one verb per thing the agent claims. A judgement that
- * passed stands (`already`); the exit's answers are the person's, so they are read, never assumed.
+ * passed stands (`already`).
  */
 export async function verifyVerb(
   ctx: Ctx,
   task: Task,
   verb: VerifyVerb,
+  left: LeftRed = { why: "" },
 ): Promise<Result<NextPayload>> {
   const mode = (await readVerifyMode(ctx, task)) ?? "checking"
   const reviewing = verb === "judge" || verb === "recheck"
-  if (reviewing && mode === "asked")
-    return refused("Verify waits for the person's answer to its exit question.", [ANSWER_FIRST])
+  // The question for the person, or what their answer calls for, is the engine's reply.
+  if (reviewing && mode === "asked") return runVerify(ctx, task, "judge")
   if (reviewing && (await hasReviewCandidate(ctx, task)))
     return runVerify(ctx, task, verb === "recheck" ? "recovery-recheck" : "judge")
   if (verb === "judge") return verifyJudgeVerb(ctx, task, mode)
   if (verb === "recheck") return verifyRecheckVerb(ctx, task, mode)
-  return verb === "fix" ? verifyFixVerb(ctx, task, mode) : verifyKeepRedVerb(ctx, task, mode)
+  return verb === "fix" ? verifyFixVerb(ctx, task, mode) : verifyKeepRedVerb(ctx, task, left)
 }

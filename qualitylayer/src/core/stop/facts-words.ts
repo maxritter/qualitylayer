@@ -1,20 +1,32 @@
 // The one line above a page, in words. Pure: the App, the replies and the exports say the same.
 
 import type { PassJudgedOn } from "../proof-words.ts"
+import type { RedStanding } from "../red-checks.ts"
 import type { StopFacts } from "./types.ts"
 
 type Counted = Omit<StopFacts, "words">
 
 const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`
 
-/** The checks that are open: failed, due and not run, red before this change, kept red by the person. */
+/** Whether a check that is still red was red before this change. */
+export const redBefore = ({ why }: { why?: string }): boolean =>
+  why?.startsWith(RED_ON_BASE) === true
+
+/** What stands behind a check the review opens with although it is red: since when, and why it stays. */
+export function redWhy(found: Extract<RedStanding, { state: "on_base" | "kept" }>): string {
+  if (found.state === "on_base") return [RED_ON_BASE, found.reason].filter(Boolean).join(": ")
+  const since = found.since === "change" ? "New with this change" : "Not known to be red before"
+  return `${since}: ${found.reason}`
+}
+
+/** The checks that are open: failed, due and not run, red before this change, still red. */
 export function openChecks({ checks, notRun, red }: Omit<Counted, "points" | "moved">): string[] {
-  const kept = red.filter((each) => each.why === KEPT_RED).length
+  const before = red.filter(redBefore).length
   return [
     ...(checks !== null && checks.failed > 0 ? [`${many(checks.failed, "check")} failed`] : []),
     ...(notRun.length > 0 ? [`${many(notRun.length, "check")} not run`] : []),
-    ...(red.length > kept ? [`${many(red.length - kept, "check")} red before this change`] : []),
-    ...(kept > 0 ? [`${many(kept, "check")} kept red by you`] : []),
+    ...(red.length > before ? [`${many(red.length - before, "check")} still red`] : []),
+    ...(before > 0 ? [`${many(before, "check")} red before this change`] : []),
   ]
 }
 
@@ -53,5 +65,4 @@ export function factsWords(
   )
 }
 
-export const RED_ON_BASE = "Red before this change"
-export const KEPT_RED = "Kept red by you"
+const RED_ON_BASE = "Red before this change"

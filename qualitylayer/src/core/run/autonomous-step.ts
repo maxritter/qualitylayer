@@ -120,10 +120,11 @@ async function implementAutonomousStep(
   }
 }
 
-// A review already belongs to the person, and so does an exit question while it is open.
+// A review already belongs to the person, and so does what only they can do once they are asked.
 const VERIFY_FINISH: Record<VerifyMode, string | null> = {
   yours: null,
-  asked: "the exit question is asked, or the person's answer to it is acted on",
+  asked:
+    "the person is asked for what only they can do, or their answer is acted on (`qualitylayer verify judge`)",
   fixing: "the fixes are verified with `qualitylayer verify recheck`",
   rechecking: "`qualitylayer verify recheck` settles the review",
   checking: "checks pass and the review turns to the person (follow each reply's `then_do`)",

@@ -6,9 +6,9 @@ import { type CheckRecord, latestRuns } from "../checks.ts"
 import { BLOCK_NAMES, blockId } from "../factory/block-names.ts"
 import { recordedChecks } from "../factory-runtime/recorded-checks.ts"
 import { buildRevision } from "../gate/revision.ts"
-import { excusedChecks } from "../red-checks.ts"
+import { excusedChecks, type RedStanding } from "../red-checks.ts"
 import type { Task } from "../task/store.ts"
-import { KEPT_RED, RED_ON_BASE } from "./facts-words.ts"
+import { redWhy } from "./facts-words.ts"
 import type { Stop } from "./stops.ts"
 import type { StopFacts } from "./types.ts"
 
@@ -32,17 +32,20 @@ export async function projectChecks(
   const latest = latestRuns(records.filter((record) => record.scope === "all"))
   const green = (record: CheckRecord) => record.ran && record.exit === 0
   const missed = (record: CheckRecord) => !record.ran || record.notRun !== undefined
-  const open = latest.some((record) => !missed(record) && !green(record))
+  const open = latest.some((record) => !green(record))
   const revision = open ? await buildRevision(ctx, task).catch(() => null) : null
-  const standing = open ? (await excusedChecks(ctx, task, records, revision)).standing : new Map()
+  const standing: ReadonlyMap<CheckRecord, RedStanding> = open
+    ? (await excusedChecks(ctx, task, records, revision)).standing
+    : new Map()
   for (const record of latest) {
     const name = record.command
-    const kept = standing.get(record)?.state
-    if (missed(record))
-      found.notRun.push({ name, ...(record.notRun ? { why: record.notRun } : {}) })
-    else if (green(record)) found.passed++
-    else if (kept === "on_base") found.red.push({ name, why: RED_ON_BASE })
-    else if (kept === "kept") found.red.push({ name, why: KEPT_RED })
+    const red = standing.get(record)
+    if (missed(record)) {
+      const why = [record.notRun, red?.state === "kept" ? red.reason : null].filter(Boolean)
+      found.notRun.push({ name, ...(why.length > 0 ? { why: why.join(". ") } : {}) })
+    } else if (green(record)) found.passed++
+    else if (red?.state === "on_base" || red?.state === "kept")
+      found.red.push({ name, why: redWhy(red) })
     else found.failed++
   }
   return found

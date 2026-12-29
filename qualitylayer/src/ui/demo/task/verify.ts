@@ -3,15 +3,17 @@
 // Security review together, then the Independent review with the Second opinion beside it, then Fix
 // rounds).
 
+import { EXIT_AMEND, EXIT_DONE, EXIT_STOP } from "../../../core/engine-client/contract.ts"
 import type { VerificationRun } from "../../../core/review/screen-evidence.ts"
 import type { TaskDetail } from "../../api.ts"
 import { screenFile } from "../recorded-screens.ts"
 import { setVerifyMode, verifyModeField } from "../verify-mode.ts"
 import type { Area } from "./area.ts"
 import { agentFilesThrough, TASK_AGENT_FILES, TASK_FILES } from "./documents.ts"
+import { STRIPE_KEY } from "./implement.ts"
 import { isLight, MOMENTS, type Moment } from "./moments.ts"
 import { stepPage } from "./page.ts"
-import { billingRows, checklistOf, OPEN_WORDS } from "./proof.ts"
+import { billingRows, checklistOf } from "./proof.ts"
 import { toldMoment } from "./told.ts"
 import {
   demoLanes,
@@ -47,32 +49,24 @@ function demoCheckReceipt(mode: Mode): NonNullable<TaskDetail["verifyActivity"]>
   }
 }
 
-/** The question the fix rounds' exit asks at `verify-asked`: how Verify goes on with one result open. */
+/** The question at `verify-asked`: what only the person can do, once everything else is done. */
 const exitQuestion = (now: number): NonNullable<TaskDetail["question"]> => ({
-  id: "verify-exit-2-1",
+  id: "verify-exit-1-1",
   number: 9,
   asked: now - 5 * MINUTE,
-  question:
-    "The email at 100 % can come after the next five-minute total. How should Verify go on?",
+  question: `Only you can do this: ${STRIPE_KEY.what}. Is it done?`,
   choices: [
+    { label: EXIT_DONE, detail: "Your agent checks it and goes on." },
     {
-      label: "Change the agreed result",
-      detail: "Say how late the email may be; the checks run again against that.",
+      label: EXIT_AMEND,
+      detail: "Say in your words what finished means without it. It is checked against that.",
       words: true,
     },
-    {
-      label: "One more fix round",
-      detail: "The agents fix what is open once more, then it is checked again.",
-    },
-    {
-      label: "Keep it red and review it",
-      detail: "The result stays open in the review; you decide there.",
-    },
-    { label: "Stop the task", detail: "End the task here. Its files stay." },
+    { label: EXIT_STOP, detail: "End the task here. Its files stay." },
   ],
-  recommended: 1,
+  recommended: 0,
   grade: 1,
-  why: `One result is open after two fix rounds: ${OPEN_WORDS}.`,
+  why: [STRIPE_KEY.why, ...STRIPE_KEY.steps, "Never paste a key here."].join(" "),
 })
 
 /** The events of Verify at one mode, laid over the moment's task. */
@@ -91,11 +85,11 @@ function verifyEvents(task: TaskDetail, mode: Mode): Record<string, unknown>[] {
   ]
   if (mode === "fixing") events.push(failed(40))
   if (mode === "asked")
-    events.push(failed(70), failed(30), {
-      event: "verify_exit",
-      reason: "person_needed",
-      ts: at(5),
-    })
+    events.push(
+      failed(70),
+      { ...failed(30), budgeted: false },
+      { event: "verify_exit", open: 1, ts: at(5) },
+    )
   if (mode === "yours" || mode === "rechecking")
     events.push(
       failed(100),
@@ -157,7 +151,7 @@ export const verify: Area = {
       ...task,
       pages: withVerifyPage(task, mode, light),
       checklist: checklistOf(billingRows(moment), {
-        rounds: reading(mode) ? 0 : mode === "asked" ? 3 : 1,
+        rounds: reading(mode) ? 0 : 1,
       }),
       verifyLanes: demoLanes(mode, light),
       ...(reading(mode) && !light ? { verifyActivity: demoCheckReceipt(mode) } : {}),

@@ -26,6 +26,8 @@ export type StepRun = {
   revision: string | null
   /** Every file the run rests on (`codeNow` in next/steps.ts): more than the build's revision covers. */
   code?: string | null
+  /** The same whatever folder, commit or branch the files are in: every one of them, and the toolchain. */
+  content?: string | null
   /** The output, from the task folder (`records/step-A1.txt`). */
   log: string
   /** The step as the Plan wrote it then: a run proves nothing of a step amended since. */
@@ -47,7 +49,7 @@ export async function readStepRuns(ctx: Ctx, task: Pick<Task, "runtimeDir">): Pr
   }
 }
 
-/** The records of the checkouts a moved build left (`build_moved`): they name commands and prove nothing. */
+/** The records of the checkouts a moved build left (`build_moved`): they name the commands that ran there. */
 export async function recordsBeforeMove<T>(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,

@@ -2,7 +2,8 @@
 // so the production components draw the state. A page names one for its state: `data-with-<state>="<name>"`.
 
 import type { Comment } from "../../../src/core/gate/comments.ts"
-import { factsWords, KEPT_RED } from "../../../src/core/stop/facts-words.ts"
+import { laneResult } from "../../../src/core/pages/lanes.ts"
+import { factsWords, redWhy } from "../../../src/core/stop/facts-words.ts"
 import type { StopFacts, StopView } from "../../../src/core/stop/types.ts"
 import type { FactoryStageDef } from "../../../src/factory-contracts.ts"
 import type { Api, TaskDetail, TaskSummary } from "../../../src/ui/api.ts"
@@ -28,12 +29,16 @@ const stopChanged = (id: string, change: (stop: StopView) => StopView) =>
     return stop ? { ...task, stops: { ...task.stops, [id]: change(stop) } } : task
   })
 
-const withFacts = (change: Partial<StopFacts>) =>
-  stopChanged("verify", (stop) => {
-    if (stop.facts === null) return stop
-    const facts = { ...stop.facts, ...change }
-    return { ...stop, facts: { ...facts, words: factsWords(facts) } }
-  })
+const STILL_RED: StopFacts["red"] = [
+  {
+    name: "npm run build",
+    why: redWhy({ state: "on_base", reason: "the old Windows runner has no Node 24" }),
+  },
+  {
+    name: "npm run test:legacy",
+    why: redWhy({ state: "kept", since: "change", reason: "it needs the retired mail server" }),
+  },
+]
 
 /** The person's comment on the review's page, which the agent has already. */
 const REVIEW_COMMENT: Comment = {
@@ -150,13 +155,35 @@ export const STOP_STATES = {
       return api.artifactRevision?.(where, file, copy) ?? ""
     },
   }),
-  /** One check was red before the change, one the person keeps red. */
-  red: withFacts({
-    checks: { passed: 2, failed: 0 },
-    red: [
-      { name: "npm run build", why: "Red before this change" },
-      { name: "npm run test:legacy", why: KEPT_RED },
-    ],
+  /** One check was red before the change, one new with it: nobody could fix either here. */
+  red: taskChanged((task) => {
+    const stop = task.stops?.["verify"]
+    if (!stop?.facts) return task
+    const facts = { ...stop.facts, checks: { passed: 2, failed: 0 }, red: STILL_RED }
+    const commands = [
+      ...["npm run typecheck", "npm run lint"].map((command) => ({
+        command,
+        exit: 0,
+        outcome: "passed" as const,
+      })),
+      ...STILL_RED.map(({ name }) => ({ command: name, exit: 1, outcome: "failed" as const })),
+    ]
+    return {
+      ...task,
+      stops: {
+        ...task.stops,
+        verify: { ...stop, facts: { ...facts, words: factsWords(facts) } },
+      },
+      verifyActivity: { projectChecks: { at: Date.now() - 25 * 60_000, commands } },
+      verifyLanes: (task.verifyLanes ?? []).map((lane) =>
+        lane.id === "checks"
+          ? {
+              ...lane,
+              result: laneResult("done", ["1 red before this change", "1 still red", "4 checks"]),
+            }
+          : lane,
+      ),
+    }
   }),
   /** The checks ran on another commit than the one checked out and the one the result names. */
   "other-commit": taskChanged((task) => {

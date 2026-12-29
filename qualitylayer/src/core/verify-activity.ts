@@ -10,6 +10,8 @@ export type VerifyCheck = {
   command: string
   outcome: "passed" | "failed" | "not-run" | "timed-out" | "interrupted"
   exit: number | null
+  /** Why the review opens with it red; the App takes it from the facts above the page. */
+  why?: string
 }
 export type VerifyActivity = {
   projectChecks?: {

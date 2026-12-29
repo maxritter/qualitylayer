@@ -231,11 +231,13 @@ test("a round starts only for something new, skips what cannot run, and ends wha
     holds: async () => ({ ok: true }),
     agent: async (_ctx, { prompt }) => {
       asked.push(prompt)
+      await edits.atWork?.()
       found.push((await resolveTask(ctx, w.repo))?.slug ?? null)
       if (prompt.includes("The try before you")) await open("fixed", "")
       return { ok: true, text: "Pushed.", usage: { fresh: 1, cached: 2, output: 3, ms: 4 } }
     },
     actions: async () => ({
+      approveIn: async () => [],
       act: async () => ({ ok: true, text: "" }),
       done: () => ["Pushed to #1"],
       close: async () => {},
@@ -255,6 +257,8 @@ test("a round starts only for something new, skips what cannot run, and ends wha
   )
   const entry = () => readSchedulerEntry(ctx, ref, "hourly")
   let slug = ""
+  /** What the person changes in the repository meanwhile. */
+  let edits: { started?: () => Promise<void>; atWork?: () => Promise<void> } = {}
   /** One tick; the round it starts works at once, or its process dies before it did anything. */
   const tick = async (later: number, dies = false) => {
     hours += later
@@ -262,6 +266,7 @@ test("a round starts only for something new, skips what cannot run, and ends wha
     await tickAllEnabledInboundAutomations(ctx, async (event) => {
       started++
       if (!event.work) return dispatchInboundAutomationTask(ctx, event)
+      await edits.started?.()
       await startRound(ctx, event, event.work, parts, async (_at, task) => {
         slug = task.slug
         const gone = Bun.spawn(["true"])
@@ -334,4 +339,23 @@ test("a round starts only for something new, skips what cannot run, and ends wha
   expect(await resolveTask(ctx, w.repo)).toBeNull()
   expect(await readdir(join(w.cwd, "docs/plans"))).toEqual([])
   await rm(join(w.root, "red"))
+
+  // The factory is edited while a round starts, or while it works: neither goes on under the old yes.
+  const wider = PULLS.replace("required }", "required, prPolicy: { ownPrs: { push: auto } } }")
+  const edit = () => writeFile(join(folder, "factory.yaml"), wider)
+  await open("mine", "#3 red")
+  await rm(join(w.root, "fixed"))
+  edits = { started: edit }
+  asked.length = 0
+  await tick(1)
+  expect(asked).toEqual([])
+  expect((await entry())?.lastError).toContain("changed since you switched")
+  await writeFile(join(folder, "factory.yaml"), PULLS)
+  edits = { atWork: edit }
+  expect(await tick(1)).toBe(1)
+  expect(asked).toHaveLength(1)
+  const stopped = await run()
+  expect(stopped?.status).toBe("cancelled")
+  expect(stopped?.attempts[0]?.output).toContain("changed since you switched")
+  expect(stopped?.attempts[0]?.checkRecords ?? []).toEqual([])
 }, 60_000)

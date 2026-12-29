@@ -16,7 +16,8 @@ import { selfCommand } from "../self.ts"
 import { createTask, loadTask, type Task } from "../task/store.ts"
 import { type InboundDispatchCallback, pinnedLaunch } from "./automation-dispatch.ts"
 import { roundFile, runIsOver } from "./background.ts"
-import { readLocalAutomationRecord } from "./local-state.ts"
+import { consentEnded } from "./enabled-automations.ts"
+import { MOVES_A_ROUND } from "./round-actions.ts"
 import { dropOldRounds, endRound, holdRound, reloaded } from "./round-end.ts"
 import type { RoundParts } from "./round-parts.ts"
 import { keepReserve, staffOf } from "./round-staff.ts"
@@ -139,10 +140,8 @@ async function standingOf(round: Round): Promise<Standing> {
 }
 
 /** Why the round takes up no further stage, or null. */
-async function toldToStop({ signal, allowed }: Round): Promise<string | null> {
-  if (signal.aborted) return "It was told to stop."
-  return (await allowed()) ? null : "Its trigger was switched off."
-}
+const toldToStop = async ({ signal, refused }: Round): Promise<string | null> =>
+  signal.aborted ? "It was told to stop." : refused()
 
 /** Works stage after stage; null when the run came to its end, else why it stopped. */
 async function workThrough(round: Round): Promise<string | null> {
@@ -174,11 +173,8 @@ export async function runRound(
   const run = await pinnedRunOf(ctx, task)
   const automation = run?.pinnedSpec.automations[plan.automationId]
   if (!run || !automation || runIsOver(run)) throw new Error(`${slug} is over.`)
-  const allowed = async () => {
-    const { ref, automationId, consent } = plan
-    const now = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automationId)
-    return now?.enabledLocally === true && now.consentedDefinitionDigest === consent
-  }
+  const trigger = { ref: plan.ref, automationId: plan.automationId, checkoutRoot: task.repoRoot }
+  const refused = () => consentEnded(ctx, trigger, plan.consent)
   // Made here and nowhere else: a second process for the same round stops at it and touches nothing.
   await mkdir(plan.root, { mode: 0o700 })
   let why: string | null = null
@@ -190,7 +186,8 @@ export async function runRound(
       automation,
       parts,
       signal,
-      allowed,
+      refused,
+      moves: { left: MOVES_A_ROUND },
       worked: false,
     })
   } catch (error) {

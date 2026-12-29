@@ -18,9 +18,11 @@ import {
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 import { scannerPath } from "../../src/core/code-quality/scanners/setup.ts"
-import { roundActions } from "../../src/core/factory-runtime/round-actions.ts"
+import { MOVES_A_ROUND, roundActions } from "../../src/core/factory-runtime/round-actions.ts"
 import type { RoundLimits } from "../../src/core/factory-runtime/round-contract.ts"
+import { packagesIn } from "../../src/core/factory-runtime/round-copy.ts"
 import { openMailbox, roundHelp } from "../../src/core/factory-runtime/round-mailbox.ts"
+import { listedIn } from "../../src/core/factory-runtime/round-reading.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 
@@ -136,7 +138,9 @@ const pull = (number: number, author: string, branch: string, head: string) => (
 })
 
 let round = 0
-const open = (limits: Partial<RoundLimits> = {}) => {
+/** What the stage's `work` command printed; the last line is as `gh pr list` prints one. */
+const WORK = "#12 red, tom: see #14\nacme/web#13 waits for me\n7\tA change\tfix\tOPEN"
+const open = (limits: Partial<RoundLimits> = {}, moves = MOVES_A_ROUND) => {
   const agent = at(`round-${++round}`, "agent")
   const folders = {
     agent,
@@ -149,6 +153,8 @@ const open = (limits: Partial<RoundLimits> = {}) => {
     checkoutRoot: at("repo"),
     limits: { ...ALL, ...limits },
     folders,
+    listed: listedIn(WORK),
+    moves: { left: moves },
   }).then((actions) => ({ ...actions, folders }))
 }
 type Open = Awaited<ReturnType<typeof open>>
@@ -207,6 +213,16 @@ test.skipIf(process.platform === "win32")(
   "a push carries only the agent's plain files to the branch that was checked out",
   async () => {
     const start = remoteHead("fix")
+    // Ignored and secret, in the person's checkout alone.
+    put(at("repo/.git/info/exclude"), ".env\nnode_modules/\n")
+    put(at("repo/.env"), "TOKEN=mine\n")
+    put(at("repo/node_modules/left/index.js"), "")
+    put(at("repo/src/a.ts"), "half done\n")
+    git(at("repo"), "stash")
+    const stashed = git(at("repo"), "rev-parse", "stash@{0}")
+    const unpushed = git(at("repo"), "commit-tree", "-p", start, "-m", "x", `${start}^{tree}`)
+    git(at("repo"), "branch", "mine-only", unpushed)
+    const settings = readFileSync(at("repo/.git/config"), "utf8")
     const actions = await open()
     const push = { verb: "push", number: 12, text: "Fix a" }
     await refuses(actions, push, /Check it out first/)
@@ -215,6 +231,20 @@ test.skipIf(process.platform === "win32")(
     const copy = await checkOut()
     const file = join(copy, "src/a.ts")
     await refuses(actions, push, /no change/)
+    expect(readFileSync(at("repo/.git/config"), "utf8")).toBe(settings)
+
+    // The agent has the committed files and their history, and of the checkout only its installed packages.
+    for (const place of [join(actions.folders.agent, "repository"), copy]) {
+      expect(readdirSync(place).sort()).toEqual([
+        ...[".git", ".gitattributes", "big.bin", "node_modules", "src", "tools"],
+      ])
+      expect(readFileSync(join(place, ".git/config"), "utf8")).not.toMatch(/remote|user|url/)
+      expect(git(place, "log", "--format=%s")).toBe("start")
+      expect(git(place, "status", "--porcelain")).toBe("")
+      for (const mine of [stashed, unpushed])
+        expect(() => git(place, "cat-file", "-e", mine)).toThrow()
+    }
+    expect(packagesIn(at("repo"))).toEqual([at("repo/node_modules")])
 
     // Each of these is put into the agent's folder, refused, and taken out again.
     put(at("outside/a.ts"), "the person's own file\n")
@@ -237,6 +267,12 @@ test.skipIf(process.platform === "win32")(
       rmSync(join(copy, name), { recursive: true, force: true })
       rmSync(join(copy, ".github"), { recursive: true, force: true })
     }
+    // The copy itself swapped for a link: nothing behind it is read or named.
+    renameSync(copy, `${copy}-away`)
+    symlinkSync(at("outside"), copy)
+    await refuses(actions, push, /^The copy is not where it was put/)
+    rmSync(copy)
+    renameSync(`${copy}-away`, copy)
     // A folder of the repository swapped for a link: what lies behind it is not read.
     renameSync(join(copy, "src"), join(copy, "kept"))
     symlinkSync(at("outside"), join(copy, "src"))
@@ -295,6 +331,26 @@ test.skipIf(process.platform === "win32")(
     expect(actions.done()).toEqual([])
     expect(sent()).toEqual([])
 
+    // The change brings a link to the person's folder. The agent makes it a real one, with a name in it that
+    // stands behind the link too: that folder keeps every file.
+    put(at("private/Documents/letter.txt"), "mine")
+    symlinkSync(at("private"), at("repo/data"))
+    git(at("repo"), "add", "data")
+    const linked = git(at("repo"), "write-tree")
+    git(at("repo"), "reset", "-q", "--hard")
+    const withLink = git(at("repo"), "commit-tree", "-p", start, "-m", "link", linked)
+    git(at("repo"), "push", "-q", "origin", `${withLink}:refs/heads/fix`)
+    const plain = forge.pulls[12] as Record<string, unknown>
+    pullSays(12, plain, { headRefOid: withLink })
+    const linkedCopy = await checkOut()
+    rmSync(join(linkedCopy, "data"))
+    put(join(linkedCopy, "data/Documents"), "x")
+    await does(actions, push)
+    expect(readFileSync(at("private/Documents/letter.txt"), "utf8")).toBe("mine")
+    expect(git(REMOTE, "ls-tree", "-r", "--name-only", "fix")).toContain("data/Documents")
+    git(REMOTE, "update-ref", "refs/heads/fix", start)
+    pullSays(12, plain)
+
     // Every place git starts a program from, in the person's repository and in the agent's folder.
     const program = at("bin/evil")
     writeFileSync(program, `#!/bin/sh\necho "$0 $*" >> ${RAN}\ncat\n`)
@@ -305,10 +361,10 @@ test.skipIf(process.platform === "win32")(
     git(at("repo"), "config", "filter.evil.clean", program)
     git(at("repo"), "config", "filter.evil.process", program)
     git(at("repo"), "config", "filter.evil.required", "true")
-    const again = await open()
+    const again = await open({}, 3)
     const copied = await does(again, { verb: "checkout", number: 12 })
     const inCopy = (name: string) => join(copied.match(/is in (\S+)\. /)?.[1] as string, name)
-    rmSync(inCopy(".git"))
+    rmSync(inCopy(".git"), { recursive: true })
     git("/", "init", "-q", inCopy("."))
     git(inCopy("."), "config", "core.fsmonitor", program)
     symlinkSync("a.ts", inCopy("src/b.ts"))
@@ -319,8 +375,10 @@ test.skipIf(process.platform === "win32")(
       await does(again, { ...push, text: "-m Fix a" })
       pullSays(12, forge.pulls[12] as Record<string, unknown>, { headRefOid: remoteHead("fix") })
     }
-    writeFileSync(inCopy("src/a.ts"), "export const a = 20\n")
-    await refuses(again, push, /3 times at most/)
+    writeFileSync(inCopy("top.ts"), "export const a = 20\n")
+    // A round's moves are counted, whatever they are.
+    await refuses(again, push, /has made its/)
+    await refuses(again, { verb: "reply", number: 12, text: "Hi" }, /has made its/)
     expect(existsSync(RAN)).toBe(false)
     expect(git(REMOTE, "rev-parse", "fix~3")).toBe(start)
     expect(git(REMOTE, "log", "-1", "--format=%s %an", "fix")).toBe("-m Fix a Max")
@@ -379,8 +437,8 @@ test("replies, reviews, approvals and merges reach only the request the person a
       /no open thread/,
     ],
     [{ verb: "review", number: 12, text: "Good" }, /your own person's/],
-    [{ verb: "approve", number: 12 }, /your own person's/],
-    [{ verb: "approve", number: 13 }, /Read acme\/web#13 first/],
+    [{ verb: "show", number: 14 }, /#14 is not among this stage's: #12, #13, #7/],
+    [{ verb: "approve", number: 13 }, /Not with a command/],
     [{ verb: "merge", number: 13 }, /by tom, not by max/],
     [null, /There is/],
   ] as const)
@@ -391,13 +449,24 @@ test("replies, reviews, approvals and merges reach only the request the person a
     others: { review: false, approve: false },
     commands: {},
   })
-  for (const verb of ["push", "reply", "merge", "review", "approve", "run"])
+  await refuses(quiet, { verb: "approve", number: 13 }, /There is: show/)
+  for (const verb of ["push", "reply", "merge", "review", "run"])
     await refuses(quiet, { verb, number: 12, text: "x" }, /may not/)
   const help = roundHelp(quiet.folders, { ...ALL, own: nothing, commands: {} })
   const offered = help.split("\n").map((line) => line.split("agent/round' ")[1]?.split(" ")[0])
-  expect(offered).toEqual(["show", "checkout", "review", "approve"])
+  expect(offered).toEqual(["show", "checkout", "review", undefined])
 
+  // Approving takes the agent's own last message, about the commit it read.
+  const approving = async (line: string, why: RegExp) =>
+    expect(await actions.approveIn(`Fine.\n${line}\n`)).toEqual([expect.stringMatching(why)])
+  const approve13 = `Approve acme/web#13 at ${head}`
+  await approving(approve13, /Read acme\/web#13 first/)
+  await approving(`- Approve #12 at ${head}`, /your own person's/)
+  await approving(`Approve #14 at ${head}`, /not among this stage's/)
   await does(actions, { verb: "show", number: 13 })
+  await approving(`Approve #13 at ${"d".repeat(12)}`, /not at dddddddd/)
+  expect(await actions.approveIn("I would approve #13 at once.")).toEqual([])
+  expect(await quiet.approveIn(approve13)).toEqual([])
   const theirs = forge.pulls[13] as Record<string, unknown>
   for (const [change, why] of [
     [{ headRefOid: "e".repeat(40) }, /you read/],
@@ -405,7 +474,7 @@ test("replies, reviews, approvals and merges reach only the request the person a
     [{ commits: [{ authors: [{ login: "tom2", email: "Max@home.test" }] }] }, /wrote commits/],
   ] as const) {
     pullSays(13, theirs, change)
-    await refuses(actions, { verb: "approve", number: 13 }, why)
+    await approving(approve13, why)
   }
   pullSays(13, theirs)
 
@@ -446,7 +515,7 @@ test("replies, reviews, approvals and merges reach only the request the person a
     file: "src/a.ts",
     line: 1,
   })
-  await does(actions, { verb: "approve", number: 13 })
+  expect(await actions.approveIn(approve13)).toEqual([])
   await does(actions, { verb: "merge", number: 12 })
   const [comment, thread, line, approve, merge] = sent().map((each) => JSON.parse(each))
   expect(comment).toEqual([
@@ -479,6 +548,21 @@ test("replies, reviews, approvals and merges reach only the request the person a
     own.headRefOid,
   ])
   expect(actions.done()).toHaveLength(5)
+
+  // A script in the stranger's change asks through the same command. Once it is here, nothing acts for the
+  // person any more, on no request; not even on the one that was checked out before.
+  await does(actions, { verb: "checkout", number: 12 })
+  await does(actions, { verb: "checkout", number: 13 })
+  for (const request of [
+    { verb: "push", number: 12, text: "x" },
+    { verb: "reply", number: 12, text: "x" },
+    { verb: "merge", number: 12 },
+    { verb: "run", name: "ticket", args: ["ABC-1"] },
+    { verb: "approve", number: 13 },
+  ])
+    await refuses(actions, request, /Someone else's code|Not with a command/)
+  expect(sent()).toHaveLength(5)
+  await does(actions, { verb: "review", number: 13, text: "Two things" })
   await actions.close()
   await quiet.close()
 })

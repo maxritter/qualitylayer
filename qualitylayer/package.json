@@ -66,6 +66,7 @@
     "dev:models": "bun artifacts/app/serve.ts",
     "dev:skill": "bun run scripts/dev-skill.ts",
     "release-gate": "bun run tests/release/run-agent.ts",
+    "release-gate:rounds": "bun --conditions=engine tests/release/round-agents.ts",
     "evals": "bun run tests/release/evals.ts",
     "eval:activation": "bun run tests/release/activation.ts",
     "proof:docker": "bun run tests/proof/docker/run.ts",

@@ -2,17 +2,7 @@
 // the computer goes through QualityLayer, within the limits the person allowed when they switched the
 // trigger on. The types its parts share, and those limits as the factory's file says them.
 
-import { join } from "node:path"
-import type { Ctx } from "../../ctx.ts"
-import type {
-  AgentUsage,
-  AutomationPolicy,
-  FactoryAutomationDef,
-  FactorySpec,
-} from "../../factory-contracts.ts"
-import { byCode } from "../code-order.ts"
-import { sha256Text } from "./pin-record.ts"
-import { collectStages } from "./stage-map.ts"
+import type { AgentUsage, AutomationPolicy, FactoryAutomationDef } from "../../factory-contracts.ts"
 
 /** What a round does by itself; it reports every other move instead. */
 export type RoundLimits = {
@@ -29,7 +19,7 @@ export type RoundFolders = { agent: string; requests: string; answers: string; t
 
 /** What the agent asks for; untrusted, whoever wrote it. */
 export type RoundRequest = {
-  verb: "show" | "checkout" | "push" | "reply" | "review" | "approve" | "merge" | "run"
+  verb: "show" | "checkout" | "push" | "reply" | "review" | "merge" | "run"
   /** Omitted where the round covers one repository. */
   repository?: string
   number?: number
@@ -64,44 +54,12 @@ export function roundLimits(automation: FactoryAutomationDef): RoundLimits {
   }
 }
 
-/** Every command QualityLayer runs in a round with the person's sign-ins. */
-export function roundCommands(spec: FactorySpec, automation: FactoryAutomationDef): string[] {
-  const suites = Object.values(spec.suites).flatMap(({ steps }) =>
-    steps.flatMap((step) => (step.kind === "custom" ? [step.run] : [])),
-  )
-  const work = [...collectStages(spec).values()].flatMap(({ stage }) => stage.work ?? [])
-  return [...work, ...suites, ...Object.values(automation.commands ?? {})]
-}
+/** What bounds the moves a person allows, beside what each move has to meet. */
+export const boundsOf = (moves: number): readonly string[] => [
+  `At most ${moves} of these in one run, all its stages together`,
+  "Once a stage has checked out someone else’s pull request, it no longer pushes, replies, merges or runs your commands",
+]
 
-const SCRIPT = /\.(?:[cm]?[jt]s|sh|bash|zsh|py|rb|pl|php|ps1|cmd|bat)$/i
-
-/** The text of a file a command would run; null for one it only reads, which changes as it is used. */
-async function scriptText(ctx: Ctx, path: string): Promise<string | null> {
-  const mode = (await ctx.fs.stat?.(path).catch(() => null))?.mode ?? 0
-  return SCRIPT.test(path) || (mode & 0o111) !== 0 ? ctx.fs.readFile(path).catch(() => null) : null
-}
-
-/**
- * What the person's yes to a trigger is for: the factory's files, and for a round the scripts of the
- * repository its commands name too. A pull that changes one asks again.
- */
-export async function consentDigest(
-  ctx: Ctx,
-  checkoutRoot: string,
-  {
-    spec,
-    automation,
-    treeDigest,
-  }: {
-    spec: FactorySpec
-    automation: FactoryAutomationDef
-    treeDigest: string
-  },
-): Promise<string> {
-  if (!spec.background) return treeDigest
-  const words = roundCommands(spec, automation).flatMap((line) => line.split(/[\s"'`;|&()=<>]+/))
-  const scripts = [...new Set(words)].filter((word) => /^[\w.@-][\w./@-]*$/.test(word)).sort(byCode)
-  const texts = await Promise.all(scripts.map((path) => scriptText(ctx, join(checkoutRoot, path))))
-  const found = scripts.flatMap((path, at) => (texts[at] === null ? [] : [[path, texts[at]]]))
-  return found.length === 0 ? treeDigest : sha256Text(JSON.stringify([treeDigest, found]))
-}
+/** Said beside the commands a round runs: the yes covers what they are, never the code they work on. */
+export const CHECKED_OUT_CODE =
+  "A command that builds or tests also runs the code checked out at that moment, whoever wrote it."

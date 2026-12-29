@@ -10,6 +10,7 @@ import {
   type ResolvedFactoryRun,
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
+import { CONSENT_CHANGED, consentDigest } from "../factory-runtime/round-consent.ts"
 import { ownValue } from "../own-value.ts"
 import { sha256Text } from "./components/digest.ts"
 import { loadFactoryForCheckout } from "./discovery.ts"
@@ -32,12 +33,25 @@ function refuseInvalid(spec: FactorySpec): void {
   )
 }
 
-function refuseChangedDefinition(
+type Loaded = Awaited<ReturnType<typeof loadFactoryForCheckout>>
+
+/** What is pinned is what was chosen: by the person now, or by their yes to a trigger. */
+async function refuseChangedDefinition(
+  ctx: Ctx,
+  checkoutRoot: string,
+  { spec, treeDigest }: Loaded,
   { definitionDigest }: FactoryLaunchSelection,
-  treeDigest: string,
-): void {
-  if (definitionDigest && definitionDigest !== treeDigest)
-    throw new Error("The selected factory changed. Reload its definition before starting.")
+  trigger: ResolvedFactoryRun["trigger"],
+): Promise<void> {
+  if (trigger.kind === "manual") {
+    if (definitionDigest && definitionDigest !== treeDigest)
+      throw new Error("The selected factory changed. Reload its definition before starting.")
+    return
+  }
+  const automation = ownValue(spec.automations, trigger.automationId)
+  const now =
+    automation && (await consentDigest(ctx, checkoutRoot, { spec, automation, treeDigest }))
+  if (now !== definitionDigest) throw new Error(CONSENT_CHANGED)
 }
 
 function refuseChangedDefaults(
@@ -99,7 +113,7 @@ export async function pinFactoryClosureForCheckout(
   const own = overlayState?.spec ?? loaded.spec
   const { spec, skipped } = await withSharedPages(ctx, checkoutRoot, scope, own)
   const overrides = standard ? harmonize({ ...selection.parameters }) : selection.parameters
-  if (trigger.kind === "manual") refuseChangedDefinition(selection, loaded.treeDigest)
+  await refuseChangedDefinition(ctx, checkoutRoot, loaded, selection, trigger)
   if (overlayState) refuseChangedDefaults(selection, overlayState.revision)
   const parameters = resolveParameters(spec, {
     launch: overrides,

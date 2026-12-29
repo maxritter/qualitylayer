@@ -17,7 +17,7 @@ import {
   readLocalAutomationRecord,
   setLocalAutomationRecord,
 } from "./local-state.ts"
-import { consentDigest } from "./round-contract.ts"
+import { consentDigest } from "./round-consent.ts"
 import { entryKey, readSchedulerState, type StoredAutomationEntry } from "./scheduler-state.ts"
 import { nextUtcOccurrence } from "./utc-cron.ts"
 

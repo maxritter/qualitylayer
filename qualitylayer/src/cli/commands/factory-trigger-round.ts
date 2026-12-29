@@ -5,7 +5,7 @@ import {
   readLocalAutomationRecord,
   setLocalAutomationRecord,
 } from "../../core/factory-runtime/local-state.ts"
-import { consentDigest } from "../../core/factory-runtime/round-contract.ts"
+import { consentDigest } from "../../core/factory-runtime/round-consent.ts"
 import { type RoundTerms, roundTerms, termsLines } from "../../core/factory-runtime/round-terms.ts"
 import { personAsked, whoDecides } from "../../core/run/person-asked.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"

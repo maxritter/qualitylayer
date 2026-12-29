@@ -63,13 +63,14 @@ x-qualitylayer:
     read: [~/.bun]                               # folders in your home its tools need
 ```
 
-**Switching it on.** Tell your agent: *"Switch on the trigger hourly of pr-rounds."* It first shows you when it runs and where, what it does without asking, the commands it runs with your sign-ins, the home folders it reads and which agent works. Any yes after that switches it on. In the App, the same list stands under the switch. A change to the factory, or to a script its commands run, switches it off until you say yes again.
+**Switching it on.** Tell your agent: *"Switch on the trigger hourly of pr-rounds."* It first shows you when it runs and where, what it does without asking, the commands it runs with your sign-ins, the home folders it reads and which agent works. Any yes after that switches it on. In the App, the same list stands under the switch. A change to the factory, to a script its commands name, or to what starts that script (a `package.json` script, a Makefile) stops it until you say yes again, even during a run. What a script calls or imports is not watched, and a command that builds or tests runs the code checked out at that moment, whoever wrote it.
 
 | Rule | What it means |
 | --- | --- |
-| **Nothing new** | Each stage's `work` command prints what is open. When none prints anything new, no agent starts and no model is called. When one fails, that stage is not run and the others go on. |
+| **Nothing new** | Each stage's `work` command prints what is open: each pull request on a line that starts with `#12` or `owner/name#12`, or as `gh pr list` prints it. Other lines give the stage nothing to act on. When none prints anything new, no agent starts and no model is called. When one fails, that stage is not run and the others go on. |
 | **Done** | A stage is done when its checks pass. A red check gets a fresh try; if it stays red, the run goes on and says so. |
 | **Access** | The agent has no network and no sign-ins: QualityLayer pushes, replies and merges for it. It reaches Jira, Sonar or a cluster only through `commands`. Each line there is one program with plain words; put anything with a pipe into a script. |
+| **Limits** | One run makes at most 20 moves (push, reply, review, approve, merge). Once a stage has checked out someone else's pull request, it no longer pushes, replies, merges or runs your `commands`. |
 | **Merging** | Someone else approved the current commit, and there is at least one check and all are green. An approval of an earlier commit does not count. |
 | **Agents** | Claude Code, Codex and Antigravity. Proven on macOS; Linux is untried, and Claude Code cannot do it on native Windows. |
 | **Repositories** | On github.com and Bitbucket Data Center, not on GitHub Enterprise or Bitbucket Cloud. |

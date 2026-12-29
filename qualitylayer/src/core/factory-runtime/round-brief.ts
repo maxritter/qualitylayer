@@ -16,7 +16,6 @@ export const REPORT_MAX = 4000
 export type RoundBrief = {
   run: ResolvedFactoryRun
   stage: FactoryStageDef
-  checkoutRoot: string
   /** The commands that act outside its folder (round-mailbox.ts). */
   help: string
   /** What the stage's `work` command printed. */
@@ -27,6 +26,21 @@ export type RoundBrief = {
   last: string
   /** Why the try before did not finish the stage, and what its agent reported. */
   refused: { why: string; report: string } | null
+}
+
+/** A stage's report: the agent's words, then what QualityLayer did for it, and what it did not. */
+export function keptReport(
+  said: string,
+  done: readonly string[],
+  refused: readonly string[],
+): string {
+  const lines = (title: string, each: readonly string[]) =>
+    each.length > 0 ? [`${title}\n${each.map((line) => `- ${line}`).join("\n")}`] : []
+  return [
+    said,
+    ...lines("What left this computer:", done),
+    ...lines("What QualityLayer refused:", refused),
+  ].join("\n\n")
 }
 
 /** The factory's words for the stage. Nobody decides in a round, so no gate asks for a page. */
@@ -79,7 +93,7 @@ export function roundPrompt(brief: RoundBrief): string {
   return [
     [
       `You work alone in the background on ${stage.displayName}, a stage of ${run.factoryName}. Nobody reads questions: decide yourself, and say in your report what you decided.`,
-      `You can write in the current folder only. The repository is in ${brief.checkoutRoot}, to read. You have no network and no sign-ins; whatever has to act outside your folder goes through the commands below, and each says what came of it.`,
+      `You can write in the current folder only. A copy of the repository as committed, with its history, is in ./repository. You have no network and no sign-ins; whatever has to act outside your folder goes through the commands below, and each says what came of it.`,
       checksLine(run, stage),
     ]
       .filter(Boolean)

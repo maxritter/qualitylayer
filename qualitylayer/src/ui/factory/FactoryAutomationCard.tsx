@@ -15,6 +15,7 @@ import {
   SquareTerminalIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
+import { boundsOf, CHECKED_OUT_CODE } from "../../core/factory-runtime/round-contract.ts"
 import type { AutomationState, RoundTerms } from "../../core/factory-runtime/round-terms.ts"
 import type { FactoryAutomationDef, FactorySpec } from "../../factory-contracts.ts"
 import { Button } from "../components/ui/button.tsx"
@@ -195,7 +196,7 @@ function Lines({ lines }: { lines: readonly string[] }) {
 
 /** What a round does alone, all of it, for the person to read before they turn it on. */
 function RoundRows({ round }: { round: RoundTerms }) {
-  const { own, others, repositories, commands, read, agents, refusal } = round
+  const { own, others, moves, repositories, commands, read, agents, refusal } = round
   return (
     <>
       <FactRow
@@ -206,7 +207,11 @@ function RoundRows({ round }: { round: RoundTerms }) {
             <div>In {repositories.join(", ") || "this repository"}</div>
             {own.length > 0 ? <div>Your pull requests: {own.join(", ")}</div> : null}
             {others.length > 0 ? <div>Other people’s: {others.join(", ")}</div> : null}
-            {own.length + others.length === 0 ? <div>It changes no pull request</div> : null}
+            {own.length + others.length === 0 ? (
+              <div>It changes no pull request</div>
+            ) : (
+              boundsOf(moves).map((line) => <div key={line}>{line}</div>)
+            )}
           </>
         }
       />
@@ -214,7 +219,12 @@ function RoundRows({ round }: { round: RoundTerms }) {
         <FactRow
           Icon={SquareTerminalIcon}
           title="Commands with your sign-ins"
-          note={<Lines lines={commands} />}
+          note={
+            <>
+              <Lines lines={commands} />
+              <div>{CHECKED_OUT_CODE}</div>
+            </>
+          }
         />
       ) : null}
       {read.length > 0 ? (

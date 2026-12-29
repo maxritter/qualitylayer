@@ -7,6 +7,7 @@ import { dirname, join } from "node:path"
 import { handleTriggers } from "../../src/cli/commands/factory-trigger-cmds.ts"
 import { tickAllEnabledInboundAutomations } from "../../src/core/factory-runtime/inbound-scheduler.ts"
 import { checkoutIdOf, factoryLocalStatePath } from "../../src/core/factory-runtime/paths.ts"
+import { MOVES_A_ROUND } from "../../src/core/factory-runtime/round-actions.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { agentChat } from "../helpers/agentChat.ts"
 import { type World, world } from "../helpers/lastingWorld.ts"
@@ -67,6 +68,14 @@ x-qualitylayer:
     repositories: [acme/web]
     prPolicy: { ownPrs: { push: auto, merge: when-approved } }
     read: [~/.bun]
+  checks:
+    suites:
+      done:
+        steps:
+          - { id: own, component: local/open }
+          - { id: kept, run: sh check.sh, cwd: tools }
+          - { id: plan, use: project-checks }
+          - { id: sonar, use: sonar, with: { command: make sonar } }
 blueprint:
   worker: lead
   start: { to: mine }
@@ -76,8 +85,26 @@ blueprint:
       worker: lead
       prompt: Fix what is red.
       to: end
-      x-qualitylayer: { surface: stage, work: scripts/open }
+      x-qualitylayer: { surface: stage, suite: done, work: bun run open }
 `
+const COMPONENT = `protocol: 1
+kind: check
+name: open
+version: 1.0.0
+title: Open
+description: What is open.
+license: Apache-2.0
+compat: { ofs: "0.2.0", qlProfile: 1 }
+check: { run: "sh {component}/open.sh", result: { format: exit-code } }
+`
+
+/** What the commands of Rounds run, each by another way. */
+const RUN = {
+  "scripts/open": "#!/bin/sh\necho '#1 red'\n",
+  "tools/check.sh": "exit 0\n",
+  Makefile: "sonar:\n\ttrue\n",
+  "package.json": JSON.stringify({ scripts: { open: "scripts/open" } }),
+}
 
 let w: World
 beforeAll(async () => {
@@ -86,10 +113,12 @@ beforeAll(async () => {
 afterAll(() => w.cleanup())
 
 /** What the scheduler starts at once and, for a trigger that is on, an hour later. */
+let hours = 0
 async function started(ctx: Ctx): Promise<string[]> {
   const keys: string[] = []
-  for (const later of [0, 3_600_000]) {
-    const at = { ...ctx, clock: { ...ctx.clock, now: () => Date.now() + later } }
+  for (const later of [0, 1]) {
+    hours += later
+    const at = { ...ctx, clock: { ...ctx.clock, now: () => Date.now() + hours * 3_600_000 } }
     await tickAllEnabledInboundAutomations(at, async ({ automation }) => {
       keys.push(automation.id)
     })
@@ -109,7 +138,9 @@ test("a trigger runs only after the person's own words, and stops when its facto
       ", task: create",
       "",
     ),
-    "scripts/open": "#!/bin/sh\necho '#1 red'\n",
+    ".qualitylayer/components/open/component.yaml": COMPONENT,
+    ".qualitylayer/components/open/open.sh": "exit 0\n",
+    ...RUN,
   })
   await repo.commit("factory")
   // A file of 16.0, which also held what the person had allowed to run, is read as before.
@@ -167,7 +198,14 @@ test("a trigger runs only after the person's own words, and stops when its facto
     "Every 5 minutes",
     "acme/web",
     "push fixes, merge once someone else approved",
-    "scripts/open",
+    `At most ${MOVES_A_ROUND} of these`,
+    "Once a stage has checked out someone else",
+    "bun run open",
+    "sh .qualitylayer/components/open/open.sh",
+    "sh check.sh (in tools)",
+    "project-checks",
+    "make sonar",
+    "whoever wrote it",
     "~/.bun",
     "Claude Code",
   ])
@@ -178,7 +216,22 @@ test("a trigger runs only after the person's own words, and stops when its facto
   expect(await allow(after, "passt so")).toContain("switched on")
   expect(await started(repo.ctx)).toEqual(["poll"])
 
-  // A script its commands run changes: it stands still until the person has seen it again.
+  // Work in the repository goes on, and it runs on.
+  await repo.write({
+    "package.json": JSON.stringify({ version: "2.0.0", scripts: { open: "scripts/open" } }),
+    "src/index.ts": "export {}\n",
+  })
+  expect(await started(repo.ctx)).toEqual(["poll"])
+
+  // What its commands run changes: it stands still until the person has seen it again.
+  for (const [path, before] of Object.entries(RUN)) {
+    const changed =
+      path === "package.json" ? before.replace("scripts/open", "true") : `${before}# changed\n`
+    await repo.write({ [path]: changed })
+    expect(await started(repo.ctx), path).toEqual([])
+    await repo.write({ [path]: before })
+    expect(await started(repo.ctx), path).toContain("poll")
+  }
   await repo.write({ "scripts/open": "#!/bin/sh\necho '#2 red'\n" })
   expect(await started(repo.ctx)).toEqual([])
   expect(await allow(after, "passt so")).toContain("poll is off")

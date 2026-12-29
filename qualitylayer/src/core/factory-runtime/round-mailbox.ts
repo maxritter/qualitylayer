@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { byCode } from "../code-order.ts"
 import { type AnchoredRoot, pinNativeRoot } from "../filesystem/anchored-root.ts"
 import { shellQuote } from "../shell.ts"
-import { mayAsk } from "./round-actions.ts"
+import { HOW_TO_APPROVE, mayAsk } from "./round-actions.ts"
 import type { RoundFolders, RoundLimits, RoundReply, RoundRequest } from "./round-contract.ts"
 import { wordCount } from "./round-words.ts"
 
@@ -144,7 +144,6 @@ export function roundHelp({ agent }: RoundFolders, limits: RoundLimits): string 
     push: 'push <n> "<message>": commit and push what you changed there (your person\'s own)',
     reply: 'reply <n> "<text>" [--thread <id>]: answer on your person\'s own',
     review: 'review <n> "<text>" [--file <path> --line <n>]: comment on someone else\'s',
-    approve: "approve <n>: approve someone else's, as you read it",
     merge: "merge <n>: merge your person's own, once approved and green",
   }
   const allowed = Object.entries(lines).filter(([verb]) =>
@@ -156,8 +155,15 @@ export function roundHelp({ agent }: RoundFolders, limits: RoundLimits): string 
   })
   const command = shellQuote(join(agent, "round"))
   const several = limits.repositories.length > 1
+  const acts = own.length > 0 || Object.values(limits.own).includes(true)
   return [
     ...[...allowed.map(([, line]) => line), ...own].map((line) => `${command} ${line}`),
     ...(several ? [`Add --in <repository>, one of ${limits.repositories.join(", ")}.`] : []),
+    ...(limits.others.approve ? [HOW_TO_APPROVE] : []),
+    ...(acts
+      ? [
+          "Finish your person's own before you check out someone else's: from then on only show, checkout and review are left.",
+        ]
+      : []),
   ].join("\n")
 }

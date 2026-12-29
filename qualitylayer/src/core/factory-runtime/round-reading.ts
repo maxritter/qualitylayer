@@ -8,6 +8,30 @@ import { type Forge, type Me, type PullRequest, Refusal, sameName } from "./roun
 export const where = ({ repo, number }: PullRequest) => `${repo}#${number}`
 export const short = (sha: string) => sha.slice(0, 8)
 
+/** A pull request a stage is about; without a repository, in any the round covers. */
+export type Listed = { repo?: string; number: number }
+
+/**
+ * The pull requests a `work` command printed: each on a line of its own that starts with `#12` or
+ * `owner/name#12`, or as `gh pr list` prints it. Further on in a line stand other people's words.
+ */
+export const listedIn = (text: string): Listed[] =>
+  [...text.matchAll(/^[ \t]*(?:([\w.~-]+\/[\w.-]+)?#|(?=\d+\t))(\d{1,9})\b/gm)].map(
+    ([, repo, number]) => ({ ...(repo ? { repo } : {}), number: Number(number) }),
+  )
+
+/** The pull requests a trigger saw change, from the event QualityLayer wrote (untrusted-event.ts). */
+export function changedIn(event: string): Listed[] {
+  const json = event.split("\n").find((line) => line.startsWith("{")) ?? "{}"
+  const { items = [] } = JSON.parse(json) as { items?: { repository: string; number: number }[] }
+  return items.map(({ repository, number }) => ({ repo: repository, number }))
+}
+
+export const isListed = (listed: readonly Listed[], pr: { repo: string; number: number }) =>
+  listed.some(
+    ({ repo, number }) => number === pr.number && (repo === undefined || sameName(repo, pr.repo)),
+  )
+
 /** The request with its text as its author's own remark, so an outsider's text is left out like a comment. */
 export async function conversationOf(forge: Forge, pr: PullRequest, me: Me) {
   const said = await forge.conversation(pr)

@@ -5,9 +5,13 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryRef } from "../../factory-contracts.ts"
 import type { FactoryEnginePort } from "../factory/ports.ts"
-import { type LocalAutomationToggleRecord, readFactoriesLocalState } from "./local-state.ts"
+import {
+  type LocalAutomationToggleRecord,
+  readFactoriesLocalState,
+  readLocalAutomationRecord,
+} from "./local-state.ts"
 import { checkoutIdOf } from "./paths.ts"
-import { consentDigest } from "./round-contract.ts"
+import { CONSENT_CHANGED, consentDigest } from "./round-consent.ts"
 
 /** The projects this computer knows; none when their folder is missing or unreadable. */
 export async function knownProjectIds(ctx: Ctx): Promise<string[]> {
@@ -76,4 +80,22 @@ export async function currentDefinition(
     .join("\n")
   const definitionDigest = await consentDigest(ctx, checkoutRoot, { spec, automation, treeDigest })
   return { automation, spec, instructions, definitionDigest }
+}
+
+/**
+ * Why the person's yes, given for `consent`, no longer covers what would run now; null while it does.
+ * Asked again right before anything runs: the files may have changed since the trigger was due.
+ */
+export async function consentEnded(
+  ctx: Ctx,
+  enabled: EnabledAutomation,
+  consent: string,
+): Promise<string | null> {
+  const { ref, automationId } = enabled
+  const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automationId)
+  if (!local?.enabledLocally || local.consentedDefinitionDigest !== consent)
+    return "Its trigger was switched off."
+  const { factoryEngine } = await import("../factory/index.ts")
+  const now = await currentDefinition(ctx, factoryEngine, enabled)
+  return now?.definitionDigest === consent ? null : CONSENT_CHANGED
 }

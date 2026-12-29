@@ -16,6 +16,7 @@ import {
 import { detectAutomationOverlap, onlyReports } from "./automation-overlap.ts"
 import { executeRunLog, type HeadlessRunner } from "./automation-runs.ts"
 import { evaluateUtcWatermark, type WatermarkResult } from "./cron-watermark.ts"
+import { consentEnded } from "./enabled-automations.ts"
 import type { ForgeKind } from "./forge-command.ts"
 import type { fetchForgePrDelta, PrDeltaItem } from "./forge-pr-delta.ts"
 import { type LocalAutomationToggleRecord, readLocalAutomationRecord } from "./local-state.ts"
@@ -254,7 +255,10 @@ async function roundOf(
   dispatch: Dispatch,
   { started, ...event }: Parameters<Dispatch>[0] & { started: Ending },
 ): Promise<Ending> {
-  const { ref, checkoutRoot, automation } = input
+  const { ref, checkoutRoot, automation, definitionDigest } = input
+  const trigger = { ref, checkoutRoot, automationId: automation.id }
+  if ((await consentEnded(ctx, trigger, definitionDigest)) !== null)
+    return { outcome: "blocked-consent" }
   const { work, due, lastError } = await openWork(ctx, ref, automation.id, { checkoutRoot, spec })
   if (due) {
     await dispatch({ ...event, work })

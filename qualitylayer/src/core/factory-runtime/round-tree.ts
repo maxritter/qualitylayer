@@ -1,17 +1,17 @@
-// The files of one pull request in a round, twice: a worktree of QualityLayer's own, which no agent can
-// reach, and the copy the agent works in. A push reads the agent's changed files as plain bytes into the
-// worktree and commits there, so git never looks at a folder the agent can change under it: no hook,
-// config, filter or inner repository of its making runs with the person's sign-ins.
+// The files of one pull request in a round. The agent works in a copy (round-copy.ts); a push reads what it
+// changed there as plain bytes into an index of QualityLayer's own and commits that, so git never works in a
+// folder the agent can change under it: no hook, config, filter or inner repository of its making runs with
+// the person's sign-ins, and no file of theirs is written or deleted.
 
-import { constants, cp, mkdtemp, realpath, rename, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { scanChanges } from "../code-quality/scanners/scan.ts"
-import { type AnchoredRoot, pinNativeRoot } from "../filesystem/anchored-root.ts"
 import { worktrees } from "../git/repo.ts"
 import { repoIdFrom } from "../paths.ts"
 import { sessionHere } from "../run/checkout-busy.ts"
-import { apply, changesIn, type Git, type Held, refuseFiltered } from "./round-changes.ts"
+import { apply, type Copy, changesIn, type Git, refuseFiltered } from "./round-changes.ts"
+import { copyOf, quietGit } from "./round-copy.ts"
 import { type PullRequest, Refusal } from "./round-forge.ts"
 
 const NETWORK_MS = 120_000
@@ -19,38 +19,6 @@ const NETWORK_MS = 120_000
 /** What CI runs, and what brings other repositories in: a person changes these. */
 const NOT_BY_A_ROUND =
   /^(?:\.github\/(?:workflows|actions)\/|bitbucket-pipelines\.yml$|\.gitmodules$)/i
-
-/**
- * git in one folder with everything off that starts another program: hooks, the file watcher,
- * housekeeping, and the filters a `.gitattributes` can name. The person's sign-in and address stay.
- */
-async function quietGit(ctx: Ctx, root: string): Promise<(cwd: string) => Git> {
-  const named = await ctx.git.run(root, [
-    ...["config", "--null", "--name-only", "--get-regexp", "^filter\\."],
-  ])
-  const settings = [
-    ...["core.hooksPath=/dev/null", "core.fsmonitor=false", "submodule.recurse=false"],
-    ...["gc.auto=0", "maintenance.auto=false", "core.protectHFS=true", "core.protectNTFS=true"],
-    ...named.stdout
-      .split("\0")
-      .filter(Boolean)
-      .map((key) => `${key}=${key.endsWith(".required") ? "false" : ""}`),
-  ].flatMap((setting) => ["-c", setting])
-  return (cwd) => async (args, options) => {
-    const done = await ctx.git.run(cwd, [...settings, ...args], {
-      childRepository: true,
-      ...options,
-    })
-    if (done.code === 0) return done.stdout
-    // A push says why on a line of its own. An address may carry a token, which stays here.
-    const why = `${done.stdout}\n${done.stderr}`
-      .split("\n")
-      .find((line) => /^(?:!|fatal:|error:)/.test(line))
-    const none = done.code === 124 ? "it took too long" : "no reason given"
-    const words = (why ?? none).replace(/\/\/[^/@\s]*@/g, "//").slice(0, 200)
-    throw new Refusal(`git ${args.find((arg) => !arg.startsWith("-"))} did not work: ${words}`)
-  }
-}
 
 /**
  * Refuses text that holds a secret, and any text while it cannot be scanned. The words are scanned in a
@@ -116,7 +84,8 @@ export type Tree = {
   readonly head: string
   /** Where the change began, for a diff of all of it. */
   readonly since: string | null
-  push(from: Source, message: string): Promise<string>
+  /** `going` is called when nothing is left to refuse, right before it goes out. */
+  push(from: Source, message: string, going: () => void): Promise<string>
   close(): Promise<void>
 }
 
@@ -147,9 +116,8 @@ async function outgoing(git: Git, head: string, message: string): Promise<string
 
 async function pushFrom(
   ctx: Ctx,
-  { work, copy, held }: Held,
-  { git, dir }: { git: Git; dir: string },
-  { from, message }: { from: Source; message: string },
+  { git, copy, dir }: { git: Git; copy: Copy; dir: string },
+  { from, message, going }: { from: Source; message: string; going: () => void },
 ): Promise<string> {
   const { remote, pr } = from
   const branch = `refs/heads/${pr.branch}`
@@ -161,20 +129,16 @@ async function pushFrom(
     )
 
   // An earlier try that was refused leaves nothing behind.
-  await git(["reset", "--quiet", "--hard", pr.head])
-  await git(["clean", "-ffdxq"])
-  // Listing starts no program, wherever the copy leads; it only names files.
-  const all = ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]
-  const paths = (await git([`--work-tree=${copy}`, ...all])).split("\0").filter(Boolean)
-  const changes = await changesIn({ work, copy, held }, new Set(paths))
+  await git(["read-tree", pr.head])
+  const changes = await changesIn(git, copy)
   await refuseFiltered(git, changes)
-  await apply(work, changes)
-  await git(["add", "--all"])
+  await apply(git, changes)
   await refusePaths(git, pr.head)
   await refuseSecrets(ctx, dir, await outgoing(git, pr.head, message))
 
   const tree = (await git(["write-tree"])).trim()
   const commit = (await git(["commit-tree", "-p", pr.head, "-m", message, tree])).trim()
+  going()
   // The lease has the server compare the branch with the commit that was checked out, in the same step
   // as the update. The new commit's parent is that one, so nothing can be overwritten.
   await git(
@@ -185,19 +149,17 @@ async function pushFrom(
     ],
     { timeoutMs: NETWORK_MS },
   )
-  await git(["update-ref", "--no-deref", "HEAD", commit])
   return commit
 }
 
-/** Checks a pull request out: the worktree in `dir`, which only QualityLayer reaches, and the copy in `agent`. */
+/** Checks a pull request out into a copy in `agent`; what git needs for it lies in `dir`, out of the agent's reach. */
 export async function takeTree(
   ctx: Ctx,
   { root, dir, agent, own }: { root: string; dir: string; agent: string; own: boolean },
   from: Source,
 ): Promise<Tree> {
   const { pr, remote, ref } = from
-  const at = await quietGit(ctx, root)
-  const main = at(root)
+  const main = (await quietGit(ctx, root))(root)
   const fetch = (what: string) => {
     const quiet = ["--quiet", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head"]
     return main(["fetch", ...quiet, "--refmap=", "--", remote, what], { timeoutMs: NETWORK_MS })
@@ -212,47 +174,25 @@ export async function takeTree(
 
   const name = `${pr.repo.split("/")[1]}-${pr.number}-${pr.head.slice(0, 8)}`
   const folder = await realpath(await mkdtemp(join(dir, "tree-")))
-  const work = join(folder, "work")
-  const close = async (held?: AnchoredRoot) => {
-    held?.close()
-    await main(["worktree", "remove", "--force", "--", work]).catch(() => "")
-    await rm(folder, { recursive: true, force: true })
-  }
-  let held: AnchoredRoot | undefined
-  try {
-    await main(["worktree", "add", "--quiet", "--detach", "--", work, pr.head])
-    // Named in every later call, so no `.git` that a change brings along decides which one it is.
-    const gitDir = (await at(work)(["rev-parse", "--absolute-git-dir"])).trim()
-    const git: Git = (args, options) =>
-      at(work)([`--git-dir=${gitDir}`, `--work-tree=${work}`, ...args], options)
-    // Copied where the agent has no hand in it, then moved into its folder in one step.
-    const made = join(folder, name)
-    await cp(work, made, {
-      recursive: true,
-      preserveTimestamps: true,
-      verbatimSymlinks: true,
-      mode: constants.COPYFILE_FICLONE,
-    })
-    held = await pinNativeRoot(made)
-    const copy = join(agent, name)
-    await rename(made, copy)
-    const kept: Held = { work, copy, held }
-    let head = pr.head
-    return {
-      path: copy,
-      get head() {
-        return head
-      },
-      since,
-      async push(now, message) {
-        await refuseBusy(ctx, root, main, now)
-        head = await pushFrom(ctx, kept, { git, dir }, { from: now, message })
-        return head
-      },
-      close: () => close(held),
-    }
-  } catch (error) {
-    await close(held)
-    throw error
+  // Enough history that the commit it began at comes along.
+  const count = since === null ? "0" : await main(["rev-list", "--count", `${since}..${pr.head}`])
+  const wanted = { commit: pr.head, name, commits: Number(count) }
+  const { git, copy } = await copyOf(ctx, { root, folder, agent }, wanted)
+  let head = pr.head
+  return {
+    path: copy.path,
+    get head() {
+      return head
+    },
+    since,
+    async push(now, message, going) {
+      await refuseBusy(ctx, root, main, now)
+      head = await pushFrom(ctx, { git, copy, dir }, { from: now, message, going })
+      return head
+    },
+    async close() {
+      copy.held.close()
+      await rm(folder, { recursive: true, force: true })
+    },
   }
 }

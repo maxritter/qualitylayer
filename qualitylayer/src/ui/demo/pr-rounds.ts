@@ -279,6 +279,7 @@ const TERMS: RoundTerms = {
   repositories: REPOSITORIES,
   own: ["push fixes", "reply", "merge once someone else approved and every check is green"],
   others: ["review", "approve"],
+  moves: 20,
   commands: [MY_WORK, REVIEW_WORK, STILL_OPEN, ...Object.values(OWN_COMMANDS)],
   read: READ,
   agents: ["claude-code"],

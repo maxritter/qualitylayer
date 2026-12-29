@@ -17,9 +17,11 @@ import { advance } from "../task/machine.ts"
 import type { Task } from "../task/store.ts"
 import { computeCandidateProofDigest } from "./candidate-digest.ts"
 import type { SuiteFact } from "./reducer.ts"
-import { REPORT_MAX, type RoundBrief, roundPrompt } from "./round-brief.ts"
+import type { Moves, RoundActions } from "./round-actions.ts"
+import { keptReport, REPORT_MAX, type RoundBrief, roundPrompt } from "./round-brief.ts"
 import { type RoundAnswer, type RoundFolders, roundLimits } from "./round-contract.ts"
 import { isRoundAgent, type RoundParts } from "./round-parts.ts"
+import { changedIn, listedIn } from "./round-reading.ts"
 import type { StageWork } from "./round-work.ts"
 import { changeSchedulerEntry, readSchedulerEntry, type StageMemory } from "./scheduler-state.ts"
 import { completeStage } from "./stage-complete.ts"
@@ -46,8 +48,10 @@ export type Round = {
   automation: FactoryAutomationDef
   parts: RoundParts
   signal: AbortSignal
-  /** Whether the person's yes still stands. */
-  allowed: () => Promise<boolean>
+  /** Why the person's yes no longer covers what would run now, or null while it does. */
+  refused: () => Promise<string | null>
+  /** What it may still push, reply, review, approve and merge, over all its stages. */
+  moves: Moves
   /** An agent or a check has worked in it: from then on stages without a `work` command run too. */
   worked: boolean
 }
@@ -150,6 +154,8 @@ async function settle(
 ): Promise<{ again: string } | Result<unknown>> {
   const { ctx, task } = round
   const { attemptId } = at.attempt
+  const refused = await round.refused()
+  if (refused !== null) return err({ code: "bad_args", message: refused })
   const goOn = `still open after ${tries} ${tries === 1 ? "try" : "tries"}.`
   const done = await completeStage(ctx, task, { attemptId, ...(last ? { notRun: goOn } : {}) })
   if (done.ok || last) return done
@@ -160,7 +166,7 @@ async function settle(
 
 /** Runs one agent, with the commands it may use open only as long as it works. */
 async function ask(
-  { ctx, task, parts, plan, automation, signal, allowed }: Round,
+  { ctx, task, parts, plan, automation, signal, refused }: Round,
   { run, stage }: At,
   given: {
     folders: RoundFolders
@@ -174,11 +180,10 @@ async function ask(
   const agent = binding?.resolvedAgent ?? null
   if (!binding || !isRoundAgent(agent))
     return { ok: false, reason: `No agent for ${plan.automationId} here.`, usage: null }
-  const mailbox = await parts.mailbox(folders, async (request) =>
-    (await allowed())
-      ? actions.act(request)
-      : { ok: false, text: "The person switched this trigger off. End now." },
-  )
+  const mailbox = await parts.mailbox(folders, async (request) => {
+    const why = await refused()
+    return why === null ? actions.act(request) : { ok: false, text: `${why} End now.` }
+  })
   try {
     return await parts.agent(ctx, {
       agent,
@@ -196,11 +201,41 @@ async function ask(
   }
 }
 
-function reportOf(answer: RoundAnswer, done: readonly string[]): string {
+/**
+ * What the agent is told at first. The pull requests it may act on are those its stage's own `work`
+ * command lists; for a stage without one, those of the whole round; and the ones the trigger saw change.
+ */
+async function prepare(round: Round, { run, stage }: At, found: StageWork | undefined) {
+  const { ctx, task, plan, parts, automation, moves } = round
+  const limits = roundLimits(automation)
+  const folders = await foldersFor(plan.root, String(run.attempts.length))
+  const texts = (found ? [found] : plan.work).filter(({ state }) => state !== "failed")
+  const listed = [...texts.flatMap(({ text }) => listedIn(text)), ...changedIn(plan.changes)]
+  const given = { checkoutRoot: task.repoRoot, limits, folders, listed, moves }
+  const actions = await parts.actions(ctx, given)
+  const entry = await readSchedulerEntry(ctx, plan.ref, plan.automationId)
+  const brief: RoundBrief = {
+    run,
+    stage,
+    help: parts.help(folders, limits),
+    open: found?.state === "new" ? found.text : "",
+    changes: plan.changes,
+    last: entry?.stages?.[stage.id]?.report ?? "",
+    refused: null,
+  }
+  return { folders, actions, brief }
+}
+
+/** What is kept of an agent's work: its last message, with what it approves done, and all that went out. */
+async function reportOf(
+  { refused }: Round,
+  answer: RoundAnswer,
+  actions: RoundActions,
+): Promise<string> {
+  const mayApprove = answer.ok && (await refused()) === null
+  const not = mayApprove ? await actions.approveIn(answer.text) : []
   const said = answer.ok ? answer.text.trim() || "No report." : `Not finished: ${answer.reason}`
-  return done.length > 0
-    ? `${said}\n\nWhat left this computer:\n${done.map((line) => `- ${line}`).join("\n")}`
-    : said
+  return keptReport(said, actions.done(), not)
 }
 
 /** An agent that stopped leaves the stage red where the factory has no other way for a red one. */
@@ -215,25 +250,12 @@ async function workWithAgents(
   at: At,
   found: StageWork | undefined,
 ): Promise<Result<unknown>> {
-  const { ctx, task, plan, parts, automation } = round
-  const { run, stage, attempt } = at
+  const { ctx, task } = round
+  const { stage, attempt } = at
   const { attemptId, startedAt } = attempt
-  const limits = roundLimits(automation)
-  const folders = await foldersFor(plan.root, String(run.attempts.length))
   const { maxAttempts = TRIES, maxMinutes } = stage.guardrails ?? {}
   const until = maxMinutes === undefined ? null : startedAt + maxMinutes * 60_000
-  const entry = await readSchedulerEntry(ctx, plan.ref, plan.automationId)
-  const brief: RoundBrief = {
-    run,
-    stage,
-    checkoutRoot: task.repoRoot,
-    help: parts.help(folders, limits),
-    open: found?.state === "new" ? found.text : "",
-    changes: plan.changes,
-    last: entry?.stages?.[stage.id]?.report ?? "",
-    refused: null,
-  }
-  const actions = await parts.actions(ctx, { checkoutRoot: task.repoRoot, limits, folders })
+  const { folders, actions, brief } = await prepare(round, at, found)
   let usage: AgentUsage | null = null
   try {
     for (let tries = 1; ; tries++) {
@@ -241,7 +263,7 @@ async function workWithAgents(
       const prompt = roundPrompt(brief)
       const answer = await ask(round, at, { folders, actions, prompt, timeoutMs })
       usage = together(usage, answer.usage)
-      const output = reportOf(answer, actions.done())
+      const output = await reportOf(round, answer, actions)
       const kept = await keepOnAttempt(ctx, task, attemptId, { output, ...(usage && { usage }) })
       if (!kept.ok) return kept
       // Not remembered as seen: the next round takes the same work up again.

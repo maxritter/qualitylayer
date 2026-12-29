@@ -51,7 +51,17 @@ export const PAGE_HEIGHT = `
     told = { wide, view, height };
     return height;
   };
-  const showFull = (on) => { if (on === full) return; full = on; if (on) { try { pinWindowHeights(); } catch (_) {} } };
+  // The App around it scrolls such a page: a rule of the page's own must not keep the gesture for itself.
+  const passScroll = document.createElement("style");
+  passScroll.setAttribute("data-ql-bridge-ui", "");
+  passScroll.textContent = "*{overscroll-behavior:auto !important}";
+  const showFull = (on) => {
+    if (on === full) return;
+    full = on;
+    if (!on) { passScroll.remove(); return; }
+    (document.head || document.documentElement).appendChild(passScroll);
+    try { pinWindowHeights(); } catch (_) {}
+  };
 `
 
 /**

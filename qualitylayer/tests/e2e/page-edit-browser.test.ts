@@ -34,7 +34,7 @@ const chrome = findChrome()
 const shots = process.env.QUALITYLAYER_DOCS_SHOTS
 
 const PAGE = `<!doctype html>
-<html><head><title>Plan</title><style>body{font:16px/1.5 system-ui;margin:0;padding:24px}td{padding:8px}</style></head>
+<html><head><title>Plan</title><style>html,body{overscroll-behavior:contain}body{font:16px/1.5 system-ui;margin:0;padding:24px}td{padding:8px}main{min-height:1600px}</style></head>
 <body><main>
   <h1>Print the version</h1>
   <p class="lead">Every <strong>release</strong> says which one it is &amp; exits.</p>
@@ -154,6 +154,14 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       await page.getByTestId("edit-done").click()
       await Bun.write(at.file, PAGE)
       await webExpect(frame.locator("td").nth(1)).toHaveText("Nothing")
+
+      // The App scrolls the page, also one that would keep the gesture for itself.
+      const scrolled = () => page.getByTestId("task-scroll").evaluate((el) => el.scrollTop)
+      await frame.locator("h1").hover()
+      await page.mouse.wheel(0, 300)
+      await webExpect.poll(scrolled).toBeGreaterThan(0)
+      await page.mouse.wheel(0, -600)
+      await webExpect.poll(scrolled).toBe(0)
 
       const top = () => frame.locator("h1").evaluate((el) => el.getBoundingClientRect().top)
       const before = [await top(), await page.locator(".stop-frame iframe").boundingBox()]

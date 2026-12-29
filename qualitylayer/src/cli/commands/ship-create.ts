@@ -2,7 +2,6 @@
 // the same three steps (core/ship/publish.ts), each bound to what the facts showed.
 
 import { resolve } from "node:path"
-import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
 import { FINAL, readGate } from "../../core/gate/gate-types.ts"
 import { WorkflowStateBusy } from "../../core/lock-busy.ts"
 import { aboutTask } from "../../core/run/asked-about.ts"
@@ -19,7 +18,8 @@ import {
   wordCount,
 } from "../../core/ship/publish-choices.ts"
 import { type PublishFacts, publishFacts } from "../../core/ship/publish-facts.ts"
-import { stagePublication } from "../../core/ship/publish-text.ts"
+import { askableSince } from "../../core/ship/publish-gate.ts"
+import { APPROVE_BY_WORDS } from "../../core/task/prompt-words.ts"
 import type { Task } from "../../core/task/store.ts"
 import { titleInFull } from "../../core/task/store-title.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -48,14 +48,6 @@ function parseChoices(args: string[]): Result<Choices> {
     : parsed
 }
 
-/** When the pull request became a thing to ask for: the publish step, else the final review, opened. */
-async function askableSince(ctx: Ctx, task: Task): Promise<number | undefined> {
-  const run = await pinnedRunOf(ctx, task)
-  if (run !== null && stagePublication(run)) return run.updatedAt
-  const gate = await readGate(ctx, task)
-  return gate?.target === FINAL ? gate.opened : undefined
-}
-
 /** The task as its page shows it, once the words that ask for its pull request are the person's. */
 async function askedFor(ctx: Ctx, quote: string | undefined) {
   const shown = await shownTask(ctx)
@@ -66,6 +58,7 @@ async function askedFor(ctx: Ctx, quote: string | undefined) {
     what: "creates a pull request",
     about: aboutTask(ctx, task),
     since: await askableSince(ctx, task),
+    judged: true,
   })
   return allowed.ok ? shown : allowed
 }
@@ -75,6 +68,11 @@ async function shownFacts(ctx: Ctx, task: Task, detail: TaskDetail): Promise<Res
   const open = await refuseArchived(ctx, task, "creating its pull request")
   if (!open.ok) return open
   const { pullRequest } = detail
+  const gate = await readGate(ctx, task)
+  if (gate?.target === FINAL && gate.decision === "pending" && gate.settled !== true)
+    return bad(
+      `The change is not approved yet, so nothing was committed or pushed. When the person's words approve it as well, run \`${APPROVE_BY_WORDS}\` first, then this again.`,
+    )
   if (!canCreatePullRequest(detail))
     return bad(
       pullRequest
@@ -84,9 +82,10 @@ async function shownFacts(ctx: Ctx, task: Task, detail: TaskDetail): Promise<Res
   const facts = await publishFacts(ctx, task)
   const blocked = facts.ok ? facts.data.blocked : undefined
   if (!blocked) return facts
-  const way = blocked.since
-    ? " The person approves these commits in the App: Create pull request on Verify."
-    : ""
+  const way =
+    blocked.since || blocked.review
+      ? ` Show the person what changed. Once they approve it in this chat, run \`${APPROVE_BY_WORDS}\`, then this again.`
+      : ""
   return bad(`${blocked.why} Nothing was committed or pushed.${way}`)
 }
 
@@ -141,6 +140,7 @@ function fieldProblem(
 ): string | undefined {
   const policy = draftFirst(detail)
   const most = detail.prPolicy?.maxWords ?? Number.POSITIVE_INFINITY
+  const longest = detail.factoryRun?.pinnedSpec.pr?.text?.titleMaxLength ?? Number.POSITIVE_INFINITY
   const create = facts.how === "create"
   const problems: [boolean, string][] = [
     [
@@ -150,6 +150,10 @@ function fieldProblem(
     [
       create && wordCount(body) > most,
       `This factory allows ${most} words in a description; this one has ${wordCount(body)}.`,
+    ],
+    [
+      create && title.length > longest,
+      `This factory allows ${longest} characters in a title; this one has ${title.length}. Give a shorter one with --title.`,
     ],
     [
       !facts.newBranch && branch !== facts.branch,

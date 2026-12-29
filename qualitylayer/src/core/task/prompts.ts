@@ -131,7 +131,7 @@ export async function typedMessages(
   try {
     if ((await activePromptTask(ctx, session))?.task.runtimeDir !== task.runtimeDir) return []
     const identity = await promptIdentity(ctx, task, session)
-    const found = identity ? await userMessages(ctx, { ...identity, session }) : null
+    const found = identity ? await userMessages(ctx, { ...identity, session }, after) : null
     return found ? found.flatMap((m) => (m !== null && m.recordedAt > after ? [m.prompt] : [])) : []
   } catch {
     return []

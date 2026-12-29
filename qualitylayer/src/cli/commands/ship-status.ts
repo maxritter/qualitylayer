@@ -13,13 +13,13 @@ import type { Task } from "../../core/task/store.ts"
 import { titleInFull } from "../../core/task/store-title.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { type TaskDetail, taskDetail } from "../../server/api.ts"
-import { requireTask, strictArgs } from "./shared.ts"
+import { requireOwnTask, strictArgs } from "./shared.ts"
 
 export const SHIP_STATUS_USAGE = "qualitylayer ship status"
 
-/** The current task with what the App's page of it reads. */
+/** The session's own task, open or approved, with what the App's page of it reads. */
 export async function shownTask(ctx: Ctx): Promise<Result<{ task: Task; detail: TaskDetail }>> {
-  const task = await requireTask(ctx)
+  const task = await requireOwnTask(ctx)
   if (!task.ok) return task
   const detail = await taskDetail(ctx, `${task.data.repoId}~${task.data.slug}`)
   return detail.ok ? ok({ task: task.data, detail: detail.data }) : detail

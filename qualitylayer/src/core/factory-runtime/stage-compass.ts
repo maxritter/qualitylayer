@@ -54,7 +54,7 @@ export function stageCompassOf(run: ResolvedFactoryRun): StageCompass | null {
     const ask = hold.def?.prompt ? ` ${hold.def.prompt.trim()}` : ""
     const inChat =
       hold.gate.kind === "publish"
-        ? `When they ask for the pull request in this chat, run \`qualitylayer ship create --asked "<their exact words>"\`; when they say to go on without one, run \`qualitylayer ship skip --asked "<their exact words>"\`.`
+        ? `When they ask for the pull request in this chat, also with the words that approved the change, run \`qualitylayer ship create --asked "<their exact words>"\`; when they say to go on without one, run \`qualitylayer ship skip --asked "<their exact words>"\`.`
         : `When they decide in this chat, run \`${APPROVE_BY_WORDS}\` or \`qualitylayer gate decide changes "<what should change>" --asked "<their exact words>"\`. ${GO_AHEAD}`
     const decide = `They decide on ${label}'s page in the App, and QualityLayer wakes you with their decision. ${inChat}`
     return {

@@ -12,6 +12,7 @@ import { SharedOrigin } from "../open-shared/SharedOrigin.tsx"
 import { approvesOutside } from "../outside.ts"
 import { useOptionalRuns } from "../run-context.tsx"
 import type { Fact } from "../shell/bar-facts.ts"
+import { approvalMessage } from "../shell/landing-state.ts"
 import { nobodyWorks, startingRun } from "../shell/nobody.ts"
 import type { StepDocument } from "../step-page/document.ts"
 import type { StepLive } from "../step-page/live.ts"
@@ -131,9 +132,11 @@ function reviewMoves({ task, view, api, reload }: StagePageProps) {
 }
 
 /** What a stop says of itself that neither its tab nor its decision does. */
-function standing(line: string | undefined): Fact[] {
+function standing(...[task, view, given]: Parameters<typeof standsWords>): Fact[] {
+  const line = standsWords(task, view, given)
   if (line === undefined || line === "") return []
-  return [{ key: "stands", words: line.charAt(0).toUpperCase() + line.slice(1) }]
+  const title = view.surface === "plan" ? approvalMessage(task, false) : undefined
+  return [{ key: "stands", words: line.charAt(0).toUpperCase() + line.slice(1), title }]
 }
 
 export function StagePage(props: StagePageProps): ReactElement {
@@ -234,7 +237,7 @@ export function StagePage(props: StagePageProps): ReactElement {
       view={view}
       frame={{
         ...frame,
-        facts: standing(standsWords(task, view, { callsLeft: callsLeftOf(task, answers), idle })),
+        facts: standing(task, view, { callsLeft: callsLeftOf(task, answers), idle }),
       }}
       host={host}
       markdown={drafts === null ? markdown : ""}

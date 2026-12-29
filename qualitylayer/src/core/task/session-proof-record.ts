@@ -9,11 +9,47 @@ const object = (value: unknown): Record<string, unknown> | null =>
     ? (value as Record<string, unknown>)
     : null
 
+type Range = (offset: number, length: number) => Promise<string>
+
+/** A row that can hold the person's words, in every agent's record; a tool's result never does. */
+const mayBeTheirs = (line: string) =>
+  /"(?:type|role)":\s?"user"|"user_message"|"queued_command"/.test(line) &&
+  !/[^\\]"type":\s?"tool_result"/.test(line)
+
+/**
+ * The person's rows before the tail, where it begins later than `since`: hours of an agent's work
+ * can stand between their message and the command that quotes it. Empty when the tail reaches back.
+ */
+async function earlierWords(
+  range: Range,
+  { tail, begin, since }: { tail: string; begin: number; since: number },
+): Promise<string> {
+  const oldest = Date.parse(/"timestamp":\s?"([^"]+)"/.exec(tail)?.[1] ?? "")
+  if (!(oldest > since)) return ""
+  // The row the tail begins within is read here, whole.
+  const end = begin + Buffer.byteLength(tail.slice(0, tail.indexOf("\n") + 1))
+  const kept: string[] = []
+  let offset = 0
+  let within = false
+  while (offset < end) {
+    const text = await range(offset, Math.min(MAX_BYTES, end - offset))
+    const cut = text.lastIndexOf("\n") + 1
+    const lines = text.slice(0, cut).split("\n")
+    // A row longer than the window is a pasted file, never a sentence: its rest is passed over.
+    if (within) lines.shift()
+    kept.push(...lines.filter(mayBeTheirs))
+    within = cut === 0
+    offset += cut === 0 ? MAX_BYTES : Buffer.byteLength(text.slice(0, cut))
+  }
+  return kept.map((line) => `${line}\n`).join("")
+}
+
 /** Read only the identity header and bounded record body; no proof is issued here. */
 export async function readSessionRecord(
   ctx: Ctx,
   agent: string,
   file: string,
+  since?: number,
 ): Promise<string | null> {
   if (isCompressedRollout(file)) {
     const frame = await readCompressedWindow(file, HEADER_BYTES, MAX_BYTES - HEADER_BYTES)
@@ -31,27 +67,25 @@ export async function readSessionRecord(
   }
   const info = await ctx.fs.stat?.(file)
   if (!info) return null
-  return framedRecord(
-    agent,
-    info.size,
-    ctx.fs.readRange
-      ? async (offset, length) => (await ctx.fs.readRange?.(file, offset, length)) ?? ""
-      : undefined,
-    () => ctx.fs.readFile(file),
-  )
+  const range: Range | undefined = ctx.fs.readRange
+    ? async (offset, length) => (await ctx.fs.readRange?.(file, offset, length)) ?? ""
+    : undefined
+  return framedRecord(agent, info.size, range, { whole: () => ctx.fs.readFile(file), since })
 }
 
-/** A record within `MAX_BYTES`: whole, or its identity rows and its last bytes. */
+/** A record within `MAX_BYTES`: whole, or its identity rows, the person's own since `since` and its last bytes. */
 async function framedRecord(
   agent: string,
   size: number,
-  range: ((offset: number, length: number) => Promise<string>) | undefined,
-  whole?: () => Promise<string>,
+  range: Range | undefined,
+  { whole, since }: { whole?: () => Promise<string>; since?: number } = {},
 ): Promise<string | null> {
   if (size > MAX_BYTES) {
     if (!range) return null
     const head = await range(0, HEADER_BYTES)
-    const tail = await range(size - MAX_BYTES + HEADER_BYTES, MAX_BYTES - HEADER_BYTES)
+    const begin = size - MAX_BYTES + HEADER_BYTES
+    const tail = await range(begin, MAX_BYTES - HEADER_BYTES)
+    const earlier = since === undefined ? "" : await earlierWords(range, { tail, begin, since })
     // Only complete rows are evidence; the window edges can cut through JSON or UTF-8.
     const headerRows = head
       .slice(0, head.lastIndexOf("\n") + 1)
@@ -69,7 +103,7 @@ async function framedRecord(
               row?.type === "session_meta" ||
               row?.type === "session.start",
           )
-    return `${identity.map((row) => JSON.stringify(row)).join("\n")}\n${JSON.stringify({ type: "qualitylayer_omitted_prefix" })}\n${tail.slice(tail.indexOf("\n") + 1, tail.lastIndexOf("\n") + 1)}`
+    return `${identity.map((row) => JSON.stringify(row)).join("\n")}\n${JSON.stringify({ type: "qualitylayer_omitted_prefix" })}\n${earlier}${tail.slice(tail.indexOf("\n") + 1, tail.lastIndexOf("\n") + 1)}`
   }
   const text = range ? await range(0, MAX_BYTES + 1) : ((await whole?.()) ?? "")
   return Buffer.byteLength(text) > MAX_BYTES ? null : text

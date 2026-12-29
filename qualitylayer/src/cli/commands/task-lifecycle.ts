@@ -9,7 +9,7 @@ import { personAsked } from "../../core/run/person-asked.ts"
 import { appendEvent, listTasks, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { putArchived } from "../../server/api.ts"
-import { extractTaskFlag, parseArgs, requireTask, withTask } from "./shared.ts"
+import { extractTaskFlag, parseArgs, requireOwnTask, requireTask, withTask } from "./shared.ts"
 
 const FRICTION_USAGE =
   'usage: qualitylayer task friction "<what happened>" [--kind environment|harness] [--task <slug>]'
@@ -20,7 +20,7 @@ export async function decidedTask(
   quote: string | undefined,
   what: string,
 ): Promise<Result<Task>> {
-  const task = await requireTask(ctx)
+  const task = await requireOwnTask(ctx)
   if (!task.ok) return task
   const allowed = await personAsked(ctx, { quote, what, about: aboutTask(ctx, task.data) })
   return allowed.ok ? task : allowed
@@ -70,6 +70,7 @@ export async function lifecycleCmd(
       quote: typeof flags.asked === "string" ? flags.asked : undefined,
       what: "archives a task",
       about: aboutTask(ctx, task),
+      judged: true,
       undoable: true,
     })
     if (!allowed.ok) return allowed

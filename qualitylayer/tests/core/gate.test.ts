@@ -240,11 +240,25 @@ describe("the one gate before any code", () => {
         memCtx({ env: { HOME: "/home/test", CLAUDE_CODE_SESSION_ID: "words-session" } }),
       )
       await bindSession(mem.ctx, task)
-      const said = async (content: string) => {
+      mem.ctx.fs.readRange = async (file, from, length = 0) =>
+        Buffer.from(await mem.fs.readFile(file))
+          .subarray(from, from + length)
+          .toString()
+      const said = async (content: string, resultsAfter = 0) => {
         mem.clock.set(mem.clock.now() + 5000)
         const file = "/home/test/.claude/projects/-repo/words-session.jsonl"
         const row = { type: "user", sessionId: "words-session", timestamp: mem.clock.now() }
-        await mem.fs.writeFile(file, JSON.stringify({ ...row, message: { role: "user", content } }))
+        const work = [{ type: "tool_result", content: "x".repeat(1024 * 1024) }]
+        const rows = Array.from({ length: resultsAfter }, (_, at) => ({
+          ...row,
+          timestamp: new Date(row.timestamp + at + 1).toISOString(),
+          message: { role: "user", content: work },
+        }))
+        const typed = { ...row, message: { role: "user", content } }
+        await mem.fs.writeFile(
+          file,
+          [typed, ...rows].map((each) => `${JSON.stringify(each)}\n`).join(""),
+        )
         await recordPrompt(mem.ctx, { session: "words-session", prompt: content })
         mem.clock.set(mem.clock.now() + 5000)
       }
@@ -284,8 +298,10 @@ describe("the one gate before any code", () => {
     expect(await mem.fs.exists(join(task.runtimeDir, "live", "cli.json"))).toBe(true)
     expect(await readRefusal(mem.ctx, task)).toBeNull()
 
-    for (const [message, quote] of [
+    for (const [message, quote, resultsAfter] of [
       [reported, reported],
+      // Hours of work may stand between the words and the command that quotes them.
+      [reported, reported, 9],
       [reported, "So please go ahead and build and test the solution as part of QualityLayer."],
       ['<pasted_content id="1">\nPasst so, leg los!\n</pasted_content>', "passt so leg los"],
       ["没问题，开始吧。", "开始吧"],
@@ -295,7 +311,7 @@ describe("the one gate before any code", () => {
       expect((await open(fresh.mem.ctx, fresh.task, DOC)).ok).toBe(true)
       // The set-up question, where to answer from now on, never holds an approval.
       expect((await showQuestion(fresh.mem.ctx, fresh.task, placeQuestion("codex"))).ok).toBe(true)
-      await fresh.said(message)
+      await fresh.said(message, resultsAfter)
       expect([quote, (await fresh.approve(quote)).ok]).toEqual([quote, true])
       // The whole message stays with the approval it gave.
       expect(await readGateFile(fresh.mem, fresh.task)).toMatchObject({

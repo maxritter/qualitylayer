@@ -157,7 +157,7 @@ export const APPROVE_BY_WORDS = 'qualitylayer gate decide approve --asked "<thei
 
 /** What the agent goes by when it reads the person's words as their approval; wherever it is told how. */
 export const GO_AHEAD =
-  "Any clear go-ahead of theirs for what is shown now counts, in any words and language; an answer to a question, a wish for a change or a condition that is not met yet is none. When in doubt, ask them once."
+  "Any clear go-ahead of theirs for what is shown now counts, in any words and language; an answer to a question, a wish for a change, a condition that is not met yet or a request for the pull request alone is none. When in doubt, ask them once."
 
 /** What the CLI says when the words are not the person's: the one move the agent has. */
 export const ASK_REFUSAL =

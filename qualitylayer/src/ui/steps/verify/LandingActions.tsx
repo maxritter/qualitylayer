@@ -11,18 +11,13 @@ import {
 } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { pendingHead } from "../../../core/ship/landing-pending.ts"
 import type { TaskDetail } from "../../api.ts"
 import { startFollowUp } from "../../follow-up.ts"
 import type { TaskSurfaceProps } from "../../interaction/props.ts"
 import { useWatchOnly, WatchOnlyHint } from "../../kit/WatchOnly.tsx"
-import {
-  finalApproved,
-  landingHeader,
-  landingOf,
-  landingWaits,
-  pendingHead,
-  prOpen,
-} from "../../shell/lines.ts"
+import { approvalMessage } from "../../shell/landing-state.ts"
+import { finalApproved, landingHeader, landingOf, landingWaits, prOpen } from "../../shell/lines.ts"
 import { CreatePrSheet, canCreatePullRequest, factoryApproved } from "./CreatePrSheet.tsx"
 import { LandingDiffDialog } from "./LandingDiffDialog.tsx"
 import { forgeNameOf } from "./PullRequestList.tsx"
@@ -144,6 +139,7 @@ export function LandingActions({ surface }: SlotProps) {
   const header = landingHeader(surface.task)
   if (header === null) return null
   const { line, hint, href } = header
+  const titles = [hint ?? line, approvalMessage(surface.task, true)].filter(Boolean)
   // The open request's address stands on its button.
   const link = prOpen(surface.task) ? undefined : href
   return (
@@ -152,7 +148,7 @@ export function LandingActions({ surface }: SlotProps) {
       aria-label="After your approval"
       data-testid="landing-actions"
     >
-      <span className="ld-line" role="status" title={hint ?? line} data-testid="landing-line">
+      <span className="ld-line" role="status" title={titles.join("\n")} data-testid="landing-line">
         {link === undefined ? (
           line
         ) : (

@@ -12,7 +12,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { decideGateCmd } from "./gate-decide.ts"
 import { openGateCmd } from "./gate-open.ts"
 import { closedWait, waitGateCmd } from "./gate-wait.ts"
-import { requireTask } from "./shared.ts"
+import { requireOwnTask, requireTask } from "./shared.ts"
 
 /** The wait on the open task; once the approval closed it, the closing step answers instead. */
 async function waitOnTask(ctx: Ctx, task: Result<Task>, rest: string[]): Promise<Result<unknown>> {
@@ -23,7 +23,7 @@ async function waitOnTask(ctx: Ctx, task: Result<Task>, rest: string[]): Promise
 
 export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub, ...rest] = args
-  const task = await requireTask(ctx)
+  const task = await (sub === "decide" ? requireOwnTask(ctx) : requireTask(ctx))
   if (task.ok && isOneStepType(task.data.type)) return chatWorkflowRefusal(task.data.type)
   if (sub === "open") return openGateCmd(ctx, task, rest)
   if (sub === "decide") return task.ok ? decideGateCmd(ctx, task.data, rest) : task

@@ -111,9 +111,9 @@ async function recordAgentAskedAnswer(
   const session = sessionIdentity(ctx.env)
   const appTyped = typedByApp(ctx.home, session?.id ?? "")
   const messages = session
-    ? ((await userMessages(ctx, { agent: session.agent, session: session.id })) ?? []).filter(
-        (message) => message === null || !appTyped(message.prompt),
-      )
+    ? (
+        (await userMessages(ctx, { agent: session.agent, session: session.id }, open.asked)) ?? []
+      ).filter((message) => message === null || !appTyped(message.prompt))
     : []
   // An older batch another chat asked says nothing about a question that is not one of its own.
   const member = batch?.questions.some((q) => q.id === open.id) ? batch : null

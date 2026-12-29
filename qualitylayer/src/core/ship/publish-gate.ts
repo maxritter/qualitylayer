@@ -29,6 +29,17 @@ export async function finishedClosing(ctx: Ctx, task: Task): Promise<boolean> {
   return closed
 }
 
+/**
+ * From when the person's words about the pull request count: the final review opened, since what
+ * approves it may ask for the pull request too; else a factory's publish step began to wait.
+ */
+export async function askableSince(ctx: Ctx, task: Task): Promise<number | undefined> {
+  const gate = await readGate(ctx, task)
+  if (gate?.target === FINAL && gate.decision !== "changes") return gate.opened
+  const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
+  return stagePublication(run) ? run?.updatedAt : undefined
+}
+
 /** Tell the run its publication is done. Null when it is, or nothing waited for it; else why not. */
 export async function settlePublication(
   ctx: Ctx,

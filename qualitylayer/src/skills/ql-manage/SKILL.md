@@ -32,8 +32,9 @@ Everything the App does has a command. `<group> --help` lists the rest of each g
 
 A command that decides, deletes, publishes or steers another session for the person takes `--asked
 "<their exact words>"`: whole sentences they typed in this chat in the last twelve hours, no question,
-naming the task by its title or short name when this chat is not about it. Without their words, ask;
-never write them yourself. A refusal says what the person can type or where they do it, such as
+naming the task by its title or short name when this chat is not about it. An approval, a pull request
+and archiving take any words of theirs, whole or in part. Without their words, ask; never write them
+yourself. A refusal says what the person can type or where they do it, such as
 entering a password.
 
 Read settings with `qualitylayer settings get [<key>]`; change the named

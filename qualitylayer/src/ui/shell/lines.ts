@@ -15,7 +15,6 @@ export {
   landingOf,
   landingWaits,
   openWaits,
-  pendingHead,
   prOpen,
   prWaits,
   staysOpen,

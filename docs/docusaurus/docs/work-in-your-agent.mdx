@@ -19,7 +19,7 @@ Plan, Implement and Verify run in your agent's chat: you answer its questions an
   ]}
 />
 
-Your agent can do the rest of the App's work too, such as "schedule this build for tonight". Approving, deleting and publishing need your own words in the chat, and a few steps, such as switching on a [trigger](factories/triggers.mdx), stay with you in the App.
+Your agent can do the rest of the App's work too, such as "schedule this build for tonight". Approving, deleting and publishing need [your own words](#own-words) in the chat, and a few steps, such as switching on a [trigger](factories/triggers.mdx), stay with you in the App.
 
 ## Start a task {#start}
 
@@ -68,7 +68,7 @@ Only the place you set asks. With **In my own agent**, the App shows the same qu
 
 Where no browser can open, such as over SSH or in CI, the chat names the link or the page's file instead.
 
-Only your own pick or words count as an answer or an approval. The Plan in a fictional task:
+The Plan in a fictional task:
 
 ```text
 Plan ready: Add a CSV export to the Orders page
@@ -79,6 +79,21 @@ The page is open in your browser.
   Give feedback
   Show the Plan
 ```
+
+## Decide in your own words {#own-words}
+
+You need no fixed phrase. Say it as you would to a colleague, in any language:
+
+| You say | What happens |
+| --- | --- |
+| "Looks good, go ahead and build it" | Your agent records the approval of what is shown now and goes on |
+| "Why this file?" or "yes, once the title is shorter" | No approval: it answers, or makes the change and asks again |
+| "Create a PR for this", after you approved | It commits the approved files, pushes them and [opens the pull request](steps/pull-request.mdx) |
+| "Looks good, create the PR" | Both, one after the other |
+
+QualityLayer checks **whose words** they are and **when** they came: you typed them in this chat, after the approval was asked for. Words from a helper agent, another session or a text you only quote do not count. It does not check **what they mean**; your agent reads that, and asks you when it is unsure. Your message is kept with the approval.
+
+This works at every approval, also at a factory's own stages. Deleting for good and [permission settings](reference/settings.mdx) need a full sentence that names what you mean.
 
 ## Agents and pickers {#pickers}
 

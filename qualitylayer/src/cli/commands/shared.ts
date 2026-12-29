@@ -1,5 +1,12 @@
 import { resolveBoundRepo } from "../../core/paths.ts"
-import { lostIdentity, resolveTask, restoreLostIdentity, type Task } from "../../core/task/store.ts"
+import { boundSlug, sessionKey } from "../../core/task/binding.ts"
+import {
+  loadTask,
+  lostIdentity,
+  resolveTask,
+  restoreLostIdentity,
+  type Task,
+} from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 
 export async function requireTask(ctx: Ctx, restore = false): Promise<Result<Task>> {
@@ -20,6 +27,25 @@ export async function requireTask(ctx: Ctx, restore = false): Promise<Result<Tas
       : err({ code: "no_task", message: "no open task in this repository" })
   }
   return ok(task)
+}
+
+/**
+ * The task this session works on, also once its change is approved: for what the person still decides
+ * then, such as its pull request. `requireTask` finds open tasks only.
+ */
+export async function requireOwnTask(ctx: Ctx): Promise<Result<Task>> {
+  const repo = await resolveBoundRepo(ctx)
+  const key = ctx.env.get("QUALITYLAYER_TASK") ? null : sessionKey(ctx.env)
+  const slug = repo.ok && key !== null ? boundSlug(ctx, repo.data.id, key) : null
+  const own = repo.ok && slug !== null ? await loadTask(ctx, repo.data, slug) : null
+  if (own?.stage === "shipped") return ok(own)
+  const open = await requireTask(ctx)
+  if (open.ok || open.error.code !== "no_task") return open
+  return err({
+    code: "no_task",
+    message:
+      "No open task in this repository. Name an approved one with --task <task>; `qualitylayer tasks --all` lists them.",
+  })
 }
 
 /** Return a context scoped to the named task slug via QUALITYLAYER_TASK. */

@@ -2,6 +2,7 @@
 // and whether any of it waits on the person.
 
 import type { LandingState } from "../../core/ship/landing.ts"
+import { pendingHead } from "../../core/ship/landing-pending.ts"
 import { isWaiting } from "../../core/ship/pr-words.ts"
 import type { TaskSummary } from "../api.ts"
 
@@ -18,6 +19,19 @@ export function hasUnsettledFinalApproval(task: Pick<TaskSummary, "stage" | "gat
  */
 export const finalApproved = (task: Pick<TaskSummary, "stage" | "gate">): boolean =>
   task.stage === "shipped" || hasUnsettledFinalApproval(task)
+
+/**
+ * The message an approval given in the agent's chat rests on, for the words that say it is approved;
+ * absent for one given in the App.
+ */
+export function approvalMessage(
+  task: Pick<TaskSummary, "gate">,
+  final: boolean,
+): string | undefined {
+  const { gate } = task
+  if (gate?.decision !== "approved" || (gate.target === "final") !== final) return undefined
+  return gate.asked ? `Approved in the chat: “${gate.asked}”` : undefined
+}
 
 /** A shipped task whose pull request is open: it stays under Open now, not under Shipped. */
 export const prOpen = (task: Pick<TaskSummary, "stage" | "pullRequest">): boolean =>
@@ -72,18 +86,6 @@ export const landingWaits = (
  */
 export const pushWaits = (task: Parameters<typeof landingWaits>[0]): boolean =>
   prOpen(task) && sinceOutsidePullRequest(task).length > 0
-
-/**
- * What the person has not approved yet: approved files changed again before any commit took them, the
- * newest commit after the approval, or the head of a branch rewritten since (amend, rebase,
- * force-push), which lists no commits but is never hidden.
- */
-export function pendingHead(landing: LandingState | null): string | null {
-  if (landing === null) return null
-  if (landing.uncommitted?.now !== undefined) return landing.uncommitted.now
-  if (landing.rewritten === true) return landing.tip ?? null
-  return landing.since[0]?.sha ?? null
-}
 
 /** Something waits on the person in an open shipped task: a pull request thread, or changes after the approval. */
 export const openWaits = (task: Parameters<typeof landingWaits>[0]): boolean =>

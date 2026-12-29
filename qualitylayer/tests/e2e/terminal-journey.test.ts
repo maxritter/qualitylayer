@@ -234,8 +234,7 @@ for (const agent of ["claude-code", "codex"] as const) {
         const ref = shipped.instructions_ref
         expect(
           typeof ref === "string" ? await Bun.file(ref).text() : String(shipped.instructions),
-          // The ship text names the pushed branch as the pull request's head since 8c6bee027.
-        ).toContain("gh pr create --head <branch> --body-file")
+        ).toContain("qualitylayer ship create --asked")
         expect(gates.length).toBeGreaterThanOrEqual(2)
         // At a stop the page to approve opens in the browser: Linux needs a desktop session for it.
         if (process.platform !== "linux")

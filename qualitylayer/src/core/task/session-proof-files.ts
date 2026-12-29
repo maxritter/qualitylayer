@@ -71,6 +71,7 @@ async function codexTranscriptPath(
 export async function readTranscriptText(
   ctx: Ctx,
   request: SessionRequest,
+  since?: number,
 ): Promise<string | null> {
   const home = homeVariable(ctx.env)
   if (!home || !safeSessionId(request.session)) return null
@@ -80,5 +81,5 @@ export async function readTranscriptText(
   if (agent === "claude-code") file = (await claudeTranscriptPath(ctx, home, cwd, session)) ?? file
   else if (agent === "pi") file = await piTranscriptPath(ctx, cwd, session)
   else if (agent === "codex") file = await codexTranscriptPath(ctx, home, session)
-  return file ? readSessionRecord(ctx, agent, file) : null
+  return file ? readSessionRecord(ctx, agent, file, since) : null
 }

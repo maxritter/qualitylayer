@@ -93,10 +93,11 @@ export async function askedInChat(
   const lacks = lacking(quote, wish)
   if (lacks !== null) return refuse(lacks)
   if (await codexSubagent(ctx, caller)) return refuse(HELPER)
-  const messages = await userMessages(ctx, caller)
+  const since = wish.since ?? ctx.clock.now() - WORDS_HOLD_MS
+  const messages = await userMessages(ctx, caller, since)
   if (!messages?.length)
     return wish.undoable ? ok({ at: ctx.clock.now(), message: "" }) : refuse(UNKNOWN)
-  const said = holding(ctx, caller, messages, { ...wish, quote })
+  const said = holding(ctx, caller, messages, { ...wish, quote, since })
   if (said.length > 0) return aboutThis(ctx, caller, wish, said)
   return refuse(notTheirs(quote, wish))
 }
@@ -113,10 +114,9 @@ function holding(
   ctx: Ctx,
   { session }: CallerSession,
   messages: readonly (UserMessageProof | null)[],
-  wish: Wish & { quote: string },
+  wish: Wish & { quote: string; since: number },
 ): UserMessageProof[] {
-  const { quote, passedOn, judged } = wish
-  const { since = ctx.clock.now() - WORDS_HOLD_MS, began = since } = wish
+  const { quote, passedOn, judged, since, began = since } = wish
   // Asking about something is no request for it; a question can still be passed on.
   if (!passedOn && !judged && asksBack(quote)) return []
   const appTyped = typedByApp(ctx.home, session)
@@ -152,10 +152,12 @@ async function aboutThis(
     if (meant) return proof(meant)
   }
   const own = await taskOfCaller(ctx, caller)
-  // In a chat about this very task only the quoted sentence can say that it means another one.
+  // In a chat about this very task only the quoted sentence can say that it means another one, and at
+  // a stop of the task nothing else waits.
   const works = own !== null && own === about.task
   const words = works ? [quote] : said.map(({ prompt }) => prompt)
-  const another = !(works && judged) && words.some((each) => namesIt(each, others, about.names))
+  const another =
+    !(works && judged && !undoable) && words.some((each) => namesIt(each, others, about.names))
   if (!another && (works || (own === null && !several))) return newest
   const names = ownNames(about.names, others).slice(0, 2).join(" or ")
   return refuse(

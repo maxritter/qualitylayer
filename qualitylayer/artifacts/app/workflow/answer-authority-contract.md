@@ -66,6 +66,22 @@ The person sets one place for questions (`answers`) and one for approvals (`appr
 - **When that agent's session has ended,** nobody is left to ask there, so the App takes the answer or the approval. An interrupted turn is not an ended session.
 - Marks and comments on a page stay possible in the App at any time. A task started in the App always asks in the App.
 
+## Any words of the person decide · Max, 29 December 2026
+
+Everything that needs the person can be decided in the agent's chat in natural language, in any language: the Plan, the final review, a factory's own stages, `factory retry`, `ship skip`, `ship create`, `task archive`, `plan amend --by user`, and what changed after the final approval. The agent reads what the words mean and passes them on with `--asked`. No code reads their meaning: there is no list of phrases, conditions or negations.
+
+What the code checks (`src/cli/commands/person-words.ts`, `src/core/run/person-asked.ts`, `saidByThem` in `src/core/task/prompt-words.ts`):
+
+- **Whose words.** The quote, whole or in part, stands in a message the person typed in the session that runs the command. Case, punctuation, quotation marks and spacing do not count; a dictated or long message that arrived as a paste does. Refused are a helper, a Codex subagent, a message QualityLayer typed itself, a `>` quote and a paste marked as from elsewhere.
+- **When.** After the stop opened. A reopened stop needs new words. For the pull request it is the opening of the final review, so one message may approve and ask for the pull request. For a change made after the approval it is the time of that change.
+- **What for.** The stop that waits. "Approve the root cause" while Reproduce waits is refused and names Reproduce. An archive names its task where the chat is about another one.
+
+The whole message is kept with the decision: `asked` in `gate.json`, or a `decided_in_chat` event for a factory's own stage. What counts is said where the command is offered: any clear go-ahead for what is shown now; an answer to a question, a wish for a change, a condition that is not met yet or a request for the pull request alone is none; when in doubt the agent asks once.
+
+A message that is only "approve" is recorded by the prompt hook without the agent, as before. Deleting for good, permission settings, triggers and words for another session still take whole sentences.
+
+`ship create` before the final approval creates nothing and names the approval as the missing step. After it, it finds the session's own task again, commits exactly the approved files, pushes their branch and opens the request under the factory's `pr` settings: draft or ready, target, reviewers, title length and words.
+
 ## Event-driven wake · approved 7 December 2026
 
 Opening a gate or asking questions ends the agent's turn cleanly without requiring a blocking `qualitylayer wait` loop. App mutations (`POST /gate`, `POST /turn/answer`, `POST /verify-feedback`, `POST /needs`) invoke the server wake coordinator (`task-wake.ts`): live idle managed runs receive the structured update directly, stopped/idle-exited managed runs auto-resume on their recorded `nativeSession`, and external IDE/terminal sessions receive durable hook pickup (`pending-wake.json` on the next `UserPromptSubmit` / `PreToolUse` / `Stop` hook) alongside one-click **Continue in QualityLayer** session takeover.

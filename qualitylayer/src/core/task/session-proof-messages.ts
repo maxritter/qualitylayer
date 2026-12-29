@@ -88,14 +88,16 @@ function rowToUserMessage(request: SessionRequest, row: Row): UserMessageProof |
 
 /**
  * Every message the person typed in the session, oldest first; a message whose words are cut off or
- * have no time is null, so the latest one is only taken when it can be read.
+ * have no time is null, so the latest one is only taken when it can be read. A long record is read
+ * from its end; with `since` as far back as then.
  */
 export async function userMessages(
   ctx: Ctx,
   request: SessionRequest,
+  since?: number,
 ): Promise<(UserMessageProof | null)[] | null> {
   try {
-    const rows = await readSessionRecords(ctx, request)
+    const rows = await readSessionRecords(ctx, request, since)
     if (!rows) return null
     const found: (UserMessageProof | null)[] = []
     for (const row of rows) {

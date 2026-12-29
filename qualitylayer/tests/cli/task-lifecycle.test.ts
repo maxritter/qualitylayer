@@ -5,10 +5,13 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { gateCmd } from "../../src/cli/commands/gate.ts"
+import { shipCmd } from "../../src/cli/commands/ship.ts"
 import { taskCmd } from "../../src/cli/commands/task.ts"
+import { recordApproval } from "../../src/core/ship/landing.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
 import { patchReadme, type Task } from "../../src/core/task/store.ts"
-import type { Ctx } from "../../src/ctx.ts"
+import type { Ctx, Result } from "../../src/ctx.ts"
 import { agentChat } from "../helpers/agentChat.ts"
 import { type Repo, type World, world } from "../helpers/lastingWorld.ts"
 import { atTerminal } from "../helpers/processesAbove.ts"
@@ -124,6 +127,48 @@ test("a chat about one task needs no name for it, and always one for another", a
   expect(await clean(rounds[0] as Task)).toContain("PR round 29 Dec 09:05 or ")
   await atTerminal(() => taskCmd(repo.ctx, ["archive", (rounds[1] as Task).slug]))
   expect(await clean(rounds[0] as Task)).toBe("")
+})
+
+test("after the approval the chat still decides its own task: a later edit, then the pull request", async () => {
+  const shop = await w.repo("shop")
+  const bare = join(w.root, "shop.git")
+  await shop.git("clone", "-q", "--bare", shop.dir, bare)
+  await shop.git("remote", "add", "origin", bare)
+  const task = await shop.task("Add a mean")
+  await shop.write({
+    "mean.py": "first\n",
+    [`docs/plans/${task.slug}/agents/02-implement.md`]:
+      "# Build\n\n## Task cards\n\n### Slice 1: one\n\n- [x] T1 one\n\n#### T1\n- **Objective:** one\n- **Files:** `mean.py`\n",
+  })
+  await patchReadme(shop.ctx, task, { stage: "shipped" })
+  await recordApproval(shop.ctx, { ...task, stage: "shipped" }, "main")
+  await shop.task("Another one that is still open")
+  const says = async (...words: string[]) => {
+    const ctx = await agentChat(w.root, shop.dir, words)
+    await bindSession(ctx, task)
+    return ctx
+  }
+  const why = async (reply: Promise<Result<unknown>>) => {
+    const result = await reply
+    return result.ok ? "" : result.error.message
+  }
+  const before = await says("Sieht gut aus.")
+  await Bun.sleep(5)
+  await shop.write({ "mean.py": "second\n" })
+  const approve = (ctx: Ctx, words: string) => gateCmd(ctx, ["decide", "approve", "--asked", words])
+  const create = (ctx: Ctx, words: string) => shipCmd(ctx, ["create", "--asked", words])
+  expect(await why(approve(before, "Sieht gut aus."))).toContain("ask them once")
+  const ctx = await says("Passt auch so, mach einen PR dafür auf.")
+  expect(await why(create(ctx, "mach einen PR auf"))).toContain("not in a message")
+  expect(await why(create(ctx, "mach einen PR dafür auf"))).toContain("gate decide approve --asked")
+  expect(await why(approve(ctx, "Passt auch so"))).toBe("")
+  expect(await create(ctx, "mach einen PR dafür auf")).toMatchObject({
+    ok: true,
+    data: { task: task.slug, done: ["commit", "push"], title: "Add a mean" },
+  })
+  const pushed = (await shop.git("--git-dir", bare, "branch", "--list", "ql/*")).trim()
+  expect(await shop.git("--git-dir", bare, "show", `${pushed}:mean.py`)).toBe("second\n")
+  expect(await shop.git("--git-dir", bare, "rev-list", "--count", "main")).toBe("1\n")
 })
 
 test("rename works at every step and changes the title alone", async () => {

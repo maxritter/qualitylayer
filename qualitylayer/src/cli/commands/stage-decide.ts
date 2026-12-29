@@ -13,6 +13,7 @@ import {
 import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
 import { hasFeedback } from "../../core/gate/comment-round.ts"
 import { mentions } from "../../core/run/names-in-words.ts"
+import { askableSince } from "../../core/ship/publish-gate.ts"
 import { stagePublication } from "../../core/ship/publish-text.ts"
 import { appendEvent, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -20,7 +21,7 @@ import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { decideStageGate, leavePublication, recoverStage } from "../../server/stage-decisions.ts"
 import { nextReply } from "./factory-complete.ts"
 import { type Decision, personDecides } from "./person-words.ts"
-import { requireTask, strictArgs, withTask } from "./shared.ts"
+import { requireOwnTask, requireTask, strictArgs, withTask } from "./shared.ts"
 
 const bad = (message: string) => err({ code: "bad_args", message })
 
@@ -204,7 +205,7 @@ export async function retryStageCmd(ctx: Ctx, args: string[]): Promise<Result<un
 export async function shipSkipCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const parsed = strictArgs(args, SKIP_USAGE, { values: ["asked"], max: 0 })
   if (!parsed.ok) return parsed
-  const found = await requireTask(ctx)
+  const found = await requireOwnTask(ctx)
   if (!found.ok) return found
   const task = found.data
   const run = await pinnedRunOf(ctx, task)
@@ -217,7 +218,7 @@ export async function shipSkipCmd(ctx: Ctx, args: string[]): Promise<Result<unkn
     task,
     {
       quote: parsed.data.values.asked,
-      since: run.updatedAt,
+      since: (await askableSince(ctx, task)) ?? run.updatedAt,
       what: "goes on without a pull request",
     },
     {

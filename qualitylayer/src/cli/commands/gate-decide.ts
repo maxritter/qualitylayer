@@ -5,12 +5,14 @@ import { gateStop, hasFeedback } from "../../core/gate/comment-round.ts"
 import * as gate from "../../core/gate/gate.ts"
 import { foreignBuildLead } from "../../core/handoff/outside.ts"
 import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
+import { shipCommand } from "../../core/next/ship.ts"
 import { planApprovedReply } from "../../core/next-ship.ts"
 import { whoDecides } from "../../core/run/person-asked.ts"
 import { picksFromRecord } from "../../core/task/picker-completion.ts"
 import { approvesInAgent } from "../../core/task/sides.ts"
-import type { Task } from "../../core/task/store.ts"
+import { loadTask, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { approveLater } from "./gate-decide-later.ts"
 import { alreadyDecidedReply } from "./gate-decided.ts"
 import { personDecides } from "./person-words.ts"
 import { approvesAnother, decideOwnStage } from "./stage-decide.ts"
@@ -51,6 +53,15 @@ async function recordChangesDecision(
   return ok({ ...reply, then_do: "qualitylayer next" })
 }
 
+/** What the agent does after the final approval, also when the same words ask for the pull request. */
+async function afterFinalApproval(ctx: Ctx, task: Task) {
+  const now = await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)
+  return {
+    message: `The change is approved. When their words ask for the pull request too, run \`qualitylayer ship create --task ${task.slug} --asked "<their exact words>"\` now.`,
+    then_do: now?.stage === "shipped" ? shipCommand(task.slug) : "qualitylayer next",
+  }
+}
+
 /** Only the person approves: at a terminal of their own, or in this chat, in whatever words. */
 async function recordApproval(
   ctx: Ctx,
@@ -69,13 +80,9 @@ async function recordApproval(
   })
   // The Plan's approval: the stop that honours Settings' handover (here, or a fresh session).
   // A person at a terminal of their own is no session that builds: the record is their reply.
-  if (
-    said.data === null ||
-    !recorded.ok ||
-    recorded.data.target === gate.FINAL ||
-    recorded.data.decision !== "approved"
-  )
-    return recorded
+  if (said.data === null || !recorded.ok || recorded.data.decision !== "approved") return recorded
+  if (recorded.data.target === gate.FINAL)
+    return ok({ ...recorded.data, ...(await afterFinalApproval(ctx, task)) })
   const stop = await planApprovedReply(ctx, task)
   return stop === null ? recorded : ok({ ...recorded.data, ...stop })
 }
@@ -91,6 +98,8 @@ export async function decideGateCmd(
   const args = askedAt >= 0 ? rest.filter((_, i) => i !== askedAt && i !== askedAt + 1) : rest
   const decision = args[0]
   const approving = decision === "approve" || decision === "approved"
+  const later = approving && task.stage === "shipped" ? await approveLater(ctx, task, asked) : null
+  if (later !== null) return later
   const another = approving && asked ? await approvesAnother(ctx, task, asked) : null
   if (another !== null) return err({ code: "bad_args", message: another })
   const ownStage = await decideOwnStage(ctx, task, args, asked)

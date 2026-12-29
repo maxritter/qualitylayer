@@ -57,7 +57,7 @@ Mark as merged and Approve change send the approval scope actually displayed: ta
 
 While a pull request is open, its checks and comments are the task's last list, under a card only for what waits on the person.
 
-Approve in the App is one button without a menu and never pushes, wherever it is drawn. A push is a click of its own: Create pull request, Push the fix, or Request review on GitHub…. Each names what it sends and where, and sends nothing else. A pending final approval can be given when the build has no readable verdict; missing checks remain unverified.
+Approve in the App is one button without a menu and never pushes, wherever it is drawn. A push is a click of its own: Create pull request, Push the fix, or Request review on GitHub…. Each names what it sends and where, and sends nothing else. In the agent's chat the person's words do the same (Workflow model, answer-authority-contract.md, *Any words of the person decide*). An approval given there keeps their message: the words that say it is approved, in the task's first row and after the final approval, show it as their tooltip. A pending final approval can be given when the build has no readable verdict; missing checks remain unverified.
 
 ## Prototype and verification boundaries
 

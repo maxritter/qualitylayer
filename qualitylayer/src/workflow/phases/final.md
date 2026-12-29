@@ -13,7 +13,7 @@ The agents are done, so Verify turns to the person to review and ship. The final
 
 ## Hand over
 
-Announce what is ready; for approvals in the agent, present the `chat_review` picker. If the reply names a `wait` command, run it (in the background if your harness wakes on completion) and follow its reply. Without one, end your turn: QualityLayer wakes you.
+Announce what is ready; for approvals in the agent, present the `chat_review` picker. When the person approves in words instead, whichever they use, record it with `qualitylayer gate decide approve --asked "<their exact words>"`; when the same words ask for the pull request, `qualitylayer ship create --asked "<their exact words>"` comes right after it. If the reply names a `wait` command, run it (in the background if your harness wakes on completion) and follow its reply. Without one, end your turn: QualityLayer wakes you.
 
 ## While they review
 

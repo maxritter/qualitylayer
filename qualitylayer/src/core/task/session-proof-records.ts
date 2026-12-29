@@ -92,10 +92,15 @@ async function readOpencodeRecords(ctx: Ctx, request: SessionRequest): Promise<R
   }
 }
 
-export async function readSessionRecords(ctx: Ctx, request: SessionRequest): Promise<Row[] | null> {
+/** `since`: the person's own rows are read back to then, however much the agent recorded after them. */
+export async function readSessionRecords(
+  ctx: Ctx,
+  request: SessionRequest,
+  since?: number,
+): Promise<Row[] | null> {
   if (!safeSessionId(request.session)) return null
   if (request.agent === "opencode") return readOpencodeRecords(ctx, request)
-  const text = await readTranscriptText(ctx, request)
+  const text = await readTranscriptText(ctx, request, since)
   if (!text) return null
   const rows: Row[] = []
   for (const line of text.split("\n")) {

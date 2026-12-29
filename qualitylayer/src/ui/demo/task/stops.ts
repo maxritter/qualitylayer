@@ -60,11 +60,15 @@ function resultPage(moment: Moment, closed: boolean): StopPage | null {
   )
 }
 
+/** The reviewer has not ruled yet: like the server, the stop counts nothing and has no rows. */
+const UNJUDGED: ReadonlySet<Moment> = new Set(["verify-checking", "verify-red", "verify-light"])
+
 function resultStop(moment: Moment): StopView | null {
   const { stage } = MOMENTS[moment]
   if (stage !== "verify" && stage !== "shipped") return null
   const closed = stage === "shipped"
-  const proof = isLight(moment) ? lightRows(moment) : billingRows(moment)
+  const judged = isLight(moment) ? lightRows(moment) : billingRows(moment)
+  const proof = UNJUDGED.has(moment) ? [] : judged
   const moved = moment === "verify-rechecking" || moment === "approved-recheck"
   return stopView("verify", {
     gate: "final",

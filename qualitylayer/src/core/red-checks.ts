@@ -6,9 +6,10 @@
 //
 //   on_base       the same command failed in the recorded run on the task's base commit
 //                 (`check all --base`) and everything that fails now failed there too: tests by
-//                 name, a lint or type check's findings by file and message;
+//                 name, a lint or type check's findings by file and message, anything else by the
+//                 same exit and output;
 //   new_failures  some tests fail now that did not fail on the base;
-//   unmatched     red on the base too, but the output names nothing to match;
+//   unmatched     red on the base too, but nothing shows that it is the same failure;
 //   kept          left red with a reason, and not shown to be red on the base.
 //
 // A check absent from the map has no such standing: nothing says it was red before the task.

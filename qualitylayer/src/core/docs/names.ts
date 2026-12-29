@@ -16,6 +16,8 @@ export const FACTORY_LAYOUT = "factory-v1"
 
 /** Pictures and recordings. */
 export const EVIDENCE_DIR = "evidence"
+/** The name a recorded file is read by, from its address in the task folder or in `agents/`. */
+export const evidenceName = (file: string): string => file.replace(/^(?:\.\.\/)?evidence\//, "")
 /** The artifacts an agent draws for a task. */
 export const ARTIFACT_DIR = "artifacts"
 /** Raw command output (a probe's output, the final checks note). */

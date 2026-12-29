@@ -88,9 +88,11 @@ export function evidenceRows(
     .map((q) => ({ n: q.number, question: q.question, chosen: q.choice, rows: q.evidence ?? [] }))
 }
 
-/** A source as the agents read it: linked when it has an address, in code type when it is a path. */
-const sourceText = (item: { label: string; href?: string }) =>
-  item.href !== undefined ? `[${item.label}](${item.href})` : `\`${item.label}\``
+/** A source as the agents read it: linked when it has a web address, in code type when it is a path. */
+const sourceText = ({ label, href }: { label: string; href?: string }) => {
+  if (href !== undefined && /^(?:https?|mailto):/i.test(href)) return `[${label}](${href})`
+  return href === undefined || href === label ? `\`${label}\`` : `${label} (\`${href}\`)`
+}
 
 /** The agents' files' heading for the evidence QualityLayer keeps of each answered choice. */
 export const EVIDENCE_HEADING = "Evidence behind the choices"
@@ -126,18 +128,18 @@ export function evidenceText(rows: readonly EvidenceRow[], none: string): string
  */
 const stepPlanSections: SectionWriters = {
   ...planSections,
-  decided: (state, marker) => fallbackOf(marker, state),
+  decided: (state, marker, doc) => fallbackOf(marker, state, doc),
   evidence: (state) =>
     state.evidence === undefined ? null : evidenceText(state.evidence, "No evidence so far."),
-  artifact: (state, marker) => fallbackOf(marker, state),
-  decide: (state, marker) => fallbackOf(marker, state),
+  artifact: (state, marker, doc) => fallbackOf(marker, state, doc),
+  decide: (state, marker, doc) => fallbackOf(marker, state, doc),
 }
 
 /** A task's Implement: its summary, and the slices and the decisions drawn by `fallbackOf`. */
 const stepImplementSections: SectionWriters = {
   ...implementSections,
-  slices: (state, marker) => fallbackOf(marker, state),
-  decisions: (state, marker) => fallbackOf(marker, state),
+  slices: (state, marker, doc) => fallbackOf(marker, state, doc),
+  decisions: (state, marker, doc) => fallbackOf(marker, state, doc),
 }
 
 /**
@@ -147,9 +149,9 @@ const stepImplementSections: SectionWriters = {
  */
 const stepVerifySections: SectionWriters = {
   ...verifySections,
-  proof: (state, marker) => fallbackOf(marker, state),
+  proof: (state, marker, doc) => fallbackOf(marker, state, doc),
   ...reviewSections,
-  ship: (state, marker) => fallbackOf(marker, state),
+  ship: (state, marker, doc) => fallbackOf(marker, state, doc),
 }
 
 /** The writers of each step's documents. */
@@ -163,7 +165,11 @@ const STEP_SECTIONS: Record<DocRole, SectionWriters> = {
  * The text of each marker of a task's document, as `fill` for `fillMarkers`: dispatched to
  * the module of the document's role. A marker no writer knows keeps what is there.
  */
-export function stepFill(role: DocRole, state: PageState): (marker: Marker) => string | null {
+export function stepFill(
+  role: DocRole,
+  state: PageState,
+  doc: string,
+): (marker: Marker) => string | null {
   const writers = STEP_SECTIONS[role]
-  return (marker) => writers[marker.name]?.(state, marker) ?? null
+  return (marker) => writers[marker.name]?.(state, marker, doc) ?? null
 }

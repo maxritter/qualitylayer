@@ -3,12 +3,13 @@
 
 import { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { evidenceName } from "../../../core/docs/names.ts"
 import type { ProofEvidence, ProofRow, ProofRowStep } from "../../../core/stop/types.ts"
 import { Disclosure } from "../../kit/Fold.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { terminalText } from "../../reader/terminal-text.ts"
 import type { StepLive } from "../../step-page/live.ts"
-import { BLANK, evidenceName, useEvidenceSources } from "../evidence-pictures.ts"
+import { BLANK, useEvidenceSources } from "../evidence-pictures.ts"
 
 type Read = Pick<StepLive, "loadEvidence" | "loadRecord">
 

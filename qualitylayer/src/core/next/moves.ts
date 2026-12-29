@@ -262,6 +262,11 @@ function verifyMoves(mode: VerifyMode): Move[] {
           does: "a fresh reviewer rechecks what failed and what the change affected",
           by: "agent",
         },
+        {
+          command: "qualitylayer check steps T<n> A<n> …",
+          does: "while the reviewer reads: prove again only the cards and steps the fix affects, named in one call",
+          by: "agent",
+        },
       ]
     case "asked":
       return [

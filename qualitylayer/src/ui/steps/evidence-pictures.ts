@@ -4,6 +4,7 @@
 // be read keeps an empty frame and stays out of the retry loop until the files change.
 
 import { useEffect, useMemo, useState } from "react"
+import { evidenceName } from "../../core/docs/names.ts"
 import type { Evidence } from "../api.ts"
 
 export type LoadEvidence = (name: string) => Promise<Evidence>
@@ -14,9 +15,6 @@ export const BLANK =
 
 const AT_ONCE = 3
 const EMPTY: ReadonlyMap<string, string> = new Map()
-
-/** The evidence name a recorded file is read by: `evidence/screen-ab.png` → `screen-ab.png`. */
-export const evidenceName = (file: string): string => file.replace(/^evidence\//, "")
 
 async function readEvidenceImage(load: LoadEvidence, file: string): Promise<string | null> {
   try {

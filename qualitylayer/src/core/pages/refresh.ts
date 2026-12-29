@@ -59,7 +59,7 @@ async function refresh(ctx: Ctx, task: Task, options: { review?: true }): Promis
         doc === agentFileOf(role)
           ? withEvidenceSection(text, role, state)
           : withPageSection(text, role, state)
-      const next = fillDoc(own, doc, stepFill(role, state), record)
+      const next = fillDoc(own, doc, stepFill(role, state, doc), record)
       if (next !== text) {
         await ctx.fs.writeFile(path, next)
         written.push(doc)

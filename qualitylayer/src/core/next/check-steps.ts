@@ -162,6 +162,7 @@ async function runDue(
 
 function wordsOf({ ran, stood, older, needs }: StepsReply): string {
   const red = ran.filter(({ passed }) => !passed).map(({ proves }) => proves)
+  const again = red.join(" ").replaceAll(",", "")
   const parts = [
     ran.length > 0
       ? `Ran ${ran.length} command${ran.length === 1 ? "" : "s"}: ${red.length === 0 ? "all green" : `not proven: ${red.join(", ")}`}.`
@@ -171,7 +172,7 @@ function wordsOf({ ran, stood, older, needs }: StepsReply): string {
       `Not named in this call, and older than the code or never run: ${older.join(", ")}.`,
     needs.length > 0 && "`needs` names what cannot run by itself, with the move that proves it.",
     red.length > 0 &&
-      `Fix the code, then run \`${CHECK_STEPS}\` again: what passed runs again only when the code moved.`,
+      `Fix the code, then prove only what the fix affects: \`${CHECK_STEPS} ${again}\`, with any other card or step it reaches.`,
   ]
   return parts.filter(Boolean).join(" ")
 }

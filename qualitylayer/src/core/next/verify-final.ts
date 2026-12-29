@@ -45,7 +45,7 @@ export async function finalCheckGate(ctx: Ctx, task: Task): Promise<Result<NextP
         phase: "verify",
         command: "qualitylayer verify --json",
         message:
-          "The pass stands. The page turns to the person once the project checks have passed on the final source.",
+          "The pass stands, and no card or step has to be proven again. The page turns to the person once the project checks have passed on the final source.",
         ...flowFields(await taskFlow(ctx, task)),
         then_do: "qualitylayer verify judge",
       }),
@@ -93,7 +93,7 @@ function howItEnded(red: CheckRecord): string {
 /** What the comparison with the task's base says of a red check, for the agent. */
 function againstBaseWords(standing: RedStanding | undefined): string {
   if (standing?.state === "unmatched")
-    return " It is red on the task's base too; its output names nothing to match."
+    return " It is red on the task's base too, but its output does not show that it is the same failure."
   if (standing?.state !== "new_failures") return ""
   const known = standing.known > 0 ? `; ${standing.known} more also fail on the base` : ""
   return ` ${failureWords(standing.names)}${known}.`

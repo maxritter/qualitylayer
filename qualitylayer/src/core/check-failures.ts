@@ -2,7 +2,8 @@
 // now also failed in the base run of the same command, matched by name, so one old failing test can
 // never excuse a test the task broke in the same run. The parsers are small and conservative: a line
 // counts only when it has the exact shape a runner prints for a failed test. Output without one is read
-// as findings at a file and line (`compareFindings`); a crash or a runner not listed here keeps it open.
+// as findings at a file and line (`compareFindings`). What names neither is the same failure only when
+// both runs printed the same (`sameOutput`); a crash or a runner not listed here keeps it open.
 
 const ESC = String.fromCharCode(27)
 const ANSI = new RegExp(`${ESC}\\[[0-9;?]*[A-Za-z]`, "g")
@@ -138,6 +139,32 @@ export function compareFindings(now: string, base: string): BaseComparison {
   const fresh = placed.filter(isNew).map(({ text }) => text)
   if (fresh.length > 0) return { state: "fresh", fresh, known: placed.length - fresh.length }
   return lines.some(isNew) ? { state: "open" } : { state: "known" }
+}
+
+/** What a log line starts with when a tool stamps it, and how long something took. */
+const STAMP =
+  /^\[?(?:\d{4}-\d{2}-\d{2}[T ])?\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?\]?\s+/
+const TOOK = /\b(?:\d+m ?)?\d+(?:\.\d+)? ?(?:ms|s|seconds?)\b/g
+/** What a script runner says around a command: that it started one, and that it failed. */
+const RUNNER_LINE =
+  /^(?:[$>] |> ?$|error: script "|error Command failed|npm (?:ERR!|error)|make: \*\*\*|\s*ELIFECYCLE\b)/
+
+const saidLines = (output: string): string[] =>
+  output
+    .replace(ANSI, "")
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd().replace(STAMP, "").replace(TOOK, "0s"))
+    .filter((line) => line !== "")
+
+/**
+ * Whether two runs printed the same, apart from colours and times. One that printed nothing of its own
+ * says nothing about why it failed, so it is never the same as another.
+ */
+export function sameOutput(now: string, base: string): boolean {
+  const said = saidLines(now)
+  return (
+    !said.every((line) => RUNNER_LINE.test(line)) && said.join("\n") === saidLines(base).join("\n")
+  )
 }
 
 const SHOWN = 3

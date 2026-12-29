@@ -66,7 +66,7 @@ export function resultRows(
   })
 }
 
-/** The rows of a checked change. A task without Done means points has none. */
+/** The rows of a checked change. A task without Done means points has none, nor one no reviewer ruled on yet. */
 export async function proofRows(ctx: Ctx, task: Task): Promise<ProofRow[]> {
   const { points } = await proofOf(ctx, task)
   if (points.length === 0) return []
@@ -85,5 +85,7 @@ export async function proofRows(ctx: Ctx, task: Task): Promise<ProofRow[]> {
     attestations,
     byChecks,
   })
+  // The reviewer that is due has not ruled yet: "0 of 8 proven" would hide the passes on record.
+  if (!settled && recorded.length === 0) return []
   return resultRows(points, recorded, acceptance, settled)
 }

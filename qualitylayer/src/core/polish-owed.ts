@@ -1,6 +1,6 @@
 // What the Verify quality pass still owes, from the blocks its review recorded.
 
-import type { QualityBlock, QualityCoverageGap, QualityItem, QualityRole } from "./polish.ts"
+import type { QualityBlock, QualityItem, QualityRole } from "./polish.ts"
 
 /** Fixed before the judge: a critical or high security finding. */
 const isSevereFinding = (item: QualityItem): boolean =>
@@ -9,16 +9,12 @@ const isSevereFinding = (item: QualityItem): boolean =>
 const INCOMPLETE_RESULT =
   /^(?:partial|partly|incomplete|blocked|not checked|not done|not reviewed|not run|unfinished|stopped|skipped|inconclusive|unverified|unable)\b/i
 
-function remainingCoverage(role: QualityRole, block: QualityBlock): QualityCoverageGap[] {
-  const remaining: QualityCoverageGap[] = [...new Set(block.notChecked)].map((scope) => ({
-    role,
-    scope,
-  }))
-  for (const result of [block.result, block.recheckResult]) {
-    if (result && INCOMPLETE_RESULT.test(result))
-      remaining.push({ role, scope: `Incomplete report: ${result}` })
-  }
-  return remaining
+/** What the review says it left out, else its own result where that says it is not whole; "" when it is. */
+function leftOut(block: QualityBlock): string {
+  if (block.notChecked.length > 0)
+    return [...new Set(block.notChecked)].map((each) => each.replace(/\.$/, "")).join("; ")
+  const results = [block.recheckResult, block.result]
+  return results.find((result) => result && INCOMPLETE_RESULT.test(result)) ?? ""
 }
 
 /** What the pass still owes, in the order it is handed out. */
@@ -27,7 +23,7 @@ export type Owed =
   | { kind: "unread"; role: QualityRole; lines: string[] }
   | { kind: "fix"; role: QualityRole; items: QualityItem[] }
   | { kind: "recheck"; ids: string[] }
-  | { kind: "coverage"; role: QualityRole; remaining: QualityCoverageGap[] }
+  | { kind: "coverage"; role: QualityRole; why: string; ran: boolean }
 
 export function owedQuality(
   roles: readonly QualityRole[],
@@ -55,8 +51,11 @@ export function owedQuality(
       (item) => isSevereFinding(item) && !block.rechecked.has(item.id),
     )
     if (unchecked.length > 0) found.push({ kind: "recheck", ids: unchecked.map((item) => item.id) })
-    const remaining = remainingCoverage(role, block)
-    if (remaining.length > 0) found.push({ kind: "coverage", role, remaining })
+    const why = leftOut(block)
+    if (why !== "") {
+      const ran = !INCOMPLETE_RESULT.test(block.recheckResult ?? block.result)
+      found.push({ kind: "coverage", role, why, ran })
+    }
   }
   return found
 }

@@ -37,7 +37,11 @@ function decidedText(state: PageState): string {
   )
 }
 
-function artifactText(name: string, state: PageState): string {
+/** The address of a file of the task folder in the document `doc` of that folder, as any reader follows it. */
+const linkFrom = (doc: string, file: string): string =>
+  "../".repeat(doc.split("/").length - 1) + file
+
+function artifactText(name: string, state: PageState, doc: string): string {
   const artifact = state.artifacts[name]
   if (artifact === undefined || artifact === null) {
     return parseArtifactReference(name)?.scope === "project"
@@ -49,7 +53,7 @@ function artifactText(name: string, state: PageState): string {
   // A two-file Plan links its picture of this exact source revision, so the file reads on its own.
   if (artifact.picture !== undefined) {
     const alt = `${title.replace(/[[\]]/g, "")} · ${artifact.picture.state}`
-    return `![${alt}](${artifact.picture.file})\n\n**Artifact: ${title}.**${purpose} The picture shows its ${artifact.picture.state}; what it does is described in this Plan.`
+    return `![${alt}](${linkFrom(doc, artifact.picture.file)})\n\n**Artifact: ${title}.**${purpose} The picture shows its ${artifact.picture.state}; what it does is described in this Plan.`
   }
   return `**Artifact: ${title}.**${purpose} Shown in QualityLayer, on the author's Mac only.`
 }
@@ -93,13 +97,13 @@ function decisionsText(state: PageState): string {
     .join("\n")
 }
 
-function proofText(state: PageState): string {
+function proofText(state: PageState, doc: string): string {
   if (state.proof.length === 0) return "Not checked yet."
   return markdownTable(
     ["Done means", "Proof", ""],
     state.proof.map((p) => [
       `${p.n}. ${p.outcome}`,
-      p.picture !== null ? `![${p.picture.caption}](${p.picture.file})` : p.proof,
+      p.picture !== null ? `![${p.picture.caption}](${linkFrom(doc, p.picture.file)})` : p.proof,
       p.status,
     ]),
   )
@@ -119,12 +123,12 @@ function shipText(state: PageState): string {
   return `Not shipped yet.${branch}`
 }
 
-type FallbackFormatter = (state: PageState, arg: string | undefined) => string
+type FallbackFormatter = (state: PageState, arg: string | undefined, doc: string) => string
 
 const FALLBACKS: Record<string, FallbackFormatter> = {
   "done-means": (state) => doneMeansText(state),
   decided: (state) => decidedText(state),
-  artifact: (state, arg) => artifactText(arg ?? "", state),
+  artifact: (state, arg, doc) => artifactText(arg ?? "", state, doc),
   decide: (state, arg) =>
     decideText(
       state.decides[arg ?? ""],
@@ -133,12 +137,19 @@ const FALLBACKS: Record<string, FallbackFormatter> = {
   slices: (state, arg) => slicesText(state, arg === "live"),
   approve: (state) => approvalText(state.approval),
   decisions: (state) => decisionsText(state),
-  proof: (state) => proofText(state),
+  proof: (state, _, doc) => proofText(state, doc),
   ship: (state) => shipText(state),
 }
 
-/** The text QualityLayer writes between a marker's lines; null for a marker it does not fill. */
-export function fallbackOf(marker: Pick<Marker, "name" | "args">, state: PageState): string | null {
+/**
+ * The text QualityLayer writes between a marker's lines; null for a marker it does not fill. `doc` is the
+ * file the marker stands in, from the task folder.
+ */
+export function fallbackOf(
+  marker: Pick<Marker, "name" | "args">,
+  state: PageState,
+  doc: string,
+): string | null {
   const writer = FALLBACKS[marker.name]
-  return writer === undefined ? null : writer(state, marker.args[0])
+  return writer === undefined ? null : writer(state, marker.args[0], doc)
 }

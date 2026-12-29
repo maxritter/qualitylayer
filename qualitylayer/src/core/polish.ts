@@ -46,11 +46,6 @@ export type QualityBlock = {
   unread: string[]
 }
 
-export type QualityCoverageGap = {
-  role: QualityRole
-  scope: string
-}
-
 export type QualityNext =
   /** The helper to start; `recheck` sends the security review back to its fixed findings. */
   | { kind: "run"; roles: QualityRole[]; recheck?: string[] }
@@ -104,8 +99,7 @@ export async function nextQuality(
 }
 
 function qualityOwedText(one: Owed): string[] {
-  if (one.kind === "coverage")
-    return one.remaining.map((gap) => `${LABELS[one.role]}: not checked · ${gap.scope}`)
+  if (one.kind === "coverage") return [`${LABELS[one.role]}: not checked · ${one.why}`]
   if (one.kind === "run") return [`${LABELS[one.role]}: not done`]
   if (one.kind === "unread")
     return one.lines.map((line) => `${LABELS[one.role]}: not readable as a finding · ${line}`)
@@ -137,8 +131,8 @@ export type QualityRow = {
   findings?: { severity: Severity; text: string }[]
   /** Severe findings still to fix. */
   open?: number
-  /** Explicitly unverified scope. */
-  coverage?: QualityCoverageGap[]
+  /** What the review left out, in its own words, and whether it ran at all. */
+  notChecked?: { why: string; ran: boolean }
 }
 
 function qualityRowState(
@@ -176,7 +170,7 @@ function buildQualityRow(
       ? { findings: block.items.map((item) => ({ severity: item.severity, text: item.text })) }
       : {}),
     ...(owing?.kind === "fix" ? { open: owing.items.length } : {}),
-    ...(owing?.kind === "coverage" ? { coverage: owing.remaining } : {}),
+    ...(owing?.kind === "coverage" ? { notChecked: { why: owing.why, ran: owing.ran } } : {}),
   }
 }
 

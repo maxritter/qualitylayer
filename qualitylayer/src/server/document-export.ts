@@ -10,7 +10,7 @@ import { artifactReferenceSource } from "../core/artifact/reference-source.ts"
 import { classicMermaid } from "../core/diagram-drawing-page.ts"
 import { extractFences } from "../core/docs/fence-scanner.ts"
 import { parseMarkers } from "../core/docs/markers.ts"
-import { folderDoc } from "../core/docs/names.ts"
+import { evidenceName, folderDoc } from "../core/docs/names.ts"
 import { DOCUMENT_RESULT, type DocumentJob } from "../core/export/document-job.ts"
 import { artifactExportInput, documentTitle, recordedDecision } from "../core/export/prepare.ts"
 import type { ExportFormat, ExportInput } from "../core/export/types.ts"
@@ -65,7 +65,7 @@ async function readPictures(ctx: Ctx, task: Task, markdown: string) {
   const names = new Set<string>()
   void marked.walkTokens(marked.lexer(markdown), (token) => {
     if (token.type === "image" && !/^(?:[a-z]+:|\/|\\)/i.test(token.href))
-      names.add(token.href.replace(/^evidence\//, ""))
+      names.add(evidenceName(token.href))
   })
   const pictures: DocumentJob["evidence"] = {}
   for (const name of names) {

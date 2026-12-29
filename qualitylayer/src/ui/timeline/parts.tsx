@@ -1,6 +1,7 @@
 // Pieces the review and its cards share: a count in words and one evidence file, loaded once.
 
 import { useEffect, useState } from "react"
+import { evidenceName } from "../../core/docs/names.ts"
 import type { Evidence } from "../api.ts"
 
 export type LoadEvidence = (name: string) => Promise<Evidence>
@@ -12,7 +13,7 @@ export function useEvidence(
   path: string,
   load: LoadEvidence,
 ): { evidence: Evidence | null; error: string | null } {
-  const name = path.replace(/^evidence\//, "")
+  const name = evidenceName(path)
   const [state, setState] = useState<{ evidence: Evidence | null; error: string | null }>({
     evidence: null,
     error: null,

@@ -75,6 +75,13 @@ type Detail = {
     details?: string
   }[]
   verifyMode?: string | null
+  stops?: Record<
+    string,
+    {
+      proof: unknown[]
+      facts: { points: unknown; notRun: { name: string; why?: string }[] } | null
+    }
+  >
 }
 
 async function detail(server: Cockpit): Promise<Detail> {
@@ -133,6 +140,9 @@ describe("the live checklist", () => {
     expect(rows(before)["done:1"]).toMatchObject({ state: "running", who: "Checking" })
     expect(rows(before)["done:2"]?.state).toBe("waiting")
     expect(rows(before).review?.state).toBe("waiting")
+    // The agent's own passes are no result: nothing says "0 of 2 proven" before the reviewer ruled.
+    expect(before.stops?.verify?.proof).toEqual([])
+    expect(before.stops?.verify?.facts?.points ?? null).toBeNull()
     const passedBefore = before.checklist?.passed ?? 0
 
     // The page is told when a verdict lands: the stream carries a task-changed event for it.
@@ -141,7 +151,7 @@ describe("the live checklist", () => {
     await eventOf(reader, "hello")
 
     const evidence = join(taskFolder(repo.repo, trace.taskSlug), "evidence")
-    await Bun.write(join(evidence, "it1-s1.txt"), "ran --version: 1.0.0\n")
+    await Bun.write(join(evidence, "it1-s1.png"), "ran --version: 1.0.0\n")
     // Point 1 is proved through its acceptance step A1: the step's verdict passes the point.
     const said = await repo.run([
       "verdict",
@@ -151,7 +161,7 @@ describe("the live checklist", () => {
       "pass",
       "prints the package version",
       "--evidence",
-      "evidence/it1-s1.txt",
+      "evidence/it1-s1.png",
     ])
     expect(said.json.ok).toBe(true)
     await eventOf(reader, "task-changed")
@@ -213,6 +223,23 @@ describe("the live checklist", () => {
     const again = (await repo.run(["verify", "recheck"])).json
     expect(again.assignment).toBeString()
     expect(again.assignment).not.toBe(assignment)
+
+    // The picture's link leads there from the file it stands in.
+    const record = join(taskFolder(repo.repo, trace.taskSlug), "agents/03-verify.md")
+    const text = await Bun.file(record).text()
+    expect(text).toContain("](../evidence/it1-s1.png)")
+    // A security review that was skipped is one check that did not run, with its reason.
+    await repo.run(["task", "override", "+security"])
+    const skipped = "**Result:** unverified\n\n**Not checked:** No session was free."
+    await Bun.write(
+      record,
+      text.replace("## Security\n", `## Security\n\n### Security\n\n${skipped}\n`),
+    )
+    const { facts, proof } = (await detail(cockpit)).stops?.verify ?? {}
+    expect(proof).not.toEqual([])
+    expect(facts?.notRun.filter(({ name }) => name.startsWith("Security review"))).toEqual([
+      { name: "Security review", why: "No session was free" },
+    ])
   }, 180_000)
 })
 

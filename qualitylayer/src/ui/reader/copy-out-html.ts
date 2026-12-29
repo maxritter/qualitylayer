@@ -1,4 +1,5 @@
 import { marked } from "marked"
+import { evidenceName } from "../../core/docs/names.ts"
 import { artifactName } from "./ArtifactFrame.tsx"
 import { mockupLine } from "./copy-out.ts"
 import type { PlainBlock } from "./DocReader.tsx"
@@ -19,7 +20,7 @@ export async function copyPictureBody(
   for (const image of images) {
     let replacement = `Picture: ${image.title} (not included in this copy)`
     try {
-      const found = await load(image.name.replace(/^evidence\//, ""))
+      const found = await load(evidenceName(image.name))
       if (
         found.kind === "image" &&
         /^image\/(?:png|jpeg|webp|gif)$/.test(found.type ?? "") &&

@@ -1,7 +1,8 @@
-// How two red runs of one command compare: by the tests that fail, or by a lint's findings.
+// How two red runs of one command compare: by the tests that fail, by a lint's findings, or, where the
+// output names neither, by all it says.
 
 import type { Ctx } from "../ctx.ts"
-import { compareFailures, compareFindings, failingTests } from "./check-failures.ts"
+import { compareFailures, compareFindings, failingTests, sameOutput } from "./check-failures.ts"
 import type { CheckRecord } from "./checks.ts"
 import { COPY_NAME, checkoutsIn } from "./checks-base-links.ts"
 import type { RedStanding } from "./red-checks.ts"
@@ -44,7 +45,8 @@ export async function comparedRuns(
     tests === null && before === null
       ? compareFindings(here, there)
       : compareFailures(tests, before)
-  if (same.state === "known") return { state: "on_base" }
+  const alike = same.state === "open" && now.exit === base.exit && sameOutput(here, there)
+  if (same.state === "known" || alike) return { state: "on_base" }
   return same.state === "fresh"
     ? { state: "new_failures", names: same.fresh, known: same.known }
     : { state: "unmatched" }

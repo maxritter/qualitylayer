@@ -8,7 +8,7 @@ import { readCheckRecords } from "../checks.ts"
 import { readCodeHealth } from "../code-health-record.ts"
 import { didNotRun, shortReason } from "../code-quality/scanners/not-run.ts"
 import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
-import { passRoles, qualityRowsFor } from "../polish.ts"
+import { LABELS, passRoles, qualityRowsFor } from "../polish.ts"
 import type { PassJudgedOn } from "../proof-words.ts"
 import { readRun, reasonOf } from "../review/cross.ts"
 import type { ReviewOnlyRecord } from "../review/review-only.ts"
@@ -24,7 +24,7 @@ import { hasResults, type Stop } from "./stops.ts"
 import type { ProofRow, StopFacts } from "./types.ts"
 
 type NotRun = StopFacts["notRun"]
-/** Verify's own work that was due and did not run: scans, code health, security areas, second opinion. */
+/** Verify's own work that was due and did not run: scans, code health, security review, second opinion. */
 async function verifyNotRun(ctx: Ctx, task: Task): Promise<NotRun> {
   const [scans, health, flowed, second] = await Promise.all([
     readTaskScans(ctx, task),
@@ -33,7 +33,6 @@ async function verifyNotRun(ctx: Ctx, task: Task): Promise<NotRun> {
     readRun(ctx, task, "verify"),
   ])
   const quality = await qualityRowsFor(ctx, task, passRoles(flowed.flow), [])
-  const areas = quality.flatMap((row) => row.coverage ?? [])
   const noVendor =
     flowed.flow.changeSecondOpinion && second === null
       ? (await otherVendorInstalled(ctx, task)) === false
@@ -47,7 +46,9 @@ async function verifyNotRun(ctx: Ctx, task: Task): Promise<NotRun> {
     ...(health?.state === "not_checked"
       ? [{ name: nameOf("qlty"), why: shortReason(health.reason ?? "unknown") }]
       : []),
-    ...areas.map((area) => ({ name: `Security review of ${area.scope}` })),
+    ...quality.flatMap(({ step, notChecked }) =>
+      notChecked === undefined ? [] : [{ name: LABELS[step], why: notChecked.why }],
+    ),
     ...(second !== null && stopped ? [{ name: "Second opinion", why: reasonOf(second) }] : []),
     ...(noVendor ? [{ name: "Second opinion", why: "no other coding agent is installed" }] : []),
   ]

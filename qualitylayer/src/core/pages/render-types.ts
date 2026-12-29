@@ -152,10 +152,14 @@ export type PageState = {
   ship: { branch: string | null; shipped: boolean; pr: number | null; approvedAt?: number }
 }
 
-/** One `ql:` section's writer: its text from the state, or null to leave the marker as it is. */
+/**
+ * One `ql:` section's writer: its text from the state, or null to leave the marker as it is. `doc` is the
+ * file it stands in, from the task folder.
+ */
 export type SectionWriter = (
   state: PageState,
   marker: Pick<Marker, "name" | "args">,
+  doc: string,
 ) => string | null
 
 /** The writers of one document's `ql:` sections, by marker name. */

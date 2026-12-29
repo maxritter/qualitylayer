@@ -1,6 +1,7 @@
 import { marked } from "marked"
 import { artifactMeta } from "../../core/artifact/format.ts"
 import { parseArtifactReference } from "../../core/artifact/reference.ts"
+import { evidenceName } from "../../core/docs/names.ts"
 import type { Evidence } from "../api.ts"
 import { artifactName } from "../reader/ArtifactFrame.tsx"
 import type { PlainBlock } from "../reader/DocReader.tsx"
@@ -44,7 +45,7 @@ async function resolveImageData(
   if (/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(image.name)) return image.name
   if (!load || /^(?:[a-z]+:|\/|\\)/i.test(image.name))
     throw new Error(`Save “${image.title}” in the task before exporting.`)
-  const evidence = await load(image.name.replace(/^evidence\//, ""))
+  const evidence = await load(evidenceName(image.name))
   checkCancelled(signal)
   if (
     evidence.kind !== "image" ||

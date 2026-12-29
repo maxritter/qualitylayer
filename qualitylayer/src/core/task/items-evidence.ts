@@ -3,6 +3,7 @@ import type { Ctx } from "../../ctx.ts"
 import { filesIn } from "../../files.ts"
 import { proofOf } from "../acceptance.ts"
 import type { BuildLog } from "../docs/build-log.ts"
+import { evidenceName } from "../docs/names.ts"
 import { doneMeansOf } from "../done-means.ts"
 import type { Item, ItemMedia } from "../items.ts"
 import { humanizeName, IMAGE, itemHash, MAX_PICTURES, makeItem } from "./items-helpers.ts"
@@ -55,7 +56,7 @@ export async function evidencePictureItems(
   const evidence = files.filter((n) => IMAGE.test(n))
   const verdicts = last?.verdicts ?? []
   const pictures = (last?.pictures ?? [])
-    .map((p) => ({ name: p.file.replace(/^evidence\//, ""), caption: p.caption }))
+    .map((p) => ({ name: evidenceName(p.file), caption: p.caption }))
     .filter((p) => evidence.includes(p.name))
   const shown =
     pictures.length > 0

@@ -139,7 +139,7 @@ async function comparison(ctx: Ctx, task: Task): Promise<string> {
         case "new_failures":
           return `${name}: ${failureWords(found.names)}; the others also fail on the base.`
         case "unmatched":
-          return `${name} is red on the base too, but its output names no test and no \`file:line: message\` to match.`
+          return `${name} is red on the base too, but its output does not show that it is the same failure.`
         default: {
           const base = latestRuns(records.filter((r) => r.scope === "base")).find(
             (r) => r.command === now.command,
@@ -270,7 +270,7 @@ export async function runBaseCheck(
           revision: base.slice(0, 7),
           passed: results.every((r) => r.passed),
           results,
-          message: `These ran on a copy of the task's base commit, not on this change. A check is red on the base when everything that fails now also failed there: its tests by name, a lint or type check's findings by file and message. ${await comparison(ctx, task)} ${RED_CHECK_MOVES}`,
+          message: `These ran on a copy of the task's base commit, not on this change. A check is red on the base when everything that fails now also failed there: its tests by name, a lint or type check's findings by file and message, anything else by the same output and exit code. ${await comparison(ctx, task)} ${RED_CHECK_MOVES}`,
         })
       } finally {
         await made.data.remove().catch(() => {})

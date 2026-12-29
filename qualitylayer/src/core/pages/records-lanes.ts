@@ -27,14 +27,15 @@ function securityStatus(
   security: QualityRow | undefined,
   enabled: boolean,
   live: boolean,
-): { state: LaneRow["state"]; result: string } {
-  if (security?.coverage !== undefined) {
+): Pick<LaneRow, "state" | "result" | "notRun"> {
+  if (security?.notChecked !== undefined) {
     // The review finished: what it could not reach is recorded as unverified and blocks nothing, so
     // the lane does not wait for a run that never comes.
     const state: LaneRow["state"] = security.state === "running" ? "running" : "done"
-    const gaps = security.coverage
-    const facts = gaps.length === 0 ? [] : [`${plural(gaps.length, "review area")} unverified`]
-    return { state, result: laneResult(state, facts) }
+    const { why, ran } = security.notChecked
+    return ran
+      ? { state, result: laneResult(state, ["partly unverified"]) }
+      : { state, result: laneResult(state, ["unverified"]), notRun: why }
   }
   if (security === undefined || (security.state === "off" && !enabled)) {
     return { state: "skipped", result: laneResult("not run", []) }
@@ -61,12 +62,10 @@ export function securityLane(input: {
   solo: boolean
   live: boolean
 }): LaneRow {
-  const { state, result } = securityStatus(input.security, input.flowed.flow.security, input.live)
   return {
     id: "security",
     who: input.solo ? SOLO_WHO : "a fresh agent · read-only",
-    state,
-    result,
+    ...securityStatus(input.security, input.flowed.flow.security, input.live),
     why: securityWhy(input.flowed, input.boundaryReason),
   }
 }

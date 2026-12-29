@@ -111,6 +111,19 @@ test("a chat about one task needs no name for it, and always one for another", a
   expect(await archive(own, "Archive Receipts instead.")).toContain("Invoices or ")
   expect(await archive(own, "Yes, archive it.")).toBe("")
   expect(await archive(other, "Archive Receipts instead.")).toBe("")
+
+  // Of a round an agent repeats, nobody types the date: its name does while only one stands.
+  const words = "Please clean up this PR round that is still in the App."
+  const rounds = [
+    await repo.task("PR round 29 Dec 09:05"),
+    await repo.task("PR round 29 Dec 09:26"),
+  ]
+  const elsewhere = await chat(words)
+  await bindSession(elsewhere, own)
+  const clean = (task: Task) => message(elsewhere, ["archive", task.slug, "--asked", words])
+  expect(await clean(rounds[0] as Task)).toContain("PR round 29 Dec 09:05 or ")
+  await atTerminal(() => taskCmd(repo.ctx, ["archive", (rounds[1] as Task).slug]))
+  expect(await clean(rounds[0] as Task)).toBe("")
 })
 
 test("rename works at every step and changes the title alone", async () => {

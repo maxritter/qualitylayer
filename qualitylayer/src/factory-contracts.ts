@@ -993,9 +993,12 @@ export type FactoryRunRow = Pick<
     archived?: true
     /** What each finished stage took: the agents' working time and every token they used. */
     stageUsage?: Readonly<Record<string, FactoryStageUsage>>
+    /** The same for the whole run, with what fell between its stages. */
+    usage?: FactoryStageUsage
   }
 
-export type FactoryStageUsage = { ms: number; tokens: number }
+/** `cached` is the part of `tokens` read again from the model's cache, which costs a fraction. */
+export type FactoryStageUsage = { ms: number; tokens: number; cached: number }
 
 export type ResolvedFactoryRun = {
   reducerVersion: 1

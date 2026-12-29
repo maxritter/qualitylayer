@@ -29,6 +29,7 @@ import { ensureDraftDescription } from "../../src/core/ship/closing-record.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
 import { TERMINAL_YOUR_TURN } from "../../src/core/task/chat-questions.ts"
 import { placeQuestion } from "../../src/core/task/place.ts"
+import { approves } from "../../src/core/task/prompt-words.ts"
 import { NOT_AN_APPROVAL, recordPrompt } from "../../src/core/task/prompts.ts"
 import { openQuestion, showQuestion } from "../../src/core/task/question.ts"
 import {
@@ -280,9 +281,9 @@ describe("the one gate before any code", () => {
     }
     for (const tied of ["Approve, but rename it first", "I approve the plan with two changes"])
       expect(await decide(tied)).toBe(false)
-    expect(await decide("Yes, I approve the root cause. Go on, and do not push anything.")).toBe(
-      true,
-    )
+    expect(approves("Yes, I approve the root cause. Go on, and do not push anything.")).toBe(true)
+    expect(await decide("Please go ahead and build it once the tests are green.")).toBe(false)
+    expect(await decide("So please go ahead and build and test it.")).toBe(true)
     expect((await readGateFile(mem, task)).decision).toBe("approved")
     expect(await openQuestion(mem.ctx, task)).toBeNull()
   })

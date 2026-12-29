@@ -41,3 +41,10 @@ export function namesIt(
     .reduce((left, name) => left.replaceAll(name, "\n"), plainName(message))
   return own.some((name) => holdsName(text, name))
 }
+
+/** The words of a title before its first number, "PR round" of "PR round 29 Dec 09:05"; null for fewer than two. */
+export function shortName(title: string): string | null {
+  const words = title.split(/\s+/)
+  const at = words.findIndex((word) => /\d/.test(word))
+  return at >= 2 ? words.slice(0, at).join(" ") : null
+}

@@ -15,7 +15,7 @@ import { isNativeAgent } from "../agents/ids.ts"
 import { typedByApp } from "../run/typed-by-app.ts"
 import { terminalTaskFor } from "./chat-questions.ts"
 import { activePromptTask, KEPT, pendingPath, promptPath, safeSession } from "./prompt-record.ts"
-import { approves, asksBack, heldIn, plain, saidInFull } from "./prompt-words.ts"
+import { approves, asksBack, heldIn, plain, saidInFull, startsTheBuild } from "./prompt-words.ts"
 import { latestUserMessage, userMessages } from "./session-proof.ts"
 import type { Task } from "./store.ts"
 
@@ -214,7 +214,8 @@ export async function approvalAsked(
   session: string | null,
   quote: string,
   after = -Infinity,
+  { plan = false } = {},
 ): Promise<boolean> {
-  if (!approves(quote)) return false
+  if (!approves(quote) && !(plan && startsTheBuild(quote))) return false
   return (await personMessages(ctx, task, session, after)).some((said) => heldIn(said, quote, true))
 }

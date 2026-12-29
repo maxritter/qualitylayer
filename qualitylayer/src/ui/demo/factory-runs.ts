@@ -130,7 +130,7 @@ function deliveredRun(
     stageUsage: Object.fromEntries(
       spec.blueprint.stageOrder.map((stageId, at) => [
         stageId,
-        { ms: (stages[at]?.[0] ?? 0) * 60_000, tokens: (stages[at]?.[1] ?? 0) * 1_000 },
+        { ms: (stages[at]?.[0] ?? 0) * 60_000, tokens: (stages[at]?.[1] ?? 0) * 1_000, cached: 0 },
       ]),
     ),
   } as unknown as ResolvedFactoryRun

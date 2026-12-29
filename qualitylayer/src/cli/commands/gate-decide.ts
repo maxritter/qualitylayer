@@ -3,6 +3,7 @@
 import { taskRequest } from "../../core/factory-runtime/person-request.ts"
 import { gateStop, hasFeedback } from "../../core/gate/comment-round.ts"
 import * as gate from "../../core/gate/gate.ts"
+import { PLAN_TARGET } from "../../core/gate/gate-types.ts"
 import { foreignBuildLead } from "../../core/handoff/outside.ts"
 import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
 import { planApprovedReply } from "../../core/next-ship.ts"
@@ -43,7 +44,9 @@ async function verifyAskedWords(
   const theirs =
     asked !== undefined &&
     (approving
-      ? await approvalAsked(ctx, task, session, asked, floor)
+      ? await approvalAsked(ctx, task, session, asked, floor, {
+          plan: currentGate?.target === PLAN_TARGET,
+        })
       : await responseAsked(ctx, task, session, asked, after))
   if (asked !== undefined && !theirs && !atTerminal) {
     const notApproved = approves(asked) ? ASK_REFUSAL : NOT_AN_APPROVAL

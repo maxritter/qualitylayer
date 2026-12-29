@@ -115,7 +115,7 @@ export async function factoryRunsAcrossRepos(
       const ref = { projectId: project.id, checkoutId: "", factoryId }
       for (const run of await listFactoryRuns(ctx, ref)) {
         const row = await taskRunRow(ctx, project, run)
-        runs.push({ ...row, stageUsage: usageOf(project.id, run) })
+        runs.push({ ...row, ...usageOf(project.id, run) })
       }
     }
   }

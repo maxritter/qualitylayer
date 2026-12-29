@@ -12,7 +12,7 @@ import { userMessages } from "../task/session-proof.ts"
 import { readSessionRecords } from "../task/session-proof-records.ts"
 import { asObject, type UserMessageProof } from "../task/session-proof-types.ts"
 import { isTerminal, listTasks, type Task } from "../task/store.ts"
-import { mentions, namesIt, ownNames } from "./names-in-words.ts"
+import { mentions, namesIt, ownNames, shortName } from "./names-in-words.ts"
 import { readRun } from "./registry.ts"
 import { type CallerSession, HELPER, refuse, sessionCaller, UNKNOWN } from "./session-caller.ts"
 import { typedByApp } from "./typed-by-app.ts"
@@ -26,8 +26,11 @@ export type Subject = {
   task: string | null
   /** What the person may call it, the plainest first: its title, its short name, its id. */
   names: readonly string[]
-  /** The names of the others there are, and whether the words could mean one of them as well. */
-  others: () => Promise<{ names: readonly string[]; several: boolean }>
+  /**
+   * The names of the others there are, and whether the words could mean one of them as well: `alike`
+   * are the titles of those, where they are kept.
+   */
+  others: () => Promise<{ names: readonly string[]; several: boolean; alike?: readonly string[] }>
 }
 
 export type Wish = {
@@ -127,15 +130,21 @@ function holding(
 async function aboutThis(
   ctx: Ctx,
   caller: CallerSession,
-  { about, quote = "" }: Wish,
+  { about, quote = "", undoable }: Wish,
   said: readonly UserMessageProof[],
 ): Promise<Result<{ at: number }>> {
   const newest = ok({ at: said[0]?.recordedAt ?? 0 })
   if (about === undefined || (caller.run !== null && about.names.includes(caller.run)))
     return newest
-  const { names: others, several } = await about.others()
+  const { names: others, several, alike } = await about.others()
   const named = said.find(({ prompt }) => namesIt(prompt, about.names, others))
   if (named) return ok({ at: named.recordedAt })
+  // "The PR round" is enough where only one stands, for what can be undone.
+  const short = undoable && alike ? shortName(about.names[0] ?? "") : null
+  if (short !== null && !alike?.some((title) => mentions(title, short))) {
+    const meant = said.find(({ prompt }) => mentions(prompt, short))
+    if (meant) return ok({ at: meant.recordedAt })
+  }
   const own = await taskOfCaller(ctx, caller)
   // In a chat about this very task only the quoted sentence can say that it means another one.
   const works = own !== null && own === about.task
@@ -177,14 +186,13 @@ export const aboutTask = (ctx: Ctx, task: Task): Subject => ({
     if (!repo.ok) return { names: [], several: false }
     const archived = await isArchived(ctx, task)
     const names: string[] = []
-    let several = false
+    const alike: string[] = []
     for (const other of await listTasks(ctx, repo.data)) {
       if (other.slug === task.slug) continue
       names.push(...taskNames(other))
-      several ||=
-        isTerminal(other.stage) === isTerminal(task.stage) &&
-        (await isArchived(ctx, other)) === archived
+      if (isTerminal(other.stage) !== isTerminal(task.stage)) continue
+      if ((await isArchived(ctx, other)) === archived) alike.push(other.title)
     }
-    return { names, several }
+    return { names, several: alike.length > 0, alike }
   },
 })

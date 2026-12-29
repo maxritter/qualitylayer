@@ -156,6 +156,14 @@ export function chatApproval(words: string): boolean {
 export const approves = (quote: string): boolean =>
   explicitApproval(quote) || chatApproval(quote) || opensWithApproval(quote)
 
+/** "So please go ahead and build and test it": at an open Plan the same as approving it. */
+export const startsTheBuild = (words: string): boolean =>
+  !words.includes("?") &&
+  new RegExp(
+    String.raw`^(?:(?:so|then|now|ok|okay|yes)[,\s]+)*(?:please\s+)?(?:go ahead and|start)\s+(?:now\s+)?(?:build|implement)(?:ing)?\b(?!.*\b(?:${CONDITION})\b)`,
+    "is",
+  ).test(words.trim())
+
 /** Whether any clause of these words approves, wherever it stands. */
 export const holdsApproval = (words: string): boolean =>
   approves(words) || words.split(/[\n.!?;:,()"“”]+|(?<=^|\s)[-*•]\s/).some((said) => approves(said))

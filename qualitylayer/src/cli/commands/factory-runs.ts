@@ -18,8 +18,16 @@ function automationLines({ prs, escalations }: NonNullable<Run["automationRun"]>
 const standing = (r: Run): string =>
   r.archived ? "  (closed)" : r.waitingOnHuman ? "  (waiting for you)" : ""
 
+const thousands = (tokens: number): string => `${Math.round(tokens / 1000)}k`
+
+/** What the run cost: its working time and the tokens that were not read again from the cache. */
+const spent = ({ usage }: Run): string =>
+  usage && usage.tokens > 0
+    ? `  ${Math.max(1, Math.round(usage.ms / 60_000))} min, ${thousands(usage.tokens - usage.cached)} new and ${thousands(usage.cached)} cached tokens`
+    : ""
+
 const runLine = (r: Run): string =>
-  `${r.factoryId}  ${r.projectName}  ${r.title}  ${r.stage}${standing(r)}` +
+  `${r.factoryId}  ${r.projectName}  ${r.title}  ${r.stage}${standing(r)}${spent(r)}` +
   (r.automationRun ? automationLines(r.automationRun) : "")
 
 export async function handleRuns(ctx: Ctx, args: string[]): Promise<Result<unknown>> {

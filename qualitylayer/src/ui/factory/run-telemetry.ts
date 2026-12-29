@@ -15,7 +15,7 @@ function median(values: readonly number[]): number {
 export function usualStage(
   runs: readonly FactoryRunRow[],
   stageId: string,
-): FactoryStageUsage | null {
+): Omit<FactoryStageUsage, "cached"> | null {
   const seen = runs.flatMap((run) => ownValue(run.stageUsage, stageId) ?? [])
   if (seen.length === 0) return null
   const counted = seen.filter((usage) => usage.tokens > 0)

@@ -23,6 +23,7 @@ import {
   wait,
 } from "../../src/core/gate/gate.ts"
 import { approvalCurrent, gateRevision, reviewTargets } from "../../src/core/gate/revision.ts"
+import { buildBase } from "../../src/core/git/base.ts"
 import { recordEdits } from "../../src/core/git/session-edits.ts"
 import { readRefusal } from "../../src/core/live/read.ts"
 import { recordCall } from "../../src/core/live/record.ts"
@@ -36,7 +37,7 @@ import { bindSession } from "../../src/core/task/binding.ts"
 import { TERMINAL_YOUR_TURN } from "../../src/core/task/chat-questions.ts"
 import { placeQuestion } from "../../src/core/task/place.ts"
 import { recordPrompt } from "../../src/core/task/prompts.ts"
-import { openQuestion, showQuestion } from "../../src/core/task/question.ts"
+import { answerQuestion, openQuestion, showQuestion } from "../../src/core/task/question.ts"
 import {
   answerBatch,
   askBatch,
@@ -44,7 +45,13 @@ import {
   readBatch,
   replyBatch,
 } from "../../src/core/task/question-batch.ts"
-import { createTask, patchReadme, readmePath, type Task } from "../../src/core/task/store.ts"
+import {
+  appendEvent,
+  createTask,
+  patchReadme,
+  readmePath,
+  type Task,
+} from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { taskSummary } from "../../src/server/api.ts"
 import { writeCardsIn } from "../helpers/cardFiles.ts"
@@ -854,7 +861,7 @@ describe("the final gate of a task", () => {
     })
   })
 
-  test("the page is settled before the review opens: a small task's green checks open nothing, a reviewer's page note is asked once", async () => {
+  test("what a passed review leaves open: a small task's green checks nothing, an untrue page claim one correction, a check red on the base the person's Keep", async () => {
     const small = await verifyFixture(undefined, { small: true, independentReview: false })
     const built = await small.reload()
     for (const { id } of (await proofOf(small.ctx, built)).steps)
@@ -871,12 +878,13 @@ describe("the final gate of a task", () => {
     expect(await readGate(small.ctx, await small.reload())).toMatchObject({ target: "final" })
 
     const f = await verifyFixture()
-    const note = "page: it says both widths were captured, only one was"
+    const holds = "page: it holds against this source"
+    const note = "page untrue: it says both widths were captured, only one was"
     await f.judge(true, false, {
       block: (n, pass) =>
         iterationBlock(n, pass, false, `it${n}-runtime.txt`).replace(
           "\n**Pictures:**",
-          `- [NOTE] review: ${note}\n\n**Pictures:**`,
+          `- [NOTE] review: ${holds}\n- [NOTE] review: ${note}\n\n**Pictures:**`,
         ),
     })
     const read = await verifyVerbCmd(f.ctx, "judge")
@@ -885,12 +893,35 @@ describe("the final gate of a task", () => {
       data: { phase: "verify", then_do: "qualitylayer verify judge" },
     })
     expect(JSON.stringify(read)).toContain(note)
+    expect(JSON.stringify(read)).not.toContain(holds)
     expect(await readGate(f.ctx, await f.reload())).toBeNull()
 
     const opened = await verifyVerbCmd(f.ctx, "judge")
     expect(opened).toMatchObject({ ok: true, data: { phase: "final" } })
     expect(JSON.stringify(opened)).not.toContain(note)
     expect(await readGate(f.ctx, await f.reload())).toMatchObject({ target: "final" })
+
+    // Red on the base too, with output that names nothing to match: keeping it red is recommended.
+    const old = await verifyFixture()
+    await old.recordChecks(1, "the runner stopped\n")
+    const task = await old.reload()
+    await appendEvent(old.ctx, task, { event: "gate_approved", from: "plan" })
+    await old.clock.sleep(1_000)
+    const file = join(task.runtimeDir, "checks.json")
+    const records = JSON.parse(await old.ctx.fs.readFile(file)) as Record<string, unknown>[]
+    const base = { ...records.at(-1), scope: "base", revision: await buildBase(old.ctx, task) }
+    await old.ctx.fs.writeFile(file, JSON.stringify([...records, base]))
+    const exit = await old.judge(true, true, { recordChecks: false })
+    if (!exit.ok) throw new Error(exit.error.message)
+    const asked = exit.data.question as { recommended: number; choices: { label: string }[] }
+    expect(asked.choices[asked.recommended]?.label).toBe("Keep it red and review it")
+    await old.clock.sleep(1_000)
+    // Not sure takes a recommendation, and never this one.
+    const shown = exit.data.question as Parameters<typeof showQuestion>[2]
+    expect(await showQuestion(old.ctx, task, shown)).toMatchObject({ ok: true })
+    expect(await answerQuestion(old.ctx, task, "", { unsure: true })).toMatchObject({ ok: true })
+    const again = await verifyVerbCmd(old.ctx, "keep-red")
+    expect(JSON.stringify(again)).toContain("answered Not sure, which cannot keep")
   })
 
   test("words typed on a confirm question reach the agent as the person's note, never as a confirmation", async () => {

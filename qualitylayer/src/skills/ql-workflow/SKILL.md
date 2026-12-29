@@ -35,7 +35,7 @@ When asked to plan without naming QualityLayer and `qualitylayer settings get of
 ## The loop
 
 1. **Enter:**
-   - New task: `qualitylayer task start --json "<request>" --title "<short name>"` (`--type bug` for bugs, `--type review` for PR/branch review, `--from-plan <file>` for an existing plan, `--design <link|file.html>` for a design or page someone shared, `--terminal` when headless, `--factory <id>` when they name a factory (`qualitylayer factory list`), `--gates two-gates|verify-only|autonomous` to set this task's approvals instead of Settings).
+   - New task: `qualitylayer task start --json "<request>" --title "<short name>"` (`--type bug` for bugs, `--type review` for PR/branch review, `--from-plan <file>` for an existing plan, `--design <link|file.html>` for a design or page someone shared, `--terminal` when headless or when they want to answer in this chat, `--factory <id>` when they name a factory (`qualitylayer factory list`), `--gates two-gates|verify-only|autonomous` to set this task's approvals instead of Settings).
    - Continue / handle feedback: `qualitylayer next --json --task <task>` or `qualitylayer inbox show <task>`.
    - Build an approved Plan: `qualitylayer build start --json --task <task>`.
 2. **Scale to size, draw what the person decides on:** `01-plan.md` stays a short, exact agreement. Wherever the person decides, they read one HTML page you draw for them, led by screens, diagrams and real examples with few words between; the reply says what it is for and how. A small change gets a small page.

@@ -4591,7 +4591,7 @@
             "origin": "builtin",
             "kind": "check",
             "version": "1.0.0",
-            "digest": "e5619893c53ed5720e5762b37b05fc944b417f94cb0641217c1d2d37490ba8eb"
+            "digest": "c4b587aa50fb61772c703c396c66f48c4d3f2f370bc27e04e42d2c9367873432"
           },
           "ql/check/a11y-contrast": {
             "origin": "builtin",
@@ -6957,7 +6957,7 @@
             "origin": "builtin",
             "kind": "check",
             "version": "1.0.0",
-            "digest": "e5619893c53ed5720e5762b37b05fc944b417f94cb0641217c1d2d37490ba8eb"
+            "digest": "c4b587aa50fb61772c703c396c66f48c4d3f2f370bc27e04e42d2c9367873432"
           },
           "ql/review/api-breaking": {
             "origin": "builtin",

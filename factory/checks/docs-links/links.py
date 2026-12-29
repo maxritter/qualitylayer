@@ -41,8 +41,11 @@ def changed_files(worktree, since):
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)|<a\s[^>]*href=\"([^\"]+)\"")
 HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 FENCE = re.compile(r"^\s*(```|~~~)")
+INLINE_CODE = re.compile(r"(`+)(?!`).+?(?<!`)\1(?!`)")
 EXTERNAL = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//)", re.I)
 MARKDOWN = (".md", ".mdx")
+# QualityLayer's own files of a task quote commands and text; they are no docs.
+TASK_FILES = "docs/plans/"
 
 
 def slug(text):
@@ -71,7 +74,7 @@ def anchors(path):
 
 
 def relative_links(path):
-    """(line number, target) of every relative link outside code fences."""
+    """(line number, target) of every relative link outside code."""
     with open(path, encoding="utf-8", errors="replace") as fh:
         lines = fh.read().splitlines()
     fenced = False
@@ -79,7 +82,7 @@ def relative_links(path):
         if FENCE.match(line):
             fenced = not fenced
         elif not fenced:
-            targets = (m.group(1) or m.group(2) for m in LINK.finditer(line))
+            targets = (m.group(1) or m.group(2) for m in LINK.finditer(INLINE_CODE.sub("", line)))
             yield from ((no, target) for target in targets if not EXTERNAL.match(target))
 
 
@@ -110,7 +113,10 @@ def main():
     files = changed_files(a.worktree, a.since)
     if files is None:
         emit("unavailable", "Could not read the diff with git.")
-    docs = [f for f in files if f.endswith(MARKDOWN) and os.path.isfile(os.path.join(a.worktree, f))]
+    docs = [
+        f for f in files
+        if f.endswith(MARKDOWN) and not f.startswith(TASK_FILES) and os.path.isfile(os.path.join(a.worktree, f))
+    ]
     if not docs:
         emit("not-needed", "No Markdown changed.")
     findings = []

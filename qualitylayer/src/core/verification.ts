@@ -101,23 +101,3 @@ export async function verificationContextRevision(ctx: Ctx, task: Task): Promise
   const named = approved === true ? readPageStamp(page) : null
   return gateRevision(ctx, task, folderDoc("plan"), named === null ? {} : { page: named })
 }
-
-/** Until version 17: what 16.0 handed its reviewer, as its receipt says. */
-export type Assignment = {
-  revision: string
-  head?: string
-  source?: unknown
-  note?: string
-  result?: "pass" | "fail"
-}
-
-export async function readAssignment(ctx: Ctx, task: Task): Promise<Assignment | null> {
-  try {
-    const record: unknown = JSON.parse(await ctx.fs.readFile(receiptPath(task)))
-    return record === null || typeof record !== "object" || Array.isArray(record)
-      ? null
-      : (record as Assignment)
-  } catch {
-    return null
-  }
-}

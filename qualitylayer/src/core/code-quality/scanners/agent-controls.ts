@@ -35,25 +35,3 @@ export function agentControlPaths(paths: readonly string[]): string[] {
     .map((path) => path.split("\\").join("/"))
     .filter((path) => AGENT_CONTROLS.some((pattern) => pattern.test(path)))
 }
-
-/** Compare owned package versions, including JSON escapes and multiline script values. */
-export function installScriptsChanged(before: string | null, after: string | null): boolean {
-  const scriptsOf = (text: string | null) => {
-    if (text === null) return {} as Record<string, unknown>
-    const value = JSON.parse(text)
-    if (!value || typeof value !== "object" || Array.isArray(value))
-      throw new Error("Invalid package")
-    const scripts = value.scripts ?? {}
-    if (typeof scripts !== "object" || Array.isArray(scripts)) throw new Error("Invalid scripts")
-    return scripts as Record<string, unknown>
-  }
-  try {
-    const old = scriptsOf(before),
-      next = scriptsOf(after)
-    return ["preinstall", "install", "postinstall", "prepare"].some(
-      (key) => JSON.stringify(old[key]) !== JSON.stringify(next[key]),
-    )
-  } catch {
-    return true
-  }
-}

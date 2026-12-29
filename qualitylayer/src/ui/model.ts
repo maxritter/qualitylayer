@@ -9,7 +9,6 @@ export {
   autonomous,
   decidedGate,
   fileOf,
-  fixingVerify,
   gateDocs,
   inReview,
   isClosed,

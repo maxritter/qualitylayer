@@ -74,7 +74,7 @@ export async function openReview(
             ? `Then ${personWait(ctx)}`
             : "End your turn: QualityLayer wakes you when they approve or comment.",
         ]),
-    'When they want the pull request: `qualitylayer ship create --asked "<their exact words>"` right after the approval.',
+    'Once they approve, nothing is left to run. Only when they want the pull request: `qualitylayer ship create --asked "<their exact words>"`.',
     ...(change === null ? [] : [change.words]),
   ]
   return ok({

@@ -69,7 +69,6 @@ export type {
   DocEntry,
   Evidence,
   HomeQuestion,
-  ImplementOption,
   LiveReport,
   Project,
   TaskChanges,

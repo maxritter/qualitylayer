@@ -1,7 +1,6 @@
 import { shellStatus } from "../../core/interaction-shell/status.ts"
 import { agoShort } from "../../core/live/liveness.ts"
 import type { TaskDetail } from "../api.ts"
-import { stripHtmlComments } from "../step-page/strip-comments.ts"
 
 const QUIET_THINKING_MS = 15_000
 const GENERIC_HOOK_WORDS = new Set(["you wrote to it", "its turn ended", "the session ended"])
@@ -49,17 +48,4 @@ export function stepActivity(task: TaskDetail, now = Date.now()): string | undef
   if (!todo) return doingWords(task, now)
   const detail = task.live?.signals?.tool?.words?.trim() || quietThinkingText(task, now)
   return detail && detail !== todo ? `${todo} · ${detail}` : todo
-}
-
-/** The words name something: a step or card still being written has only its number. */
-export const isNamed = (title: string, fallback: string): boolean => {
-  const label =
-    stripHtmlComments(title, true)
-      .replace(/[`*_~]/g, "")
-      .match(/[\p{L}\p{N}](?:[\s\S]*[\p{L}\p{N}])?/u)?.[0] ?? ""
-  return (
-    /[\p{L}\p{N}]/u.test(label) &&
-    label.toLowerCase() !== fallback.toLowerCase() &&
-    !/^(?:untitled|(?:slice\s*|task\s*)?(?:T\d+|\d+))$/i.test(label)
-  )
 }

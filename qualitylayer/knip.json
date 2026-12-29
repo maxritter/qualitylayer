@@ -26,7 +26,6 @@
     // The real-agent runs package.json starts; what they do not import is dead.
     "tests/release/{run-agent,evals,activation}.ts",
     // tests/evals/*.json start it by path.
-    "tests/release/eval-checks.ts",
     // scripts/build/build.ts bundles it as the file of its own that the server serves as /mermaid.js.
     "src/ui/reader/mermaid-entry.ts",
     // Opened headless by server/document-export.ts for `plan export` and `verify export`.

@@ -1,11 +1,6 @@
 // Browser-safe. The Studio and the agent read the same sections from a pinned outline.
 
-import type {
-  FactorySpec,
-  FactoryStageDef,
-  ResolvedFactoryRun,
-  StagePage,
-} from "../../factory-contracts.ts"
+import type { FactoryStageDef, ResolvedFactoryRun, StagePage } from "../../factory-contracts.ts"
 import type { Step } from "../docs/names.ts"
 import { stopOf } from "../stop/names.ts"
 import {
@@ -66,17 +61,6 @@ export function stagePage(stage: FactoryStageDef): FactoryPageOutline | null {
     surface,
     entries: pageEntries({ ...outline, sections }, surface),
   }
-}
-
-/** The page of a run's plan, build or verify stage; null where it shows Standard's. */
-export function pageOf(
-  run: { pinnedSpec: Pick<FactorySpec, "blueprint"> } | null | undefined,
-  surface: PageSurface,
-): FactoryPageOutline | null {
-  const stage = Object.values(run?.pinnedSpec.blueprint.stages ?? {}).find(
-    (each) => each.surface === surface,
-  )
-  return stage === undefined ? null : stagePage(stage)
 }
 
 const onlyIf = (section: OutlineSection | null) =>

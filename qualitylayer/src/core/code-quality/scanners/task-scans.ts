@@ -2,11 +2,9 @@
 // out: they are redacted, not scanned), scanned once beside the project checks. The result is kept in
 // the task's runtime folder for the Verify page and written as lines under `## Checks`.
 
-import { basename, join, relative } from "node:path"
+import { basename, join } from "node:path"
 import type { Ctx } from "../../../ctx.ts"
 import type { SecondFiles } from "../../git/second-code.ts"
-import { taskCommitDiff } from "../../git/task-diff.ts"
-import { type WorkflowProjection, workflowChanges } from "../../git/workflow-changes.ts"
 import type { Task } from "../../task/store.ts"
 import { type ScanOptions, type ScanResult, scanChanges } from "./scan.ts"
 
@@ -20,24 +18,6 @@ export type TaskScans = {
 }
 
 const recordPath = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "scans.json")
-
-export type BuildChanges = { paths: string[]; owned: WorkflowProjection }
-
-/** The same owned commits and recorded edits as Files; untracked files remain outside Verify scans. */
-export async function changedByBuild(ctx: Ctx, task: Task): Promise<BuildChanges> {
-  const committed = await taskCommitDiff(ctx, task)
-  const owned = await workflowChanges(ctx, task, { metadata: true, current: false })
-  const working = await ctx.git.run(task.repoRoot, ["diff", "--name-only", "-z", "HEAD", "--"])
-  const tracked = new Set(working.code === 0 ? working.stdout.split("\0") : [])
-  const recorded = owned.workingFiles.filter((path) => tracked.has(path))
-  const own = relative(task.repoRoot, task.dir).replaceAll("\\", "/")
-  return {
-    paths: [...new Set([...(committed?.files ?? []), ...recorded])].filter(
-      (path) => path !== "" && (own === "" || !path.startsWith(`${own}/`)),
-    ),
-    owned,
-  }
-}
 
 const STATES: ScanResult["state"][] = ["findings", "not_checked", "clean", "not_needed", "off"]
 

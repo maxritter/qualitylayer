@@ -1715,7 +1715,8 @@ table.q-table tr:last-child td {
             : state.when === "now"
               ? "starts now"
               : `${dayLabel(state.date)} ${state.time}`;
-        row.innerHTML = `<span>This task · OAuth device login</span><span class="q-pill accent" style="height:19px;font-size:11px">${tag}</span>`;
+        row.innerHTML = `<span>This task · OAuth device login</span><span class="q-pill accent" style="height:19px;font-size:11px"></span>`;
+        row.lastElementChild.textContent = tag;
         box.appendChild(row);
       } else if (win.existing.length === 0) {
         const empty = document.createElement("div");

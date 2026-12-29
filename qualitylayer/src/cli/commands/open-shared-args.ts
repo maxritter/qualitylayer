@@ -4,7 +4,7 @@ import { resolve } from "node:path"
 import { type RepoRef, resolveRepo } from "../../core/paths.ts"
 import { SHARE_PAGE_MAX_BYTES } from "../../core/share/limits.ts"
 import { readLink } from "../../core/share/read-link.ts"
-import { shareRefused } from "../../core/share/refusal.ts"
+import { locked, shareRefused } from "../../core/share/refusal.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { listProjects } from "../../server/api-projects.ts"
 import { type OpenPlace, placeIn } from "../../server/open-shared.ts"
@@ -70,7 +70,7 @@ export async function readSource(
   const given = password ? new TextDecoder().decode(await readStdin()).trim() : undefined
   const read = await readLink(ctx, source, given)
   return !read.ok && read.error.code === "share_refused" && read.error.reason === "password"
-    ? shareRefused("password", `${read.error.message} Pipe it in with --password-stdin.`)
+    ? locked(`${read.error.message} Pipe it in with --password-stdin.`)
     : read
 }
 

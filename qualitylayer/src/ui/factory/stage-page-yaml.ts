@@ -1,5 +1,6 @@
 // Writes a stage's own settings (its page, its memory) in factory.yaml, in the lines the author wrote.
-import { escapeRegExp, indentOf, isBlankOrComment } from "./yaml-lines.ts"
+import { escapeRegExp } from "../../core/text-boundaries.ts"
+import { indentOf, isBlankOrComment } from "./yaml-lines.ts"
 
 /** Gives a stage its page: a `page:` line in its `x-qualitylayer`. */
 export function addStagePageInYaml(yaml: string, stageId: string, page: string): string {
@@ -46,7 +47,10 @@ export function inlineKey(line: string, key: string, value: string): string {
     "g",
   )
   const standing = [...line.matchAll(parts)].find(([, before]) => before !== undefined)
-  if (!standing) return line.replace("{", () => `{ ${key}: ${value},`)
+  if (!standing) {
+    const inside = line.indexOf("{") + 1
+    return inside === 0 ? line : `${line.slice(0, inside)} ${key}: ${value},${line.slice(inside)}`
+  }
   const [whole, before] = standing
   return `${line.slice(0, standing.index)}${before}${value}${line.slice(standing.index + whole.length)}`
 }

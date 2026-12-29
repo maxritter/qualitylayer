@@ -5,6 +5,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync,
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
+import { spansOf, withoutSpans } from "../../../../src/core/spans.ts";
 
 const folder = dirname(fileURLToPath(import.meta.url));
 const repository = resolve(folder, "../../../../..");
@@ -16,7 +17,7 @@ for (const name of readdirSync(guides, { recursive: true }).map((path) => path.r
   if (name.endsWith(".mdx") && name !== "reference/changelog.mdx") pages[name] = readFileSync(join(guides, name), "utf8");
 const assets = JSON.parse(readFileSync(join(folder, "assets.json"), "utf8"));
 const escape = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
-const slug = (text) => text.replace(/<[^>]+>/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const slug = (text) => withoutSpans(text, spansOf(text, /</, ">")).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const filename = (key) => key === "memory.mdx" ? "index.html" : key.replace(/\.mdx?$/, ".html").replaceAll("/", "--");
 const keyOf = (base) => Object.hasOwn(pages, `${base}.mdx`) ? `${base}.mdx` : null;
 const groups = [

@@ -36,8 +36,10 @@ function dispatchMessage(
   raw: unknown,
 ): void {
   const message = JSON.parse(String(raw))
-  if (message.id !== undefined) waiting.get(message.id)?.(message)
-  else for (const listen of listeners) listen(message)
+  if (message.id !== undefined) {
+    const answer = waiting.get(message.id)
+    if (typeof answer === "function") answer(message)
+  } else for (const listen of listeners) listen(message)
 }
 
 export function createDevtoolsClient(ws: WebSocket) {

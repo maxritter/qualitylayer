@@ -1,17 +1,18 @@
 import { PAGE_PAINT } from "../core/artifact/page-paint.ts"
 import { SET_PAGE_THEME } from "../core/artifact/page-theme.ts"
 import { STATE_NAME_MAX } from "../core/artifact/states.ts"
+import { inCode } from "../core/text-boundaries.ts"
 
 /**
  * The theme as ArtifactPageFrame gives it to the page, as soon as the root exists and before the page's
  * own scripts. The root may not exist yet at this point.
  */
 export function themeSignalsScript(theme: "light" | "dark"): string {
-  return `(() => { const set = () => { if (!document.documentElement) return false; ${SET_PAGE_THEME}(${JSON.stringify(theme)}); return true }; if (!set()) { const watch = new MutationObserver(() => { if (set()) watch.disconnect() }); watch.observe(document, { childList: true }) } })()`
+  return `(() => { const set = () => { if (!document.documentElement) return false; ${SET_PAGE_THEME}(${inCode(theme)}); return true }; if (!set()) { const watch = new MutationObserver(() => { if (set()) watch.disconnect() }); watch.observe(document, { childList: true }) } })()`
 }
 
 export function readySelectorScript(waitFor: string): string {
-  return `(() => { const selector = ${JSON.stringify(waitFor)} || document.querySelector('meta[name="ql:ready-selector"]')?.content; if (!selector) return true; if (selector.length > 512) return false; try { const e = document.querySelector(selector); return !!e && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0 && getComputedStyle(e).visibility !== 'hidden'; } catch (_) { return false; } })()`
+  return `(() => { const selector = ${inCode(waitFor)} || document.querySelector('meta[name="ql:ready-selector"]')?.content; if (!selector) return true; if (selector.length > 512) return false; try { const e = document.querySelector(selector); return !!e && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0 && getComputedStyle(e).visibility !== 'hidden'; } catch (_) { return false; } })()`
 }
 
 /** Whether the page stands on a light ground, or writes in dark ink on none of its own. */
@@ -33,9 +34,9 @@ export const VISIBLE_CONTENT_SCRIPT = `${PAGE_PAINT}().shows`
 
 export function targetBoxScript(width: number, section: string, crop: string): string {
   return `(() => {
-    const want = ${JSON.stringify(section)}
+    const want = ${inCode(section)}
     const root = document.documentElement
-    const crop = ${JSON.stringify(crop)}
+    const crop = ${inCode(crop)}
     if (crop) { const el = document.querySelector(crop); if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } : null }
     if (want === "") return { x: 0, y: 0, w: Math.max(root.scrollWidth, ${width}), h: root.scrollHeight }
     const ids = [...document.querySelectorAll("[id]")].filter(n => n.id === want)
@@ -65,7 +66,7 @@ export function decodeAssetsScript(
   finishAnimations: boolean,
 ): string {
   return `(async () => {
-    const want = ${JSON.stringify(section)};
+    const want = ${inCode(section)};
     const scope = want ? document.getElementById(want) ?? [...document.querySelectorAll('[data-screen-label]')].find(e => e.getAttribute('data-screen-label') === want) : document.body;
     if (!scope) return false;
     if (want) scope.scrollIntoView({ block: 'start', inline: 'nearest' });
@@ -136,7 +137,7 @@ export const PDF_IMAGE_PAGES_SCRIPT = `(() => {
  * (`core/artifact/states.ts`). False when an asked state is not on the page. */
 export function selectStateScript(state?: string, section = ""): string {
   return `(() => {
-    const want = ${JSON.stringify(state ?? "")}, section = ${JSON.stringify(section)}
+    const want = ${inCode(state ?? "")}, section = ${inCode(section)}
     const name = n => n.getAttribute("data-ql-state").trim().replace(/\\s+/g, " ").slice(0, ${STATE_NAME_MAX})
     const nodes = [...document.querySelectorAll("[data-ql-state]")].filter(name)
     const part = section && (document.getElementById(section) ?? [...document.querySelectorAll("[data-screen-label]")].find(e => e.getAttribute("data-screen-label") === section))

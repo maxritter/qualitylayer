@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react"
 import { REVIEW_FILE } from "../../../core/review/review-only.ts"
+import { withoutNotes } from "../../../core/spans.ts"
 import type { ResolvedFactoryRun } from "../../../factory-contracts.ts"
 import type { Api, TaskDetail } from "../../api.ts"
 import { useQuery } from "../../hooks.ts"
@@ -17,8 +18,7 @@ function recordTitles(run: ResolvedFactoryRun): string[] {
 }
 
 const written = (markdown: string) =>
-  markdown
-    .replace(/<!--[\s\S]*?-->/g, "")
+  withoutNotes(markdown)
     .replace(/^##[^\n]*\n?/, "")
     .trim() !== ""
 

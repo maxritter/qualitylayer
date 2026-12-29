@@ -18,7 +18,7 @@ async function html(path: string): Promise<string> {
   return new Response(stream).text();
 }
 
-const text = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
+const text = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
 describe("the legal pages", () => {
   it("the terms sell the trial, the licence bought once and Business as the pricing page does", async () => {

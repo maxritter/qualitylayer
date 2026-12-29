@@ -1,3 +1,4 @@
+import { inCode } from "../src/core/text-boundaries.ts"
 import { type BrowserError, cancelledInterception, PAGE_WAIT_FACTOR, type Page } from "./chrome.ts"
 import type { DevtoolsListener } from "./chrome-devtools.ts"
 import { type DevtoolsSend, positionControl, waitForPageExpression } from "./chrome-pointer.ts"
@@ -213,7 +214,7 @@ export async function openDevtoolsPage(options: {
       await click(selector)
       if (typeOptions.replace)
         await evaluate(
-          `(() => { const input = document.querySelector(${JSON.stringify(selector)}); input.select(); return true })()`,
+          `(() => { const input = document.querySelector(${inCode(selector)}); input.select(); return true })()`,
         )
       await send("Input.insertText", { text }, sessionId)
     },

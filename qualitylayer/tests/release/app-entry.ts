@@ -40,6 +40,7 @@ import {
   readToken,
   runDir,
 } from "../../src/core/run/registry.ts"
+import { withoutNotes } from "../../src/core/spans.ts"
 import { readStopPage } from "../../src/core/stop/page.ts"
 import type { AnsweredQuestion, Question } from "../../src/core/task/question.ts"
 import { readSession } from "../../src/core/task/store.ts"
@@ -81,9 +82,9 @@ export async function approveWrittenReview(
   const markdown = await Bun.file(path)
     .text()
     .catch(() => "")
-  const written = markdown
-    .replace(/<!-- ql:([\w-]+) -->[\s\S]*?<!-- \/ql:\1 -->/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
+  const written = withoutNotes(
+    markdown.replace(/<!-- ql:([\w-]+) -->[\s\S]*?<!-- \/ql:\1 -->/g, ""),
+  )
   if (!written.split(/\r?\n/).some((line) => /^(?!#|`{3}|~{3})\S/.test(line.trim()))) return false
   const writtenAt = Math.floor(statSync(path).mtimeMs)
   if (!(await handedOff(writtenAt))) return false

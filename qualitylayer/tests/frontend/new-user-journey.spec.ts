@@ -529,7 +529,7 @@ test("Full overrides a system that asks for reduced motion, and Reduced keeps th
     await expect(page.locator(".q-tour-ring")).toBeVisible()
     // sourceTour emulates reduced motion in the browser; the choice, not the system, decides the draw.
     await expect(page.locator("html")).toHaveAttribute("data-motion", motion)
-    expect((await glide(".q-tour-ring")) ?? "").toContain(ring.replace("0.", "0."))
+    expect((await glide(".q-tour-ring")) ?? "").toContain(ring)
   }
   expect(unexpected).toEqual([])
 })

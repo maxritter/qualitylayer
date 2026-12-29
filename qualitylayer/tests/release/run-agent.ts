@@ -2053,43 +2053,42 @@ async function main(): Promise<void> {
     prompt: string,
     resume: string | null,
     model: string | undefined,
-  ): string[] {
+  ): { command: string; args: string[] } {
     if (extraAppAgent(agent))
       throw new Error("Outside extra-agent turns require their prepared native identity adapter")
     if (agent === "pi" || agent === "oh-my-pi")
-      return [
-        agentExecutable(agent),
-        "--print",
-        "--mode",
-        "json",
-        "--approve",
-        "--thinking",
-        QUALIFICATION_EFFORT,
-        ...(model ? ["--model", model] : []),
-        ...(resume ? ["--session", resume] : []),
-        prompt,
-      ]
+      return {
+        command: agentExecutable(agent),
+        args: [
+          "--print",
+          "--mode",
+          "json",
+          "--approve",
+          "--thinking",
+          QUALIFICATION_EFFORT,
+          ...(model ? ["--model", model] : []),
+          ...(resume ? ["--session", resume] : []),
+          prompt,
+        ],
+      }
     if (agent === "opencode")
-      return [
-        agentExecutable(agent),
-        "run",
-        "--standalone",
-        "--format",
-        "json",
-        ...(model ? ["--model", `${model}#${QUALIFICATION_EFFORT}`] : []),
-        ...(resume ? ["--session", resume] : []),
-        prompt,
-      ]
-    if (nativeProfile)
-      return profileCommand(
-        agent,
-        nativeProfile.executable,
-        repo,
-        prompt,
-        resume,
-        model,
-        executionPolicy,
-      )
+      return {
+        command: agentExecutable(agent),
+        args: [
+          "run",
+          "--standalone",
+          "--format",
+          "json",
+          ...(model ? ["--model", `${model}#${QUALIFICATION_EFFORT}`] : []),
+          ...(resume ? ["--session", resume] : []),
+          prompt,
+        ],
+      }
+    if (nativeProfile) {
+      const command = nativeProfile.executable
+      const argv = profileCommand(agent, command, repo, prompt, resume, model, executionPolicy)
+      return { command, args: argv.slice(1) }
+    }
     // The App gate's existing headless planning fixture uses its own native configuration.
     if (agent === "claude-code") {
       let login: string[] = []
@@ -2102,38 +2101,33 @@ async function main(): Promise<void> {
       } catch {
         /* No configured helper. */
       }
-      return [
-        "claude",
-        "-p",
-        prompt,
-        ...(resume !== null ? ["--resume", resume] : []),
-        "--permission-mode",
-        "bypassPermissions",
-        "--setting-sources",
-        "project,local",
-        ...login,
-        "--output-format",
-        "stream-json",
-        "--verbose",
-        "--effort",
-        QUALIFICATION_EFFORT,
-        ...(model !== undefined ? ["--model", model] : []),
-      ]
+      return {
+        command: "claude",
+        args: [
+          "-p",
+          prompt,
+          ...(resume !== null ? ["--resume", resume] : []),
+          "--permission-mode",
+          "bypassPermissions",
+          "--setting-sources",
+          "project,local",
+          ...login,
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--effort",
+          QUALIFICATION_EFFORT,
+          ...(model !== undefined ? ["--model", model] : []),
+        ],
+      }
     }
     const sandbox = ["--dangerously-bypass-approvals-and-sandbox"]
     const modelArgs = model !== undefined ? ["--model", model] : []
-    return resume !== null
-      ? [
-          agentExecutable(agent),
-          "exec",
-          "resume",
-          "--json",
-          ...sandbox,
-          ...modelArgs,
-          resume,
-          prompt,
-        ]
-      : [agentExecutable(agent), "exec", "--json", ...sandbox, "-C", repo, ...modelArgs, prompt]
+    const args =
+      resume !== null
+        ? ["exec", "resume", "--json", ...sandbox, ...modelArgs, resume, prompt]
+        : ["exec", "--json", ...sandbox, "-C", repo, ...modelArgs, prompt]
+    return { command: agentExecutable(agent), args }
   }
 
   /** The agent session in flight, stopped with the runner. */
@@ -2187,11 +2181,14 @@ async function main(): Promise<void> {
           }
         : null
     const extraTurn = extraInput ? await prepareExtraTerminalTurn(extraInput) : null
-    const [command, ...rest] = extraTurn?.argv ?? agentCommand(prompt, resume, sessionModel)
+    const { command, args: rest } =
+      extraInput && extraTurn
+        ? { command: extraInput.executable, args: extraTurn.argv.slice(1) }
+        : agentCommand(prompt, resume, sessionModel)
     using _login = extraProfile?.openLogin?.()
     const out = Bun.file(join(logs, `${name}.jsonl`)).writer()
     if (initialPiId) rest.unshift("--session-id", initialPiId)
-    const child = spawn(command as string, rest, {
+    const child = spawn(command, rest, {
       cwd: repo,
       env: { ...agentEnv, ...extraTurn?.env },
       stdio: ["ignore", "pipe", "pipe"],

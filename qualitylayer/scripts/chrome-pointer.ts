@@ -1,3 +1,4 @@
+import { inCode } from "../src/core/text-boundaries.ts"
 import type { BrowserError } from "./chrome.ts"
 
 // biome-ignore lint/suspicious/noExplicitAny: DevTools replies are untyped JSON
@@ -5,7 +6,7 @@ export type DevtoolsSend = (method: string, params?: object, sessionId?: string)
 
 function controlReadyScript(selector: string, visible: boolean): string {
   return `(() => {
-    const el = document.querySelector(${JSON.stringify(selector)})
+    const el = document.querySelector(${inCode(selector)})
     if (!el || el.disabled || el.closest('[inert]')) return false
     const r = el.getBoundingClientRect()
     const x = r.left + r.width / 2, y = r.top + r.height / 2
@@ -28,7 +29,7 @@ function controlDiagnoseScript(selector: string): string {
       (n.dataset?.testid ? '[data-testid=' + n.dataset.testid + ']' : '') +
       (typeof n.className === 'string' && n.className ? '.' + n.className.trim().split(/\\s+/).slice(0, 4).join('.') : '') : 'nothing'
     const box = r => '(' + [r.left, r.top, r.width, r.height].map(v => Math.round(v)).join(',') + ')'
-    const el = document.querySelector(${JSON.stringify(selector)})
+    const el = document.querySelector(${inCode(selector)})
     if (!el) return 'control missing'
     const r = el.getBoundingClientRect()
     const x = r.left + r.width / 2, y = r.top + r.height / 2
@@ -42,14 +43,14 @@ function controlDiagnoseScript(selector: string): string {
 
 function controlPointScript(selector: string, diagnose: string): string {
   return `(() => {
-    const el = document.querySelector(${JSON.stringify(selector)})
-    if (!el) throw new Error('Control missing: ' + ${JSON.stringify(selector)})
+    const el = document.querySelector(${inCode(selector)})
+    if (!el) throw new Error('Control missing: ' + ${inCode(selector)})
     const r = el.getBoundingClientRect()
     const x = r.left + r.width / 2, y = r.top + r.height / 2
     if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden' || el.disabled)
-      throw new Error('Control hidden or disabled: ' + ${JSON.stringify(selector)})
+      throw new Error('Control hidden or disabled: ' + ${inCode(selector)})
     if (!el.contains(document.elementFromPoint(x, y)))
-      throw new Error('Control covered: ' + ${JSON.stringify(selector)} + '; ' + ${diagnose})
+      throw new Error('Control covered: ' + ${inCode(selector)} + '; ' + ${diagnose})
     return { x, y }
   })()`
 }
@@ -107,8 +108,8 @@ export async function positionControl(options: {
   const { selector, sessionId, waitFactor, nextId, send, evaluate, waitFor, activate } = options
   await activate()
   await evaluate(`(() => {
-    const el = document.querySelector(${JSON.stringify(selector)})
-    if (!el) throw new Error('Control missing: ' + ${JSON.stringify(selector)})
+    const el = document.querySelector(${inCode(selector)})
+    if (!el) throw new Error('Control missing: ' + ${inCode(selector)})
     el.scrollIntoView({ block: 'center', behavior: 'instant' })
     return ${TWO_FRAMES}
   })()`)
@@ -128,12 +129,12 @@ export async function positionControl(options: {
   await evaluate(`(() => {
     const state = {seen:false,x:0,y:0};
     const moved = event => {
-      const el = document.querySelector(${JSON.stringify(selector)});
+      const el = document.querySelector(${inCode(selector)});
       state.seen = event.isTrusted && !!el?.contains(event.target);
       state.x = event.clientX; state.y = event.clientY;
     };
     document.addEventListener('mousemove', moved, true);
-    window[${JSON.stringify(pointer)}] = {state,remove:()=>document.removeEventListener('mousemove',moved,true)};
+    window[${inCode(pointer)}] = {state,remove:()=>document.removeEventListener('mousemove',moved,true)};
   })()`)
   try {
     await send(
@@ -153,9 +154,9 @@ export async function positionControl(options: {
       )
       await evaluate(TWO_FRAMES)
       const hovered = await evaluate<boolean>(`(() => {
-        const el=document.querySelector(${JSON.stringify(selector)});
+        const el=document.querySelector(${inCode(selector)});
         if(el?.tagName==='IFRAME') return true;
-        const state=window[${JSON.stringify(pointer)}]?.state;
+        const state=window[${inCode(pointer)}]?.state;
         return state?.seen && Math.abs(state.x-${point.x})<1 && Math.abs(state.y-${point.y})<1;
       })()`)
       const current = await pointOf()
@@ -167,7 +168,7 @@ export async function positionControl(options: {
     return point
   } finally {
     await evaluate(
-      `(() => {window[${JSON.stringify(pointer)}]?.remove();delete window[${JSON.stringify(pointer)}]})()`,
+      `(() => {window[${inCode(pointer)}]?.remove();delete window[${inCode(pointer)}]})()`,
     ).catch(() => {})
   }
 }

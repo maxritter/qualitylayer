@@ -1,7 +1,7 @@
 // Bootstrap and event wiring helpers for the standalone demo entry point (main.tsx).
 
 import type { Api } from "../api.ts"
-import { FAVORITES_PREF, favoriteKey } from "../artifacts/favorites.ts"
+import { FAVORITES_PREF, favoriteId } from "../artifacts/favorites.ts"
 import { parseRoute, routeHash } from "../hooks.ts"
 import { asNativeShell } from "../native-shell.ts"
 import type { DemoRunAdapter, RunDemoMoment } from "./agent-window.ts"
@@ -128,10 +128,10 @@ export function seedStoryFavorites(): void {
       localStorage.setItem(
         FAVORITES_PREF,
         JSON.stringify([
-          favoriteKey("platform", "platform-backend"),
-          favoriteKey("platform", "billing-admin"),
-          favoriteKey("platform", "api-reference"),
-          favoriteKey("web", "design-system"),
+          favoriteId("platform", "platform-backend"),
+          favoriteId("platform", "billing-admin"),
+          favoriteId("platform", "api-reference"),
+          favoriteId("web", "design-system"),
         ]),
       )
   } catch {

@@ -5,7 +5,7 @@ import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { sharedPageUrl, shipFetch } from "./address.ts"
 import { SHARE_PAGE_MAX_BYTES, SHARE_PASSWORD_MAX, SHARE_READ_MS } from "./limits.ts"
 import { NOT_A_LINK } from "./link.ts"
-import { shareRefused } from "./refusal.ts"
+import { locked, shareRefused } from "./refusal.ts"
 
 const tooLarge = () => shareRefused("too_large", "This page is larger than QualityLayer opens.")
 const offline = () =>
@@ -49,7 +49,7 @@ async function unlock(visit: Visit, url: string, password: string): Promise<Resu
     body: new URLSearchParams({ password }).toString(),
   })
   await drop(answer)
-  if (answer.status === 401) return shareRefused("wrong_password", "That is not the password.")
+  if (answer.status === 401) return locked("That is not the password.", true)
   if (answer.status !== 303) return refusalFor(answer.status)
   const next = new URL(answer.headers.get("location") ?? url, url)
   if (next.origin !== new URL(url).origin) return refusalFor(303)
@@ -61,7 +61,7 @@ async function readPage(visit: Visit, url: string, password?: string): Promise<R
   let answer = await visit()
   if (answer.status === 401) {
     await drop(answer)
-    if (!password) return shareRefused("password", "This page asks for a password.")
+    if (!password) return locked("This page asks for a password.")
     const cookie = await unlock(visit, url, password)
     if (!cookie.ok) return cookie
     answer = await visit({ headers: { cookie: cookie.data } })

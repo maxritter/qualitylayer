@@ -47,8 +47,9 @@ export function HeroGrid() {
     const cells = Array.from(grid.current?.querySelectorAll("i") ?? []);
     let timer = 0;
     const ripple = () => {
-      const [column, row] = crypto.getRandomValues(new Uint32Array(2));
-      const c0 = column % COLS, r0 = row % ROWS;
+      // The clock lands on another cell each time.
+      const from = Math.floor(performance.now()) % (COLS * ROWS);
+      const c0 = from % COLS, r0 = Math.floor(from / COLS);
       cells.forEach((cell, n) => {
         cell.style.setProperty("--d", `${Math.round(Math.hypot((n % COLS) - c0, Math.floor(n / COLS) - r0) * 55)}ms`);
         cell.classList.remove("sx-ripple");

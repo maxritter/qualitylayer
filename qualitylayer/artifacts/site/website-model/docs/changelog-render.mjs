@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
+import { withoutNotes } from "../../../../src/core/spans.ts";
 
 const folder = dirname(fileURLToPath(import.meta.url));
 const content = JSON.parse(readFileSync(join(folder, "changelog-content.json"), "utf8"));
@@ -20,7 +21,7 @@ const parser = new Marked({ renderer: {
 const anchor = version => version.toLowerCase().replace(/[^a-z0-9_ -]/g, "").replace(/ /g, "-");
 function release(row, latest = false) {
   const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" }).format(new Date(row.published));
-  return `<section class="cl-rel${latest ? " cl-latest" : ""}" data-screen-label="Release ${escape(row.version)}"><header class="cl-version"><h2 id="${anchor(row.version)}" tabindex="-1">${escape(row.version)}</h2><p class="cl-published"><time datetime="${escape(row.published)}">Published ${date} UTC</time></p></header>${parser.parse(row.body.replace(/<!--[\s\S]*?-->/g, "").trim())}</section>`;
+  return `<section class="cl-rel${latest ? " cl-latest" : ""}" data-screen-label="Release ${escape(row.version)}"><header class="cl-version"><h2 id="${anchor(row.version)}" tabindex="-1">${escape(row.version)}</h2><p class="cl-published"><time datetime="${escape(row.published)}">Published ${date} UTC</time></p></header>${parser.parse(withoutNotes(row.body).trim())}</section>`;
 }
 const current = content.releases.filter(row => Number(row.version.split(".")[0]) >= 12);
 const legacy = content.releases.filter(row => Number(row.version.split(".")[0]) < 12);

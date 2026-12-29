@@ -52,7 +52,8 @@ const REFUSALS: Record<string, (deletes: number) => Response | null> = {
 async function remove(world: World, says: Says, id: unknown): Promise<Response> {
   await new Promise((done) => setTimeout(done, 250))
   world.deletes++
-  const refusal = REFUSALS[says ?? ""]?.(world.deletes) ?? null
+  const refuse = REFUSALS[says ?? ""]
+  const refusal = typeof refuse === "function" ? refuse(world.deletes) : null
   if (refusal !== null) return refusal
   if (says === "slow") {
     world.here = world.here.map((link) => (link.id === id ? { ...link, deleting: true } : link))

@@ -2,6 +2,7 @@
 // opens a step or a document.
 
 import { folderDoc } from "../../src/core/docs/names.ts"
+import { inCode } from "../../src/core/text-boundaries.ts"
 import type { Page } from "./chrome.ts"
 
 export async function jumpToTurn(page: Page) {
@@ -28,13 +29,13 @@ export async function selectBatchQuestion(page: Page, id: string) {
     ))
   )
     await jumpToTurn(page)
-  const active = `document.querySelector('[data-testid=batch-question]')?.dataset.questionId === ${JSON.stringify(id)}`
-  const selector = `button[data-item-id=${JSON.stringify(`question:${id}`)}]`
-  await page.waitFor(`${active} || document.querySelector(${JSON.stringify(selector)})`)
+  const active = `document.querySelector('[data-testid=batch-question]')?.dataset.questionId === ${inCode(id)}`
+  const selector = `button[data-item-id=${inCode(`question:${id}`)}]`
+  await page.waitFor(`${active} || document.querySelector(${inCode(selector)})`)
   for (let attempt = 0; attempt < 30 && !(await page.evaluate<boolean>(active)); attempt++) {
     const move = await page.evaluate<{ key: string; from: string }>(`(() => {
       const jumps = [...document.querySelectorAll('[data-testid=question-batch] button[data-item-id^="question:"]')];
-      const wanted = jumps.indexOf(document.querySelector(${JSON.stringify(selector)}));
+      const wanted = jumps.indexOf(document.querySelector(${inCode(selector)}));
       const current = [...document.querySelectorAll('[data-testid=batch-strip-item][data-state=open]')].findIndex(button => button.getAttribute('aria-current') === 'true');
       // The current question is absent from jump markers; equality means the target follows it.
       return {key: wanted >= current ? 'ArrowDown' : 'ArrowUp', from: document.querySelector('[data-testid=batch-question]').dataset.questionId};
@@ -42,7 +43,7 @@ export async function selectBatchQuestion(page: Page, id: string) {
     await page.click("[data-testid=batch-question] h3")
     await page.press(move.key)
     await page.waitFor(
-      `(() => { const id = document.querySelector('[data-testid=batch-question]')?.dataset.questionId; return id !== undefined && id !== ${JSON.stringify(move.from)}; })()`,
+      `(() => { const id = document.querySelector('[data-testid=batch-question]')?.dataset.questionId; return id !== undefined && id !== ${inCode(move.from)}; })()`,
       5000,
     )
   }
@@ -59,7 +60,7 @@ async function openStep(page: Page, step: string) {
     "document.querySelector('[data-testid=\"task-scroll\"]')?.scrollTo({top:0, behavior:'instant'})",
   )
   const tab = `[data-testid=task-steps] nav .tb-step[data-step=${step}]`
-  await page.waitFor(`document.querySelector(${JSON.stringify(tab)})`)
+  await page.waitFor(`document.querySelector(${inCode(tab)})`)
   await page.click(tab)
 }
 
@@ -70,7 +71,7 @@ export async function openPlan(page: Page) {
 
 /** Open the human document through Files while Your turn owns the stage. */
 export async function openReader(page: Page, name: string) {
-  const reader = `decodeURIComponent(location.hash).endsWith('/'+${JSON.stringify(name)}) && !document.querySelector('[role="dialog"], [role="menu"]') && [...document.querySelectorAll('[data-testid="document-workspace"] [data-testid="doc-reader"], [data-testid="document-workspace"] [data-testid="step-page"]')].some(el=>el.getBoundingClientRect().width>0 && el.getBoundingClientRect().height>0 && getComputedStyle(el).visibility==='visible' && !el.closest('[inert],[hidden]') && (!el.closest('.ir-stage-reader') || el.closest('.ir-stage-reader').getBoundingClientRect().height>0))`
+  const reader = `decodeURIComponent(location.hash).endsWith('/'+${inCode(name)}) && !document.querySelector('[role="dialog"], [role="menu"]') && [...document.querySelectorAll('[data-testid="document-workspace"] [data-testid="doc-reader"], [data-testid="document-workspace"] [data-testid="step-page"]')].some(el=>el.getBoundingClientRect().width>0 && el.getBoundingClientRect().height>0 && getComputedStyle(el).visibility==='visible' && !el.closest('[inert],[hidden]') && (!el.closest('.ir-stage-reader') || el.closest('.ir-stage-reader').getBoundingClientRect().height>0))`
   if (await page.evaluate<boolean>(reader)) return
   const visible = `(el) => el.getBoundingClientRect().width>0 && el.getBoundingClientRect().height>0 && getComputedStyle(el).visibility==='visible' && !el.closest('[inert],[hidden]')`
   const rail = `[...document.querySelectorAll('[data-testid=right-sidebar]')].find(${visible})`
@@ -95,10 +96,10 @@ export async function openReader(page: Page, name: string) {
     })()`)
     await page.click('[data-person-files-tab="true"]')
   }
-  await page.waitFor(`(${reader}) || (${files})?.textContent.includes(${JSON.stringify(name)})`)
+  await page.waitFor(`(${reader}) || (${files})?.textContent.includes(${inCode(name)})`)
   if (await page.evaluate<boolean>(reader)) return
   await page.evaluate(
-    `document.querySelectorAll('[data-person-reader]').forEach(b=>b.removeAttribute('data-person-reader'));[...(${files}).querySelectorAll('button')].find(b=>(${visible})(b) && b.textContent.includes(${JSON.stringify(name)})).setAttribute('data-person-reader','true')`,
+    `document.querySelectorAll('[data-person-reader]').forEach(b=>b.removeAttribute('data-person-reader'));[...(${files}).querySelectorAll('button')].find(b=>(${visible})(b) && b.textContent.includes(${inCode(name)})).setAttribute('data-person-reader','true')`,
   )
   await page.click("[data-person-reader]")
   await page.waitFor(reader)

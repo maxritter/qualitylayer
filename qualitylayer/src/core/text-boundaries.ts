@@ -115,3 +115,17 @@ export function codeEnds(text: string): Map<number, number> {
  */
 export const escapeMark = (text: string, mark: "|" | "]"): string =>
   text.replace(mark === "|" ? /(?<!\\)(\\*)\|/g : /(?<!\\)(\\*)\]/g, `$1$1\\${mark}`)
+
+/** `text` as it is, inside a regular expression. */
+export const escapeRegExp = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
+
+/**
+ * `value` as a literal inside generated JavaScript. JSON alone is not enough there: `</script>` would end
+ * the script around it.
+ */
+export const inCode = (value: unknown): string =>
+  (JSON.stringify(value) ?? "undefined").replace(
+    /[<>\u2028\u2029]/g,
+    (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  )

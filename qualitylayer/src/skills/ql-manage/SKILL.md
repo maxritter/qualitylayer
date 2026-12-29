@@ -41,7 +41,8 @@ Read settings with `qualitylayer settings get [<key>]`; change the named
 setting with `qualitylayer settings set <key> <value>`. An agent's command and
 extra arguments, the terminal's shell program, the permission defaults and who
 may type take the person's words too, naming the setting and the value; so does
-`qualitylayer factory triggers on <ref> <id>`, naming the trigger. Factories have the same controls as the App: `qualitylayer factory list
+`qualitylayer factory triggers on <ref> <id>`, naming the trigger. For a background factory it first
+prints what that does without asking: show the person all of it, and any yes after that counts. Factories have the same controls as the App: `qualitylayer factory list
 [--scope all|builtin|repo]`, `factory show [ref]`, Standard's defaults with
 `factory defaults get | set <key>=<value>... | reset [--project <path>]`, the
 default for new tasks with `factory default-for <global|project> <ref>`;

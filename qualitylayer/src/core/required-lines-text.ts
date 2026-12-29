@@ -37,13 +37,13 @@ const leftText = (gone: FlowStepId, lines: RequiredStatus[], here: FlowStepId) =
 /** The command a step's lines come before: the step's last move, after which the person reads. */
 const BEFORE: Partial<Record<FlowStepId, string>> = {
   plan: "qualitylayer plan draft",
-  verify: "qualitylayer gate open final",
+  verify: "qualitylayer verify judge",
 }
 
 const openText = (here: FlowStepId, open: RequiredStatus[]) =>
   [
     `## Step checks in ${stepLabel(here)}`,
-    `The person's instructions require ${one(open, "this", "these")} for this task. Do each your own way and record it before you run \`${BEFORE[here] ?? "qualitylayer next"}\`${here === "verify" ? ": the person reviews as soon as it opens" : ""}; if one cannot apply here, skip it with the reason. Keep each outcome in the instruction record; missing evidence is never a pass.`,
+    `The person's instructions require ${one(open, "this", "these")} for this task. Do each your own way and record it before you run \`${BEFORE[here] ?? "qualitylayer next"}\`${here === "verify" ? ": the person reviews as soon as it passes" : ""}; if one cannot apply here, skip it with the reason. Keep each outcome in the instruction record; missing evidence is never a pass.`,
     ...open.map(
       (line) => `${line.step === here ? "" : `(${stepLabel(line.step)}) `}${lineText(line, here)}`,
     ),

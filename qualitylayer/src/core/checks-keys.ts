@@ -7,6 +7,7 @@ import { inputEntry, repositoryInputs } from "./checks-inputs.ts"
 import { type CheckParts, shellRunner } from "./checks-runner.ts"
 import { commandBun } from "./checks-runtime.ts"
 import { buildOwnPaths, fileRevision } from "./gate/revision.ts"
+import { keptOwnChanges, ownEdits } from "./git/session-edits.ts"
 import type { Task } from "./task/store.ts"
 
 const LOCKFILE_PATHS = [
@@ -48,6 +49,16 @@ async function readLockInputs(ctx: Ctx, repoRoot: string): Promise<[string, unkn
 }
 
 /**
+ * `named` with every file the task's own sessions edited: the scope its checks answer for. A test the
+ * reviewer adds stands on no card and in no commit; another task's edits are never in it.
+ */
+export async function withOwnEdits(ctx: Ctx, task: Task, named: string[]): Promise<string[]> {
+  const edited = await ownEdits(ctx, { id: task.repoId, root: task.repoRoot }, task.slug)
+  const kept = await keptOwnChanges(ctx, task.runtimeDir)
+  return [...new Set([...named, ...edited, ...kept.files.keys()])]
+}
+
+/**
  * `key` is the proof of freshness a rerun may reuse. `inputs` is the same hash without the calling
  * process's PATH: what the source and the toolchain were.
  */
@@ -71,7 +82,8 @@ export async function checkKeys(
   let program: string | null = null
   let own: string[] | null = null
   try {
-    own = external ? null : await buildOwnPaths(ctx, task)
+    const named = external ? null : await buildOwnPaths(ctx, task)
+    own = named === null ? null : await withOwnEdits(ctx, task, named)
     contents = await repositoryInputs(ctx, task.repoRoot, own)
     locks = await readLockInputs(ctx, task.repoRoot)
     const supplied = ctx.env.get("QUALITYLAYER_TEST_BINARY")

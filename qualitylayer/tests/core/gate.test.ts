@@ -3,6 +3,8 @@ import { join } from "node:path"
 import { artifactCmd } from "../../src/cli/commands/artifact.ts"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { questionCmd } from "../../src/cli/commands/question.ts"
+import { maybeFastPassSmallTask } from "../../src/cli/commands/verify-small-task.ts"
+import { proofOf } from "../../src/core/acceptance.ts"
 import { readAttestations } from "../../src/core/attestations.ts"
 import { parseDoc } from "../../src/core/docs/frontmatter.ts"
 import { NAMES } from "../../src/core/docs/names.ts"
@@ -10,6 +12,7 @@ import { readBaseline } from "../../src/core/gate/baseline.ts"
 import { putItemAnswer, readComments, takeImmediate } from "../../src/core/gate/comments.ts"
 import {
   applyGatePick,
+  ensureFinalReview,
   type GateFile,
   ONE_GATE,
   open,
@@ -20,9 +23,12 @@ import {
   wait,
 } from "../../src/core/gate/gate.ts"
 import { approvalCurrent, gateRevision, reviewTargets } from "../../src/core/gate/revision.ts"
+import { recordEdits } from "../../src/core/git/session-edits.ts"
 import { readRefusal } from "../../src/core/live/read.ts"
 import { recordCall } from "../../src/core/live/record.ts"
 import { implementStop } from "../../src/core/next/implement.ts"
+import { runStep } from "../../src/core/next/steps.ts"
+import { verifyVerbCmd } from "../../src/core/next.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { planReviewDigest } from "../../src/core/review/plan-input.ts"
 import { ensureDraftDescription } from "../../src/core/ship/closing-record.ts"
@@ -43,6 +49,7 @@ import { createTask, patchReadme, readmePath, type Task } from "../../src/core/t
 import type { Ctx } from "../../src/ctx.ts"
 import { taskSummary } from "../../src/server/api.ts"
 import { writeCardsIn } from "../helpers/cardFiles.ts"
+import { iterationBlock } from "../helpers/fixtures.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 import {
   keepRequest,
@@ -788,6 +795,76 @@ describe("the final gate of a task", () => {
     if (written) await writeAgentVerify(f)
     return { f, task }
   }
+
+  test("a test the reviewer added is run by the project checks before the review opens, another task's file is not", async () => {
+    const f = await verifyFixture()
+    await f.judge(true, false)
+    await f.clock.sleep(1_000)
+    await f.addNewFile("tests/edge.test.ts", "// the reviewer's\n")
+    const read = await verifyVerbCmd(f.ctx, "judge")
+    expect(read).toMatchObject({
+      ok: true,
+      data: { phase: "verify", command: "qualitylayer verify --json" },
+    })
+    expect(JSON.stringify(read)).toContain("tests/edge.test.ts")
+    const task = await f.reload()
+    expect(await readGate(f.ctx, task)).toBeNull()
+
+    await f.clock.sleep(1_000)
+    await f.recordChecks()
+    await f.clock.sleep(1_000)
+    await f.addNewFile("tests/other.test.ts", "// another task's\n")
+    await recordEdits(f.ctx, {
+      repo: { id: task.repoId, root: task.repoRoot },
+      key: "bbbb444455556666",
+      task: "another-task",
+      cwd: task.repoRoot,
+      paths: ["tests/other.test.ts"],
+    })
+    expect(await verifyVerbCmd(f.ctx, "judge")).toMatchObject({
+      ok: true,
+      data: { phase: "final" },
+    })
+  })
+
+  test("the page is settled before the review opens: a small task's green checks open nothing, a reviewer's page note is asked once", async () => {
+    const small = await verifyFixture(undefined, { small: true, independentReview: false })
+    const built = await small.reload()
+    for (const { id } of (await proofOf(small.ctx, built)).steps)
+      await runStep(small.ctx, built, id, "true", async () => ({ exit: 0, output: "", ms: 1 }))
+    const green = { ok: true, checks: [], security: [], qlty: { introduced: [] } }
+    const report = green as unknown as Parameters<typeof maybeFastPassSmallTask>[1]
+    expect(await maybeFastPassSmallTask(small.ctx, report, true)).toMatchObject({
+      fast_path: "small",
+      next: "qualitylayer verify judge",
+    })
+    // The App reads the task while the page is drawn.
+    expect(await ensureFinalReview(small.ctx, await small.reload())).toBeNull()
+    expect(await verifyVerbCmd(small.ctx, "judge")).toMatchObject({ data: { phase: "final" } })
+    expect(await readGate(small.ctx, await small.reload())).toMatchObject({ target: "final" })
+
+    const f = await verifyFixture()
+    const note = "page: it says both widths were captured, only one was"
+    await f.judge(true, false, {
+      block: (n, pass) =>
+        iterationBlock(n, pass, false, `it${n}-runtime.txt`).replace(
+          "\n**Pictures:**",
+          `- [NOTE] review: ${note}\n\n**Pictures:**`,
+        ),
+    })
+    const read = await verifyVerbCmd(f.ctx, "judge")
+    expect(read).toMatchObject({
+      ok: true,
+      data: { phase: "verify", then_do: "qualitylayer verify judge" },
+    })
+    expect(JSON.stringify(read)).toContain(note)
+    expect(await readGate(f.ctx, await f.reload())).toBeNull()
+
+    const opened = await verifyVerbCmd(f.ctx, "judge")
+    expect(opened).toMatchObject({ ok: true, data: { phase: "final" } })
+    expect(JSON.stringify(opened)).not.toContain(note)
+    expect(await readGate(f.ctx, await f.reload())).toMatchObject({ target: "final" })
+  })
 
   test("words typed on a confirm question reach the agent as the person's note, never as a confirmation", async () => {
     const { f, task } = await inReview()

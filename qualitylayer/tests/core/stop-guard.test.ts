@@ -616,7 +616,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
       expect(dVerifyChecking.action).toBe("continue")
       if (dVerifyChecking.action === "continue") {
         expect(dVerifyChecking.reason).toContain("Verify")
-        // The judge's pass opens the review; `gate open final` is only the small fast path's move.
+        // `verify judge` opens the review.
         expect(dVerifyChecking.reason).not.toContain("gate open final")
       }
 

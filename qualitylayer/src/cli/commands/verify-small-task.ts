@@ -1,15 +1,12 @@
 // A small task's `qualitylayer verify`: when its own checks are the pass, and what they still leave open.
 
-import { scansNotRun } from "../../core/code-quality/scanners/not-run.ts"
 import { requestMoves, untakenRequest } from "../../core/gate/untaken-request.ts"
 import { factoryOpen } from "../../core/next/verify-factory.ts"
 import { resolveRepo } from "../../core/paths.ts"
 import { openStepsMove, proofByChecks, stepCommand } from "../../core/step-proof.ts"
-import { verifyModeOf } from "../../core/task/stages.ts"
-import { appendEvent, readEvents, resolveTask, type Task } from "../../core/task/store.ts"
+import { resolveTask, type Task } from "../../core/task/store.ts"
 import { independentReviewActive } from "../../core/task-flow.ts"
 import { recordWithoutIndependentJudge } from "../../core/verification.ts"
-import { codeHealthNotChecked } from "../../core/verify-code-health.ts"
 import type { DeterministicVerifyReport } from "../../core/verify-deterministic.ts"
 import type { Ctx } from "../../ctx.ts"
 
@@ -78,35 +75,18 @@ export async function maybeFastPassSmallTask(
   if (task === null || task.stage !== "verify" || task.profile !== "small") return report
   const skipped = await whyNotFastPath(ctx, task, fullPass)
   if (skipped !== null) return { ...report, ...skipped }
-  const events = await readEvents(ctx, task)
-  const notChecked = codeHealthNotChecked(report.qlty)
-  const scans = scansNotRun(report.security)
-  // The checks stand for the change as it is now, also when the code moved after an earlier run. They
-  // are its pass once every step is proven on this code: until then the review stays the agent's.
+  // The checks stand for the change as it is now, also when the code moved after an earlier run. The
+  // review stays the agent's until `verify judge`: the App opens it on the pass that command records,
+  // and the result page is drawn before.
   await recordWithoutIndependentJudge(ctx, task)
   const open = (await proofByChecks(ctx, task))?.open ?? []
   const [first] = open
-  if (first !== undefined)
-    return {
-      ...report,
-      fast_path: "small",
-      next: stepCommand(first),
-      unproven: open,
-      note: `No fresh reviewer is due, so the recorded checks are the proof. ${openStepsMove(open)} Draw the result page while \`page\` asks for it, then run \`qualitylayer verify judge\`: it turns the review to the person.`,
-    }
-  if (verifyModeOf(events, false) !== "yours") {
-    await appendEvent(ctx, task, {
-      event: "verify_result",
-      passed: true,
-      fast_path: "small_deterministic",
-      ...(notChecked ? { code_health: notChecked } : {}),
-      ...(scans ? { scans } : {}),
-    })
-  }
+  const steps = openStepsMove(open)
   return {
     ...report,
     fast_path: "small",
-    next: "qualitylayer gate open final",
-    note: "Draw the result page while `page` asks for it; a small change gets a small page. Then run qualitylayer gate open final.",
+    next: first === undefined ? "qualitylayer verify judge" : stepCommand(first),
+    ...(first === undefined ? {} : { unproven: open }),
+    note: `No fresh reviewer is due, so the recorded checks are the proof.${steps === null ? "" : ` ${steps}`} Draw the result page while \`page\` asks for it; a small change gets a small page. Then run \`qualitylayer verify judge\`: it turns the review to the person.`,
   }
 }

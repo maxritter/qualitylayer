@@ -23,6 +23,7 @@ import {
   readEvents,
   type Task,
 } from "../../src/core/task/store.ts"
+import { REVIEWER_TEST_PATHS } from "../../src/core/verification-types.ts"
 import { writeCardsIn } from "./cardFiles.ts"
 import { checkKey } from "./check-key.ts"
 import { iterationBlock } from "./fixtures.ts"
@@ -94,7 +95,11 @@ export async function verifyFixture(
           code: 0,
           stdout: [
             ...(args.includes("--cached") ? ["src/main.ts", "scripts/build.ts"] : []),
-            ...newFiles.keys(),
+            // The one pathspec told apart here: the code alone, without the tests a reviewer adds.
+            ...[...newFiles.keys()].filter(
+              (path) =>
+                !args.includes(REVIEWER_TEST_PATHS[0] as string) || !path.startsWith("tests/"),
+            ),
           ]
             .map((p) => `${p}\0`)
             .join(""),

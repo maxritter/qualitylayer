@@ -1,12 +1,11 @@
-// The tests the independent reviewer adds are part of its verdict. In v15, Verify inspects the
-// working tree and git diff directly without auto-committing, so reviewer additions stay visible
-// in the working tree alongside the change.
+// The tests the independent reviewer adds are part of the change: they stay in the working tree beside
+// it, never committed for the agent.
 
 import { join, relative } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { byCode } from "./code-order.ts"
 import { fileRevision } from "./gate/revision.ts"
-import { foreignEdits } from "./git/session-edits.ts"
+import { foreignEdits, recordEdits } from "./git/session-edits.ts"
 import { readSnapshot } from "./moved.ts"
 import type { Task } from "./task/store.ts"
 import { REVIEWER_TEST_SPECS } from "./verification.ts"
@@ -20,11 +19,7 @@ const zPaths = (out: string) => out.split("\0").filter((path) => path !== "")
  * The tests and docs the reviewer of `assignment` left uncommitted: files its paths allow, outside
  * the task's own folder, that changed since it was handed out and that no other task's session edited.
  */
-export async function reviewerAdditions(
-  ctx: Ctx,
-  task: Task,
-  assignment: string,
-): Promise<string[]> {
+async function reviewerAdditions(ctx: Ctx, task: Task, assignment: string): Promise<string[]> {
   const specs = [
     ...REVIEWER_TEST_SPECS,
     ":(exclude)docs/plans/**",
@@ -59,24 +54,22 @@ export async function reviewerAdditions(
   return changed.filter((path) => theirs[path] === undefined).sort(byCode)
 }
 
-export type ReviewerTests = { files: string[]; commit: string | null; refused?: string }
-
-/** What the reply says of the reviewer's tests: QualityLayer never auto-commits them. */
-export function reviewerTestsWord(tests: ReviewerTests | null): string | null {
-  if (tests === null || tests.files.length === 0) return null
-  return `The independent reviewer added tests in the working tree: ${tests.files.join(", ")}.`
-}
-
 /**
- * Inspect the reviewer's added tests and docs after its pass without auto-committing.
- * Null when there were none.
+ * The reviewer's tests and docs, recorded as the task's own edits: the project checks then answer for
+ * them too, also where the reviewer's agent ran no hook.
  */
-export async function commitReviewerTests(
+export async function takeReviewerTests(
   ctx: Ctx,
   task: Task,
   assignment: string,
-): Promise<ReviewerTests | null> {
+): Promise<string[]> {
   const files = await reviewerAdditions(ctx, task, assignment)
-  if (files.length === 0) return null
-  return { files, commit: null }
+  await recordEdits(ctx, {
+    repo: { id: task.repoId, root: task.repoRoot },
+    key: `reviewer-${task.slug}`,
+    task: task.slug,
+    cwd: task.repoRoot,
+    paths: files,
+  })
+  return files
 }

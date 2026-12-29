@@ -5,8 +5,6 @@ import type { Ctx } from "../ctx.ts"
 import { readCheckRecords } from "./check-receipts.ts"
 import { commandsFor } from "./checks-commands.ts"
 import type { CheckRecord } from "./checks-runner.ts"
-import { buildOwnPaths, within } from "./gate/revision.ts"
-import { revisionPaths } from "./git/revision-paths.ts"
 import { ownEdits } from "./git/session-edits.ts"
 import type { Task } from "./task/store.ts"
 
@@ -30,7 +28,8 @@ function recordRanSinceAsked(
 }
 
 /**
- * The agent ran every approved project check after `next` last asked for them.
+ * The agent ran every approved project check after `next` last asked for them, and no session of the
+ * task edited code since: what moved is another task's.
  */
 export async function checksRanSinceAsked(ctx: Ctx, task: Task): Promise<boolean> {
   const asked = await ctx.fs
@@ -49,10 +48,8 @@ export async function checksRanSinceAsked(ctx: Ctx, task: Task): Promise<boolean
   )
     return false
   const began = Math.min(...lasts.map((last) => (last ? last.at - (last.ms ?? 0) : 0)))
-  const named = await buildOwnPaths(ctx, task).catch(() => null)
-  const own = named === null ? null : revisionPaths(task.repoRoot, named).local
   const edited = await ownEdits(ctx, { id: task.repoId, root: task.repoRoot }, task.slug, began)
-  return !edited.some((path) => own === null || within(own, path))
+  return edited.every((path) => path.startsWith("docs/plans/"))
 }
 
 /** Whether a task's verify command has passed, by task id: the App shows it as verified. */

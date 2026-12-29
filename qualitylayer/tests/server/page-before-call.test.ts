@@ -137,7 +137,7 @@ function headerLine(detail: TaskDetail): string {
 /** Past the two seconds every notice is held for. */
 const soon = () => Date.now() + 3_000
 
-/** A change whose checks passed on the small path: the final review opens with the next App read. */
+/** A change its recorded checks passed, without a reviewer: the final review opens with the next App read. */
 async function passed(w: World) {
   const { task } = await planned(w)
   await draw(task, "plan", HTML("Plan"))
@@ -156,7 +156,7 @@ async function finish(w: World, verify: Task) {
   await appendEvent(w.ctx, verify, {
     event: "verify_result",
     passed: true,
-    fast_path: "small_deterministic",
+    independent: false,
   })
   unwrap(await taskDetail(w.ctx, idOf(w, verify)))
   return w.load(verify.slug)

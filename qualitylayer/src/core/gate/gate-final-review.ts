@@ -91,7 +91,8 @@ async function canRefreshFinalReview(
   if (handed === null || handed.result === "pass") return true
   const events = await readEvents(ctx, task)
   const lastResult = events.findLast((event) => event.event === "verify_result")
-  return lastResult?.passed === true && lastResult.fast_path === "small_deterministic"
+  // A reviewer handed out before none was due: the recorded checks are the pass.
+  return lastResult?.passed === true && lastResult.independent === false
 }
 
 function shouldReusePrevious(previous: GateFile | null, sameReview: boolean): boolean {

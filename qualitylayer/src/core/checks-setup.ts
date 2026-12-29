@@ -3,6 +3,7 @@
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { readCheckProgress } from "./check-progress.ts"
 import { commandsFor } from "./checks-commands.ts"
+import { withOwnEdits } from "./checks-keys.ts"
 import { notRunReason } from "./checks-messages.ts"
 import {
   type CheckScope,
@@ -13,7 +14,7 @@ import {
 } from "./checks-runner.ts"
 import { buildOwnPaths, buildRevision } from "./gate/revision.ts"
 import { implementRepository } from "./git/implement-repository.ts"
-import { foreignLooseEdits, keptOwnChanges, ownEdits } from "./git/session-edits.ts"
+import { foreignLooseEdits } from "./git/session-edits.ts"
 import { onSliceTree, ownFiles } from "./git/slice-tree.ts"
 import { selectedReviewCandidate } from "./review-candidate.ts"
 import type { Task } from "./task/store.ts"
@@ -106,13 +107,7 @@ export async function buildIsolatedJudge(
       : await ownFiles(ctx, task, scope)
   if (named === null) return { judge: runner, hasOwnScope: false }
   const repoIds = { id: task.repoId, root: task.repoRoot }
-  const own = [
-    ...new Set([
-      ...named,
-      ...(await ownEdits(ctx, repoIds, task.slug)),
-      ...((await keptOwnChanges(ctx, task.runtimeDir).catch(() => null))?.files.keys() ?? []),
-    ]),
-  ]
+  const own = await withOwnEdits(ctx, task, named)
   const notRunIn = (ran: Ran, command: string, cwd: string) => notRunReason(ctx, command, cwd, ran)
   const theirs = (paths: string[]) => foreignLooseEdits(ctx, repoIds, task.slug, paths)
   return {

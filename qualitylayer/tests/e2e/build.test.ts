@@ -7,6 +7,7 @@ import { afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { realpathSync, rmSync } from "node:fs"
 import { chmod, rm } from "node:fs/promises"
 import { join } from "node:path"
+import { compareFindings } from "../../src/core/check-failures.ts"
 import { amendPlan } from "../../src/core/gate/amend.ts"
 import { repoIdFrom, resolveRepo } from "../../src/core/paths.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
@@ -149,6 +150,20 @@ describe("build: Implement to shipped", () => {
     const block = /<(qualitylayer-found-[a-f0-9]{16})>\n[\s\S]*?\n<\/\1>/g
     expect(check?.output).toContain(said)
     expect(check?.output.replace(block, "")).not.toContain(said)
+    // The base has no test yet: a check that cannot run there never counts as red there. A lint's old
+    // finding does, wherever its line moved; the same words a second time are the task's.
+    const base = (await repo.run(["check", "all", "--base"])).json
+    expect(String(base.message)).toContain("it could not run on the base")
+    const old = 'a.py:12: error: no "O_PATH"\nFound 1 error in 1 file (checked 9 source files)\n'
+    const moved = old.replace("12", "40").replace("9", "10")
+    expect(compareFindings(moved, old)).toEqual({ state: "known" })
+    expect(compareFindings(`a.py:3: error: no "O_PATH"\n${old}`, old)).toMatchObject({ known: 1 })
+    const eslint = (rows: string) => `/r/a.js\n${rows}\n✖ 2 problems (1 error, 1 warning)\n`
+    const unused = "error    'x' is defined but never used  no-unused-vars"
+    const [here, there] = [`  9:7  ${unused}\n`, `  1:7  ${unused}\n  2:1  warning  Old  no-old\n`]
+    expect(compareFindings(eslint(here), eslint(there))).toEqual({ state: "known" })
+    expect(compareFindings(eslint(here + there), eslint(there))).toMatchObject({ known: 2 })
+    expect(compareFindings(`${old}Traceback: the lint crashed\n`, old)).toEqual({ state: "open" })
     await red.write(green)
     const done = await carryOn(repo, trace, { build: true, verify: [false, true] })
     expect(done.final.json.done).toBe(true)
@@ -178,8 +193,16 @@ describe("build: Implement to shipped", () => {
         await repo.git([...identity, "commit", "--quiet", "-m", file], cwd)
       }
       await commit(from, "before.ts")
-      forks.push(await repo.git(["rev-parse", "HEAD"], from))
-      await repo.git(["worktree", "add", "--quiet", "-b", "open-pull-request", into], from)
+      // The first one is stacked on another pull request, whose commit is never this task's.
+      const below = from === main ? "pull-request-below" : "main"
+      if (from === main) {
+        await repo.git(["switch", "--quiet", "-c", below], from)
+        await commit(from, "below.ts")
+        await repo.git(["switch", "--quiet", "main"], from)
+      }
+      forks.push(await repo.git(["rev-parse", below], from))
+      const branch = ["-b", "open-pull-request", into, below]
+      await repo.git(["worktree", "add", "--quiet", ...branch], from)
       await commit(into, "pull-request.ts")
       await commit(from, "merged.ts")
       await Bun.write(join(into, "usage.ts"), "export const usage = 1\n")
@@ -202,6 +225,13 @@ describe("build: Implement to shipped", () => {
     await repo.run(["verify", "--json"])
     const wrong = (await repo.run(["verify", "judge"])).json.assignment
     expect(typeof wrong).toBe("string")
+    const security = async (cwd: string) => {
+      await repo.run(["task", "override", "+security"], { cwd })
+      const { helper } = (await repo.run(["verify", "judge"], { cwd })).json
+      await repo.run(["task", "override", "-security"], { cwd })
+      return Bun.file((helper as { brief_file: string }).brief_file).text()
+    }
+    expect(await security(main)).toContain(`${main}/`)
 
     const start = ["build", "start", "--task", slug]
     const steps = async (args: string[], cwd: string) =>
@@ -223,7 +253,7 @@ describe("build: Implement to shipped", () => {
       stage: "verify",
       branch: "open-pull-request",
       base: forks[0],
-      base_ref: "main",
+      base_ref: "pull-request-below",
     })
     // Another task's checkout and an unnamed repository stay closed; the main checkout says where to go.
     const others = join(ctx.home, "projects", repoIdFrom(join(second, ".git")), "tasks", "other")
@@ -262,6 +292,10 @@ describe("build: Implement to shipped", () => {
       "pull-request.ts",
       "usage.ts",
     ])
+    // The security review's brief from before the move names the old checkout: it is written anew.
+    const rewritten = await security(worktree)
+    expect(rewritten).toContain(`git diff '${forks[0]}'`)
+    expect(rewritten).not.toContain(`${main}/`)
     const judged = await repo.run(["verify", "judge"], { cwd: worktree })
     expect(judged.json.assignment).not.toBe(wrong)
     const { brief_file } = judged.json.helper as { brief_file: string }

@@ -112,6 +112,10 @@ irm https://qualitylayer.dev/install.ps1 | iex
 
 You’ll need [Git](https://git-scm.com/downloads). [Other agents](https://qualitylayer.dev/docs/agents/other) can use the CLI. To work over SSH, open **Settings › Machines**. [Install guide](https://qualitylayer.dev/docs/install)
 
+[**Herdr Desktop**](https://herdr.dev/) is our recommended companion: its [side panel](https://qualitylayer.dev/docs/work-in-your-agent#herdr) puts tasks and artifacts beside your agent. [Orca](https://orca.dev/), [T3 Code](https://t3.codes/) or any terminal or IDE work too.
+
+Your code and task files stay on machines you control until you share them. Your agent may send context to its provider. [Files and privacy](https://qualitylayer.dev/docs/reference/files#privacy)
+
 <details>
 <summary><b>Uninstall</b></summary>
 
@@ -203,10 +207,6 @@ Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) c
 | [**Usage**](https://qualitylayer.dev/docs/reference/settings#usage) | Follow daily costs and your agents' plan limits. |
 | [**Memory**](https://qualitylayer.dev/docs/memory) | Agents reuse what they learned about your project. |
 | [**Automations**](https://qualitylayer.dev/docs/automations) | Send task events to your own tools. |
-
-[**Herdr Desktop**](https://herdr.dev/) is our recommended companion: its [side panel](https://qualitylayer.dev/docs/work-in-your-agent#herdr) puts tasks and artifacts beside your agent. [Orca](https://orca.dev/), [T3 Code](https://t3.codes/) or any terminal or IDE work too.
-
-Your code and task files stay on machines you control until you share them. Your agent may send context to its provider. [Files and privacy](https://qualitylayer.dev/docs/reference/files#privacy)
 
 ---
 

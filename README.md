@@ -57,10 +57,6 @@ You approve the plan and the result. Your agents write, test and review the code
 
 ---
 
-> “With QualityLayer, developing software with agents finally feels like doing real engineering again.”
->
-> *An engineer who uses QualityLayer*
-
 | | |
 | --- | --- |
 | **You decide** | Read and approve one page before any code and one with the result. You merge. |

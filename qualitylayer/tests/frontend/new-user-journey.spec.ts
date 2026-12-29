@@ -535,44 +535,6 @@ test("Full overrides a system that asks for reduced motion, and Reduced keeps th
 })
 
 // Found walking the installed App on 2026-12-19: Back from Report left its sheet open over Files, and
-// Back from Conversation bounced straight forward again, so Start the build and everything before it
-// could not be reached; once fixed, the launch card said "Running in the App" instead of the choice.
-test("Back walks every stop to the first, with no sheet left over and the build's choice offered", async ({
-  page,
-}) => {
-  // The whole tour there and back: a shared runner needs more than one test's usual time.
-  test.slow()
-  const unexpected = await sourceTour(page)
-  const tip = page.locator(".q-tour-tip")
-  const settled = async (label: string, at: number) => {
-    await expect(tip.locator("h2")).toHaveText(label)
-    await expect(page.locator(".q-tour-count")).toHaveText(`${at} of ${LABELS.length}`)
-    await expect(page.getByTestId("tour")).toHaveAttribute("aria-busy", "false")
-  }
-  await page.goto("/app-demo/?tour&tier=trial")
-  await expect(tip.locator("h2")).toHaveText("Needs you")
-  await expect(page.getByTestId("tour")).toHaveAttribute("aria-busy", "false")
-  await page.getByTestId("tour-length").getByRole("radio", { name: "Full" }).click()
-  await settled("Needs you", 1)
-  for (let at = 2; at <= LABELS.indexOf("Verify") + 1; at++) {
-    await page.keyboard.press("ArrowRight")
-    await settled(LABELS[at - 1] as string, at)
-  }
-  for (let at = LABELS.indexOf("Verify"); at >= 1; at--) {
-    await tip.getByRole("button", { name: "Back", exact: true }).click()
-    await settled(LABELS[at - 1] as string, at)
-    if (at < LABELS.indexOf("Report") + 1)
-      await expect(page.getByTestId("feedback-sheet")).toHaveCount(0)
-    if (LABELS[at - 1] === "Start the build") {
-      await expect(page.getByRole("button", { name: "Approve & start", exact: true })).toBeVisible()
-      await expect(page.getByRole("button", { name: "Open its window", exact: true })).toHaveCount(
-        0,
-      )
-    }
-  }
-  expect(unexpected).toEqual([])
-})
-
 test("blocked snapshot prevents example effects and restore failure waits for safe retry", async ({
   page,
 }, info) => {

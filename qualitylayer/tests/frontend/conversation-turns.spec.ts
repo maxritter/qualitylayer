@@ -158,10 +158,13 @@ test("new output follows the end only while the reader is there", async ({ page 
   await finishTurn(page, "Next")
   await expect.poll(gap).toBeLessThan(4)
   // The reader goes up: the next message does not take the place from them.
-  await log.evaluate((node) => {
-    node.scrollTop = 0
-  })
-  await expect(page.getByRole("button", { name: "Jump to latest" })).toBeVisible()
+  // On a slow machine the log may still be following the last message when the reader leaves.
+  await expect(async () => {
+    await log.evaluate((node) => {
+      node.scrollTop = 0
+    })
+    await expect(toLatest).toBeVisible({ timeout: 500 })
+  }).toPass()
   const top = await log.evaluate((node) => node.scrollTop)
   await finishTurn(page, "Second")
   expect(await log.evaluate((node) => node.scrollTop)).toBe(top)

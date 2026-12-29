@@ -631,7 +631,7 @@
             "origin": "builtin",
             "kind": "review",
             "version": "1.0.0",
-            "digest": "fad19a69083c33df286f9406da9b27338dceb5e7e9a7b692f202042dbd5c022b"
+            "digest": "d2bbc7a33c423cb497f28c3bc46394066b3add1d50fd6c39df432e2b5f57e6fb"
           },
           "ql/review/security": {
             "origin": "builtin",

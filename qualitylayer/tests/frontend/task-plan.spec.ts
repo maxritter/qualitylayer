@@ -65,7 +65,9 @@ test("plan-approve: the Plan is ready, the call is answered, and Approve is open
   await accessibleWithin(page, STEP)
 })
 
-test("the Plan is one drawn page, without rows of proof before the build", async ({ page }) => {
+test("the Plan is one drawn page without rows of proof, and its Markdown is one click away", async ({
+  page,
+}) => {
   await openMoment(page, "plan-approve", PLAN)
   const stop = page.getByTestId("stop-page")
   const frame = stop.getByTestId("artifact-page-frame")
@@ -88,4 +90,19 @@ test("the Plan is one drawn page, without rows of proof before the build", async
   await page.keyboard.press("Escape")
   await geometry(page)
   await accessibleWithin(page, STEP)
+
+  // The step's file, the agents' one beside it, and a step that has none yet.
+  await page.getByTestId("markdown-tab").click()
+  const files = page.getByTestId("step-files")
+  await expect(files.getByRole("radio", { name: "01-plan.md" })).toBeChecked()
+  const text = page.getByTestId("doc-reader")
+  await expect(text).toContainText("Every billable request")
+  await files.getByRole("radio", { name: "For agents" }).click()
+  await expect(text).toContainText("Read first")
+  await expect(text.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0)
+  await files.getByRole("radio", { name: "02-implement.md" }).click()
+  await expect(page.getByText("No file yet. The agents write it while they build.")).toBeVisible()
+  await accessibleWithin(page, '[data-testid="step-files"]')
+  await page.getByRole("button", { name: "Plan, your review" }).click()
+  await expect(frame).toBeVisible()
 })

@@ -50,8 +50,7 @@ const POST_HANDLERS = {
   },
   "verify-proof": async (page) => {
     await pageDrawn(page);
-    await page.getByTestId("stop-proof").scrollIntoViewIfNeeded();
-    await page.getByTestId("task-scroll").evaluate((element) => element.scrollTo({ top: element.scrollHeight, behavior: "instant" }));
+    await scrollPageTo(page, page.getByTestId("stop-proof"), 0);
   },
   approved: async (page) => {
     await pageDrawn(page);

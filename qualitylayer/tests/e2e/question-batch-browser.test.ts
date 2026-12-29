@@ -181,7 +181,7 @@ test.skipIf(linuxCi)(
       await page.waitFor(
         "document.querySelector('[data-testid=document-workspace] [data-testid=doc-reader]')?.textContent.includes('Teams recovers.')",
       )
-      await page.click('[data-testid=task-head] button[aria-label="Back to Plan"]')
+      await page.click("[data-testid=task-steps] nav .tb-step[data-step=plan]")
       await selectBatchQuestion(page, "q4")
       await page.click(RECOMMENDED)
       await page.waitFor(

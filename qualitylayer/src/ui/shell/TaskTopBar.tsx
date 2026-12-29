@@ -1,12 +1,14 @@
-// The two rows above every page of a task. The first is the task: its name, what it asks or what is
-// known, and the decision. The second is its pages: every step by its name, the code, and what can be
-// done with the one that is open. The page adds its facts and tools itself (bar-slots.tsx).
+// The two rows above every page of a task. The first is the task and what is done with it: its name, what it
+// asks or what is known, the decision, and what can be done with the open page. The second is where the
+// person is: every step by its name, the code, the steps' files. The page adds its facts and tools itself
+// (bar-slots.tsx).
 
 import { ArrowLeftIcon } from "lucide-react"
 import { type ReactNode, useCallback } from "react"
-import { createPortal } from "react-dom"
+import { NAMES } from "../../core/docs/names.ts"
 import { useApprovedThere, useAskedThere } from "../asked-there.ts"
 import { type TaskCards, useTaskCards } from "../board/use-task-card.ts"
+import { stepFileOf } from "../docs/StepFiles.tsx"
 import { agentName } from "../focus-question-model.ts"
 import { parseRoute } from "../hooks-route.ts"
 import { MainShortcutWaits } from "../kit/StepLine.tsx"
@@ -23,7 +25,7 @@ import { useTurnSnapshot } from "../turn/projection.ts"
 import { AgentChip } from "./AgentChip.tsx"
 import { BarFacts } from "./BarFacts.tsx"
 import { BarTitle } from "./BarTitle.tsx"
-import { useTaskBar } from "./bar-slots.tsx"
+import { BarPlace, useTaskBar } from "./bar-slots.tsx"
 import { resolveLiveStageJump } from "./live-stage-jump.ts"
 import type { OwnerBarProps } from "./owner-bar-props.ts"
 import { PanelToggle } from "./PanelToggle.tsx"
@@ -127,18 +129,13 @@ function Decision({ props, gate }: { props: OwnerBarProps; gate: GateState }) {
   )
 }
 
-/** While the page is edited the decision stands still, and what to do on the page is said here. */
+/** While the page is edited the decision waits out of sight: what finishes the edit has its place. */
 function DecisionPlace({ children }: { children: ReactNode }) {
   const { decision, editing } = useTaskBar()
   const waits = editing.use() !== null
   return (
     <MainShortcutWaits value={waits}>
-      <fieldset
-        className="tb-decide"
-        disabled={waits}
-        title={waits ? "Finish editing first" : undefined}
-        aria-label="Your decision"
-      >
+      <fieldset className="tb-decide" disabled={waits} aria-label="Your decision">
         <span className="ir-header-decisions">
           {children}
           <span className="tb-decide" ref={decision.set} />
@@ -157,6 +154,17 @@ function KnownOrHint({ task, facts }: Pick<OwnerBarProps, "task" | "facts">) {
     <p className="tb-hint">
       <span>{hint}</span>
     </p>
+  )
+}
+
+/** What can be done with the open page: Edit and Share, or while it is edited, Edit's own. */
+function PageTools({ task, children }: { task: string; children: ReactNode }) {
+  const { tools } = useTaskBar()
+  const covered = useCodeOpen(task)
+  return (
+    <span className="tb-tools" ref={tools.set} data-covered={covered} data-testid="page-tools">
+      {children}
+    </span>
   )
 }
 
@@ -223,6 +231,7 @@ function FirstRow({
           <Decision props={props} gate={gate} />
         </DecisionPlace>
       ) : null}
+      <PageTools task={task.id}>{props.tools}</PageTools>
       <TaskActions
         key={task.id}
         task={task}
@@ -246,14 +255,11 @@ function FirstRow({
   )
 }
 
-/** Tools a header brings itself stand where the page's do. */
-function GivenTools({ children }: { children: ReactNode }) {
-  const host = useTaskBar().tools.use()
-  return host && children ? createPortal(children, host) : null
-}
-
 export function TaskTopBar(given: OwnerBarProps) {
-  const file = useTaskBar().reading.use()
+  const reading = useTaskBar().reading.use()
+  // A step's own file is a page of the task, under its tab; any other file is read inside the task.
+  const markdown = reading !== null && reading.step === true
+  const file = markdown ? null : reading
   const codeOpen = useCodeOpen(given.task.id)
   const read = file ?? given.within
   const under = codeOpen ? read?.name : undefined
@@ -262,7 +268,7 @@ export function TaskTopBar(given: OwnerBarProps) {
     under === undefined ? read : { name: "Code", back: { label: under, onClick: closeCode } }
   const props = within === undefined ? given : { ...given, within }
   const reads = given.within ? "artifact" : file === null ? "page" : "file"
-  const { task, tabs, view, onOpen } = props
+  const { task, tabs, view, onOpen, onOpenDoc } = props
   const { id } = task
   const turn = useTurnSnapshot(id)
   const route = routedStage()
@@ -271,6 +277,9 @@ export function TaskTopBar(given: OwnerBarProps) {
   const board = useTaskCards(task.project, id)
   const files = useTaskCode(id)?.files ?? 0
   const showCode = useCallback(() => openReviewWorkspace(id), [id])
+  // The file of the step in view, or the last one there is before it.
+  const written = task.files.filter(({ name, exists }) => exists && stepFileOf(name) !== null)
+  const own = written.find(({ name }) => name === NAMES[gate.step ?? "plan"]) ?? written.at(-1)
   return (
     <div className="tb-bars" data-testid="interaction-topbar">
       <FirstRow props={props} reads={reads} gate={gate} stage={stage} board={board} under={under} />
@@ -284,8 +293,17 @@ export function TaskTopBar(given: OwnerBarProps) {
         }}
         live={within ? null : resolveLiveStageJump(props, route.stageId, route.attemptId)}
         code={{ files, open: codeOpen, onOpen: showCode }}
+        markdown={
+          own && {
+            open: markdown && !codeOpen,
+            onOpen: () => {
+              closeCode()
+              if (!markdown) onOpenDoc(own.name)
+            },
+          }
+        }
       />
-      <GivenTools>{props.tools}</GivenTools>
+      {props.place ? <BarPlace>{props.place}</BarPlace> : null}
     </div>
   )
 }

@@ -606,6 +606,21 @@ button.tb-fact:is([aria-expanded="true"], [data-popup-open]) {
   border-left: 1px solid var(--ql-border);
   content: "";
 }
+/* Code and Markdown are one pair after the steps. */
+.tb-steps nav > .tb-code + .tb-md {
+  margin-left: 12px;
+}
+
+.tb-steps nav > .tb-code + .tb-md::before {
+  content: none;
+}
+
+/* The Markdown's own glyph beside the code's mark, in the row's ink. */
+.tb-md .q-fic {
+  border: 0;
+  background: none;
+  color: inherit;
+}
 .tb-live {
   display: inline-flex;
   align-items: center;
@@ -650,20 +665,16 @@ button.tb-fact:is([aria-expanded="true"], [data-popup-open]) {
 }
 /* The page's own tools bring a button of their own; in the row they stand without its box. */
 .tb-tools button[data-slot="button"].border-border:not(:hover, [data-popup-open]),
-.tb-tools [data-testid="outline-button"]:not(:hover, [data-popup-open]),
 .tb-tools [data-testid="share-trigger"]:not(:hover, [data-popup-open]) {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
 }
-/* The open code brings its own tools; the page's wait under it, but for an edit that is not finished. */
+/* The open code brings its own tools; what moves around in the page waits under it. */
 .tb-code-tools {
   display: contents;
 }
-.tb-tools:has(> .tb-code-tools) > .tb-edit {
-  margin-right: 14px;
-}
-.tb-tools:has(> .tb-code-tools) > :not(.tb-code-tools, .tb-edit) {
+.tb-tools:has(> .tb-code-tools) > :not(.tb-code-tools) {
   display: none;
 }
 .tb-says {
@@ -757,10 +768,6 @@ button.tb-fact:is([aria-expanded="true"], [data-popup-open]) {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.tb-steps[data-compact] .tb-tools [data-testid="share-trigger"] {
-  gap: 0;
-  font-size: 0;
-}
 @container tb-frame (max-width: 1180px) {
   .tb-project,
   .tb-head:has(.tb-ask) .tb-board {
@@ -814,6 +821,7 @@ button.tb-fact:is([aria-expanded="true"], [data-popup-open]) {
     padding: 0 6px 0 10px;
   }
   .tb-head > .tb-facts,
+  .tb-head > .tb-tools > :not(.tb-edit),
   .tb-head > .tb-slash,
   .tb-head > .tb-up span {
     display: none;

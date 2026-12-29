@@ -76,10 +76,11 @@
         "qualitylayer/src/server/artifact-bridge-edit.ts",
         "qualitylayer/src/core/artifact/page-lock.ts",
         "qualitylayer/src/ui/artifact/edit/SpotTools.tsx",
-        "qualitylayer/src/ui/shell/bar-slots.tsx"
+        "qualitylayer/src/ui/shell/bar-slots.tsx",
+        "qualitylayer/src/ui/steps/stop/BehindPage.tsx"
       ],
       "demo": "/app-demo/?moment=plan-approve#/task/platform~demo",
-      "note": "27 December 2026: Done waits for a comment that is on its way to the stop, a retry too, and each stays on the page until the stop has it (use-stop-notes.ts). 27 December 2026: The Plan's row says 1 comment not sent while the planner has not received it, and a click opens Edit (StopLines.tsx, StopPageLines.tsx, DrawnPage.tsx, edit-told.ts). 27 December 2026: Cancel says when the earlier page cannot be brought back, and which edits from before Edit was opened stay; the bar counts only this round's. 27 December 2026: Cancel brings back the page as it was when Edit was opened and overwrites nothing somebody else changed; where nobody works on the task the button is Done; while Code covers the page the facts stand again. 27 December 2026, approved by Max (docs/artifacts/top-bars): the page has no title row; facts and decision stand in the task's first row, its tools in the second. 26 December 2026 (Max approved docs/artifacts/share-and-open): one title row whose tools fold to icons, less air above the page, and Edit in the place of the page's tools. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The stop of any stage before a build: the drawn page at full length, the quiet lines above it, the proof rows the App draws under it, the plain document without a page. The whole-page picture is the approved design; the others are the App's demo (sources/pictures.mjs)."
+      "note": "29 December 2026 (docs/artifacts/task-header): Decided with you, the second opinion, the original plan and comments are rows of Behind this page. 27 December 2026: Done waits for a comment that is on its way to the stop, a retry too, and each stays on the page until the stop has it (use-stop-notes.ts). 27 December 2026: The Plan's row says 1 comment not sent while the planner has not received it, and a click opens Edit (StopLines.tsx, StopPageLines.tsx, DrawnPage.tsx, edit-told.ts). 27 December 2026: Cancel says when the earlier page cannot be brought back, and which edits from before Edit was opened stay; the bar counts only this round's. 27 December 2026: Cancel brings back the page as it was when Edit was opened and overwrites nothing somebody else changed; where nobody works on the task the button is Done; while Code covers the page the facts stand again. 27 December 2026, approved by Max (docs/artifacts/top-bars): the page has no title row; facts and decision stand in the task's first row, its tools in the second. 26 December 2026 (Max approved docs/artifacts/share-and-open): one title row whose tools fold to icons, less air above the page, and Edit in the place of the page's tools. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The stop of any stage before a build: the drawn page at full length, the quiet lines above it, the proof rows the App draws under it, the plain document without a page. The whole-page picture is the approved design; the others are the App's demo (sources/pictures.mjs)."
     },
     "implement.html": {
       "status": "built",
@@ -173,7 +174,7 @@
         "qualitylayer/src/ui/shell/BarFacts.tsx"
       ],
       "demo": "/app-demo/?moment=verify#/task/platform~demo",
-      "note": "27 December 2026, approved by Max (docs/artifacts/top-bars): the facts stand beside the task's name, Memory in the menu, Code after the steps. 26 December 2026 (Max approved docs/artifacts/share-and-open): the facts stand in one row at 1440 px beside the side panel, the branch is a chip, Annotate offers Ask now, and Edit keeps what changed for the decision. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The stop after a build: the line of facts, the result page, how it was proven, the decision in the header. The frame, the lines and the rows are those of plan.html."
+      "note": "29 December 2026 (docs/artifacts/task-header): the first row shows how much is proven and the worst of what can change the decision; every other fact is a row of Behind this page. 27 December 2026, approved by Max (docs/artifacts/top-bars): the facts stand beside the task's name, Memory in the menu, Code after the steps. 26 December 2026 (Max approved docs/artifacts/share-and-open): the facts stand in one row at 1440 px beside the side panel, the branch is a chip, Annotate offers Ask now, and Edit keeps what changed for the decision. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The stop after a build: the line of facts, the result page, how it was proven, the decision in the header. The frame, the lines and the rows are those of plan.html."
     },
     "code.html": {
       "status": "built",
@@ -236,7 +237,7 @@
         "qualitylayer/src/ui/shell/TaskMoreMenu.tsx"
       ],
       "demo": "/app-demo/?moment=approved#/task/platform~demo",
-      "note": "Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The header rows are drawn from the words of landingHeader (lines.ts), because no demo shows every state. The sheets are captures with throwaway repositories. 29 December 2026, approved by Max (docs/artifacts/create-pull-request-dialog): the sheet has two sides, the text and one column, with one main button at a time; it stays open while the header behind it changes. Factory stage styles load with StagePage.tsx."
+      "note": "29 December 2026 (docs/artifacts/task-header): what was made after the approval asks for nothing in the header, on Home or in the sidebar; the sheet and the menu show it and approve it. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The header rows are drawn from the words of landingHeader (lines.ts), because no demo shows every state. The sheets are captures with throwaway repositories. 29 December 2026, approved by Max (docs/artifacts/create-pull-request-dialog): the sheet has two sides, the text and one column, with one main button at a time; it stays open while the header behind it changes. Factory stage styles load with StagePage.tsx."
     },
     "factories.html": {
       "status": "built",
@@ -295,10 +296,11 @@
         "qualitylayer/src/core/stop/markdown-lead.ts",
         "qualitylayer/src/core/stop/markdown-drawings.ts",
         "qualitylayer/src/core/stop/record.ts",
-        "qualitylayer/src/ui/docs/FileInBar.tsx"
+        "qualitylayer/src/ui/docs/FileInBar.tsx",
+        "qualitylayer/src/ui/docs/StepFiles.tsx"
       ],
       "demo": null,
-      "note": "27 December 2026, approved by Max (docs/artifacts/top-bars): an opened file is named in the task's first row. Which file holds what, who reads it and how it is copied or exported. The Files tab itself is the App Model's files-tab.html."
+      "note": "29 December 2026 (docs/artifacts/task-header): the three files, for you or for agents, open under Markdown after Code. 27 December 2026, approved by Max (docs/artifacts/top-bars): an opened file is named in the task's first row. Which file holds what, who reads it and how it is copied or exported. The Files tab itself is the App Model's files-tab.html."
     },
     "local-assets.html": {
       "status": "planned",

@@ -14,8 +14,10 @@ export type OwnerBarProps = TaskSurfaceProps & {
   within?: { name: string; back: { label: string; onClick: () => void }; picker?: ReactNode }
   /** Facts beside the ones the page itself says (bar-slots.tsx). */
   facts?: readonly Fact[] | undefined
-  /** At the right end of the second row, before the page's own tools. */
+  /** Beside the decision, before the page's own tools. */
   tools?: ReactNode
+  /** At the end of the second row: what moves around in the page. */
+  place?: ReactNode
   /** The first part of the ⋯ menu, before the page's own rows. */
   pageMenu?: ReactNode
   viewedStageId?: string | undefined

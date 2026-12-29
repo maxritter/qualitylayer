@@ -13,8 +13,9 @@ import type { AgentTabTerminal } from "../run/AgentTab.tsx"
 import { taskAgentEmpty } from "../run/OutsideLead.tsx"
 import { TaskAgentLaunch } from "../run/TaskAgentLaunch.tsx"
 import { useOptionalRuns, type WorkflowController } from "../run-context.tsx"
+import { ChatFiles } from "./ChatFiles.tsx"
 import { ChatHeader } from "./ChatHeader.tsx"
-import { ArchiveConfirmDialog, ChatDocumentDialog, ChatPromoteDialog } from "./ChatPageDialogs.tsx"
+import { ArchiveConfirmDialog, ChatPromoteDialog } from "./ChatPageDialogs.tsx"
 import { useChatArchive } from "./use-chat-archive.ts"
 import { useChatDocument, useChatLaunchConfig, usePendingChatArchive } from "./use-chat-page.ts"
 import "./chat.css"
@@ -130,6 +131,7 @@ export function ChatPage({
     sessionControls,
   })
   const shownProblem = archive.problem ?? problem
+  const saved = task.docs.filter(({ exists }) => exists)
   return (
     <section
       className="q-chat-page"
@@ -151,6 +153,13 @@ export function ChatPage({
         sessionControls={sessionControls}
         plainTerminal={plainTerminal}
         plainTerminalShown={plainTerminalShown}
+        markdown={
+          saved[0] && {
+            open: document !== undefined,
+            onOpen: () => void openDocument(task.id, saved[0]?.name ?? ""),
+            onClose: dismissDocument,
+          }
+        }
       />
       {shownProblem && !archive.confirm ? (
         <p className="q-chat-problem" role="alert">
@@ -249,13 +258,16 @@ export function ChatPage({
           reload()
         }}
       />
-      <ChatDocumentDialog
-        document={document}
-        task={task}
-        api={api}
-        theme={theme}
-        onClose={dismissDocument}
-      />
+      {document ? (
+        <ChatFiles
+          document={document}
+          files={saved.map(({ name }) => name)}
+          task={task}
+          api={api}
+          theme={theme}
+          onOpen={(name) => void openDocument(task.id, name)}
+        />
+      ) : null}
     </section>
   )
 }

@@ -1,9 +1,12 @@
-// "View the change" in the header of an approved task: what git says changed between the commit
-// the person approved and the head waiting for Approve change, whoever made the commits. It reads
-// the server's own diff, never the build receipts, so nothing the header approves is out of sight.
+// What git says changed between the commit the person approved and the head now, whoever made the
+// commits: opened by View the change in the Create pull request sheet, and from the ⋯ menu, where it is
+// approved too. It reads the server's own diff, never the build receipts, so nothing that is approved is
+// out of sight.
 
 import { cn } from "cn"
-import { useEffect, useState } from "react"
+import { CheckIcon } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { scrollStop } from "@/components/ui/scroll-stop"
 import type { LandingCommit } from "../../../core/ship/landing.ts"
@@ -130,6 +133,54 @@ function Commits({ commits }: { commits: readonly LandingCommit[] }) {
   )
 }
 
+/** Approves the head whose change stands above, and none before one does. */
+function Approve({
+  head,
+  onApprove,
+  refused,
+  done,
+}: {
+  head: string | null
+  onApprove: (head: string) => Promise<void>
+  refused: () => void
+  done: () => void
+}) {
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const approve = async () => {
+    if (head === null) return
+    setSaving(true)
+    setError(null)
+    try {
+      await onApprove(head)
+      done()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The change could not be approved.")
+      refused()
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <div className="flex items-center justify-end gap-3">
+      {error === null ? null : (
+        <p role="alert" className="m-0 mr-auto text-danger">
+          {error}
+        </p>
+      )}
+      <Button
+        size="sm"
+        disabled={saving || head === null}
+        data-testid="approve-change"
+        onClick={() => void approve()}
+      >
+        <CheckIcon aria-hidden="true" />
+        {saving ? "Saving…" : "Approve change"}
+      </Button>
+    </div>
+  )
+}
+
 export function LandingDiffDialog({
   taskId,
   api,
@@ -137,25 +188,57 @@ export function LandingDiffDialog({
   open,
   onOpenChange,
   onShown,
+  onApprove,
 }: BodyProps & {
   commits?: readonly LandingCommit[]
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Approves the head shown here; left out where something else does. */
+  onApprove?: ((head: string) => Promise<void>) | undefined
 }) {
+  const change = useRef<HTMLDivElement | null>(null)
+  const [head, setHead] = useState<string | null>(null)
+  // A refused approval reads the change again: what is approved next is what stands here then.
+  const [reading, setReading] = useState(0)
+  const show = useCallback(
+    (to: string) => {
+      setHead(to)
+      onShown?.(to)
+    },
+    [onShown],
+  )
+  const again = () => {
+    setHead(null)
+    setReading((before) => before + 1)
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-3xl"
         aria-label="Changes since your approval"
         aria-describedby={undefined}
+        // The change is looked at first: the focus never starts on Approve.
+        initialFocus={onApprove ? change : undefined}
       >
         <DialogHeader>
           <DialogTitle>Changes since your approval</DialogTitle>
         </DialogHeader>
-        <div className="flex min-h-0 flex-col gap-3 overflow-hidden">
+        <div
+          ref={change}
+          tabIndex={-1}
+          className="flex min-h-0 flex-col gap-3 overflow-hidden outline-none"
+        >
           <Commits commits={commits} />
-          <Body taskId={taskId} api={api} onShown={onShown} />
+          <Body key={reading} taskId={taskId} api={api} onShown={show} />
         </div>
+        {onApprove ? (
+          <Approve
+            head={head}
+            onApprove={onApprove}
+            refused={again}
+            done={() => onOpenChange(false)}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   )

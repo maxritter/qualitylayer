@@ -17,7 +17,7 @@ const newestFirst = (tasks: TaskSummary[]) => [...tasks].sort((a, b) => b.create
  * even while an agent works in the background. A task whose final approval is saved is finished
  * from the click on: nothing runs, so it stands with the shipped ones, its pull request open or
  * not. It comes back to Your turn only while something of it needs the person (a thread or a
- * failing check on its pull request, changes after the approval, a question of its agent). `open`
+ * failing check on its pull request, a fix to push, a question of its agent). `open`
  * is every task of the open list, the number beside the project picker.
  */
 function needsPersonAttention(current: TaskSummary, now: number): boolean {

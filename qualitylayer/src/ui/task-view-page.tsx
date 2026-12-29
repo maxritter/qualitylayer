@@ -8,7 +8,7 @@ import { StepWork } from "./interaction/StepWork.tsx"
 import { TaskWorkspace } from "./interaction/TaskWorkspace.tsx"
 import { PageBoundary } from "./kit/PageBoundary.tsx"
 import { viewedStep } from "./model.ts"
-import { TaskBarProvider } from "./shell/bar-slots.tsx"
+import { TaskBarProvider, useTaskBar } from "./shell/bar-slots.tsx"
 import { stageOf } from "./steps/stage-view.ts"
 import type { TaskAsides } from "./task-view-asides.tsx"
 import { TaskPrimaryBody } from "./task-view-body.tsx"
@@ -138,6 +138,8 @@ function StepBody({
 function TaskMain({ parts }: { parts: TaskViewParts }) {
   const { c, surfaceProps } = parts
   const readers = readersOf(parts)
+  const { edge, missing } = useTaskBar()
+  const nothing = missing.use()
   return (
     <main
       className="@container flex min-h-0 min-w-0 flex-col"
@@ -174,12 +176,19 @@ function TaskMain({ parts }: { parts: TaskViewParts }) {
           <div className="flex min-h-0 flex-1">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
               {readers.fileInBar}
+              {nothing === null ? null : (
+                <p className="sf-none" role="status">
+                  {nothing}
+                </p>
+              )}
               <div
+                hidden={nothing !== null}
                 ref={c.docState.setScroller}
                 data-testid="task-scroll"
                 data-scroll-root
                 className="min-h-0 flex-1 overflow-auto @max-[680px]:[&_.page]:pr-5 max-[680px]:[&_.page]:pl-5 min-[681px]:@max-[680px]:[&_.page]:pl-12"
               >
+                <div className="tb-edge" ref={edge.set} />
                 <StepBody parts={parts} readers={readers} />
               </div>
             </div>

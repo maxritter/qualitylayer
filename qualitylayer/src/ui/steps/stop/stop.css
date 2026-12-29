@@ -105,6 +105,7 @@
     color: var(--ql-text-dim);
   }
   .stop-proof-title small {
+    white-space: pre-line;
     display: block;
     color: var(--ql-text-muted);
     font-size: 12.5px;
@@ -425,6 +426,29 @@
   }
   .stop-note > button {
     justify-self: end;
+  }
+
+  /* The rows under the page read as the proof rows above them. */
+  .bh .bh-row {
+    grid-template-columns: 14px minmax(0, 1fr) 14px;
+    gap: 10px;
+    font-size: 14px;
+  }
+
+  .bh-row > svg {
+    width: 14px;
+    height: 14px;
+    align-self: start;
+    margin-top: 3px;
+    color: var(--ql-text-dim);
+  }
+
+  .bh-row[aria-expanded="true"] > .bh-chev {
+    transform: rotate(90deg);
+  }
+
+  .bh-panel {
+    padding: 4px 0 18px 24px;
   }
 }
 

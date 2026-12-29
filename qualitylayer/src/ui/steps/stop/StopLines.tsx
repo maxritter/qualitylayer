@@ -1,5 +1,6 @@
-// What a stop has to say beside its facts: a few words each in the task's first row, each opening its
-// panel under them, one at a time. One with nothing behind it is not there.
+// What a stop has to say beside its facts: a row each under the page (BehindPage.tsx), opening what is
+// behind it, one at a time. One with nothing behind it is not there. Only words that were never sent
+// stand in the task's first row.
 
 import type { LucideIcon } from "lucide-react"
 import {
@@ -72,6 +73,7 @@ export function StopLine({
       strong={count === undefined ? undefined : String(count)}
       words={words}
       title={title}
+      behind
     >
       <div className="stop-panel" data-testid={testId} data-wide={wide || undefined}>
         {children}

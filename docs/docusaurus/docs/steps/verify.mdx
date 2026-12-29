@@ -64,7 +64,7 @@ If something needs access or a decision only you can give, your agent finishes e
 
 ## Read the result {#items}
 
-<Screenshot name="verify" alt="Verify ready for you: the facts beside the task's name, the page the agent drew with the built screens, and Approve result at the top right" />
+<Screenshot name="verify" alt="Verify ready for you: 6 of 6 proven beside the task's name, the page the agent drew with the built screens, and Approve result at the top right" />
 
 <span id="live"></span>Once the checks have passed, your agent draws the result as one short page that reads like the pull request you would show your team. It says what people can do now and how it was tested, also to a colleague who never saw the Plan. The Plan stays one click away.
 
@@ -73,7 +73,7 @@ If something needs access or a decision only you can give, your agent finishes e
   <Card title="Checked" icon="list-todo">One table: the tests and the run in the real product with their results, code health, security, and each review with the agent and model that did it and what it found. A check that did not run is named too.</Card>
   <Card title="For the reviewer" icon="lightbulb">Which files to read closely, which choices you may see differently, what is different from the Plan and why, and known limits.</Card>
   <Card title="How it was proven" icon="badge-check">The rows you approved, with their results once the reviewer has given its first verdict. Click one to see its picture or output, and whether it was proven differently than planned.</Card>
-  <Card title="The facts" icon="shield-check">Beside the task's name, for example **6 of 6 proven**. A check that failed, did not run or was red before this change stands first. Click a fact to see what is behind it.</Card>
+  <Card title="The facts" icon="shield-check">**6 of 6 proven** stands beside the task's name, with a warning if a check is red or the code changed since. **Behind this page**, under the rows, lists every check, also one that did not run and why.</Card>
   <Card title="Code" icon="code-xml">Open **Code** for as much as you want, or click a part of the page marked **Code** to open the file behind it. One approval covers both.</Card>
 </CardGroup>
 
@@ -123,11 +123,11 @@ Ask your agent to merge, push, deploy or run end-to-end tests; each still needs 
 
 | The line says | What you do |
 | --- | --- |
-| **Approved. Ready for a pull request.** | Press **Create pull request**, ask your agent for it, or commit the files yourself |
-| **Approved. Not merged yet.** | Merge as usual, or press **Create pull request**. Merged on the web? Pull the base branch first |
+| **Approved**, or **Approved. Not merged yet.** | Press **Create pull request**, ask your agent for it, or commit and merge as usual. Merged on the web? Pull the base branch first |
 | **Approved. Not pushed yet.** | The change is committed on main itself. Push it as usual |
-| **1 change since your approval** | A commit or an edit came after it. Press **View the change**, then **Approve change**, or let your agent show it and approve in the chat. With an open pull request, your merge accepts it |
 | **Merged into main** or **Committed to main** | The task is on Home under **Recently finished**. New work starts with **Start a follow-up** |
+
+QualityLayer sends nothing that was made after your approval until you approve it too: in the pull request sheet, under **⋯ › Changes since your approval**, or in the chat once your agent has shown it. With an open pull request, your merge accepts it.
 
 If Git can't show a merge, choose **⋯ › Mark as merged**.
 

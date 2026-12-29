@@ -1,5 +1,5 @@
-// The second row of a task: every step by its name, for three of them or for ten, then the code, and on
-// the right what can be done with the page that is open (bar-slots.tsx). What does not fit folds into a
+// The second row of a task, where the person is: every step by its name, for three of them or for ten, then
+// the code and the steps' files, and on the right what moves around in the open one (bar-slots.tsx). What does not fit folds into a
 // counted menu (bar-fold.ts); only below that does the row scroll.
 
 import {
@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { FlowStepId } from "../../core/flow.ts"
+import { FileIcon } from "../kit/marks/FileIcon.tsx"
 import type { StageTab as Step } from "../model.ts"
 import { fitsWhole, foldSteps, type Piece, wholeRow } from "./bar-fold.ts"
 import { useTaskBar } from "./bar-slots.tsx"
@@ -25,6 +26,7 @@ import { StageMark, StageTab, standsAt } from "./StageTab.tsx"
 import { moveAlongSteps, showCurrentStep } from "./step-keys.ts"
 import { useMeasured, widthsIn } from "./use-measured.ts"
 import "./task-bar.css"
+import "./page-tools.css"
 
 export const STEP_ICON = {
   plan: NetworkIcon,
@@ -107,6 +109,29 @@ export function CodeTabButton({
   )
 }
 
+/** The steps' Markdown files, and whether one is read. */
+export type MarkdownTab = { open: boolean; onOpen: () => void }
+
+/** The files behind the steps, one click from every step. */
+export function MarkdownTabButton({
+  open,
+  onOpen,
+}: Omit<MarkdownTab, "onOpen"> & { onOpen?: () => void }) {
+  return (
+    <button
+      type="button"
+      className="tb-step tb-code tb-md"
+      data-testid={onOpen ? "markdown-tab" : undefined}
+      aria-current={open ? "page" : undefined}
+      title="The Markdown files behind the steps"
+      onClick={onOpen}
+    >
+      <FileIcon path="step.md" size={16} />
+      <span>Markdown</span>
+    </button>
+  )
+}
+
 function LiveLink({ live }: { live: LiveStageJump }) {
   const { stageLabel, round = 1, onJump } = live
   return (
@@ -137,7 +162,7 @@ function takenBeside(row: HTMLElement, nav: HTMLElement | null, compact: boolean
 }
 
 /** The row's pieces at its width; the page's tools give up their words before a step gives up its name. */
-function usePieces(tabs: readonly Step[], current: number, files: number) {
+function usePieces(tabs: readonly Step[], current: number) {
   const row = useRef<HTMLDivElement | null>(null)
   const nav = useRef<HTMLElement | null>(null)
   const ruler = useRef<HTMLDivElement | null>(null)
@@ -148,8 +173,8 @@ function usePieces(tabs: readonly Step[], current: number, files: number) {
     if (el === null || el.clientWidth === 0) return
     const all = widthsIn(ruler.current)
     const widths = all.slice(0, tabs.length)
-    // The code's tab and the line before it.
-    const code = files > 0 ? (all[tabs.length] ?? 0) + 30 : 0
+    // The tabs after the steps, each with the room before it.
+    const code = all.slice(tabs.length).reduce((sum, width) => sum + width + 30, 0)
     const room = (compact: boolean) => el.clientWidth - code - takenBeside(el, nav.current, compact)
     const whole = fitsWhole(widths, room(false))
     const pieces = whole ? wholeRow(tabs) : foldSteps(tabs, widths, current, room(true))
@@ -177,6 +202,7 @@ export function StepTrack({
   onOpen,
   live = null,
   code,
+  markdown,
 }: {
   tabs: readonly Step[]
   /** The step in view; null where none of them is (an artifact, a file). */
@@ -186,17 +212,19 @@ export function StepTrack({
   onOpen: (key: string) => void
   live?: LiveStageJump | null
   code?: CodeTab | undefined
+  /** Absent until a step has its file. */
+  markdown?: MarkdownTab | undefined
 }) {
   const at = placeOf(tabs, step, activeKey)
   const files = code?.files ?? 0
-  const { row, nav, ruler, tools, pieces } = usePieces(tabs, at, files)
-  const { tools: host } = useTaskBar()
+  const { row, nav, ruler, tools, pieces } = usePieces(tabs, at)
+  const { place: host } = useTaskBar()
   useEffect(() => {
     host.set(tools.current)
     return () => host.set(null)
   }, [host, tools])
   useEffect(() => showCurrentStep(nav.current))
-  const reads = code?.open !== true
+  const reads = code?.open !== true && markdown?.open !== true
   const draw = ({ from, to, words }: Piece) => {
     const tab = tabs[from]
     if (tab === undefined) return null
@@ -220,15 +248,17 @@ export function StepTrack({
           <StageTab key={tab.key} tab={tab} />
         ))}
         {files > 0 ? <CodeTabButton files={files} open={false} /> : null}
+        {markdown ? <MarkdownTabButton open={false} /> : null}
       </div>
       {tabs.length > 0 || files > 0 ? (
         <nav ref={nav} aria-label="The task’s steps" onKeyDown={moveAlongSteps}>
           {pieces.map(draw)}
           {code !== undefined && files > 0 ? <CodeTabButton {...code} /> : null}
+          {markdown ? <MarkdownTabButton {...markdown} /> : null}
         </nav>
       ) : null}
       {live ? <LiveLink live={live} /> : null}
-      <span className="tb-tools" ref={tools} data-testid="page-tools" />
+      <span className="tb-tools" ref={tools} data-testid="place-tools" />
     </div>
   )
 }

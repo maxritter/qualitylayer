@@ -72,12 +72,12 @@ async function observeFrame(page: Page, view: StopView, theme: string, result: S
   const expected = view.proof.map((row) => row.words)
   if (JSON.stringify(ends) !== JSON.stringify(expected))
     result.errors.push("App proof rows differ from the API")
-  // Every count stands in the row's hidden measure, also one folded behind "+N".
+  // Before the approval the count stands in the first row, unless the code changed after it was given.
   const points = view.facts?.points
   const said = await page
     .locator("[data-testid=task-facts] .tb-ruler [data-fact=stop-points]")
     .allTextContents()
-  if (points && points.total > 0 && !said[0]?.startsWith(`${points.proven} of ${points.total}`))
+  if (points && said[0] !== undefined && !said[0].startsWith(`${points.proven} of ${points.total}`))
     result.errors.push("App facts differ from the API")
 }
 

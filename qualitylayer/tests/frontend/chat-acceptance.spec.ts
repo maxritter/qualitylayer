@@ -46,11 +46,13 @@ test("actual Chat question cards, task list, Reader and workflow retain their de
     node.scrollTop = 0
   })
   await page.getByRole("button", { name: "Open chat-plan.md", exact: true }).click()
-  const reader = page.getByRole("dialog", { name: "chat-plan.md" })
-  await expect(reader.getByText("Usage export plan", { exact: true })).toBeVisible()
+  // The saved file is read in the conversation's place, under its own tab.
+  const plan = page.getByRole("heading", { name: "Usage export plan", exact: true })
+  await expect(plan).toBeVisible()
+  await expect(page.getByTestId("markdown-tab")).toHaveAttribute("aria-current", "page")
   await page.screenshot({ path: info.outputPath(`claude-code-reader.png`) })
-  await page.keyboard.press("Escape")
-  await expect(reader).toBeHidden()
+  await page.getByTestId("chat-tabs").getByRole("button", { name: "Chat", exact: true }).click()
+  await expect(plan).toHaveCount(0)
   await page.getByRole("button", { name: "Convert to task", exact: true }).click()
   const promotion = page.getByRole("dialog", { name: "Convert to task" })
   await promotion.getByRole("radio", { name: "Bugfix", exact: true }).click()

@@ -14,7 +14,7 @@ import { useTaskCode } from "../review-workspace/useTaskCode.ts"
 import type { AgentTabTerminal } from "../run/AgentTab.tsx"
 import { BarTitle } from "../shell/BarTitle.tsx"
 import { useTaskBar } from "../shell/bar-slots.tsx"
-import { CodeTabButton } from "../shell/StepTrack.tsx"
+import { CodeTabButton, MarkdownTabButton } from "../shell/StepTrack.tsx"
 import { TaskActions } from "../shell/TaskActions.tsx"
 import { TaskListToggle } from "../shell/TaskListToggle.tsx"
 import { useProjectFacts } from "../sidebar/look-context.tsx"
@@ -36,6 +36,8 @@ export type ChatHeaderProps = {
   sessionControls?: TaskAgentControls
   plainTerminal?: AgentTabTerminal
   plainTerminalShown?: boolean
+  /** The files saved in this Chat; absent until there is one. */
+  markdown?: { open: boolean; onOpen(): void; onClose(): void } | undefined
 }
 
 function ConvertToTask({ task, onConvert }: Pick<ChatHeaderProps, "task" | "onConvert">) {
@@ -58,12 +60,12 @@ function ConvertToTask({ task, onConvert }: Pick<ChatHeaderProps, "task" | "onCo
   )
 }
 
-/** The conversation and, from the first changed file on, the code. */
-function SecondRow({ task }: Pick<ChatHeaderProps, "task">) {
+/** The conversation, from the first changed file on the code, and what was saved as Markdown. */
+function SecondRow({ task, markdown }: Pick<ChatHeaderProps, "task" | "markdown">) {
   const layout = useTerminalLayout()
   const files = useTaskCode(task.id)?.files ?? 0
   const open = useCodeOpen(task.id)
-  const { tools } = useTaskBar()
+  const { place } = useTaskBar()
   const showCode = useCallback(() => openReviewWorkspace(task.id), [task.id])
   return (
     <div className="tb-steps" data-testid="chat-tabs">
@@ -71,17 +73,29 @@ function SecondRow({ task }: Pick<ChatHeaderProps, "task">) {
         <button
           type="button"
           className="tb-step"
-          aria-current={open ? undefined : "page"}
-          onClick={closeCode}
+          aria-current={open || markdown?.open ? undefined : "page"}
+          onClick={() => {
+            closeCode()
+            markdown?.onClose()
+          }}
         >
           <MessagesSquareIcon size={14} aria-hidden="true" />
           <span>Chat</span>
         </button>
         {files > 0 ? <CodeTabButton files={files} open={open} onOpen={showCode} /> : null}
+        {markdown ? (
+          <MarkdownTabButton
+            open={markdown.open && !open}
+            onOpen={() => {
+              closeCode()
+              markdown.onOpen()
+            }}
+          />
+        ) : null}
       </nav>
       {/* The Dock draws the Conversation and Terminal switch here. */}
-      <span ref={layout?.controls} className="q-chat-controls" hidden={open} />
-      <span ref={tools.set} className="tb-tools" />
+      <span ref={layout?.controls} className="q-chat-controls" hidden={open || markdown?.open} />
+      <span ref={place.set} className="tb-tools" />
     </div>
   )
 }
@@ -127,7 +141,7 @@ export function ChatHeader(props: ChatHeaderProps) {
           plainTerminalShown={props.plainTerminalShown}
         />
       </header>
-      <SecondRow task={task} />
+      <SecondRow task={task} markdown={props.markdown} />
     </div>
   )
 }

@@ -537,9 +537,9 @@ html.ql-framed .ql[data-header-version="2"][data-header-layout="current"][data-h
 .ql .code-row-1{display:flex;align-items:center;gap:8px;height:47px;padding:0 14px}
 .ql .code-row-1>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .ql .code-row-1 .sp{flex:1}
-.ql .two-rows>.tb-page-tools{display:inline-flex;align-items:center;gap:2px;flex:none;margin-left:12px}
+.ql .tb-page-tools{display:inline-flex;align-items:center;gap:2px;flex:none}
+.ql .md-mark{border:1px solid currentColor;border-radius:3px;padding:1px 2px;font:600 8px/1 var(--mono);opacity:.8}
 .ql .s3-approve{display:inline-flex;align-items:center;gap:8px}
-@container ql (max-width:1100px){.ql .tb-page-tools .tb-w2{display:none}}
 .ql .code-rows .two-rows>.dim{font-size:13px;white-space:nowrap;margin-right:6px}
 .ql .code-view{position:relative}
 .ql .code-view>.pop{position:absolute;z-index:5;right:0;top:calc(100% + 6px);min-width:200px}

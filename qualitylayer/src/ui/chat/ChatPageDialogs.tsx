@@ -1,7 +1,5 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { parseArtifactReference } from "../../core/artifact/reference.ts"
 import type { Api, TaskDetail } from "../api.ts"
-import { DocReader } from "../reader/DocReader.tsx"
 import type { RunWindow, useRuns, WorkflowController } from "../run-context.tsx"
 import { runTaskId } from "../runs-api.ts"
 import { StartWorkflow } from "./StartWorkflow.tsx"
@@ -55,60 +53,6 @@ export function ArchiveConfirmDialog({
             {busy ? "Stopping…" : "Stop and archive"}
           </button>
         </div>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-export function ChatDocumentDialog({
-  document,
-  task,
-  api,
-  theme,
-  onClose,
-}: {
-  document: ChatDocumentState | undefined
-  task: TaskDetail
-  api: Api
-  theme: string
-  onClose(): void
-}) {
-  if (!document) return null
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
-    >
-      <DialogContent className="q-chat-reader sm:max-w-[960px]" aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>{document.name}</DialogTitle>
-          <button type="button" className="q-btn sm" onClick={onClose}>
-            Back to conversation
-          </button>
-        </DialogHeader>
-        {document.error ? (
-          <p role="alert">{document.error}</p>
-        ) : document.markdown === undefined ? (
-          <p role="status">Opening document…</p>
-        ) : (
-          <DocReader
-            markdown={document.markdown}
-            theme={theme}
-            unfolded
-            loadArtifact={(name) => {
-              const ref = parseArtifactReference(name)
-              return api.artifactPage(
-                {
-                  scope: ref?.scope ?? "task",
-                  id: ref?.scope === "project" ? task.project : task.id,
-                },
-                ref?.file ?? name,
-              )
-            }}
-          />
-        )}
       </DialogContent>
     </Dialog>
   )

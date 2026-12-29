@@ -19,17 +19,19 @@ const BILLING = "#/task/platform~demo"
 const at = (moment, more = "") => `/app-demo/?moment=${moment}&story&run=plan-ready${more}${BILLING}`
 /** A page of the demo as its agent drew it, without the App around it. */
 const drawn = (file) => ({ url: new URL(`../../../../src/ui/demo/pages/${file}.html`, import.meta.url).href, height: 1000 })
-/** Opens a fact of the task's first row. The row measures its facts on a hidden copy, which comes first. */
+/** Opens a row of Behind this page. */
 const open = (fact) => async (page) => {
-  await page.locator(`button[data-fact="${fact}"]`).last().click()
-  await page.getByTestId("fact-panel").waitFor()
+  const row = page.getByTestId(BEHIND).locator(`button[data-fact="${fact}"]`)
+  await row.scrollIntoViewIfNeeded()
+  await row.click()
+  await page.getByTestId("behind-panel").waitFor()
 }
 
 /** The page a stop shows, inside its frame. */
 const inPage = (page) => page.getByTestId("stop-page").frameLocator("iframe").first()
 
-/** What a click on a fact opened. */
-const HEADER = "fact-panel"
+/** The rows, with what one of them opened. */
+const BEHIND = "behind-page"
 
 /** `clip`: the test id the picture is cut to; without one it is the window. */
 const PICTURES = {
@@ -41,8 +43,8 @@ const PICTURES = {
       await inPage(page).locator("p").first().click()
     },
   },
-  "line-decided": { url: at("plan-approve"), act: open("decided-with-you"), clip: HEADER },
-  "line-second": { url: at("plan-approve"), act: open("second-opinion"), clip: HEADER },
+  "line-decided": { url: at("plan-approve"), act: open("decided-with-you"), clip: BEHIND, height: 1500 },
+  "line-second": { url: at("plan-approve"), act: open("second-opinion"), clip: BEHIND, height: 1500 },
   // The demo always has its page; the App Model shows the same App when the page does not open.
   "stop-document": { url: new URL("../../app-model/stop-states.html?state=document", import.meta.url).href, wait: 6000 },
   "stop-question": { url: at("plan-choices") },

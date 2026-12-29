@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { WalkRound } from "../../core/review/walkthrough.ts"
 import { MenuHead } from "../shell/bar-menu.tsx"
-import { BarTools } from "../shell/bar-slots.tsx"
+import { BarPlace } from "../shell/bar-slots.tsx"
 import type { DiffLayout } from "./code-window.ts"
 import type { MarkdownMode, ReadingMode } from "./reading.ts"
 
@@ -241,7 +241,7 @@ export function CodeTools({
 }) {
   const files = newer === 1 ? "1 file" : `${newer} files`
   return (
-    <BarTools>
+    <BarPlace>
       <span className="tb-code-tools">
         {newer > 0 ? (
           <Button
@@ -264,6 +264,6 @@ export function CodeTools({
         <NextFile {...reading} />
         <ViewMenu reading={reading} />
       </span>
-    </BarTools>
+    </BarPlace>
   )
 }

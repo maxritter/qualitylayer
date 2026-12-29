@@ -197,6 +197,7 @@ export function TaskArtifactTopBar({
       }}
       facts={parts?.facts}
       tools={parts?.tools}
+      place={parts?.look}
       pageMenu={
         parts ? (
           <>

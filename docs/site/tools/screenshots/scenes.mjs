@@ -78,9 +78,11 @@ const READY_HANDLERS = {
     await page.getByRole("heading", { name: "Webhooks", exact: true }).waitFor({ state: "visible" });
   },
   "code-health": async (page) => {
-    // The checks open under the task's first row. The row measures its facts on a hidden copy, which comes first.
-    await page.locator('button[data-fact="stop-checks"]').last().click();
-    await page.getByTestId("stop-checks").getByText("Security scans", { exact: true }).waitFor({ state: "visible" });
+    // The checks open in their row of Behind this page.
+    await page.getByTestId("behind-page").locator('button[data-fact="stop-checks"]').click();
+    const checks = page.getByTestId("stop-checks");
+    await checks.getByText("Security scans", { exact: true }).waitFor({ state: "visible" });
+    await positionInScroller(checks, 40);
   },
   question: async (page) => {
     const card = page.getByTestId("focus-card").first();

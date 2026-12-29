@@ -1,5 +1,5 @@
-// The result at Verify's stop, in the browser on the demo adapter: the line of facts, the page the agent
-// drew with the rows under it, the recorded screens beside their designs, and the state after the merge.
+// The result at Verify's stop, in the browser on the demo adapter: the fact beside the task's name, the
+// page the agent drew with the rows under it, the recorded screens beside their designs, and the state after the merge.
 
 import { openFact } from "../helpers/task-facts.ts"
 import { expect, test } from "./fixtures.ts"
@@ -13,19 +13,19 @@ async function openReview(page: Parameters<typeof openMoment>[0], moment = "veri
   await expect(page.locator(REVIEW).getByTestId("artifact-page-frame")).toBeVisible()
 }
 
-test("verify: the facts open the checks behind them and lead to the rows", async ({ page }) => {
+test("verify: the fact leads to the rows, and the checks open under them", async ({ page }) => {
   await openReview(page)
   const review = page.locator(REVIEW)
   const facts = page.getByTestId("task-facts")
-  await facts.getByRole("button", { name: /All checks/ }).click()
-  const panel = page.getByTestId("fact-panel")
-  await expect(panel.getByTestId("stage-list")).toBeVisible()
-  await facts.getByRole("button", { name: /All checks/ }).click()
-  await expect(panel).toHaveCount(0)
   await facts.getByRole("button", { name: /6 of 6/ }).click()
   await expect(
     review.getByRole("heading", { name: "How it was proven", exact: true }),
   ).toBeInViewport()
+  await expect(facts.getByRole("button")).toHaveCount(1)
+  const checks = await openFact(page, "stop-checks")
+  await expect(checks.getByTestId("stage-list")).toBeVisible()
+  await page.getByRole("button", { name: /All checks/ }).click()
+  await expect(checks).toHaveCount(0)
 })
 
 test("verify: a screen shows what was built with the design a switch away", async ({ page }) => {

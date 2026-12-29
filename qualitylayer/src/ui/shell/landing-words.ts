@@ -5,13 +5,7 @@ import type { LandingState } from "../../core/ship/landing.ts"
 import { lifeWords, outcomeWords, waitingWords } from "../../core/ship/pr-words.ts"
 import { factoryApproved } from "../../core/ship/publish-choices.ts"
 import type { TaskSummary } from "../api.ts"
-import {
-  hasUnsettledFinalApproval,
-  landingOf,
-  landingWaits,
-  prOpen,
-  sinceOutsidePullRequest,
-} from "./landing-state.ts"
+import { hasUnsettledFinalApproval, landingOf, prOpen } from "./landing-state.ts"
 
 /**
  * The chip of the pull request an approval chose: "Opening pull request" from the click until
@@ -37,15 +31,21 @@ export function standingWords(landing: LandingState) {
 export const landedWords = ({ how, branch, base }: LandingState): string =>
   `${how !== "person" && branch !== null && branch === base ? "Committed to" : "Merged into"} ${base ?? "the base branch"}`
 
-/** "Approved · not merged yet", or what waits: "2 changes since your approval"; null once landed. */
-export function landingLine(task: Parameters<typeof landingWaits>[0]): string | null {
+type Landing = Parameters<typeof landingOf>[0] & Pick<TaskSummary, "pullRequest">
+
+/** "Approved · not merged yet"; null once landed. */
+export function landingLine(task: Landing): string | null {
   const landing = landingOf(task)
-  if (landing === null) return null
-  if (!prOpen(task) && landing.rewritten === true) return "Rewritten since your approval"
-  const n = sinceOutsidePullRequest(task).length + (landing.uncommitted?.changed?.length ?? 0)
-  return n > 0
-    ? `${n} ${n === 1 ? "change" : "changes"} since your approval`
-    : `Approved · ${standingWords(landing)}`
+  return landing === null ? null : `Approved · ${standingWords(landing)}`
+}
+
+/** What was made after the approval, for the ⋯ menu; null when nothing was. */
+export function sinceWords(task: Landing): string | null {
+  const landing = landingOf(task)
+  if (landing === null || prOpen(task)) return null
+  if (landing.rewritten === true) return "rewritten"
+  const n = landing.since.length + (landing.uncommitted?.changed?.length ?? 0)
+  return n > 0 ? String(n) : null
 }
 
 /** What stands in the header after the approval: one line, and what a hover adds to it. */
@@ -109,7 +109,7 @@ function savedApprovalHeader(
 
 /**
  * The one line in the header once the change is approved, where Approve was: what the change still
- * lacks, where it went, or that it changed since. Null before the approval, for a review (it ships
+ * lacks, or where it went. Null before the approval, for a review (it ships
  * nothing of its own) and for a task from before QualityLayer followed changes to their base.
  */
 export function landingHeader(
@@ -119,7 +119,6 @@ export function landingHeader(
   if (task.archived || (task.factory?.kind === "review" && task.pullRequest === undefined))
     return null
   const { landing } = task
-  if (landingWaits(task)) return { line: landingLine(task) ?? "Changed since your approval" }
   const pullRequest = pullRequestHeader(task)
   if (pullRequest !== null) return pullRequest
   if (landing?.state === "landed") return landedHeader(landing)
@@ -162,18 +161,16 @@ export function pullRequestLine(task: Pick<TaskSummary, "stage" | "pullRequest">
 }
 
 /**
- * The line of an open shipped task: what waits on the person first (a thread, or changes after the
- * approval), then its pull request, then that it is approved and not merged yet.
+ * The line of an open shipped task: its pull request with what waits on the person there, else that it is
+ * approved and not merged yet.
  */
 export function openLine(
   task: Pick<TaskSummary, "stage" | "pullRequest" | "landing">,
 ): string | null {
-  if (landingWaits(task)) return landingLine(task)
   return pullRequestLine(task) ?? landingLine(task)
 }
 
 /** What Home asks of the person for an open shipped task. */
-export function openMove(task: Parameters<typeof landingWaits>[0]): string {
-  if (landingWaits(task)) return "Approve change"
+export function openMove(task: Landing): string {
   return task.pullRequest !== undefined ? "Open the pull request" : "Open the task"
 }

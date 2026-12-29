@@ -1,13 +1,13 @@
 // A long document's sections, to see its shape and jump to a part: a column beside the
-// page where the window is wide enough, and a button in the task's second row where it is not.
+// page where the window is wide enough, and where it is not, a slim mark of them at the page's edge.
 // A jump goes through the reader's own jump links, so a section inside a fold opens.
 
 import { cn } from "cn"
-import { BotIcon, ListTreeIcon } from "lucide-react"
+import { BotIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { sharedValue } from "../hooks.ts"
+import { PageEdge } from "../shell/bar-slots.tsx"
 import { useMeasured } from "../shell/use-measured.ts"
 import {
   OUTLINE_MIN,
@@ -123,7 +123,18 @@ export function OutlineColumn(props: ListProps) {
   )
 }
 
-/** In the task's second row where they are not beside the page; it also names the file the page shows. */
+/** The sections as short lines at the page's edge, the one in view darker; a click lists them by name. */
+function SectionMarks({ entries, active }: Pick<ListProps, "entries" | "active">) {
+  return (
+    <span className="doc-marks" aria-hidden="true">
+      {entries.slice(0, 16).map(({ key, slug, level }) => (
+        <i key={key} data-level={level} data-active={slug === active || undefined} />
+      ))}
+    </span>
+  )
+}
+
+/** Where the sections are not beside the page; it also names the file the page shows. */
 export function OutlineButton({
   path,
   ...props
@@ -134,54 +145,56 @@ export function OutlineButton({
   const jumped = useRef(false)
   if (besideNow.use()) return null
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        if (next) jumped.current = false
-        setOpen(next)
-      }}
-    >
-      <PopoverTrigger
-        render={
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label="On this page"
-            title="On this page: the sections of this document"
-            data-testid="outline-button"
-          />
-        }
-      >
-        <ListTreeIcon aria-hidden="true" />
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        collisionPadding={8}
-        finalFocus={() => {
-          // The reader owns a chosen heading's jump. Refocusing Sections would scroll it back.
-          const keepFocus = !jumped.current
-          jumped.current = false
-          return keepFocus
+    <PageEdge>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          if (next) jumped.current = false
+          setOpen(next)
         }}
-        className="max-h-[min(70dvh,var(--available-height))] w-[min(320px,calc(100vw-16px))] min-w-0 overflow-hidden p-2"
       >
-        <p
-          className="m-0 mb-1.5 shrink-0 truncate px-2 font-mono text-[11.5px] text-muted-foreground"
-          title={path}
-          data-testid="doc-path"
+        <PopoverTrigger
+          render={
+            <button
+              type="button"
+              className="doc-edge"
+              aria-label="On this page"
+              title="On this page: the sections of this document"
+              data-testid="outline-button"
+            />
+          }
         >
-          {path}
-        </p>
-        <div className="min-h-0 overflow-y-auto" data-testid="outline-scroll">
-          <OutlineList
-            {...props}
-            onJump={(slug) => {
-              jumped.current = props.onJump(slug) !== false
-              setOpen(false)
-            }}
-          />
-        </div>
-      </PopoverContent>
-    </Popover>
+          <SectionMarks entries={props.entries} active={props.active} />
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          collisionPadding={8}
+          finalFocus={() => {
+            // The reader owns a chosen heading's jump. Refocusing Sections would scroll it back.
+            const keepFocus = !jumped.current
+            jumped.current = false
+            return keepFocus
+          }}
+          className="max-h-[min(70dvh,var(--available-height))] w-[min(320px,calc(100vw-16px))] min-w-0 overflow-hidden p-2"
+        >
+          <p
+            className="m-0 mb-1.5 shrink-0 truncate px-2 font-mono text-[11.5px] text-muted-foreground"
+            title={path}
+            data-testid="doc-path"
+          >
+            {path}
+          </p>
+          <div className="min-h-0 overflow-y-auto" data-testid="outline-scroll">
+            <OutlineList
+              {...props}
+              onJump={(slug) => {
+                jumped.current = props.onJump(slug) !== false
+                setOpen(false)
+              }}
+            />
+          </div>
+        </PopoverContent>
+      </Popover>
+    </PageEdge>
   )
 }

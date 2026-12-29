@@ -6,6 +6,8 @@ import { ArtifactHostProvider } from "./artifact/ArtifactPreview.tsx"
 import type { useTaskArtifacts } from "./artifact/TaskArtifact.tsx"
 import type { ClipboardCopy } from "./clipboard.ts"
 import { FileInBar } from "./docs/FileInBar.tsx"
+import { setDocumentFullSize } from "./docs/mode.ts"
+import { StepFiles, stepFileOf } from "./docs/StepFiles.tsx"
 import { defaultDoc, fileOf } from "./model.ts"
 import { checksForAgent } from "./reader/check-record.ts"
 import { OutlineButton, OutlineColumn, type OutlineEntry } from "./reader/DocOutline.tsx"
@@ -110,9 +112,28 @@ function buildDocReaderNode(opts: BuildDocReadersOpts, sectionTools: ReactNode):
   )
 }
 
-/** What the task's first row says of the file that is read; the steps' own pages say nothing here. */
+/**
+ * What stands for the file that is read: the switch between the steps' files, or in the task's first row
+ * the name of any other. The steps' own pages say nothing here.
+ */
 function buildFileInBar(opts: BuildDocReadersOpts): ReactNode {
   const { task, view, readsFile, readsPlanReview, fileInView, derived, api, open, onCopy } = opts
+  const stepFile = stepFileOf(view)
+  if (stepFile !== null && readsFile)
+    return (
+      <StepFiles
+        key={task.id}
+        task={task}
+        name={view}
+        back={{ label: "the task", onClick: () => open(derived.backTab?.key ?? defaultDoc(task)) }}
+        api={api}
+        onOpen={(name) => {
+          open(name)
+          setDocumentFullSize(true)
+        }}
+        onCopy={onCopy}
+      />
+    )
   if (derived.unopened !== undefined || !readsFile || (readsPlanReview && derived.showStepActions))
     return null
   return (

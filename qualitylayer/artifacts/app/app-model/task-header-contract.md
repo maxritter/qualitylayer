@@ -2,26 +2,34 @@
 
 ## Two rows · approved 27 December 2026
 
-Max approved the bars in `docs/artifacts/top-bars`. Where a dated section below describes a header, a step strip, an agent chip, a banner or a fold level, this section holds. Code: `TaskTopBar.tsx`, `StepTrack.tsx`, `StageTab.tsx`, `BarFacts.tsx`, `TaskAsk.tsx`, `TaskMoreMenu.tsx`, `PanelToggle.tsx`, `task-bar.css`; a page fills them through `bar-slots.tsx`. `steps-in-header.html` and `task-header-actions.html` show them.
+Max approved the bars in `docs/artifacts/top-bars`. Where a dated section below describes a header, a step strip, an agent chip, a banner or a fold level, this section holds. Code: `TaskTopBar.tsx`, `StepTrack.tsx`, `StageTab.tsx`, `BarFacts.tsx`, `BehindPage.tsx`, `StepFiles.tsx`, `TaskAsk.tsx`, `TaskMoreMenu.tsx`, `PanelToggle.tsx`, `task-bar.css`; a page fills them through `bar-slots.tsx`. `steps-in-header.html` and `task-header-actions.html` show them.
 
 **First row, the task:**
 
 - Project, name and the Board card. In an artifact or a file of the task, the task's name leads back and the name of what is open follows. Code opened over an artifact or a file reads *← its name / Code*: the arrow leads back to it. Over a step, the step's tab does.
 - **What it asks**, one request with one button: *A question for you* with Answer (*A question in Claude Code* with Show while the agent asks it in its own window), *Ready to build* with Start build, *Plan waits for you* with Open Plan. On the page that holds the decision nothing is said twice. A permission reads *Asks to run* and the command; **Answer…** shows everything the call will do, with Allow, a button that names the rule the agent would remember (“Allow `bun test:*` for this session”) where it is known, and Deny…. One that is too long to show has Deny… only, and Open terminal where the agent asks there (`conversation-permission-contract.md`). It stands beside the name, away from Approve.
-- **The facts:** *6 of 6 proven*, *8 decided with you*, or *Step 3 of 4* while agents build. A click opens what is behind one. A failed check or changed code stands first and never folds. The others fold into *+1*, or *Details* when none fits.
-- **The decision:** Request changes and Approve Plan or Approve result; after the approval one line and one button. At a factory's own stage it is that stage's.
-- **⋯:** *This page* (Copy as, Compare with what I last saw, Try a variation, Source and history, Memory), then *This task* (Mark as merged, Request review on GitHub…, Board, branch, Factory, What it cost, Show task folder, Archive, Delete…). Values stand quietly on the right.
+- **The fact:** *6 of 6 proven*, or *Step 3 of 4* while agents build. Beside it the worst of what can change the decision: *1 check failed*, *still red*, *red before this change*. *Code changed since this was checked* stands alone, because the count was given on other code. Comments never sent stand here too, or they would be lost. A click opens what is behind one. After the approval none of them stand here.
+- **The decision:** Request changes and Approve Plan or Approve result; after the approval *Approved* and Create pull request, or where the request stands. At a factory's own stage it is that stage's.
+- **The page's tools:** Edit and Share, quiet icons with their names in the tooltip, between the decision and ⋯.
+- **⋯**: this page first, then this task. *Changes since your approval* with their number stands there once something was made after it: the dialog shows the commits and the patch, and Approve change approves exactly what it showed.
 - **The agent button** while the panel is closed: the agent's mark with its state and *Agent*, or *No agent*. The arrow beside it says what the agent does now. Open, the panel's first tab carries the agent's name, and the arrow stands beside it.
 
-**Second row, its pages:**
+**Second row, where the person is:** (Max, 29 December 2026; `docs/artifacts/task-header`)
 
-- Every step by its name with its ring, three of them or ten, then **Code** with the number of files. Nothing scrolls before it folds: the page's tools lose their words, then finished steps become *3 done* and later ones *2 more*. The step in view and every one that runs, waits or failed keeps its name.
-- On the right what can be done with the open page: Edit, Share and On this page. With Code open: *0 of 61 viewed*, the previous and next file, and **View**; a page that is being edited under it keeps its tools beside them.
+- Every step by its name with its ring, three of them or ten, then **Code** with the number of files and **Markdown**. Finished steps fold into *3 done* and later ones into *2 more*; Code and Markdown keep their words. The step in view and every one that runs, waits or failed keeps its name.
+- **Markdown** opens the file of the step the person came from, or the last one written, in the page's place. Above it stand the three files by their own names (a factory calls its stages what it likes, the files keep these names) and *For you* or *For agents*. A step without its file says so in one short line. It is the Reader that Files opens; Files keeps every file. In a Chat it opens what the Chat saved.
+- At the right end only what moves around in the open page: *0 of 61 viewed*, the previous and next file and **View** with Code open; zoom and theme for an artifact; Conversation and Terminal in a Chat.
 - **Live · Verify** leads back to what runs now, from another step or an earlier round.
 
-**While a page is edited** its hint stands where the facts were, Undo, Redo, Cancel and Done take the tools' place, and the decision cannot be pressed. The open code covers the page, so the facts stand there again while it is open. A permission request stays visible.
+**On this page** lives with the page: short lines at its right edge, one a heading, the one in view darker. A click lists them by name. Where the window is wide enough a document's sections stand beside it by name. A page with fewer than three headings shows nothing.
 
-**A Chat** has the same two rows: Convert to task, ⋯ and its agent's menu in the first, Chat, Code, Conversation and Terminal in the second. With Code open its tools stand there too, and the conversation keeps its place under the code.
+**Behind this page**, under the rows of How it was proven, holds what changes no decision, a row each that opens in place: the checks (*6 checks passed, 1 not run*, with the reason under it), Decided with you, Screens, the second opinion, your comments, the original plan, what was amended. The list of the checks names one that did not run with its reason, and never counts it as passed.
+
+**While a page is edited** its hint stands where the facts were, Undo, Redo, Cancel and Done take the tools' place, and the decision is out of sight until the edit is finished. The open code covers the page, so the facts stand there again while it is open. A permission request stays visible.
+
+**A Chat** has the same two rows: Convert to task, ⋯ and its agent's menu in the first, Chat, Code, Markdown, Conversation and Terminal in the second. With Code open its tools stand there too, and the conversation keeps its place under the code.
+
+**Home, the sidebar and the Board** ask for nothing when something was made after the approval: the task stays under Recently finished as *Approved · not merged yet*. A thread or a failing check on its pull request, and a fix to push to an open one, still bring it back to Needs you.
 
 # Earlier decisions
 

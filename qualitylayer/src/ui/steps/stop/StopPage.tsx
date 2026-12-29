@@ -8,6 +8,7 @@ import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
 import { editHint } from "../../artifact/edit/edit-notes.ts"
 import { openReviewWorkspace } from "../../review-workspace/open.ts"
 import { useBarEditing } from "../../shell/bar-slots.tsx"
+import { finalApproved } from "../../shell/lines.ts"
 import type { StepDocument } from "../../step-page/document.ts"
 import type { StepLive } from "../../step-page/live.ts"
 import { type FactoryPlace, factoryPlace } from "../progress/place.ts"
@@ -15,6 +16,7 @@ import { StageFrame, type StageFrameProps } from "../StageFrame.tsx"
 import { StageCard } from "../stage-card/StageCard.tsx"
 import { stageText } from "../stage-card/stage-text.ts"
 import type { StageView } from "../stage-view.ts"
+import { BehindPage } from "./BehindPage.tsx"
 import { DrawnPage } from "./DrawnPage.tsx"
 import type { DecidedRow } from "./decided-rows.ts"
 import { EditViews } from "./EditViews.tsx"
@@ -246,7 +248,11 @@ export function StopPage(props: StopPageProps): ReactElement {
       lines={
         <>
           {facts === null ? null : (
-            <StopFactsLine facts={facts} behind={factsPanels({ task, view, now: stop.now })} />
+            <StopFactsLine
+              facts={facts}
+              approved={view.surface === "verify" && finalApproved(task)}
+              behind={factsPanels({ task, view, now: stop.now })}
+            />
           )}
           <StopPageLines
             stop={props}
@@ -277,6 +283,9 @@ export function StopPage(props: StopPageProps): ReactElement {
     >
       <Drawn props={props} stop={stop} />
       <UnderPage props={props} stop={stop} />
+      {stop.editing.aside ? null : (
+        <BehindPage column={stop.shown === null ? null : (stop.drawn?.column ?? null)} />
+      )}
       <Dialogs props={props} stop={stop} />
     </StageFrame>
   )

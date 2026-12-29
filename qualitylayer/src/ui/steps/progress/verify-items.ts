@@ -178,10 +178,18 @@ type NotRun = StopFacts["notRun"]
 /** Verify's work that can be due without a lane that says it did not run. */
 const WITHOUT_LANE = new Set<string | undefined>([BLOCK_NAMES.qlty, TITLE.second])
 
-/** What the line above the page counts as not run and no row names yet. */
-const missedItems = (notRun: NotRun, items: readonly StageItem[]): StageItem[] =>
+/** What the facts count as not run and no row names yet: a project command too, which no pass covers. */
+const missedItems = (
+  notRun: NotRun,
+  items: readonly StageItem[],
+  commands: ReadonlySet<string>,
+): StageItem[] =>
   notRun
-    .filter(({ name }) => WITHOUT_LANE.has(name) && !items.some(({ title }) => title === name))
+    .filter(
+      ({ name }) =>
+        commands.has(name) ||
+        (WITHOUT_LANE.has(name) && !items.some(({ title }) => title === name)),
+    )
     .map(({ name, why = "" }) => ({
       key: `not-run-${name}`,
       title: name,
@@ -213,5 +221,8 @@ export function verifyItems(
     ...lanes.map((lane) => laneItem(lane, task, proof, run.activity)),
     ...(place ? reviewItems(place, added) : []),
   ]
-  return [...items, ...missedItems(notRun, items), ...fixItem(run)]
+  const commands = new Set(
+    task.verifyActivity?.projectChecks?.commands.map(({ command }) => command),
+  )
+  return [...items, ...missedItems(notRun, items, commands), ...fixItem(run)]
 }

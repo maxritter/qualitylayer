@@ -14,6 +14,7 @@ import {
   useDocumentFullSize,
   useDocumentReturn,
 } from "./docs/mode.ts"
+import { stepFileOf } from "./docs/StepFiles.tsx"
 import { useViewportWidth } from "./hooks.ts"
 import { stepView, viewedStep } from "./model.ts"
 import { buildsNextLine } from "./outside.ts"
@@ -49,6 +50,8 @@ function isFileReaderView(opts: {
   view: string
 }): boolean {
   const { isDoc, fileInView, fullDocument, at, pageStep, task, view } = opts
+  // The agents' file of a step is only read: no decision stands above it.
+  if (isDoc && stepFileOf(view)?.whose === "agents") return true
   if (!isDoc || fileInView === undefined) return false
   if (fullDocument || at !== undefined || pageStep === null) return true
   return view !== stepView(task, pageStep)

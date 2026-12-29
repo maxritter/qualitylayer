@@ -11,6 +11,7 @@ export function FileInBar({
   detail,
   name,
   file,
+  step,
   back,
   api,
   onCopy,
@@ -21,7 +22,7 @@ export function FileInBar({
   api: Pick<Api, "openFile">
   onCopy: (text: string, note: string) => void
 }) {
-  useBarReading({ name, back })
+  useBarReading({ name, step, back })
   if (file === undefined) return null
   return (
     <BarMenu id="file" rank={1}>

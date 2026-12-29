@@ -13,7 +13,7 @@ const MIN = 60_000
 /** What the demo's approval leaves: agents never commit, so the approved files wait for their commit. */
 export const demoLanding = (
   task: Pick<TaskDetail, "slug" | "closing"> & { branch?: string | null },
-  /** `?landing=changes` in the address: a commit already came after the approval, to see Approve change. */
+  /** `?landing=changes` in the address: a commit already came after the approval. */
   changed = typeof location !== "undefined" &&
     new URLSearchParams(location.search).get("landing") === "changes",
 ): LandingState => ({

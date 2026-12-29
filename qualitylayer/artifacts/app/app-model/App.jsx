@@ -1035,7 +1035,7 @@ window.QL_WNN_MODE ??= "proposed";
     const settled = s.route.view === "task" && s.route.step === "review" && app.v.stage === "review" && s.approved && s.moment !== "approved-opening" && !/^pr-/.test(s.moment);
     const landed = ["merged", "on-main"].includes(s.landing);
     const landingLine = !settled ? null
-      : <span key="landing-line" className="dim" role="status">{landed ? "Merged into main" : s.landing === "unpushed" ? "Approved. Not pushed yet." : "Approved. Ready for a pull request."}</span>;
+      : <span key="landing-line" className="dim" role="status">{landed ? "Merged into main" : s.landing === "unpushed" ? "Approved. Not pushed yet." : "Approved"}</span>;
     const createRequest = !settled || s.landing === "unpushed" ? null
       : landed ? <QL.Btn key="follow-up" sm icon="plus" onClick={() => app.toast("Opens New task with this task named")}>Start a follow-up</QL.Btn>
       : <QL.Btn key="create-pr" className="create-pr-action" sm pri icon="git-pull-request" onClick={() => app.toast("Opens the sheet that commits, pushes and opens the pull request")}>Create pull request</QL.Btn>;
@@ -1074,7 +1074,7 @@ window.QL_WNN_MODE ??= "proposed";
     if (chatBar) {
       const view = kept.findIndex(child => child?.type === QL.ChatViewSwitch || child?.props?.className === "ses-switch");
       const [views] = view >= 0 ? kept.splice(view, 1) : [];
-      return <div className="chat-rows">{React.cloneElement(bar, {}, kept)}<div className="workspace-track two-rows"><nav className="connected-steps s3" aria-label="The Chat’s pages"><button type="button" aria-current="step"><QL.Icon name="messages-square" size={14} /><span>Chat</span></button><button type="button" className="tb-code-tab" onClick={() => QL.openWorkspace(app, null)}><QL.Icon name="file-diff" size={14} /><span>Code</span><small>5</small></button></nav>{views}</div></div>;
+      return <div className="chat-rows">{React.cloneElement(bar, {}, kept)}<div className="workspace-track two-rows"><nav className="connected-steps s3" aria-label="The Chat’s pages"><button type="button" aria-current="step"><QL.Icon name="messages-square" size={14} /><span>Chat</span></button><button type="button" className="tb-code-tab" onClick={() => QL.openWorkspace(app, null)}><QL.Icon name="file-diff" size={14} /><span>Code</span><small>5</small></button><button type="button" className="tb-code-tab" onClick={() => app.toast("Opens the step's Markdown file in the page's place")}><span className="md-mark" aria-hidden="true">M↓</span><span>Markdown</span></button></nav>{views}</div></div>;
     }
     return React.cloneElement(bar, {}, kept);
   };
@@ -1087,7 +1087,7 @@ window.QL_WNN_MODE ??= "proposed";
     React.useLayoutEffect(() => {
       // This App's own header: a page that draws two App frames must not move one's actions into the other's.
       const root = probe.current?.closest(".ql");
-      setHost(enabled ? (root?.querySelector("#wnn-top-actions") || document.getElementById("wnn-top-actions")) : null);
+      setHost(enabled ? ((root ?? document).querySelector("#wnn-top-actions, #review-header-approval")) : null);
     }, [enabled, app.s.route.step, app.s.moment, app.width]);
     if (!enabled || !track) return track;
     const rows = React.Children.toArray(track.props.children);
@@ -1111,19 +1111,18 @@ window.QL_WNN_MODE ??= "proposed";
       if (node.props.className === "model-approval-tip") return React.cloneElement(node, {}, "Answer the remaining call before approving the Plan.");
       return node;
     }));
-    // The second row: every step by its name, then the changed files (StepTrack.tsx).
+    // The second row is where the person is: every step by its name, the changed files, the steps' Markdown (StepTrack.tsx).
     const files = !["discuss", "research", "plan", "outline"].includes(app.v.stage) ? QL.data.pr.files : 0;
-    const steps = nav.map(child => React.cloneElement(child, {}, child.props.children, files > 0 ? <button type="button" key="code" className="tb-code-tab" onClick={() => QL.openWorkspace(app, null)}><QL.Icon name="file-diff" size={14} /><span>Code</span><small>{files}</small></button> : null));
-    // Its right end holds what can be done with the page of a stop (PageActions.tsx): Edit until the decision, Share, On this page.
+    const steps = nav.map(child => React.cloneElement(child, {}, child.props.children, files > 0 ? <button type="button" key="code" className="tb-code-tab" onClick={() => QL.openWorkspace(app, null)}><QL.Icon name="file-diff" size={14} /><span>Code</span><small>{files}</small></button> : null, <button type="button" key="markdown" className="tb-code-tab" onClick={() => app.toast("Opens the step's Markdown file in the page's place")}><span className="md-mark" aria-hidden="true">M↓</span><span>Markdown</span></button>));
+    // Beside the decision in the first row: Edit until it is made, and Share (PageActions.tsx). The sections stand at the page's edge.
     const { step } = app.s.route;
     const stop = (step === "plan" && ["approve", "decisions"].includes(app.v.gateStep)) || (step === "review" && ["review", "shipped"].includes(app.v.stage));
     const decided = app.s.approved || app.v.stage === "shipped";
     const tools = stop && !app.s.reading ? <span key="tools" className="tb-page-tools" role="group" aria-label="This page">
-      {decided ? null : <QL.Btn sm quiet icon="pencil" aria-label="Edit" title="Edit: rewrite it, or tell the agent what to change" onClick={() => app.toast("The page is edited in place; the Workflow model shows it")}><span className="tb-w2">Edit</span></QL.Btn>}
-      <QL.Btn sm quiet icon="share-2" aria-label="Share" onClick={() => app.toast("Opens Share with Link and File")}><span className="tb-w2">Share</span></QL.Btn>
-      <QL.IconBtn icon="list-tree" label="On this page" onClick={() => app.toast("Lists the page's sections")} />
+      {decided ? null : <QL.Btn sm quiet icon="pencil" aria-label="Edit" title="Edit: rewrite it, or tell the agent what to change" onClick={() => app.toast("The page is edited in place; the Workflow model shows it")} />}
+      <QL.Btn sm quiet icon="share-2" aria-label="Share" title="Share" onClick={() => app.toast("Opens Share with Link and File")} />
     </span> : null;
-    return <>{React.cloneElement(strip, { className: "workspace-track two-rows" }, steps.concat(tools, <i key="probe" ref={probe} hidden />))}{rows.slice(1)}{host ? ReactDOM.createPortal(actions, host) : null}</>;
+    return <>{React.cloneElement(strip, { className: "workspace-track two-rows" }, steps.concat(<i key="probe" ref={probe} hidden />))}{rows.slice(1)}{host ? ReactDOM.createPortal(host.id === "wnn-top-actions" ? [actions, tools] : tools, host) : null}</>;
   };
 })();
 

@@ -1,14 +1,9 @@
-// The header after the approval, where Approve stood: one line that says what the change still lacks
-// or where it went, and the one button that goes with it. Approve change approves the commits made
-// since and nothing else; it never reopens the workflow. Mark as merged waits in the More menu.
+// The header after the approval, where Approve stood: the one button that does the next thing, and a line
+// only for what that button does not say. What was made after the approval asks for nothing here: the
+// Create pull request dialog names it before anything goes out, and the ⋯ menu shows and approves it at
+// any time. Approving it approves that head and nothing else. Mark as merged is in the ⋯ menu too.
 
-import {
-  CheckIcon,
-  ExternalLinkIcon,
-  FileTextIcon,
-  GitPullRequestIcon,
-  PlusIcon,
-} from "lucide-react"
+import { ExternalLinkIcon, GitPullRequestIcon, HistoryIcon, PlusIcon } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { pendingHead } from "../../../core/ship/landing-pending.ts"
@@ -16,8 +11,10 @@ import type { TaskDetail } from "../../api.ts"
 import { startFollowUp } from "../../follow-up.ts"
 import type { TaskSurfaceProps } from "../../interaction/props.ts"
 import { useWatchOnly, WatchOnlyHint } from "../../kit/WatchOnly.tsx"
+import { MenuEntry } from "../../shell/bar-menu.tsx"
+import { BarMenu } from "../../shell/bar-slots.tsx"
 import { approvalMessage } from "../../shell/landing-state.ts"
-import { finalApproved, landingHeader, landingOf, landingWaits, prOpen } from "../../shell/lines.ts"
+import { finalApproved, landingHeader, landingOf, prOpen, sinceWords } from "../../shell/lines.ts"
 import { CreatePrSheet, canCreatePullRequest, factoryApproved } from "./CreatePrSheet.tsx"
 import { LandingDiffDialog } from "./LandingDiffDialog.tsx"
 import { forgeNameOf } from "./PullRequestList.tsx"
@@ -39,54 +36,38 @@ function CreatePullRequest({ onClick }: { onClick: () => void }) {
   )
 }
 
-/** What was made since the approval: read it, then approve exactly that head. */
-function ApproveChange({ surface, head }: SlotProps & { head: string }) {
+/** What was made since the approval, in the ⋯ menu: read it, then approve exactly that head. */
+function SinceApproval({ surface }: SlotProps) {
   const { task, api, reload } = surface
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [viewing, setViewing] = useState(false)
   const watchOnly = useWatchOnly()
-  const approve = async () => {
-    if (saving) return
-    setSaving(true)
-    setError(null)
-    try {
-      if (!task.landing?.scope) throw new Error("Refresh Review before approving this change.")
-      await api.approveChange(task.id, head, task.landing.scope)
-      reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The change could not be approved.")
-    } finally {
-      setSaving(false)
-    }
+  const words = sinceWords(task)
+  const head = pendingHead(landingOf(task))
+  if (words === null || head === null) return null
+  const approve = async (shown: string) => {
+    if (!task.landing?.scope) throw new Error("Open the task again before approving this change.")
+    await api.approveChange(task.id, shown, task.landing.scope)
+    reload()
   }
   return (
     <>
-      {error === null ? null : (
-        <span role="alert" className="review-approval-error">
-          {error}
-        </span>
-      )}
-      <Button variant="outline" data-testid="view-the-change" onClick={() => setViewing(true)}>
-        <FileTextIcon size={14} aria-hidden="true" />
-        View the change
-      </Button>
-      <WatchOnlyHint on={watchOnly}>
-        <Button
-          disabled={saving || watchOnly}
-          data-testid="approve-change"
-          onClick={() => void approve()}
+      <BarMenu id="since-approval" part="moment">
+        <MenuEntry
+          icon={<HistoryIcon aria-hidden="true" />}
+          note={words}
+          data-testid="since-approval"
+          onClick={() => setViewing(true)}
         >
-          <CheckIcon size={14} aria-hidden="true" />
-          {saving ? "Saving…" : "Approve change"}
-        </Button>
-      </WatchOnlyHint>
+          Changes since your approval
+        </MenuEntry>
+      </BarMenu>
       <LandingDiffDialog
         taskId={task.id}
         api={api}
         commits={task.landing?.since ?? []}
         open={viewing}
         onOpenChange={setViewing}
+        onApprove={watchOnly ? undefined : approve}
       />
     </>
   )
@@ -95,8 +76,6 @@ function ApproveChange({ surface, head }: SlotProps & { head: string }) {
 /** The one button that goes with the line; none where nothing is left to do here. */
 function Move({ surface, create }: SlotProps & { create: () => void }): ReactNode {
   const { task } = surface
-  const head = pendingHead(landingOf(task))
-  if (landingWaits(task) && head !== null) return <ApproveChange surface={surface} head={head} />
   if (prOpen(task) && task.pullRequest?.url)
     return (
       <Button
@@ -116,19 +95,22 @@ function Move({ surface, create }: SlotProps & { create: () => void }): ReactNod
         Start a follow-up
       </Button>
     )
-  return (finalApproved(task) || factoryApproved(task)) && canCreatePullRequest(task) ? (
-    <CreatePullRequest onClick={create} />
-  ) : null
+  return createsRequest(task) ? <CreatePullRequest onClick={create} /> : null
 }
+
+const createsRequest = (task: TaskDetail): boolean =>
+  Boolean(finalApproved(task) || factoryApproved(task)) && canCreatePullRequest(task)
 
 export function LandingActions({ surface }: SlotProps) {
   const [creating, setCreating] = useState(false)
   const header = landingHeader(surface.task)
   if (header === null) return null
   const { line, hint, href } = header
-  const titles = [hint ?? line, approvalMessage(surface.task, true)].filter(Boolean)
+  const titles = [line, hint, approvalMessage(surface.task, true)].filter(Boolean)
   // The open request's address stands on its button.
   const link = prOpen(surface.task) ? undefined : href
+  // Beside Create pull request the change needs no second sentence.
+  const said = createsRequest(surface.task) ? "Approved" : line
   return (
     <fieldset
       className="ir-plan-approval review-header-actions ld-header"
@@ -137,7 +119,7 @@ export function LandingActions({ surface }: SlotProps) {
     >
       <span className="ld-line" role="status" title={titles.join("\n")} data-testid="landing-line">
         {link === undefined ? (
-          line
+          said
         ) : (
           <a href={link} target="_blank" rel="noreferrer">
             {line}
@@ -153,6 +135,7 @@ export function LandingActions({ surface }: SlotProps) {
         api={surface.api}
         reload={surface.reload}
       />
+      <SinceApproval surface={surface} />
     </fieldset>
   )
 }

@@ -29,7 +29,10 @@ export type ArtifactBarParts = {
   facts: readonly Fact[]
   /** How to edit, while the page is edited; it stands where the facts were. */
   hint: string | null
+  /** Edit and Share. */
   tools: ReactNode
+  /** How large and in which theme it is drawn. */
+  look: ReactNode
   /** The part of the ⋯ menu that belongs to the page. */
   menu: ReactNode
 }
@@ -155,24 +158,22 @@ function Share({ viewer, props, openShare }: Shared) {
   )
 }
 
+function Look({ viewer: { view, inCanvas } }: Pick<Input, "viewer">) {
+  if (inCanvas) return null
+  return (
+    <>
+      <ZoomTools zoom={view.zoom} scale={view.scale} onStep={view.step} onZoom={view.showZoom} />
+      <ThemeTool theme={view.theme} differs={view.themeDiffers} onTheme={view.setTheme} />
+    </>
+  )
+}
+
 function Tools(input: Shared) {
   const { viewer, props } = input
-  const { view, editor, inCanvas, feedback } = viewer
+  const { editor, feedback } = viewer
   const waiting = feedback.comments.count
   return (
     <>
-      {inCanvas ? null : (
-        <>
-          <ZoomTools
-            zoom={view.zoom}
-            scale={view.scale}
-            onStep={view.step}
-            onZoom={view.showZoom}
-          />
-          <ThemeTool theme={view.theme} differs={view.themeDiffers} onTheme={view.setTheme} />
-          <Divider />
-        </>
-      )}
       {editor?.on ? (
         <EditActions editor={editor} comments={waiting} sends={sendsOf(props.tell, waiting)} />
       ) : (
@@ -210,6 +211,7 @@ function useParts(input: BarInput): ArtifactBarParts {
     facts: editing ? [] : factsOf(input, onSource, link),
     hint: editing && !viewer.inCanvas ? editHint(editor) : null,
     tools: <Tools viewer={viewer} props={props} openShare={openShare} />,
+    look: <Look viewer={viewer} />,
     menu: (
       <>
         <ArtifactMenuItems
@@ -251,7 +253,13 @@ export function ArtifactPageBar(input: BarInput) {
       }
       facts={parts.facts}
       hint={parts.hint}
-      tools={parts.tools}
+      tools={
+        <>
+          {parts.look}
+          {viewer.inCanvas ? null : <Divider />}
+          {parts.tools}
+        </>
+      }
       more={
         <ArtifactMenu ref={viewer.menuButton} own={props.ownItems}>
           {parts.menu}

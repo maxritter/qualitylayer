@@ -13,7 +13,6 @@ import { openLine } from "./landing-words.ts"
 export {
   finalApproved,
   landingOf,
-  landingWaits,
   openWaits,
   prOpen,
   prWaits,
@@ -29,6 +28,7 @@ export {
   pullRequestChip,
   pullRequestLine,
   shippedWord,
+  sinceWords,
   standingWords,
 } from "./landing-words.ts"
 

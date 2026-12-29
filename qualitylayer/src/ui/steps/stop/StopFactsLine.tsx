@@ -1,5 +1,7 @@
-// QualityLayer's own facts of a stop, in the task's first row. They come from the records only, and
-// stand outside the page's own frame, so they are what an approval rests on. A click shows what is behind.
+// QualityLayer's own facts of a stop. They come from the records only, and stand outside the page's own
+// frame, so they are what an approval rests on. The task's first row holds the count, and beside it one
+// problem that can change the decision; the others, a check that did not run among them, stand under the
+// page with their reason (BehindPage.tsx). Once the person has approved, all of them do.
 
 import {
   CircleSlashIcon,
@@ -75,6 +77,9 @@ export function factChips(facts: StopFacts): FactChip[] {
       opens: "proof",
       ...(points.failed > 0 ? { tone: "danger" as const } : {}),
     })
+  // A check that did not run changes no count into a pass: it is said with those that did, and why.
+  const missed = notRun.map(({ name, why }) => (why ? `${name}: ${why}` : name)).join("\n")
+  const passed = checks !== null && checks.failed === 0 && checks.passed > 0
   if (checks !== null && checks.failed > 0)
     chips.push({
       key: "failed",
@@ -83,24 +88,38 @@ export function factChips(facts: StopFacts): FactChip[] {
       tone: "danger",
       opens: "checks",
     })
-  else if (checks !== null && checks.passed > 0)
+  else if (passed)
     chips.push({
       key: "checks",
       strong: clean ? "All checks" : plural(checks.passed, "check"),
-      words: "passed",
+      words: notRun.length > 0 ? `passed, ${notRun.length} not run` : "passed",
       opens: "checks",
+      ...(missed ? { title: missed } : {}),
     })
-  if (notRun.length > 0)
+  if (notRun.length > 0 && !passed)
     chips.push({
       key: "not-run",
       strong: plural(notRun.length, "check"),
       words: "not run",
       tone: "warn",
       opens: "checks",
-      title: notRun.map(({ name, why }) => (why ? `${name}: ${why}` : name)).join("\n"),
+      title: missed,
     })
   chips.push(...redChips(red), ...movedChips(facts))
   return chips
+}
+
+/** A check that failed or is red, or code nobody checked: worth knowing before the approval. */
+const DECIDES: readonly FactKey[] = ["failed", "kept", "red", "moved"]
+
+/** What the first row says: how much is proven, and the worst of what can change the decision. */
+export function headKeys(chips: readonly FactChip[]): ReadonlySet<FactKey> {
+  const said = chips.map(({ key }) => key)
+  const calm = said.includes("points") ? "points" : "checks"
+  const worst = DECIDES.find((key) => said.includes(key))
+  // The count was given on the code before it changed: it stands with the proof, not beside this.
+  if (worst === "moved") return new Set([worst])
+  return new Set(worst ? [calm, worst] : [calm])
 }
 
 const ICONS: Record<FactKey, LucideIcon> = {
@@ -117,13 +136,18 @@ const TONE = { danger: "bad", warn: "warn" } as const
 
 export function StopFactsLine({
   facts,
+  approved,
   behind,
 }: {
   facts: StopFacts
+  /** The decision is made: nothing here can change it. */
+  approved: boolean
   /** A count with nothing behind it is plain text. */
   behind: { proof?: Behind | undefined; checks?: Behind | undefined }
 }): ReactNode {
-  return factChips(facts).map(({ key, strong, words, tone, opens, title }, at) => {
+  const chips = factChips(facts)
+  const head = headKeys(chips)
+  return chips.map(({ key, strong, words, tone, opens, title }, at) => {
     const to = opens === undefined ? undefined : behind[opens]
     return (
       <BarFact
@@ -135,6 +159,7 @@ export function StopFactsLine({
         words={words}
         tone={tone && TONE[tone]}
         title={title}
+        behind={approved || !head.has(key)}
         onOpen={to && "open" in to ? to.open : undefined}
       >
         {to && "panel" in to ? to.panel : undefined}

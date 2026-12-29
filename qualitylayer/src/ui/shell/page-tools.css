@@ -1,0 +1,82 @@
+/* What is done with the page, beside the decision: quiet marks whose names are in their tooltips. */
+.tb-head .tb-tools > [data-testid="stop-edit"],
+.tb-head .tb-tools > [data-testid="artifact-edit"],
+.tb-head .tb-tools [data-testid="share-trigger"] {
+  width: 28px;
+  padding: 0;
+}
+
+.tb-head .tb-tools > [data-testid="stop-edit"] > span,
+.tb-head .tb-tools > [data-testid="artifact-edit"] > span,
+.tb-head .tb-tools [data-testid="share-trigger"] > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tb-head .tb-tools:not(:has(.tb-edit)) {
+  margin-left: 2px;
+}
+
+/* The open code covers the page: only an edit that is not finished keeps its tools. */
+.tb-head .tb-tools[data-covered="true"] > :not(.tb-edit) {
+  display: none;
+}
+
+/* An edit is finished first: until then its own button is the filled one. */
+.tb-head .tb-decide:disabled {
+  display: none;
+}
+
+/* The page's sections, as short lines at its own edge; a click names them. */
+.tb-edge {
+  position: sticky;
+  z-index: 6;
+  top: 0;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+}
+
+.doc-edge {
+  display: grid;
+  align-content: start;
+  justify-items: end;
+  flex: none;
+  height: max-content;
+  margin: 12px 0 0;
+  padding: 8px 4px 8px 8px;
+  border: 0;
+  border-radius: 8px 0 0 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.doc-marks {
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+}
+
+.doc-marks i {
+  width: 11px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ql-border-strong);
+}
+
+.doc-marks i[data-level="3"] {
+  width: 7px;
+}
+
+.doc-marks i[data-active],
+.doc-edge:is(:hover, [data-popup-open]) .doc-marks i {
+  background: var(--ql-text);
+}
+
+.doc-edge:focus-visible {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: -2px;
+}

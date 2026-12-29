@@ -20,6 +20,7 @@ import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { fakePtyAgent } from "../helpers/ptyAgent.ts"
 import { shipstatic } from "../helpers/shipstatic.ts"
+import { openFact } from "../helpers/task-facts.ts"
 import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 import { webExpect } from "../helpers/webExpect.ts"
@@ -252,15 +253,6 @@ async function into(page: Page, dialog: Locator, { cwd }: Project) {
     .click()
 }
 
-/** A fact in the task's first row, or behind the button for those that do not fit. */
-async function openFact(page: Page, name: RegExp) {
-  const fact = page.getByRole("button", { name })
-  const more = page.getByTestId("more-facts")
-  await webExpect(fact.or(more).first()).toBeVisible()
-  if (!(await fact.isVisible())) await more.click()
-  await fact.first().click()
-}
-
 async function withCodex(page: Page, card: Locator) {
   const agent = card.getByRole("combobox", { name: "New task: agent" })
   if ((await agent.textContent())?.includes("Codex")) return
@@ -367,7 +359,7 @@ test.skipIf(!on)(
     await goTo(at, planHash(there, copy))
     await webExpect(page.getByTestId("stop-page")).toBeVisible()
     // What came with it stands at the end of the plan they were sent, for the person too.
-    await openFact(page, /The plan you were sent/)
+    await openFact(page, "original-line")
     await page.getByRole("button", { name: "Open original plan" }).first().click()
     const sent = page.locator("iframe[title='Original plan']").last().contentFrame()
     await webExpect(sent.getByText("Comments that came with this plan")).toBeVisible()
@@ -395,7 +387,7 @@ test.skipIf(!on)(
     await webExpect(
       page.getByTestId("stop-page").locator("iframe").first().contentFrame().locator("h1"),
     ).toContainText("and the commit")
-    await openFact(page, /comments? of yours/)
+    await openFact(page, "stop-comments")
     await webExpect(page.getByTestId("stop-comments").first()).toBeVisible()
     await shot(page, "plan-came-back")
     expect(await slugs(here)).toEqual([slug])

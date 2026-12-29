@@ -1,7 +1,7 @@
 // After the approval the chat stays open (App Model: review-approved, the landing states), on the demo
-// adapter: the header says the change is ready for a pull request and offers one, Mark as merged
-// waits in the More menu, and once it landed the header offers a follow-up. With `?landing=changes` a
-// commit came after the approval: View the change and Approve change, and the row under Needs you.
+// adapter: the header offers a pull request, Mark as merged waits in the More menu, and once it landed the
+// header offers a follow-up. With `?landing=changes` a commit came after the approval: it asks for nothing,
+// and the More menu shows it and approves exactly that.
 
 import type { Page } from "@playwright/test"
 import { expect, openNavigation, test } from "./fixtures.ts"
@@ -30,8 +30,11 @@ test("approve leaves the task landing; Mark as merged lands it and offers a foll
   await approve(page)
   const line = page.getByTestId("landing-line")
   // Agents never commit: the approved files wait for the pull request's commit.
-  await expect(line).toHaveText("Approved. Ready for a pull request.")
-  await expect(line).toHaveAttribute("title", /commit of your own counts too/)
+  await expect(line).toHaveText("Approved")
+  await expect(line).toHaveAttribute(
+    "title",
+    /Ready for a pull request[\s\S]*commit of your own counts/,
+  )
   await expect(page.getByTestId("right-sidebar")).toContainText("Claude Code")
   await expect(page.getByRole("button", { name: "Create pull request" })).toBeVisible()
   // The conversation is not closed by the approval.
@@ -53,20 +56,23 @@ test("approve leaves the task landing; Mark as merged lands it and offers a foll
   )
 })
 
-test("a commit after the approval waits for Approve change under Needs you", async ({ page }) => {
+test("a commit after the approval asks for nothing, and is shown and approved from the menu", async ({
+  page,
+}) => {
   await page.goto("/app-demo/?moment=verify&landing=changes#/task/demo")
   await expect(page.getByTestId("task-view")).toBeVisible()
   await approve(page)
   const line = page.getByTestId("landing-line")
-  await expect(line).toHaveText("1 change since your approval")
-  await expect(page.getByRole("button", { name: "Approve change" })).toBeVisible()
+  await expect(line).toHaveText("Approved")
+  await expect(page.getByRole("button", { name: "Create pull request" })).toBeVisible()
   await openNavigation(page)
-  const row = page.getByTestId("task-item").filter({ hasText: "Usage-based billing" })
-  await expect(row).toContainText("1 change since your approval")
+  await expect(page.getByText("since your approval")).toHaveCount(0)
   await tooltipsSettled(page)
 
-  // What Approve change approves is what View the change shows: the commits and their patch.
-  await page.getByRole("button", { name: "View the change" }).click()
+  // What Approve change approves is what stands above it: the commits and their patch.
+  const since = page.getByRole("menuitem", { name: /Changes since your approval/ })
+  await page.getByTestId("task-more").click()
+  await since.click()
   const dialog = page.getByRole("dialog", { name: "Changes since your approval" })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByTestId("landing-since")).toContainText("3f2a1c0")
@@ -77,12 +83,12 @@ test("a commit after the approval waits for Approve change under Needs you", asy
     await page.screenshot({
       path: `${SHOTS}/diff-${page.viewportSize()?.width}.png`,
     })
-  await page.keyboard.press("Escape")
+  await dialog.getByRole("button", { name: "Approve change" }).click()
   await expect(dialog).toHaveCount(0)
-
-  await page.getByRole("button", { name: "Approve change" }).click()
-  await expect(line).toHaveText("Approved. Not merged yet.")
-  await expect(page.getByRole("button", { name: "Approve change" })).toHaveCount(0)
+  await page.getByTestId("task-more").click()
+  await expect(page.getByRole("menu")).toBeVisible()
+  await expect(since).toHaveCount(0)
+  await page.keyboard.press("Escape")
 
   // Create pull request: the text large, what goes out in its place on a click, and one button through.
   await page.getByTestId("open-create-pr-sheet").click()

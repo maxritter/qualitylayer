@@ -119,26 +119,6 @@
 .q-chat-dialog-actions {
   justify-content: flex-end;
 }
-.q-chat-reader {
-  background: var(--ql-bg);
-  border: 1px solid var(--ql-border);
-  border-radius: 8px;
-  overflow: auto;
-  padding: 16px;
-  max-height: 85vh;
-  box-shadow: var(--ql-shadow-window);
-}
-.q-chat-reader > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  position: sticky;
-  top: 0;
-  background: var(--ql-bg);
-  padding-bottom: 12px;
-  z-index: 1;
-}
 @media (max-width: 480px) {
   .q-chat-lifecycle {
     margin-left: 12px;

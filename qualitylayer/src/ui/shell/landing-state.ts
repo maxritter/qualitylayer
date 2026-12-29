@@ -2,7 +2,6 @@
 // and whether any of it waits on the person.
 
 import type { LandingState } from "../../core/ship/landing.ts"
-import { pendingHead } from "../../core/ship/landing-pending.ts"
 import { isWaiting } from "../../core/ship/pr-words.ts"
 import type { TaskSummary } from "../api.ts"
 
@@ -52,8 +51,8 @@ const sameCommit = (a: string, b: string | null): boolean =>
   b !== null && a.length >= 7 && b.length >= 7 && (a.startsWith(b) || b.startsWith(a))
 
 /**
- * The commits made after the approval that still wait for the person. Without a pull request, all
- * of them (Approve change). With one open, those it does not carry: the pull request is opened
+ * The commits made after the approval that nothing sent out yet. Without a pull request, all of them:
+ * its dialog names them, and until then they ask for nothing. With one open, those it does not carry: the pull request is opened
  * with the approved commit alone, so a later commit is in it only once it was pushed (Push the
  * fix), and then the merge accepts it. A pull request whose head is not among them and is not the
  * approved commit (pushed from elsewhere, rewritten) is taken to carry them, as before.
@@ -72,24 +71,15 @@ export function sinceOutsidePullRequest(
 }
 
 /**
- * Commits were made after the approval and wait for the person's Approve change. With the pull
- * request open that move is not theirs: what it carries the merge accepts, and what it does not
- * carry waits for Push the fix (`pushWaits`).
- */
-export const landingWaits = (
-  task: Pick<TaskSummary, "stage" | "pullRequest"> & { landing?: LandingState | null },
-): boolean => !prOpen(task) && pendingHead(landingOf(task)) !== null
-
-/**
  * The open pull request does not carry every commit made since the approval: the ones it lacks
  * wait for the person's Push the fix, whether or not anything else of the pull request waits.
  */
-export const pushWaits = (task: Parameters<typeof landingWaits>[0]): boolean =>
+export const pushWaits = (task: Parameters<typeof sinceOutsidePullRequest>[0]): boolean =>
   prOpen(task) && sinceOutsidePullRequest(task).length > 0
 
-/** Something waits on the person in an open shipped task: a pull request thread, or changes after the approval. */
-export const openWaits = (task: Parameters<typeof landingWaits>[0]): boolean =>
-  prWaits(task) || landingWaits(task) || pushWaits(task)
+/** Something waits on the person in an open shipped task: a thread or check of its pull request, or a fix to push. */
+export const openWaits = (task: Parameters<typeof sinceOutsidePullRequest>[0]): boolean =>
+  prWaits(task) || pushWaits(task)
 
 /** A shipped task whose change is not in its base branch yet: its pull request is open, or it has not landed. */
 export const unlanded = (task: Pick<TaskSummary, "stage" | "pullRequest" | "landing">): boolean =>
@@ -97,7 +87,7 @@ export const unlanded = (task: Pick<TaskSummary, "stage" | "pullRequest" | "land
 
 /**
  * A shipped task that stays in the open list: only one that still needs the person (a thread or a
- * failing check on its pull request, changes after the approval). An approved task nobody has to
+ * failing check on its pull request, a fix to push). An approved task nobody has to
  * act on stands with the finished ones from the click on, its pull request open or not: nothing
  * runs (Max, 10 November 2026).
  */

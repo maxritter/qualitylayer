@@ -1,12 +1,15 @@
 import { expect, test } from "./fixtures.ts"
 import { openMoment, tooltipsSettled } from "./task-helpers.ts"
 
-test("Verify's Request changes, Approve and More remain reachable at every width", async ({
+test("Verify's decision, Edit, Share and More remain reachable at every width", async ({
   page,
 }, info) => {
   await openMoment(page, "verify")
   const actions = page.getByTestId("review-approval-actions")
   const more = page.getByTestId("task-more")
+  // Their words are in their names and tooltips alone.
+  const edit = page.getByRole("button", { name: "Edit", exact: true })
+  const share = page.getByRole("button", { name: "Share", exact: true })
   const changes = actions.getByTestId("stage-gate-changes")
   const approve = actions.getByRole("button", { name: "Approve result", exact: true })
   await expect(actions.getByRole("button", { name: "Approval options", exact: true })).toHaveCount(
@@ -17,6 +20,8 @@ test("Verify's Request changes, Approve and More remain reachable at every width
     for (const [name, control] of [
       ["Request changes", changes],
       ["Approve", approve],
+      ["Edit", edit],
+      ["Share", share],
       ["More", more],
     ] as const) {
       await expect(control).toBeVisible()
@@ -35,13 +40,10 @@ test("Verify's Request changes, Approve and More remain reachable at every width
       )
     }
     await changes.focus()
-    await page.keyboard.press("Tab")
-    await expect(approve).toBeFocused()
-    await page.keyboard.press("Tab")
-    await expect(more).toBeFocused()
-    await page.keyboard.press("Shift+Tab")
-    await page.keyboard.press("Shift+Tab")
-    await expect(changes).toBeFocused()
+    for (const next of [approve, edit, share, more]) {
+      await page.keyboard.press("Tab")
+      await expect(next).toBeFocused()
+    }
     await tooltipsSettled(page)
     if (width === 1024 || width === 1440)
       await page.screenshot({ path: info.outputPath(`review-approval-${width}.png`) })

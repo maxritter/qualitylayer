@@ -1,5 +1,6 @@
 // What is known for the decision, or how far the agents are: as many facts as fit, the rest one click
-// away, and under the row what a click on one shows.
+// away, and under the row what a click on one shows. A page keeps what changes no decision under itself
+// (BehindPage.tsx).
 
 import { type RefObject, useRef, useState } from "react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -135,7 +136,13 @@ const given = (fact: Fact): Shown => ({ ...fact, opens: fact.panel !== undefined
 
 export function BarFacts({ facts = [] }: { facts?: readonly Fact[] | undefined }) {
   const bar = useTaskBar()
-  const all = byWeight([...facts.map(given), ...bar.facts.use().map(fromPage)])
+  const all = byWeight([
+    ...facts.map(given),
+    ...bar.facts
+      .use()
+      .filter(({ behind }) => behind !== true)
+      .map(fromPage),
+  ])
   const urgent = all.filter((fact) => fact.tone !== undefined).length
   const { box, ruler, fits, least } = useFit(all.length, urgent)
   const openKey = bar.open.use()

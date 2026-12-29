@@ -2,14 +2,14 @@
 
 import type { Ctx } from "../../ctx.ts"
 import { reviewDestination } from "../integrations/review-destination.ts"
+import { trimEndCharacters } from "../text-boundaries.ts"
 import { bitbucket } from "./round-bitbucket.ts"
 import { type Forge, Refusal } from "./round-forge.ts"
 import { github } from "./round-github.ts"
 
 /** The repository a remote's address ends in: `owner/name`, for every form git takes. */
 const slugOf = (address: string): string =>
-  address
-    .replace(/\/+$/, "")
+  trimEndCharacters(address, "/")
     .replace(/\.git$/, "")
     .split(/[/:\\]/)
     .slice(-2)

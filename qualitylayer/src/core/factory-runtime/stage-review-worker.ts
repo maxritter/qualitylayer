@@ -9,7 +9,7 @@ import { outsideFile } from "./stage-review-outside.ts"
 import { assignedReview, finishReview, recordReviewLine } from "./stage-review-verdict.ts"
 
 /** `FAIL high src/a.ts:12 what goes wrong`, also as a list item or with its first word marked. */
-const LINE = /^[\s>*•`-]*(PASS|FAIL)\b[\s:*`·-]*(\S.*)$/gm
+const LINE = /^[>*•` \t-]*(PASS|FAIL)\b(.*)$/gm
 
 /** Record the answer's verdict lines; why it cannot be taken, or null. */
 async function takeAnswer(
@@ -20,11 +20,13 @@ async function takeAnswer(
   answer: string,
 ): Promise<string | null> {
   const lines = [...answer.matchAll(LINE)]
+    .map(([, verdict = "", rest = ""]) => ({ verdict, text: rest.replace(/^[\s:*`·-]+/, "") }))
+    .filter(({ text }) => text !== "")
   if (lines.length === 0) return `${step.name} gave no verdict line`
   const assigned = await assignedReview(ctx, task, id)
   // The stage went on without it: there is nothing left to record on.
   if (!assigned?.open) return null
-  for (const [, verdict = "", text = ""] of lines)
+  for (const { verdict, text } of lines)
     await recordReviewLine(ctx, task, assigned, { item: "review", verdict, text })
   const finished = await finishReview(ctx, task, assigned, `${step.name} (${step.model})`)
   return finished.ok ? null : finished.error.message

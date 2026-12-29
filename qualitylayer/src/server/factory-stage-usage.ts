@@ -37,7 +37,7 @@ function runUsage(
   calls: readonly LedgerCall[],
 ): FactoryStageUsage {
   if (attempts.some(({ usage }) => usage))
-    return attempts.map((attempt) => attemptUsage(attempt, [])).reduce(added, NONE)
+    return attempts.reduce((sum, attempt) => added(sum, attemptUsage(attempt, [])), NONE)
   const from = Math.min(...attempts.map((attempt) => attempt.startedAt))
   const until = Math.max(...attempts.map((attempt) => attempt.endedAt ?? Number.POSITIVE_INFINITY))
   // The call that ended the run answers after it: its tokens belong to the run too.

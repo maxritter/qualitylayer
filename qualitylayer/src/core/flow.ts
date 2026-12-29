@@ -114,7 +114,7 @@ export const VERIFY_LANES: readonly VerifyLane[] = [
     name: "Second opinion",
     short: "Another model family looks for what would break · beside the review · changes nothing",
     description:
-      "Runs beside the Independent review when the change is risky and Factories › Standard › Second opinion is Auto, or when the task asks. QualityLayer picks a model from another family on this computer. It reads the diff for what would break: bugs, regressions, claims the code does not support, and tests that would pass without the change. It changes nothing. The build session answers each finding, Taken or Kept.",
+      "Runs beside the checks, before the Independent review, when the change is risky and Factories › Standard › Second opinion is Auto, or when the task asks. QualityLayer picks a model from another family on this computer. It reads the diff for what would break: bugs, regressions, claims the code does not support, and tests that would pass without the change. It changes nothing. The build session answers each finding, Taken or Kept.",
   },
   {
     id: "fix",

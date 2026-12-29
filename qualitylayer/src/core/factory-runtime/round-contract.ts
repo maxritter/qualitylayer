@@ -10,6 +10,7 @@ import type {
   FactoryAutomationDef,
   FactorySpec,
 } from "../../factory-contracts.ts"
+import { byCode } from "../code-order.ts"
 import { sha256Text } from "./pin-record.ts"
 import { collectStages } from "./stage-map.ts"
 
@@ -99,7 +100,7 @@ export async function consentDigest(
 ): Promise<string> {
   if (!spec.background) return treeDigest
   const words = roundCommands(spec, automation).flatMap((line) => line.split(/[\s"'`;|&()=<>]+/))
-  const scripts = [...new Set(words)].filter((word) => /^[\w.@-][\w./@-]*$/.test(word)).sort()
+  const scripts = [...new Set(words)].filter((word) => /^[\w.@-][\w./@-]*$/.test(word)).sort(byCode)
   const texts = await Promise.all(scripts.map((path) => scriptText(ctx, join(checkoutRoot, path))))
   const found = scripts.flatMap((path, at) => (texts[at] === null ? [] : [[path, texts[at]]]))
   return found.length === 0 ? treeDigest : sha256Text(JSON.stringify([treeDigest, found]))

@@ -4,6 +4,7 @@
 
 import { mkdir, realpath, rename, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { byCode } from "../code-order.ts"
 import { type AnchoredRoot, pinNativeRoot } from "../filesystem/anchored-root.ts"
 import { shellQuote } from "../shell.ts"
 import { mayAsk } from "./round-actions.ts"
@@ -109,7 +110,7 @@ export async function openMailbox(
       return (agent.entries("requests", MAX_WAITING) ?? [])
         .map(({ name }) => name)
         .filter((name) => /^[a-z0-9-]{1,40}$/.test(name) && !answered.has(name))
-        .sort()
+        .sort(byCode)
     } catch {
       // The agent put something else in the folder's place; it waits for itself.
       return []

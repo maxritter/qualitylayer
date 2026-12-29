@@ -5,6 +5,7 @@
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { proofOf } from "./acceptance.ts"
+import { byCode } from "./code-order.ts"
 import { lastIteration, readBuildRecord } from "./docs/build-log.ts"
 import { type ProofList, type ProofStep, stepsOfPoint } from "./docs/proof-list.ts"
 import type { ReviewSkip } from "./scaling-line.ts"
@@ -55,7 +56,7 @@ export async function recordsBeforeMove<T>(
   const kept = join(task.runtimeDir, "judgements")
   const folders = (await ctx.fs.exists(kept)) ? await ctx.fs.readdir(kept) : []
   const records: T[] = []
-  for (const folder of folders.filter((each) => each.startsWith("before-move-")).sort()) {
+  for (const folder of folders.filter((each) => each.startsWith("before-move-")).sort(byCode)) {
     const text = await ctx.fs.readFile(join(kept, folder, name)).catch(() => "[]")
     records.push(...(JSON.parse(text) as T[]))
   }

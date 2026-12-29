@@ -89,6 +89,64 @@ async function stageReply(
   })
 }
 
+/** The run is over; null where nothing was said on the way there. */
+async function overReply(
+  task: Task,
+  run: ResolvedFactoryRun,
+  lead: readonly string[],
+): Promise<DoneReply | null> {
+  if (lead.length === 0) return null
+  const end = run.pinnedSpec.background ? await backgroundEnd(task, said(...lead)) : null
+  const say = end?.message ?? said(...lead, "The task is over.")
+  return { task: task.slug, kind: "ready", say }
+}
+
+/** What the factory's own compass says: the person decides, or a stage has moves of its own. */
+function compassReply(
+  ctx: Ctx,
+  task: Task,
+  run: ResolvedFactoryRun,
+  lead: readonly string[],
+): DoneReply | null {
+  const wait = waitOf(ctx, task)
+  const own = stageCompassOf(run, wait)
+  if (own === null) return null
+  const base = { task: task.slug, say: said(...lead, own.message) }
+  if (own.waiting_for)
+    return {
+      ...base,
+      kind: "waiting",
+      for: [own.waiting_for],
+      ...(wait ? { wait: GATE_WAIT } : {}),
+    }
+  return {
+    ...base,
+    kind: "stage",
+    stage: run.pinnedSpec.blueprint.stages[run.executingStageId ?? ""]?.displayName ?? "",
+    instructions: own.moves.map(({ command, does }) => `- \`${command}\`: ${does}`).join("\n"),
+    then: own.moves[0]?.command ?? "qualitylayer next",
+  }
+}
+
+/** The Plan or the build comes next; null for Verify, which is the rest of this very call. */
+async function stepReply(
+  ctx: Ctx,
+  task: Task,
+  run: ResolvedFactoryRun,
+  lead: readonly string[],
+): Promise<DoneReply | null> {
+  const stage = run.pinnedSpec.blueprint.stages[run.executingStageId ?? ""]
+  if (lead.length === 0 || !stage || stage.surface === "verify") return null
+  return {
+    task: task.slug,
+    kind: "stage",
+    stage: stage.displayName,
+    say: said(...lead, (await personRequest(ctx, task, run)) ?? sentBack(run)),
+    instructions: wordsAhead(run),
+    then: stage.surface === "plan" ? "qualitylayer gate open plan" : DONE,
+  }
+}
+
 /** No stage of the factory's own is at work: the person decides, the run is over, or a Standard step goes on. */
 async function noStageReply(
   ctx: Ctx,
@@ -96,42 +154,10 @@ async function noStageReply(
   run: ResolvedFactoryRun,
   lead: readonly string[],
 ): Reply {
-  const base = { task: task.slug }
-  if (runIsOver(run)) {
-    if (lead.length === 0) return null
-    const end = run.pinnedSpec.background ? await backgroundEnd(task, said(...lead)) : null
-    return ok({ ...base, kind: "ready", say: end?.message ?? said(...lead, "The task is over.") })
-  }
-  const wait = waitOf(ctx, task)
-  const own = stageCompassOf(run, wait)
-  if (own?.waiting_for)
-    return ok({
-      ...base,
-      kind: "waiting",
-      say: said(...lead, own.message),
-      for: [own.waiting_for],
-      ...(wait ? { wait: GATE_WAIT } : {}),
-    })
-  const stage = run.pinnedSpec.blueprint.stages[run.executingStageId ?? ""]
-  if (own !== null)
-    return ok({
-      ...base,
-      kind: "stage",
-      stage: stage?.displayName ?? "",
-      say: said(...lead, own.message),
-      instructions: own.moves.map(({ command, does }) => `- \`${command}\`: ${does}`).join("\n"),
-      then: own.moves[0]?.command ?? "qualitylayer next",
-    })
-  // The Plan or the build comes next; Verify is the rest of this very call.
-  if (lead.length === 0 || !stage || stage.surface === "verify") return null
-  return ok({
-    ...base,
-    kind: "stage",
-    stage: stage.displayName,
-    say: said(...lead, (await personRequest(ctx, task, run)) ?? sentBack(run)),
-    instructions: wordsAhead(run),
-    then: stage.surface === "plan" ? "qualitylayer gate open plan" : DONE,
-  })
+  const reply = runIsOver(run)
+    ? await overReply(task, run, lead)
+    : (compassReply(ctx, task, run, lead) ?? (await stepReply(ctx, task, run, lead)))
+  return reply && ok(reply)
 }
 
 /** The reviews the stage still waits for, handed to fresh reviewers; null when nobody can take one. */
@@ -182,33 +208,46 @@ function mayEnd(own: OwnStage, given: DoneOptions, passed: ReadonlySet<string>):
   return given.attemptId === attempt.attemptId || (!given.attemptId && !saysResult(stage))
 }
 
+/** What this call did so far: what it says, the stages it ended, and those whose reviews were asked for. */
+type Went = { lead: string[]; passed: Set<string>; asked: Set<string> }
+
+/** Ends the stage at work, or says what it still waits for. */
+async function endStage(
+  ctx: Ctx,
+  task: Task,
+  run: ResolvedFactoryRun,
+  own: OwnStage,
+  { given, went }: { given: DoneOptions; went: Went },
+): Promise<Awaited<Reply> | "ended"> {
+  const { attemptId } = own.attempt
+  const { output, notRun } = went.passed.size === 0 ? given : {}
+  const done = await completeStage(ctx, task, { attemptId, output, notRun })
+  if (done.ok) {
+    went.lead.push(resultLine(done.data))
+    went.passed.add(own.stage.id)
+    return "ended"
+  }
+  const { error } = done
+  if (error.code !== "review_pending" || went.asked.has(attemptId))
+    return err({ ...error, message: said(...went.lead, error.message) })
+  went.asked.add(attemptId)
+  // Where nobody can take what is left, that is on record now: the stage ends without it.
+  return (await reviewsReply(ctx, task, run, own, went.lead)) ?? "ended"
+}
+
 /** Ends the stage at work and goes on to the next one with work; null when a Standard step holds the task. */
 export async function doneOwnStage(ctx: Ctx, task: Task, given: DoneOptions): Reply {
   if (given.notRun !== undefined && given.notRun.trim() === "")
     return err({ code: "bad_args", message: 'Say why the check could not run: --not-run "<why>".' })
-  const lead: string[] = []
-  const passed = new Set<string>()
-  const asked = new Set<string>()
+  const went: Went = { lead: [], passed: new Set(), asked: new Set() }
   for (;;) {
     const run = await pinnedRunOf(ctx, task)
     if (run === null) return null
     const own = ownStageRunning(run)
-    if (own === null) return noStageReply(ctx, task, run, lead)
-    if (!mayEnd(own, given, passed)) return stageReply(ctx, task, run, own, lead)
-    const { attemptId } = own.attempt
-    const { output, notRun } = passed.size === 0 ? given : {}
-    const done = await completeStage(ctx, task, { attemptId, output, notRun })
-    if (done.ok) {
-      lead.push(resultLine(done.data))
-      passed.add(own.stage.id)
-      continue
-    }
-    const { error } = done
-    if (error.code !== "review_pending" || asked.has(attemptId))
-      return err({ ...error, message: said(...lead, error.message) })
-    const reviews = await reviewsReply(ctx, task, run, own, lead)
-    if (reviews !== null) return reviews
-    // Nobody can take what is left, and that is on record now: the stage ends without it.
-    asked.add(attemptId)
+    if (own === null) return noStageReply(ctx, task, run, went.lead)
+    const reply = mayEnd(own, given, went.passed)
+      ? await endStage(ctx, task, run, own, { given, went })
+      : await stageReply(ctx, task, run, own, went.lead)
+    if (reply !== "ended") return reply
   }
 }

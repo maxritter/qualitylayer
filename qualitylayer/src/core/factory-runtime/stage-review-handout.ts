@@ -239,6 +239,36 @@ async function keepHandout(
   if (!saved.ok) throw new Error(saved.error.message)
 }
 
+type Change = Awaited<ReturnType<typeof stageChange>>
+
+/** What a stage hands out: new assignments, the other agents to start, the helpers, and what nobody runs. */
+type Handed = {
+  fresh: FactoryReviewAssignment[]
+  starts: [FactoryReviewAssignment, OutsideReviewer][]
+  records: ComponentCheckRecord[]
+  helpers: Helper[]
+}
+
+/** Hands one review to who takes it; nothing where another agent is at it already. */
+async function handOut(
+  ctx: Ctx,
+  task: Task,
+  at: StageAt & { change: Change; digest: string },
+  { review, taker }: { review: FactoryReviewDef; taker: Taker },
+  handed: Handed,
+): Promise<void> {
+  const { attempt, change, digest } = at
+  if (taker.to === "nobody")
+    handed.records.push({ ...reviewRecord(review, digest), reason: noOtherFamily(taker.why) })
+  if (taker.to === "nobody" || taker.to === "at-work") return
+  const by = taker.to === "outside" ? taker.reviewer.by : undefined
+  const known = taker.to === "helper" ? taker.assignment : undefined
+  const assignment = known ?? assignmentOf(ctx, task, { review, visit: attempt.visit, digest, by })
+  if (!known) handed.fresh.push(assignment)
+  if (taker.to === "outside") handed.starts.push([assignment, taker.reviewer])
+  else handed.helpers.push(await helperOf(ctx, task, at, { review, change, assignment }))
+}
+
 /**
  * The reviewers this stage still needs, assigned and with their briefs. Asked again on the same code
  * it hands out the same ones: a reviewer that stopped starts again from the same brief.
@@ -255,28 +285,15 @@ export async function handOutReviews(
   const standing = stageReviews(run, task, stage, attempt, { files: change.files, digest }).filter(
     (each) => wanted(each.review),
   )
-  const fresh: FactoryReviewAssignment[] = []
-  const starts: [FactoryReviewAssignment, OutsideReviewer][] = []
-  const records: ComponentCheckRecord[] = []
-  const helpers: Helper[] = []
+  const handed: Handed = { fresh: [], starts: [], records: [], helpers: [] }
   const takers: Taker[] = []
   for (const each of standing.filter(({ state }) => state !== "settled")) {
-    const { review } = each
     const taker = await takerOf(ctx, task, at, each)
     takers.push(taker)
-    if (taker.to === "nobody")
-      records.push({ ...reviewRecord(review, digest), reason: noOtherFamily(taker.why) })
-    if (taker.to === "nobody" || taker.to === "at-work") continue
-    const by = taker.to === "outside" ? taker.reviewer.by : undefined
-    const known = taker.to === "helper" ? taker.assignment : undefined
-    const assignment =
-      known ?? assignmentOf(ctx, task, { review, visit: attempt.visit, digest, by })
-    if (!known) fresh.push(assignment)
-    if (taker.to === "outside") starts.push([assignment, taker.reviewer])
-    else helpers.push(await helperOf(ctx, task, at, { review, change, assignment }))
+    await handOut(ctx, task, { ...at, change, digest }, { review: each.review, taker }, handed)
   }
-  await keepHandout(ctx, task, attempt.attemptId, { fresh, records }, standing)
-  for (const [assignment, reviewer] of starts) {
+  await keepHandout(ctx, task, attempt.attemptId, handed, standing)
+  for (const [assignment, reviewer] of handed.starts) {
     const review = run.pinnedSpec.reviews[assignment.reviewId] as FactoryReviewDef
     await ctx.fs.mkdir(dirname(assignment.briefFile))
     const brief = await outsideBrief(ctx, task, run, { review, change })
@@ -284,7 +301,7 @@ export async function handOutReviews(
     await startOutside(ctx, task, assignment, reviewer)
   }
   return {
-    helpers,
+    helpers: handed.helpers,
     standing,
     running: takers.flatMap((taker) => (runsOutside(taker) ? [taker.said] : [])),
     notes: takers.flatMap((taker) => (runsOutside(taker) || !taker.said ? [] : [taker.said])),

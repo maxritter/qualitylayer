@@ -4,6 +4,7 @@ import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { buildOwnPaths, buildRevision, fileRevision } from "./gate/revision.ts"
 import { revisionPaths } from "./git/revision-paths.ts"
+import { secondMoved } from "./git/second-code.ts"
 import {
   keptOwnChanges,
   type OwnChanges,
@@ -251,6 +252,14 @@ async function codeDiffersFromJudged(
 
 /** What moved the code the counted pass was judged on, or null while it still covers the code. */
 export async function codeMoved(ctx: Ctx, task: Task, receipt: Assignment): Promise<string | null> {
+  const second = await secondMoved(ctx, task, receipt.secondCode, receipt.combined === true)
+  return second.length > 0
+    ? codeMovedWords(ctx, task, receipt, second)
+    : codeMovedHere(ctx, task, receipt)
+}
+
+/** The same for the task's own checkout. */
+async function codeMovedHere(ctx: Ctx, task: Task, receipt: Assignment): Promise<string | null> {
   const revision = await buildRevision(ctx, task).catch(() => null)
   if (revision === null) return "The code could not be compared with the code the judge ruled on"
   const loose = await looseOwn(ctx, task, receipt.combined === true)

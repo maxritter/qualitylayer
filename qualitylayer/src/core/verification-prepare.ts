@@ -7,6 +7,7 @@ import { readBuildRecord } from "./docs/build-log.ts"
 import type { Outline } from "./docs/outline.ts"
 import { acceptanceBasis } from "./docs/rules/verify-rules.ts"
 import { buildRevision } from "./gate/revision.ts"
+import { secondCode } from "./git/second-code.ts"
 import { clearOwnChanges, toolHooksSeen } from "./git/session-edits.ts"
 import { releaseWaiting } from "./judge-environment.ts"
 import { saveSnapshot } from "./moved.ts"
@@ -169,6 +170,7 @@ async function buildAssignment(
     assignment.loose = loose.digest
     assignment.looseFiles = loose.files
   }
+  assignment.secondCode = await secondCode(ctx, task, assignment.combined === true)
   // Hook presence, not a surviving edit record: a session of the task ran both tool hooks.
   if (await toolHooksSeen(ctx, task.runtimeDir)) assignment.observed = true
   if (admission.note !== undefined) assignment.note = admission.note

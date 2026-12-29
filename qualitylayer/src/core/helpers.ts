@@ -5,6 +5,7 @@
 
 import type { Ctx } from "../ctx.ts"
 import { type FiledHelper, type Helper, helperMinutes } from "./briefs.ts"
+import { type BuildPlace, buildPlace } from "./git/build-place.ts"
 import {
   type Activity,
   activity,
@@ -149,8 +150,9 @@ function buildHelperFile(input: {
   ids: readonly string[]
   helpers: readonly (Helper | FiledHelper)[]
   sliceOf: Record<string, number>
+  place: BuildPlace | null
 }): HelperFile {
-  const { task, previous, joins, now, kept, ids, helpers, sliceOf } = input
+  const { task, previous, joins, now, kept, ids, helpers, sliceOf, place } = input
   const slices: NonNullable<HelperFile["slices"]> = {}
   const lines: Record<string, HelperLine> = {}
   for (const id of kept) {
@@ -175,6 +177,7 @@ function buildHelperFile(input: {
     minutes,
     ids: [...current],
     lines,
+    ...(place !== null ? { place } : {}),
     ...(Object.keys(offers).length > 0 ? { offers } : {}),
     ...(Object.keys(slices).length > 0 ? { slices } : {}),
     ...(retired.length > 0 ? { retired } : {}),
@@ -206,6 +209,7 @@ async function startHelpersWithin(
     ids,
     helpers,
     sliceOf,
+    place: task.stage === "verify" ? await buildPlace(ctx, task) : null,
   })
   await ctx.fs.atomicWrite(helpersPath(task), `${JSON.stringify(file, null, 2)}\n`)
 }

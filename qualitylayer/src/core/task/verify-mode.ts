@@ -8,6 +8,7 @@ import { type CheckRecord, checksReadyForReview, latestRuns, readCheckRecords } 
 import { lastIteration, readBuildRecord } from "../docs/build-log.ts"
 import { buildOwnPaths } from "../gate/revision.ts"
 import { revisionPaths } from "../git/revision-paths.ts"
+import { secondMoved } from "../git/second-code.ts"
 import { releaseWaiting } from "../judge-environment.ts"
 import { openNeeds, readNeeds } from "../need/need.ts"
 import { openExitQuestion, readVerifyExit, type VerifyExit } from "../next/verify-exit.ts"
@@ -190,6 +191,9 @@ async function ownChangeSincePass(ctx: Ctx, task: Task, seen: number): Promise<b
   const receipt = await readAssignment(ctx, task)
   // A judge handed out after the pass and not ruled yet: Verify rechecks.
   if (receipt !== null && receipt.result !== "pass") return true
+  // The code in the Plan's other repositories has a HEAD of its own.
+  const second = await secondMoved(ctx, task, receipt?.secondCode, receipt?.combined === true)
+  if (second.length > 0) return true
   const judged = receipt?.head
   const key = judged === undefined ? null : await passCacheKey(ctx, task, judged, seen)
   if (key === null) return false

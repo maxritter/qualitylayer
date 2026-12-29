@@ -12,6 +12,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { Reviewer } from "../agents/binary.ts"
 import { recordReviewCost } from "../cost/reviews.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
+import { type BuildPlace, buildPlace } from "../git/build-place.ts"
 import { recordDuration, reviewKind } from "../helper-history.ts"
 import type { Task } from "../task/store.ts"
 import { briefFor } from "./cross-brief.ts"
@@ -233,8 +234,9 @@ function buildRunningRecord(
   step: CrossReviewStep,
   started: number,
   why: string | undefined,
-  input?: PlanReviewInput,
+  read: { input?: PlanReviewInput; place?: BuildPlace },
 ): ReviewRun {
+  const { input, place } = read
   return {
     point,
     by: step.by,
@@ -243,6 +245,7 @@ function buildRunningRecord(
     state: "running",
     started,
     pid: process.pid,
+    ...(place !== undefined ? { place } : {}),
     ...(input !== undefined ? { planInput: input.digest } : {}),
     ...(step.kind !== undefined ? { kind: step.kind } : {}),
     ...(why !== undefined ? { why } : {}),
@@ -279,12 +282,13 @@ async function runCrossReviewWithInput(
   await ctx.fs.mkdir(join(task.dir, REVIEWS_DIR))
   const hardStop = hardStopMs(ctx)
   const gateRun = await readRun(ctx, task, point)
+  const place = point === "verify" ? await buildPlace(ctx, task) : undefined
   let run = buildRunningRecord(
     point,
     first,
     gateRun?.started ?? ctx.clock.now(),
     first.why ?? gateRun?.why,
-    input,
+    { input, place },
   )
   await writeRun(ctx, task, run)
   const getRun = () => run
@@ -311,7 +315,7 @@ async function runCrossReviewWithInput(
       again.by !== first.by
         ? `${first.name} could not run (${(attempts[0] as Attempt).reason}); ${step.name} reviewed it instead`
         : step.why
-    run = buildRunningRecord(point, step, run.started, fallbackWhy, input)
+    run = buildRunningRecord(point, step, run.started, fallbackWhy, { input, place })
     await writeRun(ctx, task, run)
     attempts.push(
       await runSingleAttempt(ctx, task, point, {

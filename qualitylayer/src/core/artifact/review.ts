@@ -20,7 +20,14 @@ import { loadTask } from "../task/store.ts"
 const REPORT_MAX_BYTES = 256 * 1024
 
 /** What `artifact review` knows of one page: the revision handed out, where the report goes, when it came. */
-type ReviewRecord = { revision: string; handed: number; report: string; reported?: number }
+type ReviewRecord = {
+  revision: string
+  handed: number
+  report: string
+  reported?: number
+  /** The page's file, as the brief names it. */
+  file?: string
+}
 
 /** The artifact page a review is about, as the command resolved it. */
 export type ReviewTarget = {
@@ -173,7 +180,10 @@ export async function reviewArtifact(
   )
   if (skipped !== null) return ok(skipped)
   const held = await readRecord(ctx, target)
-  if (held !== null && held.revision === target.revision) return ok(alreadyReviewed(target, held))
+  // A brief not answered yet that names a file the task has left (its build moved) is written anew.
+  const lost = held?.reported === undefined && held?.file !== undefined && held.file !== target.file
+  if (held !== null && held.revision === target.revision && !lost)
+    return ok(alreadyReviewed(target, held))
   const brief = await artifactReviewBriefFor(ctx, {
     artifact: target.artifact,
     ...(target.page !== undefined ? { page: basename(target.page, ".html") } : {}),
@@ -190,6 +200,7 @@ export async function reviewArtifact(
     revision: target.revision,
     handed: ctx.clock.now(),
     report: reportPath(target),
+    file: target.file,
   })
   const model = await subagentModel(ctx, detectAgent(ctx.env), "artifact-check")
   const check =

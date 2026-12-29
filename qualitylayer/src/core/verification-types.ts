@@ -57,6 +57,8 @@ export type Assignment = {
    * bytes is still the code the judge read: uncommitted or committed is no change of the source.
    */
   looseFiles?: Record<string, string>
+  /** The task's files in the Plan's other repositories, with what each held then. */
+  secondCode?: Record<string, string>
   /**
    * A session of the task ran both of QualityLayer's tool hooks before this was handed out
    * (`toolHooksSeen`: hook presence, not a surviving edit record), and what the task's sessions

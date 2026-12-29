@@ -95,21 +95,33 @@ export function compareFailures(now: string[] | null, base: string[] | null): Ba
 
 /** Where a lint, type or build check found something: `a.py:12:5: error …`, `a.ts(12,5): error …`. */
 const PLACE = /^([^\s:()]+\.[A-Za-z]\w*)(?:(?::\d+){1,4}|\(\d+,\d+\))[\s:-]+(?=\S)/
+/** ESLint's own format: the file on a line of its own, then `  12:5  error  message  rule` for each. */
+const HEADING = /^\S.*\.[A-Za-z]\w*$/
+const UNDER_HEADING = /^\s+\d+:\d+\s+(?=(?:error|warning)\s)/
+
+/** A line's finding as `file: message`, without its position; null for a line that places nothing. */
+function placedFinding(line: string, heading: string | null): string | null {
+  if (line.length > 2000) return null
+  if (heading !== null && UNDER_HEADING.test(line))
+    return `${heading}: ${line.replace(UNDER_HEADING, "").split(/\s+/).join(" ").trim()}`
+  return PLACE.test(line.trim()) ? line.trim().replace(PLACE, "$1: ") : null
+}
 
 /** The output's lines without what two runs of the same findings differ in: positions, counts, timings. */
 function findingLines(output: string): { text: string; nth: number; placed: boolean }[] {
   const seen = new Map<string, number>()
-  return output
-    .replace(ANSI, "")
-    .split(/\r?\n/)
+  let heading: string | null = null
+  const lines = output.replace(ANSI, "").split(/\r?\n/)
+  return lines
     .filter((line) => line.trim() !== "")
-    .map((raw) => {
-      const line = raw.trim()
-      const placed = line.length <= 2000 && PLACE.test(line)
-      const text = placed ? line.replace(PLACE, "$1: ") : line.replace(/\d+(?:[.,]\d+)*/g, "0")
+    .map((line) => {
+      if (line.length <= 2000 && HEADING.test(line)) heading = line
+      const finding = placedFinding(line, heading)
+      const counted = line.trim().replace(/\d+(?:[.,]\d+)*/g, "0")
+      const text = finding ?? counted.replace(/\b0 (\w+)s\b/g, "0 $1")
       const nth = (seen.get(text) ?? 0) + 1
       seen.set(text, nth)
-      return { text, nth, placed }
+      return { text, nth, placed: finding !== null }
     })
 }
 

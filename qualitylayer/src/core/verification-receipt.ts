@@ -11,6 +11,7 @@ import { taskConfig } from "./factory/task-settings.ts"
 import { FINAL, readGate } from "./gate/gate.ts"
 import { buildOwnPaths, buildRevision, evidenceRevision, gateRevision } from "./gate/revision.ts"
 import { revisionPaths } from "./git/revision-paths.ts"
+import { type SecondCode, secondCode, secondMoved } from "./git/second-code.ts"
 import { selectedReviewCandidate } from "./review-candidate.ts"
 import type { ReviewSkip } from "./scaling-line.ts"
 import { PAGE_FIELD, readPageStamp } from "./stop/page-stamp.ts"
@@ -34,7 +35,7 @@ export async function recordWithoutIndependentJudge(ctx: Ctx, task: Task): Promi
   await ctx.fs.mkdir(task.runtimeDir)
   await ctx.fs.writeFile(
     withoutJudgePath(task),
-    `${JSON.stringify({ revision, context: await verificationContextRevision(ctx, task), why, at: ctx.clock.now() })}\n`,
+    `${JSON.stringify({ revision, context: await verificationContextRevision(ctx, task), secondCode: await secondCode(ctx, task), why, at: ctx.clock.now() })}\n`,
   )
 }
 
@@ -58,11 +59,14 @@ async function checksPass(
     const record = JSON.parse(await ctx.fs.readFile(withoutJudgePath(task))) as {
       revision: string
       context: string
+      secondCode?: SecondCode
       why?: ReviewSkip
     }
     const why = record.why ?? "off"
-    if (record.revision !== (await standingCode(ctx, task)))
-      return { why, moved: "The code changed after its checks passed" }
+    const moved =
+      record.revision !== (await standingCode(ctx, task)) ||
+      (task.stage !== "shipped" && (await secondMoved(ctx, task, record.secondCode)).length > 0)
+    if (moved) return { why, moved: "The code changed after its checks passed" }
     const same = record.context === (await verificationContextRevision(ctx, task))
     return { why, moved: same ? null : "The Plan or a deviation changed after the checks passed" }
   } catch {

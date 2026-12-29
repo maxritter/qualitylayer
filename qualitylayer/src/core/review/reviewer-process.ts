@@ -3,7 +3,7 @@
 // run broke a rule. Kept apart from `cross.ts`, which decides what to run.
 
 import { spawn } from "node:child_process"
-import { killProcessTree, windows } from "../platform.ts"
+import { endWithThisProcess, killProcessTree, windows } from "../platform.ts"
 
 export type ProcessRun = {
   program: string
@@ -88,6 +88,7 @@ export function runProcess(run: ProcessRun): Promise<ProcessResult> {
       if (settled) return
       settled = true
       clearTimeout(timer)
+      forget()
       const rest = lines.rest()
       if (rest !== "") result.stdout.push(rest)
       resolve({ ...result, code })
@@ -112,6 +113,8 @@ export function runProcess(run: ProcessRun): Promise<ProcessResult> {
       stdio: ["pipe", "pipe", "pipe"],
       env: run.env,
     })
+    // A review that is withdrawn stops with everything it started.
+    const forget = endWithThisProcess({ kill: () => stopTree(child) })
     const timer = setTimeout(() => {
       result.timedOut = true
       stop(137)

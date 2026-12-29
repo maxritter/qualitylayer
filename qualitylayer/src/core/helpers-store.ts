@@ -3,6 +3,7 @@
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import type { FiledHelper, Helper } from "./briefs.ts"
+import { type BuildPlace, buildPlace, stillPlaced } from "./git/build-place.ts"
 import { helperKind, recordDuration } from "./helper-history.ts"
 import type { Task } from "./task/store.ts"
 
@@ -38,6 +39,8 @@ export type HelperFile = {
   ids: string[]
   lines: Record<string, HelperLine>
   offers?: Record<string, FiledHelper>
+  /** In Verify, where the change stood that the briefs name. */
+  place?: BuildPlace
   /** The slice each Chat slice helper builds, and when it was handed out. */
   slices?: Record<string, SliceEntry>
   /**
@@ -72,6 +75,8 @@ export async function readHelperFile(
 export async function unfinishedQualityOffers(ctx: Ctx, task: Task): Promise<FiledHelper[]> {
   const file = await readHelperFile(ctx, task)
   if (file?.stage !== task.stage || file.recorded === true) return []
+  // Its brief names a checkout or a diff that is no longer the task's: it is written anew.
+  if (!stillPlaced(file.place, await buildPlace(ctx, task))) return []
   return file.ids.flatMap((id) => {
     const offer = file.offers?.[id]
     return offer && offer.role === "security" && file.lines[id]?.done !== true ? [offer] : []

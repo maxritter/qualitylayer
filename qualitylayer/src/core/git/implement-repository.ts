@@ -97,17 +97,6 @@ export const secondChanges = async (ctx: Ctx, task: Task) =>
     base ? [{ ...repo, base }] : [],
   )
 
-/** What a reviewer reads beside the task's own checkout; null when the change is all there. */
-export async function secondChangesSection(ctx: Ctx, task: Task): Promise<string | null> {
-  const changes = await secondChanges(ctx, task).catch(() => [])
-  if (changes.length === 0) return null
-  const lines = changes.map(({ root, base }) => {
-    const git = `git -C ${shellQuote(root)}`
-    return `- \`${root}\`: \`${git} diff ${base}\`, and its new files, \`${git} ls-files --others --exclude-standard\``
-  })
-  return `## The change in the Plan's other repositories\n\nThe same change continues here. Review it with the rest:\n\n${lines.join("\n")}`
-}
-
 /**
  * An edit outside the checkouts known so far: in a worktree of a repository the Plan names it says
  * where that repository's work stands, until a check names another one.

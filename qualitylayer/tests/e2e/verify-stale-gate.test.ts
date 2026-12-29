@@ -1,16 +1,18 @@
 import { beforeAll, expect, test } from "bun:test"
+import { realpathSync } from "node:fs"
 import { join } from "node:path"
 import type { Browser } from "@playwright/test"
 import { open, readGate } from "../../src/core/gate/gate.ts"
 import { gateRevision } from "../../src/core/gate/revision.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { loadTask } from "../../src/core/task/store.ts"
+import { readVerifyMode } from "../../src/core/task/verify-mode.ts"
 import { realCtx } from "../../src/ctx.ts"
 import type { TaskDetail } from "../../src/server/api.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
-import { runAgent } from "../helpers/scriptedAgent.ts"
+import { runAgent, SCRIPTED_PLAN } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 import { webExpect as browserExpect } from "../helpers/webExpect.ts"
 
@@ -25,8 +27,16 @@ test("one App approval accepts the displayed Review through harmless late bookke
   let server: Cockpit | undefined
   let browser: Browser | undefined
   try {
+    const second = join(realpathSync(repo.root), "second")
+    await repo.git(["init", "--quiet", "-b", "main", second])
+    const inSecond = async (text: string) => {
+      await Bun.write(join(second, "usage.ts"), text)
+      await repo.git(["add", "usage.ts"], second)
+    }
+    await inSecond("export const usage = 1\n")
     const trace = await runAgent(repo, "add a --version flag to the cli", {
       build: true,
+      plan: SCRIPTED_PLAN.replace("### In scope\n", `$&\n- **Repository:** \`${second}\`\n`),
       gate: (target) => (target === "final" ? "leave" : "approve"),
     })
     console.log(
@@ -37,6 +47,16 @@ test("one App approval accepts the displayed Review through harmless late bookke
     if (!project.ok) throw new Error(project.error.message)
     const task = await loadTask(ctx, project.data, trace.taskSlug)
     if (task?.stage !== "verify") throw new Error("Fixture did not reach the final approval")
+    // The change in the Plan's second repository is part of what the pass covers: a commit moves no byte
+    // of it, a later edit withdraws the pass, and the judged bytes bring it back.
+    const mode = () => readVerifyMode(realCtx({ env: repo.env, cwd: repo.repo }), task)
+    const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    await repo.git([...identity, "commit", "--quiet", "-m", "usage"], second)
+    expect(await mode()).toBe("yours")
+    await inSecond("export const usage = 2\n")
+    expect(await mode()).toBe("rechecking")
+    await inSecond("export const usage = 1\n")
+    expect(await mode()).toBe("yours")
     const opened = await open(ctx, task, "final")
     if (!opened.ok) throw new Error(opened.error.message)
     server = await startCockpit(repo)

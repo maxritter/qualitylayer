@@ -10,7 +10,7 @@ import { renamePatch } from "./workflow-unattributed.ts"
 import { workingSource } from "./working-records.ts"
 
 /** Git's own name for a tree without files, in either object format. */
-const EMPTY_TREE = {
+export const EMPTY_TREE = {
   40: "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
   64: "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321",
 } as const

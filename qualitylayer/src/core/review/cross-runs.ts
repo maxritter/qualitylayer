@@ -7,6 +7,7 @@ import type { Ctx } from "../../ctx.ts"
 import type { Reviewer } from "../agents/binary.ts"
 import type { CrossReviewPoint } from "../config.ts"
 import { waitForPathChange } from "../fs-watch.ts"
+import { type BuildPlace, buildPlace } from "../git/build-place.ts"
 import { nativeCommand } from "../platform.ts"
 import { pidAlive, selfCommand } from "../self.ts"
 import type { Task } from "../task/store.ts"
@@ -43,13 +44,15 @@ export type ReviewRun = {
   kind?: ReviewKind
   /** A panel's round and how each member stands; absent for a single review. */
   panel?: PanelProgress
+  /** Where the change stood that a second opinion on it was given to read. */
+  place?: BuildPlace
   /** Digest of the Plan documents supplied to the reviewer. Older records have no binding. */
   planInput?: string
 }
 
 export type GateRun = ReviewRun & { point: CrossReviewPoint }
 
-const runPath = (task: Pick<Task, "runtimeDir">, point: ReviewPoint) =>
+export const runPath = (task: Pick<Task, "runtimeDir">, point: ReviewPoint) =>
   join(task.runtimeDir, `review-${point}.json`)
 const runLockPath = (task: Pick<Task, "runtimeDir">, point: ReviewPoint) =>
   join(task.runtimeDir, `review-${point}.lock`)
@@ -206,6 +209,7 @@ export async function startReview(ctx: Ctx, task: Task, step: CrossReviewStep): 
     model: step.model,
     state: "running",
     started: now,
+    ...(step.point === "verify" ? { place: await buildPlace(ctx, task) } : {}),
     ...(step.kind !== undefined ? { kind: step.kind } : {}),
     ...(step.why !== undefined ? { why: step.why } : {}),
     ...(step.panel !== undefined

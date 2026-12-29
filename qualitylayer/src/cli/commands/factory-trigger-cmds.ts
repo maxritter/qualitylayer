@@ -1,5 +1,5 @@
-// `qualitylayer factory triggers [<ref>] | off <ref> <id> | try <ref> <id>`: what a factory does by
-// itself on this computer. Switching one on is the person's own act in the App.
+// `qualitylayer factory triggers [<ref>] | on | off | try <ref> <id>`: what a factory does by itself on
+// this computer.
 
 import { resolve } from "node:path"
 import {
@@ -12,6 +12,7 @@ import {
   setAutomationLocallyEnabled,
   simulateAutomationTrigger,
 } from "../../core/factory-runtime/inbound-scheduler.ts"
+import { personAsked } from "../../core/run/person-asked.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import type { LocalAutomationRuntimeState } from "../../factory-contracts.ts"
 import { liveLock } from "../../server/lock.ts"
@@ -21,7 +22,11 @@ import { strictArgs } from "./shared.ts"
 const bad = (message: string) => err({ code: "bad_args", message })
 
 export const TRIGGERS_USAGE =
-  "qualitylayer factory triggers [<ref>] | triggers off <ref> <id> | triggers try <ref> <id> [--event <file>] [--json]   (try is a dry run and changes nothing; only the person switches one on, in the App)"
+  'qualitylayer factory triggers [<ref>] | triggers on <ref> <id> --asked "<the person\'s words>" | triggers off <ref> <id> | triggers try <ref> <id> [--event <file>] [--json]   (try is a dry run and changes nothing; the words for on name the trigger)'
+
+const NOT_RUNNING = "QualityLayer is not running, so none runs now: qualitylayer app ensure"
+/** What people call one, in the App and in triggers.mdx. */
+const TRIGGER_WORDS = ["trigger", "triggers", "automation", "automations", "schedule"]
 
 type Place = { projectId: string; checkoutId: string; root: string }
 
@@ -38,7 +43,7 @@ function stateLine(state: LocalAutomationRuntimeState): string {
   const switched = !state.enabledLocally
     ? "off"
     : state.consentStale
-      ? "on, but the factory changed since: the person switches it on again in the App"
+      ? "on, but the factory changed since: it waits until the person switches it on again"
       : "on"
   const last = state.latestRun
     ? `last run ${at(state.latestRun.createdAt)} (${state.latestRun.status})`
@@ -73,8 +78,7 @@ async function listTriggers(ctx: Ctx, place: Place, id?: string): Promise<Result
     )
   }
   const lines = items.map(stateLine)
-  if (!running && items.some((item) => item.enabledLocally))
-    lines.push("QualityLayer is not running, so none runs now: qualitylayer app ensure")
+  if (!running && items.some((item) => item.enabledLocally)) lines.push(NOT_RUNNING)
   return {
     ok: true,
     data: { items },
@@ -91,7 +95,14 @@ async function readEvent(ctx: Ctx, file: string): Promise<Record<string, unknown
   return event as Record<string, unknown>
 }
 
-type Named = { ctx: Ctx; place: Place; ref: string; id: string; event: string | undefined }
+type Named = {
+  ctx: Ctx
+  place: Place
+  ref: string
+  id: string
+  event: string | undefined
+  asked: string | undefined
+}
 
 /** The factory at `ref`, once it has the trigger `id`. */
 async function withTrigger({ ctx, place, ref, id }: Named) {
@@ -112,46 +123,62 @@ async function tryTrigger(named: Named): Promise<Result<unknown>> {
   return { ok: true, data, terminalText: `${lead} Nothing was changed. ${data.summary}` }
 }
 
-async function triggerOff(named: Named): Promise<Result<unknown>> {
+/** From then on it works without anyone, so an agent switches it on only with the person's own words. */
+async function triggerOn(named: Named): Promise<Result<unknown>> {
+  const { ctx, id, asked } = named
+  const { ref, spec } = await withTrigger(named)
+  const factory = ref.factoryId.split("/").at(-1) ?? ref.factoryId
+  const alone = Object.keys(spec.automations).length === 1
+  const allowed = await personAsked(ctx, {
+    quote: asked,
+    what: "switches a trigger on",
+    says: {
+      each: [TRIGGER_WORDS, alone ? [id, factory] : [id]],
+      such: `Switch on the trigger ${id} of ${factory}.`,
+    },
+  })
+  return allowed.ok ? switchTo(named, true) : allowed
+}
+
+async function switchTo(named: Named, enabled: boolean): Promise<Result<unknown>> {
   const { ctx, place, id } = named
   const { ref, spec, treeDigest } = await withTrigger(named)
   const item = await setAutomationLocallyEnabled(
     ctx,
     { ref, checkoutRoot: place.root, spec, definitionDigest: treeDigest },
-    { automationId: id, enabled: false },
+    { automationId: id, enabled },
   )
+  const hostRunning = (await liveLock(ctx)) !== null
+  const waits = enabled && !hostRunning ? ` ${NOT_RUNNING}` : ""
   return {
     ok: true,
-    data: { item },
-    terminalText: `${id} is off on this computer. Only the person switches it on again, in the App.`,
+    data: { item: { ...item, hostRunning } },
+    terminalText: `${id} is ${enabled ? "on" : "off"} on this computer.${waits}`,
   }
 }
 
-const triggerOn = async ({ ref, id }: Named): Promise<Result<unknown>> =>
-  bad(
-    `Only the person switches a trigger on: in the App, Factories › ${ref} › Automations. \`factory triggers try ${ref} ${id}\` shows what it would do.`,
-  )
-
 const ACTIONS = new Map([
   ["on", triggerOn],
-  ["off", triggerOff],
+  ["off", (named: Named) => switchTo(named, false)],
   ["try", tryTrigger],
 ])
 
 export async function handleTriggers(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const parsed = strictArgs(args, TRIGGERS_USAGE, { values: ["event"], max: 3 })
+  const parsed = strictArgs(args, TRIGGERS_USAGE, { values: ["event", "asked"], max: 3 })
   if (!parsed.ok) return parsed
   const { words, values } = parsed.data
   const [first = "", ref, id] = words
-  const { event } = values
+  const { event, asked } = values
   const action = ACTIONS.get(first)
   const complete = action ? Boolean(ref && id) : words.length < 2
-  if (!complete || (event !== undefined && first !== "try")) return bad(`usage: ${TRIGGERS_USAGE}`)
+  const misplaced =
+    (event !== undefined && first !== "try") || (asked !== undefined && first !== "on")
+  if (!complete || misplaced) return bad(`usage: ${TRIGGERS_USAGE}`)
   const here = await repoAt(ctx)
   if (!here.ok) return here
   try {
     return action && ref && id
-      ? await action({ ctx, place: here.data, ref, id, event })
+      ? await action({ ctx, place: here.data, ref, id, event, asked })
       : await listTriggers(ctx, here.data, first || undefined)
   } catch (cause) {
     return bad(cause instanceof Error ? cause.message : String(cause))

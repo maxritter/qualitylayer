@@ -52,6 +52,9 @@ export function planSectionsOf(stage: {
   return sections.length > 0 ? sections : undefined
 }
 
+/** What a stage says that wants no page: the person reads its output. */
+export const NO_PAGE = "none"
+
 export function pageOf(
   ext: Fields,
   pages: Readonly<Record<string, string>>,

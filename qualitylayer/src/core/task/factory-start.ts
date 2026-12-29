@@ -8,6 +8,7 @@ import {
 import { readConfig } from "../config.ts"
 import { canonicalFactoryId } from "../factory/discovery.ts"
 import { pinFactoryClosureForCheckout } from "../factory/pin.ts"
+import { onlyByName } from "../factory-runtime/background.ts"
 import { checkoutIdOf } from "../factory-runtime/paths.ts"
 import { assertCompletableGraph } from "../factory-runtime/reducer.ts"
 import type { GateMode } from "../flow.ts"
@@ -94,10 +95,11 @@ export async function resolveTaskLaunch(
     ))
   if (run.projectId !== repo.id || canonicalFactoryId(run.factoryId) !== factoryId)
     throw new Error("Factory selection does not match this project.")
-  // A review factory reads a pull request someone names, so it starts only when it is chosen itself.
+  // A review factory reads a pull request someone names, and a background one asks nobody, so each
+  // starts only when it is chosen itself.
   if (
     run.trigger.kind === "manual" &&
-    (run.pinnedSpec.kind === "automation" || (defaults && run.pinnedSpec.kind !== "task"))
+    (run.pinnedSpec.kind === "automation" || (defaults && onlyByName(run.pinnedSpec)))
   )
     throw new Error(`Factory "${factoryId}" cannot start a task. Choose a task factory.`)
   const graph = assertCompletableGraph(run.pinnedSpec)

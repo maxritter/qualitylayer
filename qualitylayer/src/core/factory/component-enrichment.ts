@@ -6,7 +6,9 @@ import { collectComponentUsageMap } from "./component-usage.ts"
 import { type RawTreeFile, readRepoFolder } from "./components/digest.ts"
 import { computeGitVisibility, summarizeFileStates } from "./git-visibility.ts"
 
+/** Null for a folder outside the checkout, as a personal factory's in `~/.qualitylayer`. */
 function normalizeRelDirUnderRoot(checkoutRoot: string, relDir: string): string | null {
+  if (relDir.startsWith("~/")) return null
   const abs = isAbsolute(relDir) ? resolve(relDir) : resolve(checkoutRoot, relDir)
   const rel = relative(resolve(checkoutRoot), abs).replace(/\\/g, "/")
   if (!rel || rel === ".." || rel.startsWith("../") || isAbsolute(rel)) return null

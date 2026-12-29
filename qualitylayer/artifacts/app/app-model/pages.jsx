@@ -210,7 +210,7 @@
     return (
       <div className="stage-in wide settings-page" data-settings-tab={tab}>
         <div className="set">
-          <div className="settings-page-head">{tab === "permissions" && QL.PermissionsBack ? <QL.PermissionsBack app={app} /> : null}<h1>{QL.settingsLabel ? QL.settingsLabel(tab) : "Settings"}</h1><p className="lead">{QL.settingsLead ? QL.settingsLead(tab) : ""}</p></div>
+          <div className="settings-page-head"><h1>{QL.settingsLabel ? QL.settingsLabel(tab) : "Settings"}</h1><p className="lead">{QL.settingsLead ? QL.settingsLead(tab) : ""}</p></div>
           {/* The sections come from settings.jsx; the Settings sidebar replaces the left sidebar. */}
           <div className="sx solo settings-page-body"><div className="sx-body"><QL.SettingsPage app={app} tab={tab} />
           {tab === "general" ? (() => {

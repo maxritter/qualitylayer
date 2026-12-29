@@ -1,15 +1,17 @@
 // What Settings › General › New tasks offers as a default factory: only launchable task
 // factories (valid, kind task). An automation such as a PR watcher runs on its own and a review
 // factory is started from a pull request, so neither is ever a new-task default. The server refuses
-// both too; this list never offers them. The computer's list is the built-ins; a repository's adds
-// its own task factories. Choices compare by id, never by name: a repository factory may share a
+// both too; this list never offers them. The computer's list is the built-ins and the person's own;
+// a repository's adds its own task factories. Choices compare by id, never by name: a repository factory may share a
 // built-in's name.
 
 import { type FactoryDiscoveryEntry, STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 
 /** A factory a new task can start from. */
-export function launchable(entry: Pick<FactoryDiscoveryEntry, "kind" | "valid">): boolean {
-  return entry.kind === "task" && entry.valid
+export function launchable(
+  entry: Pick<FactoryDiscoveryEntry, "background" | "kind" | "valid">,
+): boolean {
+  return entry.kind === "task" && !entry.background && entry.valid
 }
 
 export function factoryName(entry: Pick<FactoryDiscoveryEntry, "id" | "name">): string {
@@ -25,14 +27,15 @@ export function nameOfId(id: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-/** The built-in task factories from any lists read, Standard first; Standard even when none was read. */
+/** The task factories no repository holds, from any lists read, Standard first; Standard even when none was read. */
 export function builtinTaskFactories(
   lists: readonly (readonly FactoryDiscoveryEntry[])[],
 ): FactoryDiscoveryEntry[] {
   const found = new Map<string, FactoryDiscoveryEntry>()
   for (const list of lists)
     for (const entry of list)
-      if (entry.builtIn && launchable(entry) && !found.has(entry.id)) found.set(entry.id, entry)
+      if ((entry.builtIn || entry.personal) && launchable(entry) && !found.has(entry.id))
+        found.set(entry.id, entry)
   if (!found.has(STANDARD_FACTORY_ID)) found.set(STANDARD_FACTORY_ID, STANDARD_ENTRY)
   return [...found.values()].sort(
     (a, b) => Number(b.id === STANDARD_FACTORY_ID) - Number(a.id === STANDARD_FACTORY_ID),
@@ -41,17 +44,18 @@ export function builtinTaskFactories(
 
 /** A repository's own task factories: its folders under `.qualitylayer/factories/`. */
 export function repoTaskFactories(list: readonly FactoryDiscoveryEntry[]): FactoryDiscoveryEntry[] {
-  return list.filter((entry) => !entry.builtIn && launchable(entry))
+  return list.filter((entry) => !entry.builtIn && !entry.personal && launchable(entry))
 }
 
 export type DefaultOption = {
   id: string
   name: string
-  origin: "builtin" | "repo" | "missing"
+  origin: "builtin" | "personal" | "repo" | "missing"
 }
 
 /**
- * One repository's choices: a built-in or one of its own. `own` is null while its list is unread
+ * One repository's choices: a built-in, one of the person's or one of its own, which stands in place of
+ * the person's of that name. `own` is null while its list is unread
  * (or could not be read): a saved choice then stays as it is, never called unavailable on a guess.
  */
 export function repoOptions(
@@ -60,11 +64,13 @@ export function repoOptions(
   saved: string | undefined,
 ): DefaultOption[] {
   const options: DefaultOption[] = [
-    ...builtins.map((entry) => ({
-      id: entry.id,
-      name: factoryName(entry),
-      origin: "builtin" as const,
-    })),
+    ...builtins
+      .filter((entry) => !own?.some(({ id }) => id === entry.id))
+      .map((entry) => ({
+        id: entry.id,
+        name: factoryName(entry),
+        origin: entry.personal ? ("personal" as const) : ("builtin" as const),
+      })),
     ...(own ?? []).map((entry) => ({
       id: entry.id,
       name: factoryName(entry),

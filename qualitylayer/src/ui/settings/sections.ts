@@ -1,8 +1,6 @@
 // The sections of Settings, in the order the sidebar lists them: each with its icon, its one lead
 // line, the words a search for it answers to, and the rows it holds (what a search for a single
 // setting finds). Opening a section is `#/settings/<id>`; legacy aliases keep old links working.
-// A section marked `unlisted` (Permissions) is found by the search and opened by links, never
-// listed in the sidebar while the search is empty.
 
 import {
   BellIcon,
@@ -18,7 +16,6 @@ import {
   PaletteIcon,
   ServerIcon,
   ShareIcon,
-  ShieldCheckIcon,
   SlidersHorizontalIcon,
   WebhookIcon,
 } from "lucide-react"
@@ -39,8 +36,6 @@ export type SettingsSection = {
   rows: readonly string[]
   /** Group names that a search can find. */
   groups?: readonly string[]
-  /** Found by the search and opened by links, never listed while the search is empty. */
-  unlisted?: boolean
 }
 
 const ENTRIES: readonly SettingsSection[] = [
@@ -119,17 +114,6 @@ const ENTRIES: readonly SettingsSection[] = [
       "git github gh pull request checks editor vs code cursor zed finder terminal open watch wake needs you",
     rows: ["Open files and folders in", "Watch pull requests"],
     groups: ["Tools"],
-  },
-  {
-    id: "permissions",
-    label: "Permissions",
-    icon: ShieldCheckIcon,
-    lead: "What local components, commands and automations may run in each checkout.",
-    words:
-      "component trust trust grant grants granted consent component components factories.local.json sha digest revoke tier 2 sandbox view command review automation inbound checkout epoch",
-    rows: [],
-    groups: ["Granted permissions"],
-    unlisted: true,
   },
   {
     id: "sharing",
@@ -227,8 +211,8 @@ const ENTRIES: readonly SettingsSection[] = [
 
 /**
  * The sidebar's order in three runs (Max, 5 November 2026): how the work runs, how the App behaves
- * for you, then usage and About. A thin rule follows the last listed section of a run while the
- * search is empty. Permissions keeps its place for the search's order but is never listed.
+ * for you, then usage and About. A thin rule follows the last section of a run while the search is
+ * empty.
  */
 const ORDER = [
   "general",
@@ -238,7 +222,6 @@ const ORDER = [
   "machines",
   "memory",
   "source",
-  "permissions",
   "sharing",
   "webhooks",
   "notifications",
@@ -267,8 +250,6 @@ export const SECTION_ALIASES: Readonly<Record<string, string>> = Object.freeze({
   automations: "webhooks",
   billing: "licence",
   git: "source",
-  trust: "permissions",
-  "component-trust": "permissions",
   "second-opinion": "models",
 })
 
@@ -277,8 +258,6 @@ export const SECTION_LEGACY_LABELS: Readonly<Record<string, string>> = Object.fr
   interaction: "general",
   workflow: "general",
   defaults: "general",
-  "component trust": "permissions",
-  trust: "permissions",
   automations: "webhooks",
   billing: "licence",
   "second opinion": "models",
@@ -365,10 +344,7 @@ const best = (scores: (number | null)[]): number | null => {
 export function findSettings(query: string): SettingsHit[] {
   const typed = wordsOf(query)
   const sections = offered()
-  if (typed.length === 0)
-    return sections
-      .filter((section) => section.unlisted !== true)
-      .map((section) => ({ section, rows: [] }))
+  if (typed.length === 0) return sections.map((section) => ({ section, rows: [] }))
   const trimmed = query.trim().toLowerCase()
   const legacyTarget = SECTION_LEGACY_LABELS[trimmed]
   const hits = sections.flatMap((section, order) => {

@@ -16,7 +16,7 @@ import type { StartupPrompt } from "./startup-prompt.ts"
 import type { TerminalPrompt } from "./terminal-menu.ts"
 
 export {
-  onlyInApp,
+  needsTheirWords,
   PROTECTED_SETTINGS,
   touchesProtectedSettings,
 } from "./protected-settings.ts"

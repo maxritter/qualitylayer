@@ -1,6 +1,7 @@
 // The open factory with all the Studio knows of it: what was read, what is edited, the agent's draft and
 // what of it is on the page. Each part has a hook of its own; this ties them to one factory.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { personalDir } from "../../../core/factory/personal-dir.ts"
 import {
   type ComponentScope,
   type FactoryRef,
@@ -59,7 +60,11 @@ function useOpenFactory(props: StudioProps, onFailed: (cause: unknown) => void) 
     () => ({ projectId, checkoutId, factoryId: activeFactoryId }),
     [activeFactoryId, projectId, checkoutId],
   )
-  const scope: ComponentScope = useMemo(() => ({ projectId, checkoutId }), [projectId, checkoutId])
+  const personal = personalDir(list.factories.find(({ id }) => id === activeFactoryId)?.relDir)
+  const scope: ComponentScope = useMemo(
+    () => ({ projectId, checkoutId, ...(personal ? { personal } : {}) }),
+    [projectId, checkoutId, personal],
+  )
   return { ...list, projectId, project, requestedCheckout, activeRef, scope }
 }
 
@@ -211,7 +216,7 @@ function copyRequest(
     mode,
     factoryId,
     factoryName: spec.name,
-    ...(spec.builtIn ? {} : { sourceProjectId: projectId }),
+    ...(spec.builtIn || personalDir(spec.relDir) ? {} : { sourceProjectId: projectId }),
     ...(spec.extendsRef ? { extendsRef: spec.extendsRef } : {}),
   }
 }

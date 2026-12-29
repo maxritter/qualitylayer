@@ -1,5 +1,5 @@
-// `qualitylayer factory init | copy | eject`: a new factory in this checkout, from a template or from
-// a factory that exists.
+// `qualitylayer factory init | copy | eject`: a new factory in this checkout or, with `--personal`, on
+// this computer for every repository, from a template or from a factory that exists.
 import { join } from "node:path"
 import { canonicalFactoryId } from "../../core/factory/discovery.ts"
 import { copyFactory } from "../../core/factory/eject.ts"
@@ -10,9 +10,10 @@ import {
   loadFactoryForCheckout,
   scaffoldFactoryDraft,
 } from "../../core/factory/index.ts"
+import { type OwnFolder, personalFolder, repositoryFolder } from "../../core/factory/personal.ts"
+import { personalDir } from "../../core/factory/personal-dir.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import {
-  FACTORIES_REPO_DIR,
   type FactoryGitVisibility,
   type FactoryRef,
   STANDARD_FACTORY_ID,
@@ -26,8 +27,10 @@ import {
 } from "./factory-cli-shared.ts"
 import { strictArgs } from "./shared.ts"
 
-export const COPY_USAGE = "qualitylayer factory copy [ref] [--as <name>] [--overwrite] [--json]"
-export const EJECT_USAGE = "qualitylayer factory eject <id> [--as <name>] [--overwrite]"
+export const COPY_USAGE =
+  "qualitylayer factory copy [ref] [--as <name>] [--personal] [--overwrite] [--json]"
+export const EJECT_USAGE =
+  "qualitylayer factory eject <id> [--as <name>] [--personal] [--overwrite]"
 
 /** A name a new factory may carry in a repository, apart from the reserved ones. */
 const FACTORY_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/
@@ -75,6 +78,17 @@ function gitNote(overall: FactoryGitVisibility["overall"], name: string, dir: st
   return `git: ${overall}`
 }
 
+/** Where the new factory goes, what Git makes of its files there, and what is left to do. */
+async function written(ctx: Ctx, root: string, folder: OwnFolder, name: string, files: string[]) {
+  if (personalDir(folder.relDir) !== undefined)
+    return { note: "Yours, for every repository on this computer." }
+  const gitVisibility = await computeGitVisibility(ctx, root, files)
+  return { gitVisibility, note: gitNote(gitVisibility.overall, name, folder.relDir) }
+}
+
+const newFolder = (ctx: Ctx, root: string, name: string, personal: boolean): OwnFolder =>
+  personal ? personalFolder(ctx, name) : repositoryFolder(root, name)
+
 export async function handleInit(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const scope = await resolveScope(ctx)
   const parsed = parseInitArgs(args)
@@ -85,16 +99,18 @@ export async function handleInit(ctx: Ctx, args: string[]): Promise<Result<unkno
     checkoutId: scope.checkoutId,
     factoryId: name,
   }
-  const destination = `${FACTORIES_REPO_DIR}/${name}`
-  if (!args.includes("--force") && (await ctx.fs.exists(join(scope.root, destination))))
+  const personal = args.includes("--personal")
+  const folder = newFolder(ctx, scope.root, name, personal)
+  if (!args.includes("--force") && (await ctx.fs.exists(join(folder.root, folder.dir))))
     return bad(
-      `Factory "${name}" already exists at ${destination}. Choose another name or pass --force to replace its files.`,
+      `Factory "${name}" already exists at ${folder.relDir}. Choose another name or pass --force to replace its files.`,
     )
   const draft = await scaffoldFactoryDraft(ctx, scope.root, { ref, mode, template })
-  const dir = `${FACTORIES_REPO_DIR}/${draft.ref.factoryId}`
-  const written = await writeDraftFilesTo(ctx, scope.root, dir, draft.files)
-  const loaded = await loadFactoryForCheckout(ctx, scope.root, ref)
-  const visibility = await computeGitVisibility(ctx, scope.root, written)
+  await writeDraftFilesTo(ctx, folder.root, folder.dir, draft.files)
+  const files = draft.files.map(({ relPath }) => `${folder.relDir}/${relPath}`)
+  // Read from the state home, a repository's factory of the same name stands in no personal one's way.
+  const loaded = await loadFactoryForCheckout(ctx, personal ? ctx.home : scope.root, ref)
+  const { note, ...git } = await written(ctx, scope.root, folder, name, files)
   return {
     ok: true,
     data: {
@@ -102,13 +118,13 @@ export async function handleInit(ctx: Ctx, args: string[]): Promise<Result<unkno
       mode,
       template,
       valid: loaded.spec.valid,
-      files: written,
-      gitVisibility: visibility,
+      files,
+      ...git,
     },
     terminalText: [
       `created: ${name} (${mode}, valid: ${String(loaded.spec.valid)})`,
-      ...written.map((f) => `  ${f}`),
-      gitNote(visibility.overall, name, dir),
+      ...files.map((f) => `  ${f}`),
+      note,
     ].join("\n"),
   }
 }
@@ -120,7 +136,7 @@ export async function handleCopy(
 ): Promise<Result<unknown>> {
   const parsed = strictArgs(args, mode === "copy" ? COPY_USAGE : EJECT_USAGE, {
     values: ["as"],
-    switches: ["overwrite"],
+    switches: ["overwrite", "personal"],
   })
   if (!parsed.ok) return parsed
   const { words, values, on } = parsed.data
@@ -144,23 +160,24 @@ export async function handleCopy(
     ref: sourceRef,
     target: targetName,
     overwrite: on("overwrite"),
+    personal: on("personal"),
   })
   if (copy.collision)
     return bad(
       `Factory already exists at ${copy.target}. Choose a new --as name or confirm with --overwrite.`,
     )
-  const written = copy.files
-  const visibility = await computeGitVisibility(ctx, scope.root, written)
-  const destination = `${FACTORIES_REPO_DIR}/${targetName}`
+  const { files } = copy
+  const folder = newFolder(ctx, scope.root, targetName, on("personal"))
+  const { note, ...git } = await written(ctx, scope.root, folder, targetName, files)
   return {
     ok: true,
     data: {
       sourceId,
       factoryId: targetName,
-      destination,
-      files: written,
-      gitVisibility: visibility,
+      destination: folder.relDir,
+      files,
+      ...git,
     },
-    terminalText: `${mode === "copy" ? `copied ${sourceId} as` : "ejected"} runnable factory "${targetName}" to ${destination}/ (${written.length} files)\n${gitNote(visibility.overall, targetName, destination)}`,
+    terminalText: `${mode === "copy" ? `copied ${sourceId} as` : "ejected"} runnable factory "${targetName}" to ${folder.relDir}/ (${files.length} files)\n${note}`,
   }
 }

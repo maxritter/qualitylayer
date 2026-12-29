@@ -2,7 +2,7 @@
 // factory options as a picker shows them, a value put back when its save is refused, and the
 // catalog the three read.
 
-import { FolderGit2Icon, PackageIcon, TriangleAlertIcon } from "lucide-react"
+import { FolderGit2Icon, MonitorIcon, PackageIcon, TriangleAlertIcon } from "lucide-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { FactoryDiscoveryEntry } from "../../factory-contracts.ts"
 import type { Project } from "../api.ts"
@@ -25,7 +25,7 @@ export async function persist(save: SaveSetting, patch: unknown): Promise<string
 export type FactoryCatalog = {
   /** The registered repositories; null while they are read. */
   projects: Project[] | null
-  /** The built-in task factories, Standard first. */
+  /** The task factories no repository holds, Standard first. */
   builtins: FactoryDiscoveryEntry[]
   /** One repository's choices for a saved value: built-ins, then its own once its list was read. */
   optionsFor: (projectId: string, saved: string | undefined) => DefaultOption[]
@@ -38,11 +38,13 @@ export type FactoryCatalog = {
 const ICON = "size-3.5"
 const ORIGIN_ICON: Record<DefaultOption["origin"], ReactNode> = {
   builtin: <PackageIcon className={ICON} />,
+  personal: <MonitorIcon className={ICON} />,
   repo: <FolderGit2Icon className={ICON} />,
   missing: <TriangleAlertIcon className={ICON} />,
 }
 const ORIGIN_WORD: Record<DefaultOption["origin"], string> = {
   builtin: "Built-in",
+  personal: "This computer",
   repo: "This repository's",
   missing: "Not available",
 }

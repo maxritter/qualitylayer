@@ -1,5 +1,4 @@
-// What stands behind a stage's rows: its checks, reviews and blocks with what each may do here, and the
-// words its agent reads.
+// What stands behind a stage's rows: its checks, reviews and blocks, and the words its agent reads.
 import {
   BlocksIcon,
   FileTextIcon,
@@ -14,13 +13,12 @@ import { useContext, useEffect, useState } from "react"
 import { ownValue } from "../../../core/own-value.ts"
 import type { ComponentDescriptor, FactoryStageDef } from "../../../factory-contracts.ts"
 import { Button } from "../../components/ui/button.tsx"
+import { blockIcon, catalogKindIcon } from "../factory-icons.ts"
 import { FactoryPagesContext } from "../factory-pages.ts"
-import { BlockGroups } from "./BlockGroups.tsx"
 import { FoldRow, Row, Words } from "./PanelParts.tsx"
 import type { PanelModel } from "./panel-model.ts"
 import { stageLists } from "./panel-rows.ts"
-import { type BlockGroup, needs } from "./stage-blocks.ts"
-import { useComponentConsent } from "./use-component-consent.ts"
+import type { BlockGroup } from "./stage-blocks.ts"
 
 const ICONS: Readonly<Record<string, LucideIcon>> = {
   Checks: ShieldCheckIcon,
@@ -42,10 +40,8 @@ const titled = ({ blocks }: BlockGroup, components: readonly ComponentDescriptor
 
 function List({ list, model }: { list: BlockGroup; model: PanelModel }) {
   const { components } = model
-  const consent = useComponentConsent(model.consent)
   const Icon = ownValue(ICONS, list.title) ?? BlocksIcon
   const icon = <Icon size={15} aria-hidden="true" />
-  const asks = needs(list, components)
   const blocks = titled(list, components)
   const [only] = blocks
   const known = components.some(({ ref }) => blocks.some((block) => block.ref === ref))
@@ -57,24 +53,19 @@ function List({ list, model }: { list: BlockGroup; model: PanelModel }) {
       </Row>
     )
   return (
-    <FoldRow
-      icon={icon}
-      name={list.title}
-      value={asks ?? blocks.map(({ name }) => name).join(", ")}
-      mark={asks !== null}
-    >
-      <div className="fac-pan-blocks">
-        <BlockGroups
-          groups={[{ title: list.title, blocks }]}
-          components={components}
-          consent={consent}
-        />
-      </div>
-      {consent.error ? (
-        <div className="fac-error" role="alert">
-          {consent.error}
-        </div>
-      ) : null}
+    <FoldRow icon={icon} name={list.title} value={blocks.map(({ name }) => name).join(", ")}>
+      <ul className="fac-pan-blocks">
+        {blocks.map(({ id, ref, name }) => {
+          const kind = components.find((component) => component.ref === ref)?.kind
+          const BlockIcon = kind ? catalogKindIcon(kind) : blockIcon(ref)
+          return (
+            <li key={id}>
+              <BlockIcon size={13} aria-hidden="true" />
+              <span title={ref}>{name}</span>
+            </li>
+          )
+        })}
+      </ul>
     </FoldRow>
   )
 }

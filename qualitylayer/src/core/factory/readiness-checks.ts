@@ -1,23 +1,19 @@
-// What a factory needs from this machine beside its agents: capabilities, tools and the person's consent.
+// What a factory needs from this machine beside its agents: capabilities and tools.
 import type { Ctx } from "../../ctx.ts"
-import {
-  COMPONENTS_REPO_DIR,
-  type ComponentRef,
-  type ComponentScope,
-  type FactorySpec,
-  type FactoryTeammateReadiness,
+import type {
+  ComponentRef,
+  ComponentScope,
+  FactorySpec,
+  FactoryTeammateReadiness,
 } from "../../factory-contracts.ts"
 import { ownValue } from "../own-value.ts"
-import { commandSetDigest, runnerDocuments } from "./command-set.ts"
 import { type RawTreeFile, readRepoFolder } from "./components/digest.ts"
-import { type readLocalFactoryState, resolveComponent } from "./components/resolve.ts"
+import { resolveComponent } from "./components/resolve.ts"
 import { recordOrEmpty } from "./plain-record.ts"
 import { parseYamlCst } from "./yaml-cst.ts"
 
-type LocalFactoryState = Awaited<ReturnType<typeof readLocalFactoryState>>
 type UnsupportedCapability = FactoryTeammateReadiness["unsupportedCapabilities"][number]
 type RequiredTool = FactoryTeammateReadiness["requiredTools"][number]
-type UnconsentedItem = FactoryTeammateReadiness["unconsentedItems"][number]
 
 const PLATFORM_MAP: Readonly<Record<string, string>> = {
   darwin: "macos",
@@ -42,7 +38,9 @@ function unsuppliedCapabilities(rawFiles: Record<string, RawTreeFile>): Unsuppor
 
 function foreignRunners(rawFiles: Record<string, RawTreeFile>): UnsupportedCapability[] {
   const currentOs = PLATFORM_MAP[process.platform] ?? process.platform
-  return runnerDocuments(rawFiles).flatMap(({ relPath, runner }) => {
+  return Object.entries(rawFiles).flatMap(([relPath, file]) => {
+    if (!relPath.startsWith("runners/") || !relPath.endsWith(".yaml")) return []
+    const runner = recordOrEmpty(parseYamlCst(file.content, relPath, []).value)
     const { os } = recordOrEmpty(runner.platform)
     if (typeof os !== "string" || os === currentOs) return []
     return [
@@ -103,7 +101,7 @@ function forgeCliTool(ctx: Ctx, { forge }: NonNullable<FactorySpec["pr"]>): Requ
 export async function requiredToolsOf(
   ctx: Ctx,
   spec: FactorySpec,
-  toolPaths: LocalFactoryState["tools"],
+  toolPaths: Readonly<Record<string, string>>,
 ): Promise<RequiredTool[]> {
   const tools: RequiredTool[] = []
   for (const [tool, required] of localToolNeeds(spec))
@@ -112,50 +110,21 @@ export async function requiredToolsOf(
   return tools
 }
 
-/** The factory's own commands, until the person has allowed exactly these. */
-export function unconsentedCommands(
-  spec: FactorySpec,
-  rawFiles: Record<string, RawTreeFile>,
-  grants: LocalFactoryState["grants"],
-): UnconsentedItem[] {
-  if (spec.builtIn) return []
-  const { hasCustomCommands, digest, summary } = commandSetDigest(spec, rawFiles)
-  const isGranted = grants.some(
-    (grant) => grant.kind === "command-set" && grant.id === spec.id && grant.digest === digest,
-  )
-  if (!hasCustomCommands || isGranted) return []
-  return [{ kind: "command-set", id: spec.id, digest, summary, sourceFile: "factory.yaml" }]
-}
-
-/** The repository's own components a factory uses: which need consent, and the files they consist of. */
-export async function localComponentNeeds(
+/** The files of the repository's own components a factory uses. */
+export async function localComponentFiles(
   ctx: Ctx,
   checkoutRoot: string,
   spec: FactorySpec,
-  at: { scope: ComponentScope; grants: LocalFactoryState["grants"] },
-): Promise<{ unconsented: UnconsentedItem[]; relPaths: string[] }> {
-  const unconsented: UnconsentedItem[] = []
+  scope: ComponentScope,
+): Promise<string[]> {
   const relPaths: string[] = []
   for (const ref of Object.keys(spec.components)) {
     if (!ref.startsWith("local/")) continue
-    const component = await resolveComponent(ctx, checkoutRoot, at.scope, ref as ComponentRef, {
-      grants: at.grants,
-    })
-    if (!component) continue
-    const { trust, digest, capabilities, name, relDir } = component.descriptor
-    if (trust === "needs-consent" || trust === "drifted") {
-      unconsented.push({
-        kind: "component",
-        id: ref,
-        digest,
-        summary: `Local component ${ref} (${capabilities.join(", ")})`,
-        sourceFile: `${COMPONENTS_REPO_DIR}/${name}/component.yaml`,
-      })
-    }
-    if (relDir) {
-      const { files } = await readRepoFolder(ctx, checkoutRoot, relDir)
-      relPaths.push(...Object.keys(files).map((rel) => `${relDir}/${rel}`))
-    }
+    const component = await resolveComponent(ctx, checkoutRoot, scope, ref as ComponentRef)
+    const relDir = component?.descriptor.relDir
+    if (!relDir) continue
+    const { files } = await readRepoFolder(ctx, checkoutRoot, relDir)
+    relPaths.push(...Object.keys(files).map((rel) => `${relDir}/${rel}`))
   }
-  return { unconsented, relPaths }
+  return relPaths
 }

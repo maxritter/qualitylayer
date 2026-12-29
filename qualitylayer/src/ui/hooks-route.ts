@@ -19,9 +19,6 @@ export type Route =
       memoryProject?: string
       memoryLesson?: string
       modelAgent?: NativeAgent
-      /** Permissions opened for this repository and checkout (a Factory's Permissions action). */
-      project?: string
-      checkout?: string
     }
   | {
       view: "task"
@@ -175,19 +172,11 @@ function withParams(route: Route, params: URLSearchParams): Route {
           attemptId: textParam(params, "attempt", 128),
         }),
       }
-    case "settings":
-      return {
-        ...route,
-        ...present({
-          project: textParam(params, "project", 256),
-          checkout: textParam(params, "checkout", 2048),
-        }),
-      }
     case "factories":
       return {
         ...route,
         ...present({
-          project: textParam(params, "project"),
+          project: params.get("project") === "" ? "" : textParam(params, "project"),
           tab: oneOf(FACTORY_TABS, params.get("tab")),
           scope: textParam(params, "scope", 256),
         }),

@@ -1,0 +1,11 @@
+protocol: 1
+kind: blueprint
+name: health-check
+version: 1.0.0
+title: Project health check
+description: Your agent runs the project's checks and scans in the background and reports what broke since last time. It changes no code.
+icon: activity
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

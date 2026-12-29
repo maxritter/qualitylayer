@@ -10,7 +10,6 @@ import {
 import type { Ctx, Result } from "../../ctx.ts"
 import { COMPONENTS_REPO_DIR, type ComponentDescriptor } from "../../factory-contracts.ts"
 import {
-  consentHintFor,
   holdsComponent,
   normalizeComponentRefInput,
   pathFromCheckout,
@@ -25,11 +24,10 @@ import {
   validationFailed,
 } from "./factory-cli-shared.ts"
 
-function formatValidateSummary(descriptor: ComponentDescriptor, consentHint?: string): string {
+function formatValidateSummary(descriptor: ComponentDescriptor): string {
   const lines = [
-    `valid: ${descriptor.ref} (${descriptor.kind}, trust: ${descriptor.trust}, git: ${descriptor.gitShareState})`,
+    `valid: ${descriptor.ref} (${descriptor.kind}, git: ${descriptor.gitShareState})`,
     ...(descriptor.usedBy.length > 0 ? [`usedBy: ${descriptor.usedBy.join(", ")}`] : []),
-    ...(consentHint ? [`consent: ${consentHint}`] : []),
   ]
   return lines.join("\n")
 }
@@ -38,14 +36,13 @@ function toComponentValidateResult(
   label: string,
   descriptor: ComponentDescriptor,
 ): Result<unknown> {
-  const consentHint = consentHintFor(descriptor.trust, descriptor.capabilities)
   if (!descriptor.valid) {
     return validationFailed(`Component "${label}" failed validation`, descriptor.diagnostics)
   }
   return {
     ok: true,
-    data: { valid: true, descriptor, ...(consentHint ? { consentHint } : {}) },
-    terminalText: formatValidateSummary(descriptor, consentHint),
+    data: { valid: true, descriptor },
+    terminalText: formatValidateSummary(descriptor),
   }
 }
 
@@ -104,11 +101,10 @@ const localsTable = (locals: readonly ComponentDescriptor[]): string =>
   locals.length === 0
     ? "No local components found under .qualitylayer/components/."
     : formatTable(
-        ["REF", "KIND", "TRUST", "GIT", "USED BY"],
+        ["REF", "KIND", "GIT", "USED BY"],
         locals.map((c) => [
           c.ref,
           c.kind,
-          c.trust,
           c.gitShareState,
           c.usedBy.length > 0 ? c.usedBy.join(", ") : "-",
         ]),

@@ -125,11 +125,17 @@ Prefix each with `qualitylayer`, for example `qualitylayer board list`. When an 
 | Usage | `usage [--period 7d\|30d\|month]` · `usage limits [--refresh]` shows how much of each plan is used and when it resets · `usage resume cancel <task>` stops a build from going on after the reset |
 | Cursor usage | `usage import cursor <file.csv> --from <ISO time> --to <ISO time> [--account <label>]`; import again to add later usage |
 
-Some settings change only in the App:
+### Settings that need your words {#settings-with-your-words}
 
-- a looser permission mode, and who may type in a session
-- the programs QualityLayer starts: an agent's command and arguments, Another agent, a custom editor and the terminal shell
-- the colour theme, task rows and the agent terminal's look, which each window keeps for itself
+`settings set` needs your words too when an agent changes one of these. Your sentence names the setting and its new value, for example *"Set the permission mode of Codex to Full access."*
+
+| Setting | Keys |
+| --- | --- |
+| Permission prompts | `perm` · `agents.<agent>.permMode`; `perm own`, which only makes agents ask more, needs none |
+| Who may type in a session | `typeFrom` |
+| The programs QualityLayer starts | `agents.<agent>.command` · `agents.<agent>.args` · `otherAgent.program` · `customEditor.program` · `terminal.shell.program` |
+
+The colour theme, task rows and the agent terminal's look change only in the App: each window keeps its own.
 
 <details>
 <summary>Workflow commands your agent runs</summary>
@@ -209,18 +215,18 @@ Edits take `--if-match <revision>` from `artifact inspect` or `artifact library 
 
 | Command | What it does |
 | --- | --- |
-| `factory list [--scope all\|builtin\|repo] [--json]` | List built-in and local factories, stage counts, and Git status |
+| `factory list [--scope all\|builtin\|repo] [--json]` | List built-in factories, yours and this repository's, with stage counts and Git status |
 | `factory show [ref]` | Show a factory's stages and its settings by stage, with your overrides |
 | `factory defaults get\|set <key>=<value>…\|reset [--project <path>]` | Read or change Standard's defaults for you or one project |
 | `factory default-for <global\|project> <ref\|default>` | Choose the factory **New task** starts with; `default` takes the choice back |
-| `factory triggers [<ref>]` · `factory triggers off <ref> <id>` · `factory triggers try <ref> <id> [--event <file>]` | Show a factory's [triggers](../factories/triggers.mdx) on this computer and their last run, switch one off, or try it without changes. Only you switch one on, in the App |
-| `factory draft show\|save\|discard <ref>` | Read, save or discard the draft an agent made in the App. When the repository changed meanwhile, save with `--merged` or, on your words, `--over` |
+| `factory triggers [<ref>]` · `factory triggers on <ref> <id>` **\*** · `factory triggers off <ref> <id>` · `factory triggers try <ref> <id> [--event <file>]` | Show a factory's [triggers](../factories/triggers.mdx) on this computer and their last run, switch one on or off, or try it without changes. To switch one on, your words name the trigger |
+| `factory draft show\|save\|discard <ref>` | Read, save or discard the draft an agent made in the App. When the factory changed meanwhile, save with `--merged` or, on your words, `--over` |
 | `task start "<request>" --param <key>=<value>` | Set one of the factory's settings for this task only, such as `--param scanSecrets=false` |
 | `factory runs [ref] [--all-repos]` | List factory runs here or in every repository |
 | `factory validate [id\|path] [--json]` | Validate OFS v0.2.0 and Profile v1 rules with line-level hints |
 | `factory schema [name \| --list]` | Print a pinned JSON Schema bundled with the binary |
-| `factory init <name> [--template <blueprint>] [--extends \| --mode overlay\|custom\|eject] [--force]` | Start from a built-in blueprint. Without a template you get Standard |
-| `factory inspect <id>` · `factory copy\|eject <id> [--as <name>]` | Inspect a factory or copy it into `.qualitylayer/factories/` |
+| `factory init <name> [--template <blueprint>] [--extends \| --mode overlay\|custom\|eject] [--personal] [--force]` | Start from a built-in blueprint. Without a template you get Standard; `--personal` makes it [yours, for every repository](../factories/authoring.mdx#personal) |
+| `factory inspect <id>` · `factory copy\|eject <id> [--as <name>] [--personal]` | Inspect a factory or copy it into `.qualitylayer/factories/`, with `--personal` into yours |
 | `factory check-ignore [id] [--apply]` | Verify `.gitignore` allows committing factories and components |
 | `factory migrate [--status \| --rollback \| --dry-run]` | Inspect or run lossless `config.json` migration |
 
@@ -240,8 +246,6 @@ Edits take `--if-match <revision>` from `artifact inspect` or `artifact library 
 | `component init <name> --kind <kind> [--tier 1\|2]` | Scaffold a `plan-block`, `check`, `review`, or `stage` |
 | `component validate\|preview <ref>` | Validate a component or render `example.json` locally |
 | `component use <ref> --factory <id>` · `component eject <ql-ref>` | Wire a component into a factory, or fork a built-in one |
-| `component grants` · `component revoke <ref>` | List what you allowed here, or take it back. Only you allow a component, in the App |
-
 ## Code health and security scans {#code-health}
 
 Run [code health checks](code-health.mdx) from any folder in the repository; relative paths start in the current folder.

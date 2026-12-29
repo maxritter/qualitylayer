@@ -11,7 +11,7 @@ import {
   type ComponentKind,
   type ComponentRef,
 } from "../../factory-contracts.ts"
-import { consentHintFor, normalizeComponentRefInput } from "./component-shared.ts"
+import { normalizeComponentRefInput } from "./component-shared.ts"
 import {
   bad,
   badCause,
@@ -37,15 +37,12 @@ async function createComponent(ctx: Ctx, scope: CheckoutScope, wanted: NewCompon
   return { validated, written, gitVisibility }
 }
 
-/** What a created component says: where it is, what to replace in it and what consent it needs. */
+/** What a created component says: where it is and what to replace in it. */
 function initReply(
   { name, kind: askedKind, from }: NewComponent,
   { validated, written, gitVisibility }: Awaited<ReturnType<typeof createComponent>>,
 ): Result<unknown> {
   const { descriptor } = validated
-  const consentHint = descriptor
-    ? consentHintFor(descriptor.trust, descriptor.capabilities)
-    : undefined
   const kind = descriptor?.kind ?? askedKind
   const note =
     kind === "check" && !from
@@ -57,8 +54,6 @@ function initReply(
       ref: `local/${name}`,
       kind,
       valid: validated.valid,
-      ...(descriptor ? { trust: descriptor.trust } : {}),
-      ...(consentHint ? { consentHint } : {}),
       ...(note ? { note } : {}),
       diagnostics: validated.diagnostics,
       files: written,
@@ -68,7 +63,6 @@ function initReply(
       `created: local/${name} (${kind}, git: ${gitVisibility.overall})`,
       ...written.map((f) => `  ${f}`),
       ...(note ? [`note: ${note}`] : []),
-      ...(consentHint ? [`consent: ${consentHint}`] : []),
     ].join("\n"),
   }
 }

@@ -136,7 +136,7 @@ export async function handleAppSubsystemRoutes(
       request,
       url,
     )) ??
-    (await componentRoute({ ctx, humanSessionId, onMutated: onFactoryMutated }, request, url)) ??
+    (await componentRoute({ ctx }, request, url)) ??
     (await boardRemoteRoute({ ctx, checked, hub, runs: deps.runs }, request, url)) ??
     (await shareRoute({ ctx, request, mayChange, onOpened: () => announceArtifacts(deps) }, url)) ??
     (await catalogRoute(ctx, request, url, mayChange)) ??

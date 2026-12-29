@@ -23,7 +23,7 @@ import type { FrontmatterDocument, ParsedYamlDocument } from "../yaml-cst.ts"
 import { yamlSpanAt } from "../yaml-position.ts"
 import { parseEdges } from "./conditions.ts"
 import { buildGates } from "./gates.ts"
-import { blocksOf, pageOf, planSectionsOf } from "./stage-content.ts"
+import { blocksOf, NO_PAGE, pageOf, planSectionsOf } from "./stage-content.ts"
 import {
   loopOf,
   parseMemoryPolicy,
@@ -126,6 +126,7 @@ function stageDef(
     ...given({
       planSections: planSectionsOf({ ext, surface, blocks, promptFile: prompt.file, sources }),
       page: pageOf(ext, sources.pages),
+      noPage: ext.page === NO_PAGE ? (true as const) : undefined,
       buildBlocks: blocks.build.length > 0 ? blocks.build : undefined,
       whileBuilding: whileBuildingOf(ext),
       verifyBlocks: blocks.verify.length > 0 ? blocks.verify : undefined,

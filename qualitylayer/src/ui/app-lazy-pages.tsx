@@ -37,8 +37,6 @@ export const DemoFactoryPage = lazy(async () => {
 export const DemoSettings = lazy(async () => {
   const [{ Settings: Page }, api] = await Promise.all([import("./Settings.tsx"), demoFactoryApi()])
   return {
-    default: (props: Omit<SettingsProps, "factoryApi" | "componentApi">) => (
-      <Page {...props} factoryApi={api} componentApi={api.components} />
-    ),
+    default: (props: Omit<SettingsProps, "factoryApi">) => <Page {...props} factoryApi={api} />,
   }
 })

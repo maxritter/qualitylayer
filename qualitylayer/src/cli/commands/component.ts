@@ -1,4 +1,4 @@
-// `qualitylayer component` CLI: list, schema, init, validate, preview, use, eject, sync, grants, revoke.
+// `qualitylayer component` CLI: list, schema, init, validate, preview, use, eject, sync.
 import {
   applyGitignoreVisibilityPatch,
   computeGitVisibility,
@@ -9,7 +9,6 @@ import {
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { COMPONENTS_REPO_DIR, type ComponentDescriptor } from "../../factory-contracts.ts"
 import { handleEject, handleInit } from "./component-create.ts"
-import { GRANTS_USAGE, handleGrants, handleRevoke, REVOKE_USAGE } from "./component-grants.ts"
 import { handlePreview } from "./component-preview.ts"
 import { handleUse } from "./component-use.ts"
 import { handleValidate } from "./component-validate.ts"
@@ -26,8 +25,6 @@ const SUB_USAGES: Readonly<Record<string, string>> = {
   use: "qualitylayer component use <name|ref|path> --factory <id> [--as <id>] [--after <target> | --before <target>] [--with key=val]",
   eject: "qualitylayer component eject <ql-ref> [--as <local-name>]",
   sync: "qualitylayer component sync [--apply] [--json]",
-  grants: GRANTS_USAGE,
-  revoke: REVOKE_USAGE,
 }
 
 export function componentSubUsage(sub: string | undefined): string | null {
@@ -36,8 +33,8 @@ export function componentSubUsage(sub: string | undefined): string | null {
 
 function formatComponentListTable(components: readonly ComponentDescriptor[]): string {
   if (components.length === 0) return "No components found."
-  const rows = components.map((c) => [c.ref, c.kind, c.origin, c.trust, c.title])
-  return formatTable(["REF", "KIND", "ORIGIN", "TRUST", "TITLE"], rows)
+  const rows = components.map((c) => [c.ref, c.kind, c.origin, c.title])
+  return formatTable(["REF", "KIND", "ORIGIN", "TITLE"], rows)
 }
 
 async function handleList(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
@@ -97,8 +94,6 @@ const SUBS = new Map<string, (ctx: Ctx, args: string[]) => Promise<Result<unknow
   ["use", handleUse],
   ["eject", handleEject],
   ["sync", handleSync],
-  ["grants", handleGrants],
-  ["revoke", handleRevoke],
 ])
 
 export async function componentCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {

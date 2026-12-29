@@ -1,3 +1,4 @@
+import { ownStageName } from "../core/factory-runtime/stage-hold.ts"
 import { drawsPage } from "../core/stop/drawing.ts"
 import type { Status, StatusInput, StatusMaker } from "./live-status.ts"
 import { agentsAtWork } from "./live-status.ts"
@@ -94,13 +95,21 @@ function workWords(task: StatusInput): { text: string; short: string; meta: stri
   return planOrDefaultWorkWords(task)
 }
 
+/** The words for a factory's own stage: its name, never the Standard step it stands for. */
+function stageWords(task: StatusInput) {
+  const own = ownStageName(task.factory)
+  return own === null
+    ? workWords(task)
+    : { text: `working on ${own}`, short: `Working on ${own}`, meta: null }
+}
+
 export function workingStatus(
   task: StatusInput,
   name: string,
   now: number,
   make: StatusMaker,
 ): Status {
-  const words = drawsPage(task, now) ? DRAWING : workWords(task)
+  const words = drawsPage(task, now) ? DRAWING : stageWords(task)
   const agents = agentsAtWork(task, now)
   const since = task.session?.since ?? null
   const elapsed = since !== null && now - since >= MIN ? minutes(now - since) : null

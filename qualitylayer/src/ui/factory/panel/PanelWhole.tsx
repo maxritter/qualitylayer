@@ -11,7 +11,6 @@ import { Setting } from "./PanelSetting.tsx"
 import { RunsRow } from "./PanelStage.tsx"
 import type { PanelModel } from "./panel-model.ts"
 import { asksPerson, stageLists, stageRows, stagesOf, wholeRows } from "./panel-rows.ts"
-import { needs } from "./stage-blocks.ts"
 
 export function StageIcon({ stage, size = 14 }: { stage: FactoryStageDef; size?: number }) {
   const Icon = iconByName(stage.icon, surfaceIcon(stage.surface))
@@ -24,34 +23,29 @@ export function StageIcon({ stage, size = 14 }: { stage: FactoryStageDef; size?:
 
 const COUNTED: Readonly<Record<string, string>> = { Checks: "check", Reviews: "review" }
 
-/** What a stage has that is not a choice, in a few words; what it needs from the person comes first. */
-function useGist(model: PanelModel, stage: FactoryStageDef): { words: string; mark: boolean } {
+/** What a stage has that is not a choice, in a few words. */
+function useGist({ spec }: PanelModel, stage: FactoryStageDef): string {
   const pages = useContext(FactoryPagesContext)
-  const { spec, components } = model
-  const lists = stageLists(spec, stage, pages?.page(stage.id)?.from === "factory")
-  // A block used twice asks once.
-  const asks = needs({ title: "", blocks: lists.flatMap(({ blocks }) => blocks) }, components)
-  if (asks) return { words: asks, mark: true }
   const { approval } = stageRows(spec, stage.id)
-  const counts = lists
+  const counts = stageLists(spec, stage, pages?.page(stage.id)?.from === "factory")
     .filter(({ title }) => title !== "Page")
     .map(({ title, blocks }) => plural(blocks.length, COUNTED[title] ?? "block"))
-  const words = [...(!approval && asksPerson(stage) ? ["asks you"] : []), ...counts].join(", ")
-  return { words, mark: false }
+  return [
+    ...(!approval && !spec.background && asksPerson(stage) ? ["asks you"] : []),
+    ...counts,
+  ].join(", ")
 }
 
 function StageBlock({ model, stage }: { model: PanelModel; stage: FactoryStageDef }) {
   const { approval, session, checks } = stageRows(model.spec, stage.id)
   const rows = [approval, session, ...checks].filter((row) => row !== undefined)
-  const { words, mark } = useGist(model, stage)
+  const gist = useGist(model, stage)
   return (
     <section className="fac-pan-group" aria-label={stage.displayName}>
       <button type="button" className="fac-pan-stage" onClick={() => model.onStage(stage.id)}>
         <StageIcon stage={stage} size={13} />
         <b>{stage.displayName}</b>
-        <span className="fac-pan-words" data-mark={mark}>
-          {words}
-        </span>
+        <span className="fac-pan-words">{gist}</span>
         <ChevronRightIcon size={14} aria-hidden="true" />
       </button>
       {rows.length > 0 ? (

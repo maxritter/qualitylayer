@@ -19,8 +19,8 @@ Open **Settings** with the gear at the bottom of the sidebar. **Find a setting**
 
 | Setting | Choices |
 | --- | --- |
-| **Default for new tasks** | **Standard** (default) or another built-in task factory. **New task** still lets you pick another one, and automations are not affected. **Customize Standard defaults** opens Standard's own settings |
-| **Repository overrides** | **Add override** pins a repository to a built-in factory or one of its own. It keeps that factory when the default changes; **Follow default** removes the pin |
+| **Default for new tasks** | **Standard** (default), another built-in task factory or [one of yours](../factories/authoring.mdx#personal). **New task** still lets you pick another one, and automations are not affected. **Customize Standard defaults** opens Standard's own settings |
+| **Repository overrides** | **Add override** pins a repository to a built-in factory, one of yours or one of its own. It keeps that factory when the default changes; **Follow default** removes the pin |
 | **Offer QualityLayer** | On (default): your agent asks once when you ask it to plan without naming QualityLayer |
 | [Your instructions](#instructions) | Standing instructions for every task |
 | **Answer questions in** · **Approve in** | **In the App** or **In my own agent**. Only the place you set asks; when your agent's session has ended, the App takes over ([guide](../work-in-your-agent.mdx#where)) |
@@ -124,6 +124,8 @@ Scans run on your computer and cost no model tokens.
 
 **On this computer** lists each agent with its version, sign-in, integration and a **Use** switch. A problem shows **Repair**, **Out of date** or **Not installed**; **Install…** opens the vendor's page. **Models** in the row opens that agent's [model settings](#models).
 
+<span id="permissions"></span>
+
 **Permission prompts** applies to all agents. **Run without prompts** is the default on a new install; with **Keep their prompts**, each agent asks as its own settings say, and the permission settings QualityLayer put into Claude Code and Codex are taken out. Your own settings there stay.
 
 | **⋯ › Edit launch…** | What it changes |
@@ -134,7 +136,7 @@ Scans run on your computer and cost no model tokens.
 | **Default effort** | High for Plan, Medium for Implement; a choice saved here sets both. A per-task choice wins |
 | **Default permission mode** | Follows **Permission prompts**; a mode saved here wins for the sessions QualityLayer starts ([modes](../agents/native.mdx#permission-modes)) |
 
-**Another agent** starts any other program: enter its name or path in **Program** and optional flags in **Arguments**. **Terminal › Shell** sets the shell a plain terminal opens. The command, arguments, a looser permission mode and the shell program change only in the App, or a browser paired with its key.
+**Another agent** starts any other program: enter its name or path in **Program** and optional flags in **Arguments**. **Terminal › Shell** sets the shell a plain terminal opens. You change the programs, their arguments and the permission mode here, or your agent does with [your own words](commands.mdx#settings-with-your-words).
 
 ### What setup sets {#what-setup-sets}
 
@@ -210,13 +212,6 @@ QualityLayer never commits on its own. Verify always reads `git diff <base>...HE
 | **Tools** | Whether Git and the GitHub CLI (`gh`) are signed in; pull requests need `gh` |
 | **Open files and folders in** | VS Code, Cursor, Zed, Finder, Terminal or a **Custom editor** (program and arguments; the path goes last) |
 | **Watch pull requests** | On (default): a failing check, a change request or a conflict wakes the task's agent, up to 3 times a day per pull request. New comments can wake it 2 more times. It commits a fix; you push it. Nothing wakes it with less than 10 % of your plan left |
-
-## Permissions {#permissions}
-
-What local components, commands, views and automations may run in a checkout; all its factories share this. To open it, search for **Permissions** or **component trust**, or use a repository factory's **⋯** menu. It has no row in the sidebar.
-
-- Each grant shows what it may do, when you granted it, its SHA-256 digest to copy, and **Revoke**.
-- A changed file asks again. Revoking stops queued runs that hold the older approval.
 
 ## Sharing {#sharing}
 

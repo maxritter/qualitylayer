@@ -51,7 +51,6 @@ function readinessFor(spec: FactorySpec, projectId: string): FactoryTeammateRead
     unsupportedCapabilities: [],
     bindings: demoBindings(spec),
     requiredTools: [],
-    unconsentedItems: [],
     gitVisibility: demoGitOf({ projectId, factoryId: spec.id }),
   }
 }

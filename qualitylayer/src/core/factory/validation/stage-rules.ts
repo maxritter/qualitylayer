@@ -4,6 +4,7 @@ import { ownValue } from "../../own-value.ts"
 import type { ComponentReferenceSite } from "../components/expand.ts"
 import { extensionOf, type Fields, isText, listOf } from "../document-values.ts"
 import { isRecord, recordOrEmpty } from "../plain-record.ts"
+import { NO_PAGE } from "../spec/stage-content.ts"
 import type { RuleContext } from "./context.ts"
 import { addDiag } from "./diagnostics.ts"
 import { checkPage } from "./page-rules.ts"
@@ -119,7 +120,7 @@ function checkStage(context: RuleContext, { key, stage, path }: FlatStage): void
   const promptExt = stagePromptOf(model, stage).ext
   checkSectionPlace(context, ext, promptExt, where)
   componentSites.push(...sitesOf([ext.component], { expectedKinds: ["stage"], where }))
-  if (typeof ext.page === "string")
+  if (typeof ext.page === "string" && ext.page !== NO_PAGE)
     checkPage(model, ext.page, { surface: ext.surface, path, promptExt }, out, componentSites)
   componentSites.push(...blockSites(ext, where))
   checkEdgeGates(context, stage, where)

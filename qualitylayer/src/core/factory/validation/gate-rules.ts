@@ -23,8 +23,9 @@ const gatesOf = ({ stage, path }: FlatStage): FlatGate[] =>
       : [],
   )
 
-function checkFinalApproval({ kind, out }: RuleContext, gates: readonly FlatGate[]): void {
-  if (kind === "automation") return
+function checkFinalApproval({ kind, root, out }: RuleContext, gates: readonly FlatGate[]): void {
+  // Nobody is asked in the background: a gate that is there is passed, and none has to be.
+  if (kind === "automation" || root.runs === "background") return
   const finals = gates.filter(({ ext }) => ext.final === true)
   if (finals.length !== 1) {
     addDiag(

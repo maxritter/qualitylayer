@@ -9,6 +9,8 @@ import {
   validateFactoryFiles,
 } from "../../core/factory/index.ts"
 import { sharedPageProblems } from "../../core/factory/page-sources.ts"
+import { findFactoryFolder, type OwnFolder, personalFolder } from "../../core/factory/personal.ts"
+import { personalDir } from "../../core/factory/personal-dir.ts"
 import type { Ctx, Result } from "../../ctx.ts"
 import {
   FACTORIES_REPO_DIR,
@@ -88,6 +90,16 @@ async function resolveFactoryTargetDir(ctx: Ctx, root: string, target: string): 
   return asDir(resolve(root, target))
 }
 
+/** The person's own factory a folder in the state home belongs to: its live folder, or a draft of it. */
+async function personalAt(ctx: Ctx, root: string, dir: string): Promise<OwnFolder | null> {
+  const inHome = relative(ctx.home, dir)
+  if (inHome.startsWith("..") || isAbsolute(inHome)) return null
+  const folder = personalFolder(ctx, basename(dir))
+  if (dir === join(folder.root, folder.dir)) return folder
+  const live = await findFactoryFolder(ctx, root, basename(dir))
+  return live && personalDir(live.relDir) !== undefined ? { ...folder, dir: inHome } : null
+}
+
 function relDirOf(root: string, dir: string): string {
   const rel = relative(root, dir)
   return rel === "" || rel.startsWith("..") || isAbsolute(rel) ? dir : rel.split(sep).join("/")
@@ -115,14 +127,19 @@ async function validateSingleFactoryTarget(
     const tree = await readTreeFilesSafe(ctx, candidatePath)
     const folderName = candidatePath.split(/[\\/]/).filter(Boolean).at(-1) ?? "factory"
     const isShippedStandard = isShippedStandardBlueprintPath(candidatePath, tree.files)
+    const personal = await personalAt(ctx, scope.root, candidatePath)
     const validated = await validateFactoryFiles({
       id: isShippedStandard ? STANDARD_FACTORY_ID : folderName,
       builtIn: isShippedStandard,
-      relDir: isShippedStandard ? null : relDirOf(scope.root, candidatePath),
+      relDir: isShippedStandard ? null : (personal?.relDir ?? relDirOf(scope.root, candidatePath)),
       rawFiles: tree.files,
       ctx,
       checkoutRoot: scope.root,
-      scope: { projectId: scope.projectId, checkoutId: scope.checkoutId },
+      scope: {
+        projectId: scope.projectId,
+        checkoutId: scope.checkoutId,
+        ...(personal ? { personal: personal.dir } : {}),
+      },
     })
     return result(folderName, validated.spec)
   }

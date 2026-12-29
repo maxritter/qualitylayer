@@ -1,8 +1,8 @@
 // Above the open factory: its name and actions, then the one thing that needs a decision now, an
 // agent's draft or what keeps the factory from running on this computer.
-import { type ComponentGrant, STANDARD_FACTORY_ID } from "../../../factory-contracts.ts"
+import { STANDARD_FACTORY_ID } from "../../../factory-contracts.ts"
 import { Button } from "../../components/ui/button.tsx"
-import { type CommandConsentApi, FactoryReadinessBar } from "../FactoryReadinessBar.tsx"
+import { FactoryReadinessBar } from "../FactoryReadinessBar.tsx"
 import { FactoryStudioHead } from "../FactoryStudioHead.tsx"
 import { draftedFactoryIds } from "../factory-drafts.ts"
 import { StudioDraft } from "./StudioDraft.tsx"
@@ -19,7 +19,7 @@ function namedFactories({ factories, activeFactoryId, detail: { spec } }: Studio
 
 function StudioHead({ props, studio }: { props: StudioProps; studio: Studio }) {
   const { navigate, onNewTask, onNewFactory } = props
-  const { activeFactoryId, projectId, project, requestedCheckout, detail, view } = studio
+  const { activeFactoryId, projectId, project, detail, view } = studio
 
   function selectFactory(nextId: string) {
     if (nextId === activeFactoryId) return
@@ -35,7 +35,6 @@ function StudioHead({ props, studio }: { props: StudioProps; studio: Studio }) {
       spec={detail.spec}
       readiness={detail.readiness}
       project={project}
-      {...(requestedCheckout ? { checkoutId: requestedCheckout } : {})}
       tab={view.tab}
       onTab={view.setTab}
       onBack={() => navigate(projectId ? { scope: projectId } : {})}
@@ -53,26 +52,8 @@ function StudioHead({ props, studio }: { props: StudioProps; studio: Studio }) {
 const settingsShown = ({ view, side, pages }: Studio): boolean =>
   view.tab === "blueprint" && view.mode !== "split" && side !== "agent" && !pages?.editing
 
-/** Allows the factory's own commands on this computer, then reads it again. */
-function commandConsent({ api, scope, detail, refresh }: Studio): CommandConsentApi {
-  const expectedEpoch = detail.grantsEpoch
-  return {
-    prepare: ({ kind, id, digest }) =>
-      api.components.prepareConsent(scope, {
-        kind: kind as ComponentGrant["kind"],
-        id,
-        digest,
-        expectedEpoch,
-      }),
-    confirm: async ({ challenge, digest }) => {
-      await api.components.confirmConsent(scope, { challenge, digest, expectedEpoch })
-      await refresh()
-    },
-  }
-}
-
 function StudioReadiness({ studio }: { studio: Studio }) {
-  const { api, activeRef, changes, detail, view, showPanel, refresh } = studio
+  const { api, activeRef, changes, detail, refresh } = studio
   const { spec, readiness } = detail
   if (!spec || !readiness || changes) return null
   return (
@@ -87,11 +68,6 @@ function StudioReadiness({ studio }: { studio: Studio }) {
           await refresh()
         }
       }}
-      onOpenConsent={() => {
-        view.setTab("blueprint")
-        showPanel("settings")
-      }}
-      commandConsent={commandConsent(studio)}
     />
   )
 }

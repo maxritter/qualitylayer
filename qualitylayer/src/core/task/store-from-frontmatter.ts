@@ -34,7 +34,12 @@ function storedLayout(frontmatter: Frontmatter): Pick<Task, "layout" | "factory"
   if (typeof id !== "string" || typeof runId !== "string") return { layout: FACTORY_LAYOUT }
   return {
     layout: FACTORY_LAYOUT,
-    factory: { id, runId, ...(typeof digest === "string" ? { definitionDigest: digest } : {}) },
+    factory: {
+      id,
+      runId,
+      ...(typeof digest === "string" ? { definitionDigest: digest } : {}),
+      ...(frontmatter.factory_background === true ? { background: true as const } : {}),
+    },
   }
 }
 

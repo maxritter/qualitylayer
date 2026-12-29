@@ -122,6 +122,8 @@ async function resolveProjectCheckoutRoot(
 }
 
 async function checkoutRootOf(ctx: Ctx, projectId?: string, checkoutId?: string): Promise<string> {
+  // Named without a repository: a built-in factory or one of the person's own.
+  if (projectId === "") return ctx.home
   if (projectId) {
     const registered = await resolveProjectCheckoutRoot(ctx, projectId, checkoutId)
     if (registered !== null) return registered

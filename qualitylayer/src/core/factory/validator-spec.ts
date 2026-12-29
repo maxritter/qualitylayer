@@ -121,6 +121,7 @@ export function assembleFactorySpec(
     }),
     relDir: input.relDir,
     kind: oneOf(root.kind, ["review", "automation"] as const) ?? "task",
+    ...given({ background: root.runs === "background" ? (true as const) : undefined }),
     ...given({ category: textOf(root.category), icon: textOf(root.icon) }),
     taskTypes: Array.isArray(root.taskTypes)
       ? (root.taskTypes as ("feature" | "bugfix")[])

@@ -1,4 +1,3 @@
-import { FACTORIES_REPO_DIR } from "../../factory-contracts.ts"
 import type { FactoryPurpose } from "../run/contracts.ts"
 
 /** Where the person's words end and the agent's instructions begin. */
@@ -11,7 +10,7 @@ export function factoryDraftPrompt(purpose: FactoryPurpose, folder: string): str
 ${request.trim()}${INSTRUCTIONS}
 
 Work only in this draft: ${folder}
-It holds a copy of ${FACTORIES_REPO_DIR}/${factory}/, and may already hold changes. The App redraws it as you edit and marks what is new, changed or removed. The person saves or discards it there, so leave the repository as it is, commit nothing and start no QualityLayer task.
+It holds a copy of the factory's folder, and may already hold changes. The App redraws it as you edit and marks what is new, changed or removed. The person saves or discards it there, so leave the repository as it is, commit nothing and start no QualityLayer task.
 
 Read factory.yaml and the files it names first, and the repository for what a stage or check needs, such as its real commands. \`qualitylayer factory schema --list\` names the pinned schemas, \`qualitylayer component list\` the building blocks. Keep what the request does not touch, comments included.
 

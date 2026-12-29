@@ -9,6 +9,7 @@ import type {
   ResolvedFactoryRun,
 } from "../../factory-contracts.ts"
 import { commandsFor } from "../checks-commands.ts"
+import { personalDir } from "../factory/personal-dir.ts"
 import { chosenParameters } from "../factory/task-settings.ts"
 import type { Task } from "../task/store.ts"
 import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
@@ -42,7 +43,6 @@ export async function suiteInputs(
     params: chosenParameters(run),
     base: suiteBase(run, stage, base),
     commands: planned?.ok ? planned.data.now : null,
-    commandSet: run.commandSetDigest ?? null,
   }
   return createHash("sha256").update(JSON.stringify(inputs)).digest("hex")
 }
@@ -99,19 +99,20 @@ export async function runStageSuite(
       `${stage.displayName} names the suite "${stage.suite}", which is not in this factory.`,
     )
   const inputsDigest = await suiteInputs(ctx, task, run, stage)
+  const personal = personalDir(run.pinnedSpec.relDir)
   const ran = await runFactorySuite(ctx, {
-    scope: { projectId: run.projectId, checkoutId: checkoutIdOf(task.repoRoot) },
+    scope: {
+      projectId: run.projectId,
+      checkoutId: checkoutIdOf(task.repoRoot),
+      ...(personal ? { personal } : {}),
+    },
     repoRoot: task.repoRoot,
     suite,
     base: suiteBase(run, stage, change.base),
     changedFiles: change.files,
     params: chosenParameters(run),
     origins: run.parameters,
-    owner: {
-      builtIn: run.pinnedSpec.builtIn,
-      id: run.factoryId,
-      ...(run.commandSetDigest ? { commandSetDigest: run.commandSetDigest } : {}),
-    },
+    factoryId: run.factoryId,
     pinned: run.pinnedSpec.components,
     ownOutput: run.attempts
       .findLast(

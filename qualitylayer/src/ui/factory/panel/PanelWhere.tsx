@@ -1,6 +1,7 @@
 // Where a change goes, right under the title: said before the first edit, the same line for every kind
 // of factory.
 import { CheckIcon, FolderGit2Icon, InfoIcon, MonitorIcon, PackageIcon } from "lucide-react"
+import { personalDir } from "../../../core/factory/personal-dir.ts"
 import { Button } from "../../components/ui/button.tsx"
 import { FactoryScopeMenu, type ScopeSection } from "../FactoryScopeMenu.tsx"
 import { inGit } from "./panel-git.ts"
@@ -30,7 +31,7 @@ function sections({ repositories, uses }: RepositoryScope): ScopeSection[] {
   ]
 }
 
-function Place({ model: { kind, scope, own, readiness } }: { model: PanelModel }) {
+function Place({ model: { kind, spec, scope, own, readiness } }: { model: PanelModel }) {
   if (kind === "standard" && scope)
     return (
       <>
@@ -42,6 +43,13 @@ function Place({ model: { kind, scope, own, readiness } }: { model: PanelModel }
           onChange={scope.onChoose}
           testId="standard-scope"
         />
+      </>
+    )
+  if (personalDir(spec.relDir))
+    return (
+      <>
+        <MonitorIcon size={14} aria-hidden="true" />
+        <span>On this computer, for {EVERY}</span>
       </>
     )
   if (kind === "own" && own)

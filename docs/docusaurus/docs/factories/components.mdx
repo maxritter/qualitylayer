@@ -154,11 +154,11 @@ blueprint:
       x-qualitylayer: { parallel: [code, security, adversarial, sql] }   # the stage that runs it
 ```
 
-## Trust and local consent {#trust}
+## What a block may do {#trust}
 
 <CardGroup cols={2}>
-  <Card title="Tier 1 declarative blocks" icon="shapes">Render at once with the App's own components, without asking.</Card>
-  <Card title="Local commands & Tier 2 views" icon="shield-check">Need your confirmation once per checkout, stored outside Git.</Card>
+  <Card title="Commands" icon="square-terminal">Run when you start a task with a factory that uses them, as you. Read a factory from somebody else before you start one with it.</Card>
+  <Card title="Tier 2 views" icon="shield-check">Stay in a sandbox: no network, and no way to approve, push or change your task.</Card>
 </CardGroup>
 
 <Tip>Run `qualitylayer component eject ql/check/qlty --as team-qlty` to fork any built-in component into `.qualitylayer/components/team-qlty/`.</Tip>

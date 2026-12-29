@@ -13,10 +13,9 @@
   const RowIcon = ({ m }) => <Icon name={QL.ICON[m]} size={15} className="st-ic" />;
   /** The command key as the App draws it (command-keys.ts onMac / chordLabel): ⌘ on the Mac, Ctrl elsewhere. ?platform=windows previews the other. */
   const modKey = () => { const asked = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("platform"); return (asked ? asked === "mac" : /Mac/.test(navigator.platform)) ? "⌘" : "Ctrl"; };
-  // Three runs of sections (Max, 5 November 2026; v16 sections.ts): how the work runs (plus machine trust), how the App
+  // Three runs of sections (Max, 5 November 2026; v16 sections.ts): how the work runs, how the App
   // behaves for you, then your account. A thin rule separates the runs while the search is empty.
-  // General (formerly Interaction) leads with the sliders mark (Max, 21 December 2026). Permissions (formerly Component
-  // trust) keeps its place for the search's order but is never listed: the search and a Factory's actions open it.
+  // General (formerly Interaction) leads with the sliders mark (Max, 21 December 2026).
   const SECTIONS = [
     ["general", "General", "sliders-horizontal"],
     ["agents", "Agents", "bot"],
@@ -25,7 +24,6 @@
     ["machines", "Machines", "server"],
     ["memory", "Memory", "brain"],
     ["source", "Git and editor", "git-branch"],
-    ["permissions", "Permissions", "shield-check"],
     ["sharing", "Sharing", "share"],
     ["webhooks", "Webhooks", "webhook"],
     ["notifications", "Notifications", "bell"],
@@ -36,13 +34,12 @@
   ];
   // The version the nav foot and About show; it follows qualitylayer/package.json.
   QL.settingsModelVersion = "16.0.0";
-  const UNLISTED = ["permissions"];
   const RUN_ENDS = ["source", "appearance"];
   const DEFAULT_SECTION = "general";
   /** Legacy route aliases (sections.ts SECTION_ALIASES): older links land on their v16 section. */
-  const SECTION_ALIASES = { interaction: "general", workflow: "general", defaults: "general", reviews: "general", automations: "webhooks", git: "source", billing: "licence", trust: "permissions", "component-trust": "permissions", "second-opinion": "models" };
+  const SECTION_ALIASES = { interaction: "general", workflow: "general", defaults: "general", reviews: "general", automations: "webhooks", git: "source", billing: "licence", "second-opinion": "models" };
   /** Old section names a search still answers to (sections.ts SECTION_LEGACY_LABELS). */
-  const SECTION_LEGACY_LABELS = { interaction: "general", workflow: "general", defaults: "general", "component trust": "permissions", trust: "permissions", automations: "webhooks", "second opinion": "models" };
+  const SECTION_LEGACY_LABELS = { interaction: "general", workflow: "general", defaults: "general", automations: "webhooks", "second opinion": "models" };
   /** The section a route names, resolving legacy aliases; General when unknown (sections.ts sectionOf). */
   const sectionOf = (tab) => { const id = tab ? SECTION_ALIASES[tab] || tab : undefined; return SECTIONS.some(([x]) => x === id) ? id : DEFAULT_SECTION; };
   // What a search answers to, as the App's sections.ts has it: words besides a section's name, the rows it holds, and the
@@ -55,7 +52,6 @@
     machines: { words: "machine machines remote server vm workstation ssh host connect offline add remove another computer tunnel forward", rows: [], groups: ["Machines"] },
     memory: { words: "lessons pin share import pilot shell factories .qualitylayer/factories docs/memories yours local only git sharing", rows: ["Remember useful lessons", "Lessons in every session"], groups: ["Local memory", "What travels in Git"] },
     source: { words: "git github gh pull request checks editor vs code cursor zed finder terminal open watch wake needs you", rows: ["Open files and folders in", "Watch pull requests"], groups: ["Tools"] },
-    permissions: { words: "component trust trust grant grants granted consent component components factories.local.json sha digest revoke tier 2 sandbox view command review automation inbound checkout epoch", rows: [], groups: ["Granted permissions"] },
     sharing: { words: "share shared sharing link links url address password delete remove end expire expiry shipstatic api key online public page", rows: ["ShipStatic key"], groups: ["Your links"] },
     webhooks: { words: "automation automations webhook webhooks outbound inbound schedule schedules trigger triggers cron api event events url command script hook integration zapier n8n jira linear ticket deliver delivery recent deliveries signing secret test add", rows: ["Set up by command", "Events and payload"], groups: ["Outbound webhooks", "From your agent or a script"] },
     notifications: { words: "notify sound system alert browser", rows: ["Tell me when a task needs me", "Play a sound with it"] },
@@ -88,7 +84,7 @@
   const bestOf = (scores) => { const found = scores.filter((x) => x !== null); return found.length === 0 ? null : Math.min(...found); };
   function findSettings(query) {
     const typed = wordsOf(query);
-    if (typed.length === 0) return SECTIONS.filter(([id]) => !UNLISTED.includes(id)).map(([id, label, icon]) => ({ id, label, icon, rows: [] }));
+    if (typed.length === 0) return SECTIONS.map(([id, label, icon]) => ({ id, label, icon, rows: [] }));
     const legacyTarget = SECTION_LEGACY_LABELS[query.trim().toLowerCase()];
     const hits = SECTIONS.flatMap(([id, label, icon], order) => {
       const m = META[id];
@@ -909,7 +905,7 @@
   }
   const settingsLabel = (tab) => (SECTIONS.find(([id]) => id === sectionOf(tab)) || [null, "Settings"])[1];
   // Each section's one lead line, word for word as sections.ts has it.
-  const LEADS = { general: "New tasks, your agent and security data on this computer.", agents: "The coding agents QualityLayer starts on this computer.", models: "Choose which models plan, build and review changes.", sessions: "The agent sessions running on this computer.", machines: "Other computers you reach over ssh. Their agents keep working while this one sleeps.", memory: "Project lessons shared on your terms, and personal lessons that stay on this computer.", source: "Where files open, and the pull requests agents watch.", permissions: "What local components, commands and automations may run in each checkout.", sharing: "The links you made, and your ShipStatic key.", webhooks: "Send outbound task events to your own tools.", notifications: "How QualityLayer tells you a task needs you.", appearance: "How the App and the agent terminal look.", licence: "Your plan, your updates and your key.", usage: "Plan limits now, and what your agents used.", about: "This version, its updates, help and what changed." };
+  const LEADS = { general: "New tasks, your agent and security data on this computer.", agents: "The coding agents QualityLayer starts on this computer.", models: "Choose which models plan, build and review changes.", sessions: "The agent sessions running on this computer.", machines: "Other computers you reach over ssh. Their agents keep working while this one sleeps.", memory: "Project lessons shared on your terms, and personal lessons that stay on this computer.", source: "Where files open, and the pull requests agents watch.", sharing: "The links you made, and your ShipStatic key.", webhooks: "Send outbound task events to your own tools.", notifications: "How QualityLayer tells you a task needs you.", appearance: "How the App and the agent terminal look.", licence: "Your plan, your updates and your key.", usage: "Plan limits now, and what your agents used.", about: "This version, its updates, help and what changed." };
   // Usage's lead follows the billing: with no agent on a plan there are no plan limits to name.
   const settingsLead = (tab) => {
     const s = window.__qlApp && window.__qlApp.s;
@@ -1070,63 +1066,6 @@
     );
   }
 
-  /* ── Permissions (v16, formerly Component trust; ComponentTrust.tsx): what local components, commands, views and automations
-     may run in each checkout. A permission binds to the file's exact SHA-256 digest in factories.local.json and covers every
-     factory in that checkout; revoking one stops queued runs that hold an older approval. No sidebar row: Settings search and a
-     Factory's actions menu open it, and its Back returns to the opener (?from=factory previews a Factory opener).
-     ?trust=empty shows a checkout with nothing granted. Paths, digests and times are illustrative. ── */
-  function PermissionsBack({ app }) {
-    const fromFactory = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("from") === "factory";
-    return <a className="perm-back" href={fromFactory ? "#/factories/acme-delivery?project=platform" : "#/settings/general"} data-testid="permissions-back" onClick={(e) => { if (fromFactory) return; e.preventDefault(); app.go({ view: "settings", tab: "general" }); }}><Icon name="arrow-left" size={14} />Back to {fromFactory ? "acme-delivery" : "General"}</a>;
-  }
-  const TRUST_SCOPES = [
-    { id: "web:main", label: "web · main", path: "/Users/sam/code/web" },
-    { id: "platform:main", label: "platform · main", path: "/Users/sam/code/platform" },
-  ];
-  const TRUST_KIND = { "command-set": ["Check / review command", "square-terminal"], automation: ["Inbound automation", "calendar-clock"], "tool-map": ["Tool mapping", "wrench"], component: ["Component", "package"] };
-  const TRUST_GRANTS = [
-    { kind: "command-set", id: "local/repo-checks", summary: "bun run typecheck, bun run lint and focused tests", digest: "sha256:4f2a91c07be3d58e1a6f0c22d9b4e7a1306c5f8e9d2b7a4c1e0f3d6a9b8c7e51", caps: ["commands"], when: "2 days ago" },
-    { kind: "component", id: "local/coverage-view", summary: "", digest: "sha256:9c1e7b3a20f4d6c8e5a7b9d1f3c5e7a9b1d3f5c7e9a1b3d5f7c9e1a3b5d7f9a2", caps: ["view"], when: "yesterday" },
-    { kind: "automation", id: "acme/nightly-triage", summary: "Opens a task for each new failing check overnight", digest: "sha256:0d8f6b4c2a0e8f6d4b2a0c8e6f4d2b0a8c6e4f2d0b8a6c4e2f0d8b6a4c2e0f15", caps: ["prompt"], when: "today at 09:12" },
-  ];
-  const trustOrigin = (id) => (id.startsWith("ql/") ? "builtin" : id.startsWith("local/") || !id.includes("/") ? "local" : "import");
-  const shortDigest = (digest) => { const clean = digest.replace(/^sha256:/, ""); return clean.length <= 16 ? digest : "sha256:" + clean.slice(0, 8) + "…" + clean.slice(-6); };
-  const middlePath = (path, max = 48) => { if (path.length <= max) return path; const sep = path.lastIndexOf("/"); const tail = sep > 0 ? path.slice(sep) : path.slice(-20); const keep = tail.length <= max - 12 ? tail : path.slice(-(max - 12)); return path.slice(0, Math.max(8, max - keep.length - 1)) + "…" + keep; };
-  function TrustPage({ app }) {
-    const empty = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("trust") === "empty";
-    const [scope, setScope] = useState(TRUST_SCOPES[0].id);
-    const [grants, setGrants] = useState(empty ? [] : TRUST_GRANTS);
-    const [epoch, setEpoch] = useState(7);
-    const at = TRUST_SCOPES.find((x) => x.id === scope) || TRUST_SCOPES[0];
-    const revoke = (g) => { setGrants(grants.filter((x) => x !== g)); setEpoch(epoch + 1); app.toast("Revoked permission for " + g.id); };
-    const copy = (digest) => { navigator.clipboard && navigator.clipboard.writeText(digest).catch(() => {}); app.toast("Copied SHA-256 digest"); };
-    return (
-      <div className="st" data-testid="component-trust-settings">
-        <section className="st-g" data-testid="trust-checkout-group" data-screen-label="Checkout">
-          <h2>Checkout</h2>
-          <div className="st-r" data-testid="trust-checkout"><div className="st-l"><b><Icon name="folder-git-2" size={15} className="st-ic" />Repository checkout</b><span>Every factory in this checkout shares these permissions.</span><code className="trust-path trust-where" title={at.path}>{middlePath(at.path)}</code></div>
-            <Select label="Repository checkout" value={scope} options={TRUST_SCOPES.map((x) => ({ value: x.id, label: x.label, icon: "folder-git-2" }))} onChange={(id) => { setScope(id); setGrants(empty || id !== TRUST_SCOPES[0].id ? [] : TRUST_GRANTS); }} /></div>
-        </section>
-        <section className="st-g" data-testid="trust-grants-group" data-screen-label="Granted permissions">
-          <h2>Granted permissions{grants.length ? <span className="st-rec">{grants.length} granted</span> : null}</h2>
-          {grants.length === 0
-            ? <div className="st-r"><div className="st-l"><b><Icon name="shield-check" size={15} className="st-ic" />No custom permissions granted for this checkout</b><span>Built-in components need no permission. Local commands, views and automations ask before running.</span></div></div>
-            : grants.map((g) => {
-              const [kindLabel, kindIcon] = TRUST_KIND[g.kind], origin = trustOrigin(g.id);
-              return (
-                <div className="st-r" key={g.kind + g.id} data-testid={"trust-grant-" + g.id}>
-                  <div className="st-l"><b><Icon name={g.kind === "component" && g.caps.includes("view") ? "app-window" : kindIcon} size={15} className="st-ic" /><span className="trust-title"><code>{g.id}</code><span className="trust-origin" data-origin={origin}>{origin}</span></span></b>
-                    <span className="trust-meta"><span>{g.summary || kindLabel}</span><span className="trust-facts"><code className="trust-path" title={at.path}>{middlePath(at.path, 38)}</code><button type="button" className="trust-sha" title={"Copy digest " + g.digest} onClick={() => copy(g.digest)}><code>{shortDigest(g.digest)}</code><Icon name="copy" size={12} /></button>{g.caps.map((cap) => <span key={cap} className="trust-cap">{cap}</span>)}<span>{g.when}</span></span></span></div>
-                  <Btn sm icon="trash-2" onClick={() => revoke(g)}>Revoke</Btn>
-                </div>
-              );
-            })}
-          <details className="st-more"><summary><Icon name="chevron-right" size={14} />How permissions work</summary><p className="st-foot">Permissions are saved on this computer in <code>factories.local.json</code> and tied to each file’s SHA-256 digest. Any change asks again. Revoking stops queued runs with older approval (epoch {epoch}).</p></details>
-        </section>
-      </div>
-    );
-  }
-
   /** A row: its meaning's icon and name, the one-line why under it, the control at the right. */
   const Row = ({ icon, label, hint, children, testId, className, title }) => (
     <div className={"st-r" + (className ? " " + className : "")} data-testid={testId} title={title}>
@@ -1237,7 +1176,6 @@
       : tab === "notifications" ? <NotificationsPage app={app} />
       : tab === "sharing" ? <p className="dim">The App's own page stands in settings-sharing.html.</p>
       : tab === "webhooks" ? <AutomationsPage app={app} />
-      : tab === "permissions" ? <TrustPage app={app} />
       : tab === "source" ? <SourcePage app={app} />
       : tab === "appearance" ? <AppearancePage app={app} />
       : tab === "licence" ? <LicencePage app={app} />
@@ -1245,5 +1183,5 @@
     return <>{page}<Reveal tab={tab} /></>;
   }
 
-  Object.assign(QL, { SettingsNav, settingsLabel, settingsLead, settingsSectionOf: sectionOf, SettingsPage, ServerGroup, PermissionsBack, LICENCES, licenceOf, licenceBlocks, LicenceAct, LicenceLine, LicenceNeeded, KeyProblem, useLicenceKey, LICENCE_WEB: WEB });
+  Object.assign(QL, { SettingsNav, settingsLabel, settingsLead, settingsSectionOf: sectionOf, SettingsPage, ServerGroup, LICENCES, licenceOf, licenceBlocks, LicenceAct, LicenceLine, LicenceNeeded, KeyProblem, useLicenceKey, LICENCE_WEB: WEB });
 })();

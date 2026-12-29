@@ -11,11 +11,12 @@ import {
 } from "../../factory-contracts.ts"
 import { byCode } from "../code-order.ts"
 import { headingSlug } from "../docs/anchor.ts"
-import { type RawTreeFile, sha256Text } from "./components/digest.ts"
+import { computeRecordTreeDigest, type RawTreeFile, sha256Text } from "./components/digest.ts"
 import type { ParsedComponent } from "./components/manifest.ts"
 import { resolveComponent } from "./components/resolve.ts"
 import { loadFactoryForCheckout } from "./discovery.ts"
 import { parsePageOutline } from "./page-outline.ts"
+import { personalDir } from "./personal-dir.ts"
 import { isRecord, recordOrEmpty } from "./plain-record.ts"
 import { titleCase } from "./title-case.ts"
 import {
@@ -266,9 +267,12 @@ export async function useComponentInFactory(
   const componentRef = (
     input.component.includes("/") ? input.component : `local/${input.component}`
   ) as ComponentRef
-  const comp = await resolveUsableComponent(ctx, checkoutRoot, input.ref, componentRef)
-
   const loaded = await loadFactoryForCheckout(ctx, checkoutRoot, input.ref)
+  if (personalDir(loaded.spec.relDir) !== undefined)
+    throw new Error(
+      `${input.ref.factoryId} is yours for every repository. Add ${componentRef} in ${loaded.spec.relDir}/factory.yaml.`,
+    )
+  const comp = await resolveUsableComponent(ctx, checkoutRoot, input.ref, componentRef)
   const rawFiles = { ...loaded.rawFiles }
   const factoryYaml = rawFiles["factory.yaml"]?.content
   if (factoryYaml === undefined) throw new Error("Factory missing factory.yaml")
@@ -281,7 +285,7 @@ export async function useComponentInFactory(
 
   return {
     ref: input.ref,
-    baseTreeDigest: loaded.treeDigest,
+    baseTreeDigest: computeRecordTreeDigest(loaded.rawFiles),
     files: Object.entries(rawFiles)
       .sort(([a], [b]) => byCode(a, b))
       .map(([relPath, file]) => ({

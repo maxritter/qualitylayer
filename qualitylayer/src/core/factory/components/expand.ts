@@ -1,17 +1,17 @@
 // Resolves and validates every component reference inside a factory, verifying kind match,
 // `onSlice` eligibility, `with:` parameter types, and producing the pinned component closure.
 import type { Ctx } from "../../../ctx.ts"
-import {
-  type CatalogKind,
-  COMPONENTS_REPO_DIR,
-  type ComponentOrigin,
-  type ComponentRef,
-  type ComponentScope,
-  type FactoryDiagnostic,
-  type FactoryParameterDef,
+import type {
+  CatalogKind,
+  ComponentOrigin,
+  ComponentRef,
+  ComponentScope,
+  FactoryDiagnostic,
+  FactoryParameterDef,
 } from "../../../factory-contracts.ts"
 import { ownValue } from "../../own-value.ts"
 import { near } from "../near-name.ts"
+import { componentsFolder } from "../personal.ts"
 import type { ParsedComponent } from "./manifest.ts"
 import { builtinComponentMap, repoFolderNames, resolveComponent } from "./resolve.ts"
 
@@ -148,12 +148,14 @@ function siteProblems(site: ComponentReferenceSite, comp: ParsedComponent): Fact
 async function missingHint(
   ctx: Ctx,
   checkoutRoot: string,
+  { personal }: ComponentScope,
   { ref, expectedKinds }: ComponentReferenceSite,
 ): Promise<string> {
   const shipped = [...builtinComponentMap().values()]
     .filter(({ descriptor }) => expectedKinds.includes(descriptor.kind))
     .map(({ descriptor }) => descriptor.ref)
-  const own = await repoFolderNames(ctx, checkoutRoot, COMPONENTS_REPO_DIR)
+  const place = componentsFolder(ctx, checkoutRoot, personal)
+  const own = await repoFolderNames(ctx, place.root, place.dir)
   const meant = near<string>(ref, [...shipped, ...own.map((name) => `local/${name}`)], 2)
   const [kind] = expectedKinds
   const list = `qualitylayer component list${kind && expectedKinds.length === 1 ? ` --kind ${kind}` : ""}`
@@ -187,7 +189,7 @@ export async function resolveFactoryComponentClosure(
           "ql.component.not-found",
           `Referenced component "${site.ref}" was not found`,
         ),
-        hint: await missingHint(ctx, checkoutRoot, site),
+        hint: await missingHint(ctx, checkoutRoot, scope, site),
       })
       continue
     }

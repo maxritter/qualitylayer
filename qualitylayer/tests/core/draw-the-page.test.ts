@@ -18,7 +18,7 @@ import { stopOf } from "../../src/core/stop/names.ts"
 import { createTask } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import type { FactorySpec, ResolvedFactoryRun } from "../../src/factory-contracts.ts"
-import { builtinFactories } from "../../src/server/factory-control.ts"
+import { factoriesEverywhere } from "../../src/server/factory-control.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
 const home = await mkdtemp(join(tmpdir(), "ql-draw-page-"))
@@ -27,7 +27,7 @@ afterAll(() => rm(home, { recursive: true, force: true }))
 async function builtins(): Promise<{ spec: FactorySpec; texts: Record<string, string> }[]> {
   const ctx = realCtx({ cwd: home, env: { HOME: home, QUALITYLAYER_HOME: home } })
   const loaded: { spec: FactorySpec; texts: Record<string, string> }[] = []
-  for (const { id } of await builtinFactories(ctx)) {
+  for (const { id } of await factoriesEverywhere(ctx)) {
     const ref = { projectId: "", checkoutId: "", factoryId: id }
     const { spec, rawFiles } = await factoryEngine.loadFactory(ctx, ref)
     loaded.push({ spec, texts: await pinnedTextsOf(ctx, home, ref, spec, rawFiles) })

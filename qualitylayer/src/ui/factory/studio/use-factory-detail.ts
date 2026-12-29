@@ -1,9 +1,9 @@
 // Everything the server says of the open factory: its definition, what this computer still needs, its
 // automations, the components of its repository and its runs.
 import { useCallback, useEffect, useRef, useState } from "react"
+import { personalDir } from "../../../core/factory/personal-dir.ts"
 import type {
   ComponentDescriptor,
-  ComponentGrant,
   FactoryBrowserApi,
   FactoryRef,
   FactoryRunRow,
@@ -27,17 +27,21 @@ export type FactorySource = {
 
 async function readFactory(api: FactoryBrowserApi, ref: FactoryRef) {
   const { projectId, checkoutId } = ref
-  const scope = { projectId, checkoutId }
   const noComponents = { components: [], catalogDigest: "" }
-  const noGrants = { grants: [], epoch: 0 }
-  const [detail, automations, components, grants] = await Promise.all([
-    api.get(ref),
-    // Automations, components and grants belong to a repository; built-ins have none here.
+  const read = api.get(ref)
+  // A personal factory has its own components, and its definition says that it is one.
+  const listed = () =>
+    read.then(({ spec }) => {
+      const personal = personalDir(spec.relDir)
+      return api.components.list({ projectId, checkoutId, ...(personal ? { personal } : {}) })
+    })
+  const [detail, automations, components] = await Promise.all([
+    read,
+    // Automations and components belong to a repository; built-ins have none here.
     projectId ? settle(api.automations(ref), { items: [] }) : { items: [] },
-    projectId ? settle(api.components.list(scope), noComponents) : noComponents,
-    projectId ? settle(api.components.grants(scope), noGrants) : noGrants,
+    projectId ? settle(listed(), noComponents) : noComponents,
   ])
-  return { detail, automations, components, grants }
+  return { detail, automations, components }
 }
 
 export function useFactoryDetail(
@@ -49,8 +53,6 @@ export function useFactoryDetail(
   const [treeDigest, setTreeDigest] = useState("")
   const [automations, setAutomations] = useState<readonly LocalAutomationRuntimeState[]>([])
   const [components, setComponents] = useState<readonly ComponentDescriptor[]>([])
-  const [grants, setGrants] = useState<readonly ComponentGrant[]>([])
-  const [grantsEpoch, setGrantsEpoch] = useState(0)
   const reqRef = useRef(0)
 
   const refresh = useCallback(
@@ -64,8 +66,6 @@ export function useFactoryDetail(
           setTreeDigest(read.detail.treeDigest)
           setAutomations(read.automations.items)
           setComponents(read.components.components)
-          setGrants(read.grants.grants)
-          setGrantsEpoch(read.grants.epoch)
         },
         failed: (err) => setError(errorWords(err, "Could not load factory.")),
         setLoading,
@@ -97,11 +97,6 @@ export function useFactoryDetail(
     automations,
     setAutomations,
     components,
-    setComponents,
-    grants,
-    setGrants,
-    grantsEpoch,
-    setGrantsEpoch,
     refresh,
   }
 }

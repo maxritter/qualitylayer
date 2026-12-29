@@ -117,7 +117,9 @@ export async function commitEvidence(
     const old = await validRows(ctx, task, found.rows)
     const first = old.find((kept) => kept.run === row.run)
     if (first && first.mode !== row.mode)
-      throw new Error(`Run ${row.run} is recorded as ${first.mode}; it cannot also be ${row.mode}`)
+      throw new Error(
+        `Run ${row.run} is recorded as ${first.mode}, and a run has one mode. Name the ${row.mode} run its own: --run ${row.run}-${row.mode}`,
+      )
     const at = old.findIndex(replaces)
     const others = old.filter((kept) => !replaces(kept))
     const rows = await retainEvidenceRows(

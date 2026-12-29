@@ -42,7 +42,7 @@ export async function pageDue(
   signals?: LiveSignals | null,
 ): Promise<PageDue | null> {
   const open = await openStopOf(ctx, task)
-  if (open === null) return null
+  if (open === null || open.stop.noPage) return null
   const { stop, since } = open
   // Before the page and the code are read: most tasks that wait have no agent at work.
   const live = signals === undefined ? await readLive(ctx, task).catch(() => null) : signals

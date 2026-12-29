@@ -18,6 +18,7 @@ export function engineOverstep(
 ): string | null {
   const refused = "The workflow engine's answer was not saved: "
   if (after.pinnedSpec !== before.pinnedSpec) return `${refused}it changed the pinned factory.`
+  const { background, kind } = before.pinnedSpec
   const stages = collectStages(before.pinnedSpec)
   const entered = new Map(after.attempts.map((attempt) => [attempt.attemptId, attempt]))
   for (const { attemptId, gates } of before.attempts) {
@@ -27,12 +28,15 @@ export function engineOverstep(
   for (const attempt of entered.values()) {
     const final = finalGates(stages, attempt)
     // A new stage waits for its gates; only its own `skipWhen` settles one, never a final approval.
-    const given = attempt.gates.some(
-      ({ gateId, state }) => state !== "pending" && (state !== "skipped" || final.includes(gateId)),
+    // In the background nobody is asked, so each is passed or left, and none is ever approved.
+    const given = attempt.gates.some(({ gateId, state }) =>
+      background
+        ? state !== "skipped" && state !== "declined"
+        : state !== "pending" && (state !== "skipped" || final.includes(gateId)),
     )
     if (given) return `${refused}it holds an approval nobody gave.`
   }
-  if (after.status !== "completed" || before.pinnedSpec.kind === "automation") return null
+  if (after.status !== "completed" || kind === "automation" || background) return null
   const last = after.attempts.findLast((attempt) => finalGates(stages, attempt).length > 0)
   const approved = last
     ? finalGates(stages, last).every((id) =>

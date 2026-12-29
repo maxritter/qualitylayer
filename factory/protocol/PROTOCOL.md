@@ -53,7 +53,7 @@ Host isolation requirements:
   `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; navigate-to 'none'`.
 - Host injects `STILL_GUARD`, validated `--ql-*` tokens from `tokens.json`, a per-mount correlation token, and `bridge-client.js`.
 - Messages conform strictly to `../schemas/bridge.schema.json` (`type: "ql:component-v1"`). Host enforces `event.source === iframe.contentWindow`, exact `mount`, monotone `seq`, `<= 8 KiB` frame messages, `20 msg/s` (burst `40`), `2 intents/s`, and `<= 5` runtime errors per mount.
-- Allowlisted intents: `open-file`, `open-anchor`, `select-item`, `stage-feedback-note`. No bridge message can approve a gate, grant consent, mutate task state, or read outside its projected `data`.
+- Allowlisted intents: `open-file`, `open-anchor`, `select-item`, `stage-feedback-note`. No bridge message can approve a gate, mutate task state, or read outside its projected `data`.
 
 ## 4. Deterministic checks and reviews (`ql-check-result/v1` & SARIF 2.1.0)
 
@@ -63,13 +63,14 @@ Commands run with a scrubbed minimal environment (`PATH`, `HOME`, `LANG`, `TMPDI
 2. `sarif-2.1.0` validated strictly offline with checkout-relative path confinement, ANSI/bidi stripping, and secret redaction.
 3. `exit-code` (`0` passed, non-zero failed).
 
-`unverified` is engine-assigned only: contradictory exit codes, non-empty `notChecked`, timeouts, oversized output (`> 4 MiB`), malformed JSON/UTF-8, or unconsented commands are never recorded as passed.
+`unverified` is engine-assigned only: contradictory exit codes, non-empty `notChecked`, timeouts, oversized output (`> 4 MiB`), or malformed JSON/UTF-8 are never recorded as passed.
 
 A check whose verdict rests on files that Git may ignore names them in `inputs`, each with its digest. Once one of them changes, the result no longer stands and the check runs again.
 
-## 5. Trust, consent, and authority boundaries
+## 5. Trust and authority boundaries
 
 - Built-in `ql/*` components ship verified inside the signed QualityLayer binary (`factory/index.json`).
-- Local `.qualitylayer/components/<name>/` Tier 1 blocks render without prompts; local commands and Tier 2 views require checkout-scoped, digest-bound human confirmation in `~/.qualitylayer/projects/<repoId>/factories.local.json` (`../schemas/local-state.schema.json`).
-- No command can write consent. No component can declare a `final` gate, a `publish` gate, `skipWhen`, an outward action, or Bypass permissions.
+- Commands of local `.qualitylayer/components/<name>/` run when a person starts a task with a factory that uses them. Tier 2 views render only inside the isolation of section 3.
+- A trigger of a repository's factory runs only once a person switched it on, on this computer, for this definition: `~/.qualitylayer/projects/<repoId>/factories.local.json` (`../schemas/local-state.schema.json`), never a file in Git.
+- No component can declare a `final` gate, a `publish` gate, `skipWhen`, an outward action, or Bypass permissions.
 - Personal (`Yours`) memory records never enter component previews, Tier 2 messages, check environments, or Git-shared exports.

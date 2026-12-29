@@ -27,8 +27,28 @@ export function updateParameterDefaultInYaml(
   const lines = yaml.split(/\r?\n/)
   const stands = oneLineEntry(lines, target) !== undefined || entryKeyLine(lines, target) !== null
   if (stands) return setEntryKey(yaml, target, written)
+  if (paramId === RUNS_KEY) return setRunsInYaml(lines, written)
   // A factory that extends another one names only what it changes: the parameter is written with it.
   return /^[ \t]+extends:/m.test(yaml) ? addParameterInYaml(yaml, paramId, written) : yaml
+}
+
+/** How the factory runs: a key of the factory itself, shown among its settings. */
+export const RUNS_KEY = "runs"
+
+function setRunsInYaml(lines: string[], value: string): string {
+  const root = lines.findIndex((line) => /^x-qualitylayer:\s*(?:#.*)?$/.test(line))
+  if (root === -1) throw new Error("Set it in the YAML: this factory has no x-qualitylayer block.")
+  const after = lines.slice(root + 1)
+  const end = after.findIndex((line) => !isBlankOrComment(line) && indentOf(line) === 0)
+  const own = end === -1 ? after : after.slice(0, end)
+  const indent = indentOf(own.find((line) => !isBlankOrComment(line)) ?? "  ")
+  const at = (key: string) =>
+    own.findIndex((line) => line.startsWith(`${" ".repeat(indent)}${key}:`))
+  const written = `${" ".repeat(indent)}${RUNS_KEY}: ${value}`
+  const stands = at(RUNS_KEY)
+  if (stands === -1) lines.splice(root + 2 + at("kind"), 0, written)
+  else lines[root + 1 + stands] = written
+  return lines.join("\n")
 }
 
 /** Words YAML reads as true, false or nothing when they stand without quotes. */

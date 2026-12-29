@@ -7,7 +7,7 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, NextSteps } from "@site/src/components/kit";
 
-A factory is a YAML file in your repository. It names the stages a change goes through, the checks and reviews between them, and where you approve. The **Standard factory** (`Plan → Implement → Verify`) needs no file; for anything else, start from a blueprint.
+A factory is a YAML file in your repository, or on your computer [for every repository](/docs/factories/authoring#personal). It names the stages a change goes through, the checks and reviews between them, and where you approve. The **Standard factory** (`Plan → Implement → Verify`) needs no file; for anything else, start from a blueprint.
 
 ## Standard vs custom factories {#standard-vs-custom}
 
@@ -48,6 +48,17 @@ Start from one, then extend it; all are open source (Apache-2.0) in [`factory/bl
 | `pr-review-triage` | Someone else's pull request: you get draft comments, and none of its code runs | review |
 | `continuous-pr-maintainer` | An hourly report on open pull requests that changed, in this repository or the ones you list | automation |
 | `watcher` | A report every five minutes when one of your own open pull requests changed | automation |
+| `quick-change` | A small change your agent makes alone: built, checked and read by a fresh reviewer | task, background |
+| `health-check` | A round of checks and scans, with a report on what broke since last time | review, background |
+
+Every factory runs in one of two ways, set with **Runs** in its panel or `runs:` in its file:
+
+| Runs | In the App | Approvals |
+| --- | --- | --- |
+| **Supervised** (default) | Every run is on Home and in the sidebar | It waits for you at each approval |
+| **Background** | Only under the factory's **Runs** | None: your agent works through the stages alone, and QualityLayer publishes nothing |
+
+A background factory gives your agent steps to follow for work it handles itself, such as an hourly round. Your agent starts it by name (`qualitylayer task start "<request>" --factory ql/health-check`); it can't be the default for new tasks.
 
 In a command, a blueprint's name starts with `ql/`, as in `ql/bugfix`; only `factory init --template` takes the bare name. **Preview** in Factories marks one still being tested, and says what is missing.
 

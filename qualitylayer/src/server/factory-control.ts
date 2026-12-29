@@ -18,12 +18,12 @@ export type ScopedFactoryEntry = FactoryDiscoveryEntry & {
   checkoutId?: string
 }
 
-/** Built-in blueprints only: discovery from the state home sees no repository. */
-export async function builtinFactories(ctx: Ctx, engine?: FactoryEnginePort) {
+/** What no repository holds, the built-in and the person's own: discovery from the state home sees none. */
+export async function factoriesEverywhere(ctx: Ctx, engine?: FactoryEnginePort) {
   const found = engine
     ? await engine.discoverFactories(ctx, ctx.home, "")
     : await discoverFactoriesForCheckout(ctx, ctx.home, "")
-  return found.entries.filter((e) => e.builtIn)
+  return found.entries
 }
 
 /** Repository factories of every registered checkout, each with its project and checkout. */
@@ -34,13 +34,17 @@ export async function projectFactories(ctx: Ctx, engine?: FactoryEnginePort) {
       if (!(await ctx.fs.exists(root))) continue
       const found = engine
         ? await engine.discoverFactories(ctx, root, project.id)
-        : await discoverFactoriesForCheckout(ctx, root, project.id, false)
+        : await discoverFactoriesForCheckout(ctx, root, project.id, true)
       const location = {
         projectId: project.id,
         projectName: project.name,
         checkoutId: checkoutIdOf(root),
       }
-      entries.push(...found.entries.filter((e) => !e.builtIn).map((e) => ({ ...e, ...location })))
+      entries.push(
+        ...found.entries
+          .filter((e) => !e.builtIn && !e.personal)
+          .map((e) => ({ ...e, ...location })),
+      )
     }
   }
   return entries
@@ -53,7 +57,7 @@ export async function defaultFactoryFor(ctx: Ctx, projectId?: string): Promise<s
 }
 
 /**
- * Make a factory the default for new tasks, globally (a built-in) or for one project. Settings
+ * Make a factory the default for new tasks, globally (built in or the person's own) or for one project. Settings
  * refuse automations, reviews and invalid factories: only a valid task factory can start a task.
  * `default` takes the choice back: the project follows the global default, and that is Standard.
  */
@@ -143,7 +147,7 @@ async function factoryIdsWithRuns(
   projects: Awaited<ReturnType<typeof registeredProjects>>,
   engine?: FactoryEnginePort,
 ) {
-  const ids = new Set((await builtinFactories(ctx, engine)).map((e) => e.id))
+  const ids = new Set((await factoriesEverywhere(ctx, engine)).map((e) => e.id))
   for (const entry of await projectFactories(ctx, engine))
     if (projects.some((p) => p.id === entry.projectId)) ids.add(entry.id)
   return [...ids]

@@ -26,6 +26,22 @@ qualitylayer factory inspect ql/delivery
 
 The built-in `factory-authoring` skill has your agent read the pinned schemas first, with `qualitylayer factory schema --list`.
 
+## One factory for several repositories {#personal}
+
+A factory of your own can lie on your computer instead, in `~/.qualitylayer/factories/<name>/`. It has the same files, works in every project and reads **This computer** in **Factories**:
+
+```sh
+qualitylayer factory init delivery --personal --template delivery
+qualitylayer factory default-for project delivery   # in each repository, or once with global
+```
+
+- A repository's factory with the same name wins in that repository.
+- Its own [building blocks](components.mdx) lie in its `components/` folder. `local/` never means a repository's block there.
+- A schedule or webhook needs a repository's factory; validation says so.
+- `qualitylayer factory copy delivery` copies it into a repository, blocks included. With `--personal` it goes the other way.
+
+Copies with the same content in several repositories show as one card that names each of them.
+
 ## The page at each stop {#pages}
 
 A stage with a gate stops for you, and your agent draws one page for that stop. The gate's `prompt` says what the page is for, so write it as a sentence to a person:
@@ -142,7 +158,7 @@ qualitylayer factory check-ignore delivery --apply
 | `.qualitylayer/factories/<name>/` | Yes | `factory.yaml`, stage prompts, worker briefs |
 | `.qualitylayer/components/<name>/` | Yes | Shared custom building blocks |
 | `.qualitylayer/pages/` | Yes | What your pages always show or leave out, for every factory in this repository |
-| `~/.qualitylayer/projects/<id>/factories.local.json` | No (local) | Your agent roles and command/Tier 2 trust consent |
+| `~/.qualitylayer/projects/<id>/factories.local.json` | No (local) | Which triggers are on here, your agent roles and tool paths |
 
 ## Teammate agent roles {#agent-roles}
 

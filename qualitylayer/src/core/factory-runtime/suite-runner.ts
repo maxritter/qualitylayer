@@ -1,7 +1,7 @@
 // Runs a factory's check suite on the code as it is. Built-in checks come from the runner
-// `qualitylayer verify` uses (builtin-checks.ts), a block runs its own script, and a factory's own
-// command runs once the person allowed it. Every step ends in one record that says what happened; a
-// tool that is missing is recorded as not run, never as passed.
+// `qualitylayer verify` uses (builtin-checks.ts), a block runs its own script, and a factory its own
+// commands. Every step ends in one record that says what happened; a tool that is missing is recorded
+// as not run, never as passed.
 
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -23,7 +23,6 @@ import { type DeterministicVerifyReport, runDeterministicVerify } from "../verif
 import { builtinResult, type CheckResult, SCAN_OF } from "./builtin-checks.ts"
 import { candidateState } from "./candidate-digest.ts"
 import { DEFAULT_SLICE_TIMEOUT_SECONDS, runScrubbedCheckCommand } from "./component-commands.ts"
-import { hasValidGrant } from "./component-consent.ts"
 import { type ConditionInput, runBoundedParallel, skipReason } from "./conditions.ts"
 import type { SuiteFact } from "./reducer.ts"
 import { regressionTest } from "./regression-test.ts"
@@ -42,8 +41,7 @@ export type SuiteRunInput = {
   /** Where each of those choices was made, for the words of a check that is off. */
   origins?: ChoiceOrigins["parameters"]
   point?: ComponentCheckRecord["point"]
-  /** The factory whose own commands these are: a built-in one needs no permission. */
-  owner: { builtIn: boolean; id: string; commandSetDigest?: string }
+  factoryId: string
   /** The blocks the task started with: one of the repository's own runs only in that version. */
   pinned?: FactorySpec["components"]
   /** Untracked outputs with their contents at the end of the last attempt. */
@@ -107,11 +105,11 @@ const notRun = (reason: string, summary = "Not run"): CheckResult => ({
 
 /** The result of a step that does not run on this change, or null: switched off, or its condition does not hold. */
 function idleResult(
-  run: Pick<SuiteRunInput, "params" | "origins" | "owner" | "changedFiles">,
+  run: Pick<SuiteRunInput, "params" | "origins" | "factoryId" | "changedFiles">,
   step: FactorySuiteStep,
 ): CheckResult | null {
-  const { params = {}, origins = {}, owner } = run
-  const off = stepOff({ factoryId: owner.id, parameters: origins }, params, step)
+  const { params = {}, origins = {}, factoryId } = run
+  const off = stepOff({ factoryId, parameters: origins }, params, step)
   if (off !== null) return switchedOff(off)
   const idle = skipReason(step.when ?? { changed: step.whenChanged }, run.changedFiles, run.params)
   return idle === null ? null : { outcome: "not-needed", summary: idle, reason: idle }
@@ -144,27 +142,11 @@ async function suiteReport(ctx: Ctx, input: SuiteRunInput): Promise<Deterministi
   return report ? { ...report, security: [...report.security, ...own.security] } : own
 }
 
-/** Whether the person allowed this factory's own commands on this computer. */
-async function commandsAllowed(run: Run): Promise<boolean> {
-  const { builtIn, id, commandSetDigest } = run.owner
-  if (builtIn) return true
-  if (!commandSetDigest) return false
-  return hasValidGrant(run.ctx, run.scope, { kind: "command-set", id, digest: commandSetDigest })
-}
-
-const NEEDS_PERMISSION = "Needs permission"
-
-async function runCustom(
+function runCustom(
   run: Run,
   step: FactorySuiteStep,
   command: { run: string; cwd: string; since?: string },
 ): Promise<ComponentCheckRecord> {
-  if (!(await commandsAllowed(run)))
-    return recordOf(run, step, {
-      outcome: "unverified",
-      summary: NEEDS_PERMISSION,
-      reason: `This factory's own commands run once a person allows them: Factories › ${run.owner.id} in the App.`,
-    })
   return runScrubbedCheckCommand(run.ctx, {
     stepId: step.id,
     component: null,
@@ -233,31 +215,6 @@ async function withoutCommand(run: Run, component: ParsedComponent, ref: string)
   return use ? builtin(run, use) : notRun(`${ref} has no command.`)
 }
 
-/** Why a block's command does not run here, or null: nothing for it to check, or no permission yet. */
-async function commandHold(
-  run: Run,
-  step: ComponentStep,
-  descriptor: ParsedComponent["descriptor"],
-  whenChanged: NonNullable<ParsedComponent["command"]>["whenChanged"],
-): Promise<CheckResult | null> {
-  const idle = step.when ? null : skipReason({ changed: whenChanged }, run.changedFiles, {})
-  if (idle) return { outcome: "not-needed", summary: idle, reason: idle }
-  const allowed =
-    descriptor.origin === "builtin" ||
-    (await hasValidGrant(run.ctx, run.scope, {
-      kind: "component",
-      id: step.component,
-      digest: descriptor.digest,
-      capabilities: ["commands"],
-    }))
-  if (allowed) return null
-  return {
-    outcome: "unverified",
-    summary: NEEDS_PERMISSION,
-    reason: `${step.component} runs once a person allows it: Factories › ${run.owner.id} in the App.`,
-  }
-}
-
 async function runComponent(run: Run, step: ComponentStep): Promise<ComponentCheckRecord> {
   const component = await resolveComponent(run.ctx, run.repoRoot, run.scope, step.component)
   if (!component) return recordOf(run, step, notRun(`${step.component} is not in this checkout.`))
@@ -265,8 +222,8 @@ async function runComponent(run: Run, step: ComponentStep): Promise<ComponentChe
   const changed = otherVersion(run, descriptor)
   if (changed !== null) return recordOf(run, step, notRun(changed))
   if (!command) return recordOf(run, step, await withoutCommand(run, component, step.component))
-  const hold = await commandHold(run, step, descriptor, command.whenChanged)
-  if (hold !== null) return recordOf(run, step, hold)
+  const idle = step.when ? null : skipReason({ changed: command.whenChanged }, run.changedFiles, {})
+  if (idle) return recordOf(run, step, { outcome: "not-needed", summary: idle, reason: idle })
   return withComponentFiles(component, (componentDir) =>
     runScrubbedCheckCommand(run.ctx, {
       stepId: step.id,

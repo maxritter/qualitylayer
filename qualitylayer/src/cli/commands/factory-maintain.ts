@@ -17,6 +17,7 @@ import {
   verifyMigrationEquivalence,
 } from "../../core/factory/index.ts"
 import { repositoryPagesOf } from "../../core/factory/page-sources.ts"
+import { personalDir } from "../../core/factory/personal-dir.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import {
   COMPONENTS_REPO_DIR,
@@ -34,6 +35,8 @@ async function factoryPaths(ctx: Ctx, scope: CheckoutScope, factoryId: string): 
     factoryId,
   })
   if (!spec.relDir) return []
+  if (personalDir(spec.relDir) !== undefined)
+    throw new Error(`${factoryId} is yours, in ${spec.relDir}/. No repository holds it.`)
   return [
     ...Object.keys(rawFiles).map((file) => `${spec.relDir}/${file}`),
     ...(await repositoryPagesOf(ctx, scope.root, spec)),

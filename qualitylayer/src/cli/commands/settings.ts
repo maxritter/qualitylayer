@@ -1,11 +1,15 @@
-import { readConfig } from "../../core/config.ts"
+import { isNativeAgent } from "../../core/agents/ids.ts"
+import { type Config, readConfig } from "../../core/config.ts"
 import { applyHerdrSetting } from "../../core/install/herdr-panel.ts"
 import { applyPermissionChoice } from "../../core/install/permission-choice.ts"
-import { onlyInApp } from "../../core/run/contracts.ts"
+import { needsTheirWords } from "../../core/run/contracts.ts"
+import { personAsked } from "../../core/run/person-asked.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { putConfig } from "../../server/api-projects.ts"
+import { wishFor } from "./settings-asked.ts"
 
-const usage = "usage: qualitylayer settings get [<key>] | settings set <key> <value>"
+const usage =
+  'usage: qualitylayer settings get [<key>] | settings set <key> <value> [--asked "<the person\'s words>"]'
 const bad = (message: string) => err({ code: "bad_args", message })
 
 const MISSING = Symbol("no such setting")
@@ -41,70 +45,73 @@ function parseSettingValue(held: unknown, text: string | undefined): unknown {
   return value
 }
 
-/** Whether a refused `agents…` patch carries a default permission mode, at any depth it names. */
-const carriesPermMode = (value: unknown): boolean =>
-  isPlainObject(value) &&
-  (Object.hasOwn(value, "permMode") || Object.values(value).some(carriesPermMode))
-
-/** Where the person changes a setting the command line refuses. */
-const PERM_MODE_PLACE = "Settings › Agents, each agent's Default permission mode"
-const REFUSED_PLACES = new Map([
-  ["typeFrom", "Settings › Sessions › Who can type in a session"],
-  ["perm", `Setup or ${PERM_MODE_PLACE}`],
-  ["permChosen", "Setup"],
-  ["permMode", PERM_MODE_PLACE],
-  ["otherAgent", "Settings › Agents › Another agent"],
-  ["customEditor", "Settings › Git and editor › Open files and folders in"],
-  ["terminal", "Settings › Agents › Terminal › Shell"],
-  ["planning", "New task: each planning start remembers its own setup"],
-])
-
-function refusedPlace(key: string, patch: unknown): string {
-  const [top = ""] = key.split(".")
-  if (top === "agents" && carriesPermMode(patch)) return PERM_MODE_PLACE
-  return REFUSED_PLACES.get(top) ?? "Settings › Agents, the agent's launch"
+/** Whether the person asked for what then starts, asks or takes typing without them, or why not. */
+async function askedFor(ctx: Ctx, change: Change): Promise<Result<unknown>> {
+  const { key, value, asked } = change
+  if (key === "permChosen" || key.startsWith("planning"))
+    return bad(`${key} is not set by command: QualityLayer keeps it from Setup and New task.`)
+  const wish = wishFor(key, value)
+  return wish === null
+    ? bad(
+        `${key} holds settings that need the person's words. Set each by its own key, such as agents.codex.permMode.`,
+      )
+    : personAsked(ctx, { ...wish, quote: asked })
 }
 
-function refusedMessage(key: string, patch: unknown): string {
-  return `${key} is not set by an agent or the command line; the person changes it in ${refusedPlace(key, patch)}`
-}
+const later = (why: string) => `Saved; the next \`qualitylayer update\` applies it (${why}).`
 
 /** Settings that reach further than the file take effect at once, as the next update would: what that did. */
-async function appliedNote(ctx: Ctx, key: string): Promise<string | null> {
-  if (key === "cockpit.port")
+async function appliedNote(ctx: Ctx, change: Change, before: Config): Promise<string | null> {
+  if (change.key === "cockpit.port")
     return "The server uses it when it starts again: run qualitylayer app restart."
-  const later = (why: string) => `Saved; the next \`qualitylayer update\` applies it (${why}).`
-  if (key === "herdr") {
-    const herdr = await applyHerdrSetting(ctx)
-    return herdr.ok ? herdr.data : later(herdr.error.message)
-  }
-  if (key !== "perm") return null
-  const applied = await applyPermissionChoice(ctx)
-  if (!applied.ok) return later(applied.error.message)
-  return "New sessions keep the agent's own permission prompts. A default saved for one agent stays."
+  if (change.key !== "herdr") return permissionNote(ctx, change, before)
+  const herdr = await applyHerdrSetting(ctx)
+  return herdr.ok ? herdr.data : later(herdr.error.message)
 }
+
+/** The permission choice reaches the agents' own settings, for all of them or for the one it is saved for. */
+async function permissionNote(ctx: Ctx, { key, value }: Change, before: Config) {
+  const [, agent, part] = key.split(".")
+  const one = isNativeAgent(agent) && part === "permMode" ? agent : null
+  // For one agent only a change to or from its own prompts reaches them, as the App's save does.
+  const reaches = one
+    ? (before.agents[one].permMode === "own") !== (value === "own")
+    : key === "perm"
+  if (!reaches) return null
+  const applied = await applyPermissionChoice(ctx, one ? [one] : undefined)
+  if (!applied.ok) return later(applied.error.message)
+  if (one) return null
+  const now = value === "own" ? "keep the agent's own permission prompts" : "follow it"
+  return `New sessions ${now}. A default saved for one agent stays.`
+}
+
+type Change = { key: string; value: unknown; asked: string | undefined }
 
 async function applySetting(
   ctx: Ctx,
   key: string,
-  parts: string[],
   held: unknown,
-  text: string | undefined,
+  { text, asked }: { text: string | undefined; asked: string | undefined },
 ): Promise<Result<unknown>> {
+  const parts = key.split(".")
   const value =
     text === "null" && key.startsWith("defaultFactory.") ? null : parseSettingValue(held, text)
   let patch: unknown = value
   for (const part of parts.toReversed()) patch = { [part]: patch }
-  if (onlyInApp(patch as Record<string, unknown>)) return bad(refusedMessage(key, patch))
+  const change = { key, value, asked }
+  if (needsTheirWords(patch as Record<string, unknown>)) {
+    const allowed = await askedFor(ctx, change)
+    if (!allowed.ok) return allowed
+  }
   const before = await readConfig(ctx)
   // Setup still asks the person after an agent made their agents stricter.
   const written = await putConfig(
     ctx,
-    key === "perm" ? { perm: value, permChosen: before.permChosen } : patch,
+    key === "perm" && value === "own" ? { perm: value, permChosen: before.permChosen } : patch,
   )
   if (!written.ok) return written
   const after = written.data
-  const note = await appliedNote(ctx, key)
+  const note = await appliedNote(ctx, change, before)
   const saved = settingAt(after, parts)
   const reviewer = REVIEWER_EFFORT.exec(key)?.[1]
   if (reviewer && saved === MISSING && value !== "")
@@ -120,9 +127,9 @@ const UNSAFE_KEY_PARTS = new Set(["", "__proto__", "constructor", "prototype"])
 const safeKeyPart = (part: string) => !UNSAFE_KEY_PARTS.has(part)
 
 export async function settingsCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const [sub, key, text] = args
-  if (!((sub === "get" && args.length <= 2) || (sub === "set" && args.length === 3)))
-    return bad(usage)
+  const [sub, key, text, flag, asked] = args
+  const sets = args.length === 3 || (args.length === 5 && flag === "--asked")
+  if (!((sub === "get" && args.length <= 2) || (sub === "set" && sets))) return bad(usage)
   const config = await readConfig(ctx)
   if (sub === "get" && key === undefined) return ok(config)
   const parts = (key ?? "").split(".")
@@ -135,5 +142,5 @@ export async function settingsCmd(ctx: Ctx, args: string[]): Promise<Result<unkn
   if (held === MISSING && !optionalRoot)
     return bad(`${key} is not a setting. \`qualitylayer settings get\` shows them all.`)
   if (sub === "get") return ok({ key, value: held })
-  return applySetting(ctx, key ?? "", parts, held === MISSING ? undefined : held, text)
+  return applySetting(ctx, key ?? "", held === MISSING ? undefined : held, { text, asked })
 }

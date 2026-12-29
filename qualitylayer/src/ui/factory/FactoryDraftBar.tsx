@@ -138,7 +138,7 @@ export function FactoryDraftBar({
       ) : null}
       {moved.length > 0 ? (
         <div className="fac-draft-row" role="alert">
-          <span>{moved.join(", ")} changed in the repository since this draft began.</span>
+          <span>{moved.join(", ")} changed since this draft began.</span>
           <div className="fac-ready-actions">
             {onMerge ? (
               <Button size="xs" variant="outline" disabled={busy} onClick={onMerge}>
@@ -156,7 +156,7 @@ export function FactoryDraftBar({
           <DialogHeader>
             <DialogTitle>Discard this draft?</DialogTitle>
             <DialogDescription>
-              The factory stays as it is in the repository.
+              The factory stays as it is.
               {agentWorks ? " The agent stops." : ""}
             </DialogDescription>
           </DialogHeader>

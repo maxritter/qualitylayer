@@ -316,7 +316,6 @@ test.describe("Factory Studio", () => {
               },
             ],
             requiredTools: [],
-            unconsentedItems: [],
             gitVisibility: {
               overall: gitIgnored ? "ignored" : "committed",
               files: gitIgnored
@@ -380,14 +379,6 @@ test.describe("Factory Studio", () => {
           preview: async () => {
             throw new Error("not used")
           },
-          grants: async () => ({ epoch: 1, grants: [] }),
-          prepareConsent: async () => {
-            throw new Error("not used")
-          },
-          confirmConsent: async () => {
-            throw new Error("not used")
-          },
-          revokeGrant: async () => ({ epoch: 2 }),
         },
         runs: async () => ({
           runs: [

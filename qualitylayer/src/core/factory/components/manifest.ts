@@ -9,7 +9,6 @@ import type {
   ComponentOrigin,
   ComponentRef,
   ComponentRenderSpec,
-  ComponentTrustState,
   FactoryDiagnostic,
   FactoryGitVisibility,
 } from "../../../factory-contracts.ts"
@@ -52,7 +51,6 @@ type ComponentTreeInput = {
   folderName: string
   relDir: string | null
   rawFiles: Record<string, RawTreeFile>
-  trust?: ComponentTrustState
   gitShareState?: FactoryGitVisibility["overall"]
   usedBy?: readonly string[]
 }
@@ -70,7 +68,6 @@ function componentWithoutManifest(input: ComponentTreeInput, digest: string): Pa
       relDir: input.relDir,
       digest,
       capabilities: [],
-      trust: input.trust ?? (input.origin === "builtin" ? "builtin" : "unresolved"),
       params: {},
       usedBy: input.usedBy ?? [],
       gitShareState: input.gitShareState ?? "unknown",
@@ -144,15 +141,6 @@ function capabilitiesOf(
   return capabilities
 }
 
-function defaultTrust(
-  origin: ComponentOrigin,
-  capabilities: readonly ComponentCapability[],
-): ComponentTrustState {
-  if (origin === "builtin") return "builtin"
-  const runsCode = capabilities.includes("commands") || capabilities.includes("view")
-  return runsCode ? "needs-consent" : "allowed"
-}
-
 function parsePlanBlock(raw: unknown): Pick<ParsedComponent, "planBlock"> {
   if (!isRecord(raw)) return {}
   return {
@@ -198,7 +186,6 @@ export function validateComponentTree(input: ComponentTreeInput): ParsedComponen
     relDir: input.relDir,
     digest,
     capabilities,
-    trust: input.trust ?? defaultTrust(input.origin, capabilities),
     ...(render ? { render: render.summary } : {}),
     ...(typeof dataSource === "string" && dataSource !== ""
       ? { dataSource: dataSource as ComponentDataSource }

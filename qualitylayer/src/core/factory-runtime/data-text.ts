@@ -3,8 +3,7 @@
 
 import type { Ctx } from "../../ctx.ts"
 import { renderFallbackMarkdown } from "../factory/component-render.ts"
-import { validateComponentTree } from "../factory/components/manifest.ts"
-import { componentEngine } from "../factory/index.ts"
+import { resolvePinnedComponent } from "../factory/pinned-texts.ts"
 import type { Task } from "../task/store.ts"
 import { extractQlDataFences } from "./component-data.ts"
 import { checkoutIdOf } from "./paths.ts"
@@ -19,20 +18,14 @@ async function textOf(ctx: Ctx, task: Task, fence: string): Promise<string> {
   const [ref, { data }] = found
   const scope = { projectId: run.projectId, checkoutId: checkoutIdOf(task.repoRoot) }
   try {
-    const { descriptor, rawFiles } = await componentEngine.loadComponent(ctx, scope, ref)
+    const component = await resolvePinnedComponent(ctx, task.repoRoot, scope, run.pinnedSpec, ref)
+    if (!component) return ""
     const pinned = run.pinnedSpec.components[ref]
-    if (pinned && pinned.digest !== descriptor.digest)
+    if (pinned && pinned.digest !== component.descriptor.digest)
       return fence.replace(/^```ql-data[^\n]*/, "```json")
-    const { renderSpec } = validateComponentTree({
-      ...descriptor,
-      folderName: descriptor.name,
-      rawFiles,
-    })
-    if (!renderSpec) return ""
-    return renderFallbackMarkdown(
-      renderSpec.tier === 1 ? renderSpec.tree : renderSpec.fallback,
-      data,
-    )
+    const { renderSpec } = component
+    const drawn = renderSpec?.tier === 1 ? renderSpec.tree : renderSpec?.fallback
+    return drawn ? renderFallbackMarkdown(drawn, data) : ""
   } catch {
     // A component that is gone leaves its section without the table.
     return ""

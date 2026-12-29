@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "~/.qualitylayer/projects/<repoId>/factories.local.json",
-  "description": "Local machine authority for a repository's factories and components. Never tracked in Git. Supports schema v1 (legacy) and schema v2 (checkout-scoped grants with monotone epoch).",
+  "description": "What this computer decided about a repository's factories: automation switches, agent roles and tool paths. Never tracked in Git. Supports schema v1 (legacy) and schema v2 (one entry per checkout).",
   "oneOf": [
     {
       "$ref": "x-qualitylayer.schema.json#/$defs/localState"
@@ -11,45 +11,9 @@
     }
   ],
   "$defs": {
-    "grant": {
-      "type": "object",
-      "required": ["kind", "id", "digest", "grantedAt", "summary"],
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "type": "string",
-          "enum": ["command-set", "automation", "tool-map", "component"]
-        },
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "digest": {
-          "$ref": "x-qualitylayer.schema.json#/$defs/sha256"
-        },
-        "capabilities": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "enum": ["commands", "view", "prompt"]
-          }
-        },
-        "grantedAt": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "summary": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 300
-        }
-      }
-    },
     "checkoutEntry": {
       "type": "object",
-      "required": ["checkoutId", "epoch", "grants"],
+      "required": ["checkoutId"],
       "additionalProperties": false,
       "properties": {
         "checkoutId": {
@@ -61,16 +25,6 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 120
-        },
-        "epoch": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "grants": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/grant"
-          }
         },
         "activations": {
           "type": "object",

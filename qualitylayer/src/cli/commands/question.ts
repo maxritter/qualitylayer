@@ -1,6 +1,7 @@
 // question ask '<json>' · question show '<json>' · question link <id> --points 1,3 · question more <id> --file <json> · question show <batch-id> · question progress "<line>" · question answered
 // "<choice>": thin CLI dispatcher over sibling question modules.
 
+import { unreadQuestion } from "../../core/factory-runtime/background.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import { answeredQuestionCmd } from "./question-answered.ts"
 import { askSingleCmd } from "./question-ask.ts"
@@ -9,7 +10,7 @@ import { cancelQuestionCmd, pollQuestionCmd, progressQuestionCmd } from "./quest
 import { linkQuestionCmd, replyQuestionCmd } from "./question-reply.ts"
 import { type Host, hostOf, questionUsage, reviewOf } from "./question-shared.ts"
 import { moreQuestionCmd, showQuestionCmd } from "./question-show.ts"
-import { parseArgs } from "./shared.ts"
+import { parseArgs, requireTask } from "./shared.ts"
 
 const QUESTION_SUBS = new Set([
   "show",
@@ -50,7 +51,10 @@ function dispatchQuestionSub(
   return (handlers[sub] as () => Promise<Result<unknown>>)()
 }
 
-export async function questionCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+export const questionCmd = async (ctx: Ctx, args: string[]): Promise<Result<unknown>> =>
+  (args[0] === "ask" ? await unreadQuestion(ctx, requireTask) : null) ?? runQuestionCmd(ctx, args)
+
+async function runQuestionCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub, ...rest] = args
   if (!sub || !QUESTION_SUBS.has(sub)) return err({ code: "bad_args", message: questionUsage() })
   const normalized =

@@ -98,15 +98,13 @@ async function invalidFactoryDefault(ctx: Ctx, defaults?: Config["defaultFactory
   return null
 }
 
-/** Why one factory cannot start tasks: the global default ("") is built in, a project's loads there. */
+/** Why one factory cannot start tasks: the global default ("") lies in no repository, a project's loads there. */
 export async function taskFactoryProblem(
   ctx: Ctx,
   projectId: string,
   factoryId: string,
   paths: readonly string[],
 ): Promise<string | null> {
-  if (!projectId && !factoryId.startsWith("ql/"))
-    return "Select a repository for a project factory, or choose a built-in global default."
   const root = projectId ? await firstLiveCheckout(ctx, paths) : ctx.home
   if (!root) return "Select a registered checkout for this factory."
   try {
@@ -115,11 +113,13 @@ export async function taskFactoryProblem(
       projectId,
       checkoutId: checkoutIdOf(root),
     })
-    return spec.kind !== "task" || !spec.valid
-      ? "Choose a valid task factory. Automations and reviews cannot start new tasks."
+    return spec.kind !== "task" || spec.background || !spec.valid
+      ? "Choose a valid supervised task factory. Automations, reviews and background factories do not start new tasks."
       : null
   } catch {
-    return "The selected factory is unavailable in this project."
+    return projectId
+      ? "The selected factory is unavailable in this project."
+      : "Select a repository for a project factory. A global default is built in or yours, in ~/.qualitylayer/factories/."
   }
 }
 

@@ -11,7 +11,6 @@ import {
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
 import { ownValue } from "../own-value.ts"
-import { commandSetDigest } from "./command-set.ts"
 import { sha256Text } from "./components/digest.ts"
 import { loadFactoryForCheckout } from "./discovery.ts"
 import { effectiveStandard, harmonize } from "./overlay-defaults.ts"
@@ -138,7 +137,6 @@ export async function pinFactoryClosureForCheckout(
   )
 
   const pinnedTexts = await pinnedTextsOf(ctx, checkoutRoot, scope, spec, loaded.rawFiles)
-  const commands = spec.builtIn ? null : commandSetDigest(spec, loaded.rawFiles)
   const now = ctx.clock.now()
   return {
     reducerVersion: 1,
@@ -158,7 +156,6 @@ export async function pinFactoryClosureForCheckout(
     pinnedSpec: withPullRequestMode(spec, parameters),
     pinnedTexts,
     ...(skipped.length > 0 ? { skippedPages: skipped } : {}),
-    ...(commands?.hasCustomCommands ? { commandSetDigest: commands.digest } : {}),
     scopeStack: [
       {
         frameId: "root",

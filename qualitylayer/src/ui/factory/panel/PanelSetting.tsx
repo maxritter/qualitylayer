@@ -1,5 +1,6 @@
 // A setting that is a parameter of the factory: approvals, the session, reviews, scans and its own ones.
 import {
+  BotIcon,
   ChartLineIcon,
   ChevronDownIcon,
   EyeIcon,
@@ -27,6 +28,7 @@ import type { PanelModel } from "./panel-model.ts"
 import { rowHint, rowName, valueWords } from "./panel-words.ts"
 
 const ICONS: Readonly<Record<string, LucideIcon>> = {
+  runs: BotIcon,
   planApproval: HandIcon,
   finalApproval: HandIcon,
   sessionMode: RefreshCwIcon,

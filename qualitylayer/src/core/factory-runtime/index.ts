@@ -1,7 +1,6 @@
 // Public entry points for the v16 Factory Runtime subsystem (`WS2 runtime-server`).
 export * from "./candidate-digest.ts"
 export * from "./component-commands.ts"
-export * from "./component-consent.ts"
 export * from "./component-data.ts"
 export * from "./forge-adapter.ts"
 export * from "./inbound-scheduler.ts"

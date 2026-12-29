@@ -1,0 +1,72 @@
+# ql/blueprint/health-check: a round an agent runs alone, as often as it is told to. It only reads and reports.
+schemaVersion: "0.2.0"
+name: Project health check
+description: Your agent runs the project's checks and scans in the background and reports what broke since last time. It changes no code.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: review
+  runs: background
+  category: Maintenance
+  icon: activity
+
+  checks:
+    suites:
+      health:
+        label: Checks and scans
+        # Every result goes into the report; none sends the round back.
+        steps:
+          - { use: project-checks, required: false, onFail: evidence-only, onUnavailable: warn }
+          - { use: betterleaks, mode: always, required: false, onFail: evidence-only, onUnavailable: warn }
+          - { use: osv-scanner, mode: always, required: false, onFail: evidence-only, onUnavailable: warn }
+          - { use: zizmor, mode: always, required: false, onFail: evidence-only, onUnavailable: warn }
+
+  triggers:
+    from: [new-task]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: look
+  stages:
+    look:
+      displayName: What Changed
+      worker: lead
+      prompt: { file: stages/look.md }
+      outputs: The commits since the last health check, and the project's own check commands.
+      to: checks
+      x-qualitylayer:
+        surface: stage
+        icon: scan-search
+        questions: "off"
+        memory: read-only
+    checks:
+      displayName: Checks & Scans
+      worker: lead
+      prompt: { file: stages/checks.md }
+      outputs: The result of every check and scan.
+      to:
+        - stage: report
+          when: The suite finished, whatever its result.
+          x-qualitylayer: { fact: always }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: health
+        memory: "off"
+    report:
+      displayName: Report
+      worker: lead
+      prompt: { file: stages/report.md }
+      inputs: What changed, and the results of the checks and scans.
+      outputs: What is broken now, what is new since last time, and what to do first.
+      to: end
+      x-qualitylayer:
+        surface: stage
+        icon: flag
+        questions: "off"
+        memory: read-only

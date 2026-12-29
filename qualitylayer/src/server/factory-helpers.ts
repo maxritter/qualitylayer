@@ -3,12 +3,11 @@
 
 import { createHash } from "node:crypto"
 import { realpathSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { resolve } from "node:path"
 import { canonicalFactoryId } from "../core/factory/discovery.ts"
-import { checkoutIdOf, resolveContainedPath } from "../core/factory-runtime/paths.ts"
-import { trimEndCharacters } from "../core/text-boundaries.ts"
+import { checkoutIdOf } from "../core/factory-runtime/paths.ts"
 import type { Ctx } from "../ctx.ts"
-import { FACTORIES_REPO_DIR, RESERVED_FACTORY_NAMES } from "../factory-contracts.ts"
+import { RESERVED_FACTORY_NAMES } from "../factory-contracts.ts"
 import { registeredProjects } from "./api-projects.ts"
 
 export function sha256(text: string): string {
@@ -100,33 +99,13 @@ export function assertValidRepoItemName(name: string): string {
   return trimmed
 }
 
-export function resolveFactoryFileInsideCheckout(
-  checkoutRoot: string,
-  relDir: string,
-  relPath: string,
-  allowMissingLeaf = false,
-): string {
-  const normalizedDir = trimEndCharacters(relDir.replaceAll("\\", "/"), "/")
-  if (!normalizedDir.startsWith(`${FACTORIES_REPO_DIR}/`)) {
-    throw new Error(`Factory path must reside under ${FACTORIES_REPO_DIR}/`)
-  }
-  const normalizedRel = relPath.replaceAll("\\", "/").replace(/^\/+/, "")
-  const joined = normalizedRel.startsWith(`${normalizedDir}/`)
-    ? normalizedRel
-    : `${normalizedDir}/${normalizedRel}`
-  return resolveContainedPath(checkoutRoot, joined, { allowMissingLeaf })
-}
-
-export function joinFactoryDir(name: string): string {
-  return join(FACTORIES_REPO_DIR, assertValidRepoItemName(name)).replaceAll("\\", "/")
-}
-
+/** Without a project it names a built-in factory or one of the person's own. */
 export function parseFactoryRefFromParams(
   url: URL,
 ): { projectId: string; checkoutId: string; factoryId: string } | null {
   const projectId = url.searchParams.get("projectId") ?? ""
   const checkoutId = url.searchParams.get("checkoutId") ?? ""
   const factoryId = url.searchParams.get("factoryId") ?? ""
-  if (!factoryId || (!projectId && !factoryId.startsWith("ql/"))) return null
+  if (!factoryId) return null
   return { projectId, checkoutId, factoryId: canonicalFactoryId(factoryId) }
 }

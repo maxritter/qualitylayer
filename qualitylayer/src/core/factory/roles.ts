@@ -1,5 +1,5 @@
 // Worker role staffing, cross-family model-maker verification, fallback chains,
-// permission ceilings, required tools, and unconsented item readiness checks.
+// permission ceilings and required tools.
 import type { Ctx } from "../../ctx.ts"
 import {
   FACTORY_ROLES,
@@ -14,15 +14,16 @@ import {
 import { installedBinary, runnableFile } from "../agents/binary.ts"
 import { NATIVE_AGENTS, type NativeAgent } from "../agents/ids.ts"
 import { type Config, readConfig } from "../config.ts"
+import { readFactoriesLocalState } from "../factory-runtime/local-state.ts"
 import { ownValue } from "../own-value.ts"
 import type { RawTreeFile } from "./components/digest.ts"
-import { readLocalFactoryState } from "./components/resolve.ts"
 import { computeGitVisibility } from "./discovery.ts"
 import { repositoryPagesOf } from "./page-sources.ts"
+import { NOT_IN_GIT } from "./personal.ts"
+import { personalDir } from "./personal-dir.ts"
 import {
-  localComponentNeeds,
+  localComponentFiles,
   requiredToolsOf,
-  unconsentedCommands,
   unsupportedCapabilitiesOf,
 } from "./readiness-checks.ts"
 import type { Staffing } from "./worker-attempt.ts"
@@ -97,6 +98,7 @@ async function gitVisibilityOf(
   files: { own: readonly string[]; components: readonly string[] },
 ): Promise<FactoryGitVisibility> {
   if (spec.builtIn) return { overall: "committed", files: [], runtimeFilesStillIgnored: true }
+  if (personalDir(spec.relDir) !== undefined) return NOT_IN_GIT
   const own =
     spec.relDir === null
       ? []
@@ -116,18 +118,17 @@ const BLOCKING_STATUSES: readonly LocalRoleBinding["status"][] = [
 
 type MachineNeeds = Pick<
   FactoryTeammateReadiness,
-  "unsupportedCapabilities" | "bindings" | "requiredTools" | "unconsentedItems"
+  "unsupportedCapabilities" | "bindings" | "requiredTools"
 >
 
 const meetsAll = (needs: MachineNeeds): boolean =>
   needs.unsupportedCapabilities.length === 0 &&
-  needs.unconsentedItems.length === 0 &&
   !needs.bindings.some(({ status }) => BLOCKING_STATUSES.includes(status)) &&
   !needs.requiredTools.some((tool) => tool.required && !tool.available)
 
 /**
  * Evaluates full teammate readiness on this machine for a factory selection:
- * unsupported OFS capabilities, worker/role bindings, required tools, unconsented items, and Git visibility.
+ * unsupported OFS capabilities, worker/role bindings, required tools, and Git visibility.
  */
 export async function resolveTeammateReadiness(
   ctx: Ctx,
@@ -139,22 +140,22 @@ export async function resolveTeammateReadiness(
   const scope = { projectId: selection.ref.projectId, checkoutId: selection.ref.checkoutId }
   const config = await readConfig(ctx)
   const available = await detectAvailableAgents(ctx, config)
-  const local = await readLocalFactoryState(ctx, scope.projectId, scope.checkoutId)
+  // Built-ins listed without a repository have no checkout, so nothing is chosen for them here.
+  const local = scope.projectId
+    ? (await readFactoriesLocalState(ctx, scope.projectId)).checkouts[scope.checkoutId]
+    : undefined
   const staffing: Staffing = {
     config,
     available,
-    localRoleMaps: local.roleMaps,
+    localRoleMaps: local?.roleMaps ?? {},
     factoryId: spec.id,
     factoryPermissionMax: spec.permissions?.max,
   }
 
-  const { grants } = local
-  const components = await localComponentNeeds(ctx, checkoutRoot, spec, { scope, grants })
   const needs: MachineNeeds = {
     unsupportedCapabilities: unsupportedCapabilitiesOf(rawFiles),
     bindings: staffWorkers(staffing, spec, selection.parameters),
-    requiredTools: await requiredToolsOf(ctx, spec, local.tools),
-    unconsentedItems: [...unconsentedCommands(spec, rawFiles, grants), ...components.unconsented],
+    requiredTools: await requiredToolsOf(ctx, spec, local?.localTools ?? {}),
   }
   return {
     ref: selection.ref,
@@ -163,7 +164,7 @@ export async function resolveTeammateReadiness(
     ...needs,
     gitVisibility: await gitVisibilityOf(ctx, checkoutRoot, spec, {
       own: Object.keys(rawFiles),
-      components: components.relPaths,
+      components: await localComponentFiles(ctx, checkoutRoot, spec, scope),
     }),
   }
 }

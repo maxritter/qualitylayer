@@ -45,7 +45,8 @@ export type FactoryPageProps = {
   /** The repository the page is scoped to; empty for built-in blueprints and personal defaults. */
   projectId: string
   projectName?: string
-  /** The address named no repository: `projectId` is only where a factory of its own may stand. */
+  /** The address named no repository: `projectId` is only where a factory of its own may stand. An
+   * empty one that is not guessed names the person's own. */
   projectGuessed?: boolean
   checkoutId?: string
   initialFactoryId?: string
@@ -79,7 +80,7 @@ export type FactoryPageProps = {
 function useNav(props: FactoryPageProps) {
   const fromProps: FactoryNav = {
     ...(props.initialFactoryId ? { factoryId: props.initialFactoryId } : {}),
-    ...(props.projectId ? { project: props.projectId } : {}),
+    ...(props.projectId || props.projectGuessed === false ? { project: props.projectId } : {}),
     ...(props.tab ? { tab: props.tab } : {}),
     ...(props.scope ? { scope: props.scope } : {}),
   }
@@ -207,15 +208,10 @@ function FactoryPageInner(props: FactoryPageProps): ReactElement {
   const openNewFactory = (projectId?: string, template?: string) =>
     setNewFactory(newFactoryRequest(projectId, template))
 
-  const copyBuiltin = (factoryId: string, ask?: CopyRequest["ask"]) => {
-    const entry = builtins.find((b) => b.id === factoryId)
-    setCopyRequest({
-      mode: "copy",
-      factoryId,
-      factoryName: entry?.name ?? blueprintName(factoryId),
-      ...(ask ? { ask } : {}),
-    })
-  }
+  const copyFactory = (
+    { id, name }: Pick<FactoryDiscoveryEntry, "id" | "name">,
+    ask?: CopyRequest["ask"],
+  ) => setCopyRequest({ mode: "copy", factoryId: id, factoryName: name, ...(ask ? { ask } : {}) })
 
   return (
     <>
@@ -230,14 +226,14 @@ function FactoryPageInner(props: FactoryPageProps): ReactElement {
           onOpen={(factoryId, projectId, tab) =>
             navigate({
               factoryId,
-              ...(projectId ? { project: projectId } : {}),
+              ...(projectId === undefined ? {} : { project: projectId }),
               ...(tab ? { tab } : {}),
             })
           }
           onNewFactory={openNewFactory}
-          onCopy={copyBuiltin}
+          onCopy={copyFactory}
           onAsk={(entry) => {
-            if (entry.builtIn || !entry.projectId) return copyBuiltin(entry.id, {})
+            if (entry.builtIn || !entry.projectId) return copyFactory(entry, {})
             openFactory(entry.projectId, entry.id)
             askAgent(entry.projectId, entry.id)
           }}
@@ -257,7 +253,10 @@ function FactoryPageInner(props: FactoryPageProps): ReactElement {
           onCopy={setCopyRequest}
           panel={panel}
           onPanel={setPanel}
-          onAskAbout={copyBuiltin}
+          onAskAbout={(id, ask) => {
+            const name = builtins.find((b) => b.id === id)?.name ?? blueprintName(id)
+            copyFactory({ id, name }, ask)
+          }}
         />
       )}
       <FactoryDialogs

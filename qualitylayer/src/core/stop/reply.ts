@@ -34,6 +34,7 @@ async function pageReply(ctx: Ctx, task: Task, stop: Stop): Promise<PageReply> {
       state: "broken",
       words: `The App cannot show \`${broken.file}\`: ${broken.why.replace(/\.$/, "")}. Correct it; until then the person reads the plain document. Nothing waits for it.`,
     }
+  if (page === null && stop.noPage) return { file: "", state: "ready", words: "" }
   if (page === null) {
     const file = `artifacts/${stopPageName(stop.id)}.html`
     const ask = stop.ask === null ? "" : ` It is for this: ${stop.ask}`

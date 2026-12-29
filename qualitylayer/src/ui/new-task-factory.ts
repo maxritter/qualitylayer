@@ -71,7 +71,8 @@ export function useTaskFactory(
   { kind = "task", opened }: FactoryUse = {},
 ) {
   const catalog = useFactoryCatalog(api, project, checkout)
-  const entries = catalog?.factories.filter((entry) => entry.kind === kind) ?? []
+  const entries =
+    catalog?.factories.filter((entry) => entry.kind === kind && !entry.background) ?? []
   const defaultId = catalog?.defaultFactory || STANDARD_FACTORY_ID
   const id = choice || (kind === "task" ? defaultId : "")
   const detail = useFactoryDetail(api, project, catalog, id)
@@ -101,6 +102,7 @@ function waitsForPerson(gate: Gate, value: (key: string) => Param) {
 
 /** Whether the factory's own parameters skip this approval. */
 export function approvalSkipped(spec: FactorySpec, gate: Gate): boolean {
+  if (spec.background) return gate.kind === "approve"
   return gate.kind === "approve" && !waitsForPerson(gate, (key) => spec.parameters[key]?.default)
 }
 

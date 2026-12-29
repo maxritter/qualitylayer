@@ -539,6 +539,15 @@
           "default": "task",
           "description": "task: started from New task, a Board card or an issue. review: reads an existing branch or pull request, no Plan. automation: started only by its triggers; listed under Automations."
         },
+        "runs": {
+          "type": "string",
+          "enum": [
+            "supervised",
+            "background"
+          ],
+          "default": "supervised",
+          "description": "supervised: the App shows every run, and the person approves at the gates. background: an agent works through the stages alone. No gate asks anyone, nothing is published, and the App lists the run only under the factory's Runs."
+        },
         "category": {
           "$ref": "#/$defs/label",
           "description": "Group name in the factory selector."
@@ -2367,8 +2376,8 @@
         },
         "page": {
           "type": "string",
-          "pattern": "^pages/[a-z0-9][a-z0-9-]{0,63}\\.md$",
-          "description": "The stage's page as a Markdown outline: one `## Title (format, options)` for each section. It takes the place of `sections` and of the Plan's `blocks`."
+          "pattern": "^(none|pages/[a-z0-9][a-z0-9-]{0,63}\\.md)$",
+          "description": "On a plan, build or verify stage: its page as a Markdown outline, one `## Title (format, options)` for each section. It takes the place of `sections` and of the Plan's `blocks`. On any other stage only `none`: no page is drawn, and the person reads the stage's output before they decide."
         },
         "sections": {
           "$ref": "#/$defs/sectionEdits",
@@ -2495,9 +2504,7 @@
           "if": {
             "required": [
               "page"
-            ]
-          },
-          "then": {
+            ],
             "properties": {
               "surface": {
                 "enum": [
@@ -2505,6 +2512,22 @@
                   "build",
                   "verify"
                 ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "page": {
+                "not": {
+                  "const": "none"
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "page": {
+                "const": "none"
               }
             }
           }
@@ -3269,30 +3292,6 @@
           },
           "description": "Keyed <factory>/<automation>. Absent means off."
         },
-        "trust": {
-          "type": "object",
-          "propertyNames": {
-            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
-          },
-          "additionalProperties": {
-            "type": "object",
-            "required": [
-              "commands",
-              "at"
-            ],
-            "additionalProperties": false,
-            "properties": {
-              "commands": {
-                "$ref": "#/$defs/sha256"
-              },
-              "at": {
-                "type": "integer",
-                "minimum": 0
-              }
-            }
-          },
-          "description": "Per factory: the digest of its command set (check commands, setup commands, hooks) this person allowed to run."
-        },
         "roleMaps": {
           "type": "object",
           "propertyNames": {
@@ -3315,42 +3314,6 @@
             "pattern": "^(/|[A-Za-z]:[\\\\/])"
           },
           "description": "Absolute path of each {tool:<name>} a check names."
-        },
-        "components": {
-          "type": "object",
-          "propertyNames": {
-            "pattern": "^[a-z0-9][a-z0-9-]{0,31}/[a-z][a-z0-9-]{0,31}$"
-          },
-          "additionalProperties": {
-            "type": "object",
-            "required": [
-              "digest",
-              "allow",
-              "at"
-            ],
-            "additionalProperties": false,
-            "properties": {
-              "digest": {
-                "$ref": "#/$defs/sha256",
-                "description": "Tree digest of the component when allowed."
-              },
-              "allow": {
-                "type": "array",
-                "uniqueItems": true,
-                "items": {
-                  "enum": [
-                    "view",
-                    "prompt"
-                  ]
-                }
-              },
-              "at": {
-                "type": "integer",
-                "minimum": 0
-              }
-            }
-          },
-          "description": "Keyed <alias>/<name>. Commands are allowed in a factory's command-set trust."
         }
       },
       "description": "What one machine decided about a repository's factories. Never tracked."

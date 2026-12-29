@@ -1,12 +1,8 @@
 // Browser HTTP client for ComponentBrowserApi (QL Component Protocol v1.0.0).
-// Mirrors WS2 `server/component-*.ts` routes. Never exposes a consent-grant shortcut.
 import type {
   ComponentBrowserApi,
-  ComponentCapability,
-  ComponentConsentChallenge,
   ComponentDescriptor,
   ComponentDraftPayload,
-  ComponentGrant,
   ComponentRef,
   ComponentScope,
   ComponentSectionView,
@@ -18,6 +14,7 @@ function scopeQuery(scope: ComponentScope, extra?: Record<string, string | undef
   const params = new URLSearchParams({
     projectId: scope.projectId,
     checkoutId: scope.checkoutId,
+    ...(scope.personal ? { personal: scope.personal } : {}),
   })
   if (extra) {
     for (const [k, v] of Object.entries(extra)) {
@@ -88,6 +85,7 @@ export function createComponentBrowserApi(baseUrl = ""): ComponentBrowserApi {
         body: JSON.stringify({
           projectId: scope.projectId,
           checkoutId: scope.checkoutId,
+          personal: scope.personal,
           ref,
           data,
         }),
@@ -102,77 +100,6 @@ export function createComponentBrowserApi(baseUrl = ""): ComponentBrowserApi {
         readOnly: r.readOnly,
         diagnostics: r.diagnostics,
       }
-    },
-
-    grants: async (scope) => {
-      const r = await call<{
-        ok: true
-        epoch: number
-        grants: readonly ComponentGrant[]
-      }>(url(`/api/components/grants?${scopeQuery(scope)}`))
-      return { epoch: r.epoch, grants: r.grants }
-    },
-
-    prepareConsent: async (
-      scope,
-      input: {
-        kind: ComponentGrant["kind"]
-        id: string
-        digest: string
-        capabilities?: readonly ComponentCapability[]
-        expectedEpoch: number
-      },
-    ): Promise<ComponentConsentChallenge> => {
-      const r = await call<ComponentConsentChallenge & { ok: true }>(
-        url("/api/components/consent/prepare"),
-        {
-          method: "POST",
-          body: JSON.stringify({
-            projectId: scope.projectId,
-            checkoutId: scope.checkoutId,
-            ...input,
-          }),
-        },
-      )
-      return {
-        challenge: r.challenge,
-        digest: r.digest,
-        summary: r.summary,
-        expiresAt: r.expiresAt,
-      }
-    },
-
-    confirmConsent: async (
-      scope,
-      input: { challenge: string; digest: string; expectedEpoch: number },
-    ) => {
-      const r = await call<{ ok: true; grant: ComponentGrant; epoch: number }>(
-        url("/api/components/consent/confirm"),
-        {
-          method: "POST",
-          body: JSON.stringify({
-            projectId: scope.projectId,
-            checkoutId: scope.checkoutId,
-            ...input,
-          }),
-        },
-      )
-      return { grant: r.grant, epoch: r.epoch }
-    },
-
-    revokeGrant: async (
-      scope,
-      input: { kind: ComponentGrant["kind"]; id: string; digest: string; expectedEpoch: number },
-    ) => {
-      const r = await call<{ ok: true; epoch: number }>(url("/api/components/consent/revoke"), {
-        method: "POST",
-        body: JSON.stringify({
-          projectId: scope.projectId,
-          checkoutId: scope.checkoutId,
-          ...input,
-        }),
-      })
-      return { epoch: r.epoch }
     },
   }
 }

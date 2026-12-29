@@ -52,7 +52,7 @@ export function thinOverlayYaml(name: string, base: FactoryDiscoveryEntry): stri
     `# Extends ${base.name} (${extendsRef}) and inherits everything it does.`,
     `schemaVersion: "0.2.0"`,
     `name: ${display}`,
-    `description: ${base.name} for this repository, inheriting its stages and defaults.`,
+    `description: ${base.name}, inheriting its stages and defaults.`,
     `repositories: []`,
     `workerDefaults:`,
     `  model: ql/role`,

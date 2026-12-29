@@ -62,7 +62,7 @@ export async function readRepoFolder(
 export const linkProblem = (link: string): FactoryDiagnostic => ({
   severity: "error",
   code: "ql.link",
-  message: `${link} is a link. QualityLayer reads only files that lie in the repository itself.`,
+  message: `${link} is a link. QualityLayer reads only files that lie in the folder itself.`,
   file: link,
   hint: "Replace the link with the files it points to.",
 })

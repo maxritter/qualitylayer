@@ -1,5 +1,5 @@
 // `qualitylayer factory draft show | save | discard <ref>`: the draft an agent made in the App with
-// Adapt with agent, which lies beside the repository until it is saved.
+// Adapt with agent, which lies apart from the factory until it is saved.
 
 import { canonicalFactoryId } from "../../core/factory/discovery.ts"
 import {
@@ -26,7 +26,7 @@ import { strictArgs } from "./shared.ts"
 const bad = (message: string) => err({ code: "bad_args", message })
 
 export const DRAFT_USAGE =
-  'qualitylayer factory draft show <ref> | draft save <ref> [--merged | --over --asked "<the person\'s words>"] | draft discard <ref> --asked "<the person\'s words>" [--json]   (--merged: you brought the repository\'s newer changes into the draft; --over: replace them)'
+  'qualitylayer factory draft show <ref> | draft save <ref> [--merged | --over --asked "<the person\'s words>"] | draft discard <ref> --asked "<the person\'s words>" [--json]   (--merged: you brought the factory\'s newer changes into the draft; --over: replace them)'
 
 const folderOf = (ctx: Ctx, place: DraftPlace, factory: string) =>
   factoryDraftDirOf(ctx, {
@@ -55,7 +55,7 @@ function savedReply(
 ): Result<unknown> {
   if ("moved" in result)
     return bad(
-      `${result.moved.join(", ")} changed in the repository since this draft began. Bring those changes into the draft in ${folder}, then run \`qualitylayer factory draft save ${factory} --merged\`; or, when the person wants the draft to replace them, --over --asked "<their exact words>".`,
+      `${result.moved.join(", ")} changed since this draft began. Bring those changes into the draft in ${folder}, then run \`qualitylayer factory draft save ${factory} --merged\`; or, when the person wants the draft to replace them, --over --asked "<their exact words>".`,
     )
   if ("problems" in result)
     return err({
@@ -72,7 +72,7 @@ function savedReply(
   return {
     ok: true,
     data: { factoryId: factory, saved: true },
-    terminalText: `Saved the draft of ${factory} into the repository.`,
+    terminalText: `Saved the draft of ${factory}.`,
   }
 }
 
@@ -104,7 +104,7 @@ async function saveDraft(waiting: Waiting): Promise<Result<unknown>> {
   if (over) {
     const allowed = await personAsked(ctx, {
       quote: asked,
-      what: "replaces the repository's newer changes",
+      what: "replaces newer changes of the factory",
     })
     if (!allowed.ok) return allowed
   }
@@ -122,7 +122,7 @@ async function discardDraft({ ctx, place, factory, asked }: Waiting): Promise<Re
   return {
     ok: true,
     data: { factoryId: factory, discarded: true },
-    terminalText: `Discarded the draft of ${factory}. The repository's files are as they were.`,
+    terminalText: `Discarded the draft of ${factory}. Its files are as they were.`,
   }
 }
 

@@ -21,7 +21,7 @@ import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
-export const ADD_USAGE = `usage: qualitylayer evidence add --run <id> --mode scripted|real-session [--step A<n>] [--screen <key> [--theme light|dark]] <file>   (a PNG picture or a text output of that run; a task keeps its ${EVIDENCE_RUNS_KEPT} latest runs and the run that passed, so keep one run's pictures under one --run name; --screen names the screen a picture shows, so it stands beside its planned drawing)`
+export const ADD_USAGE = `usage: qualitylayer evidence add --run <id> --mode scripted|real-session [--step A<n>] [--screen <key> [--theme light|dark]] <file>   (a PNG picture or a text output of that run; a task keeps its ${EVIDENCE_RUNS_KEPT} latest runs and the run that passed, so keep one run's pictures under one --run name; a run has one mode; --screen names the screen a picture shows, so it stands beside its planned drawing)`
 
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 

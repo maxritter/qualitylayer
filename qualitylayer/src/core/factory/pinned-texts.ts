@@ -12,6 +12,7 @@ import type { RawTreeFile } from "./components/digest.ts"
 import type { ParsedComponent } from "./components/manifest.ts"
 import { resolveComponent } from "./components/resolve.ts"
 import { stagePage } from "./page-schema.ts"
+import { personalDir } from "./personal-dir.ts"
 import { readBuiltinBlueprintFiles } from "./standard.ts"
 
 /** A Markdown file's body: no front matter, and no title (the brief gives it one). */
@@ -68,6 +69,22 @@ function addsNothing(spec: FactorySpec, path: string, file: RawTreeFile): boolea
   return readBuiltinBlueprintFiles("standard").files[path]?.content === file.content
 }
 
+/**
+ * A component a pinned factory names: a personal factory's own first, then the repository's, whose
+ * pages may name blocks there. Whoever draws or runs it compares the digest with the pinned one.
+ */
+export async function resolvePinnedComponent(
+  ctx: Ctx,
+  checkoutRoot: string,
+  scope: ComponentScope,
+  { relDir }: Pick<FactorySpec, "relDir">,
+  ref: ComponentRef,
+): Promise<ParsedComponent | null> {
+  const personal = personalDir(relDir)
+  const own = personal && (await resolveComponent(ctx, checkoutRoot, { ...scope, personal }, ref))
+  return own || resolveComponent(ctx, checkoutRoot, scope, ref)
+}
+
 export async function pinnedTextsOf(
   ctx: Ctx,
   checkoutRoot: string,
@@ -81,7 +98,7 @@ export async function pinnedTextsOf(
     if (file && !addsNothing(spec, path, file)) texts[path] = bodyOf(file.content)
   }
   for (const ref of namedComponents(spec)) {
-    const component = await resolveComponent(ctx, checkoutRoot, scope, ref)
+    const component = await resolvePinnedComponent(ctx, checkoutRoot, scope, spec, ref)
     if (component) texts[ref] = componentText(component)
   }
   return Object.fromEntries(Object.entries(texts).filter(([, text]) => text !== ""))

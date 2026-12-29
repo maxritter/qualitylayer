@@ -6,11 +6,7 @@ import type { NativeAgent } from "../core/agents/ids.ts"
 import type { SessionRow } from "../core/run/sessions-view.ts"
 import { effectiveChannel } from "../core/update/channel.ts"
 import { releaseOf } from "../core/update/versions.ts"
-import type {
-  ComponentBrowserApi,
-  FactoryBrowserApi,
-  MigrationStatusView,
-} from "../factory-contracts.ts"
+import type { FactoryBrowserApi, MigrationStatusView } from "../factory-contracts.ts"
 import type { Api, Config, Identity, Licence, SubagentModels } from "./api.ts"
 import { pageOf } from "./Handover.tsx"
 import { routeHash } from "./hooks.ts"
@@ -19,11 +15,6 @@ import { type RunAdapter, useOptionalRuns } from "./run-context.tsx"
 import { About } from "./settings/About.tsx"
 import { AgentsTab } from "./settings/Agents.tsx"
 import { AppearanceTab } from "./settings/Appearance.tsx"
-import {
-  ComponentTrustTab,
-  PermissionsBack,
-  type TrustScopeOption,
-} from "./settings/ComponentTrust.tsx"
 import { GitTab } from "./settings/Git.tsx"
 import { InteractionTab, type LocalAdvisoryStatus } from "./settings/Interaction.tsx"
 import { LicenceTab } from "./settings/Licence.tsx"
@@ -56,10 +47,8 @@ type Props = {
   subagents?: SubagentModels[] | null
   api?: Api
   factoryApi?: FactoryBrowserApi
-  componentApi?: ComponentBrowserApi
-  trustScopes?: readonly TrustScopeOption[]
-  /** The checkout Permissions opens on (a Factory's Permissions action); the first one otherwise. */
-  trustScope?: { projectId: string; checkoutId?: string }
+  /** The first repository in the App, for what is asked of a repository without naming one. */
+  projectId?: string
   migrationStatus?: MigrationStatusView | null
   localAdvisoryStatus?: LocalAdvisoryStatus
   onRetryLocalAdvisories?: () => Promise<void>
@@ -108,7 +97,7 @@ const BODIES: Record<string, (body: Body) => ReactNode> = {
       onChange={body.onChange}
       api={body.api}
       factoryApi={body.factoryApi}
-      projectId={body.trustScopes?.[0]?.projectId}
+      projectId={body.projectId}
       defaultFactory={body.defaultFactory}
       onDefaultFactory={body.onDefaultFactory}
       localAdvisoryStatus={body.localAdvisoryStatus}
@@ -124,7 +113,7 @@ const BODIES: Record<string, (body: Body) => ReactNode> = {
       api={body.api}
       onChange={body.onChange}
       initialAgent={body.initialModelsAgent}
-      projectId={body.trustScopes?.[0]?.projectId}
+      projectId={body.projectId}
       available={installedOf(body.subagents)}
       onAgent={(agent) => {
         window.location.hash = routeHash({ view: "settings", tab: "models", modelAgent: agent })
@@ -160,14 +149,6 @@ const BODIES: Record<string, (body: Body) => ReactNode> = {
   ),
   source: (body) => <GitTab config={body.config} api={body.api} onChange={body.onChange} />,
   sharing: () => <SharingTab />,
-  permissions: (body) => (
-    <ComponentTrustTab
-      componentApi={body.componentApi ?? body.factoryApi?.components}
-      scopes={body.trustScopes}
-      requested={body.trustScope}
-      onCopy={body.onCopy}
-    />
-  ),
   webhooks: (body) => (
     <WebhooksTab
       api={body.api}
@@ -252,7 +233,6 @@ export function Settings({
       data-scroll-root
     >
       <div className="st-page">
-        {section.id === "permissions" ? <PermissionsBack /> : null}
         <h1 id="settings-title">{section.label}</h1>
         <p data-testid="settings-lead">{(section.id === "usage" ? lead : null) ?? section.lead}</p>
       </div>
@@ -260,7 +240,7 @@ export function Settings({
         <MigrationBanner
           factoryApi={props.factoryApi}
           initialStatus={props.migrationStatus}
-          projectId={props.trustScopes?.[0]?.projectId}
+          projectId={props.projectId}
         />
         {BODIES[section.id]?.({
           ...props,

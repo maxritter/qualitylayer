@@ -24,7 +24,7 @@ const entryOption =
     name: m.factoryState.name(entry.id),
     icon: <FactoryIcon size={14} />,
     disabled: !entry.valid,
-    ...(entry.builtIn ? {} : { note: "Repository" }),
+    ...(entry.builtIn ? {} : { note: entry.personal ? "This computer" : "Repository" }),
     title: entry.description,
   })
 

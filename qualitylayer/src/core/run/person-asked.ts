@@ -12,6 +12,7 @@ import { userMessages } from "../task/session-proof.ts"
 import { readSessionRecords } from "../task/session-proof-records.ts"
 import { asObject, type UserMessageProof } from "../task/session-proof-types.ts"
 import { isTerminal, listTasks, type Task } from "../task/store.ts"
+import { mentions, namesIt, ownNames } from "./names-in-words.ts"
 import { readRun } from "./registry.ts"
 import { type CallerSession, HELPER, refuse, sessionCaller, UNKNOWN } from "./session-caller.ts"
 import { typedByApp } from "./typed-by-app.ts"
@@ -35,6 +36,8 @@ export type Wish = {
   /** Ends "Only the person …". */
   what: string
   about?: Subject
+  /** For what then runs without the person: the quote itself holds a word of each group, as `such` does. */
+  says?: { each: readonly (readonly string[])[]; such: string }
   /** When the decision opened: only words from after it count, however long ago that was. */
   since?: number
   /** When the session it is about began: older words count only as the person's last message. */
@@ -70,6 +73,17 @@ async function codexSubagent(ctx: Ctx, caller: CallerSession): Promise<boolean> 
   return asObject(asObject(rows?.[0]?.payload)?.source) !== null
 }
 
+/** Why the quote asks for nothing, or not for this, with words that would; null when it may count. */
+function lacking(quote: string, { what, says }: Wish): string | null {
+  const such = says ? ` They can type for example: ${says.such}` : ""
+  if (quote === "")
+    return `Only the person ${what}. Once they ask you to in this chat, run it again with --asked "<their exact words>".${such}`
+  const holds = (names: readonly string[]) => names.some((name) => mentions(quote, name))
+  return !says || says.each.every(holds)
+    ? null
+    : `These words do not say so. Only the person ${what}: ask them to say it in this chat.${such}`
+}
+
 /** The message the person typed in the caller's own session that holds the words, or why none does. */
 export async function askedInChat(
   ctx: Ctx,
@@ -77,10 +91,8 @@ export async function askedInChat(
   wish: Wish,
 ): Promise<Result<{ at: number }>> {
   const quote = wish.quote?.trim() ?? ""
-  if (quote === "")
-    return refuse(
-      `Only the person ${wish.what}. Once they ask you to in this chat, run it again with --asked "<their exact words>".`,
-    )
+  const lacks = lacking(quote, wish)
+  if (lacks !== null) return refuse(lacks)
   if (await codexSubagent(ctx, caller)) return refuse(HELPER)
   const messages = await userMessages(ctx, caller)
   if (!messages?.length) return wish.undoable ? ok({ at: ctx.clock.now() }) : refuse(UNKNOWN)
@@ -144,44 +156,6 @@ async function taskOfCaller(ctx: Ctx, { session, run }: CallerSession): Promise<
   const target = await observedTarget(ctx, keyOf(session))
   if (target.kind === "bound") return `${target.repo.id}~${target.slug}`
   return target.kind === "absent" ? null : ""
-}
-
-const plainName = (words: string) =>
-  words
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[‘’“”"'`]/g, "")
-    .replace(/[\s_-]+/g, " ")
-    .trim()
-
-/** Whether the text holds the name, and not as a part of a longer Latin word. */
-function holdsName(text: string, name: string): boolean {
-  const joined = (left: string | undefined, right: string | undefined) =>
-    /^[a-z0-9]{2}$/.test(`${left ?? ""}${right ?? ""}`)
-  for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1))
-    if (!joined(text[at - 1], name[0]) && !joined(name.at(-1), text[at + name.length])) return true
-  return false
-}
-
-/** The names nothing else goes by. */
-function ownNames(names: readonly string[], others: readonly string[]): string[] {
-  const theirs = new Set(others.map(plainName))
-  return names.filter((name) => plainName(name) !== "" && !theirs.has(plainName(name)))
-}
-
-/** Whether a message names this one: a longer name of another, or one they share, is not its name. */
-export function namesIt(
-  message: string,
-  names: readonly string[],
-  others: readonly string[],
-): boolean {
-  const own = ownNames(names, others).map(plainName)
-  const text = others
-    .map(plainName)
-    .filter((name) => own.some((mine) => name.includes(mine)))
-    .sort((a, b) => b.length - a.length)
-    .reduce((left, name) => left.replaceAll(name, "\n"), plainName(message))
-  return own.some((name) => holdsName(text, name))
 }
 
 const idOf = (task: Pick<Task, "repoId" | "slug">) => `${task.repoId}~${task.slug}`

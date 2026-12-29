@@ -50,6 +50,12 @@ async function passOn(
   return decided(ctx, task, decision.lead(saved.run), atTerminal)
 }
 
+/** The same in a background run, which has nobody to ask: its agent decides. */
+const recoverAlone: typeof passOn = async (ctx, task, _proof, decision) => {
+  const saved = await decision.save(false)
+  return saved.ok ? decided(ctx, task, decision.lead(saved.run), false) : bad(saved.message)
+}
+
 /** Why this stage takes no approval now; null when it waits for one. */
 function noApproval(hold: StageGateHold): string | null {
   return hold.gate.kind === "publish"
@@ -141,7 +147,8 @@ export async function retryStageCmd(ctx: Ctx, args: string[]): Promise<Result<un
   if (run === null || blocked === null)
     return bad("No stage of this task has used up its fix rounds. Run `qualitylayer next`.")
   const label = blocked.stage.displayName
-  return passOn(
+  const goOn = run.pinnedSpec.background ? recoverAlone : passOn
+  return goOn(
     scoped,
     task,
     {

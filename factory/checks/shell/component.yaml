@@ -3,7 +3,7 @@ kind: check
 name: shell
 version: 1.0.0
 title: Shell check
-description: Runs a consented repository shell verification command with scrubbed environment.
+description: Runs a repository shell verification command with scrubbed environment.
 icon: terminal-square
 license: Apache-2.0
 compat:

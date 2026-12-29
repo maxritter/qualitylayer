@@ -1,28 +1,20 @@
-// Resolves built-in `ql/*` and repo-local `local/*` components, evaluates trust state against
-// checkout-scoped `factories.local.json`, and validates component drafts.
+// Resolves built-in `ql/*` and repo-local `local/*` components and validates component drafts.
 
 import { join } from "node:path"
 import { catalog } from "#factory-components"
 import type { Ctx } from "../../../ctx.ts"
 import {
   COMPONENTS_REPO_DIR,
-  type ComponentCapability,
   type ComponentDescriptor,
   type ComponentDraftPayload,
-  type ComponentGrant,
-  type ComponentOrigin,
   type ComponentRef,
   type ComponentScope,
-  type ComponentTrustState,
   type FactoryDiagnostic,
   type FactoryGitVisibility,
 } from "../../../factory-contracts.ts"
 import { byCode } from "../../code-order.ts"
-import {
-  type CheckoutLocalState,
-  readFactoriesLocalState,
-} from "../../factory-runtime/component-consent.ts"
 import { linkInside } from "../../factory-runtime/paths.ts"
+import { componentsFolder } from "../personal.ts"
 import {
   isSafeRelPath,
   linkProblem,
@@ -34,55 +26,6 @@ import { type ParsedComponent, validateComponentTree } from "./manifest.ts"
 
 /** The folder name of a repo-local component. */
 const COMPONENT_NAME = /^[a-z][a-z0-9-]{0,31}$/
-
-export type LocalStateGrants = {
-  epoch: number
-  grants: ComponentGrant[]
-  roleMaps: CheckoutLocalState["roleMaps"]
-  tools: Record<string, string>
-}
-
-/**
- * One checkout's machine trust & overrides, read through the same store the App's consent writes
- * (`~/.qualitylayer/projects/<repoId>/factories.local.json`, keyed by `checkoutIdOf`).
- */
-export async function readLocalFactoryState(
-  ctx: Ctx,
-  projectId: string,
-  checkoutId: string,
-): Promise<LocalStateGrants> {
-  // Built-ins listed without a repository have no checkout, so nothing is granted there.
-  const checkout = projectId
-    ? (await readFactoriesLocalState(ctx, projectId)).checkouts[checkoutId]
-    : undefined
-  return {
-    epoch: checkout?.epoch ?? 0,
-    grants: checkout ? [...checkout.grants] : [],
-    roleMaps: checkout?.roleMaps ?? {},
-    tools: checkout?.localTools ?? {},
-  }
-}
-
-export function evaluateComponentTrust(
-  origin: ComponentOrigin,
-  ref: ComponentRef,
-  digest: string,
-  capabilities: readonly ComponentCapability[],
-  grants: readonly ComponentGrant[],
-): ComponentTrustState {
-  if (origin === "builtin") return "builtin"
-  const needed = capabilities.filter((cap) => cap === "commands" || cap === "view")
-  if (needed.length === 0) return "allowed"
-
-  const matching = grants.filter((g) => g.kind === "component" && g.id === ref)
-  if (matching.length === 0) return "needs-consent"
-
-  const exact = matching.find((g) => g.digest === digest)
-  if (!exact) return "drifted"
-
-  const grantedCaps = new Set(exact.capabilities ?? [])
-  return needed.every((cap) => grantedCaps.has(cap)) ? "allowed" : "needs-consent"
-}
 
 /** Loads all built-in `ql/*` components from the open `#factory-components` catalog. */
 export function loadBuiltinComponents(): ParsedComponent[] {
@@ -106,7 +49,6 @@ export function loadBuiltinComponents(): ParsedComponent[] {
         folderName,
         relDir: null,
         rawFiles,
-        trust: "builtin",
         gitShareState: "committed",
       }),
     )
@@ -124,7 +66,6 @@ export function builtinComponentMap(): ReadonlyMap<string, ParsedComponent> {
 }
 
 type ResolveComponentOptions = {
-  grants?: readonly ComponentGrant[]
   gitShareState?: FactoryGitVisibility["overall"]
   usedBy?: readonly string[]
 }
@@ -141,19 +82,18 @@ function resolveBuiltinComponent(
 async function resolveLocalComponent(
   ctx: Ctx,
   checkoutRoot: string,
-  scope: ComponentScope,
+  { personal }: ComponentScope,
   ref: ComponentRef,
   options: ResolveComponentOptions,
 ): Promise<ParsedComponent | null> {
   const name = ref.slice("local/".length)
   if (!COMPONENT_NAME.test(name)) return null
-  const relDir = `${COMPONENTS_REPO_DIR}/${name}`
-  const tree = await readRepoFolder(ctx, checkoutRoot, relDir)
+  const place = componentsFolder(ctx, checkoutRoot, personal)
+  const relDir = `${place.relDir}/${name}`
+  const tree = await readRepoFolder(ctx, place.root, `${place.dir}/${name}`)
   const empty = Object.keys(tree.files).length === 0
   if (empty && tree.symlinks.length === 0) return null
-  const grants =
-    options.grants ?? (await readLocalFactoryState(ctx, scope.projectId, scope.checkoutId)).grants
-  const preliminary = validateComponentTree({
+  const found = validateComponentTree({
     ref,
     origin: "local",
     folderName: name,
@@ -162,30 +102,22 @@ async function resolveLocalComponent(
     gitShareState: options.gitShareState ?? "unknown",
     usedBy: options.usedBy ?? [],
   })
-  const trust = evaluateComponentTrust(
-    "local",
-    ref,
-    preliminary.descriptor.digest,
-    preliminary.descriptor.capabilities,
-    grants,
-  )
   // A folder that is a link has nothing else to say: none of its files were read.
   const diagnostics = [
     ...tree.symlinks.map(linkProblem),
-    ...(empty ? [] : preliminary.descriptor.diagnostics),
+    ...(empty ? [] : found.descriptor.diagnostics),
   ]
   return {
-    ...preliminary,
+    ...found,
     descriptor: {
-      ...preliminary.descriptor,
-      trust,
+      ...found.descriptor,
       valid: !diagnostics.some((d) => d.severity === "error"),
       diagnostics,
     },
   }
 }
 
-/** Resolves a built-in (`ql/*`) or repo-local (`local/*`) component by reference. */
+/** Resolves a built-in (`ql/*`) component, or a `local/*` one of the repository or, with `scope.personal`, of that factory. */
 export async function resolveComponent(
   ctx: Ctx,
   checkoutRoot: string,
@@ -230,17 +162,16 @@ export async function listComponentsForCheckout(
   scope: ComponentScope,
   gitShareByDir?: ReadonlyMap<string, FactoryGitVisibility["overall"]>,
 ): Promise<ComponentDescriptor[]> {
-  const localState = await readLocalFactoryState(ctx, scope.projectId, scope.checkoutId)
   const descriptors: ComponentDescriptor[] = [...builtinComponentMap().values()].map(
     (entry) => entry.descriptor,
   )
 
-  for (const name of await repoFolderNames(ctx, checkoutRoot, COMPONENTS_REPO_DIR)) {
+  const place = componentsFolder(ctx, checkoutRoot, scope.personal)
+  for (const name of await repoFolderNames(ctx, place.root, place.dir)) {
     if (COMPONENT_NAME.test(name)) {
       const ref: ComponentRef = `local/${name}`
-      const relDir = `${COMPONENTS_REPO_DIR}/${name}`
+      const relDir = `${place.relDir}/${name}`
       const parsed = await resolveComponent(ctx, checkoutRoot, scope, ref, {
-        grants: localState.grants,
         gitShareState: gitShareByDir?.get(relDir) ?? "unknown",
       })
       if (parsed) descriptors.push(parsed.descriptor)

@@ -94,7 +94,7 @@ Using QualityLayer, add a dark mode that follows the system setting.
 
 <h2 id="factories">Software factories as code</h2>
 
-A factory is a YAML file in your repository. It names the stages a change goes through, the checks between them and where you approve. [Factories guide](https://qualitylayer.dev/docs/factories)
+A factory is a YAML file in your repository, or on your computer for every repository. It names the stages a change goes through, the checks between them and where you approve. [Factories guide](https://qualitylayer.dev/docs/factories)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/factories-dark.webp">

@@ -12,7 +12,7 @@ export const isNameTaken = (err: unknown): boolean => err instanceof ApiError &&
 const folderName = ({ relDir, id }: FactoryDiscoveryEntry): string =>
   (relDir ?? id).split("/").pop() ?? id
 
-/** The folder names a repository's own factories use, read again for every repository. */
+/** The folder names a repository's own factories use, read again for every repository. The person's take none there. */
 export function useTakenNames(
   api: FactoryBrowserApi,
   projectId: string,
@@ -28,7 +28,8 @@ export function useTakenNames(
     api
       .list(projectId, checkoutId)
       .then((res) => {
-        if (live) setTaken(new Set(res.factories.filter((f) => !f.builtIn).map(folderName)))
+        if (live)
+          setTaken(new Set(res.factories.filter((f) => !f.builtIn && !f.personal).map(folderName)))
       })
       .catch(() => live && setTaken(new Set()))
       .finally(() => live && setChecking(false))

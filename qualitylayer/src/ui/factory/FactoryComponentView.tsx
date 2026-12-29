@@ -133,8 +133,6 @@ export function FactoryComponentView({
         <dl className="fac-kv">
           <dt>Origin</dt>
           <dd>{component.origin}</dd>
-          <dt>Trust</dt>
-          <dd>{component.trust}</dd>
           <dt>License</dt>
           <dd>{component.license}</dd>
           <dt>Digest</dt>

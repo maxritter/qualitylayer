@@ -18,15 +18,12 @@ function hashOf(
 }
 
 function settingsHash(route: RouteOf<"settings">): string {
-  const { tab, memoryProject, memoryLesson, modelAgent, project, checkout } = route
+  const { tab, memoryProject, memoryLesson, modelAgent } = route
   if (tab === undefined) return "#/settings"
   const within: (string | undefined)[] = []
   if (tab === "memory" && memoryProject) within.push(memoryProject, memoryLesson || undefined)
   if (tab === "models" && isNativeAgent(modelAgent)) within.push(modelAgent)
-  return hashOf(["settings", tab, ...within], {
-    project: project || undefined,
-    checkout: (project && checkout) || undefined,
-  })
+  return hashOf(["settings", tab, ...within])
 }
 
 function taskHash(route: RouteOf<"task">): string {
@@ -41,8 +38,10 @@ function taskHash(route: RouteOf<"task">): string {
 
 function factoriesHash({ factoryId, project, tab, scope }: RouteOf<"factories">): string {
   const open = factoryId !== undefined
+  // An empty project says that no repository holds it: the person's own, never one of that name.
+  const nowhere = project === "" && open && !factoryId.startsWith("ql/")
   return hashOf(["factories", factoryId], {
-    project: project || undefined,
+    project: nowhere ? "" : project || undefined,
     tab: open && tab !== "blueprint" ? tab : undefined,
     scope: open ? undefined : scope || undefined,
   })

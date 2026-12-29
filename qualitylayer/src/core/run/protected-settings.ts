@@ -1,4 +1,4 @@
-// The settings only the person may change: in the App at all, or there and never from the command line.
+// The settings only the person may change: in the App, or by a command that carries their words.
 
 export const PROTECTED_SETTINGS = [
   "typeFrom",
@@ -21,7 +21,7 @@ const names = (entry: unknown, keys: readonly string[]): boolean =>
 /**
  * Whether a settings patch names something only the person in the App may change: a protected run
  * setting (permission defaults, who can type, the shell, another agent), an agent's command,
- * extra arguments, folder or default permission mode, the update channel, or whether pull requests are watched. The route refuses such a patch from a browser that may only watch; the command line refuses the narrower `onlyInApp` set.
+ * extra arguments, folder or default permission mode, the update channel, or whether pull requests are watched. The route refuses such a patch from a browser that may only watch; the command line asks for the person's words for the narrower `needsTheirWords` set.
  */
 export function touchesProtectedSettings(patch: Record<string, unknown>): boolean {
   if (PROTECTED_SETTINGS.some((key) => Object.hasOwn(patch, key))) return true
@@ -39,22 +39,20 @@ export function touchesProtectedSettings(patch: Record<string, unknown>): boolea
   )
 }
 /**
- * What the command line still refuses (Max, 9 November 2026): the permission mode, the program a
- * session launches and its arguments, and who may type. Only `perm own` passes, since it can only make
- * agents ask more; that Setup's question was answered (`permChosen`) is the person's alone. The other protected settings (when you quit
- * the App, an agent's folder, the update channel, pull-request watching) the person may also set with
- * `qualitylayer settings set`; a browser that may only watch still cannot. A plain shell's
- * arguments start no agent and have no App control, so the command line sets them (Max, 19 December
- * 2026).
+ * What `qualitylayer settings set` takes only with the person's own words (Max, 29 December 2026): the
+ * permission mode, the program a session launches and its arguments, and who may type. `perm own`
+ * needs none, since it can only make agents ask more. The other protected settings (when you quit the
+ * App, an agent's folder, the update channel, pull-request watching) it sets as asked; a browser that
+ * may only watch still cannot. A plain shell's arguments start no agent, so they need no words either.
  */
-const COMMAND_REFUSED = [
+const WITH_THEIR_WORDS = [
   "typeFrom",
   "permChosen",
   "permMode",
   "otherAgent",
   "customEditor",
 ] as const
-const COMMAND_REFUSED_AGENT = ["command", "args", "permMode"] as const
+const AGENT_WITH_THEIR_WORDS = ["command", "args", "permMode"] as const
 
 /** Whether a `terminal` patch holds more than the shell's arguments. */
 function beyondShellArgs(terminal: unknown): boolean {
@@ -64,8 +62,8 @@ function beyondShellArgs(terminal: unknown): boolean {
   return Object.keys(shell).some((key) => key !== "args")
 }
 
-export function onlyInApp(patch: Record<string, unknown>): boolean {
-  if (COMMAND_REFUSED.some((key) => Object.hasOwn(patch, key))) return true
+export function needsTheirWords(patch: Record<string, unknown>): boolean {
+  if (WITH_THEIR_WORDS.some((key) => Object.hasOwn(patch, key))) return true
   if (Object.hasOwn(patch, "perm") && patch.perm !== "own") return true
   if (Object.hasOwn(patch, "terminal") && beyondShellArgs(patch.terminal)) return true
   // The last planning start carries its permission level and mode.
@@ -74,6 +72,6 @@ export function onlyInApp(patch: Record<string, unknown>): boolean {
   return (
     typeof agents === "object" &&
     agents !== null &&
-    Object.values(agents).some((entry) => names(entry, COMMAND_REFUSED_AGENT))
+    Object.values(agents).some((entry) => names(entry, AGENT_WITH_THEIR_WORDS))
   )
 }

@@ -120,7 +120,7 @@ export function useDraftSettling({
 
   const merge = () =>
     settleDraft(async (drafts) => {
-      const asksFor = `${moved.join(", ")} changed in the repository since this draft began. Compare the live factory with the draft and bring those changes into the draft.`
+      const asksFor = `${moved.join(", ")} changed since this draft began. Compare the live factory with the draft and bring those changes into the draft.`
       if (!(await tell(asksFor))) return
       await drafts.merge(activeRef)
       setMoved([])

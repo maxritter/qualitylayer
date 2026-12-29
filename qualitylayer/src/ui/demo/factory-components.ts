@@ -16,7 +16,6 @@ const DEMO_COMPONENTS: readonly ComponentDescriptor[] = [
     relDir: "checks/qlty",
     digest: "sha256:qlty",
     capabilities: ["commands"],
-    trust: "builtin",
     params: {},
     usedBy: ["acme-delivery"],
     gitShareState: "committed",
@@ -53,15 +52,4 @@ export const demoComponentsApi: ComponentBrowserApi = {
     }),
     diagnostics: [],
   }),
-  grants: async () => ({ epoch: 0, grants: [] }),
-  prepareConsent: async () => ({
-    challenge: "demo",
-    digest: DEMO_TREE_DIGEST,
-    summary: "Demo preview only",
-    expiresAt: Date.now() + 60_000,
-  }),
-  confirmConsent: async () => {
-    throw new Error("Consent grants are disabled in the interactive demo.")
-  },
-  revokeGrant: async () => ({ epoch: 0 }),
 }

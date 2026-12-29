@@ -1,7 +1,7 @@
 // The shape of `factories.local.json` (schema v2), and a checkout's entry read back with everything
-// malformed dropped.
+// malformed or no longer kept (the component permissions of 16.0) dropped.
 
-import type { ComponentGrant, FactoryRoleId, WorkerBindingSpec } from "../../factory-contracts.ts"
+import type { FactoryRoleId, WorkerBindingSpec } from "../../factory-contracts.ts"
 
 export const LOCAL_STATE_SCHEMA_VERSION = 2 as const
 export type LocalAutomationToggleRecord = {
@@ -12,8 +12,6 @@ export type LocalAutomationToggleRecord = {
 }
 
 export type CheckoutLocalState = {
-  epoch: number
-  grants: ComponentGrant[]
   automations: Record<string, LocalAutomationToggleRecord>
   roleMaps: Partial<Record<FactoryRoleId, WorkerBindingSpec>>
   localTools: Record<string, string>
@@ -26,8 +24,6 @@ export type FactoriesLocalStateV2 = {
 
 export function emptyCheckoutState(): CheckoutLocalState {
   return {
-    epoch: 0,
-    grants: [],
     automations: Object.create(null) as Record<string, LocalAutomationToggleRecord>,
     roleMaps: Object.create(null) as Partial<Record<FactoryRoleId, WorkerBindingSpec>>,
     localTools: Object.create(null) as Record<string, string>,
@@ -47,12 +43,6 @@ function objectEntries<T extends object>(map: Record<string, T> | undefined): [s
   return Object.entries(map).filter(([, value]) => value && typeof value === "object")
 }
 
-function isGrant(value: ComponentGrant | null): value is ComponentGrant {
-  if (!value || typeof value !== "object") return false
-  const named = [value.kind, value.id, value.digest].every((text) => typeof text === "string")
-  return named && typeof value.grantedAt === "number"
-}
-
 function sanitizeAutomation(raw: LocalAutomationToggleRecord): LocalAutomationToggleRecord {
   const { overlapResolution, consentedDefinitionDigest, updatedAt } = raw
   const known = overlapResolution === "keep-existing" || overlapResolution === "transfer-to-factory"
@@ -69,8 +59,6 @@ export function sanitizeCheckout(raw: unknown): CheckoutLocalState {
   const out = emptyCheckoutState()
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out
   const obj = raw as Partial<CheckoutLocalState>
-  if (Number.isSafeInteger(obj.epoch)) out.epoch = Math.max(0, obj.epoch as number)
-  if (Array.isArray(obj.grants)) out.grants = obj.grants.filter(isGrant)
   for (const [key, record] of objectEntries(obj.automations)) {
     if (typeof record.enabledLocally === "boolean")
       out.automations[key] = sanitizeAutomation(record)

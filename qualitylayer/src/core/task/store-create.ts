@@ -5,20 +5,25 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryLaunchSelection, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { readConfig } from "../config.ts"
-import type { Answers, GateMode } from "../config-values.ts"
+import type { Answers } from "../config-values.ts"
 import { type Frontmatter, withFrontmatter } from "../docs/frontmatter.ts"
-import { AGENTS_DIR, agentFileOf, FACTORY_LAYOUT, folderDoc, LAYOUT } from "../docs/names.ts"
+import { AGENTS_DIR, agentFileOf, FACTORY_LAYOUT, folderDoc } from "../docs/names.ts"
 import { agentsTemplateFor, schemaForDoc, templateFrom } from "../docs/schema.ts"
 import { bindStagedFactoryPin, stageFactoryPin } from "../factory-runtime/pin-store.ts"
 import { advanceFactoryRun } from "../factory-runtime/reducer.ts"
-import { GATE_MODES } from "../flow.ts"
 import { type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
 import { answerModeStamp, approvalModeStamp } from "./answer-mode.ts"
 import { placeFor } from "./answers.ts"
 import { factoryTaskType, resolveTaskLaunch } from "./factory-start.ts"
 import { isOneStepType } from "./kinds.ts"
-import type { Stage } from "./stages.ts"
 import type { Task, TaskType } from "./store.ts"
+import {
+  factoryFields,
+  firstStage,
+  pinnedGateMode,
+  pinnedLayout,
+  plansNothing,
+} from "./store-create-factory.ts"
 import { readmePath } from "./store-paths.ts"
 import { registerProject } from "./store-project.ts"
 import { claimTaskReservation } from "./store-reservation.ts"
@@ -102,41 +107,8 @@ async function writeNewTaskFiles(
   }
 }
 
-/** The approval cadence a factory's run was pinned with. */
-function pinnedGateMode({ parameters }: ResolvedFactoryRun): GateMode {
-  const planApproval = parameters.planApproval?.value
-  if (planApproval === "ask") return "two-gates"
-  if (planApproval === "skip")
-    return parameters.finalApproval?.value === "skip" ? "autonomous" : "verify-only"
-  const cadence = parameters.approvalCadence?.value
-  return GATE_MODES.find((mode) => mode === cadence) ?? "two-gates"
-}
-
-function firstStage(run: ResolvedFactoryRun | undefined, oneStep: boolean): Stage {
-  if (oneStep) return "chat"
-  const start = run?.pinnedSpec.blueprint.start[0]?.stage
-  return (start && run?.pinnedSpec.blueprint.stages[start]?.stepProjection) || "plan"
-}
-
 /** A task as it is made: its cadence and layout are always known. */
 type NewTask = Task & Required<Pick<Task, "gateMode" | "layout">>
-
-const pinnedLayout = (run: ResolvedFactoryRun | undefined): Pick<NewTask, "layout" | "factory"> =>
-  run
-    ? {
-        layout: FACTORY_LAYOUT,
-        factory: { id: run.factoryId, runId: run.runId, definitionDigest: run.definitionDigest },
-      }
-    : { layout: LAYOUT }
-
-const factoryFields = (factory: Task["factory"]): Frontmatter =>
-  factory
-    ? {
-        factory_id: factory.id,
-        factory_run_id: factory.runId,
-        ...(factory.definitionDigest ? { factory_digest: factory.definitionDigest } : {}),
-      }
-    : {}
 
 const boardFields = (board: CreateOptions["board"]): Frontmatter =>
   board ? { board_card: board.id, ...(board.from ? { from: board.from } : {}) } : {}
@@ -203,9 +175,11 @@ export async function createTask(
   const runtimeDir = taskRuntimeDir(ctx, repo.id, slug)
   const dir = taskDir(repo.root, slug)
   const config = await readConfig(ctx)
-  const place = placeFor(config, ctx.env, options.answers)
+  // Nobody looks for a background run in the App: what its agent still asks, it asks in its own chat.
+  const background = run?.pinnedSpec.background === true
+  const place = placeFor(config, ctx.env, background ? "terminal" : options.answers)
   const { answers } = place
-  const approvals = options.approvals ?? place.approvals
+  const approvals = background ? answers : (options.approvals ?? place.approvals)
   const pinned = run ? pinnedGateMode(run) : config.gateMode
   const task: NewTask = {
     answers,
@@ -232,7 +206,7 @@ export async function createTask(
   await ctx.fs.mkdir(dir)
   await ctx.fs.mkdir(runtimeDir)
   await registerProject(ctx, repo)
-  const plain = oneStep || options.origin === "existing-plan"
+  const plain = oneStep || options.origin === "existing-plan" || plansNothing(run)
   await writeNewTaskFiles(ctx, task, {
     frontmatter: newTaskFrontmatter(ctx, task, request, options),
     request,

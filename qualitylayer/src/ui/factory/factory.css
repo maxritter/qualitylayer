@@ -740,66 +740,6 @@
   font-size: 12px;
   line-height: 1.45;
 }
-.fac-blk-trust {
-  margin-left: auto;
-}
-
-/* ── Building blocks & custom components list ── */
-.fac-blk-group {
-  display: grid;
-  gap: 4px;
-}
-
-.fac-blk-title {
-  color: var(--ql-text-dim);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-.fac-blk-list {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.fac-blk-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px;
-  border: 1px solid var(--ql-line);
-  border-radius: 7px;
-  background: var(--ql-bg-sunken);
-}
-
-.fac-blk-main {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.fac-blk-main code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11.5px;
-}
-
-.fac-consent-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border: 1px solid var(--ql-border);
-  border-radius: 6px;
-  background: var(--ql-bg);
-  font-size: 12px;
-}
 
 /* ── Reusable parameters controls ── */
 .fac-params {
@@ -1860,11 +1800,32 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Above the card's own click, as its menu is. */
-.fac-bpc footer > :is(.fac-kind, .fac-bpc-start) {
+.fac-bpc-places {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: -3px -6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.fac-bpc-places > span:last-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fac-bpc footer .fac-bpc-places > svg {
   flex: none;
+}
+.fac-bpc-places:hover {
+  background: var(--ql-surface-2);
+}
+/* Above the card's own click, as its menu is. */
+.fac-bpc footer > :is(.fac-kind, .fac-bpc-start, .fac-bpc-places) {
   position: relative;
   z-index: 1;
+}
+.fac-bpc footer > :is(.fac-kind, .fac-bpc-start) {
+  flex: none;
 }
 .fac-bpc footer > .fac-bpc-start {
   margin: -4px -6px -4px auto;

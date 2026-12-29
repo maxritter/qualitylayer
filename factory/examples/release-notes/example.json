@@ -10,7 +10,7 @@
     {
       "name": "App users",
       "state": "done",
-      "note": "Adds live preview and checkout-scoped consent"
+      "note": "Adds live preview and sandboxed views"
     }
   ]
 }

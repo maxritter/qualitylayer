@@ -3,24 +3,8 @@
 import { catalog } from "#factory-components"
 import { computeRecordTreeDigest, type RawTreeFile } from "./components/digest.ts"
 
-export type BuiltinBlueprintName =
-  | "standard"
-  | "hotfix"
-  | "delivery"
-  | "security-hardening"
-  | "migration-zero-downtime"
-  | "data-logic-change"
-  | "pr-review-triage"
-  | "ci-flake-healer"
-  | "version-upgrade"
-  | "performance-fix"
-  | "docs-and-release"
-  | "watcher"
-  | "bugfix"
-  | "continuous-pr-maintainer"
-
 /** The blueprints of the open gallery (`factory/blueprints/<name>/`). */
-export const BUILTIN_BLUEPRINT_NAMES: readonly BuiltinBlueprintName[] = [
+export const BUILTIN_BLUEPRINT_NAMES = [
   "standard",
   "hotfix",
   "delivery",
@@ -33,9 +17,12 @@ export const BUILTIN_BLUEPRINT_NAMES: readonly BuiltinBlueprintName[] = [
   "performance-fix",
   "docs-and-release",
   "watcher",
+  "quick-change",
+  "health-check",
   "bugfix",
   "continuous-pr-maintainer",
 ] as const
+export type BuiltinBlueprintName = (typeof BUILTIN_BLUEPRINT_NAMES)[number]
 
 export const STANDARD_BLUEPRINT_VERSION = "1.0.0"
 

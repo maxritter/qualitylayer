@@ -1,16 +1,8 @@
-// Redacted REST API routes implementing `ComponentBrowserApi` (`/api/components/*`) and
-// challenge-backed human consent (`consent/prepare` -> `consent/confirm` -> `consent/revoke`).
-// Hard security invariant: consent endpoints strictly require a `keyPaired` human browser/App
-// session cookie (`humanSessionId !== null`) — key-only callers CANNOT grant consent!
+// Redacted REST API routes implementing `ComponentBrowserApi` (`/api/components/*`).
 
 import { catalog as openCatalog } from "#factory-components"
 import { componentEngine, validateComponentTree } from "../core/factory/index.ts"
 import type { ComponentEnginePort } from "../core/factory/ports.ts"
-import {
-  type HumanConsentAuthority,
-  hasValidGrant,
-  readCheckoutGrants,
-} from "../core/factory-runtime/component-consent.ts"
 import { projectComponentSection } from "../core/factory-runtime/component-data.ts"
 import { locateFactoryRunDir, readFactoryPin } from "../core/factory-runtime/pin-store.ts"
 import { componentPreviewService } from "../core/factory-runtime/preview.ts"
@@ -22,23 +14,14 @@ import {
   type ComponentRenderSpec,
   type ComponentScope,
 } from "../factory-contracts.ts"
-import {
-  handleConsentConfirm,
-  handleConsentPrepare,
-  handleConsentRevoke,
-} from "./component-consent-routes.ts"
 import { errJson, okJson, resolveCheckout, sha256 } from "./factory-helpers.ts"
 import { body } from "./http-result.ts"
 
 export type ComponentRouteDeps = {
   ctx: Ctx
-  /** Non-null ONLY when request carries an authenticated `keyPaired: true` human browser session. */
-  humanSessionId: string | null
   engine?: ComponentEnginePort
-  consent?: HumanConsentAuthority
   /** Optional provider for bundled `protocol/bridge-client.js` (zero external network fetches). */
   readBridgeClient?: () => Promise<string>
-  onMutated?: () => void
 }
 
 async function defaultBridgeClient(): Promise<string> {
@@ -51,6 +34,14 @@ function defaultCatalogDigest(): string {
   return openCatalog.digest
 }
 
+/** The personal factory a request names; anything but its own folder in the home is refused. */
+function personalOf(value: unknown): Pick<ComponentScope, "personal"> {
+  if (value === null || value === undefined) return {}
+  if (typeof value !== "string" || !/^factories\/[a-z0-9][a-z0-9-]{0,63}$/.test(value))
+    throw new Error("personal names a factory in QualityLayer's home.")
+  return { personal: value }
+}
+
 async function resolveScopeFromQuery(
   ctx: Ctx,
   url: URL,
@@ -60,7 +51,11 @@ async function resolveScopeFromQuery(
   const checkout = await resolveCheckout(ctx, projectId, checkoutId)
   if (!checkout) return null
   return {
-    scope: { projectId: checkout.projectId, checkoutId: checkout.checkoutId },
+    scope: {
+      projectId: checkout.projectId,
+      checkoutId: checkout.checkoutId,
+      ...personalOf(url.searchParams.get("personal")),
+    },
     root: checkout.root,
   }
 }
@@ -70,22 +65,7 @@ async function handleList(deps: ComponentRouteDeps, url: URL): Promise<Response>
   if (!resolved) return errJson(404, "not_found", "Project or checkout not found.")
   const engine = deps.engine ?? componentEngine
   const components = await engine.listComponents(deps.ctx, resolved.root, resolved.scope)
-  // Enrich local component trust state from `factories.local.json` v2!
-  const enriched = await Promise.all(
-    components.map(async (comp) => {
-      if (comp.origin === "builtin") return comp
-      const needs = comp.capabilities.filter((c) => c === "commands" || c === "view")
-      if (needs.length === 0) return { ...comp, trust: "allowed" as const }
-      const allowed = await hasValidGrant(deps.ctx, resolved.scope, {
-        kind: "component",
-        id: comp.ref,
-        digest: comp.digest,
-        capabilities: needs,
-      })
-      return { ...comp, trust: allowed ? ("allowed" as const) : ("needs-consent" as const) }
-    }),
-  )
-  return okJson({ components: enriched, catalogDigest: defaultCatalogDigest() })
+  return okJson({ components, catalogDigest: defaultCatalogDigest() })
 }
 
 async function handleGet(deps: ComponentRouteDeps, url: URL): Promise<Response> {
@@ -160,23 +140,6 @@ async function handleComponentView(deps: ComponentRouteDeps, url: URL): Promise<
 
   const engine = deps.engine ?? componentEngine
   const loaded = await engine.loadComponent(deps.ctx, resolved.scope, ref)
-  if (loaded.descriptor.origin !== "builtin") {
-    const consented = await hasValidGrant(deps.ctx, resolved.scope, {
-      kind: "component",
-      id: loaded.descriptor.ref,
-      digest: loaded.descriptor.digest,
-      capabilities: ["view"],
-    })
-    if (!consented) {
-      return errJson(
-        403,
-        "consent_required",
-        `Human consent is required before rendering Tier 2 view for "${ref}".`,
-        { digest: loaded.descriptor.digest },
-      )
-    }
-  }
-
   const viewEntry = loaded.rawFiles["view.html"]
   if (!viewEntry) {
     return errJson(404, "not_found", `Component "${ref}" has no view.html.`)
@@ -199,7 +162,11 @@ async function handlePreview(deps: ComponentRouteDeps, request: Request): Promis
   if (!projectId || !ref) return errJson(400, "bad_args", "projectId and ref are required.")
   const checkout = await resolveCheckout(deps.ctx, projectId, checkoutId)
   if (!checkout) return errJson(404, "not_found", "Project or checkout not found.")
-  const scope: ComponentScope = { projectId: checkout.projectId, checkoutId: checkout.checkoutId }
+  const scope: ComponentScope = {
+    projectId: checkout.projectId,
+    checkoutId: checkout.checkoutId,
+    ...personalOf(raw.personal),
+  }
 
   const engine = deps.engine ?? componentEngine
   const loaded = await engine.loadComponent(deps.ctx, scope, ref)
@@ -211,7 +178,6 @@ async function handlePreview(deps: ComponentRouteDeps, request: Request): Promis
         folderName: desc.name,
         relDir: desc.relDir,
         rawFiles: loaded.rawFiles,
-        trust: desc.trust,
         gitShareState: desc.gitShareState,
         usedBy: desc.usedBy,
       })
@@ -257,13 +223,6 @@ async function handlePreview(deps: ComponentRouteDeps, request: Request): Promis
   })
 }
 
-async function handleGrants(deps: ComponentRouteDeps, url: URL): Promise<Response> {
-  const resolved = await resolveScopeFromQuery(deps.ctx, url)
-  if (!resolved) return errJson(404, "not_found", "Project or checkout not found.")
-  const data = await readCheckoutGrants(deps.ctx, resolved.scope)
-  return okJson(data)
-}
-
 const COMPONENT_ROUTES: Readonly<
   Record<string, (deps: ComponentRouteDeps, request: Request, url: URL) => Promise<Response>>
 > = {
@@ -272,10 +231,6 @@ const COMPONENT_ROUTES: Readonly<
   "POST /api/components/validate": (deps, req) => handleValidateDraft(deps, req),
   "GET /api/components/view": (deps, _req, url) => handleComponentView(deps, url),
   "POST /api/components/preview": (deps, req) => handlePreview(deps, req),
-  "GET /api/components/grants": (deps, _req, url) => handleGrants(deps, url),
-  "POST /api/components/consent/prepare": (deps, req) => handleConsentPrepare(deps, req),
-  "POST /api/components/consent/confirm": (deps, req) => handleConsentConfirm(deps, req),
-  "POST /api/components/consent/revoke": (deps, req) => handleConsentRevoke(deps, req),
 }
 
 function handlePreviewSession(deps: ComponentRouteDeps, pathname: string): Response {

@@ -8,10 +8,12 @@ import {
   HistoryIcon,
   LayersIcon,
   type LucideIcon,
+  MonitorIcon,
   PackageIcon,
   TriangleAlertIcon,
   WorkflowIcon,
 } from "lucide-react"
+import { personalDir } from "../../core/factory/personal-dir.ts"
 import type {
   FactoryDiscoveryEntry,
   FactorySpec,
@@ -26,6 +28,7 @@ import {
   PreviewChip,
   StartButton,
   type StartFactory,
+  THIS_COMPUTER,
 } from "./FactoryCards.tsx"
 import { FactoryScopeMenu, type ScopeSection } from "./FactoryScopeMenu.tsx"
 import { gitStateLabel } from "./factory-helpers.ts"
@@ -45,13 +48,13 @@ function switchSections(
   drafted: ReadonlySet<string>,
   project: Project | undefined,
 ): ScopeSection[] {
-  const items = (own: boolean) =>
+  const items = (own: boolean, personal = false) =>
     factories
-      .filter((entry) => entry.builtIn !== own)
+      .filter((entry) => entry.builtIn !== own && Boolean(entry.personal) === personal)
       .map((entry) => ({
         value: entry.id,
         label: entry.name,
-        icon: own ? FolderGit2Icon : blueprintIcon(entry.id),
+        icon: personal ? MonitorIcon : own ? FolderGit2Icon : blueprintIcon(entry.id),
         ...(drafted.has(entry.id)
           ? { sub: "Unsaved changes" }
           : entry.preview
@@ -59,8 +62,10 @@ function switchSections(
             : {}),
       }))
   const own = items(true)
+  const mine = items(true, true)
   return [
     ...(own.length > 0 ? [{ head: project?.name ?? "Repository", items: own }] : []),
+    ...(mine.length > 0 ? [{ head: THIS_COMPUTER, items: mine }] : []),
     { head: "Built-in", items: items(false) },
   ]
 }
@@ -69,9 +74,11 @@ function Source({ spec, readiness }: { spec: FactorySpec; readiness: FactoryTeam
   const { overall } = readiness.gitVisibility
   const [Icon, words] = spec.builtIn
     ? ([PackageIcon, "Built-in"] as const)
-    : spec.extendsRef
-      ? ([LayersIcon, `Builds on ${roleName(spec.extendsRef)}`] as const)
-      : ([FolderGit2Icon, gitStateLabel(overall)] as const)
+    : personalDir(spec.relDir)
+      ? ([MonitorIcon, THIS_COMPUTER] as const)
+      : spec.extendsRef
+        ? ([LayersIcon, `Builds on ${roleName(spec.extendsRef)}`] as const)
+        : ([FolderGit2Icon, gitStateLabel(overall)] as const)
   const ignored = !spec.builtIn && overall === "ignored"
   return (
     <span className="fac-origin">
@@ -93,7 +100,6 @@ export function FactoryStudioHead({
   spec,
   readiness,
   project,
-  checkoutId,
   tab,
   onTab,
   onBack,
@@ -110,7 +116,6 @@ export function FactoryStudioHead({
   spec: FactorySpec | null
   readiness: FactoryTeammateReadiness | null
   project: Project | undefined
-  checkoutId?: string
   tab: FactoryStudioTab
   onTab: (tab: FactoryStudioTab) => void
   onBack: () => void
@@ -155,13 +160,7 @@ export function FactoryStudioHead({
               onNewTask={onNewTask}
             />
           ) : null}
-          <FactoryActionsMenu
-            projectId={project?.id ?? ""}
-            {...(checkoutId ? { checkoutId } : {})}
-            factoryName={name}
-            onNewFactory={onNewFactory}
-            {...(onEject ? { onEject } : {})}
-          />
+          <FactoryActionsMenu onNewFactory={onNewFactory} {...(onEject ? { onEject } : {})} />
         </>
       }
       tabs={

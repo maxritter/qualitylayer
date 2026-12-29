@@ -1,6 +1,6 @@
 // The panel beside the drawing: the factory's settings, or the agent that changes it.
 import { SlidersHorizontalIcon } from "lucide-react"
-import { type ComponentGrant, STANDARD_FACTORY_ID } from "../../../factory-contracts.ts"
+import { STANDARD_FACTORY_ID } from "../../../factory-contracts.ts"
 import { agentName } from "../../agent-window/dock-helpers.ts"
 import { useTerminalLayout } from "../../agent-window/layout.tsx"
 import { AgentMark } from "../../kit/marks/index.ts"
@@ -13,6 +13,7 @@ import { roleName } from "../factory-words.ts"
 import { FactoryPanel } from "../panel/FactoryPanel.tsx"
 import type { PanelModel } from "../panel/panel-model.ts"
 import { fixedValues } from "../panel/panel-values.ts"
+import { withRuns } from "../panel/runs-row.ts"
 import { useOwnFile } from "../panel/use-own-file.ts"
 import { useStandardValues } from "../panel/use-standard-values.ts"
 import { mistake } from "./last-valid.ts"
@@ -38,22 +39,9 @@ function brokenOf({ view }: Studio, { spec }: LoadedFactory): PanelModel["broken
 
 /** What every kind of factory shows and can open. */
 function sharedModel({ props, studio, loaded }: PanelProps) {
-  const { api, scope, activeRef, detail, view } = studio
+  const { api, activeRef, detail, view } = studio
   const preview = studio.factories.find(({ id }) => id === studio.activeFactoryId)?.preview
   const { onConfig } = props
-
-  function takeGrant(nextEpoch: number, grant?: ComponentGrant) {
-    detail.setGrantsEpoch(nextEpoch)
-    if (!grant) return
-    detail.setGrants((prev) => [...prev, grant])
-    detail.setComponents((prev) =>
-      prev.map((each) =>
-        each.ref === grant.id && each.digest === grant.digest
-          ? { ...each, trust: "allowed" }
-          : each,
-      ),
-    )
-  }
 
   return {
     spec: loaded.shownSpec,
@@ -70,12 +58,6 @@ function sharedModel({ props, studio, loaded }: PanelProps) {
         }
       : null,
     components: detail.components,
-    consent: {
-      componentsApi: api.components,
-      scope,
-      grantsEpoch: detail.grantsEpoch,
-      onGrantsUpdated: takeGrant,
-    },
     readText: studio.readText,
     onStage: view.setSelectedStageId,
     onRuns: (stageId?: string) => {
@@ -102,7 +84,9 @@ function Ask({ props, studio, loaded }: PanelProps) {
   const { activeRef, activeFactoryId, side, showPanel, yaml } = studio
   const { draftApi = null, agents = NO_AGENTS } = props
   const { builtIn, relDir } = loaded.spec
-  if (agentHolds(studio) || (!builtIn && !draftApi)) return null
+  // An agent works in a repository; a personal factory that none of them sees has none to offer.
+  const canDraft = draftApi !== null && activeRef.projectId !== ""
+  if (agentHolds(studio) || (!builtIn && !canDraft)) return null
 
   /** The person's own unsaved YAML becomes the start of the agent's draft. */
   async function beginDraft() {
@@ -187,23 +171,27 @@ function StandardPanel(panel: PanelProps) {
   return <Shown {...panel} model={model} />
 }
 
-const BuiltInPanel = (panel: PanelProps) => (
-  <Shown
-    {...panel}
-    model={{ ...sharedModel(panel), kind: "builtin", values: fixedValues(panel.loaded.shownSpec) }}
-  />
-)
+function BuiltInPanel(panel: PanelProps) {
+  const spec = withRuns(panel.loaded.shownSpec)
+  return (
+    <Shown
+      {...panel}
+      model={{ ...sharedModel(panel), spec, kind: "builtin", values: fixedValues(spec) }}
+    />
+  )
+}
 
 function OwnPanel(panel: PanelProps) {
   const { studio, loaded } = panel
   const { source, detail, edits, project } = studio
-  const shared = sharedModel(panel)
+  const edited = withRuns(loaded.shownSpec)
+  const shared = { ...sharedModel(panel), spec: edited }
   const { values, own } = useOwnFile({
     source,
     detail,
     edits,
-    saved: loaded.savedSpec,
-    edited: loaded.shownSpec,
+    saved: withRuns(loaded.savedSpec),
+    edited,
     repository: project?.name ?? "this repository",
     inYaml: studio.view.mode === "yaml",
     rests: shared.broken !== null || shared.agentHolds || studio.agentStarts,

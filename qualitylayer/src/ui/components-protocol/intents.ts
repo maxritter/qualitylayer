@@ -1,5 +1,5 @@
 // Allowlist validator and sanitizer for ql:component-v1 intents.
-// No bridge message can approve a gate, grant consent, write files, or read outside checkout bounds.
+// No bridge message can approve a gate, write files, or read outside checkout bounds.
 
 import type { ComponentIntent, ComponentIntentName } from "../../factory-contracts.ts"
 

@@ -30,7 +30,10 @@ async function readList(asked: Asked): Promise<Listing> {
     projectId ? api.list(projectId, requestedCheckout) : Promise.resolve(null),
     settle(api.list("builtin"), { checkoutId: "", factories: [], defaultFactory: "" }),
   ])
-  const entries = [...sortBuiltins(shipped.factories), ...(own?.factories ?? [])]
+  // The person's own come with the built-in ones: no repository holds them.
+  const builtins = sortBuiltins(shipped.factories.filter((entry) => entry.builtIn))
+  const personal = shipped.factories.filter((entry) => entry.personal)
+  const entries = [...builtins, ...personal, ...(own?.factories ?? [])]
   return {
     asked,
     checkoutId: own?.checkoutId ?? "",

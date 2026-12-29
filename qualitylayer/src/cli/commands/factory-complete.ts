@@ -2,6 +2,7 @@
 // core/factory-runtime/stage-complete.ts; the reply is the stage's result and what comes next.
 
 import { resolve } from "node:path"
+import { backgroundEnd } from "../../core/factory-runtime/background.ts"
 import { foundBlock } from "../../core/factory-runtime/found-block.ts"
 import { ownStagePayload } from "../../core/factory-runtime/stage-compass.ts"
 import { type CompletedStage, completeStage } from "../../core/factory-runtime/stage-complete.ts"
@@ -82,6 +83,17 @@ export async function completeAttempt(
     return err({ code: "bad_args", message: `Nothing to read in ${outputFile || "--output"}.` })
   const done = await completeStage(ctx, found.data, { attemptId, notRun, output })
   if (!done.ok) return done
-  const shown = await shownWords(ctx, done.data.stage.displayName)
-  return nextReply(ctx, found.data, [resultLine(done.data), shown].filter(Boolean).join(" "))
+  return completedReply(ctx, found.data, done.data)
+}
+
+async function completedReply(
+  ctx: Ctx,
+  task: Task,
+  done: CompletedStage,
+): Promise<Result<unknown>> {
+  const { pinnedSpec, status } = done.run
+  if (pinnedSpec.background && status === "completed")
+    return ok(backgroundEnd(task, resultLine(done)))
+  const shown = await shownWords(ctx, done.stage.displayName)
+  return nextReply(ctx, task, [resultLine(done), shown].filter(Boolean).join(" "))
 }

@@ -1,8 +1,12 @@
-// What only the person in the App may change: the route and the command line both ask this.
+// What only the person may change: the route and the command line both ask this.
 import { describe, expect, test } from "bun:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { settingsCmd } from "../../src/cli/commands/settings.ts"
 import { readConfig, writeConfig } from "../../src/core/config.ts"
 import { touchesProtectedSettings } from "../../src/core/run/contracts.ts"
+import { agentChat } from "../helpers/agentChat.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
 describe("touchesProtectedSettings", () => {
@@ -54,28 +58,53 @@ describe("touchesProtectedSettings", () => {
 })
 
 describe("qualitylayer settings set", () => {
-  test("refuses the permission mode, a launched program and its arguments, and who may type", async () => {
-    const { ctx } = memCtx()
-    for (const [key, value] of [
-      ["agents.codex.command", "/opt/codex"],
-      ["agents.codex.args", '["--search"]'],
-      ["agents.codex.permMode", "ask"],
-      ["terminal.shell.program", "/bin/zsh"],
-      ["terminal", '{"shell":{"program":"/bin/zsh","args":["-i"]}}'],
-      ["otherAgent.program", "/opt/aider"],
-      ["perm", "bypass"],
-      ["perm", "fewer"],
-      ["perm", '"bypass"'],
-      ["permChosen", "true"],
-      ["agents", '{"codex":{"permMode":"full-access"}}'],
-      ["planning", '{"lastStart":{"agent":"codex","perm":"bypass"}}'],
-      ["typeFrom", "anyPaired"],
-    ]) {
-      const result = await settingsCmd(ctx, ["set", key as string, value as string])
-      expect(result.ok, key).toBe(false)
-      if (!result.ok) expect(result.error.message).toContain("not set by an agent or the command")
+  test("changes what runs without the person only with their own words about it", async () => {
+    const root = await mkdtemp(join(tmpdir(), "ql-settings-asked-"))
+    try {
+      const said = "Fix the login bug in the permissions table."
+      for (const [key, value, words, other] of [
+        ["perm", "bypass", "Run my agents without permission prompts.", said],
+        ["agents.codex.permMode", "full-access", "Codex gets full access as its permission mode."],
+        ["agents.codex.command", "/opt/codex", "Use /opt/codex for Codex.", "Fix Codex."],
+        ["agents.codex.args", '["--search"]', "Start Codex with --search."],
+        ["typeFrom", "anyPaired", "Any paired browser may type in a session."],
+        ["terminal.shell.program", "/bin/zsh", "Take /bin/zsh as the shell."],
+      ] as const) {
+        const ctx = await agentChat(root, root, [words, other ?? said])
+        const set = (...more: string[]) => settingsCmd(ctx, ["set", key, value, ...more])
+        const before = await settingsCmd(ctx, ["get", key])
+        const silent = await set()
+        // The refusal carries a sentence that works once the person types it.
+        const such = silent.ok ? "" : (/for example: (.*)$/.exec(silent.error.message)?.[1] ?? "")
+        expect((await set("--asked", other ?? said)).ok, key).toBe(false)
+        expect((await set("--asked", such)).ok, `${key}: not typed`).toBe(false)
+        expect(await settingsCmd(ctx, ["get", key])).toEqual(before)
+        expect((await set("--asked", words)).ok, key).toBe(true)
+        const typed = await agentChat(root, root, [such])
+        expect((await settingsCmd(typed, ["set", key, value, "--asked", such])).ok, such).toBe(true)
+      }
+      const ctx = await agentChat(root, root, ["Set the permission prompts to bypass."])
+      for (const [key, value] of [
+        ["permChosen", "true"],
+        ["agents", '{"codex":{"permMode":"full-access"}}'],
+        ["terminal", '{"shell":{"program":"/bin/zsh","args":["-i"]}}'],
+        ["planning", '{"lastStart":{"agent":"codex","perm":"bypass"}}'],
+      ] as const)
+        expect(
+          (
+            await settingsCmd(ctx, [
+              "set",
+              key,
+              value,
+              "--asked",
+              "Set the permission prompts to bypass.",
+            ])
+          ).ok,
+          key,
+        ).toBe(false)
+    } finally {
+      await rm(root, { recursive: true, force: true })
     }
-    expect(await ctx.fs.exists(`${ctx.home}/config.json`)).toBe(false)
   })
 
   test("lets an agent make agents ask again, and leaves Setup's question to the person", async () => {
@@ -86,24 +115,6 @@ describe("qualitylayer settings set", () => {
     expect((await settingsCmd(ctx, ["set", "perm", "bypass"])).ok).toBe(false)
     expect((await settingsCmd(ctx, ["set", "perm", "own"])).ok).toBe(true)
     expect(await readConfig(ctx)).toMatchObject({ perm: "own", permChosen: true })
-  })
-
-  test("names a place that exists for each refused setting", async () => {
-    const { ctx } = memCtx()
-    const message = async (key: string, value: string) => {
-      const result = await settingsCmd(ctx, ["set", key, value])
-      return result.ok ? "" : result.error.message
-    }
-    expect(await message("perm", "fewer")).toContain("Setup or Settings › Agents")
-    expect(await message("permChosen", "true")).toContain("changes it in Setup")
-    expect(await message("agents.codex.permMode", "ask")).toContain("Default permission mode")
-    expect(await message("typeFrom", "anyPaired")).toContain("Settings › Sessions")
-    expect(await message("terminal.shell.program", "/bin/zsh")).toContain("Shell")
-    // A whole agent's entry that carries its permission mode names where that mode is set.
-    expect(await message("agents.codex", '{"permMode":"ask","enabled":true}')).toContain(
-      "Default permission mode",
-    )
-    expect(await message("agents.codex", '{"command":"/opt/codex"}')).toContain("launch")
   })
 
   test("sets a plain shell's arguments, which start no agent (Max, 19 December)", async () => {

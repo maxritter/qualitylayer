@@ -1,6 +1,6 @@
 // Shared live component wrapper that fetches authorized Tier 2 `{ html, client }` bundles via
-// ComponentBrowserApi.componentView when consented, and strictly falls back to Tier 1 during
-// loading, unconsented errors, staticOnly, or active human approval gates.
+// ComponentBrowserApi.componentView, and strictly falls back to Tier 1 during loading, errors,
+// staticOnly, or active human approval gates.
 
 import { type ReactElement, useEffect, useState } from "react"
 import type {

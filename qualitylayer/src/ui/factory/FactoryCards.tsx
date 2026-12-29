@@ -2,8 +2,11 @@
 // card per factory, a repository's own or a built-in one made for one kind of work. A card opens its
 // factory and starts work with it; everything else waits in its menu.
 import {
+  ActivityIcon,
+  BotIcon,
   BugIcon,
   CalendarClockIcon,
+  ChevronsUpDownIcon,
   CircleArrowUpIcon,
   DatabaseIcon,
   EllipsisIcon,
@@ -15,6 +18,7 @@ import {
   HistoryIcon,
   ListChecksIcon,
   type LucideIcon,
+  MonitorIcon,
   PackageIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -23,6 +27,7 @@ import {
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   ThumbsUpIcon,
+  ZapIcon,
 } from "lucide-react"
 import { Fragment } from "react"
 import { FLOW_STEPS } from "../../core/flow.ts"
@@ -55,6 +60,8 @@ const BLUEPRINT_ICONS: Readonly<Record<string, LucideIcon>> = {
   "docs-and-release": FileTextIcon,
   "continuous-pr-maintainer": CalendarClockIcon,
   watcher: CalendarClockIcon,
+  "quick-change": ZapIcon,
+  "health-check": ActivityIcon,
 }
 
 export function blueprintName(id: string): string {
@@ -76,6 +83,7 @@ const KIND: Readonly<Record<string, { label: string; Icon: LucideIcon }>> = {
   review: { label: "Review", Icon: ScanEyeIcon },
   automation: { label: "Automation", Icon: CalendarClockIcon },
 }
+const BACKGROUND = { label: "Background", Icon: BotIcon }
 
 /** A built-in that no real run has proven yet, in the directory and on its own page. */
 export function PreviewChip({ title }: { title: string }) {
@@ -96,7 +104,7 @@ export function StartButton({
   className,
   onNewTask,
 }: {
-  factory: Pick<FactoryDiscoveryEntry, "id" | "name" | "kind" | "taskTypes">
+  factory: Pick<FactoryDiscoveryEntry, "id" | "name" | "kind" | "taskTypes" | "background">
   projectId?: string
   /** How a screen reader names the factory; its name when absent. */
   label?: string
@@ -104,7 +112,8 @@ export function StartButton({
   onNewTask: StartFactory
 }) {
   const { id, name, kind, taskTypes } = factory
-  if (kind === "automation") return null
+  // An agent starts a background factory; the App has nothing to begin with it.
+  if (kind === "automation" || factory.background) return null
   const words = kind === "review" ? "New review" : "New task"
   return (
     <button
@@ -151,7 +160,16 @@ function CardMenu({ label, actions }: { label: string; actions: readonly CardAct
   )
 }
 
-type Repository = { id: string; name: string }
+/** One place that holds a factory: a repository, or without an `id` this computer. */
+export type FactoryPlace = {
+  id?: string
+  name: string
+  /** New tasks start with the factory there. */
+  isDefault: boolean
+  onOpen: () => void
+}
+
+export const THIS_COMPUTER = "This computer"
 
 /** The stages a task goes through, as the drawing marks them. */
 function StageStrip({ stages }: Pick<FactoryDiscoveryEntry, "stages">) {
@@ -172,21 +190,74 @@ function StageStrip({ stages }: Pick<FactoryDiscoveryEntry, "stages">) {
   )
 }
 
-/** The repository a factory lives in and where it is the default: the start of a card's last line. */
-function CardPlace({ repository, usedBy }: { repository?: Repository; usedBy: string }) {
-  if (!repository && !usedBy) return null
+function PlaceMark({ id, name }: Pick<FactoryPlace, "id" | "name">) {
+  return id === undefined ? (
+    <MonitorIcon size={13} aria-hidden="true" />
+  ) : (
+    <RepoTile id={id} name={name} />
+  )
+}
+
+const placeNames = (places: readonly FactoryPlace[]): string =>
+  [...new Set(places.map(({ name }) => name))].join(", ")
+
+/** Where the same factory lies more than once: each copy opens from here. */
+function CardPlaces({ places }: { places: readonly FactoryPlace[] }) {
+  const names = placeNames(places)
+  const words = places.every(({ isDefault }) => isDefault) ? `Default in ${names}` : names
   return (
-    <span className="fac-bpc-at">
-      {repository ? <RepoTile {...repository} /> : null}
-      <span>{usedBy || repository?.name}</span>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className="fac-bpc-at fac-bpc-places"
+        title={words}
+        aria-label={`In ${names}`}
+        data-testid="factory-places"
+      >
+        {places.map((place) => (
+          <PlaceMark key={place.id ?? THIS_COMPUTER} {...place} />
+        ))}
+        <span>{words}</span>
+        <ChevronsUpDownIcon size={12} aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="fac-scope-menu" aria-label="Open it in">
+        {places.map((place) => (
+          <DropdownMenuItem
+            key={place.id ?? THIS_COMPUTER}
+            className="fac-scope-item"
+            onClick={place.onOpen}
+          >
+            <PlaceMark {...place} />
+            <span className="fac-scope-text">
+              <b>{place.name}</b>
+              {place.isDefault ? <small>Default for new tasks</small> : null}
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** Where a factory lives and where it is the default: the start of a card's last line. */
+function CardPlace({ places, usedBy }: { places: readonly FactoryPlace[]; usedBy: string }) {
+  const [place, ...more] = places
+  if (more.length > 0) return <CardPlaces places={places} />
+  if (!place && !usedBy) return null
+  // A repository is named by where it is the default; this computer is not.
+  const words = place && place.id === undefined ? [place.name, usedBy] : [usedBy || place?.name]
+  const line = words.filter(Boolean).join(" · ")
+  return (
+    <span className="fac-bpc-at" title={line}>
+      {place ? <PlaceMark {...place} /> : null}
+      <span>{line}</span>
     </span>
   )
 }
 
-/** One factory. A repository's own names that repository, also to a screen reader. */
+/** One factory. One of a person's or a repository's own names where it lies, also to a screen reader. */
 export function FactoryCard({
   entry,
-  repository,
+  places = [],
   usedBy,
   actions,
   onOpen,
@@ -194,27 +265,29 @@ export function FactoryCard({
   projectId,
 }: Start & {
   entry: FactoryDiscoveryEntry
-  /** The repository it lives in; absent for a built-in one. */
-  repository?: Repository
+  /** Where it lives; none for a built-in one. */
+  places?: readonly FactoryPlace[]
   /** "Default in acme/web"; empty where nothing uses it. */
   usedBy: string
   actions: readonly CardAction[]
   onOpen: () => void
 }) {
-  const own = repository !== undefined
+  const [first] = places
+  const own = first !== undefined
   const Icon = own ? (OWN_ICONS[entry.kind] ?? FolderGit2Icon) : blueprintIcon(entry.id)
-  const label = own ? `${entry.name} in ${repository.name}` : entry.name
+  const label = own ? `${entry.name} in ${placeNames(places)}` : entry.name
   // The card is one button, so its tooltip names the stages the strip draws.
   const path = entry.stages.map((stage) => stage.displayName).join(" · ")
-  const starts = onNewTask !== undefined && entry.valid
+  const starts = onNewTask !== undefined && entry.valid && !entry.background
   // "New review" already says that a review starts it.
-  const kind = starts && entry.kind === "review" ? undefined : KIND[entry.kind]
+  const shown = entry.background ? BACKGROUND : KIND[entry.kind]
+  const kind = starts && entry.kind === "review" ? undefined : shown
   return (
     <article
       className="fac-bpc"
       data-testid={
         own
-          ? `own-card-${entry.projectId}-${entry.id}`
+          ? `own-card-${first.id ?? "computer"}-${entry.id}`
           : `blueprint-card-${blueprintName(entry.id)}`
       }
     >
@@ -236,7 +309,7 @@ export function FactoryCard({
       {entry.description ? <p>{entry.description}</p> : null}
       <StageStrip stages={entry.stages} />
       <footer>
-        <CardPlace usedBy={usedBy} {...(own ? { repository } : {})} />
+        <CardPlace usedBy={usedBy} places={places} />
         {kind ? (
           <span>
             <kind.Icon size={13} aria-hidden="true" />

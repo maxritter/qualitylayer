@@ -12,8 +12,8 @@ import {
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
 import {
-  builtinFactories,
   defaultFactoryFor,
+  factoriesEverywhere,
   projectFactories,
   type ScopedFactoryEntry,
 } from "../../server/factory-control.ts"
@@ -49,7 +49,7 @@ const SUB_USAGES: Readonly<Record<string, string>> = {
   runs: "qualitylayer factory runs [ref] [--all-repos] [--json]",
   validate: "qualitylayer factory validate [id|path] [--json]",
   schema: "qualitylayer factory schema [name | --list]",
-  init: `qualitylayer factory init <name> [--template ${BUILTIN_BLUEPRINT_NAMES.join("|")}] [--extends | --mode overlay|custom|eject] [--force] [--json]`,
+  init: `qualitylayer factory init <name> [--template ${BUILTIN_BLUEPRINT_NAMES.join("|")}] [--extends | --mode overlay|custom|eject] [--personal] [--force] [--json]   (--personal: yours, in ~/.qualitylayer/factories/, for every repository)`,
   inspect: "qualitylayer factory inspect <id> [--json]",
   copy: COPY_USAGE,
   retry: RETRY_USAGE,
@@ -71,16 +71,16 @@ function formatFactoryListTable(entries: readonly FactoryDiscoveryEntry[]): stri
     f.kind,
     String(f.stageCount),
     `${f.valid ? "valid" : `invalid (${f.errorCount} err)`}${f.preview ? " · preview" : ""}`,
-    f.builtIn ? "built-in" : f.gitShareState,
+    f.builtIn ? "built-in" : f.personal ? "this computer" : f.gitShareState,
     f.triggerSummary,
   ])
   return formatTable(["ID", "KIND", "STAGES", "STATUS", "GIT", "TRIGGERS"], rows)
 }
 
 /**
- * `factory list`: this checkout's factories with the built-ins (default), only the built-in
- * blueprints (`builtin`), only this checkout's own (`repo`), or the built-ins plus every registered
- * repository's (`all`).
+ * `factory list`: this checkout's factories with the built-ins and the person's own (default), only
+ * the built-in blueprints (`builtin`), only this checkout's own (`repo`), or the built-ins, the
+ * person's and every registered repository's (`all`).
  */
 async function handleList(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const listScope = flagValue(args, "--scope")
@@ -89,8 +89,11 @@ async function handleList(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const scope = await resolveScope(ctx)
   const defaultFactory = await defaultFactoryFor(ctx, scope.projectId)
   if (listScope === "all" || listScope === "builtin") {
-    const factories: ScopedFactoryEntry[] = await builtinFactories(ctx)
-    if (listScope === "all") factories.push(...(await projectFactories(ctx)))
+    const everywhere = await factoriesEverywhere(ctx)
+    const factories: ScopedFactoryEntry[] =
+      listScope === "all"
+        ? [...everywhere, ...(await projectFactories(ctx))]
+        : everywhere.filter((entry) => entry.builtIn)
     return {
       ok: true,
       data: { scope: listScope, factories, defaultFactory },
@@ -99,7 +102,9 @@ async function handleList(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   }
   const discovered = await discoverFactoriesForCheckout(ctx, scope.root, scope.projectId)
   const factories =
-    listScope === "repo" ? discovered.entries.filter((e) => !e.builtIn) : discovered.entries
+    listScope === "repo"
+      ? discovered.entries.filter((e) => !e.builtIn && !e.personal)
+      : discovered.entries
   return {
     ok: true,
     data: {

@@ -76,7 +76,7 @@ export type Task = {
   /** Task layout version (`three` for v15 tasks, `factory-v1` for pinned factory runs). */
   layout?: "three" | "factory-v1"
   /** Pinned factory metadata for `layout: "factory-v1"` tasks. */
-  factory?: { id: string; runId: string; definitionDigest?: string }
+  factory?: { id: string; runId: string; definitionDigest?: string; background?: true }
   created: number
   repoRoot: string
   repoId: string

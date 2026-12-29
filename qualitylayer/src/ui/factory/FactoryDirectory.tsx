@@ -1,5 +1,5 @@
-// The Factories page: Standard, the repositories' own factories, then the built-in ones for one kind
-// of work. The scope picker narrows it to one repository.
+// The Factories page: Standard, the person's and the repositories' own factories, then the built-in
+// ones for one kind of work. The scope picker narrows it to one repository.
 import {
   BotIcon,
   CopyIcon,
@@ -11,12 +11,26 @@ import {
 import { type ReactElement, useMemo, useState } from "react"
 import { type FactoryDiscoveryEntry, STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import { PageHead, PageNoMatch, PageSearch } from "../kit/PageHead.tsx"
-import { blueprintName, FactoryCard, StandardCard, type StartFactory } from "./FactoryCards.tsx"
+import {
+  blueprintName,
+  FactoryCard,
+  StandardCard,
+  type StartFactory,
+  THIS_COMPUTER,
+} from "./FactoryCards.tsx"
 import { FactoryScopeMenu, RepoTile, type ScopeSection } from "./FactoryScopeMenu.tsx"
 import { plural, sortBuiltins } from "./factory-helpers.ts"
 import { roleName } from "./factory-words.ts"
-
-export type DirectoryProject = { id: string; name: string }
+import {
+  byKind,
+  type DirectoryProject,
+  defaultWords,
+  inShort,
+  type OwnFactory,
+  ownFactories,
+  type WhereUsed,
+  whereUsed,
+} from "./own-factories.ts"
 
 export type FactoryDirectoryProps = {
   scope: string
@@ -30,7 +44,7 @@ export type FactoryDirectoryProps = {
   onScope: (scope: string) => void
   onOpen: (factoryId: string, projectId?: string, tab?: "runs") => void
   onNewFactory: (projectId?: string, template?: string) => void
-  onCopy: (factoryId: string) => void
+  onCopy: (entry: FactoryDiscoveryEntry) => void
   onAsk: (entry: FactoryDiscoveryEntry) => void
   onNewTask?: StartFactory
   onRetry: () => void
@@ -72,39 +86,6 @@ export function directoryScopeSections(
   ]
 }
 
-/** Tasks first, then what a review or a schedule starts. */
-const KIND_ORDER = ["task", "review", "automation"]
-const byKind = (a: FactoryDiscoveryEntry, b: FactoryDiscoveryEntry) =>
-  KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)
-
-type OwnFactory = { entry: FactoryDiscoveryEntry; project: DirectoryProject }
-
-/** The factories the given repositories hold, repository by repository; one in several checkouts once. */
-function ownFactories(
-  projects: readonly DirectoryProject[],
-  factories: readonly FactoryDiscoveryEntry[],
-): OwnFactory[] {
-  return [...projects]
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .flatMap((project) =>
-      factories
-        .filter(
-          (entry, at) =>
-            entry.projectId === project.id &&
-            factories.findIndex((f) => f.projectId === project.id && f.id === entry.id) === at,
-        )
-        .sort((a, b) => byKind(a, b) || a.name.localeCompare(b.name))
-        .map((entry) => ({ entry, project })),
-    )
-}
-
-/** "Default in acme/web", or in how many; empty where nothing uses it. */
-function defaultWords(used: readonly DirectoryProject[]): string {
-  const [first] = used
-  if (!first) return ""
-  return `Default in ${used.length === 1 ? first.name : plural(used.length, "repository", "repositories")}`
-}
-
 /** No factory of its own: what the one repository in view uses instead, or that there is none yet. */
 function NoOwnFactory({
   project,
@@ -142,41 +123,53 @@ function NoOwnFactory({
   )
 }
 
-function OwnFactories({
-  own,
-  defaultFor,
-  onOpen,
-  onAsk,
-  onNewFactory,
-  onNewTask,
-}: Pick<FactoryDirectoryProps, "defaultFor" | "onOpen" | "onAsk" | "onNewFactory" | "onNewTask"> & {
-  own: readonly OwnFactory[]
-}) {
+type OwnCards = Pick<
+  FactoryDirectoryProps,
+  "projects" | "onOpen" | "onCopy" | "onAsk" | "onNewFactory" | "onNewTask"
+> &
+  WhereUsed & { own: readonly OwnFactory[] }
+
+function OwnFactories({ own, startedBy, opensIn, projectId, ...on }: OwnCards & StartProps) {
+  const { onOpen, onCopy, onAsk, onNewFactory, onNewTask } = on
+  const card = ({ entry, places }: OwnFactory) => {
+    const [first] = places
+    if (!first) return null
+    const { project } = first
+    const at = opensIn(first)
+    const start = project?.id ?? projectId
+    return (
+      <FactoryCard
+        key={`${project?.id} ${entry.id}`}
+        entry={entry}
+        places={places.map((placed) => ({
+          ...(placed.project ?? { name: THIS_COMPUTER }),
+          isDefault: startedBy(placed).length > 0,
+          onOpen: () => onOpen(entry.id, opensIn(placed)),
+        }))}
+        usedBy={project ? defaultWords(startedBy(first)) : inShort(startedBy(first))}
+        onOpen={() => onOpen(entry.id, at)}
+        actions={[
+          {
+            label: "Refine with agent",
+            Icon: BotIcon,
+            onSelect: () => onAsk({ ...entry, projectId: at }),
+          },
+          project
+            ? {
+                label: `New factory in ${project.name}`,
+                Icon: PlusIcon,
+                onSelect: () => onNewFactory(project.id),
+              }
+            : { label: "Copy to repository…", Icon: CopyIcon, onSelect: () => onCopy(entry) },
+        ]}
+        {...(start ? { projectId: start } : {})}
+        {...(onNewTask ? { onNewTask } : {})}
+      />
+    )
+  }
   return (
     <div className="fac-bpc-grid" data-testid="own-factories">
-      {own.map(({ entry, project: at }) => (
-        <FactoryCard
-          key={`${at.id} ${entry.id}`}
-          entry={entry}
-          repository={at}
-          usedBy={defaultFor(at.id) === entry.id ? defaultWords([at]) : ""}
-          onOpen={() => onOpen(entry.id, at.id)}
-          actions={[
-            {
-              label: "Refine with agent",
-              Icon: BotIcon,
-              onSelect: () => onAsk(entry),
-            },
-            {
-              label: `New factory in ${at.name}`,
-              Icon: PlusIcon,
-              onSelect: () => onNewFactory(at.id),
-            },
-          ]}
-          projectId={at.id}
-          {...(onNewTask ? { onNewTask } : {})}
-        />
-      ))}
+      {own.map(card)}
     </div>
   )
 }
@@ -210,7 +203,7 @@ function BuiltinFactories({
               {
                 label: "Copy to repository…",
                 Icon: CopyIcon,
-                onSelect: () => onCopy(entry.id),
+                onSelect: () => onCopy(entry),
               },
               {
                 label: "Adapt with agent",
@@ -241,8 +234,13 @@ function directoryView(
   const inScope = project ? [project] : projects
   const showOwn = scope !== "builtin"
   const own = showOwn
-    ? ownFactories(inScope, repoFactories).filter(({ entry, project: at }) =>
-        matches(at.name, entry.name, entry.id, entry.description),
+    ? ownFactories(inScope, repoFactories, project !== undefined).filter(({ entry, places }) =>
+        matches(
+          ...places.map((at) => at.project?.name ?? THIS_COMPUTER),
+          entry.name,
+          entry.id,
+          entry.description,
+        ),
       )
     : []
   const settled = !loading || error !== null
@@ -252,9 +250,10 @@ function directoryView(
   const noneShown = showOwn && !loading && !error && own.length === 0
   const none = noneShown && (named.length === 1 || query === "")
   const usedBy = (id: string) => defaultWords(inScope.filter((p) => defaultFor(p.id) === id))
+  const at = whereUsed(inScope, repoFactories, defaultFor)
   const nothing = !standard && cards.length === 0 && own.length === 0 && !none
   const alone = named.length === 1 ? named[0] : undefined
-  return { cards, standard, project, own, listed, none, alone, usedBy, nothing }
+  return { cards, standard, project, own, at, listed, none, alone, usedBy, nothing }
 }
 
 export function FactoryDirectory(props: FactoryDirectoryProps): ReactElement {
@@ -268,11 +267,8 @@ export function FactoryDirectory(props: FactoryDirectoryProps): ReactElement {
         .sort(byKind),
     [builtins],
   )
-  const { cards, standard, project, own, listed, none, alone, usedBy, nothing } = directoryView(
-    props,
-    others,
-    find.trim().toLowerCase(),
-  )
+  const view = directoryView(props, others, find.trim().toLowerCase())
+  const { cards, standard, project, own, listed, none, alone, usedBy, nothing } = view
   const nameOf = (id: string) => builtins.find((b) => b.id === id)?.name ?? roleName(id)
   const start: StartProps = onNewTask
     ? { onNewTask, ...(project ? { projectId: project.id } : {}) }
@@ -338,7 +334,7 @@ export function FactoryDirectory(props: FactoryDirectoryProps): ReactElement {
           <section className="fac-dir-sec" aria-label="Your factories">
             <h2 className="fac-grp-h">Your factories</h2>
             {own.length > 0 ? (
-              <OwnFactories own={own} {...props} />
+              <OwnFactories own={own} {...view.at} {...props} {...start} />
             ) : (
               <NoOwnFactory
                 project={alone}

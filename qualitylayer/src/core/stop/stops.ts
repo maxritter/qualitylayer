@@ -17,6 +17,8 @@ export type Stop = {
   built: boolean
   /** The Plan exists when the task stops here: once checked, its page shows the Done means rows. */
   planned: boolean
+  /** The factory wants no page drawn here. */
+  noPage?: true
 }
 
 /** Whether the records can say what came of the build at this stop. */
@@ -34,6 +36,7 @@ const step = (id: string, surface: StageSurface, built: boolean): Stop => ({
 
 /** The stops of a factory's run, in the order the task meets them. */
 export function stopsOfRun(run: ResolvedFactoryRun): Stop[] {
+  if (run.pinnedSpec.background) return []
   const { stageOrder, stages } = run.pinnedSpec.blueprint
   const surfaces = stageOrder.map((id) => stages[id]?.surface)
   const plan = surfaces.indexOf("plan")
@@ -50,6 +53,7 @@ export function stopsOfRun(run: ResolvedFactoryRun): Stop[] {
         ask: gate.prompt.trim() || null,
         built: stage.surface === "verify" || (build >= 0 && at > build),
         planned: plan >= 0 && at >= plan,
+        ...(stage.noPage ? { noPage: true as const } : {}),
       },
     ]
   })

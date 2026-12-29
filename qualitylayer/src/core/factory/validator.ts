@@ -11,13 +11,7 @@ import {
   RESERVED_FACTORY_NAMES,
 } from "../../factory-contracts.ts"
 import { byCode } from "../code-order.ts"
-import {
-  isSafeRelPath,
-  linkProblem,
-  type RawTreeFile,
-  readRepoFolder,
-  sha256Text,
-} from "./components/digest.ts"
+import { isSafeRelPath, linkProblem, type RawTreeFile, sha256Text } from "./components/digest.ts"
 import {
   type ComponentReferenceSite,
   type PinnedComponentClosure,
@@ -26,6 +20,8 @@ import {
 import { given } from "./document-values.ts"
 import { automaticCycle } from "./graph.ts"
 import { expandFactoryOverlay } from "./overlay.ts"
+import { draftedFolder } from "./personal.ts"
+import { personalDir } from "./personal-dir.ts"
 import { readBuiltinBlueprintFiles } from "./standard.ts"
 import { readFactoryTree } from "./validation/read-tree.ts"
 import { runFactoryValidationRules } from "./validator-rules.ts"
@@ -64,20 +60,33 @@ const MISSING_FACTORY_YAML: FactoryDiagnostic = {
 
 /** The components the factory names; none are resolved without a checkout to find them in. */
 async function componentClosure(
-  { ctx, checkoutRoot, scope }: ValidateFactoryInput,
+  { ctx, checkoutRoot, scope, relDir }: ValidateFactoryInput,
   sites: readonly ComponentReferenceSite[],
   diagnostics: FactoryDiagnostic[],
 ): Promise<PinnedComponentClosure> {
   if (!ctx || !checkoutRoot || !scope || sites.length === 0) return {}
+  const personal = scope.personal ?? personalDir(relDir)
   const { closure } = await resolveFactoryComponentClosure(
     ctx,
     checkoutRoot,
-    scope,
+    personal === undefined ? scope : { ...scope, personal },
     sites,
     diagnostics,
   )
   return closure
 }
+
+/** A schedule or webhook works in one repository, so the person's own factory cannot have one. */
+const personalTriggerProblems = ({ automations }: FactorySpec): FactoryDiagnostic[] =>
+  Object.values(automations).map(({ automationFile }) => ({
+    severity: "error",
+    code: "ql.personal-trigger",
+    message:
+      "A schedule or webhook needs a repository's factory. This one is yours for every repository.",
+    file: automationFile,
+    line: 1,
+    hint: `Remove it, or copy the factory to the ${FACTORIES_REPO_DIR}/ folder of the repository it should work in.`,
+  }))
 
 export async function validateFactoryFiles(
   input: ValidateFactoryInput,
@@ -117,6 +126,11 @@ export async function validateFactoryFiles(
     diagnostics.push({ severity: "error", code: "ql.loop", file: "factory.yaml", message: cycle })
     spec.valid = false
   }
+  const triggers = personalDir(input.relDir) === undefined ? [] : personalTriggerProblems(spec)
+  if (triggers.length > 0) {
+    diagnostics.push(...triggers)
+    spec.valid = false
+  }
   return { valid: spec.valid, diagnostics, spec }
 }
 
@@ -127,7 +141,7 @@ export async function validateFactoryDraftPayload(
 ): Promise<{ valid: boolean; diagnostics: FactoryDiagnostic[]; spec?: FactorySpec }> {
   const pathDiagnostics: FactoryDiagnostic[] = []
   const isBuiltInStandard = draft.ref.factoryId === "ql/standard"
-  const relDir = isBuiltInStandard ? null : `${FACTORIES_REPO_DIR}/${draft.ref.factoryId}`
+  const folder = isBuiltInStandard ? null : await draftedFolder(ctx, checkoutRoot, draft)
 
   // Overlay submitted draft file(s) onto the existing factory directory (or built-in ql/standard)
   // so single-file edits from Factory Studio (e.g. factory.yaml alone) validate against sibling
@@ -135,10 +149,9 @@ export async function validateFactoryDraftPayload(
   const baseFiles: Record<string, RawTreeFile> = {}
   if (isBuiltInStandard) {
     Object.assign(baseFiles, readBuiltinBlueprintFiles("standard").files)
-  } else if (relDir) {
-    const existing = await readRepoFolder(ctx, checkoutRoot, relDir)
-    Object.assign(baseFiles, existing.files)
-    pathDiagnostics.push(...existing.symlinks.map(linkProblem))
+  } else {
+    Object.assign(baseFiles, folder?.files)
+    pathDiagnostics.push(...(folder?.links ?? []).map(linkProblem))
   }
 
   const rawFiles: Record<string, RawTreeFile> = { ...baseFiles }
@@ -157,7 +170,7 @@ export async function validateFactoryDraftPayload(
   const res = await validateFactoryFiles({
     id: draft.ref.factoryId,
     builtIn: isBuiltInStandard,
-    relDir,
+    relDir: folder?.relDir ?? null,
     rawFiles,
     ctx,
     checkoutRoot,

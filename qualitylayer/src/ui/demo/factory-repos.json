@@ -5,6 +5,7 @@
       "name": "acme-delivery",
       "description": "For features in this repository. The Plan shows every API change, and the code gets a clean-up, checks and two reviews before Verify.",
       "builtIn": false,
+      "contentDigest": "b1aac3b145af0ad4f42334c1d8fd8c689fa84e1b620fa4612c043c2e762cfdc9",
       "kind": "task",
       "taskTypes": ["feature", "bugfix"],
       "relDir": ".qualitylayer/factories/acme-delivery",
@@ -53,6 +54,7 @@
       "name": "acme-bugfix",
       "description": "For a bug in this repository. A failing test shows it first, then comes the smallest fix.",
       "builtIn": false,
+      "contentDigest": "df69dfc65410021d3476aade88addbbc7151624f504077836374babc21b06159",
       "kind": "task",
       "taskTypes": ["bugfix"],
       "relDir": ".qualitylayer/factories/acme-bugfix",
@@ -86,6 +88,7 @@
       "name": "API review",
       "description": "For a pull request that changes the public API. You get draft comments on every change that breaks a client.",
       "builtIn": false,
+      "contentDigest": "de256b792beec2f58e269f65566a28b8c046e9f7cf026cdfee1fcdda4c1478f3",
       "kind": "review",
       "taskTypes": ["feature", "bugfix"],
       "relDir": ".qualitylayer/factories/api-review",
@@ -114,6 +117,7 @@
       "name": "Pull request watcher",
       "description": "Every hour, a report when one of your own open pull requests changed: what is new and what needs you. It only reads.",
       "builtIn": false,
+      "contentDigest": "480e49f0c66145d9a6982902d6ce9722ee84bf80491aeb19928a3edcc83bf1ac",
       "kind": "automation",
       "taskTypes": ["feature", "bugfix"],
       "relDir": ".qualitylayer/factories/pr-watcher",
@@ -646,7 +650,7 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "03286208944cb9f14b7cc80c111e061e96fad026978817a76c931593733139a0",
+      "treeDigest": "b1aac3b145af0ad4f42334c1d8fd8c689fa84e1b620fa4612c043c2e762cfdc9",
       "files": {
         "factory.yaml": {
           "content": "schemaVersion: \"0.2.0\"\nname: acme-delivery\ndescription: For features in this repository. The Plan shows every API change, and the code gets a clean-up, checks and two reviews before Verify.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  parameters:\n    runSecurity:\n      type: boolean\n      label: Security review\n      description: A separate agent also reviews inputs, access and secrets.\n      default: true\n      scope: task\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement }\n          - { use: qlty, required: true, onFail: loop-to-implement, onUnavailable: warn, with: { failOnNew: true } }\n          - { use: betterleaks, required: true, onFail: loop-to-implement, onUnavailable: warn }\n  reviews:\n    code:\n      component: ql/review/independent\n      label: Code review\n      mode: always\n      worker: reviewer\n      required: true\n      blocking: { severities: [critical, high] }\n    security:\n      component: ql/review/security\n      label: Security review\n      mode: always\n      when: { param: runSecurity, is: true }\n      worker: reviewer\n      required: true\n      blocking: { severities: [critical, high] }\n  pr:\n    forge: github\n    create: { gate: publish, confirm: per-run }\n    merge: never\n  triggers:\n    from: [new-task, board]\n    localActivation: required\n\nblueprint:\n  worker: builder\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Plan\n      worker: planner\n      prompt: { file: stages/plan.md }\n      outputs: The Plan with diagrams, mockups, the API changes and Done means.\n      gates:\n        plan:\n          prompt: Review the Plan before code starts.\n          outputs: Approve, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: You requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: You approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        page: pages/plan.md\n        memory: auto\n    implement:\n      displayName: Implement\n      worker: builder\n      prompt: { file: stages/implement.md }\n      outputs: The built change, with its tests.\n      to: simplify\n      x-qualitylayer: { surface: build, page: pages/implement.md, memory: auto }\n    simplify:\n      displayName: Simplify\n      worker: builder\n      prompt: { file: stages/simplify.md }\n      outputs: The same behavior in less code.\n      to: checks\n      x-qualitylayer: { surface: stage, icon: sparkles, memory: read-only }\n    checks:\n      displayName: Pre-PR Checks\n      worker: builder\n      prompt: { file: stages/checks.md }\n      outputs: A recorded result for every check.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: reviews\n          when: Every required check passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: pre-pr\n        loop: { maxRounds: 5, onBlocked: ask }\n        memory: \"off\"\n    reviews:\n      displayName: Parallel Reviews\n      worker: builder\n      prompt: { file: stages/reviews.md }\n      outputs: Findings with file and line, each fixed or answered.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: No blocking finding is left.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [code, security]\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: read-only\n    verify:\n      displayName: Verify & PR\n      worker: builder\n      prompt: { file: stages/verify.md }\n      outputs: Proof of each Done means point, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the change and the proof of each Done means point.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: You chose to open a pull request.\n          prompt: Show the repository, branch, commits, title and description.\n          outputs: Commit, push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: You asked for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer: { surface: verify, page: pages/verify.md, suite: pre-pr, memory: auto }\n",
@@ -1359,7 +1363,6 @@
         "relDir": ".qualitylayer/components/api-diff-card",
         "digest": "4c45c52a9b37521992257716ed4684dd71baafb39f62ea35a0ef34014c0cd01e",
         "capabilities": ["view", "prompt"],
-        "trust": "needs-consent",
         "render": {
           "tier": 2,
           "primitives": ["metrics-strip", "table"],

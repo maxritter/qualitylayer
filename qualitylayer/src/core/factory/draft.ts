@@ -2,21 +2,22 @@
 // home, so the repository holds nothing of it until Save, and Discard removes it whole:
 //   projects/<id>/factory-drafts/<checkout>-<factory>/base.json        the files as the draft began
 //   projects/<id>/factory-drafts/<checkout>-<factory>/<factory>/…      the working copy
-import { dirname, join } from "node:path"
+import { dirname, join, relative } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import {
-  FACTORIES_REPO_DIR,
-  type FactoryDiagnostic,
-  type FactoryDraftFile,
-  type FactoryDraftSaved,
-  type FactoryDraftState,
-  type FactorySpec,
+import type {
+  FactoryDiagnostic,
+  FactoryDraftFile,
+  FactoryDraftSaved,
+  FactoryDraftState,
+  FactorySpec,
 } from "../../factory-contracts.ts"
 import { byCode } from "../code-order.ts"
 import { assertSafeRuntimeId, resolveContainedPath } from "../factory-runtime/paths.ts"
 import { projectRuntimeDir } from "../paths.ts"
 import type { RunPurpose } from "../run/contracts.ts"
-import { type RawTreeFile, readRepoFolder, readTreeFilesSafe } from "./components/digest.ts"
+import { type RawTreeFile, readTreeFilesSafe } from "./components/digest.ts"
+import { findFactoryFolder, repositoryFolder } from "./personal.ts"
+import { personalDir } from "./personal-dir.ts"
 import { validateFactoryFiles } from "./validator.ts"
 
 export type DraftPlace = { projectId: string; checkoutId: string; root: string }
@@ -36,8 +37,12 @@ export function factoryDraftDirOf(ctx: Ctx, purpose: RunPurpose): string | undef
   return join(holderDir(ctx, purpose.project, purpose.checkout, purpose.factory), purpose.factory)
 }
 
+/** Where the factory lies now; one that is gone counts as the repository's. */
+const liveFolder = async (ctx: Ctx, place: DraftPlace, factory: string) =>
+  (await findFactoryFolder(ctx, place.root, factory)) ?? repositoryFolder(place.root, factory)
+
 const liveFiles = async (ctx: Ctx, place: DraftPlace, factory: string): Promise<Files> =>
-  (await readRepoFolder(ctx, place.root, `${FACTORIES_REPO_DIR}/${factory}`)).files
+  (await findFactoryFolder(ctx, place.root, factory))?.files ?? {}
 
 /** Write one file under `root`, never through a link, or remove it when `content` is null. */
 export async function putFile(ctx: Ctx, root: string, relPath: string, content: string | null) {
@@ -85,7 +90,8 @@ async function openDraft(ctx: Ctx, place: DraftPlace, factory: string): Promise<
  */
 async function standOnLive(ctx: Ctx, place: DraftPlace, factory: string, draft: OpenDraft) {
   const live = await liveFiles(ctx, place, factory)
-  if (!live["factory.yaml"]) throw new Error(`Factory "${factory}" is not in this repository`)
+  if (!live["factory.yaml"])
+    throw new Error(`Factory "${factory}" is neither in this repository nor yours`)
   const own = new Set(draft.files.map((file) => file.relPath))
   for (const relPath of new Set([...Object.keys(draft.now), ...Object.keys(live)])) {
     if (own.has(relPath) || draft.now[relPath]?.sha256 === live[relPath]?.sha256) continue
@@ -143,20 +149,28 @@ export async function followLiveFactory(
   if (draft && (merge || draft.files.length === 0)) await standOnLive(ctx, place, factory, draft)
 }
 
-function validateDraft(
+async function validateDraft(
   ctx: Ctx,
   place: DraftPlace,
   factory: string,
   now: Files,
 ): Promise<{ valid: boolean; diagnostics: FactoryDiagnostic[]; spec: FactorySpec }> {
+  const { relDir } = await liveFolder(ctx, place, factory)
   return validateFactoryFiles({
     id: factory,
     builtIn: false,
-    relDir: `${FACTORIES_REPO_DIR}/${factory}`,
+    relDir,
     rawFiles: now,
     ctx,
     checkoutRoot: place.root,
-    scope: { projectId: place.projectId, checkoutId: place.checkoutId },
+    // What the draft adds to a personal factory's own components counts before it is saved.
+    scope: {
+      projectId: place.projectId,
+      checkoutId: place.checkoutId,
+      ...(personalDir(relDir) === undefined
+        ? {}
+        : { personal: relative(ctx.home, join(holderOf(ctx, place, factory), factory)) }),
+    },
   })
 }
 
@@ -185,7 +199,7 @@ function movedOn(files: readonly FactoryDraftFile[], base: Files, live: Files): 
 }
 
 /**
- * Write the draft into the repository. A file that changed there meanwhile stops it, unless the
+ * Write the draft where its factory lies, the repository or this computer. A file that changed there meanwhile stops it, unless the
  * person chose `over`. The draft then stands on what was saved, for a session that goes on.
  */
 export async function saveFactoryDraft(
@@ -206,8 +220,8 @@ export async function saveFactoryDraft(
   }
   const checked = await validateDraft(ctx, place, factory, live)
   if (!checked.valid) return { problems: checked.diagnostics.filter((d) => d.severity === "error") }
-  for (const { relPath, after } of draft.files)
-    await putFile(ctx, place.root, `${FACTORIES_REPO_DIR}/${factory}/${relPath}`, after)
+  const { root, dir } = await liveFolder(ctx, place, factory)
+  for (const { relPath, after } of draft.files) await putFile(ctx, root, `${dir}/${relPath}`, after)
   await keepBase(ctx, draft.holder, draft.now)
   return { saved: true }
 }

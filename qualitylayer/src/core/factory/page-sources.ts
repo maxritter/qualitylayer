@@ -150,7 +150,8 @@ export async function withSharedPages(
       const [first] = shared.problems
       if (first === undefined) {
         stages[stage.id] = { ...stage, page: shared.page }
-        components = { ...components, ...shared.components }
+        // The factory's own block keeps its place before one of the same name in the repository.
+        components = { ...shared.components, ...components }
         break
       }
       const { file, line = 1, message } = first

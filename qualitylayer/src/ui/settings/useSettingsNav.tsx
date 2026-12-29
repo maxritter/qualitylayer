@@ -4,9 +4,8 @@
 import { type ReactNode, useEffect, useRef } from "react"
 import { effectiveChannel } from "../../core/update/channel.ts"
 import type { Config, Identity } from "../api.ts"
-import { type Route, routeHash } from "../hooks.ts"
+import type { Route } from "../hooks.ts"
 import type { Updates } from "../Updates.tsx"
-import { rememberPermissionsReturn } from "./permissions-return.ts"
 import { SettingsNav, versionLine } from "./SettingsNav.tsx"
 import { sectionOf } from "./sections.ts"
 
@@ -82,19 +81,10 @@ export function useSettingsNav({
     if (compact) closeNav()
   }
   const channel = effectiveChannel(config?.updates.channel, updates.info?.current ?? "")
-  const here = sectionOf(route.tab)
   return (
     <SettingsNav
-      tab={here.id}
-      onGo={(tab) => {
-        // Permissions is not listed: its own Back returns to the section the search was typed in.
-        if (sectionOf(tab).id === "permissions" && here.id !== "permissions")
-          rememberPermissionsReturn({
-            hash: routeHash({ view: "settings", tab: here.id }),
-            label: here.label,
-          })
-        leave({ view: "settings", tab })
-      }}
+      tab={sectionOf(route.tab).id}
+      onGo={(tab) => leave({ view: "settings", tab })}
       onBack={() => {
         returning.current = true
         leave(place.current)

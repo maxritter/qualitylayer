@@ -1,4 +1,4 @@
-// Reads the repositories' own factories for the directory.
+// Reads the person's and the repositories' own factories for the directory.
 import { useEffect, useState } from "react"
 import type { FactoryBrowserApi, FactoryDiscoveryEntry } from "../../factory-contracts.ts"
 import type { StartFactory } from "./FactoryCards.tsx"
@@ -28,7 +28,7 @@ export function FactoryDirectoryView({
   onOpen: (factoryId: string, projectId?: string, tab?: "runs") => void
   onNewFactory: (projectId?: string, template?: string) => void
   onNewTask?: StartFactory
-  onCopy: (factoryId: string) => void
+  onCopy: (entry: FactoryDiscoveryEntry) => void
   onAsk: (entry: FactoryDiscoveryEntry) => void
 }) {
   const [repoFactories, setRepoFactories] = useState<readonly FactoryDiscoveryEntry[]>([])
@@ -44,7 +44,7 @@ export function FactoryDirectoryView({
       .list("all")
       .then((listed) => {
         if (!live) return
-        setRepoFactories(listed.factories.filter((f) => !f.builtIn && f.projectId))
+        setRepoFactories(listed.factories.filter((f) => !f.builtIn && (f.personal || f.projectId)))
         setError(null)
       })
       .catch((err) => live && setError(errorWords(err, "Could not list factories.")))

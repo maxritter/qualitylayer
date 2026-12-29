@@ -104,7 +104,7 @@ function buildThinOverlayYaml(displayName: string, template: BlueprintTemplate):
     `#   securityScans: { type: enum, choices: ["off", auto, always], default: always, scope: task }`,
     `schemaVersion: "0.2.0"`,
     `name: ${displayName}`,
-    `description: ${template.title} for this repository, inheriting its stages and defaults.`,
+    `description: ${template.title}, inheriting its stages and defaults.`,
     `repositories: []`,
     `workerDefaults:`,
     `  model: ql/role`,

@@ -1,18 +1,16 @@
 // What still keeps a factory from running on this computer, one thing at a time with its move: a
-// definition with errors, commands to allow, an agent or a tool to install, a .gitignore line.
+// definition with errors, an agent or a tool to install, a .gitignore line.
 // Nothing shows for a factory that is ready.
 import {
   BotIcon,
   GitBranchIcon,
   type LucideIcon,
-  ShieldCheckIcon,
   SquareTerminalIcon,
   TriangleAlertIcon,
 } from "lucide-react"
 import { type ReactElement, type ReactNode, useState } from "react"
 import { agentName } from "../../core/live/liveness.ts"
 import type {
-  ComponentConsentChallenge,
   FactorySpec,
   FactoryTeammateReadiness,
   LocalRoleBinding,
@@ -28,67 +26,6 @@ export type FactoryReadinessBarProps = {
   /** The panel beside the drawing already shows a mistake in the definition and what Git ignores. */
   settingsShown?: boolean
   onApplyGitignorePatch?: () => Promise<void>
-  onOpenConsent?: () => void
-  /** Allows this factory's own commands on this computer, once the person has read them. */
-  commandConsent?: CommandConsentApi
-}
-
-type Unconsented = FactoryTeammateReadiness["unconsentedItems"][number]
-export type CommandConsentApi = {
-  prepare: (item: Unconsented) => Promise<ComponentConsentChallenge>
-  confirm: (challenge: ComponentConsentChallenge) => Promise<void>
-}
-
-/** The first click asks for the confirmation, the second gives it: a check command runs as you. */
-function AllowCommands({
-  item,
-  api,
-  onError,
-}: {
-  item: Unconsented
-  api: CommandConsentApi
-  onError: (message: string | null) => void
-}) {
-  const [challenge, setChallenge] = useState<ComponentConsentChallenge | null>(null)
-  const [busy, setBusy] = useState(false)
-  const run = async (step: () => Promise<void>) => {
-    setBusy(true)
-    onError(null)
-    try {
-      await step()
-    } catch (err) {
-      setChallenge(null)
-      onError(errorWords(err, "Could not allow these commands."))
-    } finally {
-      setBusy(false)
-    }
-  }
-  if (challenge === null)
-    return (
-      <Button
-        size="xs"
-        variant="default"
-        disabled={busy}
-        onClick={() => void run(async () => setChallenge(await api.prepare(item)))}
-      >
-        Allow on this computer
-      </Button>
-    )
-  return (
-    <>
-      <Button
-        size="xs"
-        variant="default"
-        disabled={busy}
-        onClick={() => void run(() => api.confirm(challenge))}
-      >
-        Confirm: run these commands
-      </Button>
-      <Button size="xs" variant="ghost" disabled={busy} onClick={() => setChallenge(null)}>
-        Cancel
-      </Button>
-    </>
-  )
 }
 
 type Gap = {
@@ -193,12 +130,6 @@ function definitionGap(spec: FactorySpec, readiness: FactoryTeammateReadiness): 
   }
 }
 
-/** What the Allow button allows is always read beside it. */
-function commandGap({ unconsentedItems: [item] }: FactoryTeammateReadiness): Gap | null {
-  if (!item) return null
-  return { Icon: ShieldCheckIcon, state: "Runs commands of its own", detail: item.summary }
-}
-
 function otherGap(readiness: FactoryTeammateReadiness): Gap | null {
   if (readiness.readyOnThisMachine) return null
   return {
@@ -213,7 +144,6 @@ function firstGap({ spec, readiness, settingsShown }: FactoryReadinessBarProps):
   const mistaken = definitionGap(spec, readiness)
   if (mistaken) return settingsShown ? null : mistaken
   return (
-    commandGap(readiness) ??
     agentGap(readiness.bindings) ??
     toolGap(readiness) ??
     (spec.builtIn || settingsShown ? null : ignoredGap(readiness)) ??
@@ -253,31 +183,11 @@ function LetGitSeeIt({
   )
 }
 
-/** Commands are allowed right here; anything else opens where its building block stands. */
-function ConsentMove({
-  item,
-  commandConsent,
-  onOpenConsent,
-  onError,
-}: Pick<FactoryReadinessBarProps, "commandConsent" | "onOpenConsent"> & {
-  item: Unconsented
-  onError: (message: string | null) => void
-}) {
-  if (item.kind === "command-set" && commandConsent)
-    return <AllowCommands key={item.digest} item={item} api={commandConsent} onError={onError} />
-  return onOpenConsent ? (
-    <Button size="xs" variant="default" onClick={onOpenConsent}>
-      Review confirmation
-    </Button>
-  ) : null
-}
-
 export function FactoryReadinessBar(props: FactoryReadinessBarProps): ReactElement | null {
-  const { readiness, onApplyGitignorePatch, onOpenConsent, commandConsent } = props
+  const { readiness, onApplyGitignorePatch } = props
   const [error, setError] = useState<string | null>(null)
   const gap = firstGap(props)
   if (gap === null) return null
-  const consent = readiness.unconsentedItems[0]
   const blocked = gap.Icon === BotIcon ? firstBlocked(readiness.bindings) : undefined
   const patch = canUnignore(gap, readiness) ? onApplyGitignorePatch : undefined
 
@@ -295,14 +205,6 @@ export function FactoryReadinessBar(props: FactoryReadinessBarProps): ReactEleme
       ) : null}
       <div className="fac-ready-actions">
         {blocked ? <AgentMove binding={blocked} /> : null}
-        {consent ? (
-          <ConsentMove
-            item={consent}
-            {...(commandConsent ? { commandConsent } : {})}
-            {...(onOpenConsent ? { onOpenConsent } : {})}
-            onError={setError}
-          />
-        ) : null}
         {patch ? <LetGitSeeIt onApply={patch} onError={setError} /> : null}
       </div>
     </div>

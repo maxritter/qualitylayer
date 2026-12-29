@@ -1,5 +1,6 @@
 // Which factory a task runs on, as its run pinned it or, without a run, as the task holds it.
 
+import { personalDir } from "../../core/factory/personal-dir.ts"
 import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import type { TaskDetail } from "../api.ts"
 
@@ -9,7 +10,8 @@ const plural = (count: number) => `${count} ${count === 1 ? "stage" : "stages"}`
 
 function originOf(task: TaskDetail, standard: boolean): string {
   const builtIn = standard || task.source === "builtin" || task.factoryRun?.pinnedSpec.builtIn
-  return builtIn ? "Built-in" : "Repository"
+  if (builtIn) return "Built-in"
+  return personalDir(task.factoryRun?.pinnedSpec.relDir) ? "This computer" : "Repository"
 }
 
 export function factoryFacts(task: TaskDetail) {

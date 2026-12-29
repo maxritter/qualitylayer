@@ -11,6 +11,7 @@ import { designField } from "../share/task-design.ts"
 import { stopOf, stopPageName } from "../stop/names.ts"
 import { titleForAgent } from "../task/adoption-context.ts"
 import type { Task } from "../task/store.ts"
+import { blockedAlone } from "./background.ts"
 import { foundBlock } from "./found-block.ts"
 import { chatRequestMove, personRequest } from "./person-request.ts"
 import {
@@ -24,6 +25,25 @@ import { pinnedRunOf, stageText } from "./stage-text.ts"
 import { foundBefore, stageMoves, stageWork } from "./stage-work.ts"
 
 export type StageCompass = { message: string; moves: Move[]; waiting_for?: string }
+
+/** A stage that used up its fix rounds: who lets it go on. */
+function blockedCompass(run: ResolvedFactoryRun): StageCompass | null {
+  const blocked = stageBlocked(run)
+  if (blocked === null) return null
+  const label = blocked.stage.displayName
+  if (run.pinnedSpec.background) return blockedAlone(label)
+  return {
+    message: `${label} used up its fix rounds. The person decides whether it goes on: on its page in the App, and QualityLayer wakes you with their decision. When they decide in this chat, run \`qualitylayer factory retry --asked "<their exact words>"\` to run ${label} again, or add \`--back\` for one more fix round. End your turn now.`,
+    waiting_for: `the person's decision on ${label}`,
+    moves: [
+      {
+        command: "qualitylayer next",
+        does: `end your turn cleanly; QualityLayer wakes you when the person decides on ${label}`,
+        by: "person",
+      },
+    ],
+  }
+}
 
 /** The reply for a run held by a factory's own stage; null when a Standard step holds it. */
 export function stageCompassOf(run: ResolvedFactoryRun): StageCompass | null {
@@ -48,21 +68,8 @@ export function stageCompassOf(run: ResolvedFactoryRun): StageCompass | null {
       ],
     }
   }
-  const blocked = stageBlocked(run)
-  if (blocked !== null) {
-    const label = blocked.stage.displayName
-    return {
-      message: `${label} used up its fix rounds. The person decides whether it goes on: on its page in the App, and QualityLayer wakes you with their decision. When they decide in this chat, run \`qualitylayer factory retry --asked "<their exact words>"\` to run ${label} again, or add \`--back\` for one more fix round. End your turn now.`,
-      waiting_for: `the person's decision on ${label}`,
-      moves: [
-        {
-          command: "qualitylayer next",
-          does: `end your turn cleanly; QualityLayer wakes you when the person decides on ${label}`,
-          by: "person",
-        },
-      ],
-    }
-  }
+  const blocked = blockedCompass(run)
+  if (blocked !== null) return blocked
   const own = ownStageRunning(run)
   if (own === null) return null
   const { stage, attempt } = own
@@ -71,12 +78,16 @@ export function stageCompassOf(run: ResolvedFactoryRun): StageCompass | null {
   // A request from another stage's review comes with its comments (person-request.ts).
   const remark = sent?.stageId === stage.id ? requestOf(sent)?.remark : undefined
   const found = foundBefore(run, stage)
+  const gate = run.pinnedSpec.background ? null : stopOf(stage)
   const lines = [
     `${label}${attempt.visit > 1 ? ` (round ${attempt.visit})` : ""}: ${stage.outputs?.trim() || `the ${label} stage's work`}`,
     remark ? `The person sent it back: "${remark}"` : "",
     ...stageWork(run, stage),
     found ? `What the checks and reviews before this stage found:\n${found}` : "",
-    stopOf(stage) !== null
+    gate !== null && stage.noPage
+      ? "Its output is what the person reads before they decide; no page is drawn."
+      : "",
+    gate !== null && !stage.noPage
       ? `Draw its page, \`artifacts/${stopPageName(stage.id)}.html\`, then complete it: the person reads the page and decides before the task goes on.`
       : "",
   ]

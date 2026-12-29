@@ -14,6 +14,8 @@ export const QL_COMPONENT_BRIDGE = "ql:component-v1" as const
 export const QL_CHECK_RESULT_FORMAT = "ql-check-result/v1" as const
 export const STANDARD_FACTORY_ID = "ql/standard" as const
 export const FACTORIES_REPO_DIR = ".qualitylayer/factories" as const
+/** The person's own factories, for every repository, as people read the path. */
+export const PERSONAL_FACTORIES_DIR = "~/.qualitylayer/factories" as const
 export const COMPONENTS_REPO_DIR = ".qualitylayer/components" as const
 export const PAGES_REPO_DIR = ".qualitylayer/pages" as const
 export const RESERVED_FACTORY_NAMES: readonly string[] = ["ql", "standard"] as const
@@ -33,6 +35,11 @@ export type FactoryRef = {
 export type ComponentScope = {
   projectId: string
   checkoutId: string
+  /**
+   * A personal factory's folder inside QualityLayer's home, or its draft's: the `local/` components
+   * are the ones in there, never the repository's.
+   */
+  personal?: string
 }
 
 export type StageSurface = "plan" | "build" | "checks" | "reviews" | "verify" | "stage"
@@ -354,13 +361,6 @@ export type FactoryTeammateReadiness = {
     reason?: string
     remediation?: string
   }>
-  unconsentedItems: ReadonlyArray<{
-    kind: "command-set" | "automation" | "tool-map" | "permission" | "component"
-    id: string
-    digest: string
-    summary: string
-    sourceFile: string
-  }>
   gitVisibility: FactoryGitVisibility
 }
 
@@ -655,6 +655,8 @@ export type FactoryStageDef = {
   planSections?: readonly PlanSectionEdit[]
   /** The stage's own page, for a plan, build or verify stage; without one the page is Standard's. */
   page?: StagePage
+  /** No page is drawn at this stage's gate: the person reads its output. */
+  noPage?: true
   /** The person's own build blocks this stage lists; QualityLayer ships none. */
   buildBlocks?: readonly ComponentRef[]
   whileBuilding?: {
@@ -794,6 +796,8 @@ export type FactorySpec = AutomationPolicy & {
   extendsRequires?: string
   relDir: string | null
   kind: "task" | "review" | "automation"
+  /** `runs: background`: an agent works through it alone. Nothing asks the person, and the App lists it under Runs only. */
+  background?: true
   category?: string
   icon?: string
   taskTypes: readonly ("feature" | "bugfix")[]
@@ -1028,8 +1032,6 @@ export type ResolvedFactoryRun = {
   pinnedTexts?: Readonly<Record<string, string>>
   /** The shared pages with an error, left aside when the task started. */
   skippedPages?: readonly SkippedPage[]
-  /** What a person allows once for a repository factory's own commands; absent when it has none. */
-  commandSetDigest?: string
   scopeStack: ReadonlyArray<{ frameId: string; scopeStageId: string | null; workerId: string }>
   revision: number
   executingStageId: string | null
@@ -1121,6 +1123,12 @@ export type FactoryDiscoveryEntry = {
   name: string
   description?: string
   builtIn: boolean
+  /** The person's own, on this computer for every repository. */
+  personal?: true
+  /** The same for copies with the same files and components; absent for a built-in. */
+  contentDigest?: string
+  /** `runs: background`: an agent works through it alone. */
+  background?: true
   /** A built-in that is a preview: what is not proven yet, in one sentence. */
   preview?: string
   extendsRef?: string
@@ -1432,23 +1440,6 @@ export const isSwitchedOff = ({
   outcome === "not-needed" && summary === "Not run"
 
 export type ComponentCapability = "commands" | "view" | "prompt"
-export type ComponentTrustState = "builtin" | "allowed" | "needs-consent" | "drifted" | "unresolved"
-
-export type ComponentGrant = {
-  kind: "command-set" | "automation" | "tool-map" | "component"
-  id: string
-  digest: string
-  capabilities?: readonly ComponentCapability[]
-  grantedAt: number
-  summary: string
-}
-
-export type ComponentConsentChallenge = {
-  challenge: string
-  digest: string
-  summary: string
-  expiresAt: number
-}
 
 export type ComponentDescriptor = {
   ref: ComponentRef
@@ -1465,7 +1456,6 @@ export type ComponentDescriptor = {
   relDir: string | null
   digest: string
   capabilities: readonly ComponentCapability[]
-  trust: ComponentTrustState
   render?: {
     tier: 1 | 2
     primitives: readonly Tier1Primitive[]
@@ -1497,7 +1487,7 @@ export type ComponentDraftPayload = {
   files: ReadonlyArray<{ relPath: string; expectedDigest: string | null; content: string }>
 }
 
-/** Browser client for components & challenge-backed human consent (WS3 `ui/api-components.ts`, WS2 `server/component-*.ts`). */
+/** Browser client for components (`ui/api-components.ts`, served by `server/component-routes.ts`). */
 export interface ComponentBrowserApi {
   list(scope: ComponentScope): Promise<{ components: ComponentDescriptor[]; catalogDigest: string }>
   get(
@@ -1520,25 +1510,6 @@ export interface ComponentBrowserApi {
     ref: ComponentRef,
     data: unknown,
   ): Promise<ComponentSectionView & { diagnostics: readonly FactoryDiagnostic[] }>
-  grants(scope: ComponentScope): Promise<{ epoch: number; grants: readonly ComponentGrant[] }>
-  prepareConsent(
-    scope: ComponentScope,
-    input: {
-      kind: ComponentGrant["kind"]
-      id: string
-      digest: string
-      capabilities?: readonly ComponentCapability[]
-      expectedEpoch: number
-    },
-  ): Promise<ComponentConsentChallenge>
-  confirmConsent(
-    scope: ComponentScope,
-    input: { challenge: string; digest: string; expectedEpoch: number },
-  ): Promise<{ grant: ComponentGrant; epoch: number }>
-  revokeGrant(
-    scope: ComponentScope,
-    input: { kind: ComponentGrant["kind"]; id: string; digest: string; expectedEpoch: number },
-  ): Promise<{ epoch: number }>
 }
 
 /** Frozen HTTP REST client contract (WS3 `ui/api-factories.ts`, served by WS2 `server/factory-*.ts`). */

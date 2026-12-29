@@ -1,38 +1,9 @@
-// What the `qualitylayer component` subcommands share: how a component is named, and found,
-// and what the person is told about its consent.
+// What the `qualitylayer component` subcommands share: how a component is named and found.
 import { isAbsolute, join, relative, resolve } from "node:path"
 import { readTreeFilesSafe } from "../../core/factory/index.ts"
 import { trimEndCharacters } from "../../core/text-boundaries.ts"
 import type { Ctx } from "../../ctx.ts"
-import {
-  COMPONENTS_REPO_DIR,
-  type ComponentCapability,
-  type ComponentRef,
-  type ComponentTrustState,
-} from "../../factory-contracts.ts"
-
-function consentSubject(capabilities: readonly ComponentCapability[]): string {
-  const hasView = capabilities.includes("view")
-  const hasCommands = capabilities.includes("commands")
-  if (hasView && hasCommands) return "Tier 2 sandboxed view and executable check command"
-  if (hasView) return "Tier 2 sandboxed view"
-  return hasCommands ? "Executable check command" : "Component"
-}
-
-export function consentHintFor(
-  trust: ComponentTrustState,
-  capabilities: readonly ComponentCapability[] = [],
-): string | undefined {
-  if (trust !== "needs-consent" && trust !== "drifted") return undefined
-  const subject = consentSubject(capabilities)
-  // Consent is given on the stage that runs it; Settings › Permissions only lists and revokes it.
-  const where =
-    "in the QualityLayer App: Factories › the factory that uses it › the stage that runs it › Allow on this computer"
-  if (trust === "drifted") {
-    return `${subject} changed since consent was granted. Allow it again ${where}.`
-  }
-  return `${subject} requires one-time human consent before execution. Allow it ${where} (or when prompted on first run).`
-}
+import { COMPONENTS_REPO_DIR, type ComponentRef } from "../../factory-contracts.ts"
 
 export function normalizeComponentRefInput(checkoutRoot: string, raw: string): ComponentRef {
   const trimmed = raw.trim()

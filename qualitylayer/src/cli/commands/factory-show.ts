@@ -82,6 +82,7 @@ export async function handleShow(ctx: Ctx, args: string[]): Promise<Result<unkno
         name: loaded.spec.name,
         kind: loaded.spec.kind,
         builtIn: loaded.spec.builtIn,
+        folder: loaded.spec.relDir,
         valid: loaded.spec.valid,
         treeDigest: loaded.treeDigest,
         stages,
@@ -97,6 +98,7 @@ export async function handleShow(ctx: Ctx, args: string[]): Promise<Result<unkno
       },
       terminalText: [
         `${loaded.spec.name} (${loaded.spec.id}, ${loaded.spec.kind})`,
+        ...(loaded.spec.relDir ? [`folder: ${loaded.spec.relDir}`] : []),
         `stages: ${stages.map((s) => s.name).join(" -> ")}`,
         ...pages.map((page) => pageLine(effective, page)),
         ...skipped.map(skippedPageText),

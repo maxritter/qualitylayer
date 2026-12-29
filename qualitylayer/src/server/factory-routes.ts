@@ -21,8 +21,8 @@ import {
   handleAutomationToggle,
 } from "./factory-automation-routes.ts"
 import {
-  builtinFactories,
   defaultFactoryFor,
+  factoriesEverywhere,
   factoryRunsAcrossRepos,
   projectFactories,
   type ScopedFactoryEntry,
@@ -60,7 +60,7 @@ async function handleList(deps: FactoryRouteDeps, url: URL): Promise<Response> {
   const engine = deps.engine ?? factoryEngine
   const projectId = scope ?? url.searchParams.get("projectId") ?? "all"
   if (projectId === "all" || projectId === "builtin") {
-    const factories: ScopedFactoryEntry[] = await builtinFactories(deps.ctx, engine)
+    const factories: ScopedFactoryEntry[] = await factoriesEverywhere(deps.ctx, engine)
     if (projectId === "all") factories.push(...(await projectFactories(deps.ctx, deps.engine)))
     return okJson({ checkoutId: "", factories, defaultFactory: await defaultFactoryFor(deps.ctx) })
   }

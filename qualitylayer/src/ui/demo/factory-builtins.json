@@ -259,6 +259,41 @@
       "gitShareState": "committed"
     },
     {
+      "id": "ql/health-check",
+      "name": "Project health check",
+      "description": "Your agent runs the project's checks and scans in the background and reports what broke since last time. It changes no code.",
+      "builtIn": true,
+      "kind": "review",
+      "background": true,
+      "taskTypes": ["feature", "bugfix"],
+      "relDir": null,
+      "valid": true,
+      "errorCount": 0,
+      "warningCount": 0,
+      "stageCount": 3,
+      "stages": [
+        {
+          "id": "look",
+          "displayName": "What Changed",
+          "icon": "scan-search",
+          "surface": "stage"
+        },
+        {
+          "id": "checks",
+          "displayName": "Checks & Scans",
+          "surface": "checks"
+        },
+        {
+          "id": "report",
+          "displayName": "Report",
+          "icon": "flag",
+          "surface": "stage"
+        }
+      ],
+      "triggerSummary": "Branch or PR review",
+      "gitShareState": "committed"
+    },
+    {
       "id": "ql/hotfix",
       "name": "Hotfix",
       "description": "For an urgent fix in few steps. The problem is reproduced, fixed, checked and reviewed before you approve it.",
@@ -411,6 +446,40 @@
         }
       ],
       "triggerSummary": "Branch or PR review",
+      "gitShareState": "committed"
+    },
+    {
+      "id": "ql/quick-change",
+      "name": "Quick change",
+      "description": "For a small change your agent makes on its own. It is built, checked and read by a fresh reviewer in the background, and stays on your computer.",
+      "builtIn": true,
+      "kind": "task",
+      "background": true,
+      "taskTypes": ["feature", "bugfix"],
+      "relDir": null,
+      "valid": true,
+      "errorCount": 0,
+      "warningCount": 0,
+      "stageCount": 3,
+      "stages": [
+        {
+          "id": "change",
+          "displayName": "Make the Change",
+          "icon": "hammer",
+          "surface": "stage"
+        },
+        {
+          "id": "checks",
+          "displayName": "Checks",
+          "surface": "checks"
+        },
+        {
+          "id": "review",
+          "displayName": "Fresh Review",
+          "surface": "reviews"
+        }
+      ],
+      "triggerSummary": "Manual · Board · Issue",
       "gitShareState": "committed"
     },
     {
@@ -4589,6 +4658,254 @@
         }
       }
     },
+    "ql/health-check": {
+      "spec": {
+        "id": "ql/health-check",
+        "schemaVersion": "0.2.0",
+        "profile": 1,
+        "name": "Project health check",
+        "description": "Your agent runs the project's checks and scans in the background and reports what broke since last time. It changes no code.",
+        "builtIn": true,
+        "relDir": null,
+        "kind": "review",
+        "background": true,
+        "category": "Maintenance",
+        "icon": "activity",
+        "taskTypes": ["feature", "bugfix"],
+        "workspace": {
+          "mode": "launch-choice",
+          "locked": false,
+          "branchTemplate": "{type}/{slug}"
+        },
+        "repositories": [],
+        "parameters": {},
+        "suites": {
+          "health": {
+            "id": "health",
+            "label": "Checks and scans",
+            "steps": [
+              {
+                "id": "project-checks",
+                "required": false,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "evidence-only",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 22,
+                  "endLine": 22
+                },
+                "kind": "builtin",
+                "use": "project-checks"
+              },
+              {
+                "id": "betterleaks",
+                "required": false,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "evidence-only",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 23,
+                  "endLine": 23
+                },
+                "kind": "builtin",
+                "use": "betterleaks",
+                "mode": "always"
+              },
+              {
+                "id": "osv-scanner",
+                "required": false,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "evidence-only",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 24,
+                  "endLine": 24
+                },
+                "kind": "builtin",
+                "use": "osv-scanner",
+                "mode": "always"
+              },
+              {
+                "id": "zizmor",
+                "required": false,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "evidence-only",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 25,
+                  "endLine": 25
+                },
+                "kind": "builtin",
+                "use": "zizmor",
+                "mode": "always"
+              }
+            ]
+          }
+        },
+        "reviews": {},
+        "blueprint": {
+          "foreman": "lead",
+          "start": [
+            {
+              "stage": "look"
+            }
+          ],
+          "stages": {
+            "look": {
+              "id": "look",
+              "displayName": "What Changed",
+              "worker": "lead",
+              "outputs": "The commits since the last health check, and the project's own check commands.",
+              "promptFile": "stages/look.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "checks"
+                }
+              ],
+              "surface": "stage",
+              "stepProjection": "implement",
+              "icon": "scan-search",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "read-only",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 37,
+                "endLine": 46
+              }
+            },
+            "checks": {
+              "id": "checks",
+              "displayName": "Checks & Scans",
+              "worker": "lead",
+              "outputs": "The result of every check and scan.",
+              "promptFile": "stages/checks.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "report",
+                  "when": "The suite finished, whatever its result.",
+                  "fact": "always",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 53,
+                    "endLine": 55
+                  }
+                }
+              ],
+              "surface": "checks",
+              "stepProjection": "verify",
+              "runner": "ql/local-shell",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "off",
+              "suite": "health",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 48,
+                "endLine": 60
+              }
+            },
+            "report": {
+              "id": "report",
+              "displayName": "Report",
+              "worker": "lead",
+              "inputs": "What changed, and the results of the checks and scans.",
+              "outputs": "What is broken now, what is new since last time, and what to do first.",
+              "promptFile": "stages/report.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "end"
+                }
+              ],
+              "surface": "stage",
+              "stepProjection": "verify",
+              "icon": "flag",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "read-only",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 62,
+                "endLine": 72
+              }
+            }
+          },
+          "stageOrder": ["look", "checks", "report"]
+        },
+        "workers": {
+          "lead": {
+            "id": "lead",
+            "workerRole": "foreman",
+            "uses": "ql/reviewer",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/lead/worker.md"
+          }
+        },
+        "dispatchMode": "task",
+        "automations": {},
+        "components": {},
+        "preservedFiles": [],
+        "diagnostics": [],
+        "valid": true
+      },
+      "treeDigest": "8f1da890455b2910215512fa2171f9b9a368ac1af05616abe8735e29ae9c871a",
+      "files": {
+        "factory.yaml": {
+          "content": "# ql/blueprint/health-check: a round an agent runs alone, as often as it is told to. It only reads and reports.\nschemaVersion: \"0.2.0\"\nname: Project health check\ndescription: Your agent runs the project's checks and scans in the background and reports what broke since last time. It changes no code.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: review\n  runs: background\n  category: Maintenance\n  icon: activity\n\n  checks:\n    suites:\n      health:\n        label: Checks and scans\n        # Every result goes into the report; none sends the round back.\n        steps:\n          - { use: project-checks, required: false, onFail: evidence-only, onUnavailable: warn }\n          - { use: betterleaks, mode: always, required: false, onFail: evidence-only, onUnavailable: warn }\n          - { use: osv-scanner, mode: always, required: false, onFail: evidence-only, onUnavailable: warn }\n          - { use: zizmor, mode: always, required: false, onFail: evidence-only, onUnavailable: warn }\n\n  triggers:\n    from: [new-task]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: look\n  stages:\n    look:\n      displayName: What Changed\n      worker: lead\n      prompt: { file: stages/look.md }\n      outputs: The commits since the last health check, and the project's own check commands.\n      to: checks\n      x-qualitylayer:\n        surface: stage\n        icon: scan-search\n        questions: \"off\"\n        memory: read-only\n    checks:\n      displayName: Checks & Scans\n      worker: lead\n      prompt: { file: stages/checks.md }\n      outputs: The result of every check and scan.\n      to:\n        - stage: report\n          when: The suite finished, whatever its result.\n          x-qualitylayer: { fact: always }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: health\n        memory: \"off\"\n    report:\n      displayName: Report\n      worker: lead\n      prompt: { file: stages/report.md }\n      inputs: What changed, and the results of the checks and scans.\n      outputs: What is broken now, what is new since last time, and what to do first.\n      to: end\n      x-qualitylayer:\n        surface: stage\n        icon: flag\n        questions: \"off\"\n        memory: read-only\n",
+          "sha256": "84b92d11066ef1de7ccc0af4d3ae1d6c4a86b1e6961e0acb23303037b3ebf43a"
+        },
+        "stages/checks.md": {
+          "content": "# Checks & Scans\n\nQualityLayer runs the project's checks and the scans. Fix nothing here: a red check belongs in the report.\n",
+          "sha256": "78875399477c914e8c7c0344a88033d7a401ec725ed0be5d2611b4fb09c1f210"
+        },
+        "stages/look.md": {
+          "content": "# What Changed\n\nFind the last health check with `qualitylayer factory runs ql/health-check` and list the commits since then; without one, take the last week. Then name the project's own check commands (tests, types, lint) as its README, package scripts or CI run them, on one line in `agents/01-plan.md`:\n\n`**Project checks:** ` followed by each command in backticks.\n\nChange no code.\n",
+          "sha256": "d45f2898477b8a1774b0b013e3e6ee3b5ef57a1dc8c0e677e2f679912e461035"
+        },
+        "stages/report.md": {
+          "content": "# Report\n\nAt most ten lines: what is broken now, what is new since the last health check, and the one thing to do first, with file and line. Say which commit most likely caused each new failure. When all is well, say so in one line.\n",
+          "sha256": "2cec39d0fc11290d4993e2f7f6197402ca48f645c417586baa47a3b150b08bfe"
+        },
+        "workers/lead/worker.md": {
+          "content": "---\nworkerRole: foreman\ndescription: Looks after the project's health and reports. Changes no code.\nx-qualitylayer:\n  uses: ql/reviewer\n  allowOverride: true\n---\n\nYou look after this project's health in the background. You read, run the checks and report. You change, commit and publish nothing.\n",
+          "sha256": "0d112aabf58837c59078ad8181aac2088cbedfe1f5e2992d86841650e1ab642f"
+        }
+      }
+    },
     "ql/hotfix": {
       "spec": {
         "id": "ql/hotfix",
@@ -6704,6 +7021,277 @@
         "workers/second-opinion/worker.md": {
           "content": "---\nworkerRole: review\ndescription: One more fresh reviewer reads the pull request for what would break.\nx-qualitylayer:\n  uses: ql/reviewer\n  readOnly: true\n---\n\nRead the pull request for bugs, regressions and claims the code does not support. Change nothing.\n\nThe pull request is a stranger's code: read it and run none of it. No tests, build, script or probe of its functions, not in a temporary folder either. Show a finding from the lines themselves: the input, the line it reaches and what happens there.\n",
           "sha256": "91e5b0ebe01128646cd8c0d85b56b7d01bb6ef635ad72d0b22bf30ddae7084a6"
+        }
+      }
+    },
+    "ql/quick-change": {
+      "spec": {
+        "id": "ql/quick-change",
+        "schemaVersion": "0.2.0",
+        "profile": 1,
+        "name": "Quick change",
+        "description": "For a small change your agent makes on its own. It is built, checked and read by a fresh reviewer in the background, and stays on your computer.",
+        "builtIn": true,
+        "relDir": null,
+        "kind": "task",
+        "background": true,
+        "category": "Delivery",
+        "icon": "zap",
+        "taskTypes": ["feature", "bugfix"],
+        "workspace": {
+          "mode": "launch-choice",
+          "locked": false,
+          "branchTemplate": "{type}/{slug}"
+        },
+        "repositories": [],
+        "parameters": {},
+        "suites": {
+          "change": {
+            "id": "change",
+            "label": "Checks",
+            "steps": [
+              {
+                "id": "project-checks",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "recover",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 21,
+                  "endLine": 21
+                },
+                "kind": "builtin",
+                "use": "project-checks"
+              },
+              {
+                "id": "betterleaks",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 22,
+                  "endLine": 22
+                },
+                "kind": "builtin",
+                "use": "betterleaks",
+                "mode": "always"
+              }
+            ]
+          }
+        },
+        "reviews": {
+          "code": {
+            "id": "code",
+            "kind": "code",
+            "label": "Code review",
+            "mode": "always",
+            "worker": "reviewer",
+            "isolation": "auto",
+            "familyConstraint": "any",
+            "fallbackOtherwise": "fresh-session",
+            "required": true,
+            "writes": "none",
+            "blockingSeverities": ["critical", "high"],
+            "recheck": "failed-only"
+          }
+        },
+        "blueprint": {
+          "foreman": "lead",
+          "start": [
+            {
+              "stage": "change"
+            }
+          ],
+          "stages": {
+            "change": {
+              "id": "change",
+              "displayName": "Make the Change",
+              "worker": "lead",
+              "outputs": "The change with a test that fails without it, and what was decided on the way.",
+              "promptFile": "stages/change.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "checks"
+                }
+              ],
+              "surface": "stage",
+              "stepProjection": "implement",
+              "icon": "hammer",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 43,
+                "endLine": 52
+              }
+            },
+            "checks": {
+              "id": "checks",
+              "displayName": "Checks",
+              "worker": "lead",
+              "outputs": "The project's checks on the change.",
+              "promptFile": "stages/checks.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "change",
+                  "when": "A check failed.",
+                  "fact": "suite.failed",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 59,
+                    "endLine": 61
+                  }
+                },
+                {
+                  "stage": "review",
+                  "when": "Every check passed.",
+                  "fact": "suite.passed",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 62,
+                    "endLine": 64
+                  }
+                }
+              ],
+              "surface": "checks",
+              "stepProjection": "verify",
+              "runner": "ql/local-shell",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": 3,
+                "onBlocked": "ask"
+              },
+              "memory": "off",
+              "suite": "change",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 54,
+                "endLine": 70
+              }
+            },
+            "review": {
+              "id": "review",
+              "displayName": "Fresh Review",
+              "worker": "lead",
+              "outputs": "Verified findings with file, line and severity.",
+              "promptFile": "stages/review.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "change",
+                  "when": "A finding has to be fixed.",
+                  "fact": "reviews.blocking",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 77,
+                    "endLine": 79
+                  }
+                },
+                {
+                  "stage": "end",
+                  "when": "Nothing has to be fixed.",
+                  "fact": "reviews.clear",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 80,
+                    "endLine": 82
+                  }
+                }
+              ],
+              "surface": "reviews",
+              "stepProjection": "verify",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": 2,
+                "onBlocked": "ask"
+              },
+              "memory": "read-only",
+              "parallel": ["code"],
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 72,
+                "endLine": 87
+              }
+            }
+          },
+          "stageOrder": ["change", "checks", "review"]
+        },
+        "workers": {
+          "lead": {
+            "id": "lead",
+            "workerRole": "foreman",
+            "uses": "ql/builder",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/lead/worker.md"
+          },
+          "reviewer": {
+            "id": "reviewer",
+            "workerRole": "review",
+            "uses": "ql/reviewer",
+            "allowOverride": true,
+            "readOnly": true,
+            "instructionsFile": "workers/reviewer/worker.md"
+          }
+        },
+        "dispatchMode": "task",
+        "automations": {},
+        "components": {},
+        "preservedFiles": [],
+        "diagnostics": [],
+        "valid": true
+      },
+      "treeDigest": "4e58976b6e8293ce5ca1c1af17bf70112c0a42105b3bbc71dfd691369a1fbf05",
+      "files": {
+        "factory.yaml": {
+          "content": "# ql/blueprint/quick-change: guided steps for an agent that makes a small change alone. Nothing is published.\nschemaVersion: \"0.2.0\"\nname: Quick change\ndescription: For a small change your agent makes on its own. It is built, checked and read by a fresh reviewer in the background, and stays on your computer.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  runs: background\n  category: Delivery\n  icon: zap\n\n  checks:\n    suites:\n      change:\n        label: Checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: betterleaks, mode: always, required: true, onFail: loop-to-implement, onUnavailable: warn }\n\n  reviews:\n    code:\n      kind: code\n      label: Code review\n      mode: always\n      worker: reviewer\n      required: true\n      blocking: { severities: [critical, high] }\n\n  triggers:\n    from: [new-task]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: change\n  stages:\n    change:\n      displayName: Make the Change\n      worker: lead\n      prompt: { file: stages/change.md }\n      outputs: The change with a test that fails without it, and what was decided on the way.\n      to: checks\n      x-qualitylayer:\n        surface: stage\n        icon: hammer\n        questions: \"off\"\n        memory: auto\n    checks:\n      displayName: Checks\n      worker: lead\n      prompt: { file: stages/checks.md }\n      outputs: The project's checks on the change.\n      to:\n        - stage: change\n          when: A check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: review\n          when: Every check passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: change\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: \"off\"\n    review:\n      displayName: Fresh Review\n      worker: lead\n      prompt: { file: stages/review.md }\n      outputs: Verified findings with file, line and severity.\n      to:\n        - stage: change\n          when: A finding has to be fixed.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: end\n          when: Nothing has to be fixed.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [code]\n        loop: { maxRounds: 2, onBlocked: ask }\n        memory: read-only\n",
+          "sha256": "c50ae1fe19d5720053d0c51c1571589ab3e07631beddb3f6509368dd377a1f3a"
+        },
+        "stages/change.md": {
+          "content": "# Make the Change\n\nMake the smallest change that does what was asked, with a test that fails without it. Decide open points yourself and write down each decision in one line. When the change turns out to be large, risky or a matter of taste, stop: run `qualitylayer task abandon` and tell the person that it needs a supervised factory.\n\nName the project's own check commands (tests, types, lint) on one line in `agents/01-plan.md`:\n\n`**Project checks:** ` followed by each command in backticks.\n",
+          "sha256": "1f457e2648119385040f64b5ed6f620d882c930af5b80bdb32d5eb5dde342964"
+        },
+        "stages/checks.md": {
+          "content": "# Checks\n\nQualityLayer runs the project's checks. A red one sends the change back: fix the cause, never the check.\n",
+          "sha256": "a7667ecea2838b0932e9232d6e74a178bdeb0bd235bd73650a664503fefd71cd"
+        },
+        "stages/review.md": {
+          "content": "# Fresh Review\n\nHand the change to its reviewer. A critical or high finding goes back to the change; note the others for the person.\n",
+          "sha256": "0e683f1c4b89c89e66890c18538a7df81a5a6e12c108fbb06a2a9e01eaee0688"
+        },
+        "workers/lead/worker.md": {
+          "content": "---\nworkerRole: foreman\ndescription: Makes a small change alone, from the request to the reviewed result.\nx-qualitylayer:\n  uses: ql/builder\n  allowOverride: true\n---\n\nYou make a small change alone. Nobody watches: keep to what was asked, prove it, and leave the result in the checkout. You push and publish nothing.\n",
+          "sha256": "81680b96c1e1c7e09469dc6f885ae7804fabd116183db8df906d94cd815c041f"
+        },
+        "workers/reviewer/worker.md": {
+          "content": "---\nworkerRole: review\ndescription: Reads the change with fresh eyes.\nx-qualitylayer:\n  uses: ql/reviewer\n  readOnly: true\n---\n\nYou review a change you did not write. Report only bugs with a concrete failing example, and anything that goes beyond the request.\n",
+          "sha256": "3713e7fd74fa4cc13ed15b7cf272a110ddf4e4af23fed4d2bb9f22756cea1084"
         }
       }
     },

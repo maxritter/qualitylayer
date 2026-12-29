@@ -1,5 +1,6 @@
 import { adoptionSummary } from "../core/approved-basis.ts"
 import { readConfig } from "../core/config.ts"
+import { supervised } from "../core/factory-runtime/background.ts"
 import { readTaskFactoryRun } from "../core/factory-runtime/pin-store.ts"
 import { prRules } from "../core/factory-runtime/pull-request.ts"
 import { stageBlocked, stageGateHold } from "../core/factory-runtime/stage-hold.ts"
@@ -164,7 +165,7 @@ export async function listAllTasks(ctx: Ctx, projectId?: string): Promise<TaskSu
   const summaries: TaskSummary[] = []
   for (const project of await listProjects(ctx)) {
     if (projectId !== undefined && projectId !== "" && project.id !== projectId) continue
-    for (const task of await projectTasks(ctx, project)) {
+    for (const task of supervised(await projectTasks(ctx, project))) {
       try {
         summaries.push(await summarise(ctx, project, task))
       } catch (error) {
@@ -187,7 +188,7 @@ export async function anyOpenGate(ctx: Ctx): Promise<boolean> {
     return true
   }
   for (const project of await listProjects(ctx)) {
-    for (const task of await projectTasks(ctx, project)) {
+    for (const task of supervised(await projectTasks(ctx, project))) {
       if (task.layout !== "factory-v1") continue
       const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
       if (run?.status === "waiting-human") return true

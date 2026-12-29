@@ -291,26 +291,12 @@
 .ql .mdl-role-picks{display:grid;grid-template-columns:240px 132px;align-items:center;gap:6px;min-width:0}
 .ql .mdl-role-picks>*{width:100%;max-width:100%}
 @media (max-width:680px){.ql .mdl-role-picks{grid-template-columns:minmax(0,1fr);width:100%}}
-/* Component trust (.q-trust-*): the grant's id with its origin pill, then its path, digest chip, capabilities and age. */
-.ql .trust-title{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
-.ql .trust-title code{font:500 13px/1.3 var(--mono);overflow-wrap:anywhere}
-.ql .trust-origin{display:inline-flex;align-items:center;height:18px;padding:0 6px;border:1px solid var(--line);border-radius:999px;background:var(--s2);color:var(--muted);font-size:11px;font-weight:500}
-.ql .trust-meta{display:flex;flex-direction:column;gap:5px;min-width:0}
-.ql .trust-facts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:12px;color:var(--dim)}
-.ql .trust-path{display:inline-block;vertical-align:bottom;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px var(--mono)}
-.ql .trust-sha{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--muted);font:11.5px var(--mono);cursor:pointer}
-.ql .trust-sha:hover{border-color:var(--bstrong);color:var(--text)}
-.ql .trust-sha:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.ql .trust-cap{display:inline-flex;align-items:center;height:18px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--sunk);color:var(--muted);font-size:11px}
 /* Memory › What travels in Git (.q-mem-boundary). */
 .ql .mem-boundary-wrap{overflow-x:auto}
 .ql .mem-boundary{width:100%;border-collapse:collapse;font-size:12.5px}
 .ql .mem-boundary th,.ql .mem-boundary td{padding:9px 16px;border-top:1px solid var(--line);text-align:left;vertical-align:top;line-height:1.45}
 .ql .mem-boundary thead th{border-top:0;color:var(--dim);font-size:11.5px;font-weight:500}
 .ql .mem-boundary code{font:12px var(--mono);color:var(--text);white-space:nowrap}
-/* Permissions (formerly Component trust): its own Back above the name; the checkout's path under its row. */
-.ql .perm-back{display:inline-flex;align-items:center;gap:5px;margin-bottom:6px;font-size:12.5px;color:var(--accent);text-decoration:none}
-.ql .st-l .trust-where{display:block;width:auto;margin-top:3px;padding:0 0 0 33px;background:none;color:var(--dim)}
 /* General › New tasks › Repository overrides: the count and Add override, then only the pinned repositories (six a page). */
 .ql .dfo-find{width:min(280px,calc(100% - 32px));margin:0 16px 10px}
 .ql .dfo-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,260px) max-content;align-items:center;gap:6px 16px;padding:9px 16px;border-top:1px solid var(--line)}

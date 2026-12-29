@@ -3,11 +3,10 @@
 
 import type { Step } from "../core/docs/names.ts"
 import { splitSections } from "../core/docs/sections.ts"
-import { validateComponentTree } from "../core/factory/components/manifest.ts"
 import { componentEngine } from "../core/factory/index.ts"
 import { PAGE_STEP, stagePage } from "../core/factory/page-schema.ts"
+import { resolvePinnedComponent } from "../core/factory/pinned-texts.ts"
 import { resolvePlanLayout } from "../core/factory/plan-sections.ts"
-import { hasValidGrant } from "../core/factory-runtime/component-consent.ts"
 import {
   extractQlDataFences,
   projectComponentSection,
@@ -22,7 +21,6 @@ import type { ComponentRef, ComponentRenderSpec, ResolvedFactoryRun } from "../f
 import type { PageBlockView, TaskDetail } from "./api-types.ts"
 
 type ComponentView = NonNullable<TaskDetail["componentSections"]>[number]
-type Loaded = Awaited<ReturnType<typeof componentEngine.loadComponent>>
 
 type StageComponents = {
   task: Task
@@ -38,46 +36,6 @@ type Section = {
   source: "markdown" | "fence" | "file"
   explicitData: unknown
   viewDigest: string
-  origin: "builtin" | "local" | "import"
-}
-
-function parsedRenderSpec(loaded: Loaded) {
-  if (!loaded.rawFiles["component.yaml"]) return undefined
-  return validateComponentTree({
-    ref: loaded.descriptor.ref,
-    origin: loaded.descriptor.origin,
-    folderName: loaded.descriptor.name,
-    relDir: loaded.descriptor.relDir,
-    rawFiles: loaded.rawFiles,
-    trust: loaded.descriptor.trust,
-    gitShareState: loaded.descriptor.gitShareState,
-    usedBy: loaded.descriptor.usedBy,
-  }).renderSpec
-}
-
-async function consentToView(
-  ctx: Ctx,
-  plan: StageComponents,
-  ref: ComponentRef,
-  loaded: Loaded,
-  section: Section,
-) {
-  const { render } = section
-  if (render.tier !== 2) return
-  const consented =
-    section.origin === "builtin" ||
-    (await hasValidGrant(ctx, plan.scope, {
-      kind: "component",
-      id: ref,
-      digest: loaded.descriptor.digest,
-      capabilities: ["view"],
-    }))
-  if (!consented) {
-    // Unconsented Tier 2 degrades cleanly to its mandatory Tier 1 fallback.
-    section.render = { tier: 1, tree: render.fallback }
-  } else {
-    section.viewDigest = render.viewDigest
-  }
 }
 
 async function stageFileData(ctx: Ctx, task: Task, stageId: string): Promise<unknown> {
@@ -92,16 +50,17 @@ async function stageFileData(ctx: Ctx, task: Task, stageId: string): Promise<unk
 
 /** Fills the section from the component as it loads; whatever loaded before a failure stays. */
 async function loadSection(ctx: Ctx, plan: StageComponents, ref: ComponentRef, section: Section) {
-  const loaded = await componentEngine.loadComponent(ctx, plan.scope, ref)
-  const pinned = plan.run.pinnedSpec.components[ref]
+  const { run, scope, task } = plan
+  const loaded = await resolvePinnedComponent(ctx, task.repoRoot, scope, run.pinnedSpec, ref)
+  if (!loaded) return
+  const pinned = run.pinnedSpec.components[ref]
   if (pinned && pinned.digest !== loaded.descriptor.digest) return
-  section.origin = loaded.descriptor.origin
   section.title = loaded.descriptor.title || ref
   section.source = loaded.descriptor.dataSource ?? "fence"
-  const renderSpec = parsedRenderSpec(loaded)
+  const { renderSpec } = loaded
   if (renderSpec) {
     section.render = renderSpec
-    await consentToView(ctx, plan, ref, loaded, section)
+    if (renderSpec.tier === 2) section.viewDigest = renderSpec.viewDigest
   }
   if (section.explicitData === undefined && section.source === "file" && plan.stageId)
     section.explicitData = await stageFileData(ctx, plan.task, plan.stageId)
@@ -120,7 +79,6 @@ async function projectOneComponent(
     source: "fence",
     explicitData: fence?.data ?? undefined,
     viewDigest: "",
-    origin: compMeta?.origin ?? "local",
   }
   try {
     await loadSection(ctx, plan, ref, section)

@@ -3,17 +3,28 @@ import { catalog } from "#factory-components"
 import type { Ctx } from "../../ctx.ts"
 import {
   COMPONENTS_REPO_DIR,
+  type ComponentScope,
   FACTORIES_REPO_DIR,
   type FactoryDiscoveryEntry,
   type FactoryRef,
   type FactorySpec,
+  PERSONAL_FACTORIES_DIR,
   RESERVED_FACTORY_NAMES,
 } from "../../factory-contracts.ts"
 import { byCode } from "../code-order.ts"
 import { checkoutIdOf } from "../factory-runtime/paths.ts"
 import { computeRecordTreeDigest, type RawTreeFile, readRepoFolder } from "./components/digest.ts"
 import { builtinComponentMap, repoFolderNames } from "./components/resolve.ts"
+import { contentDigestOf, withComponents } from "./content-digest.ts"
 import { computeGitVisibility } from "./git-visibility.ts"
+import {
+  type FactoryFolder,
+  findFactoryFolder,
+  personalFolder,
+  readFactoryFolder,
+  repositoryFolder,
+} from "./personal.ts"
+import { personalDir } from "./personal-dir.ts"
 import { type BuiltinBlueprintName, readBuiltinBlueprintFiles } from "./standard.ts"
 import { validateFactoryFiles } from "./validator.ts"
 
@@ -46,64 +57,105 @@ function summarizeTriggers(spec: FactorySpec): string {
   return "Manual · Board · Issue"
 }
 
-async function discoverLocalFactoryEntry(
+const validateFolder = (
   ctx: Ctx,
   checkoutRoot: string,
-  scope: { projectId: string; checkoutId: string },
-  name: string,
-): Promise<FactoryDiscoveryEntry | null> {
-  const relDir = `${FACTORIES_REPO_DIR}/${name}`
-  const tree = await readRepoFolder(ctx, checkoutRoot, relDir)
-  if (!tree.files["factory.yaml"] && tree.symlinks.length === 0) return null
-  const validated = await validateFactoryFiles({
-    id: name,
+  scope: ComponentScope,
+  id: string,
+  { relDir, files, links }: FactoryFolder,
+) =>
+  validateFactoryFiles({
+    id,
     builtIn: false,
     relDir,
-    rawFiles: tree.files,
-    links: tree.symlinks,
+    rawFiles: files,
+    links,
     ctx,
     checkoutRoot,
     scope,
   })
-  const closureRelPaths = Object.keys(tree.files).map((p) => `${relDir}/${p}`)
-  for (const compRef of Object.keys(validated.spec.components)) {
+
+/** How far Git shares a repository's factory, with the components it uses. */
+async function shareStateOf(
+  ctx: Ctx,
+  checkoutRoot: string,
+  { relDir, files }: FactoryFolder,
+  { components }: FactorySpec,
+): Promise<FactoryDiscoveryEntry["gitShareState"]> {
+  if (personalDir(relDir) !== undefined) return "not-a-repo"
+  const closureRelPaths = Object.keys(files).map((p) => `${relDir}/${p}`)
+  for (const compRef of Object.keys(components)) {
     if (!compRef.startsWith("local/")) continue
     const compDir = `${COMPONENTS_REPO_DIR}/${compRef.slice("local/".length)}`
     const compTree = await readRepoFolder(ctx, checkoutRoot, compDir)
     for (const file of Object.keys(compTree.files)) closureRelPaths.push(`${compDir}/${file}`)
   }
-  const visibility = await computeGitVisibility(ctx, checkoutRoot, closureRelPaths)
+  return (await computeGitVisibility(ctx, checkoutRoot, closureRelPaths)).overall
+}
+
+async function ownFactoryEntry(
+  ctx: Ctx,
+  checkoutRoot: string,
+  scope: ComponentScope,
+  name: string,
+  folder: FactoryFolder,
+): Promise<FactoryDiscoveryEntry> {
+  const { spec, valid, diagnostics } = await validateFolder(ctx, checkoutRoot, scope, name, folder)
   return {
     id: name,
-    name: validated.spec.name,
-    ...(validated.spec.description ? { description: validated.spec.description } : {}),
+    name: spec.name,
+    ...(spec.description ? { description: spec.description } : {}),
     builtIn: false,
-    ...(validated.spec.extendsRef ? { extendsRef: validated.spec.extendsRef } : {}),
-    kind: validated.spec.kind,
-    taskTypes: validated.spec.taskTypes,
-    relDir,
-    valid: validated.valid && !RESERVED_FACTORY_NAMES.includes(name),
-    errorCount: validated.diagnostics.filter((d) => d.severity === "error").length,
-    warningCount: validated.diagnostics.filter((d) => d.severity === "warning").length,
-    stageCount: validated.spec.blueprint.stageOrder.length,
-    stages: stageEntries(validated.spec),
-    triggerSummary: summarizeTriggers(validated.spec),
-    gitShareState: visibility.overall,
+    ...(personalDir(folder.relDir) === undefined ? {} : { personal: true }),
+    contentDigest: contentDigestOf(folder, spec),
+    ...(spec.extendsRef ? { extendsRef: spec.extendsRef } : {}),
+    kind: spec.kind,
+    ...(spec.background ? { background: true as const } : {}),
+    taskTypes: spec.taskTypes,
+    relDir: folder.relDir,
+    valid: valid && !RESERVED_FACTORY_NAMES.includes(name),
+    errorCount: diagnostics.filter((d) => d.severity === "error").length,
+    warningCount: diagnostics.filter((d) => d.severity === "warning").length,
+    stageCount: spec.blueprint.stageOrder.length,
+    stages: stageEntries(spec),
+    triggerSummary: summarizeTriggers(spec),
+    gitShareState: await shareStateOf(ctx, checkoutRoot, folder, spec),
   }
 }
 
-/** Discovers built-in `ql/standard` and all repo-local factories under `.qualitylayer/factories/*`. */
+/**
+ * The person's own factories as this checkout sees them, apart from those whose name is `taken`
+ * there. Without a repository, `checkoutRoot` is the state home.
+ */
+export async function discoverPersonalFactories(
+  ctx: Ctx,
+  checkoutRoot: string,
+  scope: ComponentScope,
+  taken: ReadonlySet<string> = new Set(),
+): Promise<FactoryDiscoveryEntry[]> {
+  const entries: FactoryDiscoveryEntry[] = []
+  for (const name of await repoFolderNames(ctx, ctx.home, "factories")) {
+    const folder = taken.has(name) ? null : await readFactoryFolder(ctx, personalFolder(ctx, name))
+    if (folder) entries.push(await ownFactoryEntry(ctx, checkoutRoot, scope, name, folder))
+  }
+  return entries
+}
+
+/**
+ * Every factory a checkout can use: the built-in ones, the repository's own under
+ * `.qualitylayer/factories/*` and the person's. With `ownOnly`, the repository's alone.
+ */
 export async function discoverFactoriesForCheckout(
   ctx: Ctx,
   checkoutRoot: string,
   repoId: string,
-  includeBuiltins = true,
+  ownOnly = false,
 ): Promise<{ checkoutId: string; entries: FactoryDiscoveryEntry[] }> {
   const checkoutId = checkoutIdOf(checkoutRoot)
   const scope = { projectId: repoId, checkoutId }
   const entries: FactoryDiscoveryEntry[] = []
 
-  for (const name of includeBuiltins ? galleryNames() : []) {
+  for (const name of ownOnly ? [] : galleryNames()) {
     const standardTree = readBuiltinBlueprintFiles(name)
     const standardValidated = await validateFactoryFiles({
       id: `ql/${name}`,
@@ -124,6 +176,7 @@ export async function discoverFactoriesForCheckout(
       builtIn: true,
       ...(preview ? { preview } : {}),
       kind: standardValidated.spec.kind,
+      ...(standardValidated.spec.background ? { background: true as const } : {}),
       taskTypes: standardValidated.spec.taskTypes,
       relDir: null,
       valid: standardValidated.valid,
@@ -136,8 +189,12 @@ export async function discoverFactoriesForCheckout(
     })
   }
   for (const name of await repoFolderNames(ctx, checkoutRoot, FACTORIES_REPO_DIR)) {
-    const discovered = await discoverLocalFactoryEntry(ctx, checkoutRoot, scope, name)
-    if (discovered) entries.push(discovered)
+    const folder = await readFactoryFolder(ctx, repositoryFolder(checkoutRoot, name))
+    if (folder) entries.push(await ownFactoryEntry(ctx, checkoutRoot, scope, name, folder))
+  }
+  if (!ownOnly) {
+    const taken = new Set(entries.map(({ id }) => id))
+    entries.push(...(await discoverPersonalFactories(ctx, checkoutRoot, scope, taken)))
   }
 
   return { checkoutId, entries }
@@ -162,7 +219,7 @@ export function galleryNames(): BuiltinBlueprintName[] {
     .sort(standardFirst)
 }
 
-/** Loads one factory (built-in `ql/standard` or repo-local) with its raw files & tree digest. */
+/** Loads one factory (built-in, the repository's or the person's) with its raw files & tree digest. */
 export async function loadFactoryForCheckout(
   ctx: Ctx,
   checkoutRoot: string,
@@ -199,27 +256,14 @@ export async function loadFactoryForCheckout(
     RESERVED_FACTORY_NAMES.includes(ref.factoryId)
   )
     throw new Error(`Invalid factory id: ${ref.factoryId}`)
-  const relDir = `${FACTORIES_REPO_DIR}/${ref.factoryId}`
-  const tree = await readRepoFolder(ctx, checkoutRoot, relDir)
-  if (!tree.files["factory.yaml"] && tree.symlinks.length === 0) {
+  const folder = await findFactoryFolder(ctx, checkoutRoot, ref.factoryId)
+  if (!folder) {
     const shipped = galleryNames().some((name) => name === ref.factoryId)
     throw new Error(
-      `Factory "${ref.factoryId}" not found at ${relDir}/factory.yaml${shipped ? `. The built-in one is ql/${ref.factoryId}` : ""}`,
+      `Factory "${ref.factoryId}" not found at ${FACTORIES_REPO_DIR}/${ref.factoryId}/factory.yaml or in ${PERSONAL_FACTORIES_DIR}/${shipped ? `. The built-in one is ql/${ref.factoryId}` : ""}`,
     )
   }
-  const validated = await validateFactoryFiles({
-    id: ref.factoryId,
-    builtIn: false,
-    relDir,
-    rawFiles: tree.files,
-    links: tree.symlinks,
-    ctx,
-    checkoutRoot,
-    scope,
-  })
-  return {
-    spec: validated.spec,
-    treeDigest: computeRecordTreeDigest(tree.files),
-    rawFiles: tree.files,
-  }
+  const { spec } = await validateFolder(ctx, checkoutRoot, scope, ref.factoryId, folder)
+  const treeDigest = withComponents(computeRecordTreeDigest(folder.files), spec.components)
+  return { spec, treeDigest, rawFiles: folder.files }
 }

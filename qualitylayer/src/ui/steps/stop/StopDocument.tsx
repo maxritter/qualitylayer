@@ -2,6 +2,7 @@
 // draw, and a page that is still being drawn all read here; the decision is the same.
 
 import { type ReactNode, useRef } from "react"
+import { personalDir } from "../../../core/factory/personal-dir.ts"
 import type { ProofRow } from "../../../core/stop/types.ts"
 import type { ComponentSectionView, ResolvedFactoryRun } from "../../../factory-contracts.ts"
 import { LiveComponent } from "../../components-protocol/index.ts"
@@ -36,7 +37,11 @@ function StopComponent({
         {...(run === null
           ? {}
           : {
-              scope: { projectId: run.projectId, checkoutId: run.checkoutId },
+              scope: {
+                projectId: run.projectId,
+                checkoutId: run.checkoutId,
+                personal: personalDir(run.pinnedSpec.relDir),
+              },
               runId: run.runId,
             })}
       />

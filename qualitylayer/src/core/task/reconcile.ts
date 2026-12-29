@@ -166,7 +166,7 @@ export async function reconcile(ctx: Ctx, task: Task): Promise<Result<Task>> {
     // No changed text against the copy kept at approval: what moved is not in the words.
     const silent =
       moved === "" && finding.drifted !== undefined
-        ? `\nThe text of ${finding.drifted.join(", ")} is as approved: a front matter field or an attached artifact differs, or an answer was recorded again since the approval.`
+        ? `\nThe text of ${finding.drifted.join(", ")} is as approved: its agents' file (${finding.drifted.map((name) => `agents/${name}`).join(", ")}), a front matter field or an attached artifact differs, or an answer was recorded again since the approval.`
         : ""
     return err({
       code: "state_mismatch",

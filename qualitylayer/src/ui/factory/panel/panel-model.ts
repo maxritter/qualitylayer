@@ -1,10 +1,7 @@
 // Everything the panel beside the drawing needs of the open factory.
 
 import type {
-  ComponentBrowserApi,
   ComponentDescriptor,
-  ComponentGrant,
-  ComponentScope,
   FactoryRunRow,
   FactorySpec,
   FactoryTeammateReadiness,
@@ -67,12 +64,6 @@ export type PanelModel = {
   /** Saves a setting of this computer; without it nobody can change one here. */
   onSettings: ((patch: unknown) => Promise<void>) | null
   components: readonly ComponentDescriptor[]
-  consent: {
-    componentsApi: ComponentBrowserApi
-    scope: ComponentScope
-    grantsEpoch: number
-    onGrantsUpdated: (nextEpoch: number, grant?: ComponentGrant) => void
-  }
   readText: (relPath: string) => Promise<string>
   onStage: (stageId: string | null) => void
   onRuns: (stageId?: string) => void

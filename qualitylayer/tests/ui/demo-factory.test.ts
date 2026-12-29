@@ -14,7 +14,7 @@ import { resolveRepo } from "../../src/core/paths.ts"
 import { registerProject } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { componentRoute } from "../../src/server/component-routes.ts"
-import { builtinFactories } from "../../src/server/factory-control.ts"
+import { factoriesEverywhere } from "../../src/server/factory-control.ts"
 import {
   DEMO_REPO_FACTORIES,
   type DemoFactoryCatalog,
@@ -44,7 +44,7 @@ async function liveCatalog(): Promise<DemoFactoryCatalog> {
   const home = await mkdtemp(join(tmpdir(), "ql-demo-factories-"))
   homes.push(home)
   const ctx = realCtx({ cwd: home, env: { ...process.env, HOME: home, QUALITYLAYER_HOME: home } })
-  const entries = await builtinFactories(ctx)
+  const entries = await factoriesEverywhere(ctx)
   const factories: DemoFactoryCatalog["factories"] = {}
   for (const entry of entries) {
     const ref = { projectId: "", checkoutId: "", factoryId: entry.id }
@@ -83,11 +83,7 @@ async function liveComponent(
   await registerProject(ctx, repo.data)
   const ask = async (path: string, init?: RequestInit) => {
     const url = new URL(`http://demo.test/api/components/${path}`)
-    const response = await componentRoute(
-      { ctx, humanSessionId: null },
-      new Request(url, init),
-      url,
-    )
+    const response = await componentRoute({ ctx }, new Request(url, init), url)
     return (await response?.json()) as Record<string, unknown>
   }
   const projectId = repo.data.id
@@ -197,10 +193,12 @@ describe("the demo's built-in blueprints", () => {
       "ql/data-logic-change",
       "ql/delivery",
       "ql/docs-and-release",
+      "ql/health-check",
       "ql/hotfix",
       "ql/migration-zero-downtime",
       "ql/performance-fix",
       "ql/pr-review-triage",
+      "ql/quick-change",
       "ql/security-hardening",
       "ql/standard",
       "ql/version-upgrade",

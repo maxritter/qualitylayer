@@ -1,8 +1,11 @@
-// `POST /api/factories/commit`: writes a reviewed draft into the checkout, unless its files moved on.
+// `POST /api/factories/commit`: writes a reviewed draft where its factory lies, unless its files moved on.
 
 import { dirname } from "node:path"
 import { followLiveFactory } from "../core/factory/draft.ts"
 import { factoryEngine } from "../core/factory/index.ts"
+import { draftedFolder, NOT_IN_GIT, type OwnFolder } from "../core/factory/personal.ts"
+import { personalDir } from "../core/factory/personal-dir.ts"
+import { resolveContainedPath } from "../core/factory-runtime/paths.ts"
 import type { Ctx } from "../ctx.ts"
 import {
   type FactoryDraftPayload,
@@ -11,16 +14,24 @@ import {
 } from "../factory-contracts.ts"
 import { computeGitVisibility } from "./factory-git-visibility.ts"
 import {
+  assertValidRepoItemName,
   errJson,
   forbiddenWatchOnly,
-  joinFactoryDir,
   okJson,
   resolveCheckout,
-  resolveFactoryFileInsideCheckout,
   sha256,
 } from "./factory-helpers.ts"
 import type { FactoryRouteDeps } from "./factory-routes.ts"
 import { body } from "./http-result.ts"
+
+/** Where the draft's factory is looked for; without a project only the person's own is changed. */
+async function checkoutOf(ctx: Ctx, { ref, baseTreeDigest }: FactoryDraftPayload) {
+  if (ref.projectId !== "") return resolveCheckout(ctx, ref.projectId, ref.checkoutId)
+  const folder = await draftedFolder(ctx, ctx.home, { ref, baseTreeDigest })
+  return personalDir(folder.relDir) === undefined
+    ? null
+    : { projectId: "", checkoutId: "", root: ctx.home }
+}
 
 async function draftFactory(
   deps: FactoryRouteDeps,
@@ -29,7 +40,7 @@ async function draftFactory(
   if (!draft?.ref || !Array.isArray(draft.files)) {
     return errJson(400, "bad_args", "Expected a FactoryDraftPayload.")
   }
-  const checkout = await resolveCheckout(deps.ctx, draft.ref.projectId, draft.ref.checkoutId)
+  const checkout = await checkoutOf(deps.ctx, draft)
   if (!checkout) return errJson(404, "not_found", "Project or checkout not found.")
   const ref: FactoryRef = {
     projectId: checkout.projectId,
@@ -49,14 +60,13 @@ async function draftFactory(
 /** Optimistic concurrency check: every file's `expectedDigest` is verified before anything is written. */
 async function draftTargets(
   ctx: Ctx,
-  root: string,
-  relDir: string,
+  { root, dir }: OwnFolder,
   files: FactoryDraftPayload["files"],
 ) {
   const conflicts: Array<{ relPath: string; diskDigest: string; diskContent: string }> = []
   const resolvedTargets: Array<{ abs: string; relPath: string; content: string }> = []
   for (const file of files) {
-    const abs = resolveFactoryFileInsideCheckout(root, relDir, file.relPath, true)
+    const abs = resolveContainedPath(root, `${dir}/${file.relPath}`, { allowMissingLeaf: true })
     const exists = await ctx.fs.exists(abs)
     const diskContent = exists ? await ctx.fs.readFile(abs) : ""
     const diskDigest = exists ? sha256(diskContent) : ""
@@ -88,13 +98,9 @@ export async function handleCommitDraft(
   }
 
   const factoryName = ref.factoryId.replace(/^local\//, "")
-  const relDir = joinFactoryDir(factoryName)
-  const { conflicts, resolvedTargets } = await draftTargets(
-    deps.ctx,
-    factory.root,
-    relDir,
-    draft.files,
-  )
+  assertValidRepoItemName(factoryName)
+  const folder = await draftedFolder(deps.ctx, factory.root, draft)
+  const { conflicts, resolvedTargets } = await draftTargets(deps.ctx, folder, draft.files)
 
   if (conflicts.length > 0) {
     return Response.json(
@@ -107,13 +113,15 @@ export async function handleCommitDraft(
     await deps.ctx.fs.mkdir(dirname(target.abs))
     await deps.ctx.fs.atomicWrite(target.abs, target.content)
   }
-  await followLiveFactory(deps.ctx, { ...ref, root: factory.root }, factoryName)
+  if (ref.projectId !== "")
+    await followLiveFactory(deps.ctx, { ...ref, root: factory.root }, factoryName)
 
   const reloaded = await engine.loadFactory(deps.ctx, ref)
-  const relPaths = resolvedTargets.map((t) =>
-    t.relPath.startsWith(`${relDir}/`) ? t.relPath : `${relDir}/${t.relPath}`,
-  )
-  const gitVisibility = await computeGitVisibility(deps.ctx, factory.root, relPaths)
+  const relPaths = resolvedTargets.map((t) => `${folder.relDir}/${t.relPath}`)
+  const gitVisibility =
+    personalDir(folder.relDir) === undefined
+      ? await computeGitVisibility(deps.ctx, factory.root, relPaths)
+      : NOT_IN_GIT
   deps.onMutated?.()
   return okJson({
     saved: true,

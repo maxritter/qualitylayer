@@ -19,13 +19,17 @@ const ENDLESS_FALLBACK_MS = 30_000
 /**
  * How long one wait lasts in milliseconds: `--wait-seconds`, the env override, or 540 s, under the
  * ten minutes an agent gives a command. An agent whose next turn starts when a background command
- * ends needs no such end: its wait lasts until there is something to say.
+ * ends needs no such end: its wait lasts until there is something to say. Nor does Codex, which keeps
+ * a command as a session of its own and polls it: each end would only cost it more calls.
  */
 export function waitSliceMs(ctx: Ctx, seconds?: number): number {
   if (seconds !== undefined) return seconds * 1000
   const override = Number(ctx.env.get("QUALITYLAYER_WAIT_SLICE_MS"))
   if (Number.isFinite(override) && override > 0) return override
-  return commandEndWakes(detectAgent(ctx.env)) ? Number.POSITIVE_INFINITY : DEFAULT_WAIT_SLICE_MS
+  const agent = detectAgent(ctx.env)
+  return commandEndWakes(agent) || agent === "codex"
+    ? Number.POSITIVE_INFINITY
+    : DEFAULT_WAIT_SLICE_MS
 }
 
 export const TASK_GONE = "This task is archived or gone. Run `qualitylayer next --json`."

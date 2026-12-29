@@ -35,20 +35,31 @@ export function updateParameterDefaultInYaml(
 /** How the factory runs: a key of the factory itself, shown among its settings. */
 export const RUNS_KEY = "runs"
 
-function setRunsInYaml(lines: string[], value: string): string {
+/** Where `key` stands among the factory's own keys, or where a new one goes, and their indentation. */
+function factoryKey(lines: readonly string[], key: string) {
   const root = lines.findIndex((line) => /^x-qualitylayer:\s*(?:#.*)?$/.test(line))
-  if (root === -1) throw new Error("Set it in the YAML: this factory has no x-qualitylayer block.")
+  if (root === -1) return null
   const after = lines.slice(root + 1)
   const end = after.findIndex((line) => !isBlankOrComment(line) && indentOf(line) === 0)
   const own = end === -1 ? after : after.slice(0, end)
-  const indent = indentOf(own.find((line) => !isBlankOrComment(line)) ?? "  ")
-  const at = (key: string) =>
-    own.findIndex((line) => line.startsWith(`${" ".repeat(indent)}${key}:`))
-  const written = `${" ".repeat(indent)}${RUNS_KEY}: ${value}`
-  const stands = at(RUNS_KEY)
-  if (stands === -1) lines.splice(root + 2 + at("kind"), 0, written)
-  else lines[root + 1 + stands] = written
+  const indent = " ".repeat(indentOf(own.find((line) => !isBlankOrComment(line)) ?? "  "))
+  const at = (name: string) => own.findIndex((line) => line.startsWith(`${indent}${name}:`))
+  const stands = at(key)
+  return { exists: stands !== -1, at: root + 1 + (stands === -1 ? at("kind") + 1 : stands), indent }
+}
+
+function setRunsInYaml(lines: string[], value: string): string {
+  const key = factoryKey(lines, RUNS_KEY)
+  if (!key) throw new Error("Set it in the YAML: this factory has no x-qualitylayer block.")
+  lines.splice(key.at, key.exists ? 1 : 0, `${key.indent}${RUNS_KEY}: ${value}`)
   return lines.join("\n")
+}
+
+/** How the text has the factory run; undefined where it says nothing about it. */
+export function runsInYaml(yaml: string): string | undefined {
+  const lines = yaml.split(/\r?\n/)
+  const key = factoryKey(lines, RUNS_KEY)
+  return key?.exists ? inlineValue(`{ ${(lines[key.at] ?? "").trim()} }`, RUNS_KEY) : undefined
 }
 
 /** Words YAML reads as true, false or nothing when they stand without quotes. */

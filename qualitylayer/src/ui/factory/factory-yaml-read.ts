@@ -1,7 +1,7 @@
 // The values the panel can change, read back from the person's unsaved factory.yaml: what stands there
 // is what a save writes, so the panel and the drawing show it.
 import type { FactoryParameterDef, FactorySpec, FactoryStageDef } from "../../factory-contracts.ts"
-import { valueInYaml } from "./factory-yaml-edit.ts"
+import { runsInYaml, valueInYaml } from "./factory-yaml-edit.ts"
 import { stageKeyInYaml } from "./stage-page-yaml.ts"
 import type { ParamValue } from "./standard-config.ts"
 
@@ -36,9 +36,11 @@ const mapped = <Value>(record: Readonly<Record<string, Value>>, change: (value: 
 
 /** The factory as a save of this text leaves it, as far as the panel changes it. */
 export function editedSpec(spec: FactorySpec, yaml: string): FactorySpec {
-  const { blueprint } = spec
+  const { blueprint, background, ...rest } = spec
+  const alone = (runsInYaml(yaml) ?? (background && "background")) === "background"
   return {
-    ...spec,
+    ...rest,
+    ...(alone ? { background: true as const } : {}),
     parameters: mapped(spec.parameters, (def) => withDefault(def, yaml)),
     blueprint: {
       ...blueprint,

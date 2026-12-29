@@ -469,6 +469,16 @@ test.describe("Factory Studio", () => {
     await panel.getByRole("button", { name: "Stop ignoring it" }).click()
     await expect(panel).not.toContainText("Git ignores this factory")
 
+    // How the factory runs is an edit of factory.yaml too: the row shows the choice before its Save.
+    const runs = panel.locator(".fac-pan-row", { hasText: "Runs" }).locator(".fac-pan-pick")
+    await runs.click()
+    await page.getByRole("menuitem", { name: /^Background/ }).click()
+    await expect(runs).toContainText("Background")
+    await expect(panel).toContainText("1 change not saved")
+    await runs.click()
+    await page.getByRole("menuitem", { name: /^Supervised/ }).click()
+    await expect(panel).not.toContainText("not saved")
+
     // Blueprint Visual shows stage cards with human gate labels, and a click opens the stage's settings.
     await expect(page.getByTestId("factory-blueprint-graph")).toBeVisible()
     await expect(page.getByTestId("factory-blueprint-graph")).toContainText("Final approval")

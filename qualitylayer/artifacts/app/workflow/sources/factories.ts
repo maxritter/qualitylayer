@@ -55,6 +55,7 @@ const factories = Object.values(
   builtins.factories as unknown as Record<string, { spec: FactorySpec }>,
 ).map(({ spec }) => ({
   name: spec.name,
+  ...(spec.background ? { background: true } : {}),
   stages: spec.blueprint.stageOrder.map((id) =>
     stageOf(spec, spec.blueprint.stages[id] as FactoryStageDef),
   ),

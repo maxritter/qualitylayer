@@ -52,7 +52,7 @@ A condition that does not hold records the step as `not needed`, never as passed
 
 Reach for a specialised blueprint when the shape of the work differs, not just the checks.
 
-## 14 blueprints
+## 16 blueprints
 
 **Preview** in Factories marks a blueprint still being tested, and says what is missing.
 
@@ -72,6 +72,10 @@ Reach for a specialised blueprint when the shape of the work differs, not just t
 | [`pr-review-triage`](blueprints/pr-review-triage/) | For a pull request someone else wrote. You get draft comments on its lines, ready to copy. None of its code runs, and nothing is posted. | review |
 | [`continuous-pr-maintainer`](blueprints/continuous-pr-maintainer/) | Every hour, a report on all open pull requests in this repository or the ones you list: what changed and what needs you. It only reads. | automation |
 | [`watcher`](blueprints/watcher/) | Every five minutes, a report when one of your own open pull requests changed: what is new and what needs you. It only reads. | automation |
+| [`quick-change`](blueprints/quick-change/) | Your agent makes a small change, runs checks and gets a fresh review. The change stays on your computer. | task, background |
+| [`health-check`](blueprints/health-check/) | Your agent runs project checks and scans, then reports what broke since the last round. | review, background |
+
+Background runs appear only in the factory's **Runs** tab. The agent handles each stage itself.
 
 ## Continuous automation
 

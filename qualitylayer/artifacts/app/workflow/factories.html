@@ -42,7 +42,7 @@
 <header><h1>Every factory</h1>
 <p class="lead">No factory needs a setting for its pages. Each stop already says what you review there, and that sentence is what the agent draws.</p></header>
 
-<section><h2>Click through any factory</h2><p class="sub">Read from the shipped factory files. The mark shows where a factory stops for you.</p>
+<section><h2>Click through any factory</h2><p class="sub">Read from the shipped factory files. The mark shows where a factory stops for you. Background runs appear only in the factory's Runs tab.</p>
 <div class="fx"><div class="fl" role="group" aria-label="Factory" id="fl"></div><div class="fr"><div class="track" id="track" role="group" aria-label="Stages"></div><div id="panel"></div></div></div>
 <noscript>Switch on JavaScript to click through the stages.</noscript></section>
 
@@ -101,9 +101,17 @@ const list = (stages, index) => {
     )
     .join("")}</ul>`
 }
-function moves(stages, index) {
+function moves(stages, index, background) {
   const stage = stages[index]
   const back = stage.back.filter((name) => name !== stage.name).map(text).join(" or ")
+  if (background) {
+    const rows = [["Where it appears", "Only in the factory's Runs tab. The work stays on your computer."]]
+    if (back) {
+      const rounds = stage.rounds ? `, for up to ${stage.rounds} rounds` : ""
+      rows.unshift(["A check or review finds a problem", `The agent returns to ${back}${rounds}.`])
+    }
+    return rows
+  }
   const later = stages[index + 1]
   const nextStop = stages.slice(index + 1).find((each) => each.kind === "stop")
   if (stage.kind === "report") return [["It needs you", "Then it also stands on Home."]]
@@ -118,7 +126,7 @@ function moves(stages, index) {
   return [[builds ? "Something fails" : "Something is found", found], ["It needs you", `Only for a question nobody else can answer.${nextStop ? ` Your next page is ${text(nextStop.name)}.` : ""}`]]
 }
 function draw() {
-  const { stages } = FACTORIES[at]
+  const { stages, background } = FACTORIES[at]
   const stage = stages[on]
   const code = stages.slice(0, on).some((each) => each.surface === "build") || stage.surface === "build"
   const stop = stage.kind === "stop"
@@ -128,7 +136,7 @@ function draw() {
   const decide = stop ? '<span class="fake"><span>Request changes</span><span class="on">Approve</span></span>' : ""
   const facts = stop && code ? '<div class="chips"><span><b>6 of 6</b> proven</span><span><b>All checks</b> passed</span></div>' : ""
   const page = stage.kind === "work" ? "" : `<div class="ask"><small>${stop ? "When it needs you, the agent draws" : "What a run leaves"}</small><p>${text(stage.ask)}</p>${stage.always.length > 0 ? `<small>Always on it: ${stage.always.map(text).join(", ")}</small>` : ""}</div>`
-  byId("panel").innerHTML = `<div class="ph"><h3>${text(stage.name)}</h3>${sides}${decide}</div>${facts}${page}<p class="lbl">${stage.kind === "work" ? text(stage.ask) : "Until then you see"}</p>${list(stages, on)}<dl class="why">${moves(stages, on).map(([when, then]) => `<dt>${when}</dt><dd>${then}</dd>`).join("")}</dl>`
+  byId("panel").innerHTML = `<div class="ph"><h3>${text(stage.name)}</h3>${sides}${decide}</div>${facts}${page}<p class="lbl">${stage.kind === "work" ? text(stage.ask) : "Until then you see"}</p>${list(stages, on)}<dl class="why">${moves(stages, on, background).map(([when, then]) => `<dt>${when}</dt><dd>${then}</dd>`).join("")}</dl>`
   byId("fl").querySelectorAll("button").forEach((button, i) => button.addEventListener("click", () => { at = i; on = 0; draw(); byId("fl").querySelectorAll("button")[i].focus() }))
   byId("track").querySelectorAll("button").forEach((button, i) => button.addEventListener("click", () => { on = i; draw(); byId("track").querySelectorAll("button")[i].focus() }))
 }

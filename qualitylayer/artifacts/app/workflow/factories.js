@@ -482,6 +482,53 @@ window.FACTORIES = [
   ]
  },
  {
+  "name": "Project health check",
+  "background": true,
+  "stages": [
+   {
+    "name": "What Changed",
+    "surface": "stage",
+    "kind": "work",
+    "ask": "The commits since the last health check, and the project's own check commands.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Checks & Scans",
+    "surface": "checks",
+    "kind": "work",
+    "ask": "The result of every check and scan.",
+    "rows": [
+     "Project checks",
+     "Secrets",
+     "Dependencies",
+     "Workflows"
+    ],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Report",
+    "surface": "stage",
+    "kind": "work",
+    "ask": "What is broken now, what is new since last time, and what to do first.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   }
+  ]
+ },
+ {
   "name": "Hotfix",
   "stages": [
    {
@@ -775,6 +822,57 @@ window.FACTORIES = [
     "publishes": false,
     "skips": false,
     "rounds": null
+   }
+  ]
+ },
+ {
+  "name": "Quick change",
+  "background": true,
+  "stages": [
+   {
+    "name": "Make the Change",
+    "surface": "stage",
+    "kind": "work",
+    "ask": "The change with a test that fails without it, and what was decided on the way.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Checks",
+    "surface": "checks",
+    "kind": "work",
+    "ask": "The project's checks on the change.",
+    "rows": [
+     "Project checks",
+     "Secrets"
+    ],
+    "always": [],
+    "back": [
+     "Make the Change"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": 3
+   },
+   {
+    "name": "Fresh Review",
+    "surface": "reviews",
+    "kind": "work",
+    "ask": "Verified findings with file, line and severity.",
+    "rows": [
+     "Code review"
+    ],
+    "always": [],
+    "back": [
+     "Make the Change"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": 2
    }
   ]
  },

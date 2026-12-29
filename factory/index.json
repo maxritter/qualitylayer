@@ -4,7 +4,7 @@
   "files": {
     "LICENSE": "02a7b2e930e4b4907e0a3238a0e78dfa49fe66ea5eb59be5862beab13cace070",
     "NOTICE": "4681afd3f3dba5a59b8845fda950eee17834203dc05169aff8c6c6faa5aa257f",
-    "README.md": "53e7ef5e34cd48325430d2bfe7069c172c750f57d93c50908578eaef4c9f27f0",
+    "README.md": "168a673b65e69d895be40a0a1224d997700380ce855bbd764b47cccc30920458",
     "blocks/plan/backward-compat-matrix/README.md": "34468a0fc670a5f28792fc2f522583e0931ba9774a689ad1acbd4d67c5d56ef2",
     "blocks/plan/backward-compat-matrix/component.yaml": "54c4b41b350f23ba9d5adf947118da3470873cdfa4678ee0be0609a1b58b99de",
     "blocks/plan/backward-compat-matrix/data.schema.json": "b7cb76c93f7633e7b70811ff34290949cb0dc121b662c1dc6dbe509af0fff060",

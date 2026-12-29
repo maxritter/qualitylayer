@@ -58,7 +58,7 @@ function useStageRecord(
 /** The stage's own words; null while they are being read. */
 export function useStageText(
   task: TaskDetail,
-  { surface, stage, run, attempt, body, hold }: StageView,
+  { surface, run, attempt, body, hold }: StageView,
   api: Api | undefined,
 ): string | null {
   const own = surface === "stage" && body === "document"
@@ -73,5 +73,5 @@ export function useStageText(
   )
   if (surface === "review") return error === null ? review : ""
   if (!own) return ""
-  return [output, record, attempt?.error, stage?.outputs].find(Boolean) ?? ""
+  return output || record
 }

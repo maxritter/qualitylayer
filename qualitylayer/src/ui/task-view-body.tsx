@@ -403,6 +403,7 @@ export function TaskPrimaryBody(opts: TaskPrimaryBodyProps) {
           reload={reload}
           approvalActive={approvalActive}
           onSelectAttempt={onSelectAttempt}
+          onOpenStage={(id) => opts.open(`stage:${id}`)}
         />
       </ArtifactHostProvider>
     )

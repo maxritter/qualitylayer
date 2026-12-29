@@ -14,6 +14,7 @@ import { StageBlockedCard } from "../factory/StageBlockedCard.tsx"
 import { BuildStage } from "../implement/BuildStage.tsx"
 import { stepActivity } from "../readiness.ts"
 import { StageFrame, type StageFrameProps } from "../StageFrame.tsx"
+import { StageCard } from "../stage-card/StageCard.tsx"
 import { ReviewCandidate } from "../verify/ReviewCandidate.tsx"
 import type { StageItems } from "./items.ts"
 import { agentsOn, factoryPlace, isCurrent, placeKey, type StagePlace } from "./place.ts"
@@ -35,7 +36,7 @@ export type StageProgressProps = {
 
 /** What an empty list says: what the agent does right now, else what will stand here. */
 function emptyWords(task: TaskDetail, place: StagePlace, now: number): string {
-  const { surface, stage } = place
+  const { surface } = place
   const activity = isCurrent(task, place) ? stepActivity(task, now) : undefined
   if (activity) return activity
   if (surface === "build")
@@ -43,8 +44,6 @@ function emptyWords(task: TaskDetail, place: StagePlace, now: number): string {
       ? "The steps appear here as soon as the agent lists them."
       : "The agent kept no list of steps."
   if (surface === "plan") return "The Plan opens here when it is ready."
-  if (surface === "stage")
-    return stage?.description ?? stage?.outputs ?? "Nothing was written down."
   return "The checks appear here when they start."
 }
 
@@ -85,6 +84,14 @@ function StageItemsBody({
   // is guessed.
   const idle = items.every((item) => item.state !== "working")
   const doing = agentsOn(task, view, now).active && idle ? stepActivity(task, now) : undefined
+  const place = view.surface === "stage" ? factoryPlace(view) : null
+  if (place !== null)
+    return (
+      <>
+        <StageList title={title} items={items} now={now} />
+        <StageCard task={task} view={view} place={place} now={now} />
+      </>
+    )
   if (items.length === 0)
     return (
       <p className="sl-empty" data-testid="stage-list-empty">

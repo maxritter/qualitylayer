@@ -89,7 +89,7 @@ type Gate = FactorySpec["blueprint"]["stages"][string]["gates"][string]
 type Param = string | boolean | number | undefined
 
 /** Whether this gate stops for the person with these parameters. */
-function waitsForPerson(gate: Gate, value: (key: string) => Param) {
+export function waitsForPerson(gate: Gate, value: (key: string) => Param) {
   if (gate.kind !== "approve") return false
   const isPlan = gate.id === "plan"
   if (value("finalApproval") === "skip" && (gate.final || isPlan)) return false

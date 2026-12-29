@@ -2,6 +2,7 @@
 // own facts and the decision stand in the task's first row, the page's tools in the second. One component for every stop of every factory and for a review.
 
 import type { ReactElement, ReactNode } from "react"
+import { drawsPage } from "../../../core/stop/drawing.ts"
 import type { Api, DocSections, TaskDetail } from "../../api.ts"
 import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
 import { editHint } from "../../artifact/edit/edit-notes.ts"
@@ -9,7 +10,10 @@ import { openReviewWorkspace } from "../../review-workspace/open.ts"
 import { useBarEditing } from "../../shell/bar-slots.tsx"
 import type { StepDocument } from "../../step-page/document.ts"
 import type { StepLive } from "../../step-page/live.ts"
+import { type FactoryPlace, factoryPlace } from "../progress/place.ts"
 import { StageFrame, type StageFrameProps } from "../StageFrame.tsx"
+import { StageCard } from "../stage-card/StageCard.tsx"
+import { stageText } from "../stage-card/stage-text.ts"
 import type { StageView } from "../stage-view.ts"
 import { DrawnPage } from "./DrawnPage.tsx"
 import type { DecidedRow } from "./decided-rows.ts"
@@ -54,6 +58,8 @@ export type StopPageProps = {
   above?: ReactNode
   /** After the plain document: a factory's component panels. */
   below?: ReactNode
+  /** Opens another step of the task. */
+  onOpenStage?: ((stageId: string) => void) | undefined
   /** Another drawing of what the stage wrote (a pull request review's drafts). */
   instead?: ReactNode
 }
@@ -134,6 +140,31 @@ function Drawn({ props, stop }: Part) {
   )
 }
 
+/** An own stage without a page: its card with its component's panels. */
+function OwnStage({ props, stop, place }: Part & { place: FactoryPlace }) {
+  const { task, view, live, below } = props
+  const text = stageText(props.markdown)
+  const document = { leaveOut: IN_LINES, onProof: stop.setPoint, live }
+  return (
+    <StageCard
+      task={task}
+      view={view}
+      place={place}
+      now={stop.now}
+      kind={text?.kind}
+      onOpenStage={props.onOpenStage}
+      below={
+        <>
+          <ProofSection rows={stop.proof} onOpen={stop.setPoint} />
+          {below}
+        </>
+      }
+    >
+      {text ? <StopDocument {...document} markdown={text.markdown} proof={[]} /> : null}
+    </StageCard>
+  )
+}
+
 /** Under the drawn page its results; without one, the document that says the same. */
 function UnderPage({ props, stop }: Part) {
   const { proof, drawn, editing } = stop
@@ -148,10 +179,16 @@ function UnderPage({ props, stop }: Part) {
         column={drawn?.column ?? null}
       />
     )
+  const { task, view, instead, reading = false } = props
+  const place = view.surface === "stage" && instead === undefined ? factoryPlace(view) : null
+  // The card would stand beside a header that says its page is being drawn.
+  const drawing = place !== null && drawsPage(task, stop.now)
+  if (place !== null && !drawing && !reading)
+    return <OwnStage props={props} stop={stop} place={place} />
   return (
     <InsteadOfPage
-      reading={props.reading ?? false}
-      empty={!stop.written}
+      reading={reading}
+      empty={drawing || !stop.written}
       step={props.document?.step ?? props.view.step}
       working={stop.working}
     >

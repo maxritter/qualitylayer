@@ -15,7 +15,7 @@ export type StopPictures = {
 
 async function observeFrame(page: Page, view: StopView, theme: string, result: StopPictures) {
   const front = page.locator(".stop-frame:not([data-behind]) iframe")
-  const document = page.getByTestId("stop-document")
+  const document = page.locator('[data-testid="stop-document"],[data-testid="stage-card"]').first()
   await front.or(document).first().waitFor({ state: "visible" })
   if ((await page.locator(".stage-frame:visible").getAttribute("data-stage")) !== view.stop)
     throw new Error("The App opened another stop")
@@ -108,7 +108,9 @@ export async function captureStop(
       await page.emulateMedia({ colorScheme: theme })
       try {
         await page
-          .locator('[data-testid="stop-page"],[data-testid="stop-document"]')
+          .locator(
+            '[data-testid="stop-page"],[data-testid="stop-document"],[data-testid="stage-card"]',
+          )
           .first()
           .waitFor()
         const themed = page.locator(theme === "dark" ? "html.dark" : "html:not(.dark)")

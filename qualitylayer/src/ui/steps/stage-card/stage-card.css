@@ -1,0 +1,121 @@
+/* The card of a factory's own stage (StageCard.tsx): the list's frame and rows (progress.css) with what
+   counts now on top. */
+
+@layer components {
+  .sc-by {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ql-text-muted);
+    font-size: 13px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── What counts now ─────────────────────────────────────── */
+  .sc-top {
+    margin: 0;
+    padding: 18px 20px;
+    overflow-wrap: anywhere;
+  }
+  .sc-top + .sc-top,
+  .sc-top + dl:not(:empty) {
+    border-top: 1px solid var(--ql-line);
+  }
+  .sc-ask,
+  .sc-live {
+    display: flex;
+    align-items: baseline;
+    gap: 20px;
+    padding-inline: 22px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .sc-live {
+    background: color-mix(in srgb, var(--ql-accent) 4%, var(--ql-surface));
+  }
+  .sc-none {
+    color: var(--ql-text-muted);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* ── The result, by what it is ───────────────────────────── */
+  /* A table is as wide as its content, so a number stands near its name; a wider one scrolls, and no
+     number breaks. */
+  .sc-text .page table {
+    width: auto;
+    overflow-wrap: break-word;
+  }
+  .sc-text .page > :first-child :is(p, ul, ol, pre, table):first-child {
+    margin-top: 0;
+  }
+  .sc-text .page > :last-child :is(p, ul, ol, pre, table, blockquote):last-child {
+    margin-bottom: 0;
+  }
+  .sc[data-kind="line"] .page p {
+    font-size: 19px;
+    font-weight: 500;
+    line-height: 1.45;
+    letter-spacing: -0.01em;
+    text-wrap: pretty;
+  }
+  .sc[data-kind="log"] .stop-document {
+    max-width: none;
+  }
+  .sc[data-kind="data"] :is(th, td)[align="right"] {
+    text-align: right;
+  }
+  /* The card is the block's frame already. */
+  .sc[data-kind="log"] .page pre {
+    max-height: 460px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  /* A component's own panels under the card: as wide as it, with the same heading. */
+  .stop-document.sc-below {
+    max-width: none;
+  }
+  .sc-below:empty {
+    display: none;
+  }
+  .stop-document.sc-below > :is(.stop-proof-section, .stop-component) h2 {
+    margin-bottom: 10px;
+    font-size: 14px;
+  }
+
+  /* ── The rows ────────────────────────────────────────────── */
+  .sc dl {
+    margin: 0;
+  }
+  .sc dt {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    width: 176px;
+    color: var(--ql-text-muted);
+    font-size: 13px;
+  }
+  .sc dd {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    color: var(--ql-text);
+    font-size: 14px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .sc dd.sl-end {
+    flex: none;
+    color: var(--ql-text-muted);
+    font-size: 13px;
+  }
+}

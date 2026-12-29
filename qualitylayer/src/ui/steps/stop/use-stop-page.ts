@@ -98,7 +98,8 @@ export function useStopPage(props: StopPageProps) {
   const [point, setPoint] = useState<number | null>(null)
   const [beside, setBeside] = useState<Beside | null>(null)
   const { handle, onHandle, drawn } = useHandle(page !== null)
-  const written = markdown.trim() !== "" || instead !== undefined
+  // An own stage always has its card.
+  const written = markdown.trim() !== "" || instead !== undefined || view.surface === "stage"
   /** The page could not be read and the document stands in its place: reads the page again. */
   const retry = written ? (drawn?.failed ?? null) : null
   const onSeen = usePageSeen(task.id, stop?.stop, {

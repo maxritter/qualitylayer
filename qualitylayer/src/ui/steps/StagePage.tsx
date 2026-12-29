@@ -54,6 +54,8 @@ export type StagePageProps = {
   /** A decision is being confirmed: a component's own frame gives way to its plain drawing. */
   approvalActive?: boolean | undefined
   onSelectAttempt?: ((attemptId: string) => void) | undefined
+  /** Opens another step of the task. */
+  onOpenStage?: ((stageId: string) => void) | undefined
 }
 
 function titleOf({ stage, step, surface }: StageView): string {
@@ -143,7 +145,8 @@ export function StagePage(props: StagePageProps): ReactElement {
   const { task, view, document, sections, answers, host, live, api, reload } = props
   const root = useRef<HTMLDivElement | null>(null)
   const runs = useOptionalRuns()?.runs ?? []
-  const now = useNow(view.body === "list", 30_000)
+  // Its words change with time while agents work, and while a stop's page may still be drawn.
+  const now = useNow(view.body === "list" || view.stop?.state === "open", 30_000)
   const idle = nobodyWorks(task, runs)
   const text = useStageText(task, view, api)
   const closed = task.archived || task.stage === "shipped" || task.stage === "abandoned"
@@ -248,6 +251,7 @@ export function StagePage(props: StagePageProps): ReactElement {
       live={live}
       api={api}
       reload={reload}
+      onOpenStage={props.onOpenStage}
       tools={tools}
       above={
         <>

@@ -1,5 +1,5 @@
-// The Plan's component sections in a factory task's detail: each `ql-data` fence and each component
-// the plan stage's layout places, projected read-only with its Markdown fallback.
+// The component sections in a factory task's detail, read-only with their Markdown fallback: each `ql-data`
+// fence of the Plan, each component the plan stage's layout places, and what a stage's own component draws.
 
 import type { Step } from "../core/docs/names.ts"
 import { splitSections } from "../core/docs/sections.ts"
@@ -38,14 +38,23 @@ type Section = {
   viewDigest: string
 }
 
-async function stageFileData(ctx: Ctx, task: Task, stageId: string): Promise<unknown> {
-  const fileContent = await readStageDataFile(ctx, task.repoRoot, task.slug, stageId)
-  if (!fileContent) return undefined
-  try {
-    return JSON.parse(fileContent)
-  } catch {
-    return undefined
+/** What the agent wrote for the component: under the stage's name, or the component's where they differ. */
+async function stageFileData(
+  ctx: Ctx,
+  task: Task,
+  stageId: string,
+  ref: ComponentRef,
+): Promise<unknown> {
+  for (const name of new Set([stageId, ref.slice(ref.lastIndexOf("/") + 1)])) {
+    const fileContent = await readStageDataFile(ctx, task, name)
+    if (!fileContent) continue
+    try {
+      return JSON.parse(fileContent)
+    } catch {
+      return undefined
+    }
   }
+  return undefined
 }
 
 /** Fills the section from the component as it loads; whatever loaded before a failure stays. */
@@ -63,7 +72,7 @@ async function loadSection(ctx: Ctx, plan: StageComponents, ref: ComponentRef, s
     if (renderSpec.tier === 2) section.viewDigest = renderSpec.viewDigest
   }
   if (section.explicitData === undefined && section.source === "file" && plan.stageId)
-    section.explicitData = await stageFileData(ctx, plan.task, plan.stageId)
+    section.explicitData = await stageFileData(ctx, plan.task, plan.stageId, ref)
 }
 
 async function projectOneComponent(
@@ -167,7 +176,6 @@ async function readComponentSections(
       }).orderedSlots.flatMap((slot) => (slot.component ? [slot.component] : []))
     : []
   const refs = new Set<ComponentRef>([...fences.keys(), ...layoutRefs])
-  if (refs.size === 0) return undefined
   const plan: StageComponents = {
     task,
     run,
@@ -177,5 +185,12 @@ async function readComponentSections(
   }
   const views: ComponentView[] = []
   for (const ref of refs) views.push(await projectOneComponent(ctx, plan, ref))
-  return views
+  for (const { id, surface, component } of Object.values(run.pinnedSpec.blueprint.stages)) {
+    if (component === undefined || surface === "plan" || refs.has(component)) continue
+    const own = { ...plan, fences: new Map(), stageId: id }
+    const view = await projectOneComponent(ctx, own, component)
+    // Nothing written yet: the stage's own words stand alone.
+    if (view.data !== null) views.push(view)
+  }
+  return views.length > 0 ? views : undefined
 }

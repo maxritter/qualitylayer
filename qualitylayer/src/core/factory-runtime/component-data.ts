@@ -1,7 +1,7 @@
 // Component data projection (`ql-data` fenced JSON block, `data/<stage>.json`, or native Markdown)
 // with strict document-first degradation and zero personal memory / secret leakage.
 
-import { join } from "node:path"
+import { join, relative } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type {
   ComponentDataSource,
@@ -19,16 +19,14 @@ export { extractQlDataFences } from "./ql-data-fences.ts"
 
 const MAX_DATA_FILE_BYTES = 192 * 1024
 
-/** Read `.qualitylayer/tasks/<slug>/data/<stage>.json` safely within the checkout boundary. */
+/** Reads `data/<name>.json` of a task's folder, never outside the checkout. */
 export async function readStageDataFile(
   ctx: Ctx,
-  repoRoot: string,
-  taskSlug: string,
-  stageId: string,
+  { repoRoot, dir }: { repoRoot: string; dir: string },
+  name: string,
 ): Promise<string | null> {
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(taskSlug)) return null
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(stageId)) return null
-  const rel = join(".qualitylayer", "tasks", taskSlug, "data", `${stageId}.json`)
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name)) return null
+  const rel = relative(repoRoot, join(dir, "data", `${name}.json`))
   try {
     const abs = resolveContainedPath(repoRoot, rel)
     const size = (await ctx.fs.stat?.(abs))?.size ?? 0

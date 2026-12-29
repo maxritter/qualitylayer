@@ -14,11 +14,14 @@ import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { roundLimits } from "../../src/core/factory-runtime/round-contract.ts"
 import { realCtx } from "../../src/ctx.ts"
 import type { FactoryAutomationDef } from "../../src/factory-contracts.ts"
+import { readFactoryFields } from "../../src/server/api-detail-components.ts"
 import { taskFactoryProblem } from "../../src/server/api-projects.ts"
 import { cleanWorlds, unwrap, world } from "../helpers/stopWorld.ts"
 
 const SOURCES = join(import.meta.dir, "../../src/ui/demo/factories")
 const CARD = join(import.meta.dir, "../../../factory/examples/api-diff-card")
+
+const NOTES = join(import.meta.dir, "../../../factory/examples/release-notes")
 
 const root = await realpath(await mkdtemp(join(tmpdir(), "ql-personal-")))
 afterAll(() => rm(root, { recursive: true, force: true }))
@@ -98,7 +101,7 @@ blueprint:
       worker: lead
       prompt: Close what is open.
       to: end
-      x-qualitylayer: { surface: stage, suite: done, work: scripts/open-prs }
+      x-qualitylayer: { surface: stage, suite: done, work: scripts/open-prs, component: local/release-notes }
 `
 // `events` and `task` are keys of 16.0 that are gone: a file with them still loads.
 const HOURLY = `---
@@ -110,11 +113,12 @@ x-qualitylayer: { enabledLocally: false, events: { via: polling }, task: none }
 ---
 `
 
-test("a person's own round has its trigger, takes no Plan, and a red check holds its stage", async () => {
+test("a person's own round has its trigger, takes no Plan, draws its component, and a red check holds its stage", async () => {
   const w = await world()
   const own = join(w.ctx.home, "factories", "round")
   const put = (path: string, text: string) => Bun.write(join(own, path), text)
   await put("factory.yaml", ROUND)
+  await cp(NOTES, join(own, "components/release-notes"), { recursive: true })
   await put("automations/hourly/automation.md", HOURLY)
   await put(
     "workers/lead/worker.md",
@@ -135,7 +139,19 @@ test("a person's own round has its trigger, takes no Plan, and a red check holds
   const { task: slug } = unwrap(
     await startTaskCmd(w.ctx, ["Look after them", "--factory", "round"]),
   ) as { task: string }
-  const { runtimeDir } = await w.load(slug)
+  const task = await w.load(slug)
+  const { runtimeDir } = task
+  // What the agent wrote for the stage's component is drawn on its page; before, nothing stands there.
+  const drawn = async () => (await readFactoryFields(w.ctx, task)).componentSections
+  expect(await drawn()).toBeUndefined()
+  await Bun.write(join(task.dir, "data/release-notes.json"), '{"headline":"Two PRs closed"}')
+  expect(await drawn()).toMatchObject([
+    {
+      component: "local/release-notes",
+      title: "Release notes",
+      data: { headline: "Two PRs closed" },
+    },
+  ])
   const run = await readTaskFactoryRun(w.ctx, runtimeDir)
   const complete = (...more: string[]) =>
     factoryCmd(w.ctx, ["complete", "--attempt", run?.executingAttemptId ?? "", ...more])

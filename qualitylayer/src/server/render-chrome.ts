@@ -99,10 +99,8 @@ class ChromeKilled extends Error {}
 async function formatStartupExitError(child: Bun.Subprocess, seen: string): Promise<Error> {
   const code = await child.exited
   const signal = child.signalCode
-  const detail = seen.trim()
-  const suffix = detail
-    ? `: ${detail}`
-    : "; no startup diagnostics were produced. If your agent sandbox restricts Chrome, use its approved browser or request rendering outside that sandbox."
+  const [detail = ""] = seen.trim().split("\n")
+  const suffix = `${detail ? `: ${detail.slice(0, 200)}` : "; it said nothing"}. If your agent's sandbox stops Chrome, ask your harness for permission to run this command outside it.`
   const Reason = signal === "SIGKILL" ? ChromeKilled : Error
   return new Reason(
     `Chrome stopped before it was ready (exit ${code}${signal ? `, ${signal}` : ""})${suffix}`,

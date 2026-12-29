@@ -28,12 +28,16 @@ import { codeFindings, drawnPage, pictureFindings, taskOfHome } from "./artifact
 const NOT_SEEN =
   "Nothing can draw it here, so no picture is due. Read its source once against what it has to show, and go on; where you report on it, say that nobody saw it drawn."
 
+/** Chrome is here and did not draw: a sandbox often stops it, and asking gets the picture after all. */
+const NOT_DRAWN =
+  "Chrome is installed, but could not draw the page; the reason is in `notes`. If your sandbox stopped it, ask your harness for permission and run this command again. Where that is not possible, read the source once against what the page has to show, go on, and say where you report on it that nobody saw it drawn."
+
 type Source = { findings: { rule: string; message: string }[]; notes?: string[] }
 
 /** The source check where no browser draws the page: every follow-up that needs one is left out. */
-function undrawn<S extends Source>(source: S) {
+function undrawn<S extends Source>(source: S, next = NOT_SEEN) {
   const { then_do: _render, ...checked } = source as S & { then_do?: string }
-  return { ...checked, next: NOT_SEEN }
+  return { ...checked, next }
 }
 
 /** `artifact check --render`: the source check, then the matrix; what the page raised is a finding. */
@@ -45,8 +49,8 @@ async function renderCheck<S extends Source>(
   stopPage: string | null,
 ) {
   const chrome = findChrome((n) => ctx.env.get(n))
-  const unrendered = (reason: string) => ({
-    ...undrawn(source),
+  const unrendered = (reason: string, next?: string) => ({
+    ...undrawn(source, next),
     notes: [...(source.notes ?? []), `Not rendered, so runtime errors are unchecked: ${reason}`],
   })
   if (chrome === null) return unrendered(NO_CHROME)
@@ -64,7 +68,7 @@ async function renderCheck<S extends Source>(
       },
     )
   } catch (cause) {
-    return unrendered(cause instanceof Error ? cause.message : String(cause))
+    return unrendered(cause instanceof Error ? cause.message : String(cause), NOT_DRAWN)
   }
   const renderIssues = [
     ...collectRenderFindings(drawn),

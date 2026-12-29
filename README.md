@@ -27,8 +27,8 @@ You approve the plan and the result. Your agents write, test and review the code
 <a href="https://github.com/maxritter/qualitylayer"><img src="https://img.shields.io/github/stars/maxritter/qualitylayer?style=for-the-badge&amp;color=9d6607&amp;labelColor=30363d" alt="Stars"></a>
 
 <p>
-  <a href="#factories">Factories</a> •
   <a href="#install">Install</a> •
+  <a href="#factories">Factories</a> •
   <a href="#features">Workflow</a> •
   <a href="https://qualitylayer.dev/docs/">Docs</a> •
   <a href="https://qualitylayer.dev">Website</a> •
@@ -54,6 +54,34 @@ You approve the plan and the result. Your agents write, test and review the code
 <sub>Watch the [full-resolution video](https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026122801.mp4) or [try the demo](https://qualitylayer.dev/app-demo/?story&guide) in your browser. Fictional project.</sub>
 
 </div>
+
+---
+
+<h2 id="install">Install</h2>
+
+**[Download the App](https://qualitylayer.dev/download)**, or install it from a terminal. Setup connects your agents.
+
+macOS, Linux or WSL:
+
+```bash
+curl -fsSL https://qualitylayer.dev/install.sh | bash
+```
+
+Windows PowerShell:
+
+```powershell
+irm https://qualitylayer.dev/install.ps1 | iex
+```
+
+Then choose **+ New → Task** in the App, or ask your agent in any terminal or IDE. QualityLayer runs only when you ask for it:
+
+```text
+Using QualityLayer, add a dark mode that follows the system setting.
+```
+
+Our recommended companion is [Herdr Desktop](https://herdr.dev/): its [side panel](https://qualitylayer.dev/docs/work-in-your-agent#herdr) puts tasks and artifacts beside your agent. [Orca](https://orca.dev/) and [T3 Code](https://t3.codes/) work too.
+
+[Install guide](https://qualitylayer.dev/docs/install) · [First task](https://qualitylayer.dev/docs/first-task) · [Permissions](https://qualitylayer.dev/docs/reference/settings#permissions) · [Privacy](https://qualitylayer.dev/docs/reference/files#privacy) · [Agent skills](https://qualitylayer.dev/docs/agents/native#the-six-skills) · [Uninstall](https://qualitylayer.dev/docs/install#uninstall)
 
 ---
 
@@ -85,66 +113,6 @@ The building blocks are open source under Apache-2.0, in [`factory/`](https://gi
 | [**Blocks**](https://github.com/maxritter/qualitylayer/tree/main/factory/blocks/) and [**stages**](https://github.com/maxritter/qualitylayer/tree/main/factory/stages/) | Plan sections and whole stages. The [protocol](https://github.com/maxritter/qualitylayer/blob/main/factory/protocol/PROTOCOL.md) says how a block plugs in |
 
 Add your own with `qualitylayer component init`, or ask your agent to write one. [Building blocks guide](https://qualitylayer.dev/docs/factories/components) · [Factory schema](https://qualitylayer.dev/docs/reference/factory-schema)
-
----
-
-<h2 id="install">Install</h2>
-
-**[Download the App](https://qualitylayer.dev/download)** for macOS, Windows or Linux. Setup installs the CLI and connects your agents.
-
-By default, agents edit files and run commands without asking, including Claude Code and Codex outside QualityLayer. To keep their prompts, run `qualitylayer settings set perm own`.
-
-From a terminal on macOS, Linux or WSL:
-
-```bash
-curl -fsSL https://qualitylayer.dev/install.sh | bash
-```
-
-In Windows PowerShell:
-
-```powershell
-irm https://qualitylayer.dev/install.ps1 | iex
-```
-
-You’ll need [Git](https://git-scm.com/downloads). [Other agents](https://qualitylayer.dev/docs/agents/other) can use the CLI. To work over SSH, open **Settings › Machines**. [Install guide](https://qualitylayer.dev/docs/install)
-
-[**Herdr Desktop**](https://herdr.dev/) is our recommended companion: its [side panel](https://qualitylayer.dev/docs/work-in-your-agent#herdr) puts tasks and artifacts beside your agent. [Orca](https://orca.dev/), [T3 Code](https://t3.codes/) or any terminal or IDE work too.
-
-Your code and task files stay on machines you control until you share them. Your agent may send context to its provider. [Files and privacy](https://qualitylayer.dev/docs/reference/files#privacy)
-
-<details>
-<summary><b>Uninstall</b></summary>
-
-Run `qualitylayer uninstall`. Your plans stay on disk. If the command is unavailable on Windows, run `& ([scriptblock]::Create((irm https://qualitylayer.dev/install.ps1))) -Uninstall`.
-
-</details>
-
-### Quick start
-
-In the App, choose **+ New → Task**, pick your repository and agent, and try:
-
-```text
-Add a dark mode that follows the system setting.
-```
-
-Answer its questions, approve the Plan, then approve the result. In a terminal or IDE, ask your agent *“Using QualityLayer, add a dark mode that follows the system setting.”* QualityLayer runs only when you ask for it.
-
-[First task](https://qualitylayer.dev/docs/first-task) · [Custom factories](https://qualitylayer.dev/docs/factories) · [Chat](https://qualitylayer.dev/docs/chat)
-
-<details>
-<summary><b>Five agent skills</b></summary>
-
-| Skill | For |
-| --- | --- |
-| `ql-workflow` | Plan, implement and verify a change |
-| `ql-chat` | Chat without workflow steps |
-| `ql-artifact` | Clickable mockups and diagrams |
-| `ql-quality` | Code health and security scans |
-| `ql-manage` | Tasks, settings and setup |
-
-[More about the skills](https://qualitylayer.dev/docs/agents/native#the-six-skills)
-
-</details>
 
 ---
 
@@ -208,7 +176,7 @@ Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) c
 
 <div align="center">
 
-[Licence](LICENSE) · [Factories under Apache-2.0](factory/) · [Pricing](https://qualitylayer.dev/pricing) · [Issues and ideas](https://github.com/maxritter/qualitylayer/issues)
+[Licence](LICENSE) · [Factories under Apache-2.0](https://github.com/maxritter/qualitylayer/tree/main/factory/) · [Pricing](https://qualitylayer.dev/pricing) · [Issues and ideas](https://github.com/maxritter/qualitylayer/issues)
 
 Made by [Max Ritter](https://maxritter.net)
 

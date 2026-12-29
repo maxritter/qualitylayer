@@ -163,6 +163,46 @@ export async function locateArtifact(
   })
 }
 
+/** Which artifact a name was taken for, where a draft and a lasting one bear it; null where only one does. */
+async function lastingTwin(
+  ctx: Ctx,
+  at: Where,
+  name: string,
+  flags: ArtifactFlags,
+): Promise<string | null> {
+  const base = name.replace(/\.html$/, "")
+  const other = `${LASTING_ARTIFACTS}/${base}`
+  if (!ARTIFACT_NAME.test(base) || !(await ctx.fs.exists(join(at.repo.root, other)))) return null
+  const found = await locateArtifact(ctx, at, name, flags.project === true)
+  return !found.ok || found.data.lasting !== undefined
+    ? null
+    : `Here "${base}" is the draft ${found.data.entry.file}. The lasting artifact of the same name is ${other}: use that path as its name.`
+}
+
+/** One name for a draft and a lasting artifact takes the draft: the reply says so, a refusal too. */
+export async function withTwinNamed(
+  ctx: Ctx,
+  at: Where,
+  { name, flags }: { name: string | undefined; flags: ArtifactFlags },
+  reply: Result<unknown>,
+): Promise<Result<unknown>> {
+  const twin = name === undefined ? null : await lastingTwin(ctx, at, name, flags)
+  if (twin === null) return reply
+  if (!reply.ok)
+    return {
+      ...reply,
+      error: { ...reply.error, message: `${reply.error.message.replace(/\.$/, "")}. ${twin}` },
+    }
+  const { data, terminalText } = reply
+  if (data === null || typeof data !== "object" || Array.isArray(data)) return reply
+  const { note } = data as { note?: unknown }
+  return {
+    ...reply,
+    data: { ...data, note: typeof note === "string" ? `${note} ${twin}` : twin },
+    ...(terminalText === undefined ? {} : { terminalText: `${terminalText}\n${twin}` }),
+  }
+}
+
 /** `--page` on a folder artifact: the entry for that page; the artifact's own entry without the flag. */
 export function pageOf(entry: ArtifactFile, page: string | true | undefined): Result<ArtifactFile> {
   if (page === undefined) return ok(entry)

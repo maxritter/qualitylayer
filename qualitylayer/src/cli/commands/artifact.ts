@@ -30,6 +30,7 @@ import {
   TOKENS_USAGE,
   type Where,
   whereArtifact,
+  withTwinNamed,
 } from "./artifact-shared.ts"
 import { readArtifactPage, shotCmd } from "./artifact-shot.ts"
 import { showCmd } from "./artifact-show.ts"
@@ -360,10 +361,11 @@ export async function artifactCmd(ctx: Ctx, args: string[]): Promise<Result<unkn
   if (bad !== null) return bad
   const at = await whereArtifact(ctx, flags.project === true)
   if (!at.ok) return at
-  return dispatchArtifactSub(ctx, at.data, {
+  const reply = await dispatchArtifactSub(ctx, at.data, {
     sub: sub as string,
     name: name as string,
     rest,
     flags,
   })
+  return withTwinNamed(ctx, at.data, { name, flags }, reply)
 }

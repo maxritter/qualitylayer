@@ -76,7 +76,7 @@ describe("planning: the Plan to the stop before Implement", () => {
     expect(stop.stop).toBe("implement")
     expect(stop.step).toBe("implement")
     expect(stop.moves).toEqual(
-      expect.arrayContaining([expect.objectContaining({ command: "qualitylayer build start" })]),
+      expect.arrayContaining([expect.objectContaining({ command: "qualitylayer done" })]),
     )
 
     const dir = taskFolder(repo.repo, trace.taskSlug)

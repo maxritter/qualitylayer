@@ -8,7 +8,7 @@ Only the person approves the plan and the result, and decides about commits, pus
 
 Read the code the change touches and the lessons named in the reply. Ask early, and all at once, what only the person can decide: the goal, the scope, what people will see, a trade-off they would notice (`qualitylayer question ask`). Decide the rest yourself.
 
-Fill in `{plan_doc}`: what will be different and for whom; **Done means**, numbered sentences somebody can check; what stays out; the decisions that matter; and see that the project checks named at its end are the right ones. Half a page is plenty, a few lines for a small change. A change people see includes the help, docs and notes that speak of it. Draw the page they approve where there is something to see or explain; otherwise they read your text. Then run `qualitylayer gate open plan`.
+Fill in `{plan_doc}`: what will be different and for whom; **Done means**, numbered sentences somebody can check; what stays out; the decisions that matter; and see that the project checks named at its end are the right ones. Half a page is plenty, a few lines for a small change. A change people see includes the help, docs and notes that speak of it. Draw the page they approve where there is something to see or explain; otherwise they read your text. Then run `qualitylayer gate open plan`, and build once their approval is recorded.
 
 ## Build
 
@@ -25,6 +25,6 @@ They are what the person reads; everything else is reference. Draw them in the p
 - **The plan's page** (`qualitylayer artifact new {plan_page_name}`) shows everything people will see, do or get differently, and nothing about how you will prove it.
 - **The result's page** (`qualitylayer artifact new {result_page_name}`) opens with what people can do now, then the moments of the running product that show it, cut to the part that matters. After that, short: what was checked and what did not run, what the reader has to decide or merge first, the few files worth reading. How a problem was found belongs on no page. Its words become the pull request's.
 
-The App shows the whole page, light and dark, 650 to 1200 px wide: no viewport heights, nothing fixed. Others may read it, so no local paths or notes to yourself. These marks work: `<img data-ql-evidence="evidence/<file>">` for a recorded screenshot, `<pre class="mermaid">` for a diagram (no colours of your own), `data-ql-view="<caption>"` on each view of a switch, `data-ql-code="<changed file>"` on a part that opens its code. `qualitylayer artifact check <name> --render` draws both themes into one picture: look at it.
+The App shows the whole page, light and dark, 650 to 1200 px wide: no viewport heights, nothing fixed. Others may read it, so no local paths or notes to yourself. These marks work: `<img data-ql-evidence="evidence/<file>">` for a recorded screenshot, `<pre class="mermaid">` for a diagram (no colours of your own), `data-ql-view="<caption>"` on each view of a switch, `data-ql-code="<changed file>"` on a part that opens its code. `qualitylayer artifact check <name> --render` draws it whole in both themes: look at the pictures.
 
 `qualitylayer next` says where the task stands, at any time.

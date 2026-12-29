@@ -5,9 +5,6 @@
 // only cost the agent a round trip. A section that
 // holds nothing else keeps its comment, and a fill comment inside a heading stays: both still fail.
 
-import { join } from "node:path"
-import type { Ctx } from "../../ctx.ts"
-
 /**
  * The exact comment a template puts where an optional section may go: `<!-- optional section here,
  * only when there is content: "First release" -->`, or, for a section whose schema says when to
@@ -122,17 +119,4 @@ export function removeLeftoverSlots(markdown: string): { markdown: string; remov
     if (kept.at(-1)?.trim() === "" && (lines[index + 1] ?? "").trim() === "") drop.add(index + 1)
   })
   return { markdown: kept.join("\n"), removed: leftovers.map((slot) => slot.text) }
-}
-
-/** Remove the leftover placeholder comments from a document on disk; the comments removed. */
-export async function tidyLeftoverSlots(
-  ctx: Pick<Ctx, "fs">,
-  taskDir: string,
-  docName: string,
-): Promise<string[]> {
-  const path = join(taskDir, docName)
-  if (!(await ctx.fs.exists(path))) return []
-  const { markdown, removed } = removeLeftoverSlots(await ctx.fs.readFile(path))
-  if (removed.length > 0) await ctx.fs.writeFile(path, markdown)
-  return removed
 }

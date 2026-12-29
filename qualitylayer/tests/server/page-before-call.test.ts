@@ -162,10 +162,15 @@ async function finish(w: World, verify: Task) {
   return w.load(verify.slug)
 }
 
+/** The start `artifact new page-<stop>` writes: the agent has begun the page, nothing is drawn yet. */
+const begin = (task: Task, stop: string) =>
+  draw(task, stop, "<!doctype html><html><body><main><h1></h1></main></body></html>")
+
 describe("the last stop", () => {
   test("while the result page is drawn the review is open and nobody is called; then once", async () => {
     const w = await world()
     const task = await passed(w)
+    await begin(task, "verify")
     const agent = await agentOf(w, task)
     await agent.draws()
     const before = await surfaces(w, task, soon())
@@ -259,6 +264,7 @@ describe("the last stop", () => {
   test("Approve is taken while the page is still being drawn", async () => {
     const w = await world()
     const task = await passed(w)
+    await begin(task, "verify")
     await (await agentOf(w, task)).draws()
     const { detail } = await surfaces(w, task)
     const sent = await postGate(w.ctx, idOf(w, task), {
@@ -281,6 +287,7 @@ describe("the last stop", () => {
   test("an agent that ends its turn, dies, or waits for the decision calls them at once", async () => {
     const w = await world()
     const task = await passed(w)
+    await begin(task, "verify")
     const terminal = Bun.spawn(["sleep", "120"])
     const agent = await agentOf(w, task, terminal.pid)
     await agent.draws()
@@ -306,6 +313,7 @@ describe("the last stop", () => {
   test("an agent that goes on with something else holds them no longer than the limit", async () => {
     const w = await world()
     const task = await passed(w)
+    await begin(task, "verify")
     // A long command: the agent counts as working well past the limit.
     await (await agentOf(w, task)).runs("bun run build")
     const { row } = await surfaces(w, task)
@@ -320,6 +328,7 @@ describe("the last stop", () => {
   test("a permission prompt and a question call at once", async () => {
     const w = await world()
     const task = await passed(w)
+    await begin(task, "verify")
     const agent = await agentOf(w, task)
     await agent.asksPermission()
     expect(await called(w, task)).toBe(true)
@@ -330,9 +339,10 @@ describe("the last stop", () => {
     expect(asked.says).toMatchObject({ home: true, banner: true, cli: true })
   })
 
-  test("without an agent, an earlier task with no page waits for the person as before", async () => {
+  test("a result nobody draws a page for calls at once, also while its agent is at work", async () => {
     const w = await world()
     const task = await passed(w)
+    await (await agentOf(w, task)).draws()
     const { row, says } = await surfaces(w, task, soon())
     expect(row.pageDue).toBeUndefined()
     expect(says).toEqual(every(true))
@@ -343,6 +353,7 @@ describe("the other stops", () => {
   test("a Plan opened before its page calls once the page stands", async () => {
     const w = await world()
     const { task } = await planned(w)
+    await begin(task, "plan")
     const agent = await agentOf(w, task)
     unwrap(await open(w.ctx, await w.load(task.slug), "01-plan.md"))
     await agent.draws()
@@ -358,6 +369,7 @@ describe("the other stops", () => {
   test("a stage of the factory's own calls once its page stands, and its decision is open before", async () => {
     const w = await world()
     const bug = await reproduced(w)
+    await begin(bug.task, "reproduce")
     const agent = await agentOf(w, bug.task)
     await bug.complete()
     await agent.draws()
@@ -428,6 +440,7 @@ describe("the browser and the desktop, where no App page is open", () => {
   test("a gate opened before its page opens nothing; the agent's hand-over does, once", async () => {
     const w = await world()
     const task = await passed(w)
+    await begin(task, "verify")
     const agent = await agentOf(w, task)
     await agent.draws()
     const { calls, reach } = screen()
@@ -443,6 +456,7 @@ describe("the browser and the desktop, where no App page is open", () => {
   test("two hand-overs at the same moment call once", async () => {
     const w = await world()
     const task = await passed(w)
+    await begin(task, "verify")
     await (await agentOf(w, task)).draws()
     const { calls, reach } = screen()
     await showStop(w.ctx, task, "review the finished change", reach)
@@ -453,6 +467,7 @@ describe("the browser and the desktop, where no App page is open", () => {
   test("a call that did not arrive is made at the next hand-over, then never again", async () => {
     const w = await world()
     const task = await passed(w)
+    await begin(task, "verify")
     await (await agentOf(w, task)).draws()
     for (const failure of ["unknown", "no-browser", "no-url"] as const) {
       const { calls, reach, failing } = screen()
@@ -469,6 +484,7 @@ describe("the browser and the desktop, where no App page is open", () => {
   test("a page that stands but does not open is called for at the next hand-over", async () => {
     const w = await world()
     const task = await passed(w)
+    await begin(task, "verify")
     const { calls, reach } = screen("unknown")
     await showStop(w.ctx, task, "review the finished change", reach)
     expect(calls).toEqual([])
@@ -480,19 +496,21 @@ describe("the browser and the desktop, where no App page is open", () => {
   test("while the call does not arrive, the wait names what the person can open", async () => {
     const w = await world()
     const task = await passed(w)
+    await begin(task, "verify")
     await (await agentOf(w, task)).draws()
     await showStop(w.ctx, task, "review the finished change", screen().reach)
     // No App runs here, so the call cannot be made.
     const reply = unwrap(await waitGateCmd(w.ctx, task, ["--wait-seconds", "1"])) as {
       then_do: string
     }
-    expect(reply.then_do).toContain("03-verify.md")
+    expect(reply.then_do).toContain("page-verify.html")
     expect(reply.then_do).toContain("gate wait --json")
   })
 
   test("a call that did not arrive is not made for the stop after it", async () => {
     const w = await world()
     const { task } = await planned(w)
+    await begin(task, "plan")
     unwrap(await open(w.ctx, await w.load(task.slug), "01-plan.md"))
     const { calls, reach } = screen("unknown")
     await showStop(w.ctx, task, "read the Plan", reach)
@@ -506,6 +524,7 @@ describe("the browser and the desktop, where no App page is open", () => {
   test("opened again with its page it calls at once, and nothing is left to call for", async () => {
     const w = await world()
     const task = await passed(w)
+    await begin(task, "verify")
     await (await agentOf(w, task)).draws()
     const { calls, reach } = screen()
     await showStop(w.ctx, task, "review the finished change", reach)
@@ -520,6 +539,7 @@ describe("the browser and the desktop, where no App page is open", () => {
   test("a stop decided meanwhile is not called for any more", async () => {
     const w = await world()
     const { task } = await planned(w)
+    await begin(task, "plan")
     unwrap(await open(w.ctx, await w.load(task.slug), "01-plan.md"))
     await (await agentOf(w, task)).draws()
     const { calls, reach } = screen()

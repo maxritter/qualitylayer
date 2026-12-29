@@ -358,13 +358,9 @@ describe("independent review by the other agent", () => {
     // Started read-only on the setting's model, at high effort, with its documents named.
     await until(() => Bun.file(join(repo.root, "codex-args.txt")).exists(), "the reviewer to start")
     const args = (await Bun.file(join(repo.root, "codex-args.txt")).text()).split("\n")
-    expect(args.slice(0, 5)).toEqual([
-      "exec",
-      "-m",
-      "gpt-6.3-astra",
-      "-c",
-      'model_reasoning_effort="high"',
-    ])
+    expect(args.join(" ")).toContain('-m gpt-6.3-astra -c model_reasoning_effort="high"')
+    // The pictures were taken before the review started, so the reviewer gets them where a browser is.
+    expect(args[0]).toBe("exec")
     expect(args).toContain("read-only")
     expect(args.join(" ")).toContain("--disable apps --disable plugins")
     await until(() => Bun.file(join(repo.root, "codex-brief.txt")).exists(), "the brief")

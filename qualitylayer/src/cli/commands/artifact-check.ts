@@ -22,7 +22,7 @@ import {
   pagesToCheck,
   type Where,
 } from "./artifact-shared.ts"
-import { saveSheet } from "./artifact-sheet.ts"
+import { saveSheets } from "./artifact-sheet.ts"
 import { drawViews, matrixViews } from "./artifact-shot.ts"
 import { codeFindings, drawnPage, pictureFindings, taskOfHome } from "./artifact-stop-page.ts"
 
@@ -68,7 +68,7 @@ async function renderCheck<S extends Source>(
       ? matrixViews(artifactMeta(html).width ?? 1280, html)
       : matrixViews(STOP_WIDTH, html, stopPage)
   let drawn: Awaited<ReturnType<typeof drawViews>>
-  let sheet: string | null
+  let sheets: string[]
   // The page as it drew itself: a page that builds its sections with JavaScript lists them here.
   let rendered: string | undefined
   try {
@@ -81,7 +81,8 @@ async function renderCheck<S extends Source>(
         rendered = drawnHtml
       },
     )
-    sheet = await saveSheet(ctx, chrome, of, drawn)
+    // The findings stand without the picture.
+    sheets = await saveSheets(ctx, chrome, of, drawn).catch(() => [])
   } catch (cause) {
     return unrendered(cause instanceof Error ? cause.message : String(cause), NOT_DRAWN)
   }
@@ -95,9 +96,13 @@ async function renderCheck<S extends Source>(
   const sides = declaresViews(html)
     ? ` It shows each switch as the page opens; \`qualitylayer artifact shot ${stopPage ?? of.entry.name} --views\` shows every side.`
     : ""
+  const look =
+    sheets.length === 0
+      ? `Look at it with \`qualitylayer artifact shot ${stopPage ?? of.entry.name} --matrix\`.${sides}`
+      : `Look at \`pictures\`: the whole page in both themes and widths.${sides}`
   const next = [
-    findings.length > 0 ? "Correct the findings, and look" : "Look",
-    ` at \`picture\`, the whole page in both themes and widths.${sides}`,
+    findings.length > 0 ? "Correct the findings. " : "",
+    look,
     ...[unseenWords(drawn)].filter(Boolean).map((words) => ` ${words}`),
   ].join("")
   // The source check's follow-up asks for the render that just happened.
@@ -114,10 +119,18 @@ async function renderCheck<S extends Source>(
     ...(stopPage === null && rendered !== undefined ? { sections: pageSections(rendered) } : {}),
     valid: findings.length === 0,
     findings,
-    ...(sheet === null ? {} : { picture: sheet }),
+    ...(sheets.length === 0 ? {} : { pictures: sheets }),
     next,
   }
 }
+
+/** Of a stop's page the agent needs the verdict and the picture: it knows what it drew, and where. */
+const verdictOf = (checked: object) =>
+  Object.fromEntries(
+    Object.entries(checked).filter(([key]) =>
+      ["valid", "findings", "notes", "pictures", "next"].includes(key),
+    ),
+  )
 
 /** A stop's page is read at up to this width; beside the agent it is the narrow one. */
 const STOP_WIDTH = 1200
@@ -202,6 +215,7 @@ export async function checkArtifactCmd(
   const selected = await pagesToCheck(at, found.data, flags.page)
   if (!selected.ok) return selected
   const results = []
+  let stopRendered = false
   for (const entry of selected.data) {
     const checked = await plainArtifactCheck(
       ctx,
@@ -233,6 +247,7 @@ export async function checkArtifactCmd(
       results.push(sourceCheck(ctx, source))
       continue
     }
+    stopRendered = stopPage
     const drawn = await drawnPage(ctx, task, entry, checked.data.html)
     const asked = { ...source, findings: [...findings, ...drawn.findings] }
     results.push(
@@ -244,6 +259,8 @@ export async function checkArtifactCmd(
       }),
     )
   }
+  const [only] = results
+  if (only !== undefined && stopRendered) return ok(verdictOf(only))
   const told = (await isReceivedAt(ctx, found.data.entry.path))
     ? results.map(withTheirSections)
     : results

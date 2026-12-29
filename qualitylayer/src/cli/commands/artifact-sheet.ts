@@ -1,49 +1,78 @@
-// The pictures of `artifact check --render` in one: each width in light and dark, side by side, so the
-// agent that drew the page looks once.
+// The pictures of `artifact check --render` side by side: each width in light and dark, the page's whole
+// height, so the agent that drew the page looks once. A long page comes in parts, one below the other:
+// scaled into one picture nobody could read it.
 
 import { basename, dirname, join } from "node:path"
 import type { ArtifactFile, ArtifactHome } from "../../core/artifact/store.ts"
 import type { Ctx } from "../../ctx.ts"
 import { writePicture } from "../../server/render.ts"
-import type { drawViews } from "./artifact-render.ts"
-import { drawViews as draw, shotOutputPath } from "./artifact-render.ts"
+import { drawViews, shotOutputPath } from "./artifact-render.ts"
 import type { Where } from "./artifact-shared.ts"
 
-type Drawn = Awaited<ReturnType<typeof drawViews>>
+type View = Awaited<ReturnType<typeof drawViews>>[number]
+type Column = { label: string; source: string; width: number; height: number }
 
 const GAP = 24
-/** Wider than this an agent's own reader shrinks the picture until its text is gone. */
-const SHEET_WIDTH = 2000
+const LABEL = 24
+/** About what a model sees of a picture on its longer side; more is scaled down until the text is gone. */
+const SIDE = 2000
+const PARTS_MAX = 6
 
-function sheetHtml(drawn: Drawn, width: number): string {
-  const parts = drawn.flatMap(({ png, width: each, theme }) =>
-    png instanceof Error
-      ? []
-      : [
-          `<figure style="flex:${each}"><figcaption>${each} px, ${theme}</figcaption><img src="data:image/png;base64,${Buffer.from(png).toString("base64")}"></figure>`,
-        ],
-  )
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sheet</title><style>body{margin:0;padding:${GAP}px;width:${width}px;box-sizing:border-box;display:flex;gap:${GAP}px;align-items:flex-start;background:#7a7a7a;font:600 15px/1.6 system-ui;color:#fff}figure{margin:0;min-width:0}img{display:block;width:100%}</style></head><body>${parts.join("")}</body></html>`
+/** A PNG's size stands in its header: the layout knows the height before the picture is decoded. */
+const sizeOf = (png: Uint8Array): { width: number; height: number } => {
+  const header = new DataView(png.buffer, png.byteOffset, png.byteLength)
+  return { width: header.getUint32(16), height: header.getUint32(20) }
 }
 
-/** Every drawn view in one picture; its path, or null when nothing could be drawn. */
-export async function saveSheet(
+/** The views as columns that fill the sheet's width together, each in its own proportions. */
+function columnsOf(drawn: readonly View[]): Column[] {
+  const views = drawn.flatMap(({ png, width, theme }) =>
+    png instanceof Error ? [] : [{ png, theme, asked: width, ...sizeOf(png) }],
+  )
+  const whole = views.reduce((sum, { width }) => sum + width, 0)
+  const scale = Math.min(1, (SIDE - GAP * (views.length + 1)) / whole)
+  return views.map(({ png, theme, asked, width, height }) => ({
+    label: `${asked} px, ${theme}`,
+    source: `data:image/png;base64,${Buffer.from(png).toString("base64")}`,
+    width: Math.floor(width * scale),
+    height: Math.floor(height * scale),
+  }))
+}
+
+/** Part `at` of `parts`: every column shows the same share of its own height. */
+function partHtml(columns: readonly Column[], at: number, parts: number): string {
+  const figures = columns.map(({ label, source, width, height }) => {
+    const share = height / parts
+    return `<figure style="width:${width}px"><figcaption>${label}${parts > 1 ? `, part ${at + 1} of ${parts}` : ""}</figcaption><div style="height:${Math.ceil(share)}px"><img src="${source}" style="width:${width}px;height:${height}px;margin-top:${-Math.floor(share * at)}px"></div></figure>`
+  })
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sheet</title><style>body{margin:0;padding:${GAP}px;display:flex;gap:${GAP}px;align-items:flex-start;background:#7a7a7a;font:600 15px/${LABEL}px system-ui;color:#fff}figure{margin:0;flex:none}div{overflow:hidden}img{display:block}</style></head><body>${figures.join("")}</body></html>`
+}
+
+/** The drawn views in as few pictures as stay readable; their paths, none when nothing was drawn. */
+export async function saveSheets(
   ctx: Ctx,
   chrome: string,
   of: { at: Where; home: ArtifactHome; entry: ArtifactFile },
-  drawn: Drawn,
-): Promise<string | null> {
-  const whole = drawn.reduce((sum, { width }) => sum + width, 0) + GAP * (drawn.length + 1)
-  const width = Math.min(whole, SHEET_WIDTH)
-  const [sheet] = await draw(chrome, sheetHtml(drawn, width), [{ width, theme: "light" }], {})
-  if (sheet === undefined || sheet.png instanceof Error) return null
-  const beside = shotOutputPath(ctx, { ...of, flags: {}, view: { width, theme: "light" } })
+  drawn: readonly View[],
+): Promise<string[]> {
+  const columns = columnsOf(drawn)
+  if (columns.length === 0) return []
+  const tallest = Math.max(...columns.map(({ height }) => height))
+  const parts = Math.min(PARTS_MAX, Math.max(1, Math.ceil(tallest / (SIDE - GAP * 2 - LABEL))))
+  const width = columns.reduce((sum, column) => sum + column.width + GAP, GAP)
+  const height = Math.ceil(tallest / parts) + GAP * 2 + LABEL
   const page = basename(of.entry.path, ".html")
-  const path = join(
-    dirname(beside),
-    `${of.entry.name}${page === "index" || page === of.entry.name ? "" : `-${page}`}-sheet.png`,
-  )
-  await ctx.fs.mkdir(dirname(path))
-  await writePicture(path, sheet.png)
-  return path
+  const name = `${of.entry.name}${["index", of.entry.name].includes(page) ? "" : `-${page}`}-sheet`
+  const view = { width, theme: "light" as const }
+  const folder = dirname(shotOutputPath(ctx, { ...of, flags: {}, view }))
+  await ctx.fs.mkdir(folder)
+  const paths: string[] = []
+  for (let at = 0; at < parts; at++) {
+    const [sheet] = await drawViews(chrome, partHtml(columns, at, parts), [view], { height })
+    if (sheet === undefined || sheet.png instanceof Error) continue
+    const path = join(folder, `${name}${parts > 1 ? `-${at + 1}` : ""}.png`)
+    await writePicture(path, sheet.png)
+    paths.push(path)
+  }
+  return paths
 }

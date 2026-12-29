@@ -1,6 +1,6 @@
-// Whether the page of the stop that waits for the person is still to come: broken, or older than the
-// code, while an agent is at work. A stop without a page is not waited for: they read the document. It
-// decides only when they are called (drawing.ts), never whether they may decide.
+// Whether the page of the stop that waits for the person is still to come: begun, broken, or older than
+// the code, while an agent is at work. Where none was begun nothing is waited for: they read the
+// document. It decides only when they are called (drawing.ts), never whether they may decide.
 
 import type { Ctx } from "../../ctx.ts"
 import { readGate } from "../gate/gate-types.ts"
@@ -46,8 +46,9 @@ export async function pageDue(
   // Before the page and the code are read: most tasks that wait have no agent at work.
   const live = signals === undefined ? await readLive(ctx, task).catch(() => null) : signals
   if (!agentDraws(live, session, since, ctx.clock.now())) return null
-  const { page, broken } = await lookAtStopPage(ctx, task, stop.id)
-  if (page === null) return broken === undefined ? null : { since }
+  const { page, file } = await lookAtStopPage(ctx, task, stop.id)
+  // A page that was begun, or is broken, is on its way; one nobody began is none.
+  if (page === null) return file === undefined ? null : { since }
   return (await pageOlderThan(ctx, task, stop, page)) === null ? null : { since }
 }
 

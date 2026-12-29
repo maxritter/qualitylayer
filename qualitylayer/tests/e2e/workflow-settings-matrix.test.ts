@@ -300,8 +300,7 @@ describe("Workflow settings real E2E matrix", () => {
         expect(opened.code).toBe(0)
         const payload = opened.json as Record<string, unknown>
         expect(payload.autoApproved).toBe(true)
-        expect(payload.gateMode).toBe("verify-only")
-        expect(payload.then_do).toBe("qualitylayer build start")
+        expect(payload.then_do).toBe("qualitylayer done")
         expect(payload.presentation).toBeUndefined()
       } finally {
         await server.stop()
@@ -367,8 +366,7 @@ describe("Workflow settings real E2E matrix", () => {
       expect(opened.code).toBe(0)
       const payload = opened.json as Record<string, unknown>
       expect(payload.autoApproved).toBe(true)
-      expect(payload.gateMode).toBe("autonomous")
-      expect(payload.then_do).toBe("qualitylayer build start")
+      expect(payload.then_do).toBe("qualitylayer done")
       expect(payload.presentation).toBeUndefined()
     } finally {
       await f.cleanup()

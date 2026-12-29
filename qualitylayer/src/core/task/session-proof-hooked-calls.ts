@@ -1,6 +1,6 @@
 import type { NativeAgent } from "../agents/ids.ts"
 import { answeredBy } from "./session-proof-answered-by.ts"
-import { verifiedCalls } from "./session-proof-codex-answers.ts"
+import { stepCodexRow, verifiedCalls } from "./session-proof-codex-answers.ts"
 import { nativeCalls } from "./session-proof-native-calls.ts"
 import { hookedCallIds, stepOpencodePart } from "./session-proof-opencode.ts"
 import {
@@ -49,20 +49,6 @@ function stepClaudePart(
       row.timestamp,
     )
   }
-  return call
-}
-
-function stepCodexRow(row: Row, id: string, call: Call | null): Call | null {
-  const p = asObject(row.payload)
-  if (p?.call_id !== id || row.type !== "response_item") return call
-  if (p.type === "function_call" && p.name === "request_user_input")
-    return { input: parseJsonValue(p.arguments), recordedAt: parseStamp(row.timestamp) }
-  if (p.type === "function_call_output" && call)
-    return completedCall(
-      { ...call, by: "person" as const },
-      parseJsonValue(p.output),
-      row.timestamp,
-    )
   return call
 }
 

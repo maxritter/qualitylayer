@@ -3,8 +3,11 @@
 
 import {
   asObject,
+  type Call,
+  completedCall,
   contentText,
   type NativeCall,
+  parseJsonValue,
   parseStamp,
   type Row,
 } from "./session-proof-types.ts"
@@ -82,4 +85,19 @@ export function verifiedCalls(rows: readonly Row[]): NativeCall[] {
       },
     ]
   })
+}
+
+/** One row of a dialog the agent opened by a call of its own, which holds the question itself. */
+export function stepCodexRow(row: Row, id: string, call: Call | null): Call | null {
+  const p = asObject(row.payload)
+  if (p?.call_id !== id || row.type !== "response_item") return call
+  if (p.type === "function_call" && p.name === "request_user_input")
+    return { input: parseJsonValue(p.arguments), recordedAt: parseStamp(row.timestamp) }
+  if (p.type === "function_call_output" && call)
+    return completedCall(
+      { ...call, by: "person" as const },
+      parseJsonValue(p.output),
+      row.timestamp,
+    )
+  return call
 }

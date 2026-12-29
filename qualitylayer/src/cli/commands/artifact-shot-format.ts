@@ -52,8 +52,10 @@ export function buildShotResult(input: {
   hasPage: boolean
   query?: string
   section?: string
+  /** What the picture leaves out. */
+  note?: string
 }): Result<unknown> {
-  const { entry, scope, saved, matrix, packing, hasPage, query, section } = input
+  const { entry, scope, saved, matrix, packing, hasPage, query, section, note } = input
   const shown = {
     artifact: entry.name,
     scope,
@@ -64,8 +66,9 @@ export function buildShotResult(input: {
     packing,
     ...(query !== undefined ? { query } : {}),
     ...(section !== undefined ? { section } : {}),
+    ...(note !== undefined ? { note } : {}),
   }
-  const terminalText = formatShotTerminalText({
+  const drawnText = formatShotTerminalText({
     shown,
     saved,
     matrix,
@@ -73,6 +76,7 @@ export function buildShotResult(input: {
     query,
     section,
   })
+  const terminalText = note === undefined ? drawnText : `${drawnText}\n${note}`
   if (matrix) {
     const written = saved.map((each) => each.picture)
     return {

@@ -191,8 +191,12 @@ async function renderAndSaveShot(
     hasPage: flags.page !== undefined,
     query,
     section,
+    ...(flags.views !== true && declaresViews(loaded.data.html) ? { note: ONE_SIDE } : {}),
   })
 }
+
+const ONE_SIDE =
+  "The picture shows each switch as the page opens. --views shows every side of its switches in one picture."
 
 /** `--clean`: parts the page marks `data-ql-controls` (prototype switches, not the design) stay out of the picture. */
 export function withoutPrototypeControls(html: string): string {

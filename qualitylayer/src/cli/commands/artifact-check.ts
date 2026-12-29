@@ -12,7 +12,7 @@ import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { declaresViews } from "../../server/export-views.ts"
 import { findChrome, NO_CHROME } from "../../server/render.ts"
 import { blankWords } from "./artifact-blank.ts"
-import { cutFindings } from "./artifact-cuts.ts"
+import { cutFindings, unseenWords } from "./artifact-cuts.ts"
 import { designCheck, isDesign } from "./artifact-design.ts"
 import {
   type ArtifactFlags,
@@ -83,7 +83,7 @@ async function renderCheck<S extends Source>(
     stopPage === null
       ? `${DESIGN_LOOK}${switched ? " --views shows every side of its switches in one picture." : ""}`
       : `Look at it: qualitylayer artifact shot ${stopPage}${switched ? " --views, which shows every side of its switches" : ""}, and once with --width ${drawn.at(-1)?.width}, as the App shows it beside the agent.`
-  const next = `The page loaded at ${sizes} px in light and dark, ${renderIssues.length ? "with the issues above" : "with no runtime errors or blocked requests"}. ${look}`
+  const next = `The page loaded at ${sizes} px in light and dark, ${renderIssues.length ? "with the issues above" : "with no runtime errors or blocked requests"}. ${[unseenWords(drawn), look].filter(Boolean).join(" ")}`
   // The source check's follow-up asks for the render that just happened.
   const { then_do: _render, ...checked } = source as S & { then_do?: string }
   return {

@@ -3,8 +3,11 @@
 // each hidden side is shown alone in its place, measured, and put back.
 
 export type PageCut = {
-  /** `words` and `diagram` are cut; an `empty` side shows nothing, a `picture` on it cannot be drawn. */
-  kind: "words" | "diagram" | "empty" | "picture"
+  /**
+   * `words` and `diagram` are cut; an `empty` side shows nothing, a `picture` on it cannot be drawn;
+   * `unseen` is a part the page opens hidden and does not mark as a side, so nobody looked at it.
+   */
+  kind: "words" | "diagram" | "empty" | "picture" | "unseen"
   /** What a person reads there, shortened. */
   text: string
   /** The caption of the side it is on, when that side is hidden as the page opens. */
@@ -123,6 +126,14 @@ export const PAGE_CUTS = `(async () => {
     return found;
   };
   const found = cutsIn(document.body);
+  const visible = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  /** The outermost hidden box of each part that has words; what QualityLayer or a control adds is none of the page's. */
+  const unseen = [...document.body.querySelectorAll("*")].filter((el) => el instanceof HTMLElement && !visible(el) && (el.parentElement === document.body || visible(el.parentElement)) && !/^(?:script|style|template|noscript|option|optgroup|datalist|br|dialog)$/i.test(el.tagName) && !el.matches('[popover],[role="dialog"],[role="tooltip"]') && !el.closest("[data-ql-view],[data-ql-bridge-ui],[data-ql-theme-toggle],[data-ql-diagram]") && !el.querySelector("[data-ql-view]") && tidy(el.textContent).length > 1);
+  for (const el of unseen) {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), words = [];
+    while (walk.nextNode()) words.push(walk.currentNode.data);
+    found.push({ kind: "unseen", text: short(words.join(" ")), box: boxName(el) });
+  }
   const views = [...document.querySelectorAll("[data-ql-view]")].filter(nameOf);
   const apart = (a, b) => a !== b && !a.contains(b) && !b.contains(a);
   /** The sides of the switch a side belongs to: those in the nearest box that holds another one. */

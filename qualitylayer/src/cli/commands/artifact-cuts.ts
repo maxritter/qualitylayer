@@ -31,7 +31,7 @@ export function cutFindings(
 ): { rule: string; message: string }[] {
   return drawn.flatMap(({ width, cuts = [] }) => {
     const told = new Map<string, { rule: string; message: string; times: number }>()
-    for (const cut of cuts) {
+    for (const cut of cuts.filter(({ kind }) => kind !== "unseen")) {
       const each = wordsOf(cut)
       const known = told.get(each.message)
       if (known) known.times++
@@ -49,4 +49,20 @@ export function cutFindings(
           { rule: "cut-text", message: `${width}px: ${more} more are cut off or missing` },
         ]
   })
+}
+
+/** The parts the page opens hidden at every width: no picture shows them and nothing was measured there. */
+export function unseenWords(
+  drawn: readonly (View & Pick<ShotDiagnostics, "cuts">)[],
+): string | null {
+  const [first, ...rest] = drawn
+    .filter(({ theme }) => theme === "light")
+    .map(({ cuts = [] }) => cuts.filter(({ kind }) => kind === "unseen"))
+  const parts = (first ?? []).filter((part) =>
+    rest.every((there) => there.some(({ text, box }) => text === part.text && box === part.box)),
+  )
+  if (parts.length === 0) return null
+  const named = parts.slice(0, 3).map(({ text, box }) => `${box} ("${text}")`)
+  const more = parts.length > 3 ? ` and ${parts.length - 3} more` : ""
+  return `Not looked at, because the page opens with it hidden: ${named.join(", ")}${more}. Mark each side of a switch with data-ql-view="<caption>" and check again; what opens another way, look at yourself.`
 }

@@ -138,11 +138,7 @@ export async function readChatTaskDetail(
 export function buildImplementStart(task: Task): ImplementStart | null {
   if (task.stage === "plan") return null
   const agents: ImplementOption[] = IMPLEMENT_AGENTS.map((agent) => {
-    const { prompt, advice } = implementPrompt(task, agent, "", {
-      slices: 0,
-      tasks: 0,
-      planned: true,
-    })
+    const { prompt, advice } = implementPrompt(task, agent)
     return {
       agent: agent === "unknown" ? "other" : agent,
       name: agent === "unknown" ? "Other agent" : agentEntry(agent).name,

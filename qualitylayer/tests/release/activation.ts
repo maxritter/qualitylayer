@@ -296,10 +296,9 @@ for (const agent of agents) {
   }
 
   const invoke = agentInvocation(agent)
-  const size = { slices: 0, tasks: 0, planned: true }
   const task = { slug: "activation-probe" }
-  const start = implementPrompt(task, agent as string, "", size)
-  const stopMessage = implementPrompt(task, agent as string, "Standard flow.", size).message
+  const start = implementPrompt(task, agent as string)
+  const stopMessage = `Plan approved · ${task.slug}. ${start.advice} Paste there:\n\n${start.prompt}`
   const probes: {
     name: string
     /** Workflow calls; the offer's `settings get offerWorkflow` read is not one. */

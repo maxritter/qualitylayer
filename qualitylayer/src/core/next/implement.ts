@@ -97,7 +97,7 @@ export async function implementStop(ctx: Ctx, task: Task, here = false): Promise
       "The Plan is approved. The person chooses in the App where it is built: end your turn."
     return base(task, { message, then_do: message })
   }
-  const { prompt } = implementPrompt(task, agent, "", { slices: 0, tasks: 0 })
+  const { prompt } = implementPrompt(task, agent)
   const message = `The Plan is approved. ${freshPreferred(gate)} a fresh build session: give the person its prompt, \`${prompt}\`, and end your turn. Should they want it built here, run \`qualitylayer task takeover ${task.slug}\`.`
   return base(task, { message, prompt, then_do: message })
 }

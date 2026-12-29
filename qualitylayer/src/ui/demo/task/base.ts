@@ -16,12 +16,7 @@ const NAMES = { "claude-code": "Claude Code", codex: "Codex", other: "Other agen
 /** What a build can start with: a prompt for each agent, in the CLI's own words. */
 export const implementStart = (slug = SLUG): NonNullable<TaskDetail["implementStart"]> => ({
   agents: (["claude-code", "codex", "other"] as const).map((agent) => {
-    const { prompt, advice } = implementPrompt(
-      { slug },
-      agent === "other" ? "unknown" : agent,
-      "",
-      { slices: 0, tasks: 0 },
-    )
+    const { prompt, advice } = implementPrompt({ slug }, agent === "other" ? "unknown" : agent)
     return { agent, name: NAMES[agent], prompt, advice }
   }),
 })

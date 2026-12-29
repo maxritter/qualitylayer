@@ -12,7 +12,7 @@ import { realCtx } from "../../src/ctx.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { type Cockpit, decideInCockpit, startCockpit } from "../helpers/cockpit.ts"
 import { type FakeGh, installFakeGh } from "../helpers/fakeGh.ts"
-import { runAgent } from "../helpers/scriptedAgent.ts"
+import { commitAt, runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 setDefaultTimeout(240_000)
@@ -70,6 +70,7 @@ test("the page shows what will be sent, then what GitHub holds, then the merge",
   let slug = ""
   const trace = await runAgent(repo, "add a --version flag to the cli", {
     build: true,
+    onLabel: commitAt("final", repo),
     gate: (target) => (target === "final" ? "external" : "approve"),
     onExternalGate: async () => {
       let row = await taskId()
@@ -144,15 +145,19 @@ test("the page shows what will be sent, then what GitHub holds, then the merge",
   if (!found.ok) throw new Error(found.error.message)
   const task = await loadTask(ctx, found.data, slug)
   if (task === null) throw new Error("The task is gone")
-  const shot = await recordEvidence(
+  await recordEvidence(
     ctx,
     task,
-    { run: "r1", step: "A1", mode: "scripted", kind: "picture", buildRevision: "build-1" },
+    {
+      run: "r1",
+      point: 1,
+      asked: "The version is printed",
+      mode: "scripted",
+      kind: "picture",
+      buildRevision: "build-1",
+    },
     await page.screenshot(),
   )
-  const record = join(task.dir, "agents", "03-verify.md")
-  const said = await ctx.fs.readFile(record)
-  await ctx.fs.writeFile(record, said.replaceAll("evidence/it1-runtime.txt", shot.file))
   await ctx.fs.mkdir(join(task.dir, "artifacts"))
   await ctx.fs.writeFile(
     join(task.dir, "artifacts", "version-output.html"),

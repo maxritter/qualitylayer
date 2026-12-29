@@ -124,9 +124,8 @@ export async function standingProof(
 }
 
 /**
- * The pictures and outputs the verdicts cite, by run, the latest run first: what the Verify viewer
- * steps through. A file no verdict names is not listed, and a run none of whose files is cited is
- * left out.
+ * The pictures and outputs that show a point or that the verdicts cite, by run, the latest run first:
+ * what the Verify viewer steps through. Any other file is not listed, nor a run with none of them.
  */
 export async function citedEvidence(ctx: Ctx, task: Task): Promise<VerificationRun[]> {
   const runs = await evidenceByRun(ctx, task)
@@ -143,6 +142,10 @@ export async function citedEvidence(ctx: Ctx, task: Task): Promise<VerificationR
   for (const [step, proof] of standing.carried) {
     for (const { file } of proof.evidence)
       cites.set(file, [...new Set([...(cites.get(file) ?? []), citeWords("acceptance", step)])])
+  }
+  for (const { file, point } of runs.flatMap(({ records }) => records)) {
+    if (file === null || point === undefined) continue
+    cites.set(file, [...new Set([...(cites.get(file) ?? []), citeWords("done", String(point))])])
   }
   return runs.flatMap((run) => {
     const files = run.records

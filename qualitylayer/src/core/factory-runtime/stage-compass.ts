@@ -24,7 +24,7 @@ import {
   stageGateHold,
 } from "./stage-hold.ts"
 import { pinnedRunOf } from "./stage-text.ts"
-import { doneCommand, foundBefore, stageMove, stageWork } from "./stage-work.ts"
+import { doneCommand, foundBefore, ONLY_THIS, stageMove, stageWork } from "./stage-work.ts"
 
 export type StageCompass = { message: string; moves: Move[]; waiting_for?: string }
 
@@ -124,7 +124,7 @@ export async function stageStands(ctx: Ctx, task: Task): Promise<string | null> 
   const at = ownStageRunning(run)
   return at === null
     ? own.message
-    : `${own.message}\nOnce it is done: \`${doneCommand(at.stage, at.attempt.attemptId)}\`.`
+    : `${own.message}\nAs soon as it is done, ${ONLY_THIS}: \`${doneCommand(at.stage, at.attempt.attemptId)}\`.`
 }
 
 /** The stage a started or resumed agent's prompt names (`promptStageOf`), read from the pinned run. */

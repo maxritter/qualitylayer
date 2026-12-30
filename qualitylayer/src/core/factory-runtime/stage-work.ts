@@ -28,11 +28,14 @@ export const saysResult = (stage: FactoryStageDef): boolean =>
 export const doneCommand = (stage: FactoryStageDef, attemptId: string): string =>
   `qualitylayer done --attempt ${attemptId}${saysResult(stage) ? " --output <file>" : ""}`
 
+/** Said wherever the command that ends a stage is named: the App shows that stage until then. */
+export const ONLY_THIS = "before you begin what comes after it (nothing else moves the task on)"
+
 export const stageMove = (stage: FactoryStageDef, attemptId: string): Move => ({
   command: doneCommand(stage, attemptId),
   does: saysResult(stage)
-    ? `once ${stage.displayName} is done; the Markdown file holds what it found, for the next stages and for the person where no page is drawn`
-    : `once ${stage.displayName} is done`,
+    ? `as soon as ${stage.displayName} is done, ${ONLY_THIS}; the Markdown file holds what it found, for the next stages and for the person where no page is drawn`
+    : `as soon as ${stage.displayName} is done, ${ONLY_THIS}`,
   by: "agent",
 })
 

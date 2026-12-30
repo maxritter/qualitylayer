@@ -3,8 +3,14 @@
 
 import { taskAtHand } from "../../core/done/at-hand.ts"
 import { buildStarted, noteBuilder } from "../../core/done/build.ts"
+import { ownStageRunning } from "../../core/factory-runtime/stage-hold.ts"
+import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
+import { doneCommand } from "../../core/factory-runtime/stage-work.ts"
+import { flowStepOf } from "../../core/flow.ts"
 import { reportBuild, reportProgress } from "../../core/helpers.ts"
 import { BUILD_STAGES } from "../../core/next/shared.ts"
+import { stepLabel } from "../../core/required-parse.ts"
+import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
@@ -18,6 +24,22 @@ async function reportHelperProgress(
   if (!(await reportProgress(ctx, agent, line)))
     return err({ code: "bad_args", message: `no running agent is called ${agent}` })
   return ok({ recorded: true, agent })
+}
+
+/** The stage the App shows and what ends it, beside the line about what the agent does now. */
+async function standsIn(ctx: Ctx, task: Task): Promise<{ stage: string; ends_with: string }> {
+  const run = await pinnedRunOf(ctx, task)
+  const own = ownStageRunning(run)
+  const step = flowStepOf(task.stage)
+  const now = run?.pinnedSpec.blueprint.stages[run.executingStageId ?? ""]?.displayName
+  return {
+    stage: now ?? (step === null ? task.stage : stepLabel(step)),
+    ends_with: own
+      ? doneCommand(own.stage, own.attempt.attemptId)
+      : step === "plan"
+        ? "qualitylayer gate open plan"
+        : "qualitylayer done",
+  }
 }
 
 export async function progressCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
@@ -35,7 +57,7 @@ export async function progressCmd(ctx: Ctx, args: string[]): Promise<Result<unkn
   const recorded = await reportBuild(ctx, task.data, line)
   return ok({
     task_id: `${task.data.repoId}~${task.data.slug}`,
-    step: task.data.stage,
+    ...(await standsIn(ctx, task.data)),
     recorded,
   })
 }

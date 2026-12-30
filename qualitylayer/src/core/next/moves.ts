@@ -47,7 +47,7 @@ const START: Move = {
 }
 const DONE: Move = {
   command: "qualitylayer done",
-  does: "once it is built and tested: only this ends the stage. It runs what the stage checks, says what is missing, then opens the person's review or starts your factory's next stage",
+  does: "as soon as it is built and tested, before anything that comes after it: runs the checks, says what is missing, then opens the person's review or starts the factory's next stage",
   by: "agent",
 }
 const TAKE: Move = {

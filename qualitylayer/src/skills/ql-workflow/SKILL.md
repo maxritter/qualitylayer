@@ -9,7 +9,7 @@ QualityLayer is commercial software. These workflow instructions are covered by 
 
 The binary: `{{QUALITYLAYER_BIN}}`. Use it wherever a reply says `qualitylayer`.
 
-The person approves a short plan, you build and test in your own way, `qualitylayer done` runs the project's checks, and the person approves the result. `task start` hands you the one text that says how; every later reply says what is missing. You drive; adapt when a reply does not fit what you see.
+The person approves a short plan, you build and test in your own way, `qualitylayer done` ends each stage and runs the project's checks, and the person approves the result. `task start` hands you the one text that says how; every later reply says what is missing. You drive; adapt when a reply does not fit what you see.
 
 ## Activation
 

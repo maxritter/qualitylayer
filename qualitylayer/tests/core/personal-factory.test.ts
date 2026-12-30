@@ -409,11 +409,18 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   // The product the reviewer used wrote into the repository: the next round names the file.
   expect(reading.say).not.toContain("Changed since")
   await Bun.write(join(w.cwd, "tmp/loans.db"), "1\n")
-  await handIn(reading)
+  await Bun.write(answer, "bug high greet.ts:1 greets nobody by name\n")
+  unwrap(await handIn(reading))
   const reread = await done()
   expect(reread).toMatchObject({ kind: "review", start: [{ name: "Tone review" }] })
   expect(reread.say).toContain("Changed since the last round: tmp/loans.db\n")
   expect(reread.say).toContain(".gitignore")
+  // What the reviewer found on the code before is not lost.
+  expect(reread.say).toContain("high · greet.ts:1 greets nobody by name")
+  // A commit written again with the same files is the same code: nobody reads it twice.
+  Bun.spawnSync(["git", "commit", "-q", "--amend", "-m", "Said better"], { cwd: w.cwd })
+  expect(await done()).toMatchObject({ kind: "review", start: [], atWork: [expect.any(String)] })
+  await Bun.write(answer, "bugs: none\nnote Read greet.ts.\n")
   unwrap(await handIn(reread))
 
   // The next stage is the agent's work: a bare `done`, or the reply said twice, ends nothing.

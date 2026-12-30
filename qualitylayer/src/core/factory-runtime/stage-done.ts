@@ -192,7 +192,7 @@ async function reviewsReply(
   own: OwnStage,
   lead: readonly string[],
 ): Reply {
-  const { helpers, running, notes, without, moved } = await handOutReviews(ctx, task, {
+  const { helpers, running, notes, without, moved, earlier } = await handOutReviews(ctx, task, {
     run,
     ...own,
   })
@@ -215,6 +215,9 @@ async function reviewsReply(
         ? `${own.stage.displayName}: the change is reviewed. Start ${one ? "this one" : "all of these side by side"}: ${names}. ${filed.how}`
         : `${own.stage.displayName}: still reading. ${NO_ANSWER}`,
       changedSinceRound(moved),
+      earlier.length > 0
+        ? `The code changed under these reviews. What they found then may still hold, so look at it before you start them again:\n${foundBlock(earlier)}`
+        : "",
       ...notes,
       without.length > 0
         ? `The running product did not start, so these are not run:\n${foundBlock(without)}\n${TRY_AGAIN}`

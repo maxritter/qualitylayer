@@ -29,9 +29,9 @@ async function gitText(ctx: Ctx, cwd: string, args: string[]): Promise<string> {
   throw new Error(`Git could not read the code, so no check result counts for it: ${said}`)
 }
 
-/** The commit the checkout is on; a repository without one answers 1 and says nothing. */
-async function headOf(ctx: Ctx, cwd: string): Promise<string> {
-  const head = ["rev-parse", "--verify", "--quiet", "HEAD"]
+/** The commit the checkout is on, or its files; a repository without one answers 1 and says nothing. */
+async function headOf(ctx: Ctx, cwd: string, at: "HEAD" | "HEAD^{tree}"): Promise<string> {
+  const head = ["rev-parse", "--verify", "--quiet", at]
   const { code } = await ctx.git.run(cwd, head, { fresh: true })
   return code === 1 ? "unborn" : (await gitText(ctx, cwd, head)).trim()
 }
@@ -64,7 +64,8 @@ export type CandidateState = {
 /**
  * Compute a deterministic content digest of the current repository candidate tree.
  * The code only: a task's own Plan and records change while it is checked, and are no part of it.
- * Any staged, unstaged, untracked, HEAD, or tool-config change alters `combinedDigest`. Throws where
+ * Any staged, unstaged, untracked, committed or tool-config change alters `combinedDigest`; a commit
+ * written again with the same files does not, so what was checked and reviewed stands. Throws where
  * Git cannot read the code: a result of such a tree would stand for another one.
  */
 export async function computeCandidateProofDigest(
@@ -75,8 +76,9 @@ export async function computeCandidateProofDigest(
 }
 
 export async function candidateState(ctx: Ctx, repoRoot: string): Promise<CandidateState> {
-  const [headSha, indexDiff, workingDiff, untrackedList] = await Promise.all([
-    headOf(ctx, repoRoot),
+  const [headSha, headTree, indexDiff, workingDiff, untrackedList] = await Promise.all([
+    headOf(ctx, repoRoot, "HEAD"),
+    headOf(ctx, repoRoot, "HEAD^{tree}"),
     gitText(ctx, repoRoot, ["diff", "--cached", ...DIFF]),
     gitText(ctx, repoRoot, ["diff", ...DIFF]),
     gitText(ctx, repoRoot, [
@@ -126,8 +128,7 @@ export async function candidateState(ctx: Ctx, repoRoot: string): Promise<Candid
 
   const combinedDigest = sha256(
     [
-      `base:${baseSha}`,
-      `head:${headSha}`,
+      `head:${headTree}`,
       `index:${indexDigest}`,
       `work:${workingTreeDigest}`,
       `untracked:${untrackedDigest}`,

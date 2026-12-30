@@ -163,6 +163,17 @@ function standingOf(
   return assignment ? { review, state: "at-work", assignment } : { review, state: "open" }
 }
 
+/** What this review found on code that changed before its stage could end: nobody was shown it yet. */
+export function unseenFindings(
+  attempt: StageAttemptRecord,
+  { id }: FactoryReviewDef,
+): ComponentCheckRecord[] {
+  const last = attempt.checkRecords?.findLast(
+    (record) => record.point === "review" && record.stepId === id,
+  )
+  return last?.outcome === "failed" ? [last] : []
+}
+
 /** Every review the stage names, with where it stands on the code `digest` names. */
 export function stageReviews(
   run: ResolvedFactoryRun,

@@ -44,6 +44,7 @@ import {
   type StageChange,
   stageChange,
   stageReviews,
+  unseenFindings,
 } from "./stage-reviews.ts"
 import { workerText } from "./stage-text.ts"
 
@@ -156,6 +157,8 @@ export type ReviewHandout = {
   without: ComponentCheckRecord[]
   /** The files that changed since the reviews handed out now were handed out before. */
   moved: string[]
+  /** What those reviews found on the code before. */
+  earlier: ComponentCheckRecord[]
 }
 
 type StageAt = { run: ResolvedFactoryRun; stage: FactoryStageDef; attempt: StageAttemptRecord }
@@ -388,6 +391,9 @@ export async function handOutReviews(
     standing,
     without,
     moved,
+    earlier: handed.fresh.flatMap(({ reviewId }) =>
+      unseenFindings(attempt, run.pinnedSpec.reviews[reviewId] as FactoryReviewDef),
+    ),
     running: takers.flatMap((taker) => (runsOutside(taker) ? [taker.said] : [])),
     notes: takers.flatMap((taker) => (runsOutside(taker) || !taker.said ? [] : [taker.said])),
   }

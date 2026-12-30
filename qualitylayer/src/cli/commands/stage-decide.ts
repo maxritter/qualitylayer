@@ -43,6 +43,8 @@ export async function approvesAnother(ctx: Ctx, task: Task, words: string): Prom
   const waits = run?.attempts.at(-1)?.stageId
   if (!run || !waits) return null
   const { stages } = run.pinnedSpec.blueprint
+  // Where nobody approves anything, an approval said again belongs to the stage before.
+  if (stages[waits]?.gateOrder.length === 0) return null
   const label = stages[waits]?.displayName ?? waits
   const other = Object.values(stages).find(
     ({ id, displayName, gateOrder }) =>

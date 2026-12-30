@@ -3,11 +3,7 @@
 // person. One call never ends two stages of the agent's work.
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import {
-  type ComponentCheckRecord,
-  isSwitchedOff,
-  type ResolvedFactoryRun,
-} from "../../factory-contracts.ts"
+import type { ComponentCheckRecord, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { fileBriefs, stageAtWork } from "../done/handout.ts"
 import { NO_ANSWER } from "../done/left-open.ts"
 import type { DoneOptions, DoneReply } from "../done/types.ts"
@@ -19,8 +15,9 @@ import { backgroundEnd, runIsOver } from "./background.ts"
 import { changedSinceRound, foundBlock } from "./found-block.ts"
 import { personRequest } from "./person-request.ts"
 import { sentBack, stageCompassOf, waitOf } from "./stage-compass.ts"
-import { type CompletedStage, completeStage } from "./stage-complete.ts"
+import { completeStage } from "./stage-complete.ts"
 import { ownStageRunning } from "./stage-hold.ts"
+import { resultLine } from "./stage-result-line.ts"
 import { handOutReviews } from "./stage-review-handout.ts"
 import { outsideWait } from "./stage-review-outside.ts"
 import { pinnedRunOf, runsItself } from "./stage-text.ts"
@@ -30,55 +27,6 @@ type OwnStage = NonNullable<ReturnType<typeof ownStageRunning>>
 type Reply = Promise<Result<DoneReply> | null>
 
 const DONE = "qualitylayer done"
-
-const WORD: Record<ComponentCheckRecord["outcome"], string> = {
-  passed: "passed",
-  failed: "failed",
-  "not-needed": "not needed",
-  unavailable: "not run",
-  unverified: "not run",
-}
-
-/** What holds nothing up still says so: nobody may read "passed" as "nothing found". */
-function heldNothing(records: readonly ComponentCheckRecord[], back: boolean): string {
-  const count = records
-    .filter(({ outcome }) => outcome === "passed" || (outcome === "failed" && !back))
-    .reduce((sum, { findings }) => sum + findings.length, 0)
-  if (count === 0) return ""
-  return count === 1
-    ? "1 finding does not block: fix it or name it in the result."
-    : `${count} findings do not block: fix them or name them in the result.`
-}
-
-/** Whether the stage's own result sent the change back: that reply names what failed itself (`sentBack`). */
-function wentBack({ run, stage }: CompletedStage): boolean {
-  const fact = run.attempts.findLast(({ stageId }) => stageId === stage.id)?.transitionTaken?.fact
-  return fact === "suite.failed" || fact === "reviews.blocking"
-}
-
-/** `Pre-PR Checks: 2 passed, 1 not run.`, with one line per result that is not a pass. */
-export function resultLine(done: CompletedStage): string {
-  const { stage, records, page = "" } = done
-  if (records.length === 0) return [`${stage.displayName} is done.`, page].filter(Boolean).join(" ")
-  const counts = new Map<string, number>()
-  for (const record of records) {
-    const word = isSwitchedOff(record) ? "not run" : WORD[record.outcome]
-    counts.set(word, (counts.get(word) ?? 0) + 1)
-  }
-  const back = wentBack(done)
-  const open = records.filter(
-    ({ outcome }) =>
-      outcome !== "passed" && outcome !== "not-needed" && !(back && outcome === "failed"),
-  )
-  return [
-    `${stage.displayName}: ${[...counts].map(([word, n]) => `${n} ${word}`).join(", ")}.`,
-    heldNothing(records, back),
-    foundBlock(open),
-    page,
-  ]
-    .filter(Boolean)
-    .join("\n")
-}
 
 const said = (...parts: readonly (string | null | undefined)[]): string =>
   parts.filter(Boolean).join("\n\n")

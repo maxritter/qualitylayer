@@ -2,7 +2,7 @@
 
 > Software factories as code, with you in the loop. You read pages, agents do the work between. You approve one page with the Plan before any code, agents build and check the change, and you approve one page with the result, with the code beside it. A pull request is optional. QualityLayer is paid and source-available: a 14-day trial, then €149 once for one person or €29 a seat a month for companies. The blueprints and building blocks in `factory/` are open source under Apache-2.0.
 
-QualityLayer works with Claude Code, Codex, OpenCode, Pi, Oh My Pi, Cursor, Grok, Antigravity and GitHub Copilot. The Standard factory takes a change through three steps: Plan, Implement and Verify. Standard needs no YAML. To customize your workflow, start from one of 16 blueprints and change its stages, checks, reviews and approvals. A background factory runs without approvals and never publishes. Find its results under Runs in that factory. Wherever a factory stops for a person, the agent draws one HTML page for that decision. The agent builds and tests the whole change, and the result is checked against every agreed outcome. Pages, plans and evidence are files in your repository.
+QualityLayer works with Claude Code, Codex, OpenCode, Pi, Oh My Pi, Cursor, Grok, Antigravity and GitHub Copilot. The Standard factory takes a change through three steps: Plan, Implement and Verify. Standard needs no YAML. To customize your workflow, start from one of 16 blueprints and change its stages, checks, reviews and approvals. A background factory runs without approvals and never publishes. Find its results under Runs in that factory. Wherever a factory stops for a person, the agent draws one HTML page for that decision. The agent splits the Plan into slices, builds and tests them, and the result is checked against every agreed outcome. Pages, plans and evidence are files in your repository.
 
 ## Docs
 
@@ -11,7 +11,7 @@ QualityLayer works with Claude Code, Codex, OpenCode, Pi, Oh My Pi, Cursor, Grok
 - [Pricing](https://qualitylayer.dev/pricing): €149 or $149 once with a year of updates, another year for €79 or $79; Business €29 a seat a month; 14-day trial without a card
 - [First task](https://qualitylayer.dev/docs/first-task): run a change from request to pull request
 - [Plan step](https://qualitylayer.dev/docs/steps/plan): the page you read and approve before code
-- [Implement step](https://qualitylayer.dev/docs/steps/implement): your agent builds the whole Plan and tests it, with the code in view
+- [Implement step](https://qualitylayer.dev/docs/steps/implement): your agent splits the Plan into slices, builds and tests them, with progress and code in view
 - [Verify step](https://qualitylayer.dev/docs/steps/verify): how each agreed outcome is checked with evidence, and the result page you approve
 - [Custom factories](https://qualitylayer.dev/docs/factories): blueprints, building blocks and factories as YAML in Git
 - [Supported agents](https://qualitylayer.dev/docs/agents/native): Claude Code, Codex, OpenCode, Pi and more

@@ -407,7 +407,7 @@ export const CHAPTERS = [
   {
     id: "implement",
     title: "Implement",
-    line: "Every step while agents build",
+    line: "Every slice while agents build",
     url: at("impl-start"),
     beats: [
       {
@@ -416,7 +416,7 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "While agents build, I see what is done, what is under way and what comes next. I am not needed. Commits stay mine; the agents never commit.",
+        note: "The agent split the Plan into slices, each with a few tasks. I see what is done, what is under way and what comes next. I am not needed. Commits stay mine; the agents never commit.",
         act: async (d) => {
           await d.go(at("now"))
           await d.focus(testid(d, "build-steps"), { taskPane: true })
@@ -468,7 +468,7 @@ export const CHAPTERS = [
         },
       },
       {
-        note: "The build keeps going on the other steps while the Stripe test key is missing. The agent checks that dependency before Verify hands the change to me.",
+        note: "The build keeps going on the other tasks while the Stripe test key is missing. The agent checks that dependency before Verify hands the change to me.",
         act: async (d) => {
           await d.go(at("impl-need"))
           await d.focus(d.page.locator("main").first())
@@ -598,7 +598,7 @@ export const CHAPTERS = [
         note: "Files the agent writes come back in its answer. One click opens the plan it saved.",
         act: async (d) => {
           await d.click(d.page.getByText("chat-plan.md", { exact: true }).first())
-          await d.focus(d.page.getByRole("dialog").first())
+          await d.focus(testid(d, "doc-reader"))
         },
       },
       {

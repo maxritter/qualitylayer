@@ -10,7 +10,7 @@ const VISUAL_PLAN = "One page, drawn once your agent has read the code: what cha
 const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
   superpowers: [
     ["Agree on the change", "Read the Plan as one page, with screens you can click, then approve it before code.", "Brainstorming proposes two or three approaches, writes a design document and is meant to build nothing until you approve it.", 2],
-    ["Build it", "Your agent builds and tests the whole Plan. You see what it is doing, with the code beside it.", "A plan of two-to-five-minute tasks, each with file paths, code and verification steps, run by subagents.", 1],
+    ["Build it", "Your agent splits the Plan into slices, builds and tests them. You see each slice with its tasks, and the code beside it.", "A plan of two-to-five-minute tasks, each with file paths, code and verification steps, run by subagents.", 1],
     ["Check the result", "Verify records output, screenshots or files for each agreed outcome, then shows you one page with the result, and the code beside it.", "Code review against the plan blocks on critical issues; finishing a branch verifies tests and offers merge, pull request, keep or discard.", 1],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the MIT licence.", 3],
   ],
@@ -81,7 +81,7 @@ const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
   ],
   "task-master": [
     ["Plan", VISUAL_PLAN, "Parse a PRD into tasks, analyze their complexity and expand the complex ones into subtasks.", 2],
-    ["Build it", "Implement builds and tests the approved Plan. You see what your agent is doing, with the code beside it.", "The next command picks a pending task whose dependencies are done, and your agent implements it.", 2],
+    ["Build it", "Your agent splits the approved Plan into slices, builds and tests them. You see each slice with its tasks, and the code beside it.", "The next command picks a pending task whose dependencies are done, and your agent implements it.", 2],
     ["Check the result", CHECK_RESULT, "Each task carries a test strategy that describes how to verify it.", 2],
     ["Price and licence", PRICE_SUMMARY, "Free under the MIT licence with the Commons Clause, which does not allow selling it.", 3],
   ],

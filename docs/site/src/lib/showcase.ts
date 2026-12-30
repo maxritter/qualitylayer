@@ -93,7 +93,7 @@ function build(): Chapter[] {
   const press = (at: number, target: Rect, cam: Camera = TOP): Beat[] => [
     [at, "mark", null], ...(same(cam, TOP) ? [] : [[at + 50, "cam", TOP, 650] as Beat]),
     [at + 50, "cur", centre(target), 750], [at + 900, "click"]];
-  const screenCam = work(views), proofCam = work(proof), listCam = work(list);
+  const screenCam = work(views), itemCam = work(item), proofCam = work(proof), listCam = work(list);
   return [
     // Dragging an idea to With agents starts the Plan.
     { id: "plan", dur: 12400, beats: [
@@ -110,9 +110,9 @@ function build(): Chapter[] {
       ...press(10100, approvePlan, screenCam), [11200, "mark", approvePlan], [12050, "mark", null]] },
     { id: "implement", dur: 8600, beats: [
       [0, "shot", "implement"], [0, "say", "implement"],
-      // The task in work, and the code beside it while the agents build.
-      ...show(1000, item),
-      ...press(3000, code), [4000, "shot", "implement-code"],
+      // The slices from the top, down at the task in work, then the code beside it while the agents build.
+      ...down(900, itemCam), ...show(1700, item),
+      ...press(3400, code, itemCam), [4400, "shot", "implement-code"],
       ...show(5000, diff),
       [8000, "mark", null]] },
     { id: "verify", dur: 14600, beats: [

@@ -12,7 +12,7 @@ export const NODES: Record<NodeId, Node> = {
   ask: { id: "ask", name: "You ask", who: "you", icon: MessageSquare, about: "Describe the change in plain words, or start from an issue link." },
   plan: { id: "plan", name: "Plan", who: "agent", icon: Network, about: "Your agent reads the code, asks what only you can answer and draws one page that shows what changes and how it works." },
   approve: { id: "approve", name: "You approve", who: "you", icon: Check, about: "Read the page, comment on any part of it, then approve. The one approval before any code." },
-  implement: { id: "implement", name: "Implement", who: "agent", icon: CodeXml, about: "Your agent builds the whole Plan and tests it. You see what it is doing, with Code beside it. Commits stay yours." },
+  implement: { id: "implement", name: "Implement", who: "agent", icon: CodeXml, about: "Your agent splits the Plan into slices, builds and tests them. You see each slice with its tasks, with Code beside it. Commits stay yours." },
   checks: { id: "checks", name: "Checks", who: "check", icon: FlaskConical, about: "Tests, types, linters, qlty and security scans run without model tokens. Every result is recorded." },
   security: { id: "security", name: "Security review", who: "check", icon: ShieldCheck, about: "A separate agent checks inputs, access and secrets." },
   review: { id: "review", name: "Independent review", who: "check", icon: ScanEye, about: "An agent that did not write the code runs the change against every point you approved, and reads the result page beside the code." },
@@ -72,7 +72,7 @@ const RUN: Beat[] = [
   {
     now: ["implement"], who: "agent",
     say: {
-      standard: "Your agent builds the whole Plan and tests it.",
+      standard: "Your agent builds the Plan in slices and tests each one.",
       custom: "Your agent builds the change, then simplifies it.",
     },
   },

@@ -11,7 +11,7 @@ import { filledDetail, type StageItem, type StageItemState, type StageItems } fr
 const STAGES: readonly { id: ReviewStage; title: string }[] = [
   { id: "read", title: "Read the change" },
   { id: "checks", title: "Checks" },
-  { id: "reviewer", title: "Fresh reviewer" },
+  { id: "reviewer", title: "Independent review" },
 ]
 
 /** "cat a.ts > out" reads "cat a.ts": a trailing redirect to one file is dropped. */

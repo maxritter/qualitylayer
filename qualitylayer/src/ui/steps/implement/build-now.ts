@@ -82,13 +82,30 @@ const WORDS = {
     works: "works on this step",
     halted: "worked until here",
     idle: "This step",
-    below: AGREED,
+    below: "",
+  },
+  review: {
+    works: "reads the change",
+    halted: "read until here",
+    idle: "The review",
+    below: "",
   },
 } as const
 
+/** Whether the person approved a plan this step works from. */
+const planned = (task: TaskDetail): boolean => {
+  const { phase, decided } = planApproval(task)
+  return phase === "decided" && !decided?.unasked
+}
+
 /** Until the agent says something: Verify also takes up what the person asked to change. */
-function wordsOf({ surface, run }: StagePlace) {
-  const own = surface in WORDS ? WORDS[surface as keyof typeof WORDS] : WORDS.stage
+function wordsOf(task: TaskDetail, { surface, run, stage }: StagePlace) {
+  const kind = surface in WORDS ? WORDS[surface as keyof typeof WORDS] : WORDS.stage
+  const own = {
+    ...kind,
+    ...(kind === WORDS.stage && stage ? { works: `works on ${stage.displayName}` } : {}),
+    ...(kind.below === AGREED && !planned(task) ? { below: "" } : {}),
+  }
   const sent = surface === "verify" && run ? sentBackByPerson(run) : null
   if (sent === null) return own
   const remark = requestOf(sent)?.remark
@@ -117,7 +134,7 @@ export function buildNow(
   const status = shellStatus(task, now)
   const { agent, signals } = status
   const name = agentName(agent)
-  const own = wordsOf(place)
+  const own = wordsOf(task, place)
   const since = place.attempt?.startedAt ?? 0
   const said = (task.taskProgress?.lines ?? []).filter((each) => each.at >= since)
   const at = atNow(signals?.todo, said.at(-1), since)
@@ -167,6 +184,13 @@ function approveThere(task: TaskDetail, what: "plan" | "result", now: number): B
   }
 }
 
+/** Over a page that can be read already, what the agent said last stands small: the page is the news. */
+const overPage = (at: BuildNow, what: "plan" | "result", words: string): BuildNow => ({
+  ...at,
+  title: `${agentName(at.agent)} still works on the ${what}`,
+  words,
+})
+
 const NOT_YET = "It can still change. You are asked for your approval when it is ready."
 
 /** The same over the result: where it is approved, or that an agent still works on it. */
@@ -174,7 +198,9 @@ export function resultNow(task: TaskDetail, place: StagePlace, now: number): Bui
   const at = buildNow(task, place, now, false)
   if (at === null) return null
   if (resultPending(task) && approvalAsked(task, now)) return approveThere(task, "result", now)
-  return at.state === "working" ? { ...at, words: NOT_YET } : null
+  if (at.state !== "working") return null
+  // What the person sent back stands right below and says why it changes.
+  return overPage(at, "result", place.run && sentBackByPerson(place.run) ? "" : NOT_YET)
 }
 
 /** The same over a plan that can be read already: that it can still change, or where it is approved. */
@@ -184,9 +210,9 @@ export function planNow(task: TaskDetail, place: StagePlace, now: number): Build
   if (planApproval(task).phase === "open" && approvalAsked(task, now))
     return approveThere(task, "plan", now)
   if (at.state !== "working") return null
-  const readers = [...new Set(readersOf(task))]
-  if (readers.length === 0) return { ...at, words: NOT_YET }
-  const who = readers.join(" and ")
+  const readers = [...new Set(readersOf(task).flatMap((each) => each.split(", ")))]
+  if (readers.length === 0) return overPage(at, "plan", NOT_YET)
+  const who = new Intl.ListFormat("en").format(readers)
   const [reader] = readers
   const known = NATIVE_AGENTS.find((id) => AGENT_NAMES[id] === reader)
   return {
@@ -198,6 +224,18 @@ export function planNow(task: TaskDetail, place: StagePlace, now: number): Build
 }
 
 const READS = /^(?:lane-(?:judge|security|second)|review-)/
+
+/** A reviewer answered after the agent's last words: those tell of a wait that is over. */
+function sinceAnswer(task: TaskDetail, at: BuildNow, items: readonly StageItem[]): BuildNow {
+  const answered = Math.max(0, ...(task.verifyLanes ?? []).map(({ ended = 0 }) => ended))
+  if ((at.said.at(-1)?.at ?? 0) >= answered) return at
+  const found = items.some(({ state }) => state === "fixing")
+  return {
+    ...at,
+    title: `${agentName(at.agent)} ${found ? "takes up what the review found" : "finishes the result"}`,
+    words: "",
+  }
+}
 
 /** The same for the checks: the check that runs or whoever reads the change comes before the agent's words. */
 export function checkNow(
@@ -217,7 +255,7 @@ export function checkNow(
       words: check.detail?.text ?? "Each command the plan names",
     }
   const reading = works.filter(({ key }) => READS.test(key)).length
-  if (reading === 0) return at
+  if (reading === 0) return sinceAnswer(task, at, items)
   if (task.verifyLanes?.some(({ state, who }) => state === "running" && who === BUILT_HERE))
     return {
       ...at,

@@ -20,6 +20,7 @@ import { planSummary } from "../ship/pr-text.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
 import { line, section, writeBuild } from "./build-file.ts"
 import { keptEarlier } from "./earlier-result.ts"
+import { evidenceNamed, placedPictures } from "./evidence-pictures.ts"
 import { nameOf } from "./facts-checks.ts"
 import { alsoSaid, openThings } from "./facts-words.ts"
 import { toldPage } from "./lead.ts"
@@ -135,7 +136,9 @@ async function resultText(ctx: Ctx, task: Task): Promise<string | null> {
   if (stop === null) return null
   const { rows, facts } = await stopProof(ctx, task, stop)
   const plan = await ctx.fs.readFile(taskDocPath(task, "plan")).catch(() => "")
-  const story = pageStory((await toldPage(ctx, task, stop)) ?? "", { under: 2 }).trim()
+  const page = (await toldPage(ctx, task, stop)) ?? ""
+  const placed = placedPictures(page, new Set(evidenceNamed(page)))
+  const story = placed.write(pageStory(placed.html, { under: 2 }).trim())
   const points = rows.map(pointLine)
   const plain = story === "" ? await plainStory(ctx, task) : { said: story, shown: [story] }
   // The plan was written before anything was built: it speaks only where nobody said what came of it.

@@ -79,7 +79,7 @@ export function resolveReviewedCoverage(input: {
   return { reviewed, shownCoverage }
 }
 
-const IN_WORDS = `A go-ahead in their own words counts as well, in any language: \`${APPROVE_BY_WORDS}\`; a wish for a change: \`${CHANGES_BY_WORDS}\`. A question or a condition is neither.`
+const IN_WORDS = `A go-ahead in their own words, said since this opened, counts as well, in any language: \`${APPROVE_BY_WORDS}\`; a wish for a change: \`${CHANGES_BY_WORDS}\`. A question or a condition is neither.`
 
 /** How the person's approval is asked for: in this agent's chat the one way it has, else in the App. */
 export function approvalAsk(target: string, form: ChatQuestions | undefined): string {

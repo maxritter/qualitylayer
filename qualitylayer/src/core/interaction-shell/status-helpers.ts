@@ -131,7 +131,8 @@ const hasLiveSession = (task: StatusInput): boolean =>
 
 function verifyDoingWords(task: StatusInput, helpers: number): string {
   const { verifyMode } = task
-  if (verifyMode === "yours" || verifyMode === "rechecking") return "preparing your review"
+  if (verifyMode === "yours") return "preparing your review"
+  if (verifyMode === "rechecking") return "changing the result"
   const attended = helpers > 0 || hasLiveSession(task)
   if (!attended) return task.action === "final" ? "ready to approve" : "waiting for review"
   if (verifyMode === "fixing") {

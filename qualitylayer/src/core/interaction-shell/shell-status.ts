@@ -58,8 +58,7 @@ function activeStatus(params: {
   if (helperCount > 0) return { ...base, state: "working", doing }
   // A Chat and a review are one step: when the agent's turn is over, nothing runs in them.
   if ((verifying || task.stage === "chat") && life === "turn-end") {
-    const over = task.reviewReady === true ? "Reviewed" : "No active turn"
-    return { ...base, state: "quiet", blocked: false, doing: over }
+    return { ...base, state: "quiet", blocked: false, doing: "No active turn" }
   }
   const quietAfter =
     base.signals?.modelWaiting === true || base.signals?.tool != null
@@ -113,6 +112,9 @@ export function shellStatus(current: ShellTask, now = Date.now()): AgentStatus {
   }
   const done = settledStatus(task, base, ask)
   if (done !== null) return done
+  // A saved review is finished: that its agent's session ended since is no stop.
+  if (task.reviewReady === true && !blocked && helpers.length === 0 && life !== "working")
+    return { ...base, state: "quiet", doing: "Reviewed" }
   const paused = stoppedOrLimitedStatus({
     task,
     base,

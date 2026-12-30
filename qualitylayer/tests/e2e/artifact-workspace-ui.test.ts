@@ -26,7 +26,8 @@ import { webExpect } from "../helpers/webExpect.ts"
 const chrome = findChrome()
 const skip = chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1"
 // Every case builds a repository, task and App of its own (the cases copy, rename, delete and edit
-// the same artifacts, so they cannot share one) and ends them itself, so they run side by side.
+// the same artifacts, so they cannot share one) and ends them itself.
+// On a small runner three browsers at once starve each other, so the cases follow one another.
 // `cockpit`, `caseId()` and `caseDir()` stand for the ones of the case that is running.
 type Own = { repo: TmpRepo; cockpit: Cockpit; id: string; dir: string }
 const running = new AsyncLocalStorage<Own>()
@@ -45,10 +46,10 @@ const inItsOwnFixture = (body: () => Promise<unknown>) => async () => {
   }
 }
 const caseTest = Object.assign(
-  (name: string, body: () => Promise<unknown>) => test.concurrent(name, inItsOwnFixture(body)),
+  (name: string, body: () => Promise<unknown>) => test(name, inItsOwnFixture(body)),
   {
     skipIf: (skipped: boolean) => (name: string, body: () => Promise<unknown>) =>
-      test.concurrent.skipIf(skipped)(name, inItsOwnFixture(body)),
+      test.skipIf(skipped)(name, inItsOwnFixture(body)),
   },
 )
 /** Chooses one of the views in an artifact's details. */

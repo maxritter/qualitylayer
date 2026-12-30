@@ -26,7 +26,7 @@ const COPIED =
 export const HELPER =
   "A helper cannot decide for the person: they did not write its request. Report back, and let the session the person talks to run this command."
 export const UNKNOWN =
-  "QualityLayer could not confirm which agent session runs this command, so nothing was done. The person can run it in a terminal of their own, without --asked, or do it in the QualityLayer App."
+  "QualityLayer could not confirm which agent session runs this command, so nothing was done. Run it again by itself in the foreground: one sent to the background or started by another program has no session above it. Or the person can run it in a terminal of their own, without --asked, or do it in the QualityLayer App."
 
 const isShell = (run: RunRecord) => run.purpose.kind === "terminal" && run.purpose.shell === true
 

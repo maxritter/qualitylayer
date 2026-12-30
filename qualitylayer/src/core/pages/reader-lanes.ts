@@ -47,7 +47,7 @@ async function reviewLane(ctx: Ctx, task: Task, review: Review): Promise<LaneRow
   const open = found.filter(
     ({ id: finding, point }) => !left.has(point === undefined ? finding : words.get(point)),
   )
-  const row = { id, who: ended.judge }
+  const row = { id, who: ended.judge, ended: ended.at }
   const smaller = (await smallerOf(ctx, task, review.seat)).map(({ text }) => text)
   // Shown beside whatever else it found, and never a reason to wait.
   const also = smaller.length === 0 ? [] : [plural(smaller.length, "smaller finding")]

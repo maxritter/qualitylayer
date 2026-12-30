@@ -2,7 +2,7 @@
 // itself says it does. Every page and test asks here.
 
 import type { TaskDetail } from "../../api.ts"
-import { agentItems } from "./agent-items.ts"
+import { agentItems, helperItems } from "./agent-items.ts"
 import { type StageItem, type StageItems, settleItems } from "./items.ts"
 import { agentsOn, factoryPlace, type StagePlace } from "./place.ts"
 import { reviewItems } from "./record-items.ts"
@@ -23,7 +23,7 @@ function rowsOf(task: TaskDetail, place: StagePlace, active: boolean): StageItem
   if (place.surface === "verify") return verifyItems(task, at, place.stop?.facts?.notRun)
   const recorded = at ? [...checkItems(task, at), ...reviewItems(task, at)] : []
   if (recorded.length > 0) return recorded
-  return active ? agentItems(task) : []
+  return active ? helperItems(task) : []
 }
 
 function titleOf({ surface }: StagePlace, items: readonly StageItem[]): string {

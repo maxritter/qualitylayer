@@ -200,7 +200,7 @@ export const ASK_REFUSAL =
 
 /** What the CLI says when the words of an approval are not the person's, or older than what waits. */
 export const NOT_SAID_HERE =
-  "These words are not in a message the person typed in this chat, or in an answer they typed into your question dialog, since this began to wait for them. Quote a whole sentence of theirs, or the whole message, or ask them once to say it here or to decide in the QualityLayer App."
+  "These words are not in a message the person typed in this chat, or in an answer they typed into your question dialog, since this began to wait for them; earlier words do not count. Quote a whole sentence of theirs, or the whole message, or ask them once to say it here or to decide in the QualityLayer App."
 
 /** What the CLI says when a decision's words are no whole sentence of the person's, or an old one. */
 export const NOT_THEIRS =

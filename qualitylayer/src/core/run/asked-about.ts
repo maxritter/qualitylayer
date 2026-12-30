@@ -3,8 +3,12 @@
 import type { Ctx } from "../../ctx.ts"
 import { resolveRepo } from "../paths.ts"
 import { isArchived } from "../task/archive.ts"
+import { keyOf } from "../task/binding.ts"
+import { observedTarget } from "../task/bound-target.ts"
 import { isTerminal, listTasks, type Task } from "../task/store.ts"
 import { mentions, namesIt } from "./names-in-words.ts"
+import { readRun } from "./registry.ts"
+import type { CallerSession } from "./session-caller.ts"
 
 /** What a decision is about, so that words about something else do not count for it. */
 export type Subject = {
@@ -74,4 +78,17 @@ export async function namesAnother(
   if (own.some((name) => mentions(name, words))) return null
   if (namesIt(words, own, others.flatMap(tellingNames))) return null
   return others.find((task) => namesIt(words, tellingNames(task), own))?.title ?? null
+}
+
+/** The task the calling session works on; null for none, "" when that cannot be told. */
+export async function taskOfCaller(
+  ctx: Ctx,
+  { session, run }: CallerSession,
+): Promise<string | null> {
+  const record = run === null ? null : readRun(ctx.home, run)
+  const own = record?.task ?? (record?.purpose.kind === "task" ? record.purpose.task : undefined)
+  if (own !== undefined) return own
+  const target = await observedTarget(ctx, keyOf(session))
+  if (target.kind === "bound") return `${target.repo.id}~${target.slug}`
+  return target.kind === "absent" ? null : ""
 }

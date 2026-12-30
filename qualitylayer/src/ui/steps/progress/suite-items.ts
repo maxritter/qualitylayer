@@ -81,19 +81,25 @@ export function checkItems(task: SuiteTask, { run, stage, attempt }: FactoryPlac
   const steps = (spec.suites?.[stage.suite ?? ""]?.steps ?? []).filter(
     (step) => step.enabled !== false,
   )
+  // One that holds nothing up may not apply here at all: it stands in the list once it reports.
+  const listed = ({ state }: StageItem, step: FactorySuiteStep | undefined) =>
+    state !== "waiting" || step?.onFail !== "evidence-only"
   if (live) {
     const running = executingCheck(task.checkProgress)
-    return steps.map((step) => liveItem(spec, step, live, running))
+    return steps
+      .map((step) => liveItem(spec, step, live, running))
+      .filter((item, at) => listed(item, steps[at]))
   }
   // What is known of the latest checks says nothing about an earlier round.
   const newest = run.attempts.findLast((each) => each.stageId === stage.id)
   const excused = newest?.attemptId === attempt?.attemptId ? excusedChecks(task) : null
-  const planned = steps.map((step) => {
+  const all = steps.map((step) => {
     const record = records.findLast((each) => each.stepId === step.id)
     return record
       ? recordedItem(spec, step, record, excused, isSettled(task, attempt, record))
       : liveItem(spec, step, undefined, null)
   })
+  const planned = all.filter((item, at) => listed(item, steps[at]))
   // A record of a check the pinned suite does not name (an older run) is never dropped.
   const known = new Set(steps.map((step) => step.id))
   const rest = records.filter((record) => !known.has(record.stepId))

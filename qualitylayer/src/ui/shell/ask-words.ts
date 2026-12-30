@@ -60,7 +60,9 @@ function waitingStep({ kind, target }: TaskAttention, tabs: readonly StageTab[])
   if (target.surface === "factory-stage")
     return tabs.find(({ stageId }) => stageId === target.stageId)?.label ?? null
   const step = kind === "factory-gate" ? "verify" : APPROVAL_STEP[kind]
-  return tabs.find((tab) => tab.step === step)?.label ?? null
+  // A factory's own stages stand under one of the three steps too: the last of them is the step itself.
+  const under = tabs.filter((tab) => tab.step === step && !tab.skipped)
+  return (under.find(({ executing }) => executing) ?? under.at(-1))?.label ?? null
 }
 
 /** "Running gh pr create" is what the agent waits to do: it asks to run it. */

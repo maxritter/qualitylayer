@@ -208,8 +208,8 @@ export function TaskRow({
   const description = rowDescription(task, look, facts.age, unread)
   const stage = rowStage(task)
   const strip = stripOf(task, look)
-  // Without a strip the step is a word, kept unless the status line already says it.
-  const bare = strip === undefined && stage.toLowerCase() !== look.sub.toLowerCase()
+  // Without a strip the step is a word, kept unless the status line already says it ("Reviewing").
+  const bare = strip === undefined && !look.sub.toLowerCase().startsWith(stage.toLowerCase())
   const { session } = look
   const customFactory =
     task.factory && task.factory.id !== STANDARD_FACTORY_ID ? task.factory : null

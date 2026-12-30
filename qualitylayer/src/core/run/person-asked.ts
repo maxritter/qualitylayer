@@ -5,8 +5,6 @@
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { shellQuote } from "../shell.ts"
-import { keyOf } from "../task/binding.ts"
-import { observedTarget } from "../task/bound-target.ts"
 import {
   asksBack,
   NOT_SAID_HERE,
@@ -19,9 +17,8 @@ import {
 import { userMessages } from "../task/session-proof.ts"
 import { readSessionRecords } from "../task/session-proof-records.ts"
 import { asObject, type UserMessageProof } from "../task/session-proof-types.ts"
-import type { Subject } from "./asked-about.ts"
+import { type Subject, taskOfCaller } from "./asked-about.ts"
 import { mentions, namesIt, ownNames, shortName } from "./names-in-words.ts"
-import { readRun } from "./registry.ts"
 import { type CallerSession, HELPER, refuse, sessionCaller, UNKNOWN } from "./session-caller.ts"
 import { typedByApp } from "./typed-by-app.ts"
 
@@ -108,9 +105,11 @@ export async function askedInChat(
   if (lacks !== null) return refuse(lacks)
   if (await codexSubagent(ctx, caller)) return refuse(HELPER)
   const since = wish.since ?? ctx.clock.now() - WORDS_HOLD_MS
-  const messages = (await userMessages(ctx, caller, since)) ?? []
-  if (messages.length === 0)
-    return wish.undoable ? ok({ at: ctx.clock.now(), message: "" }) : refuse(UNKNOWN)
+  const messages = await userMessages(ctx, caller, since)
+  if (messages === null || messages.length === 0) {
+    if (wish.undoable) return ok({ at: ctx.clock.now(), message: "" })
+    return refuse(messages === null ? UNKNOWN : NOT_SAID_HERE)
+  }
   return decidedBy(ctx, caller, messages, { ...wish, quote, since })
 }
 
@@ -211,14 +210,4 @@ async function aboutThis(
   return refuse(
     `The person's words do not say that they mean this one. Ask them to name it in a message here: ${names}.`,
   )
-}
-
-/** The task the calling session works on; null for none, "" when that cannot be told. */
-async function taskOfCaller(ctx: Ctx, { session, run }: CallerSession): Promise<string | null> {
-  const record = run === null ? null : readRun(ctx.home, run)
-  const own = record?.task ?? (record?.purpose.kind === "task" ? record.purpose.task : undefined)
-  if (own !== undefined) return own
-  const target = await observedTarget(ctx, keyOf(session))
-  if (target.kind === "bound") return `${target.repo.id}~${target.slug}`
-  return target.kind === "absent" ? null : ""
 }

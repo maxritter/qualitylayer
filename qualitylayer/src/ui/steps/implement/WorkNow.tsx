@@ -76,7 +76,7 @@ export function WorkLead({ at, now }: { at: BuildNow; now: number }) {
   return (
     <div className="bp sl-lead">
       <div className="bp-now" data-state={at.state} data-testid="stage-now">
-        <WorkNow at={at} now={now} />
+        <WorkNow at={at} now={now} earlier={1} />
       </div>
     </div>
   )

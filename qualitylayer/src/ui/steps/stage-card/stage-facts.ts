@@ -2,14 +2,7 @@
 // on it, what checks it, whether it waits for the person and what comes next. Read from the pinned
 // factory and the run's records, for a built-in, a repository's and a personal factory alike. Pure.
 
-import {
-  ArrowRightIcon,
-  BadgeCheckIcon,
-  BotIcon,
-  type LucideIcon,
-  PencilLineIcon,
-  TargetIcon,
-} from "lucide-react"
+import { BadgeCheckIcon, BotIcon, type LucideIcon, PencilLineIcon, TargetIcon } from "lucide-react"
 import { agentName } from "../../../core/live/liveness.ts"
 import type {
   DeterministicEdgeFact,
@@ -50,8 +43,8 @@ function stageAfter(stages: Stages, { to }: FactoryStageDef): FactoryStageDef | 
   return on && Object.hasOwn(stages, on.stage) ? stages[on.stage] : undefined
 }
 
-/** The checks and reviews right behind a stage, and the stage the change goes to after them. */
-function whatFollows(stages: Stages, stage: FactoryStageDef) {
+/** The checks and reviews right behind a stage. */
+function checksAfter(stages: Stages, stage: FactoryStageDef): FactoryStageDef[] {
   const checks: FactoryStageDef[] = []
   let next = stageAfter(stages, stage)
   while (
@@ -62,7 +55,7 @@ function whatFollows(stages: Stages, stage: FactoryStageDef) {
     checks.push(next)
     next = stageAfter(stages, next)
   }
-  return { checks, next }
+  return checks
 }
 
 /** How a check ended for this round of the stage; nothing while it has not. */
@@ -124,7 +117,7 @@ function checkFacts(place: FactoryPlace, checks: readonly FactoryStageDef[]): St
 
 /**
  * The rows of a stage. What it has to deliver is a promise: it goes once the result stands above it. Who
- * worked, the approval and the way on are said by the card's heading, the header and the tabs then.
+ * worked and the approval are said by the card's heading and the header then, and the way on always by the tabs.
  */
 export function stageFacts(
   place: FactoryPlace,
@@ -135,16 +128,14 @@ export function stageFacts(
   const { run, stage, attempt } = place
   // It never ran: nothing it promised is still to come.
   if (attempt !== undefined && wasSkipped(attempt)) return []
-  const { checks, next } = whatFollows(run.pinnedSpec.blueprint.stages, stage)
+  const checks = checksAfter(run.pinnedSpec.blueprint.stages, stage)
   const line = (key: string, icon: LucideIcon, label: string, words: string | undefined) =>
     words ? [{ key, icon, label, words }] : []
-  const nextLabel = state === "waits" ? "After your approval" : "Next"
   return [
     ...(written ? [] : line("does", PencilLineIcon, "Work", stage.description)),
     ...(written ? [] : line("delivers", TargetIcon, "To deliver", stage.outputs)),
     ...(state === "ahead" ? [workerFact(place, agent)] : []),
     ...checkFacts(place, checks),
     ...(state === "ahead" ? [approvalFact(place)] : []),
-    ...(state === "over" ? [] : line("next", ArrowRightIcon, nextLabel, next?.displayName)),
   ]
 }

@@ -1,5 +1,5 @@
-// A stage with no records of its own yet (a Plan being written, a factory's own stage): the agent's
-// own to-do list as rows, and the helpers it started. Only what agents report themselves is shown.
+// A stage with no records of its own yet: the agent's own to-do list as rows while a Plan is written,
+// and the helpers it started. Only what agents report themselves is shown.
 
 import { helperRoleName } from "../../../core/scaling.ts"
 import type { TaskDetail } from "../../api.ts"
@@ -19,7 +19,12 @@ export function agentItems(task: Pick<TaskDetail, "live" | "helpers">): StageIte
       state: TODO[item.state],
     }),
   )
-  const helpers = task.helpers
+  return [...todo, ...helperItems(task)]
+}
+
+/** A factory's own stage: the agent's list is about the whole task and says nothing of this step. */
+export const helperItems = ({ helpers }: Pick<TaskDetail, "helpers">): StageItem[] =>
+  helpers
     .filter((helper) => helper.state === "running")
     .map(
       (helper): StageItem => ({
@@ -30,5 +35,3 @@ export function agentItems(task: Pick<TaskDetail, "live" | "helpers">): StageIte
         ...(helper.line ? { detail: { text: helper.line } } : {}),
       }),
     )
-  return [...todo, ...helpers]
-}

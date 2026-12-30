@@ -15,7 +15,7 @@ import { JiraSyncCard } from "../verify/JiraSyncCard.tsx"
 import { PullRequestList } from "../verify/PullRequestList.tsx"
 
 /** The person's words when they last sent this stage back, on the round that took them up. */
-function Remarks({ view: { attempt, attempts } }: { view: StageView }) {
+function Remarks({ view: { attempt, attempts }, working }: { view: StageView; working: boolean }) {
   const rounds = attempt ? attempts.slice(0, attempts.indexOf(attempt) + 1) : []
   const said =
     rounds
@@ -25,7 +25,8 @@ function Remarks({ view: { attempt, attempts } }: { view: StageView }) {
     <p key={remark} className="fs-remark">
       <MessageSquareIcon size={14} aria-hidden="true" />
       <span>
-        <b>You asked for changes.</b> {remark === UNSAID_REQUEST ? null : remark}
+        <b>{working ? "You asked for changes." : "What you asked for."}</b>{" "}
+        {remark === UNSAID_REQUEST ? null : remark}
       </span>
     </p>
   ))
@@ -58,7 +59,9 @@ export function StopAbove({
       {surface === "plan" || surface === "verify" ? (
         <SkippedPageNote task={task} surface={surface} />
       ) : null}
-      {approved ? null : <Remarks view={view} />}
+      {approved ? null : (
+        <Remarks view={view} working={lead !== false && lead?.state === "working"} />
+      )}
       {surface === "verify" ? <PullRequestList task={task} api={api} reload={reload} /> : null}
       {surface === "verify" && ticket?.kind === "jira" && ticket.url ? (
         <JiraSyncCard

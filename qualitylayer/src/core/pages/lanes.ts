@@ -10,6 +10,8 @@ export type LaneRow = {
   /** Who runs it: "Codex · GPT-6.1 Sol", "QualityLayer". */
   who: string
   state: LaneState
+  /** When a reviewer answered. */
+  ended?: number
   /** What it found, in a few words; empty while it has not run. */
   result: string
   /** What was due here and did not run ("2 scans not run: not installed"): it never reads as passed. */

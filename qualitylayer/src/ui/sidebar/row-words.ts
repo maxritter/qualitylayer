@@ -29,6 +29,7 @@ export function compactStatus(look: RowLook): string {
       "reading the code",
       "writing the Plan",
       "preparing your review",
+      "changing the result",
     ].includes(look.sub)
   )
     return "Working"

@@ -185,7 +185,7 @@ async function reviewsReply(
     say: said(
       ...lead,
       filed.start.length > 0
-        ? `${own.stage.displayName}: someone who did not write the change reads it. Start ${one ? "this one" : "all of these side by side"}: ${names}. ${filed.how}`
+        ? `${own.stage.displayName}: the change is reviewed. Start ${one ? "this one" : "all of these side by side"}: ${names}. ${filed.how}`
         : `${own.stage.displayName}: still reading. If a helper of yours is gone, start a fresh one with the same brief.`,
       ...notes,
       running.length > 0

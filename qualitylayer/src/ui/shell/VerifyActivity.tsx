@@ -27,9 +27,11 @@ function reviewEventText(event: Record<string, unknown>) {
   if (typeof event.event !== "string") return undefined
   if (event.event !== "verify_result") return VERIFY_EVENTS[event.event]
   const passed = event.passed
-  if (passed === true || event.result === "passed") return "Independent review passed"
-  if (passed === false || event.result === "failed") return "Independent review failed"
-  return "Independent review recorded"
+  // No reviewer was due, or the session that built the change read it itself.
+  const what = event.independent === false ? "Checks" : "Independent review"
+  if (passed === true || event.result === "passed") return `${what} passed`
+  if (passed === false || event.result === "failed") return `${what} failed`
+  return `${what} recorded`
 }
 
 function liveEvents(task: TaskDetail, now: number): ActivityEvent[] {

@@ -42,6 +42,16 @@ export async function recordProven(ctx: Ctx, task: Task, reviewed: boolean): Pro
   )
 }
 
+/** Until version 17: whether `done` recorded the pass, and not 16.0, whose record names no review. */
+export async function provenHere(ctx: Ctx, task: Task): Promise<boolean> {
+  try {
+    const record = JSON.parse(await ctx.fs.readFile(withoutJudgePath(task))) as object
+    return "reviewed" in record
+  } catch {
+    return false
+  }
+}
+
 /** The code the task stands for: the approved one once it shipped, whatever was committed since. */
 export async function standingCode(ctx: Ctx, task: Task): Promise<string> {
   const gate = task.stage === "shipped" ? await readGate(ctx, task) : null

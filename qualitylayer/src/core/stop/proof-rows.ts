@@ -13,7 +13,7 @@ import { acceptanceAsRun } from "../review/screens-acceptance.ts"
 import type { Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { behindWords, evidenceOf, proofBehind } from "./point-words.ts"
-import { type RecordedStatus, recordedPoints } from "./recorded-points.ts"
+import { checkedBefore, type RecordedStatus, recordedPoints } from "./recorded-points.ts"
 import { resultState } from "./result-state.ts"
 import type { ProofRow, ProofRowStep } from "./types.ts"
 
@@ -107,8 +107,9 @@ async function pointRows(ctx: Ctx, task: Task): Promise<ProofRow[]> {
 /** The rows of a checked change. A task without Done means points has none, nor one no reviewer ruled on yet. */
 export async function proofRows(ctx: Ctx, task: Task): Promise<ProofRow[]> {
   const { points } = await proofOf(ctx, task)
-  // Until version 17: a Plan of 16.0 names steps under each point, proven one by one.
-  if (!points.some(({ steps }) => steps.length > 0)) return pointRows(ctx, task)
+  // Until version 17: a Plan of 16.0 names steps under each point, which 16.0 proved one by one.
+  const earlier = points.some(({ steps }) => steps.length > 0) && (await checkedBefore(ctx, task))
+  if (!earlier) return pointRows(ctx, task)
   const verifying = await readVerifyMode(ctx, task)
   // Verify turned to the person, or the task ended: nothing is still being checked.
   const settled = task.stage === "shipped" || verifying === "yours"

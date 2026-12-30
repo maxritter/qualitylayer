@@ -5,10 +5,13 @@ import { proofOf } from "../acceptance.ts"
 import { readAttestations } from "../attestations.ts"
 import { readableIteration, readBuildRecord } from "../docs/build-log.ts"
 import type { ProofPoint } from "../docs/proof-list.ts"
+import { readReviews } from "../done/reviews.ts"
+import { readPointRuns } from "../done/runs.ts"
 import { roundVerdicts } from "../recheck.ts"
 import { withPointVerdicts } from "../said.ts"
 import { checkedPointWords, proofByChecks } from "../step-proof.ts"
 import type { Task } from "../task/store.ts"
+import { provenHere } from "../verification.ts"
 
 export type RecordedStatus =
   | "passed"
@@ -19,6 +22,16 @@ export type RecordedStatus =
   | "checking"
 
 const STATUS = { PASS: "passed", FAIL: "failed", MISSING: "missing" } as const
+
+/** Whether 16.0's records are the last word: nothing `done` recorded stands beside them yet. */
+export async function checkedBefore(ctx: Ctx, task: Task): Promise<boolean> {
+  const [runs, reviews, passed] = await Promise.all([
+    readPointRuns(ctx, task),
+    readReviews(ctx, task),
+    provenHere(ctx, task),
+  ])
+  return runs.length + reviews.length === 0 && !passed
+}
 
 /** Each point's status by its number; empty while no reviewer ruled and no check proves anything. */
 export async function recordedPoints(

@@ -88,12 +88,10 @@ async function checksPass(ctx: Ctx, task: Task): Promise<ChecksPass | null> {
       record.revision !== (await standingCode(ctx, task)) ||
       (task.stage !== "shipped" && (await secondMoved(ctx, task, record.secondCode)).length > 0)
     if (moved) return { why, reviewed, moved: CODE_MOVED }
-    const same = record.context === (await verificationContextRevision(ctx, task))
-    return {
-      why,
-      reviewed,
-      moved: same ? null : PLAN_MOVED,
-    }
+    // Until version 17: 16.0 wrote `<Plan>:<deviations>` here, with the agents' file in the digest.
+    const [plan, earlier] = record.context.split(":")
+    const now = await planRevision(ctx, task, earlier === undefined ? {} : { agents: true })
+    return { why, reviewed, moved: plan === now ? null : PLAN_MOVED }
   } catch {
     return null
   }

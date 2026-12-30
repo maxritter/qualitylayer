@@ -112,8 +112,6 @@ export type Comment = {
   round?: { id: string; decision: "approved" | "changes" }
   /** Handed to the agent, either while working or with a decision. */
   delivered?: boolean
-  /** A comment on the running build: the task the build had just reported on when it picked the comment up. */
-  pickedAfter?: string
   /** When the build picked it up. */
   pickedAt?: number
   /** Only on what the team or a link reviewer said: who, where from, and their verdict. */

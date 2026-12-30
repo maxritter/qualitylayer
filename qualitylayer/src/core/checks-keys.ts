@@ -89,7 +89,7 @@ export async function checkKeys(
     return null
   }
   const inputs = {
-    inputFormat: 4,
+    inputFormat: 5,
     ...(external ? { repository: task.repoId, checkout: task.repoRoot } : {}),
     contents,
     locks,

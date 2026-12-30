@@ -171,7 +171,7 @@ async function proveByCommand(ctx: Ctx, args: string[], given: string[]): Promis
     ...(current
       ? {}
       : {
-          note: "The code it ran on changed meanwhile or could not be read, so it proves nothing: run it again.",
+          note: "The code it ran on changed meanwhile or could not be read, so it proves nothing: run it again, or add its output as a file with `qualitylayer evidence add <file> --point <n>`.",
         }),
   })
 }

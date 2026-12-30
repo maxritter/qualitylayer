@@ -49,7 +49,10 @@ export async function openStates(
   deadline: number,
 ): Promise<void> {
   const clicks = spec?.clicks ?? []
-  if (clicks.length > MAX_CLICKS) throw new Error(`at most ${MAX_CLICKS} clicks are taken`)
+  if (clicks.length > MAX_CLICKS)
+    throw new Error(
+      `at most ${MAX_CLICKS} clicks are taken; for a state further in, take the picture yourself and add it with \`qualitylayer evidence add <file>\``,
+    )
   if (clicks.length === 0) return
   const left = () => deadline - Date.now()
   for (const selector of clicks) {

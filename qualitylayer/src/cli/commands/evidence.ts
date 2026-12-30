@@ -28,7 +28,7 @@ import {
 import { parseArgs, requireTask } from "./shared.ts"
 
 const SHOT_USAGE =
-  "usage: qualitylayer evidence shot <name> --url <local address> [--point <n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>] [--run <id>] [--mode scripted|real-session]   (a picture of the running product; --point says which Done means sentence it shows; the name is letters, digits and dashes)"
+  "usage: qualitylayer evidence shot <name> --url <local address> [--point <n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... (at most 5) [--crop <selector>] [--run <id>] [--mode scripted|real-session]   (a picture of the running product; --point says which Done means sentence it shows; the name is letters, digits and dashes)"
 
 const SHOT_OPTIONS = [
   "url",

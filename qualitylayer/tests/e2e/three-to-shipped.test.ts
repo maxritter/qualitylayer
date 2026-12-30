@@ -4,7 +4,7 @@
 
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
-import { chmod, mkdir, readdir, rename } from "node:fs/promises"
+import { chmod, mkdir, readdir, rename, symlink } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { shipCmd } from "../../src/cli/commands/ship.ts"
@@ -152,7 +152,13 @@ beforeAll(async () => {
     `import { existsSync } from "node:fs"\nwhile (!existsSync(${JSON.stringify(join(repo.root, "go"))})) await Bun.sleep(50)\nif (!existsSync("src/version.ts")) process.exit(1)\n`,
   )
   await Bun.write(join(repo.repo, "notes.txt"), "committed\n")
+  // What real repositories hold beside files: a link to a folder, one to nothing, a submodule not fetched.
+  await symlink("scripts", join(repo.repo, "tools"))
+  await symlink("not-here", join(repo.repo, "dangling"))
   await repo.git(["add", "--all"])
+  const commit = (await repo.git(["rev-parse", "HEAD"])).trim()
+  await repo.git(["update-index", "--add", "--cacheinfo", `160000,${commit},vendor`])
+  await mkdir(join(repo.repo, "vendor"))
   await repo.git(["commit", "--quiet", "-m", "start"])
   await repo.git(["switch", "--quiet", "-c", "feature/version"])
   // The person's own unfinished note, there before the task: it is never part of the change.
@@ -254,7 +260,7 @@ test("`done` names what is missing, and nothing counts that was not run or shown
   expect(quickRuns).toBe(1)
   expect(missingIds(said.missing)).toEqual([`check:${SLOW}`, "point:1", "point:2"])
   expect(said.before?.json).toMatchObject({ ok: true, note: expect.stringContaining("proves no") })
-  expect(said.proof?.json.ok).toBe(true)
+  expect(said.proof?.json.passed).toBe(true)
 })
 
 test("the approved commit holds what a shell made, nothing of the person's, and no record keeps a secret", async () => {

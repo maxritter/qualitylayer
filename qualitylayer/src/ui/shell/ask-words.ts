@@ -99,7 +99,16 @@ export function askWords(
   const short = shortOf(attention)
   const tone = urgent ?? (DANGER.has(kind) ? "danger" : "amber")
   if (kind === "questions" && reads.askedIn !== undefined)
-    return { words: inAgentsWindow(summary, reads.askedIn), short, action: "Show", tone }
+    return {
+      words: inAgentsWindow(summary, reads.askedIn),
+      short,
+      // The page in view says the same, and nothing here can answer.
+      action:
+        attention.target.surface === "step" && attention.target.step === reads.viewed
+          ? null
+          : "Show",
+      tone,
+    }
   const approves = kind in APPROVAL_STEP || kind === "factory-gate"
   if (decidedHere(attention, reads))
     // The decision asks for the Plan right beside it; that there is none is said here.

@@ -32,7 +32,10 @@ export async function readyHost(ctx: Ctx, id: string, deadline: number) {
       await Bun.sleep(Math.min(25, Math.max(1, deadline - Date.now())))
     }
   }
-  throw new Error(`Agent host did not become ready within 10 seconds: ${String(last)}`)
+  console.error(`QualityLayer agent start: run ${id} did not become ready: ${String(last)}`)
+  throw new Error(
+    "The agent did not start within 10 seconds. Start it again, or continue in another agent.",
+  )
 }
 
 async function recordTaskStart(ctx: Ctx, task: Task, run: RunRecord): Promise<void> {

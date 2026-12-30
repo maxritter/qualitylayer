@@ -46,7 +46,7 @@ function reduceRun(
   now: number,
   files: readonly string[] | null,
 ): ReducerResult {
-  const { run } = record
+  const run = input.taskType ? { ...record.run, taskType: input.taskType } : record.run
   if (record.appliedInputIds.includes(input.inputId))
     return { ok: true, applied: false, duplicate: true, run }
   const refused = inputRefusal(run, input)

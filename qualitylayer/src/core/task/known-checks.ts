@@ -1,8 +1,9 @@
-// The project checks a new Plan starts with: those of the project's last shipped task, else what the
-// repository's own files name. The agent corrects them, and the person approves them with the Plan.
+// The project checks a new Plan starts with: the one its factory names, else those of the project's last
+// shipped task, else what the repository's own files name. The agent corrects them, and the person approves them with the Plan.
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import type { FactorySpec } from "../../factory-contracts.ts"
 import { projectChecks } from "../docs/commands.ts"
 import type { RepoRef } from "../paths.ts"
 import { currentLines } from "../required-lines.ts"
@@ -97,19 +98,45 @@ async function detectedChecks(files: Files): Promise<string[]> {
     .map((target) => `make ${target}`)
 }
 
+/** A file a command names: `tests/server/pay.test.ts`, not a glob, a flag or a script. */
+const NAMED_FILE = /(?<=^|[\s"'])(?!-)[\w@.-]+(?:\/[\w@.[\]-]+)+\.[a-z]{1,5}(?=$|[\s"'])/g
+const MOVES_TO = /\bcd\s+([\w@./-]+)/
+
+/** Every file the command names is still there: a check of a task gone by can name tests that are gone too. */
+async function stillThere({ has }: Files, command: string): Promise<boolean> {
+  const folder = MOVES_TO.exec(command)?.[1] ?? ""
+  for (const file of command.match(NAMED_FILE) ?? [])
+    if (!(await has(file)) && !(await has(join(folder, file)))) return false
+  return true
+}
+
 async function lastShippedChecks(ctx: Ctx, repo: RepoRef): Promise<string[]> {
   const shipped = (await listTasks(ctx, repo))
     .filter((task) => task.stage === "shipped" && task.earlier !== true)
     .sort((a, b) => b.created - a.created)
   for (const task of shipped.slice(0, 5)) {
-    const checks = projectChecks((await planDetailsText(ctx, task)) ?? "")
+    const checks: string[] = []
+    for (const check of projectChecks((await planDetailsText(ctx, task)) ?? ""))
+      if (await stillThere(filesOf(ctx, repo.root), check)) checks.push(check)
     if (checks.length > 0) return checks
   }
   return []
 }
 
-export async function knownChecks(ctx: Ctx, repo: RepoRef): Promise<string[]> {
-  const shipped = await lastShippedChecks(ctx, repo)
+/** The command a factory gives its project checks (`with: { command }`). */
+const factoryCheck = (factory: Pick<FactorySpec, "suites"> | undefined): string | undefined =>
+  Object.values(factory?.suites ?? {})
+    .flatMap(({ steps }) => steps)
+    .flatMap((step) => (step.kind === "builtin" && step.use === "project-checks" ? [step] : []))
+    .at(0)?.with?.command
+
+export async function knownChecks(
+  ctx: Ctx,
+  repo: RepoRef,
+  factory?: Pick<FactorySpec, "suites">,
+): Promise<string[]> {
+  const named = factoryCheck(factory)
+  const shipped = named ? [named] : await lastShippedChecks(ctx, repo)
   const known = shipped.length > 0 ? shipped : await detectedChecks(filesOf(ctx, repo.root))
   // A `run:` line of the person's instructions is a check of every task.
   const asked = (await currentLines(ctx)).filter(isProjectCheck).map((line) => line.run ?? "")

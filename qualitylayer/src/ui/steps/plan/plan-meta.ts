@@ -7,9 +7,11 @@ function decidedPlanMeta(
   decision: string | undefined,
   at: number | undefined,
   approvedBy: { login: string; via: "github" } | undefined,
+  unasked: boolean,
 ): string {
   const time = at !== undefined ? ` ${clock(at)}` : ""
   if (decision === "changes") return `changes sent${time} · the planner folds them in`
+  if (unasked) return `went on without approval${time}`
   const by = approvedBy ? ` by @${approvedBy.login} on GitHub` : ""
   return `approved${by}${time}`
 }
@@ -40,10 +42,12 @@ export function planMeta(input: {
   at?: number | undefined
   /** Approved by a review on the Plan's pull request: who, and where. */
   approvedBy?: { login: string; via: "github" } | undefined
+  /** The task runs without Plan approval: nobody was asked. */
+  unasked?: boolean
 }): string {
   const { phase, locked, decision, at, approvedBy } = input
   if (phase === "writing") return "draft · Approve unlocks when it is complete"
-  if (phase === "decided") return decidedPlanMeta(decision, at, approvedBy)
+  if (phase === "decided") return decidedPlanMeta(decision, at, approvedBy, input.unasked === true)
   if (locked !== null) return lockedPlanMeta(locked, input.reviewState, input.folding)
   return "ready to approve"
 }

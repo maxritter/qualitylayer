@@ -22,8 +22,7 @@
   .sc-top + dl:not(:empty) {
     border-top: 1px solid var(--ql-line);
   }
-  .sc-ask,
-  .sc-live {
+  .sc-ask {
     display: flex;
     align-items: baseline;
     gap: 20px;
@@ -31,9 +30,6 @@
     font-size: 14px;
     font-weight: 600;
     line-height: 1.5;
-  }
-  .sc-live {
-    background: color-mix(in srgb, var(--ql-accent) 4%, var(--ql-surface));
   }
   .sc-none {
     color: var(--ql-text-muted);

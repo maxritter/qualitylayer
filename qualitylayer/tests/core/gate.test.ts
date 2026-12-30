@@ -34,6 +34,7 @@ import { readRefusal } from "../../src/core/live/read.ts"
 import { recordCall } from "../../src/core/live/record.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { planReviewDigest } from "../../src/core/review/plan-input.ts"
+import { activeAutonomousStep } from "../../src/core/run/autonomous-step.ts"
 import { projectChecks } from "../../src/core/stop/facts-checks.ts"
 import { factsWords } from "../../src/core/stop/facts-words.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
@@ -239,6 +240,14 @@ describe("the one gate before any code", () => {
     // The App shows none of this as a refusal the agent has to fix.
     expect(await mem.fs.exists(join(task.runtimeDir, "live", "cli.json"))).toBe(true)
     expect(await readRefusal(mem.ctx, task)).toBeNull()
+    // A session whose own task was approved while its `gate wait` ran does not take this one over.
+    const owner = join(task.runtimeDir, "live", "owner.json")
+    const before = await mem.fs.readFile(owner)
+    const released = (name: string) =>
+      name === "CLAUDE_CODE_SESSION_ID" ? "released-session" : mem.ctx.env.get(name)
+    const other = { ...mem.ctx, env: { ...mem.ctx.env, get: released } }
+    await recordCall(other, "gate", ["wait"], { ok: true, data: {} }, () => 43)
+    expect(await mem.fs.readFile(owner)).toBe(before)
 
     for (const [message, quote, resultsAfter] of [
       [reported, reported],
@@ -961,6 +970,14 @@ describe("the final gate of a task", () => {
       const applied = await applyGatePick(f.ctx, task, gate, { item: undefined, pick, by: "chat" })
       expect(applied).toEqual({ ok: true, data: "recorded" })
       expect((await readGate(f.ctx, task))?.decision).toBe(decision)
+      if (decision === "approved") continue
+      // They have yet to say what: the agent asks and may end its turn. Their words then are the request.
+      const goesOn = async () => (await activeAutonomousStep(f.ctx, task, "s")) !== null
+      expect(await goesOn()).toBe(false)
+      const words = "Write once instead of 1 time"
+      expect(await gateCmd(f.ctx, ["decide", "changes", words])).toMatchObject({ ok: true })
+      expect((await readComments(f.ctx, task)).map(({ remark }) => remark)).toEqual([words])
+      expect(await goesOn()).toBe(true)
     }
   })
 })

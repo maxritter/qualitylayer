@@ -199,10 +199,11 @@
     color: var(--ql-text-dim);
   }
   /* Stays in view while the person reads on: the one thing on the page that may wait for them. Its
-     margins take back its height and the column's gap, so nothing moves under their eyes when it comes. */
+     margins take back its height and the column's gap, so nothing moves under their eyes when it comes,
+     and it floats at the foot of the view, where it hides no title. */
   .stop-newer {
     position: sticky;
-    top: 8px;
+    top: calc(100% - 58px);
     z-index: 5;
     display: flex;
     align-items: center;

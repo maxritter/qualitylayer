@@ -10,6 +10,7 @@ import {
   watchWords,
 } from "../../../core/ship/pr-words.ts"
 import { filledDetail, type StageItem, type StageItemState } from "./items.ts"
+import { gateRows, vetoRows } from "./pull-request-gates.ts"
 
 const WATCH: Record<PrWatchState, StageItemState> = {
   watching: "working",
@@ -17,6 +18,7 @@ const WATCH: Record<PrWatchState, StageItemState> = {
   resolving: "working",
   green: "done",
   "gave-up": "failed",
+  person: "waiting",
   "no-checks": "waiting",
   "timed-out": "not-run",
 }
@@ -36,6 +38,7 @@ const REVIEWER: Record<ReviewerLine["kind"], StageItemState> = {
   changes: "failed",
   commented: "done",
   dismissed: "not-needed",
+  lapsed: "waiting",
 }
 
 const isUrl = (text: string) => /^https?:\/\//.test(text)
@@ -77,6 +80,9 @@ const checkRow = (check: PrCheck, fixing: boolean): StageItem => ({
 const placeOf = (path: string, line: number | null) =>
   `${path.split("/").slice(-2).join("/")}${line === null ? "" : `:${line}`}`
 
+const threadTitle = ({ by, path, line }: PrThreadRow) =>
+  path === "" ? `${by} commented` : `${by} on ${placeOf(path, line)}`
+
 /** The App's way to hand a held thread or comment to the agent; absent where the list only shows. */
 export type HandOver = (id: string) => Promise<void>
 
@@ -92,12 +98,14 @@ function heldRow(
   const who = thread?.heldBy ?? by
   return {
     key: `held-${id}`,
-    title: thread ? `${by} on ${placeOf(thread.path, thread.line)}` : `${by} commented`,
+    title: thread ? threadTitle(thread) : `${by} commented`,
     state: "waiting",
     gist: "held for you",
     detail: {
       text: `${text}\n\n${who} cannot write to this repository, so your agent has not read this.`,
-      ...(url ? { link: { href: url, label: thread ? "Open the line" : "Open the comment" } } : {}),
+      ...(url
+        ? { link: { href: url, label: thread?.path ? "Open the line" : "Open the comment" } }
+        : {}),
       ...(hand ? { action: { label: "Hand to agent", run: () => hand(id) } } : {}),
     },
   }
@@ -129,25 +137,35 @@ function reviewRows(life: PullRequestLife): StageItem[] {
       : []),
     ...settled.map((thread) => ({
       key: `thread-${thread.id}`,
-      title: `${thread.by} on ${placeOf(thread.path, thread.line)}`,
+      title: threadTitle(thread),
       state: life.waiting.left ? ("waiting" as const) : ("done" as const),
       gist: life.waiting.left ? "left for now" : "settled with your agent",
       detail: filledDetail({
         text: thread.text,
-        ...(thread.url ? { link: { href: thread.url, label: "Open the line" } } : {}),
+        ...(thread.url
+          ? {
+              link: {
+                href: thread.url,
+                label: thread.path === "" ? "Open the comment" : "Open the line",
+              },
+            }
+          : {}),
       }),
     })),
   ]
 }
 
 export function pullRequestItems(life: PullRequestLife, hand?: HandOver): StageItem[] {
-  if (life.state !== "open") return []
   const fixing = life.watch?.state === "fixing"
+  if (life.state === "merged") return gateRows(life, false)
+  if (life.state === "closed") return []
   return [
     ...agentRows(life),
     ...[...life.checks]
       .sort((a, b) => ORDER[a.result] - ORDER[b.result])
       .map((check) => checkRow(check, fixing)),
+    ...gateRows(life, fixing),
+    ...vetoRows(life),
     ...heldRows(life, hand),
     ...reviewRows(life),
   ]

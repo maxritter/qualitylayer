@@ -13,7 +13,7 @@ import {
 import { run } from "./pull-request-run.ts"
 
 export const FIELDS =
-  "number,title,body,url,state,isDraft,headRefName,headRefOid,baseRefName,createdAt,reviewDecision,mergedAt,closedAt,statusCheckRollup,reviewRequests,latestReviews,mergeable,commits,changedFiles,additions,deletions"
+  "number,title,body,url,state,isDraft,headRefName,headRefOid,baseRefName,createdAt,reviewDecision,mergedAt,closedAt,mergeCommit,statusCheckRollup,reviewRequests,latestReviews,mergeable,commits,changedFiles,additions,deletions"
 
 export type GhPull = {
   number: number
@@ -34,6 +34,9 @@ export type GhPull = {
   latestReviews?: { id?: string; author?: { login?: string } | null; state?: string }[]
   /** GitHub's merge verdict: CONFLICTING when the branch cannot merge into its base as it is. */
   mergeable?: string
+  mergeCommit?: { oid?: string } | null
+  /** Bitbucket's reasons for not merging yet; GitHub gives none. */
+  vetoes?: string[]
   commits?: unknown[]
   changedFiles?: number
   additions?: number

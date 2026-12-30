@@ -13,14 +13,13 @@ import { agentInfo } from "../model.ts"
 import { buildBatchKeyHandler } from "./batch-key-handler.ts"
 import { DocumentRow } from "./DocumentRow.tsx"
 import { toggleDraftPick } from "./drafts.ts"
-import { useAnswerDraft } from "./given-answer.ts"
+import { composedAnswer, useAnswerDraft } from "./given-answer.ts"
 import { goneOf, moreOpen, reveal, useMoreUpdates } from "./MoreRequest.tsx"
 import { batchMembers } from "./members.ts"
 import { BatchMoreBanner } from "./QuestionBatchParts.tsx"
 import {
   BatchCardHeader,
   liveWordsOf,
-  QuestionAskedThere,
   QuestionBatchActionsSection,
   QuestionBatchIntro,
   settleOpener,
@@ -96,10 +95,10 @@ function neighbourOf<T extends { id: string }>(
   return members[Math.max(0, Math.min(members.length - 1, at + direction))]
 }
 
-/** What the question settles: the points it proves, else the request itself. */
-function pointWordsOf(turn: TurnSnapshot, question: Question): string {
+/** The points the question settles; null for one that is about the request itself. */
+function pointWordsOf(turn: TurnSnapshot, question: Question): string | null {
   const points = turn.links.find((l) => l.questionId === question.id)?.points ?? []
-  return points.length ? `What it must do, ${points.join(", ")}` : "your request"
+  return points.length ? `What it must do, ${points.join(", ")}` : null
 }
 
 export function QuestionBatch({
@@ -116,7 +115,6 @@ export function QuestionBatch({
   live,
   resume,
   onCancelMore,
-  there,
 }: {
   turn: TurnSnapshot
   send: (answer: BatchAnswer, files?: File[]) => boolean | Promise<boolean>
@@ -131,8 +129,6 @@ export function QuestionBatch({
   live?: LiveSignals | null
   resume?: string
   onCancelMore?: (batch: string, id: string) => unknown
-  /** The agent asks these in its own window now: they are read here, not answered. */
-  there?: boolean
 }) {
   const batch = turn.batch as Batch
   const card = useRef<HTMLElement | null>(null)
@@ -209,7 +205,7 @@ export function QuestionBatch({
     trigger.current?.focus({ preventScroll: true })
   }
   const sendPicks = () => {
-    if (picked.length > 0) dispatch.answer({ choices: picked })
+    if (picked.length > 0) dispatch.answer(composedAnswer(draft, undefined))
   }
   const enter = () => {
     if (isMulti) sendPicks()
@@ -221,7 +217,7 @@ export function QuestionBatch({
     const target = neighbourOf(shown, question.id, direction)
     if (target) focusQuestion(target.id)
   }
-  const keys = buildBatchKeyHandler({
+  const onKey = buildBatchKeyHandler({
     question,
     card,
     moreState,
@@ -239,8 +235,7 @@ export function QuestionBatch({
     takeAllRecommendations: () => void dispatch.takeAllRecommendations(),
     answer: dispatch.answer,
   })
-  const onKey = there ? undefined : keys
-  shortcut.current = onKey ?? null
+  shortcut.current = onKey
 
   const stepLabel = FLOW_STEPS.find((step) => step.id === batch.step)?.label ?? "Plan"
   const left = turn.questions.length
@@ -262,10 +257,8 @@ export function QuestionBatch({
           taskId={taskId}
           question={question}
           members={members}
-          presented={turn.nativeQuestions?.[question.id]}
           canShow={canShow}
           onFocusQuestion={focusQuestion}
-          there={there}
         />
         <div className="qbc-question" data-testid="batch-question" data-question-id={question.id}>
           <BatchMoreBanner
@@ -288,47 +281,36 @@ export function QuestionBatch({
             update={update}
             pointWords={pointWordsOf(turn, question)}
             openSettles={settleOpener(question, planDoc, onOpenAt, onOpenDoc)}
-            showLive={!there}
             requestOpen={requestOpen}
             liveWords={liveWordsOf(agent, requestOpen, gone !== null)}
             artifactTask={artifactTask}
             onOpenDoc={onOpenDoc}
           />
-          {there ? (
-            <QuestionAskedThere
-              question={question}
-              agent={agent}
-              theme={theme}
-              artifactTask={artifactTask}
-              onOpenDoc={onOpenDoc}
-            />
-          ) : (
-            <QuestionBatchActionsSection
-              question={question}
-              theme={theme}
-              artifactTask={artifactTask}
-              onOpenDoc={onOpenDoc}
-              confirmedIndex={confirmedIndex}
-              confirm={confirm}
-              isMulti={isMulti}
-              picked={picked}
-              toggle={toggle}
-              draftKey={draftKey}
-              draft={draft}
-              loading={loading}
-              changing={changing}
-              field={field}
-              trigger={trigger}
-              requestOpen={requestOpen}
-              choosingOpen={moreState.choosing === question.id}
-              ahead={batch.ahead}
-              dispatch={dispatch}
-              sendPicks={sendPicks}
-              askMore={askMore}
-              closeMore={closeMore}
-              openMore={() => moreState.setChoosing(question.id)}
-            />
-          )}
+          <QuestionBatchActionsSection
+            question={question}
+            theme={theme}
+            artifactTask={artifactTask}
+            onOpenDoc={onOpenDoc}
+            confirmedIndex={confirmedIndex}
+            confirm={confirm}
+            isMulti={isMulti}
+            picked={picked}
+            toggle={toggle}
+            draftKey={draftKey}
+            draft={draft}
+            loading={loading}
+            changing={changing}
+            field={field}
+            trigger={trigger}
+            requestOpen={requestOpen}
+            choosingOpen={moreState.choosing === question.id}
+            ahead={batch.ahead}
+            dispatch={dispatch}
+            sendPicks={sendPicks}
+            askMore={askMore}
+            closeMore={closeMore}
+            openMore={() => moreState.setChoosing(question.id)}
+          />
         </div>
       </section>
       {onReadDocument ? (

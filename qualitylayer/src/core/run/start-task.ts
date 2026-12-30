@@ -155,7 +155,10 @@ async function startLinkedTask(
     type,
     answers: settings?.answers,
   })
-  if (started.ok) await keepLink(startup, started.data.task, linked.data.from)
+  if (started.ok) {
+    const { from, read } = linked.data
+    await keepLink(startup, started.data.task, from, read)
+  }
   return started
 }
 

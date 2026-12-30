@@ -124,7 +124,9 @@ export function stageView(
   const attempts = run?.attempts.filter((each) => each.stageId === stage?.id) ?? []
   const attempt = attempts.find((each) => each.attemptId === address.attemptId) ?? attempts.at(-1)
   const key = stage?.id ?? step
-  const stop = task.stops?.[key] ?? null
+  const now = task.stops?.[key] ?? null
+  // A stage has one page, drawn again each round: an earlier round shows what it wrote, never the newer page.
+  const stop = now && attempt !== attempts.at(-1) ? { ...now, page: null } : now
   const hold = stageGateHold(run)
   return {
     key,

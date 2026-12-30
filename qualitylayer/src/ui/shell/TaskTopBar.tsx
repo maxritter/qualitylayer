@@ -3,7 +3,7 @@
 // person is: every step by its name, the code, the steps' files. The page adds its facts and tools itself
 // (bar-slots.tsx).
 
-import { ArrowLeftIcon } from "lucide-react"
+import { ArrowLeftIcon, FactoryIcon } from "lucide-react"
 import { type ReactNode, useCallback } from "react"
 import { NAMES } from "../../core/docs/names.ts"
 import { useApprovedThere, useAskedThere } from "../asked-there.ts"
@@ -26,6 +26,7 @@ import { AgentChip } from "./AgentChip.tsx"
 import { BarFacts } from "./BarFacts.tsx"
 import { BarTitle } from "./BarTitle.tsx"
 import { BarPlace, useTaskBar } from "./bar-slots.tsx"
+import { factoryFacts } from "./factory-facts.ts"
 import { resolveLiveStageJump } from "./live-stage-jump.ts"
 import type { OwnerBarProps } from "./owner-bar-props.ts"
 import { PanelToggle } from "./PanelToggle.tsx"
@@ -96,6 +97,24 @@ function Named({
         </button>
       ) : null}
     </>
+  )
+}
+
+/** The factory the task runs on: its steps come from there, and there they are changed. */
+function RunsOn({ task }: Pick<OwnerBarProps, "task">) {
+  const { name, about, classic, address } = factoryFacts(task)
+  if (classic || task.type === "review") return null
+  return (
+    <a
+      className="tb-runs-on"
+      href={address}
+      title={`Factory: ${name} · ${about}. Open it to see or change how it works`}
+      aria-label={`Factory: ${name}`}
+      data-testid="task-runs-on"
+    >
+      <FactoryIcon size={14} aria-hidden="true" />
+      <span>{name}</span>
+    </a>
   )
 }
 
@@ -224,6 +243,7 @@ function FirstRow({
           onBoard={onBoard}
         />
       )}
+      {within ? null : <RunsOn task={task} />}
       {asks ? <TaskAsk asks={asks} reads={reads} tabs={props.tabs} left={left} /> : null}
       <KnownOrHint task={task} facts={props.facts} />
       {decides ? (

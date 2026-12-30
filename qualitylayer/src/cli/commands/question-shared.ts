@@ -47,7 +47,7 @@ const CHAT_BUILD: Record<ChatAsk, string> = {
 function chatThenDo(form: ChatQuestions, how: ChatAsk): string {
   const words = `\`qualitylayer question answered${form.ids.flat().length > 1 ? " --id <question-id>" : ""} "<their words>"\``
   const ask = form.tool
-    ? `Ask with ${form.tool}, each call of \`chat_questions\` as given. Closed without a pick is no answer: print the question with its choices numbered and end your turn. An answer in their own words: ${words}.`
+    ? `Ask with ${form.tool}, each call of \`chat_questions\` as given. Closed without a pick is no answer: print the question with its choices numbered and end your turn. A pick is recorded by itself; only an answer in their own words: ${words}.`
     : `Print \`chat_questions.calls\`, end your turn, and record what they say: ${words}.`
   return `${CHAT_BUILD[how]}${ask} Never answer for them.`
 }

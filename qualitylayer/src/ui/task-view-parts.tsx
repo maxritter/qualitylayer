@@ -3,6 +3,7 @@
 
 import type { TaskSurfaceProps } from "./interaction/props.ts"
 import { forAgentOf } from "./step-page/StepTools.tsx"
+import { planPreparation } from "./step-page/state-preparation.ts"
 import { useRecommendationReview } from "./steps/plan/RecommendationReview.tsx"
 import { useFeedbackGuard } from "./steps/verify/FeedbackGuard.tsx"
 import { useTaskAttention } from "./task-view-attention.ts"
@@ -79,6 +80,7 @@ export function useTaskViewParts(given: TaskViewProps) {
   })
   const surfaceProps: TaskSurfaceProps = {
     asks: attention,
+    planWritten: c.stepDoc !== null && planPreparation(c.task, c.stepDoc) === undefined,
     ...buildSurfaceProps({
       task: c.task,
       visibleTask: c.visibleTask,

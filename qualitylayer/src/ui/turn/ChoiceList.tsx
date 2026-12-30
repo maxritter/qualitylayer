@@ -35,8 +35,6 @@ type ChoiceListProps = {
   multi?: ChoiceMulti | undefined
   /** An answer is being saved: nothing can be chosen. */
   disabled?: boolean
-  /** The agent asks in its own window: the choices and their details are read here, nothing is chosen. */
-  readOnly?: boolean
   /** The row's test id; its parts add `-head`, `-facts` and `-diagram`. */
   testId?: string
   listTestId?: string
@@ -87,7 +85,6 @@ export function ChoiceList({
   onChoose,
   multi,
   disabled = false,
-  readOnly = false,
   testId = "choice",
   listTestId,
   label,
@@ -103,7 +100,7 @@ export function ChoiceList({
     setTouched((was) => new Map(was).set(row.index, !isOpenAt(row)))
   const name = label ?? (multi !== undefined ? "Choices, pick one or more" : "Choices")
 
-  const Box = multi !== undefined && !readOnly ? "fieldset" : "div"
+  const Box = multi !== undefined ? "fieldset" : "div"
   return (
     <div className="cl">
       <Box
@@ -120,7 +117,6 @@ export function ChoiceList({
             theme={theme}
             testId={testId}
             disabled={disabled}
-            readOnly={readOnly}
             isOpen={isOpenAt(row)}
             screen={screen}
             onFlip={() => flip(row)}

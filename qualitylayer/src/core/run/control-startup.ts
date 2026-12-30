@@ -96,7 +96,9 @@ async function waitForStartedHost(
       await Bun.sleep(25)
     }
   }
-  throw new Error("Resumed agent host did not become ready within 10 seconds")
+  throw new Error(
+    "The agent did not start within 10 seconds. Start it again, or continue in another agent.",
+  )
 }
 
 async function handleCancelledStartup(input: {

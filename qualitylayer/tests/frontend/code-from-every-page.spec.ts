@@ -37,6 +37,18 @@ test.describe("from a page and back", () => {
     await openMoment(page, "verify", "artifacts/billing-mode.html")
     await page.getByTestId("code-tab").click()
     await expectCode(page)
+    // The files give the code their room, by a drag of their edge or altogether, and come back.
+    const files = page.getByRole("navigation", { name: "Changed files" })
+    const edge = page.getByRole("separator", { name: "Resize the files" })
+    const width = async () => (await files.boundingBox())?.width ?? 0
+    const before = await width()
+    await edge.focus()
+    await page.keyboard.press("ArrowRight")
+    await expect.poll(width).toBeGreaterThan(before)
+    await page.getByRole("button", { name: "Hide the files" }).click()
+    await expect(files).toHaveCount(0)
+    await page.getByRole("button", { name: "Show the files" }).click()
+    await expect(files).toBeVisible()
     await expect(back(page)).toHaveAccessibleName("Back to Billing mode")
     await back(page).click()
     await expectPage(page)

@@ -76,6 +76,7 @@ function buildReview(id: string, raw: Fields): FactoryReviewDef {
     recheck: raw.recheck === "full" ? "full" : "failed-only",
     ...given({
       timeoutSeconds: timeout === undefined ? undefined : parseDurationSeconds(timeout),
+      needs: oneOf(raw.needs, ["environment"] as const),
     }),
   }
 }

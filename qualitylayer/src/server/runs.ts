@@ -14,6 +14,7 @@ import { applyQueuedSettings, queueSettings } from "../core/run/settings-intent.
 import type { Ctx } from "../ctx.ts"
 import { type GuardConfig, keyProof } from "./guard.ts"
 import { processRunTurnBoundary } from "./plan-handover-drain.ts"
+import { upForWake } from "./pull-request-fresh.ts"
 import { ReviewWatch } from "./review-watch.ts"
 import { runFreshConversation } from "./runs-fresh.ts"
 import { handlePickerResponse } from "./runs-picker.ts"
@@ -205,15 +206,20 @@ export class RunAttachments {
 
   /**
    * Resume a stopped run's own native session in a detached host, as Resume does but without the
-   * prompt that continues its stage: the same session id, nobody attached, ready for a message.
+   * prompt that continues its stage: the same session id, nobody attached, ready for a message. A long
+   * one, or one whose record is gone, begins afresh instead.
    */
   resumeDetached(run: RunRecord): Promise<RunRecord> {
-    return controlRun(
-      this.ctx,
-      run,
-      { action: "resume", generation: run.generation, mode: "open" },
-      { prepareResume: (current, choice) => this.prepareResume(current, choice, true) },
-    )
+    return upForWake(this.ctx, run, {
+      start: (request) => this.startScheduled(request),
+      resume: () =>
+        controlRun(
+          this.ctx,
+          run,
+          { action: "resume", generation: run.generation, mode: "open" },
+          { prepareResume: (current, choice) => this.prepareResume(current, choice, true) },
+        ),
+    })
   }
 
   /** `sessions resume`: Resume as the App's button does, going on with the session's stage. */

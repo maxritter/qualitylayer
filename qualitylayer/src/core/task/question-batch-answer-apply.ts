@@ -109,7 +109,9 @@ async function saveAnsweredBatchMember(
     preserveOpen: true,
     literalWords: "text" in answer,
     ...(options.note?.trim() ? { note: options.note.trim() } : {}),
-    ...("choices" in answer ? { picks: answer.choices } : {}),
+    ...("choices" in answer
+      ? { picks: answer.choices, ...(answer.note ? { note: answer.note } : {}) }
+      : {}),
     via: options.via ?? "app",
     ...(files ? { files } : {}),
     ...(originReceipt ? { originReceipt } : {}),

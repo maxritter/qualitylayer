@@ -6,7 +6,7 @@ import { HELPER_FRESH_MS } from "../core/estimate.ts"
 import { agentLiveness, stoppedResume } from "../core/interaction-shell/status-helpers.ts"
 import { agentName, type Liveness } from "../core/live/liveness.ts"
 import { beforeCall } from "../core/stop/drawing.ts"
-import { askedInAgent } from "../core/task/sides.ts"
+import { approvedThere, askedThere } from "../core/task/asked-there.ts"
 import type { LiveReport } from "../server/api.ts"
 import type { TaskDetail, TaskSummary } from "./api.ts"
 import { doneOrImplementStatus } from "./live-status-done.ts"
@@ -14,7 +14,6 @@ import { needsOrWaitingStatus, quietOrIdleStatus } from "./live-status-needs.ts"
 import { stoppedOrBlockedStatus } from "./live-status-stopped.ts"
 import { workingStatus } from "./live-status-work.ts"
 import { type Groups, groupTasks } from "./model.ts"
-import { approvesOutside } from "./outside.ts"
 
 export type StatusState =
   | "working"
@@ -121,8 +120,8 @@ export function statusOf(current: StatusInput, now = Date.now()): Status {
   const question = questionOf(task)
   const there =
     status.target?.kind === "question"
-      ? askedInAgent(task, question ? [question] : [])
-      : approvesOutside(task)
+      ? askedThere(task, question ? [question] : [], task.live?.signals, now)
+      : approvedThere(task, task.live?.signals, now)
   if (
     !there ||
     status.state !== "needs-you" ||

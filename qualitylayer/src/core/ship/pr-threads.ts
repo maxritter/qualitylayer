@@ -3,18 +3,20 @@
 // posted under a thread. The pull request itself (finding it, opening it, its record) is
 // `pull-request.ts`'s; the two only call each other, never at load.
 
-import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
 import { accessFor, heldMark, isOutside, outsideComments, readable } from "./pr-access.ts"
+import { bitbucketPlace } from "./pr-address.ts"
+import { bitbucketConversation } from "./pr-bitbucket.ts"
 import { recordSeen } from "./pr-life.ts"
 import {
   type PrAccess,
   type PrRemarkRow,
   type PrThreadRow,
-  readHanded,
   readPullRequestRecord,
   writePullRequestRecord,
 } from "./pr-record.ts"
+import { readHanded } from "./pr-record-beside.ts"
 import { pullRequestOf, run } from "./pull-request.ts"
 
 /** An unresolved code review comment on the pull request, with the replies under it. */
@@ -80,12 +82,6 @@ const CONVERSATION_QUERY = `query($owner: String!, $name: String!, $number: Int!
 const MORE_COMMENTS_QUERY = `query($thread: ID!, $after: String) {
   node(id: $thread) {
     ... on PullRequestReviewThread { comments(first: 100, after: $after) { ${COMMENT_FIELDS} } }
-  }
-}`
-
-const REPLY_MUTATION = `mutation($thread: ID!, $body: String!) {
-  addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $thread, body: $body }) {
-    comment { id }
   }
 }`
 
@@ -197,7 +193,6 @@ export const rowOf = (thread: PrThread, access: PrAccess = {}): PrThreadRow => {
     line: thread.line,
     by: thread.comments[0]?.by ?? "someone",
     text: (thread.comments[0]?.text ?? "").slice(0, 600),
-    via: "github",
     url: thread.comments[0]?.url ?? "",
     latest:
       last === undefined
@@ -316,6 +311,7 @@ export async function readConversation(
   task: Task,
   url: string,
 ): Promise<PrConversation | null> {
+  if (bitbucketPlace(url) !== null) return bitbucketConversation(ctx, task, url)
   const address = addressOf(url)
   if (address === null) return null
   const threads: PrThread[] = []
@@ -396,38 +392,3 @@ export const remarkRowOf = (remark: PrRemark, access: PrAccess = {}): PrRemarkRo
       }
     : {}),
 })
-
-/** Post the author's answer under a pull request thread; the id GitHub gave the comment, when it said. */
-export async function replyToPullRequestThread(
-  ctx: Ctx,
-  task: Task,
-  thread: string,
-  body: string,
-): Promise<Result<{ comment: string | null }>> {
-  const posted = await run(ctx, task.repoRoot, [
-    "gh",
-    "api",
-    "graphql",
-    "-f",
-    `query=${REPLY_MUTATION}`,
-    "-f",
-    `thread=${thread}`,
-    "-f",
-    `body=${body}`,
-  ])
-  if (posted === null || posted.code !== 0) {
-    return err({
-      code: "bad_args" as const,
-      message: `gh could not post the answer: ${posted?.stderr.trim() || "gh is not installed"}`,
-    })
-  }
-  try {
-    const said = JSON.parse(posted.stdout) as {
-      data?: { addPullRequestReviewThreadReply?: { comment?: { id?: unknown } } }
-    }
-    const id = said.data?.addPullRequestReviewThreadReply?.comment?.id
-    return ok({ comment: typeof id === "string" ? id : null })
-  } catch {
-    return ok({ comment: null })
-  }
-}

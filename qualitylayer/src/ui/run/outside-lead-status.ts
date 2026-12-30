@@ -3,6 +3,7 @@ import { NAMES } from "../../core/docs/names.ts"
 import { FLOW_STEPS, flowStepOf } from "../../core/flow.ts"
 import { shellStatus } from "../../core/interaction-shell/status.ts"
 import { agoShort, livenessOf } from "../../core/live/liveness.ts"
+import { approvedThere, askedThere } from "../../core/task/asked-there.ts"
 import type { TaskDetail } from "../api.ts"
 import { verifyPause } from "../shell/VerifyActivity.tsx"
 import { taskApprovalReady } from "./approval-ready.ts"
@@ -98,7 +99,8 @@ function outsideWaitingStatus(
   if (!outsideTurn && life.state !== "permission" && !waits) return null
   const asked = task.live?.question?.text
   const requestedAt = life.state === "turn-end" || life.state === "permission" ? life.at : null
-  const continuation = "Answer it there, or continue it here."
+  const here = task.question != null && !askedThere(task, [task.question], task.live?.signals, now)
+  const continuation = here ? "Answer it on this page." : "Answer it there, or continue it here."
   return {
     kind: "waiting" as const,
     word: asked ? `${name} asks: ${asked}` : `${name} waits for you outside the App`,
@@ -133,10 +135,13 @@ export function outsideStatusOf(
   const name = agentWord(lead.agent)
   const approval = outsideApprovalReady(task)
   if (approval) {
+    const there = approvedThere(task, task.live?.signals, now)
     return {
       kind: "waiting" as const,
-      word: `Ready for your ${approval}`,
-      line: `Approve it in ${name}. The page to read is here.`,
+      word: approval === "Plan" ? "The Plan waits for you" : "The result waits for you",
+      line: there
+        ? `Approve it in ${name}. The page to read is here.`
+        : `Approve it on this page. ${name} goes on from there.`,
     }
   }
   const approved = approvedWay(task, lead)

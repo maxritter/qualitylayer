@@ -103,6 +103,29 @@ const drawing = (now: number): TaskDetail["live"] =>
     }),
   )
 
+/** What the agent says while it plans, one line for each thing it turned to. */
+const SAID: Partial<Record<Moment, string[]>> = {
+  "plan-reading": [
+    "I read how the gateway counts a request today.",
+    "Two helpers read the ledger and the invoices meanwhile. I look for the place where a late event could be counted twice.",
+  ],
+  "plan-work": [
+    "Your answers are written down. Now I say in six sentences what done means.",
+    "I draw the page you approve: the bill before and after, and the request that goes over the limit.",
+  ],
+}
+
+const saidAt = (moment: Moment): Pick<TaskDetail, "taskProgress"> => {
+  const lines = SAID[moment]
+  if (lines === undefined) return {}
+  const now = Date.now()
+  return {
+    taskProgress: {
+      lines: lines.map((line, at) => ({ line, at: now - (lines.length - at) * 90_000 })),
+    },
+  }
+}
+
 export const plan: Area = {
   documents: {
     get [TASK_FILES.plan]() {
@@ -110,9 +133,10 @@ export const plan: Area = {
     },
   },
   patch: (task: TaskDetail, moment: Moment): TaskDetail => {
-    if (ASKS.has(moment)) return task
+    if (ASKS.has(moment)) return { ...task, ...saidAt(moment) }
     return {
       ...task,
+      ...saidAt(moment),
       answeredQuestions: answeredThrough(ANSWERED[moment] ?? LIMIT_QUESTION.number),
       ...(moment === "plan-decide" ? { question: questionOf(LIMIT_QUESTION, Date.now()) } : {}),
       ...(moment === "plan-work" ? { live: drawing(Date.now()) } : {}),

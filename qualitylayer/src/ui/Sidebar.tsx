@@ -74,6 +74,8 @@ type Props = {
   newTaskOpen?: boolean
   /** The first read of the tasks and projects has not landed: the list waits as an outline and says nothing is missing. */
   reading?: boolean
+  /** The tasks could not be read: the list says so, with this to read them again. */
+  onRetryTasks?: (() => void) | undefined
   /** A right-click on a task row: its own menu (open, archive, delete). */
   onTaskMenu?: (task: TaskSummary, event: React.MouseEvent) => void
   /** How the person shows their projects: order, color, name, hidden. Absent: every project as it is. */
@@ -90,6 +92,36 @@ type Props = {
   onAddProject?: (anchor: HTMLElement) => void
   /** ⋯ on a project's header and a right-click on it. */
   onProjectMenu?: (projectId: string, event: React.MouseEvent) => void
+}
+
+/** The projects while their tasks could not be read: none of them says it has no tasks. */
+function TasksFailed({
+  onRetry,
+  view,
+  projectListProps,
+}: Pick<React.ComponentProps<typeof SidebarListBody>, "view" | "projectListProps"> & {
+  onRetry: () => void
+}) {
+  return (
+    <div className="-mx-1 min-h-0 flex-1 overflow-auto px-1">
+      <p className="pj-quiet-note" role="alert" data-testid="tasks-failed">
+        Your tasks could not be loaded.{" "}
+        <button type="button" className="q-link" onClick={onRetry}>
+          Try again
+        </button>
+      </p>
+      {view === null ? null : (
+        <ProjectList
+          {...projectListProps}
+          view={{
+            ...view,
+            quietNote: null,
+            groups: view.groups.map((group) => ({ ...group, empty: null })),
+          }}
+        />
+      )}
+    </div>
+  )
 }
 
 function SidebarListBody({
@@ -175,6 +207,14 @@ function SidebarListBody({
       </div>
     </div>
   )
+}
+
+type ListProps = React.ComponentProps<typeof SidebarListBody> & Pick<Props, "onRetryTasks">
+
+function SidebarList({ onRetryTasks, ...list }: ListProps) {
+  if (onRetryTasks === undefined) return <SidebarListBody {...list} />
+  const { view, projectListProps } = list
+  return <TasksFailed onRetry={onRetryTasks} view={view} projectListProps={projectListProps} />
 }
 
 /** Add in the list header; none where projects cannot be added. */
@@ -499,8 +539,9 @@ export function Sidebar(props: Props) {
         <AddProjectButton onAdd={props.onAddProject} />
       </div>
 
-      <SidebarListBody
+      <SidebarList
         reading={props.reading}
+        onRetryTasks={props.onRetryTasks}
         byProject={byProject}
         view={view}
         emptyFiltered={emptyFiltered}

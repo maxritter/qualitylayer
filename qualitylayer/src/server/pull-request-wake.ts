@@ -1,6 +1,7 @@
 // What the pull request wake-up (core/ship/pr-wake.ts) needs from this server: the task's build
 // session from the run registry and what can be done with it (told as it is when it is up and idle,
-// resumed first when the idle stop ended it), the plan limits (read only when a wake-up is about to
+// resumed first when the idle stop ended it, or begun afresh from the task's files when its conversation
+// is long or gone), the plan limits (read only when a wake-up is about to
 // be sent), and the App's way of writing into a session. Nobody is spoken over: a session with input
 // in the last 30 seconds, or a draft typed and not sent, is left alone and asked again next round.
 
@@ -9,7 +10,6 @@ import { readConfig } from "../core/config.ts"
 import { requireAdmission } from "../core/licensing-client/admission.ts"
 import { untouchedRun } from "../core/run/bind.ts"
 import type { RunRecord } from "../core/run/contracts.ts"
-import { nativeSessionFile } from "../core/run/control.ts"
 import { idlePending, idleRunBoundary } from "../core/run/idle.ts"
 import { withPermission } from "../core/run/launch-spec.ts"
 import { identityState, listRuns, readHost, readRun } from "../core/run/registry.ts"
@@ -25,6 +25,7 @@ import {
 } from "../core/ship/pr-wake.ts"
 import type { Ctx } from "../ctx.ts"
 import { tightestLeftFor } from "./limits.ts"
+import { takenByAnother } from "./pull-request-fresh.ts"
 
 /** How long a resumed agent has to show a first event before the message goes in anyway. */
 const RESUMED_READY_MS = 30_000
@@ -50,6 +51,8 @@ function typedRecently(ctx: Ctx, run: RunRecord): boolean {
   return at !== undefined && ctx.clock.now() - at < WAKE_QUIET_MS + 1000
 }
 
+export const BYPASS = "Runs with Bypass; not resumed unattended"
+
 /** Why a stopped session is not resumed for good, from its record alone; null when nothing there says so. */
 const stoppedFor = (run: RunRecord): string | null =>
   run.status === "failed"
@@ -64,14 +67,11 @@ const stoppedFor = (run: RunRecord): string | null =>
 async function notResumed(ctx: Ctx, run: RunRecord): Promise<string | null> {
   const recorded = stoppedFor(run)
   if (recorded !== null) return recorded
-  if (!isNativeAgent(run.agent) || nativeSessionFile(ctx, run) === null)
-    return "The session's record is gone"
+  if (!isNativeAgent(run.agent)) return "This agent can't resume its session"
   if (!(await readConfig(ctx)).agents[run.agent].enabled)
     return `${AGENT_NAMES[run.agent]} is turned off`
   // The level of the mode the session runs in, however its settings name it (a mode id or a level).
-  return withPermission(run.agent, run.settings)?.perm === "bypass"
-    ? "Runs with Bypass; not resumed unattended"
-    : null
+  return withPermission(run.agent, run.settings)?.perm === "bypass" ? BYPASS : null
 }
 
 /** A stopped session is resumable once its host and agent are gone and cleanup is done. */
@@ -86,14 +86,19 @@ async function idleAndFree(ctx: Ctx, run: RunRecord): Promise<boolean> {
   return pending !== null && !pending.human && !pending.helper
 }
 
+/** A stopped session may be brought up: nothing speaks against it for good, and nobody else has the task. */
+async function stoppedPlace(ctx: Ctx, id: string, run: RunRecord): Promise<Place> {
+  const reason =
+    (await notResumed(ctx, run)) ??
+    ((await takenByAnother(ctx, id, run)) ? "Another session works on this task" : null)
+  if (reason !== null) return { say: "skip", reason }
+  return settledStop(run) ? { say: "ready", run, stopped: true } : { say: "wait" }
+}
+
 async function placeOf(ctx: Ctx, id: string): Promise<Place> {
   const run = buildSession(ctx, id)
   if (run === null) return { say: "skip", reason: "No agent session is running for this task" }
-  if (run.status === "stopped" || run.status === "failed") {
-    const never = await notResumed(ctx, run)
-    if (never !== null) return { say: "skip", reason: never }
-    return settledStop(run) ? { say: "ready", run, stopped: true } : { say: "wait" }
-  }
+  if (run.status === "stopped" || run.status === "failed") return stoppedPlace(ctx, id, run)
   if (run.status !== "running") return { say: "wait" }
   const last = Date.parse(run.runEvents?.at(-1)?.at ?? "")
   const quiet = !Number.isFinite(last) || ctx.clock.now() - last >= WAKE_QUIET_MS

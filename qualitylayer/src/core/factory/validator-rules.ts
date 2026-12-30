@@ -6,6 +6,7 @@ import { EXT, textOf } from "./document-values.ts"
 import { isRecord, recordOrEmpty } from "./plain-record.ts"
 import type { RuleContext } from "./validation/context.ts"
 import { enrichDiagnostics } from "./validation/diagnostics.ts"
+import { checkEnvironment } from "./validation/environment-rules.ts"
 import { checkExtensionPlaces, checkFactoryYaml } from "./validation/factory-yaml-schema.ts"
 import { checkGates } from "./validation/gate-rules.ts"
 import { checkIcons } from "./validation/icon-rules.ts"
@@ -21,6 +22,7 @@ function checkQualityLayerRules(context: RuleContext): void {
   checkParameters(context)
   checkSuites(context)
   checkReviews(context)
+  checkEnvironment(context)
   checkPullRequest(context)
   checkStages(context)
   checkGates(context)

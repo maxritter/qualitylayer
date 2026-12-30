@@ -56,6 +56,7 @@ export {
   openChosenPullRequest,
   postApproveChange,
   postHandThread,
+  postHoldPullRequest,
   postLeavePullRequest,
   postMarkMerged,
   postPush,

@@ -264,11 +264,3 @@
 .cl-dg .visual[data-enlarge="true"] {
   min-height: 112px;
 }
-
-/* Asked in the agent's own window: a row is read here, so it does not answer the pointer. */
-.cl-pick.cl-read:hover {
-  border-color: var(--ql-border);
-}
-.cl-pick.cl-read.rec:hover {
-  border-color: var(--ql-accent-line);
-}

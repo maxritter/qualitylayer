@@ -1,6 +1,6 @@
 // `ship status`: what the App's Create pull request sheet would do for a task, or the request it has.
 
-import { readByGh, unreadWords } from "../../core/ship/pr-words.ts"
+import { unreadWords } from "../../core/ship/pr-address.ts"
 import type { PublishStep } from "../../core/ship/publish.ts"
 import {
   canCreatePullRequest,
@@ -53,17 +53,26 @@ const NOTHING: Part = { data: {}, lines: [] }
 function openedRequest({ pullRequest }: TaskDetail): Part {
   if (!pullRequest) return NOTHING
   const { url, number, state, branch, base, checks, changesRequested, waiting } = pullRequest
+  const { followed, hold, mergeAfter } = pullRequest
   // Nothing is known of a request nobody reads but its address, so nothing else is said of it.
-  if (url !== "" && !readByGh(url))
+  if (url !== "" && !followed)
     return {
       data: { pull_request: { url, number, branch, read: false } },
       lines: [unreadWords(url)],
     }
   return {
     data: {
-      pull_request: { url, number, state, branch, base, checks, changesRequested, waiting },
+      pull_request: {
+        ...{ url, number, state, branch, base, checks, changesRequested, waiting },
+        ...(hold ? { hold } : {}),
+        ...(mergeAfter ? { merges_after: mergeAfter } : {}),
+      },
     },
-    lines: [`Pull request #${number} is ${state}: ${url}`],
+    lines: [
+      `Pull request #${number} is ${state}: ${url}`,
+      ...(hold ? [`On hold: ${hold.reason}`] : []),
+      ...(mergeAfter ? [`It merges after ${mergeAfter}.`] : []),
+    ],
   }
 }
 

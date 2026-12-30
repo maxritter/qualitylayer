@@ -5,7 +5,7 @@ import { agentName, agoShort } from "../../core/live/liveness.ts"
 import type { AgentStatus } from "../../interaction/contracts.ts"
 import type { TaskSummary } from "../api.ts"
 import type { statusOf } from "../live-status.ts"
-import { runsOutside } from "../outside.ts"
+import { waitsThere } from "../outside-home.ts"
 import { statusWords } from "../shell/lines.ts"
 import type { RowGroup } from "./project-model.ts"
 
@@ -30,9 +30,9 @@ export type RowContext = {
 /** What waits on the person is answered in the terminal where this task's agent runs. */
 function inTerminal(
   words: string,
-  { task, group, interaction, status, shell }: RowContext,
+  { task, group, interaction, status, shell, now }: RowContext,
 ): string {
-  if (!interaction || group !== "you" || !runsOutside(task)) return words
+  if (!interaction || group !== "you" || !waitsThere(task, now)) return words
   // A plan limit is waited out, not answered.
   if (shell.signals?.limit != null) return words
   const awaiting = status.outside === true || shell.state === "waits-for-you"

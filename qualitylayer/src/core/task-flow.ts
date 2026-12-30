@@ -4,7 +4,7 @@ import type { Ctx } from "../ctx.ts"
 import { independentReviewModeOf } from "./config.ts"
 import type { Config } from "./config-values.ts"
 import { taskConfig } from "./factory/task-settings.ts"
-import { readPlanners } from "./review/planners.ts"
+import { planReaders } from "./review/factory-planners.ts"
 import { crossesBoundary, type Flow, opinionWord, type ReviewSkip } from "./scaling.ts"
 import { type Task, taskDocPath } from "./task/store.ts"
 
@@ -33,10 +33,11 @@ export async function taskFlow(
     opinionWord(task, point) ??
     (secondOpinion.enabled && when !== "off" && (when === "always" || (await risky())))
   return {
-    // Extra planners the person chose for this task (`task start --planners`) always read its Plan.
+    // Readers named for the Plan, by the person for this task or by its factory, always read it.
     planReview:
       (await due("plan", secondOpinion.plan ?? "risky")) ||
-      (opinionWord(task, "plan") !== false && (await readPlanners(ctx, task)).length > 0),
+      (opinionWord(task, "plan") !== false &&
+        (await planReaders(ctx, task, () => planIsRisky(ctx, task))).length > 0),
     changeSecondOpinion: await due("change", secondOpinion.change),
   }
 }

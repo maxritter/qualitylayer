@@ -17,7 +17,7 @@ import { type LaunchSpecInput, launchSpec } from "../core/run/launch-spec.ts"
 import { LIMITS } from "../core/run/protocol.ts"
 import { readLaunch, readRun, runDir } from "../core/run/registry.ts"
 import { connectOrRevive } from "../core/run/settle.ts"
-import { readPullRequestRecord } from "../core/ship/pr-record.ts"
+import { followsOpenPullRequest } from "../core/ship/pr-open.ts"
 import { NotResumed } from "../core/ship/pr-wake.ts"
 import { isArchived } from "../core/task/archive.ts"
 import { patchReadme } from "../core/task/store.ts"
@@ -69,7 +69,7 @@ async function resolveResumeTask(
   const { stage } = task
   // An approved task keeps talking, landing or landed; only an abandoned one has ended.
   if (stage === "abandoned") throw new Error("This task has ended; start a new task instead")
-  if (forWake && (await readPullRequestRecord(ctx, task))?.state !== "open")
+  if (forWake && !(await followsOpenPullRequest(ctx, task)))
     throw new NotResumed("Its pull request is no longer open; not resumed")
   if (input.settings?.answers !== undefined && task.answers !== input.settings.answers) {
     await patchReadme(ctx, task, { answers: input.settings.answers, approvals: null }, "run_resume")
@@ -87,7 +87,7 @@ async function resolveResumeTask(
   return { purpose, stage: resumed, taskBriefsDir, runBriefsDir }
 }
 
-async function verifyResumeBranch(
+export async function verifyResumeBranch(
   ctx: Ctx,
   run: RunRecord,
   stage: string | undefined,

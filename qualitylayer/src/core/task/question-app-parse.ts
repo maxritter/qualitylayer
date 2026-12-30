@@ -4,7 +4,7 @@ import { type AnsweredQuestion, picksProblem, type Question } from "./question.t
 
 export type AppAnswer = { revision?: string } & (
   | { id: string; choice: number }
-  | { id: string; choices: number[] }
+  | { id: string; choices: number[]; note?: string }
   | { id: string; text: string }
   | { id: string; more: { request: string } }
   | { id: string; unsure: true }
@@ -34,7 +34,13 @@ function parseAnswerBody(
     body.choices.length <= 6 &&
     body.choices.every((n) => typeof n === "number" && Number.isInteger(n) && n >= 0)
   )
-    return { ...identity, choices: body.choices as number[] }
+    return {
+      ...identity,
+      choices: body.choices as number[],
+      ...(typeof body.note === "string" && body.note.trim() !== ""
+        ? { note: body.note.trim().slice(0, 4000) }
+        : {}),
+    }
   if (typeof body.text === "string" && body.text.trim() !== "")
     return { ...identity, text: body.text.trim().slice(0, 4000) }
   if (body.unsure === true) return { ...identity, unsure: true }

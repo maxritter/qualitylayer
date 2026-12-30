@@ -15,7 +15,6 @@ import {
   since,
 } from "./focus-question-model.ts"
 import { WhoMark } from "./kit/WhoMark.tsx"
-import { agentInfo } from "./model.ts"
 import { InlineMarkdown } from "./reader/DocReader.tsx"
 import { Hint } from "./sidebar/Hint.tsx"
 import { AnswerFiles } from "./turn/AnswerFiles.tsx"
@@ -84,34 +83,25 @@ export function AskingReceipts({
 }
 
 export function AskingHeader({
-  nativePresentation,
   batch,
   questionId,
   counted,
   live,
   actions,
-  there,
   onChangeMember,
 }: {
-  nativePresentation?: string
   batch: TaskDetail["batch"] | null
   questionId: string
   counted: string
   live: boolean
-  there: boolean
   actions?: QuestionActions
   onChangeMember: (id: string) => void
 }) {
   return (
     <header className="qbc-top">
-      {nativePresentation ? (
-        <span className="qbc-native-presentation">
-          Shown in {agentInfo(nativePresentation).name}
-        </span>
-      ) : null}
       <span className="qbc-yt">
         <i aria-hidden="true" />
-        {there ? "Asked in your agent" : "Your turn"}
+        Your turn
       </span>
       {batch != null ? (
         <BatchStrip
@@ -167,7 +157,6 @@ export function AskingMetaAndNotices({
   settles,
   settlesWord,
   goTo,
-  there,
   phase,
   looking,
   running,
@@ -181,8 +170,6 @@ export function AskingMetaAndNotices({
   settles: string | null
   settlesWord: string
   goTo: () => void
-  /** The agent asks it in its own window: nothing here says that it waits or stopped. */
-  there: boolean
   phase: Phase
   looking: boolean
   running: boolean
@@ -205,17 +192,15 @@ export function AskingMetaAndNotices({
             </button>
           </span>
         ) : null}
-        {there ? null : (
-          <span
-            className={looking ? "qbc-live busy" : running ? "qbc-live" : "qbc-live off"}
-            data-testid="focus-waiting"
-          >
-            <i aria-hidden="true" />
-            {whoLine}
-          </span>
-        )}
+        <span
+          className={looking ? "qbc-live busy" : running ? "qbc-live" : "qbc-live off"}
+          data-testid="focus-waiting"
+        >
+          <i aria-hidden="true" />
+          {whoLine}
+        </span>
       </div>
-      {there ? null : <AskingStopNotice phase={phase} who={who} resume={resume} />}
+      <AskingStopNotice phase={phase} who={who} resume={resume} />
       {found !== undefined ? (
         <div className={updated ? "qbc-found ir-fresh" : "qbc-found"} data-testid="focus-found">
           <div className="h">

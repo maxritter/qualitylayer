@@ -13,6 +13,8 @@ import { createHash } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
 import { writePermission } from "../review/review-only-source.ts"
 import type { Task } from "../task/store.ts"
+import { bitbucketPlace } from "./pr-address.ts"
+import { bitbucketAccess } from "./pr-bitbucket.ts"
 import type { PrAccess } from "./pr-record.ts"
 import type { PrComment, PrConversation, PrRemark, PrThread } from "./pr-threads.ts"
 
@@ -78,6 +80,8 @@ export async function accessFor(
   { threads, remarks }: PrConversation,
   known: PrAccess,
 ): Promise<PrAccess> {
+  if (bitbucketPlace(url) !== null)
+    return bitbucketAccess(ctx, task, url, { threads, remarks }, known)
   const access: PrAccess = { ...known }
   const asked = new Set<string>()
   const repo = repoOf(url)

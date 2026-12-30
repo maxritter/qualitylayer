@@ -115,4 +115,4 @@ export function parsePlanners(text: string): ExtraPlanner[] | string {
   return validatePlanners(named)
 }
 
-export { readPlanners, writePlanners } from "./planners-store.ts"
+export { plannersSet, readPlanners, writePlanners } from "./planners-store.ts"

@@ -33,7 +33,9 @@ export async function parseBatchMembers(
   )
   for (const raw of rawQuestions) {
     if (!validMember(raw))
-      return badBatch("give each question 2 to 6 choices and its Done means point numbers")
+      return badBatch(
+        "give each question 2 to 6 choices; `points`, if you name any, are numbers of Done means",
+      )
     const parsed = parseQuestion(ctx, { number: number + 1, ...raw }, history)
     if (!parsed.ok) return parsed
     const gate = parsed.data.gate ? await readGate(ctx, task) : null
@@ -52,7 +54,7 @@ export async function parseBatchMembers(
     }
     number = Math.max(number, q.number)
     questions.push(q)
-    links.push({ questionId: q.id, points: [...new Set<number>(raw.points as number[])] })
+    links.push({ questionId: q.id, points: [...new Set<number>((raw.points ?? []) as number[])] })
   }
   return ok({ questions, links })
 }

@@ -2,6 +2,8 @@
 // know about it. The page is the agent's; every fact here comes from QualityLayer's own records.
 // Types only: the App imports them.
 
+import type { ChangedFile } from "../ship/changed-since-review.ts"
+
 export type ProofRowState =
   | "checking"
   | "proven"
@@ -71,6 +73,8 @@ export type StopFacts = {
   secrets?: string[]
   /** The code, the Plan or its review changed since the pass these facts come from; `words` says which. */
   moved: boolean
+  /** The files that changed since; `task` is the other task of this checkout that changed one last. */
+  changed?: ChangedFile[]
   words: string
 }
 

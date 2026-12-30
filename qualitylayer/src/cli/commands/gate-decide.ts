@@ -3,6 +3,7 @@
 import { requestStage, taskRequest } from "../../core/factory-runtime/person-request.ts"
 import { gateStop, hasFeedback } from "../../core/gate/comment-round.ts"
 import * as gate from "../../core/gate/gate.ts"
+import { requestUnsaid, sayRequest } from "../../core/gate/unsaid-request.ts"
 import { foreignBuildLead } from "../../core/handoff/outside.ts"
 import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
 import { afterApproval } from "../../core/next/after-approval.ts"
@@ -48,7 +49,12 @@ async function recordChangesDecision(
   ) {
     return err({ code: "bad_args", message: 'usage: qualitylayer gate decide changes "<remark>"' })
   }
-  const recorded = await gate.record(ctx, task, "changes", { remark })
+  // Already asked for in the picker, without words: these are the words.
+  const says = current?.decision === "changes"
+  if (says) await sayRequest(ctx, task, remark)
+  const recorded = says
+    ? ok({ decided: current.decision, target: current.target })
+    : await gate.record(ctx, task, "changes", { remark })
   if (!recorded.ok || recorded.data.target !== gate.FINAL) return recorded
   const request = await taskRequest(ctx, task)
   const reply = { ...recorded.data, ...(request === null ? {} : { message: request }) }
@@ -128,7 +134,9 @@ async function decideOpenGate(
   // agent's record, approves as their typed words do; the agent's own words never do.
   if (!atTerminal && approving) await picksFromRecord(ctx, task)
   const currentGate = await gate.readGate(ctx, task)
-  const existing = await alreadyDecided(ctx, task, currentGate)
+  const unsaid =
+    !approving && currentGate?.decision === "changes" && (await requestUnsaid(ctx, task))
+  const existing = unsaid ? null : await alreadyDecided(ctx, task, currentGate)
   if (existing !== null) return ok(existing)
   return approving
     ? recordApproval(ctx, task, currentGate, asked)

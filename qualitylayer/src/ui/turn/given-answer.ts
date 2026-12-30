@@ -45,8 +45,8 @@ export function repeatsAnswer(
   const given = givenAnswer(answer, labels)
   if ("choice" in value) return value.choice === given.chosen
   if ("choices" in value) {
-    const text = "text" in value ? (value.text ?? "") : given.words
-    return samePicks(value.choices, given.picks) && text === given.words
+    const text = "text" in value ? value.text : "note" in value ? value.note : given.words
+    return samePicks(value.choices, given.picks) && (text ?? "") === given.words
   }
   return "text" in value && answer.words === true && value.text.trim() === answer.choice
 }
@@ -54,8 +54,8 @@ export function repeatsAnswer(
 /** What Send under the words means: the words, else the files beside the choice or choices marked. */
 export function composedAnswer(draft: QuestionDraft, chosen: number | undefined): AnswerValue {
   const words = draft.words.trim()
+  if (draft.picks.length > 0) return { choices: draft.picks, ...(words ? { note: words } : {}) }
   if (words) return { text: words }
-  if (draft.picks.length > 0) return { choices: draft.picks }
   return chosen === undefined ? { text: FILES_ONLY } : { choice: chosen }
 }
 

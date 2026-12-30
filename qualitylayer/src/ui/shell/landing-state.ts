@@ -2,6 +2,7 @@
 // and whether any of it waits on the person.
 
 import type { LandingState } from "../../core/ship/landing.ts"
+import { currentRequest } from "../../core/ship/pr-merge-order.ts"
 import { isWaiting } from "../../core/ship/pr-words.ts"
 import type { TaskSummary } from "../api.ts"
 
@@ -39,11 +40,13 @@ export function approvalMessage(
 
 /** A shipped task whose pull request is open: it stays under Open now, not under Shipped. */
 export const prOpen = (task: Pick<TaskSummary, "stage" | "pullRequest">): boolean =>
-  task.stage === "shipped" && task.pullRequest?.state === "open"
+  task.stage === "shipped" && currentRequest(task.pullRequest)?.state === "open"
 
-/** Something of the open pull request waits on the person: the one fact Home and the sidebar share. */
-export const prWaits = (task: Pick<TaskSummary, "stage" | "pullRequest">): boolean =>
-  prOpen(task) && task.pullRequest !== undefined && isWaiting(task.pullRequest.waiting)
+/** Something of its pull requests waits on the person: the one fact Home and the sidebar share. */
+export function prWaits(task: Pick<TaskSummary, "stage" | "pullRequest">): boolean {
+  const request = currentRequest(task.pullRequest)
+  return task.stage === "shipped" && request !== undefined && isWaiting(request.waiting)
+}
 
 /** A shipped task whose change has not reached its base branch yet: the chat stays open for merge, deploy and tweaks. */
 export const landingOf = (

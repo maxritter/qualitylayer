@@ -8,6 +8,7 @@ import { createHash } from "node:crypto"
 import { existsSync, realpathSync, rmSync } from "node:fs"
 import { join, resolve, sep } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { environmentDown } from "../environment/down.ts"
 import { deleteWorkingRecords, reopenWorkingRecords } from "../git/working-records.ts"
 import { plansDir } from "../paths.ts"
 import { pruneTaskRuns } from "../retention.ts"
@@ -104,6 +105,8 @@ export async function deleteTask(ctx: Ctx, task: Task): Promise<Result<Deleted>>
     })
   }
   let plan: string | null = null
+  // First: what runs for the task is known only from its own folder.
+  await environmentDown(ctx, task.runtimeDir)
   await clearViewing(ctx, task)
   await pruneTaskRuns(ctx, `${task.repoId}~${task.slug}`)
   await deleteWorkingRecords(ctx, task)

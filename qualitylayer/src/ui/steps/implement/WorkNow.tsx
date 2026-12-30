@@ -54,3 +54,14 @@ export function WorkNow({
     </>
   )
 }
+
+/** The same over a page or a list that says no more about it. */
+export function WorkLead({ task, at, now }: { task: TaskDetail; at: BuildNow; now: number }) {
+  return (
+    <div className="bp sl-lead">
+      <div className="bp-now" data-state={at.state} data-testid="stage-now">
+        <WorkNow task={task} at={at} now={now} />
+      </div>
+    </div>
+  )
+}

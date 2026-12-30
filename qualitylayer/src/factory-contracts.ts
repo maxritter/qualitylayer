@@ -351,6 +351,8 @@ export type WhenCondition = {
   param?: string
   is?: string | number | boolean
   in?: readonly (string | number | boolean)[]
+  /** The kind of task, in the words `task start --type` takes. */
+  type?: "feature" | "bug"
   all?: readonly WhenCondition[]
   any?: readonly WhenCondition[]
 }
@@ -544,6 +546,37 @@ export type FactoryReviewDef = {
   blockingSeverities?: readonly FindingSeverity[]
   recheck: "failed-only" | "full"
   timeoutSeconds?: number
+  /** Its reviewer looks at the running product. */
+  needs?: "environment"
+}
+
+/** One part of the running product, started in the order of the file. */
+export type FactoryEnvironmentPart = {
+  id: string
+  /** The command that runs it; none for one that is only looked at, such as a tunnel. */
+  run?: string
+  /** From the task's checkout; one that starts with `../`, and any of a shared part, from the project's own. */
+  folder: string
+  /** The address that answers once it is ready. */
+  ready: string
+  timeoutSeconds: number
+  /** Only a shared part has one of its own; every other gets a free one per task. */
+  port?: number
+  /** The address to look at. */
+  open: string
+  /** One for everything on this computer, and never stopped. */
+  shared: boolean
+  /** It takes up a changed tree by itself. */
+  reloads: boolean
+}
+
+/** The running product, declared once for the stages and reviews that need it. */
+export type FactoryEnvironmentDef = {
+  /** Files Git ignores that a new worktree lacks, copied from the project's own checkout. */
+  copy: readonly string[]
+  parts: readonly FactoryEnvironmentPart[]
+  /** How to sign in: a command that prints a token, an address to open. Told, never run. */
+  signIn?: { run?: string; open?: string }
 }
 
 export type FactoryGateDef = {
@@ -650,6 +683,8 @@ export type FactoryStageDef = {
   work?: string
   parallel?: readonly string[]
   concurrencyMax?: number
+  /** Every review of this stage, and its agent, look at the running product. */
+  needs?: "environment"
   span?: SourceSpan
 }
 
@@ -710,6 +745,9 @@ export type FactoryAutomationDef = AutomationPolicy & {
   automationFile: string
 }
 
+/** A command of the project asked once the builds are green, or after the merge (core/ship/pr-gates.ts). */
+export type FactoryPrGate = { label?: string; run: string; after: "builds" | "merge" }
+
 export type FactoryPrPolicy = {
   forge: "github" | "bitbucket"
   target?: string | ParamRef
@@ -733,7 +771,11 @@ export type FactoryPrPolicy = {
   requires?: { suites?: readonly string[]; reviews?: readonly string[]; finalTree: true }
   create?: { gate: string; confirm: "per-run" }
   merge: "never" | "own-on-request"
-  watch?: { mode: boolean | ParamRef; wake: boolean }
+  watch?: {
+    mode: boolean | ParamRef
+    wake: boolean
+    gates?: Readonly<Record<string, FactoryPrGate>>
+  }
 }
 
 export type FactoryJiraPolicy = {
@@ -795,6 +837,7 @@ export type FactorySpec = AutomationPolicy & {
   parameters: Readonly<Record<string, FactoryParameterDef>>
   suites: Readonly<Record<string, FactorySuiteDef>>
   reviews: Readonly<Record<string, FactoryReviewDef>>
+  environment?: FactoryEnvironmentDef
   pr?: FactoryPrPolicy
   jira?: FactoryJiraPolicy
   blueprint: {
@@ -914,6 +957,8 @@ export type FactoryReviewAssignment = {
   at: number
   /** Another agent than the one at work runs it, started by QualityLayer; absent for a helper. */
   by?: NativeAgent
+  /** The tree each part of the running product ran on: `api 1a2b3c4, panel 9f8e7d6`. */
+  ranOn?: string
 }
 
 export type AutomationRun = FactoryRef & {
@@ -984,6 +1029,8 @@ export type ResolvedFactoryRun = {
   projectId: string
   checkoutId: string
   taskSlug: string | null
+  /** What the task is, as of the run's last move: it can change while the task is planned. */
+  taskType?: "feature" | "bugfix" | "chat" | "review"
   factoryId: string
   factoryName: string
   definitionDigest: string
@@ -1409,6 +1456,8 @@ export type ComponentCheckRecord = {
   inputs?: readonly CheckInput[]
   /** Content digests of untracked files created by the suite. */
   outputs?: Readonly<Record<string, string>>
+  /** Not run because the running product did not start; asked for again once it runs. */
+  waitsFor?: "environment"
 }
 
 /** A check someone switched off: it settles like one that was not needed, and its summary says it did not run. */

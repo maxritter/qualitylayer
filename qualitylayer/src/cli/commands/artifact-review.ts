@@ -106,13 +106,13 @@ function annotatePlanReviewReply<T extends { status: string; message: string }>(
   if (result.data.status === "recorded") {
     return ok({
       ...result.data,
-      message: `${result.data.message} \`qualitylayer plan draft\` will reuse this completed review for the Plan.`,
+      message: `${result.data.message} \`qualitylayer gate open plan\` reuses this completed review.`,
     })
   }
   if (result.data.status === "handed") {
     return ok({
       ...result.data,
-      message: `${result.data.message} This artifact belongs to an active Plan task; recording its report with \`--done --report\` lets \`qualitylayer plan draft\` reuse this review instead of starting a second check.`,
+      message: `${result.data.message} This artifact belongs to an active Plan task; recording its report with \`--done --report\` lets \`qualitylayer gate open plan\` reuse this review instead of starting a second check.`,
     })
   }
   return result

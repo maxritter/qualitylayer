@@ -3,16 +3,19 @@
 //   - A session that is up and idle is told once; one that someone typed in a moment ago is left alone
 //     and is told when they have been quiet for 30 seconds.
 //   - A session the idle stop ended is resumed (its own native session, a new generation, a detached
-//     host) and then told, once.
+//     host) and then told, once. One whose conversation is long is left, and a fresh one starts instead.
 
 import { expect, test as nativeTest } from "bun:test"
-import { mkdirSync, realpathSync } from "node:fs"
-import { join } from "node:path"
+import { mkdirSync, realpathSync, writeFileSync } from "node:fs"
+import { delimiter, join } from "node:path"
+import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
+import { resolveRepo } from "../../src/core/paths.ts"
 import type { RunRecord } from "../../src/core/run/contracts.ts"
 import { controlRun } from "../../src/core/run/control.ts"
 import {
   connectHost,
   identityState,
+  listRuns,
   readHost,
   readLaunch,
   readRun,
@@ -21,10 +24,13 @@ import {
 } from "../../src/core/run/registry.ts"
 import type { PullRequestRecord } from "../../src/core/ship/pr-record.ts"
 import { pendingWakes, wakeNote, wakeSession } from "../../src/core/ship/pr-wake.ts"
-import type { Task } from "../../src/core/task/store.ts"
+import { remember } from "../../src/core/ship/pull-request.ts"
+import { loadTask, patchReadme, type Task } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { wakeDeps } from "../../src/server/pull-request-wake.ts"
 import { admitted } from "../helpers/admission.ts"
+import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
+import { installFakeBkt } from "../helpers/fakeBkt.ts"
 import { BINARY, tmpRepo } from "../helpers/tmpRepo.ts"
 import {
   recordingAgent,
@@ -256,6 +262,64 @@ test("a person who types into the session while it is resumed keeps it; the even
     expect(await wakeNote(w.ctx, w.task, failing("aaa"))).toMatchObject({ state: "woken" })
     expect(await wakeSession(w.ctx, w.target("aaa"), deps)).toBe("none")
   } finally {
+    await stopHost(w)
+    w.repo.cleanup()
+  }
+})
+
+test("a long conversation is not read again: a fresh session starts from the task and is told the news", async () => {
+  const w = await world()
+  const bkt = installFakeBkt(w.repo.root)
+  Object.assign(w.repo.env, {
+    PATH: `${bkt.bin}${delimiter}${w.repo.env.PATH}`,
+    QUALITYLAYER_CODEX_BIN: w.agent,
+    QUALITYLAYER_TEAM_POLL_MS: "200",
+  })
+  const started = await startTaskCmd(w.ctx, ["Add a version flag", "--factory", "ql/standard"])
+  if (!started.ok) throw new Error(started.error.message)
+  const found = await resolveRepo(w.ctx)
+  if (!found.ok) throw new Error(found.error.message)
+  const slug = (started.data as { task: string }).task
+  const task = (await loadTask(w.ctx, found.data, slug)) as Task
+  const id = `${found.data.id}~${slug}`
+  let server: Cockpit | undefined
+  try {
+    await patchReadme(w.ctx, task, { stage: "shipped" })
+    await remember(w.ctx, task, bkt.url("SHOP/api#7"))
+    bkt.says("SHOP/api#7", { head: "1".repeat(40), builds: { ci: "FAILED" } })
+    updateRun(w.home, w.id, 1, { task: id })
+    await idleStopped(w)
+    const used = { last_token_usage: { input_tokens: 150_000 }, total_token_usage: {} }
+    // The conversation is looked for under the day its session started.
+    const day = new Date().toISOString().slice(0, 10).replaceAll("-", "/")
+    const records = join(w.repo.home, ".codex/sessions", day)
+    mkdirSync(records, { recursive: true })
+    const line = { type: "event_msg", payload: { type: "token_count", info: used } }
+    writeFileSync(join(records, "rollout-1-native-wake.jsonl"), `${JSON.stringify(line)}\n`)
+    // A terminal session has the step: nothing starts beside it. Once it is gone, the wake-up goes on.
+    const terminal = Bun.spawn(["sleep", "300"])
+    const live = join(task.runtimeDir, "live")
+    const key = "a".repeat(16)
+    mkdirSync(join(live, key), { recursive: true })
+    writeFileSync(join(live, "owner.json"), JSON.stringify({ key, at: Date.now() }))
+    writeFileSync(join(live, key, "process.json"), JSON.stringify({ pid: terminal.pid }))
+    const place = wakeDeps(w.ctx, async (run) => run).place
+    expect(await place(id)).toEqual({ say: "skip", reason: "Another session works on this task" })
+    terminal.kill()
+    await terminal.exited
+    expect(await place(id)).toMatchObject({ say: "ready", stopped: true })
+    server = await startCockpit(w.repo)
+    const told = "QualityLayer: pull request #7 has failing checks (ci)."
+    await until(() => typedText(w.typed).includes(told))
+    expect(readRun(w.home, w.id)).toMatchObject({ status: "stopped", generation: 1 })
+    const fresh = listRuns(w.home).find((run) => run.id !== w.id) as RunRecord
+    expect(fresh).toMatchObject({ agent: "codex", status: "running", generation: 1 })
+    expect(readLaunch(w.home, fresh.id).argv.join(" ")).toContain(
+      `continue the approved task ${slug}`,
+    )
+    await stopWakeSession(w.ctx, fresh.id)
+  } finally {
+    await server?.kill()
     await stopHost(w)
     w.repo.cleanup()
   }

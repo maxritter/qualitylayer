@@ -1,6 +1,7 @@
 // The factory a New task card starts on: which one applies to this card and repository, whether it may
 // start yet, and what the start sends for it.
 
+import { useEffect } from "react"
 import { reviewTarget } from "../core/review/review-only.ts"
 import type { FactoryLaunchSelection, FactorySpec } from "../factory-contracts.ts"
 import { factoryApi as defaultFactoryApi } from "./api-factories.ts"
@@ -72,6 +73,17 @@ export function useFactoryChoice({
     { kind: chatCard ? "review" : "task", opened: props.initialFactory },
   )
   const { detail } = factoryState
+  // The factory chosen before the project stays; only a project that does not have it lets it go.
+  const { factoryId, setFactoryId, setFactoryParams } = fields
+  const gone =
+    factoryId !== "" &&
+    factoryState.catalog != null &&
+    !factoryState.entries.some((entry) => entry.id === factoryId)
+  useEffect(() => {
+    if (!gone) return
+    setFactoryId("")
+    setFactoryParams({})
+  }, [gone, setFactoryId, setFactoryParams])
   // The factory the card was opened for says so itself, before a repository is chosen.
   const opened = props.initialFactory?.id === fields.factoryId ? props.initialFactory : undefined
   // Its own agent gets a chosen factory by name; without one the repository's default is the App's.

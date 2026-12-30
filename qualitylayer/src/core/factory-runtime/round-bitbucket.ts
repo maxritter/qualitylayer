@@ -1,8 +1,13 @@
-// Bitbucket Data Center in a round, through the person's own `bkt`.
+// Bitbucket Data Center through the person's own `bkt`: for a round, and for a task's own pull request.
 
 import type { Ctx } from "../../ctx.ts"
-import { cleanCheckName, type PrAccess, type PrCheckResult } from "../ship/pr-record.ts"
-import type { PrComment, PrThread } from "../ship/pr-threads.ts"
+import {
+  cleanCheckName,
+  type PrAccess,
+  type PrCheckResult,
+  type PrReviewer,
+} from "../ship/pr-record.ts"
+import type { PrComment, PrConversation, PrThread } from "../ship/pr-threads.ts"
 import {
   asker,
   askJson,
@@ -33,6 +38,11 @@ type BbPull = {
   reviewers?: BbReviewer[]
   participants?: BbReviewer[]
   links?: { self?: { href: string }[] }
+  properties?: { mergeCommit?: { id: string } }
+}
+type BbMerge = {
+  conflicted?: boolean
+  vetoes?: { summaryMessage?: string; detailedMessage?: string }[]
 }
 type BbComment = {
   id: number
@@ -91,6 +101,8 @@ const buildsOf = ({ values, isLastPage }: BbPage<BbBuild>): PullRequest["checks"
     : []),
 ]
 
+const addressOf = ({ links }: BbPull): string => links?.self?.[0]?.href ?? ""
+
 function pullOf(
   place: { repo: string; number: number },
   pull: BbPull,
@@ -103,7 +115,7 @@ function pullOf(
     ...place,
     title: pull.title,
     body: pull.description ?? "",
-    url: pull.links?.self?.[0]?.href ?? "",
+    url: addressOf(pull),
     open: pull.state === "OPEN",
     draft: pull.draft === true,
     author: pull.author.user.name,
@@ -124,7 +136,64 @@ function pullOf(
   }
 }
 
-export function bitbucket(ctx: Ctx, root: string): Forge {
+const REVIEWS: Record<string, PrReviewer["state"]> = { APPROVED: "approved", NEEDS_WORK: "changes" }
+
+/** Everyone asked to review, and whoever else gave a verdict. */
+const reviewersIn = ({ reviewers = [], participants = [] }: BbPull): Reviewed[] => [
+  ...reviewers.map(({ user, status = "", lastReviewedCommit: commit = "" }) => ({
+    name: user.name,
+    state: REVIEWS[status] ?? ("asked" as const),
+    commit,
+  })),
+  ...participants.flatMap(({ user, status = "", lastReviewedCommit: commit = "" }) => {
+    const state = REVIEWS[status]
+    return state === undefined ? [] : [{ name: user.name, state, commit }]
+  }),
+]
+
+/** With the commit the verdict was given for. */
+type Reviewed = PrReviewer & { commit: string }
+
+type Place = Pick<PullRequest, "repo" | "number">
+
+/** A task's own request: what a round reads, and what a person follows it by. */
+type Followed = PullRequest & {
+  state: string
+  reviewers: Reviewed[]
+  mergeCommit?: string
+  conflicted: boolean
+  /** Why the server would refuse the merge, each in its own words. */
+  vetoes: string[]
+}
+
+/** Only an open request can be asked whether it may merge. */
+const mergeOf = async (pull: BbPull, ask: () => Promise<BbMerge>): Promise<BbMerge> =>
+  pull.state === "OPEN" ? ask() : {}
+
+function followedOf(pull: BbPull, read: PullRequest, merge: BbMerge): Followed {
+  const mergeCommit = pull.properties?.mergeCommit?.id
+  return {
+    ...read,
+    state: pull.state,
+    reviewers: reviewersIn(pull),
+    ...(mergeCommit === undefined ? {} : { mergeCommit }),
+    conflicted: merge.conflicted === true,
+    vetoes: (merge.vetoes ?? []).flatMap(
+      ({ summaryMessage, detailedMessage }) => summaryMessage || detailedMessage || [],
+    ),
+  }
+}
+
+type Bitbucket = Omit<Forge, "conversation" | "access" | "reply"> & {
+  follow(repo: string, number: number): Promise<Followed>
+  /** Its address, as the server `bkt` is set to gives it. */
+  address(pr: Place): Promise<string>
+  conversation(pr: Place): ReturnType<Forge["conversation"]>
+  access(pr: Place, said: PrConversation): Promise<PrAccess>
+  reply(pr: Place, text: string, thread?: string): Promise<void>
+}
+
+export function bitbucket(ctx: Ctx, root: string): Bitbucket {
   const ask = asker(ctx, root)
   const rest = (repo: string, number?: number) => {
     const [project, name] = repo.split("/")
@@ -133,7 +202,7 @@ export function bitbucket(ctx: Ctx, root: string): Forge {
   }
   const get = <T>(path: string, params: string[] = []) =>
     askJson<T>(ask, ["bkt", "api", path, ...params.flatMap((each) => ["-P", each])])
-  const say = ({ repo, number }: PullRequest, text: string, more: string[]) => {
+  const say = ({ repo, number }: Place, text: string, more: string[]) => {
     const [project = "", name = ""] = repo.split("/")
     const target = [String(number), "--project", project, "--repo", name]
     return ask(["bkt", "pr", "comment", ...target, `--text=${text}`, ...more])
@@ -148,13 +217,23 @@ export function bitbucket(ctx: Ctx, root: string): Forge {
       throw new Refusal("bkt does not say who is signed in to a Bitbucket Data Center.")
     return { login: host.username, accounts: hosts.flatMap(({ username }) => username ?? []) }
   }
+  const buildsOn = ({ fromRef }: BbPull) =>
+    get<BbPage<BbBuild>>(`/rest/build-status/1.0/commits/${fromRef.latestCommit}`, ["limit=100"])
   return {
     me,
+    async follow(repo, number) {
+      const pull = await get<BbPull>(rest(repo, number))
+      const [builds, merge] = await Promise.all([
+        buildsOn(pull),
+        mergeOf(pull, () => get<BbMerge>(`${rest(repo, number)}/merge`)),
+      ])
+      return followedOf(pull, pullOf({ repo, number }, pull, builds, []), merge)
+    },
+    address: async ({ repo, number }) => addressOf(await get<BbPull>(rest(repo, number))),
     async read(repo, number) {
       const pull = await get<BbPull>(rest(repo, number))
-      const head = pull.fromRef.latestCommit
       const [builds, commits] = await Promise.all([
-        get<BbPage<BbBuild>>(`/rest/build-status/1.0/commits/${head}`, ["limit=100"]),
+        buildsOn(pull),
         get<BbPage<BbCommit>>(`${rest(repo, number)}/commits`, ["limit=100"]),
       ])
       return pullOf({ repo, number }, pull, builds, commits.values)

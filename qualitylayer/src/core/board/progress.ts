@@ -79,6 +79,12 @@ async function heldFor(ctx: Ctx, repo: RepoRef, card: BoardCard): Promise<string
   return ended ? STOPPED_LABEL : null
 }
 
+/** The agent that works on the task, or did last: by its own signs, else by the session it recorded. */
+export async function taskAgent(ctx: Ctx, task: Task): Promise<string | undefined> {
+  const signals = await readLive(ctx, task).catch(() => null)
+  return signals?.agent ?? (await readSession(ctx, task))?.agent
+}
+
 async function agentEnded(ctx: Ctx, task: Task, run: RunRecord | undefined): Promise<boolean> {
   const signals = await readLive(ctx, task).catch(() => null)
   const state = signals === null ? "none" : livenessOf(signals, ctx.clock.now()).state

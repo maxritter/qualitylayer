@@ -12,7 +12,8 @@ import { useSteadyStep } from "../../step-page/steady.ts"
 import { useStepsNow } from "../context.ts"
 import { StageBlockedCard } from "../factory/StageBlockedCard.tsx"
 import { BuildPage } from "../implement/BuildPage.tsx"
-import { stepActivity } from "../readiness.ts"
+import { buildNow } from "../implement/build-now.ts"
+import { WorkLead } from "../implement/WorkNow.tsx"
 import { StageFrame, type StageFrameProps } from "../StageFrame.tsx"
 import { StageCard } from "../stage-card/StageCard.tsx"
 import { CheckPage } from "./CheckPage.tsx"
@@ -33,15 +34,10 @@ export type StageProgressProps = {
   live?: StepLive | undefined
 }
 
-/** What an empty list says: what the agent does right now, else what will stand here. */
-function emptyWords(task: TaskDetail, place: StagePlace, now: number): string {
-  const activity = isCurrent(task, place) ? stepActivity(task, now) : undefined
-  return (
-    activity ??
-    (place.surface === "plan"
-      ? "The Plan opens here when it is ready."
-      : "The checks appear here when they start.")
-  )
+/** What the agent does now, in its own words: the first thing on every page of a step it works on. */
+function Lead({ task, view, now }: Pick<StageProgressProps, "task" | "view"> & { now: number }) {
+  const at = buildNow(task, view, now, false)
+  return at?.state === "working" ? <WorkLead task={task} at={at} now={now} /> : null
 }
 
 /** A session that stopped has its one line with Continue, where no other column draws it. */
@@ -77,34 +73,29 @@ function StageItemsBody({
   now,
 }: Pick<StageProgressProps, "task" | "view"> & { now: number }) {
   const { title, items } = useSteadyItems(task, view, now)
-  // An agent that names no step works all the same: its last words stand under the list, and no row
-  // is guessed.
-  const idle = items.every((item) => item.state !== "working")
-  const doing = agentsOn(task, view, now).active && idle ? stepActivity(task, now) : undefined
   if (view.surface === "verify")
     return <CheckPage task={task} place={view} list={{ title, items }} now={now} />
   const place = view.surface === "stage" ? factoryPlace(view) : null
   if (place !== null)
     return (
       <>
+        <Lead task={task} view={view} now={now} />
         <StageList title={title} items={items} now={now} />
-        <StageCard task={task} view={view} place={place} now={now} />
+        <StageCard view={view} place={place} />
       </>
     )
-  if (items.length === 0)
+  if (items.length === 0 && !agentsOn(task, view, now).active)
     return (
       <p className="sl-empty" data-testid="stage-list-empty">
-        {emptyWords(task, view, now)}
+        {view.surface === "plan"
+          ? "The Plan opens here when it is ready."
+          : "The checks appear here when they start."}
       </p>
     )
   return (
     <>
+      <Lead task={task} view={view} now={now} />
       <StageList title={title} items={items} now={now} />
-      {doing ? (
-        <p className="sl-now" role="status" data-testid="stage-list-now">
-          {doing}
-        </p>
-      ) : null}
     </>
   )
 }

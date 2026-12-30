@@ -11,7 +11,8 @@ export function prAnchor(pr: PrThread): ReviewAnchor {
   const quote = (pr.comments[0]?.text ?? "").slice(0, 300)
   return {
     kind: "pr",
-    id: pr.path,
+    // A comment on the whole request, as Bitbucket has them, stands on no file.
+    id: pr.path || "the pull request",
     ...(pr.line !== null ? { line: pr.line } : {}),
     ...(quote !== "" ? { quote } : {}),
   }

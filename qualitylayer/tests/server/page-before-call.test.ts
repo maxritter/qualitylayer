@@ -10,7 +10,9 @@ import type { BoardCard, BoardState } from "../../src/core/board/types.ts"
 import { doneMeansOf } from "../../src/core/docs/done-means.ts"
 import { openReview } from "../../src/core/done/open-review.ts"
 import { provePoint } from "../../src/core/done/points.ts"
-import { open, record } from "../../src/core/gate/gate.ts"
+import { applyGatePick, open, readGate, record } from "../../src/core/gate/gate.ts"
+import { requestUnsaid } from "../../src/core/gate/unsaid-request.ts"
+import { recordEdits } from "../../src/core/git/session-edits.ts"
 import { listInbox } from "../../src/core/inbox/inbox.ts"
 import { resolveTaskAttention } from "../../src/core/interaction-shell/attention.ts"
 import { taskNotifications } from "../../src/core/interaction-shell/notification-items.ts"
@@ -21,13 +23,15 @@ import { managerStatus } from "../../src/core/status/manager.ts"
 import { DRAWING_MAX_MS } from "../../src/core/stop/drawing.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
 import { advance } from "../../src/core/task/machine.ts"
-import { showQuestion } from "../../src/core/task/question.ts"
-import { appendEvent, patchReadme, type Task } from "../../src/core/task/store.ts"
+import { showQuestion, waitForAnswer } from "../../src/core/task/question.ts"
+import { appendEvent, createTask, patchReadme, type Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { type TaskDetail, taskSummary } from "../../src/server/api.ts"
 import { taskDetail } from "../../src/server/api-detail.ts"
 import { postGate } from "../../src/server/api-gates.ts"
 import { herdrView } from "../../src/server/herdr-view.ts"
+import { phaseOf } from "../../src/ui/focus-question-model.ts"
+import { ownWords } from "../../src/ui/home-rows-helpers.ts"
 import { liveNoticesFor } from "../../src/ui/live-notify.ts"
 import { statusOf } from "../../src/ui/live-status.ts"
 import { homeNeedsYou } from "../../src/ui/model.ts"
@@ -214,16 +218,26 @@ describe("the last stop", () => {
     const w = await world()
     const task = await passed(w)
     await draw(task, "verify", HTML("Result"), Date.now() + 5_000)
+    const other = await createTask(w.ctx, w.repo, "Sort the list")
     await writeFile(join(w.cwd, "app.ts"), "export const one = 3\n")
+    const edit = { key: "other", task: other.slug, cwd: w.cwd, paths: ["app.ts"] }
+    await recordEdits(w.ctx, { repo: w.repo, ...edit })
+    const proven = ({ detail }: Awaited<ReturnType<typeof surfaces>>) =>
+      new Set(detail.stops?.verify?.proof.map(({ words }) => words))
     // Nobody ever reported on it.
     const alone = await surfaces(w, task, soon())
     expect(alone.detail.verifyMode).toBe("rechecking")
+    expect(alone.detail.stops?.verify?.facts?.words).toContain(
+      "Another task in this folder, “Sort the list”, changed app.ts since the checks",
+    )
+    expect(proven(alone)).toEqual(new Set(["Not shown"]))
     expect(alone.says).toEqual(every(true))
     expect(headerLine(alone.detail)).toBe("changed since the review")
     const terminal = Bun.spawn(["sleep", "120"])
     const agent = await agentOf(w, task, terminal.pid)
     await agent.runs("bun test")
     expect(await called(w, task)).toBe(false)
+    expect(proven(await surfaces(w, task))).toEqual(new Set(["Being checked"]))
     // Its turn is over, then it works again, then its window is closed.
     await agent.ends()
     expect((await surfaces(w, task, soon())).says).toEqual(every(true))
@@ -235,6 +249,27 @@ describe("the last stop", () => {
     // The header names the recheck it left undone, with the way to go on.
     expect(left.says).toEqual({ ...every(true), header: false })
     expect(shellStatus(left.detail, soon()).state).toBe("stopped")
+  })
+
+  test.concurrent("changes asked for without a word wait for the person once the agent asked which", async () => {
+    const w = await world()
+    const task = await passed(w)
+    const agent = await agentOf(w, task)
+    const gate = await readGate(w.ctx, task)
+    if (gate === null) throw new Error("no gate")
+    const pick = { item: undefined, pick: "Request changes", by: "chat" }
+    expect(await applyGatePick(w.ctx, task, gate, pick)).toEqual({ ok: true, data: "recorded" })
+    await agent.runs("bun run start")
+    expect(await called(w, task)).toBe(false)
+    await agent.ends()
+    expect((await surfaces(w, task, soon())).says).toMatchObject({ home: true, sidebar: true })
+    // A review opened since is past it: nothing is left unsaid that would let an agent stop unseen.
+    expect(await requestUnsaid(w.ctx, task)).toBe(true)
+    await writeFile(
+      join(task.runtimeDir, "gate.json"),
+      JSON.stringify({ ...(await readGate(w.ctx, task)), decision: "pending" }),
+    )
+    expect(await requestUnsaid(w.ctx, task)).toBe(false)
   })
 
   test.concurrent("the Plan's page drawn again says nothing; words changed in the Plan do", async () => {
@@ -337,6 +372,26 @@ describe("the last stop", () => {
     expect(asked.says).toMatchObject({ home: true, banner: true, cli: true })
   })
 
+  test.concurrent("an agent whose turn ended with its question still waits, until its session is gone", async () => {
+    const w = await world()
+    const { task } = await planned(w)
+    const terminal = Bun.spawn(["sleep", "120"])
+    const agent = await agentOf(w, task, terminal.pid)
+    const ask = { id: "q1", question: "Days or the date?", choices: ["Days", "Date"] }
+    await waitForAnswer(w.ctx, task, unwrap(await showQuestion(w.ctx, task, ask)))
+    await agent.ends()
+    const phase = async () => {
+      const { detail } = await surfaces(w, task)
+      if (!detail.question) throw new Error("No question is open")
+      const later = Date.now() + 60_000
+      return phaseOf(detail.question, detail.questionWait, later, detail.live?.signals ?? null).kind
+    }
+    expect(await phase()).toBe("waiting")
+    terminal.kill()
+    await terminal.exited
+    expect(await phase()).toBe("ended")
+  })
+
   test.concurrent("a result nobody draws a page for calls at once, also while its agent is at work", async () => {
     const w = await world()
     const task = await passed(w)
@@ -383,6 +438,15 @@ describe("the other stops", () => {
       cli: true,
       inbox: true,
       card: true,
+    })
+    // Codex ended its turn at the approval, which Home names: nothing waits in Codex itself.
+    await agent.hook("Stop", { turn_id: "t1" })
+    const { row } = await surfaces(w, bug.task, soon())
+    const item = { key: "", title: "", since: 0, own: { task: row, group: undefined } }
+    const action = { label: "", route: { view: "home" } } as const
+    expect(ownWords({ ...item, action }, row, undefined, soon(), false)).toMatchObject({
+      move: "Review Reproduce",
+      work: "Review the reproduction and its red output.",
     })
     await rm(join(bug.task.dir, "artifacts"), { recursive: true })
     expect((await bug.decide("approved", null)).status).toBe(200)

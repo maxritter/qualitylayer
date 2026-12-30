@@ -8,6 +8,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { requestNumber } from "../integrations/review-destination.ts"
 import type { Task } from "../task/store.ts"
+import { readGates, readHanded, readHold } from "./pr-record-beside.ts"
 import {
   accessOf,
   isRecord,
@@ -72,7 +73,6 @@ export type PrThreadRow = {
   line: number | null
   by: string
   text: string
-  via: "github"
   url: string
   latest: PrLatest | null
   /**
@@ -96,7 +96,32 @@ export type PrHanded = { at: number; comments: string[] }
 /** Whether each commenter of the pull request can write to the repository, asked once per person. */
 export type PrAccess = Record<string, "write" | "none">
 
-export type PrReviewerState = "asked" | "approved" | "changes" | "commented" | "dismissed"
+/** `lapsed`: the reviewer had approved, and a push took that away. */
+export type PrReviewerState =
+  | "asked"
+  | "approved"
+  | "changes"
+  | "commented"
+  | "dismissed"
+  | "lapsed"
+
+/** What a gate the factory declares (`pr.watch.gates`) last answered, and for which commit. */
+export type PrGate = {
+  id: string
+  name: string
+  after: "builds" | "merge"
+  /** `person`: only the person can get it further, and `reason` says how. */
+  state: "waiting" | "passed" | "failed" | "person"
+  reason: string
+  /** On `failed`: the end of what the command printed. */
+  log?: string
+  commit: string
+  /** When it was first asked for this commit; 0 before its turn. */
+  since: number
+}
+
+/** The request is on hold: nothing asks, wakes the agent or merges until it is lifted. */
+export type PrHold = { reason: string; by: "person" | "agent"; at: number }
 
 /** Someone asked to review, or whose review is the latest of theirs. A person asked again is asked. */
 export type PrReviewer = { name: string; state: PrReviewerState }
@@ -128,6 +153,16 @@ export type PullRequestRecord = {
   changesReview?: string
   /** The branch conflicts with its base: the pull request cannot merge as it is. */
   conflicting?: true
+  /** Why it cannot merge yet, in the host's own words; Bitbucket says so. */
+  vetoes?: string[]
+  /** The commit the merge made. */
+  mergeCommit?: string
+  /** The factory's own gates; absent when it declares none. Read from `pull-request-gates.json`, never kept in the record. */
+  gates?: PrGate[]
+  /** Read from `pull-request-hold.json`, never kept in the record. */
+  hold?: PrHold
+  /** Why the last read did not work; the rest is from the read before it. */
+  unread?: string
   /** Who was asked to review and who has. */
   reviewers: PrReviewer[]
   /** Null for a record read before GitHub's counts were kept. */
@@ -267,32 +302,14 @@ const textField = (value: unknown): { text?: PrText } =>
 const accessField = (access: PrAccess | undefined): { access?: PrAccess } =>
   access === undefined || Object.keys(access).length === 0 ? {} : { access }
 
-export const handedPath = (task: Pick<Task, "runtimeDir">) =>
-  join(task.runtimeDir, "pull-request-handed.json")
-
-/**
- * The held threads and remarks the person handed to the agent, by GitHub's id, with when and the marks of the
- * comments the hand-over covers: only the person writes this file (`pr-hand.ts`), so a read of the pull request
- * never loses a hand-over it did not see.
- */
-export async function readHanded(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  url: string,
-): Promise<Map<string, PrHanded>> {
-  const handed = new Map<string, PrHanded>()
-  try {
-    const kept = JSON.parse(await ctx.fs.readFile(handedPath(task))) as unknown
-    if (!isRecord(kept) || kept.url !== url || !isRecord(kept.threads)) return handed
-    for (const [id, over] of Object.entries(kept.threads)) {
-      if (!isRecord(over) || typeof over.at !== "number" || !Array.isArray(over.comments)) continue
-      const comments = over.comments.filter((c): c is string => typeof c === "string")
-      handed.set(id, { at: over.at, comments })
-    }
-  } catch {
-    // no hand-over yet
+/** What the watch of a host adds to the record, each kept only when there is some. */
+function watchedFields(from: Record<string, unknown>): Partial<PullRequestRecord> {
+  const vetoes = rowsOf(from.vetoes, (veto): veto is string => typeof veto === "string")
+  return {
+    ...(vetoes.length > 0 ? { vetoes } : {}),
+    ...(typeof from.mergeCommit === "string" ? { mergeCommit: from.mergeCommit } : {}),
+    ...(typeof from.unread === "string" ? { unread: from.unread } : {}),
   }
-  return handed
 }
 
 /** The last known state; a file that holds only the address reads as an open pull request not yet read. */
@@ -313,6 +330,8 @@ export async function readPullRequestRecord(
   // A thread the person handed over is an ordinary thread, until another outside comment comes or one is edited.
   const threads = threadRows(parsed.threads).map((row) => withHandOver(row, handed))
   const remarks = remarkRows(parsed.remarks).map((row) => remarkWithHandOver(row, handed))
+  const hold = await readHold(ctx, task, parsed.url)
+  const gates = await readGates(ctx, task, parsed.url)
   return {
     url: parsed.url,
     number,
@@ -329,6 +348,9 @@ export async function readPullRequestRecord(
     ...(remarks.length > 0 ? { remarks } : {}),
     changesRequested: parsed.changesRequested === true,
     ...wakeFields(parsed),
+    ...watchedFields(parsed),
+    ...(hold === null ? {} : { hold }),
+    ...(gates.length > 0 ? { gates } : {}),
     reviewers: reviewerRows(parsed.reviewers),
     stats: statsOf(parsed.stats),
     ...accessField(accessOf(parsed.access)),
@@ -357,6 +379,7 @@ export async function writePullRequestRecord(
     ...remarksField(record.remarks),
     changesRequested: record.changesRequested,
     ...wakeFields(record),
+    ...watchedFields(record),
     reviewers: record.reviewers,
     stats: record.stats,
     ...accessField(record.access),

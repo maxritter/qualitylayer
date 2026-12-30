@@ -28,7 +28,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { Api, TaskDetail } from "../api.ts"
 import type { TaskCards } from "../board/use-task-card.ts"
-import { routeHash } from "../hooks-route-hash.ts"
 import { offersHostActions } from "../machines/framed.ts"
 import { MenuEntry, MenuHead } from "./bar-menu.tsx"
 import { useMenuRows } from "./bar-slots.tsx"
@@ -80,13 +79,8 @@ function BoardEntries({
 function FactoryEntry({ task }: { task: TaskDetail }) {
   // A review on its own never had a factory: there is nothing to name.
   if (task.type === "review") return null
-  const { id, name, note, about, classic } = factoryFacts(task)
+  const { name, note, about, classic, address } = factoryFacts(task)
   const digest = pinnedDigest(task)
-  const address = routeHash({
-    view: "factories",
-    project: task.project,
-    ...(id ? { factoryId: id } : {}),
-  })
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger data-testid="task-factory">

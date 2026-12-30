@@ -2,7 +2,15 @@
 // request's chip.
 
 import type { LandingState } from "../../core/ship/landing.ts"
-import { lifeWords, outcomeWords, waitingWords } from "../../core/ship/pr-words.ts"
+import { numberedName } from "../../core/ship/pr-address.ts"
+import { stillFollowed } from "../../core/ship/pr-gate-words.ts"
+import { currentRequest } from "../../core/ship/pr-merge-order.ts"
+import {
+  lifeWords,
+  outcomeWords,
+  type PullRequestLife,
+  waitingWords,
+} from "../../core/ship/pr-words.ts"
 import { factoryApproved } from "../../core/ship/publish-choices.ts"
 import type { TaskSummary } from "../api.ts"
 import { hasUnsettledFinalApproval, landingOf, prOpen, withoutThem } from "./landing-state.ts"
@@ -13,9 +21,9 @@ import { hasUnsettledFinalApproval, landingOf, prOpen, withoutThem } from "./lan
  */
 export function pullRequestChip(task: Pick<TaskSummary, "stage" | "pullRequest">): string | null {
   if (task.stage !== "shipped" || task.pullRequest === undefined) return null
-  const { number, url } = task.pullRequest
-  if (number !== null) return `Pull request #${number}`
-  return url === "" ? "Opening pull request" : "Pull request"
+  const { number, url } = currentRequest(task.pullRequest)
+  if (url === "" && number === null) return "Opening pull request"
+  return numberedName(number)
 }
 
 /** What an approved change without a merge still lacks: a commit, a push, the merge, or any change at all. */
@@ -74,22 +82,28 @@ function standingHint({ uncommitted, pushTo, approvedHead, base }: LandingState)
 }
 
 function pullRequestHeader(task: Pick<TaskSummary, "stage" | "pullRequest">): LandingHeader | null {
-  const { pullRequest: life } = task
+  const life = currentRequest(task.pullRequest)
   const line = pullRequestLine(task)
   if (life === undefined || line === null) return null
   const link = life.url === "" ? {} : { href: life.url }
-  const name = life.number === null ? "Pull request" : `Pull request #${life.number}`
+  return { ...(headerOf(life) ?? { line: named(line, life) }), ...link }
+}
+
+const named = (line: string, { number }: PullRequestLife) =>
+  line.replace(/^Pull request( · open(?= · ))?/, numberedName(number))
+
+/** A request that is over, on hold or still opening; null for one whose line says where it stands. */
+function headerOf(life: PullRequestLife): LandingHeader | null {
+  const name = numberedName(life.number)
+  if (life.state === "closed") return { line: `${name} was closed without a merge` }
   if (life.state === "merged") {
+    if (stillFollowed(life)) return null
     const outcome = outcomeWords(life)
-    return {
-      line: `Merged into ${life.base || "its base"}`,
-      ...(outcome === null ? {} : { hint: outcome }),
-      ...link,
-    }
+    const line = `Merged into ${life.base || "its base"}`
+    return outcome === null ? { line } : { line, hint: outcome }
   }
-  if (life.state === "closed") return { line: `${name} was closed without a merge`, ...link }
-  if (life.number === null && life.url === "") return { line: "Opening the pull request" }
-  return { line: line.replace(/^Pull request( · open(?= · ))?/, name), ...link }
+  if (life.hold) return { line: `${name} · on hold`, hint: life.hold.reason }
+  return life.number === null && life.url === "" ? { line: "Opening the pull request" } : null
 }
 
 function landedHeader(landing: LandingState): LandingHeader | null {
@@ -164,7 +178,8 @@ export function shippedWord(
  */
 export function pullRequestLine(task: Pick<TaskSummary, "stage" | "pullRequest">): string | null {
   if (task.stage !== "shipped" || task.pullRequest === undefined) return null
-  return waitingWords(task.pullRequest) ?? lifeWords(task.pullRequest)
+  const request = currentRequest(task.pullRequest)
+  return waitingWords(request) ?? lifeWords(request)
 }
 
 /**

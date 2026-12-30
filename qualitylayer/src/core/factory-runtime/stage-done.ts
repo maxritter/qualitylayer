@@ -13,6 +13,7 @@ import { NO_ANSWER } from "../done/left-open.ts"
 import type { DoneOptions, DoneReply } from "../done/types.ts"
 import { GATE_WAIT } from "../gate/outside-wait.ts"
 import { startHelpers } from "../helpers.ts"
+import { stageWords } from "../integrations/ticket-file.ts"
 import type { Task } from "../task/store.ts"
 import { backgroundEnd, runIsOver } from "./background.ts"
 import { foundBlock } from "./found-block.ts"
@@ -22,7 +23,7 @@ import { type CompletedStage, completeStage } from "./stage-complete.ts"
 import { ownStageRunning } from "./stage-hold.ts"
 import { handOutReviews } from "./stage-review-handout.ts"
 import { outsideWait } from "./stage-review-outside.ts"
-import { pinnedRunOf, runsItself, wordsAhead } from "./stage-text.ts"
+import { pinnedRunOf, runsItself } from "./stage-text.ts"
 import { doneCommand, saysResult } from "./stage-work.ts"
 
 type OwnStage = NonNullable<ReturnType<typeof ownStageRunning>>
@@ -84,7 +85,7 @@ async function stageReply(
     kind: "stage",
     stage: stage.displayName,
     say: said(...lead, await personRequest(ctx, task, run), stageCompassOf(run)?.message),
-    instructions: wordsAhead(run),
+    instructions: await stageWords(ctx, task, run),
     then_do: doneCommand(stage, attempt.attemptId),
   })
 }
@@ -142,7 +143,7 @@ async function stepReply(
     kind: "stage",
     stage: stage.displayName,
     say: said(...lead, (await personRequest(ctx, task, run)) ?? sentBack(run)),
-    instructions: wordsAhead(run),
+    instructions: await stageWords(ctx, task, run),
     then_do: stage.surface === "plan" ? "qualitylayer gate open plan" : DONE,
   }
 }
@@ -160,6 +161,29 @@ async function noStageReply(
   return reply && ok(reply)
 }
 
+const TRY_AGAIN =
+  "`qualitylayer environment up` tries it again, and once it runs the reviews are handed out with the next `done`."
+
+/** The product did not start: the agent may mend that, or go on with the reviews on record as not run. */
+const withoutReply = (
+  task: Task,
+  { stage, attempt }: OwnStage,
+  lead: readonly string[],
+  without: readonly ComponentCheckRecord[],
+): Result<DoneReply> =>
+  ok({
+    task: task.slug,
+    kind: "stage",
+    stage: stage.displayName,
+    say: said(
+      ...lead,
+      `${stage.displayName}: the running product did not start, so ${without.length === 1 ? "one review is" : `${without.length} reviews are`} not run.`,
+      foundBlock(without),
+    ),
+    instructions: `Fix what stops it, in the change or on this computer. ${TRY_AGAIN} Where it cannot run here, go on without it: the person then sees the reviews as not run.`,
+    then_do: doneCommand(stage, attempt.attemptId),
+  })
+
 /** The reviews the stage still waits for, handed to fresh reviewers; null when nobody can take one. */
 async function reviewsReply(
   ctx: Ctx,
@@ -168,8 +192,9 @@ async function reviewsReply(
   own: OwnStage,
   lead: readonly string[],
 ): Reply {
-  const { helpers, running, notes } = await handOutReviews(ctx, task, { run, ...own })
-  if (helpers.length === 0 && running.length === 0) return null
+  const { helpers, running, notes, without } = await handOutReviews(ctx, task, { run, ...own })
+  if (helpers.length === 0 && running.length === 0)
+    return without.length > 0 ? withoutReply(task, own, lead, without) : null
   const filed = await fileBriefs(ctx, task, helpers)
   await startHelpers(ctx, task, filed.helpers)
   const fresh = new Set(filed.start.map(({ id }) => id))
@@ -187,6 +212,9 @@ async function reviewsReply(
         ? `${own.stage.displayName}: the change is reviewed. Start ${one ? "this one" : "all of these side by side"}: ${names}. ${filed.how}`
         : `${own.stage.displayName}: still reading. ${NO_ANSWER}`,
       ...notes,
+      without.length > 0
+        ? `The running product did not start, so these are not run:\n${foundBlock(without)}\n${TRY_AGAIN}`
+        : "",
       running.length > 0
         ? `Reviews by another agent run in the background: ${outsideWait(ctx)}`
         : "",

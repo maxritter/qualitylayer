@@ -11,8 +11,9 @@ import {
   stageGateHold,
   standardSurface,
 } from "../../core/factory-runtime/stage-hold.ts"
-import { pinnedRunOf, wordsAhead } from "../../core/factory-runtime/stage-text.ts"
+import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
 import { hasFeedback } from "../../core/gate/comment-round.ts"
+import { stageWords } from "../../core/integrations/ticket-file.ts"
 import { compass } from "../../core/next/compass.ts"
 import { typedAs } from "../../core/run/asked-to-loosen.ts"
 import { mentions } from "../../core/run/names-in-words.ts"
@@ -65,7 +66,7 @@ async function nextReply(ctx: Ctx, task: Task, lead: string): Promise<Result<unk
   const next = await compass(ctx)
   if (!next.ok) return next
   const run = await pinnedRunOf(ctx, now)
-  const instructions = run === null ? "" : wordsAhead(run)
+  const instructions = await stageWords(ctx, now, run)
   const message = `${lead}\n\n${next.data.message}`
   return ok({ ...next.data, message, ...(instructions === "" ? {} : { instructions }) })
 }

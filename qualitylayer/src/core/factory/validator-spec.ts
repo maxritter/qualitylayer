@@ -24,6 +24,7 @@ import { stageOrderFrom } from "./graph.ts"
 import { isRecord, recordOrEmpty } from "./plain-record.ts"
 import { buildAutomations, factoryPolicy } from "./spec/automations.ts"
 import { parseEdges } from "./spec/conditions.ts"
+import { buildEnvironment } from "./spec/environment.ts"
 import { buildReviews } from "./spec/reviews.ts"
 import { buildStagesMap, type StageSources } from "./spec/stages.ts"
 import { buildSuites } from "./spec/suites.ts"
@@ -142,6 +143,7 @@ export function assembleFactorySpec(
     suites: buildSuites(root, input.parsedDoc),
     reviews: buildReviews(root),
     ...given({
+      environment: buildEnvironment(root.environment),
       pr: recordOf(root.pr) as FactoryPrPolicy | undefined,
       jira: jiraOf(root.jira),
     }),

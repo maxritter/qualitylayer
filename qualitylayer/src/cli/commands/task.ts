@@ -29,7 +29,7 @@ import { WAKE_USAGE, wakeCmd } from "./task-wake.ts"
 
 export { commentsCmd }
 
-const TASK_USAGE = `${START_USAGE} · task handback "<reason>" --prompt "<prompt>" · task abandon · task set gates=two-gates|verify-only|none answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false title=<short name> [--task <slug>] · task override <+name|-name>… [--asked "<their words>"] · task archive <task> [--asked "<their words>"] · task restore <task> · ${DELETE_USAGE} · ${RENAME_USAGE} · ${JIRA_USAGE} · ${WAKE_USAGE} · task takeover [<task>] [--force]`
+const TASK_USAGE = `${START_USAGE} · task handback "<reason>" --prompt "<prompt>" · task abandon · task set gates=two-gates|verify-only|none answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false planners=<agent:model[:effort],…>|none title=<short name> [--task <slug>] · task override <+name|-name>… [--asked "<their words>"] · task archive <task> [--asked "<their words>"] · task restore <task> · ${DELETE_USAGE} · ${RENAME_USAGE} · ${JIRA_USAGE} · ${WAKE_USAGE} · task takeover [<task>] [--force]`
 
 /** `task handback "<reason>" --prompt "<prompt>"`: close the Plan task and keep the plain prompt. */
 async function handbackCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> {

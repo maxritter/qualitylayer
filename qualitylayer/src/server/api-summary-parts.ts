@@ -5,6 +5,7 @@ import { readDecided } from "../core/gate/decided.ts"
 import { planEdit } from "../core/gate/edit-told.ts"
 import type { GateFile } from "../core/gate/gate.ts"
 import { reviewTargets } from "../core/gate/revision.ts"
+import { requestUnsaid } from "../core/gate/unsaid-request.ts"
 import { activity } from "../core/helpers.ts"
 import { REVIEW_RECORD } from "../core/review/review-only.ts"
 import { readClosedPass } from "../core/ship/closing-record.ts"
@@ -102,6 +103,7 @@ export async function buildReviewGateSummary(
     ...(edited === null ? {} : { edited }),
     ...(gateFile.planReviewCoverage === "earlier" ? { reviewedBefore: true as const } : {}),
     ...(reviewInputUnknown ? { reviewInputUnknown: true as const } : {}),
+    ...((await requestUnsaid(ctx, task)) ? { unsaid: true as const } : {}),
     round:
       (await readDecided(ctx, task)).filter(
         (d) => d.target === gateFile.target && d.decision === "changes",

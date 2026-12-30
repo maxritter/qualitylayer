@@ -3,6 +3,7 @@
 import { personalDir } from "../../core/factory/personal-dir.ts"
 import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import type { TaskDetail } from "../api.ts"
+import { routeHash } from "../hooks-route.ts"
 
 const CLASSIC = "Runs without a factory: made before version 16, or started as a chat."
 
@@ -17,8 +18,13 @@ function originOf(task: TaskDetail, standard: boolean): string {
 export function factoryFacts(task: TaskDetail) {
   const run = task.factoryRun
   const id = run?.factoryId ?? task.factoryId ?? task.factory?.id
+  const address = routeHash({
+    view: "factories",
+    project: task.project,
+    ...(id ? { factoryId: id } : {}),
+  })
   if (task.isClassic || !id)
-    return { id, name: "Classic", note: "Classic", about: CLASSIC, classic: true }
+    return { name: "Classic", note: "Classic", about: CLASSIC, classic: true, address }
   const standard = id === STANDARD_FACTORY_ID
   const name = standard
     ? "Standard"
@@ -26,11 +32,11 @@ export function factoryFacts(task: TaskDetail) {
   const count = task.stageCount ?? run?.pinnedSpec.blueprint?.stageOrder.length ?? null
   const stages = count === null ? [] : [plural(count)]
   return {
-    id,
     name,
     note: standard ? name : [name, ...stages].join(", "),
     about: [originOf(task, standard), ...stages].join(" · "),
     classic: false,
+    address,
   }
 }
 

@@ -30,8 +30,7 @@ import type { SessionsView, StopOutcome } from "../core/run/sessions-view.ts"
 import type { ServerPortView } from "../core/server-port.ts"
 import type { LandingState } from "../core/ship/landing.ts"
 import type { LandingDiff } from "../core/ship/landing-diff.ts"
-import type { PullRequestLife } from "../core/ship/pr-life.ts"
-import type { PrFix } from "../core/ship/pr-words.ts"
+import type { PrFix, PullRequestLife } from "../core/ship/pr-words.ts"
 import type { PublishInput, PublishStep, StepResult } from "../core/ship/publish.ts"
 import type { PublishFacts } from "../core/ship/publish-facts.ts"
 import type { AnswerChange } from "../core/task/question.ts"
@@ -528,16 +527,22 @@ export const api = {
       { method: "POST", body: JSON.stringify(shown) },
     ),
   /** *Leave them for now*: what waits on the pull request stops asking until something new comes. */
-  leavePullRequest: (id: string) =>
+  leavePullRequest: (id: string, url: string) =>
     call<{ left: true; pullRequest: PullRequestLife | null }>(
       `/api/tasks/${enc(id)}/pull-request/leave`,
-      { method: "POST" },
+      { method: "POST", body: JSON.stringify({ url }) },
     ),
+  /** *Put on hold* with its reason; without one the hold is lifted. */
+  holdPullRequest: (id: string, url: string, reason?: string) =>
+    call<{ pullRequest: PullRequestLife | null }>(`/api/tasks/${enc(id)}/pull-request/hold`, {
+      method: "POST",
+      body: JSON.stringify({ url, ...(reason === undefined ? {} : { reason }) }),
+    }),
   /** *Hand to agent*: a held review thread or comment (by someone who cannot write to the repository) goes to the agent like any other. */
-  handPullRequestThread: (id: string, thread: string) =>
+  handPullRequestThread: (id: string, url: string, thread: string) =>
     call<{ handed: true; pullRequest: PullRequestLife | null }>(
       `/api/tasks/${enc(id)}/pull-request/hand`,
-      { method: "POST", body: JSON.stringify({ thread }) },
+      { method: "POST", body: JSON.stringify({ url, thread }) },
     ),
   /** *Mark as merged*: the person says an approved task's change landed, for a merge git cannot show. */
   markMerged: (id: string, scope?: string) =>

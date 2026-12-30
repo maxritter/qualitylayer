@@ -8,6 +8,7 @@ export type PrWatchState =
   | "resolving"
   | "green"
   | "gave-up"
+  | "person"
   | "no-checks"
   | "timed-out"
 
@@ -51,6 +52,8 @@ const WATCH_WORDS: Record<PrWatchState, (watch: PrWatch) => string | null> = {
     return `Stopped after ${watch.max} attempts: ${what}`
   },
   "timed-out": () => "Stopped waiting: checks still running",
+  // The gate says it itself, in a row of its own.
+  person: () => null,
   "no-checks": () => null,
 }
 

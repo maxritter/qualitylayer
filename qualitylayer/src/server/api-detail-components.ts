@@ -3,6 +3,7 @@
 
 import type { Step } from "../core/docs/names.ts"
 import { splitSections } from "../core/docs/sections.ts"
+import { environmentView, readEnvironment } from "../core/environment/state.ts"
 import { componentEngine } from "../core/factory/index.ts"
 import { PAGE_STEP, stagePage } from "../core/factory/page-schema.ts"
 import { resolvePinnedComponent } from "../core/factory/pinned-texts.ts"
@@ -113,16 +114,25 @@ async function projectOneComponent(
 export async function readFactoryFields(
   ctx: Ctx,
   task: Task,
-): Promise<Pick<TaskDetail, "factoryRun" | "suiteProgress" | "componentSections" | "pageBlocks">> {
+): Promise<
+  Pick<
+    TaskDetail,
+    "factoryRun" | "suiteProgress" | "environment" | "componentSections" | "pageBlocks"
+  >
+> {
   if (task.layout !== "factory-v1") return {}
   const factoryRun = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
   if (factoryRun === null) return {}
+  const environment = factoryRun.pinnedSpec.environment
+    ? await readEnvironment(ctx, task.runtimeDir)
+    : null
   const suiteProgress = await readSuiteProgress(ctx, task, factoryRun.executingAttemptId)
   const componentSections = await readComponentSections(ctx, task, factoryRun)
   const pageBlocks = await readPageBlocks(ctx, task, factoryRun)
   return {
     factoryRun,
     ...(suiteProgress ? { suiteProgress } : {}),
+    ...(environment ? { environment: environmentView(environment, ctx.clock.now()) } : {}),
     ...(componentSections ? { componentSections } : {}),
     ...(pageBlocks.length > 0 ? { pageBlocks } : {}),
   }

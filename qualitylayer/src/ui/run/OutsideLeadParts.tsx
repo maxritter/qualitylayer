@@ -1,6 +1,7 @@
 import { AppWindowIcon, SquareTerminalIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import type { TaskDetail } from "../api.ts"
+import { runsOutside } from "../outside.ts"
 import { VerifyActivityTimeline } from "../shell/VerifyActivity.tsx"
 import type { AgentTabTerminal } from "./AgentTab.tsx"
 import {
@@ -43,14 +44,16 @@ export function outsideLeadLine({
   stopped: boolean
 }) {
   if (approval) {
-    return `The ${approval} is ready for your decision. This session stays outside the App.`
+    return `The ${approval === "Plan" ? "Plan" : "result"} is ready for your decision. This session stays outside the App.`
   }
   if (chosenLead) return chosenLead
   if (stopped) return `Continue here, or start ${name} again in your own agent.`
   if (task.type === "chat" && lead.agent === "claude-code") {
     return "Claude Code’s questions can be answered here. Its history and progress show below."
   }
-  return `${name} asks and waits outside the App. Its progress shows here.`
+  return runsOutside(task)
+    ? `${name} asks and waits outside the App. Its progress shows here.`
+    : `${name} works outside the App and asks you here. Its progress shows here too.`
 }
 
 export function OutsideStatusCard({

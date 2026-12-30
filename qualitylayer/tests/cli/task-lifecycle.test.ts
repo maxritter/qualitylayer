@@ -10,8 +10,10 @@ import { settingsCmd } from "../../src/cli/commands/settings.ts"
 import { shipCmd } from "../../src/cli/commands/ship.ts"
 import { taskCmd } from "../../src/cli/commands/task.ts"
 import { readConfig } from "../../src/core/config.ts"
+import { resolveRepo } from "../../src/core/paths.ts"
 import { recordApproval } from "../../src/core/ship/landing.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
+import { knownChecks } from "../../src/core/task/known-checks.ts"
 import { patchReadme, type Task } from "../../src/core/task/store.ts"
 import type { Ctx, Result } from "../../src/ctx.ts"
 import { agentChat } from "../helpers/agentChat.ts"
@@ -146,7 +148,10 @@ test("after the approval the chat still decides its own task: a later edit, then
   await recordApproval(shop.ctx, { ...task, stage: "shipped" }, "main")
   await shop.task("Another one that is still open")
   const says = async (...words: string[]) => {
-    const ctx = await agentChat(w.root, shop.dir, words)
+    // Only the system's own tools: the developer's `gh` or `bkt` would be asked about these addresses.
+    const env: Record<string, string> =
+      process.platform === "win32" ? {} : { PATH: "/usr/bin:/bin" }
+    const ctx = await agentChat(w.root, shop.dir, words, env)
     await bindSession(ctx, task)
     return ctx
   }
@@ -205,8 +210,22 @@ test("after the approval the chat still decides its own task: a later edit, then
   const url = `https://bitbucket.acme.example/${requests}/7`
   expect(await open(`${url}/overview?from=mail#top`)).toMatchObject({ data: { url, number: 7 } })
   const kept = await status()
-  expect(kept).toContain(`The pull request is at ${url}. QualityLayer does not read that host`)
+  expect(kept).toContain(`The pull request is at ${url}. This pull request is not followed here`)
   expect(kept).not.toMatch(/is open|passed|Merged/)
+})
+
+test("a new Plan takes the checks of the last shipped task, without one that names files gone since", async () => {
+  const task = await repo.task("Old checks")
+  await patchReadme(repo.ctx, task, { stage: "shipped" })
+  const file = join(task.dir, "01-plan.md")
+  const checks = "`cd shop && bun run lint` · `cd shop && bun run test tests/old/gone.test.ts`"
+  await writeFile(file, `${await readFile(file, "utf8")}\n**Project checks:** ${checks}\n`)
+  const found = await resolveRepo(repo.ctx)
+  if (!found.ok) throw new Error("no repository")
+  expect(await knownChecks(repo.ctx, found.data)).toEqual(["cd shop && bun run lint"])
+  await mkdir(join(task.repoRoot, "shop/tests/old"), { recursive: true })
+  await writeFile(join(task.repoRoot, "shop/tests/old/gone.test.ts"), "")
+  expect(await knownChecks(repo.ctx, found.data)).toHaveLength(2)
 })
 
 test("rename works at every step and changes the title alone", async () => {

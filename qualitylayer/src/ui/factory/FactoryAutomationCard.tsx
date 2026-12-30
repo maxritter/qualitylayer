@@ -55,7 +55,8 @@ type AutomationProps = {
 type CardProps = AutomationProps & {
   spec: FactorySpec
   busy: boolean
-  repositoryChosen: boolean
+  /** Its switch belongs to one repository; `pick` chooses it where the factory runs in any. */
+  repository: { chosen: boolean; pick?: ReactNode }
   onToggle: (enabled: boolean) => void
   onTest: () => void
   onOpenFile: () => void
@@ -96,9 +97,8 @@ function FactRow({
   )
 }
 
-function switchWords(on: boolean, repositoryChosen: boolean, round?: RoundTerms): string {
+function switchWords(on: boolean, round?: RoundTerms): string {
   if (on) return "On"
-  if (!repositoryChosen) return "Choose a repository to turn on"
   return round && !round.refusal ? "Off · turning it on allows all of this" : "Off"
 }
 
@@ -106,9 +106,9 @@ function CardHead({
   def,
   runtime,
   busy,
-  repositoryChosen,
+  repository,
   onToggle,
-}: Pick<CardProps, "def" | "runtime" | "busy" | "repositoryChosen" | "onToggle">) {
+}: Pick<CardProps, "def" | "runtime" | "busy" | "repository" | "onToggle">) {
   const enabled = Boolean(runtime?.enabledLocally)
   // A changed factory waits for a new yes: its switch stands off, and turning it on gives that.
   const on = enabled && !runtime?.consentStale
@@ -126,12 +126,15 @@ function CardHead({
         </span>
       ) : null}
       <div className="fac-card-end">
-        <span style={{ fontSize: 12, color: "var(--ql-text-dim)" }}>
-          {switchWords(on, repositoryChosen, runtime?.round)}
-        </span>
+        {repository.pick}
+        {repository.chosen ? (
+          <span style={{ fontSize: 12, color: "var(--ql-text-dim)" }}>
+            {switchWords(on, runtime?.round)}
+          </span>
+        ) : null}
         <Switch
           checked={on}
-          disabled={busy || !repositoryChosen || refused}
+          disabled={busy || !repository.chosen || refused}
           aria-label={`Turn ${roleName(def.id)} on here`}
           onCheckedChange={onToggle}
         />
@@ -288,7 +291,7 @@ export function FactoryAutomationCard({
   runtime,
   spec,
   busy,
-  repositoryChosen,
+  repository,
   onToggle,
   onTest,
   onOpenFile,
@@ -299,7 +302,7 @@ export function FactoryAutomationCard({
         def={def}
         runtime={runtime}
         busy={busy}
-        repositoryChosen={repositoryChosen}
+        repository={repository}
         onToggle={onToggle}
       />
       {keepsRunLog(def, spec) ? (

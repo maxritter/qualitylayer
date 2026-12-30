@@ -30,10 +30,6 @@
 @media(max-width:520px){.ql .q-trouble{padding:9px 20px}}
 
 /* OutsideDecide.tsx */
-.sf-call{display:grid;gap:10px}
-.sf-call b{font-weight:600}
-.sf-call p{margin:2px 0 0;color:var(--muted);font-size:13px}
-.sf-call-f{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:12.5px}
 .ql .sp-outside{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 10px;font-size:12.5px;color:var(--muted)}
 .ql .sp-outside-opts{color:var(--dim)}
 .ql .sp-outside-note{display:inline-flex;align-items:center;gap:5px}

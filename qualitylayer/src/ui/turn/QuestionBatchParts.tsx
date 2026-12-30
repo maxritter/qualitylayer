@@ -82,35 +82,33 @@ export function BatchMoreBanner({
 export function BatchQuestionMeta({
   pointWords,
   openSettles,
-  showLive,
   requestOpen,
   liveWords,
 }: {
-  pointWords: string
+  pointWords: string | null
   openSettles: (() => void) | undefined
-  showLive: boolean
   requestOpen: boolean
   liveWords: string
 }) {
   return (
     <div className="qbc-meta">
-      <span className="qbc-settles" data-testid="batch-settles">
-        <ListChecksIcon aria-hidden="true" />
-        <span>Settles</span>
-        {openSettles ? (
-          <button type="button" className="q-link" onClick={openSettles}>
-            {pointWords}
-          </button>
-        ) : (
-          <span>{pointWords}</span>
-        )}
-      </span>
-      {showLive ? (
-        <span className={requestOpen ? "qbc-live busy" : "qbc-live"} data-testid="batch-live">
-          <i aria-hidden="true" />
-          {liveWords}
+      {pointWords === null ? null : (
+        <span className="qbc-settles" data-testid="batch-settles">
+          <ListChecksIcon aria-hidden="true" />
+          <span>Settles</span>
+          {openSettles ? (
+            <button type="button" className="q-link" onClick={openSettles}>
+              {pointWords}
+            </button>
+          ) : (
+            <span>{pointWords}</span>
+          )}
         </span>
-      ) : null}
+      )}
+      <span className={requestOpen ? "qbc-live busy" : "qbc-live"} data-testid="batch-live">
+        <i aria-hidden="true" />
+        {liveWords}
+      </span>
     </div>
   )
 }

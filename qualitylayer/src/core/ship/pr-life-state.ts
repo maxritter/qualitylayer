@@ -1,12 +1,8 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { byCode } from "../code-order.ts"
 import { currentBranch } from "../git/repo.ts"
-import { readReview } from "../review/threads.ts"
-import { needsTriage } from "../review/triage.ts"
 import type { Task } from "../task/store.ts"
 import { readRecord } from "./landing-record.ts"
-import type { PrThreadRow, PullRequestRecord } from "./pr-record.ts"
 import { wrongBranch } from "./pull-request.ts"
 
 export const leftPath = (task: Pick<Task, "runtimeDir">) =>
@@ -14,49 +10,6 @@ export const leftPath = (task: Pick<Task, "runtimeDir">) =>
 
 export const askedPath = (task: Pick<Task, "runtimeDir">) =>
   join(task.runtimeDir, "pull-request-asked.json")
-
-/** A thread settled on this side: when the last word of the review log on it was said, and which GitHub comments it holds. */
-type Settled = { at: number; held: Set<string> }
-
-/** The threads of the pull request the review log shows settled on this side: decided, answered or resolved. */
-export async function settledThreads(ctx: Ctx, task: Task): Promise<Map<string, Settled>> {
-  const review = await readReview(ctx, task)
-  const settled = new Map<string, Settled>()
-  for (const t of review.threads) {
-    if (!t.id.startsWith("pr:") || (t.state === "open" && needsTriage(t))) continue
-    settled.set(t.id.slice(3), {
-      at: Math.max(t.decision?.at ?? 0, ...t.messages.map((m) => m.at)),
-      held: new Set(t.messages.flatMap((m) => (m.ref !== undefined ? [m.ref] : []))),
-    })
-  }
-  return settled
-}
-
-/**
- * A reviewer wrote on a settled thread after it was settled, and the review log has not taken the
- * comment in yet (`/ql review` does, and then the log itself says whether the thread needs the person).
- * The person's own comments never ask for them.
- */
-function heardAgain(row: PrThreadRow, settled: Settled): boolean {
-  const last = row.latest
-  return last !== null && !last.mine && !settled.held.has(last.id) && last.at > settled.at
-}
-
-/** What the pull request holds that asks for the person, as one line to compare: a new thread or check changes it. */
-const signatureOf = (
-  threads: string[],
-  failing: string[],
-  changes: boolean,
-  conflict = false,
-): string =>
-  threads.length + failing.length === 0 && !changes && !conflict
-    ? ""
-    : JSON.stringify([
-        [...threads].sort(byCode),
-        [...failing].sort(byCode),
-        changes,
-        ...(conflict ? [true] : []),
-      ])
 
 /**
  * When something first waited on the person and the commit the task's branch was at then (the note
@@ -174,27 +127,6 @@ export async function commitsAhead(ctx: Ctx, task: Task, head: string): Promise<
   }
   const waited = await firstWaited(ctx, task)
   return waited === null ? 0 : unpushedCountSinceWaited(ctx, task, head, waited)
-}
-
-/** What of an open pull request asks for the person right now, before they chose to leave it. */
-export async function askingOf(ctx: Ctx, task: Task, record: PullRequestRecord) {
-  const settled = await settledThreads(ctx, task)
-  // A held thread waits under Reviews for the person's hand-over, not in Your turn.
-  const threads = record.threads.filter((t) => {
-    if (t.outside === true) return false
-    const done = settled.get(t.id)
-    return done === undefined || heardAgain(t, done)
-  })
-  const failing = record.checks.filter((c) => c.result === "failed")
-  const changes = record.changesRequested && threads.length === 0 && settled.size === 0
-  const conflict = record.conflicting === true
-  const signature = signatureOf(
-    threads.map((t) => t.id),
-    failing.map((c) => c.name),
-    changes,
-    conflict,
-  )
-  return { threads, failing, changes, conflict, signature }
 }
 
 /** The signature a small file of the task's runtime folder holds, and its time; null when it holds another or none. */

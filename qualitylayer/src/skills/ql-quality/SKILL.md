@@ -71,7 +71,7 @@ scan on edited files; `qualitylayer done` runs all four on the task's changes.
   `zizmor.yml`.
 
 `quality check --fail-on-new` fails while any finding is left in the checked
-files, older ones included.
+files, older ones included; one acknowledged as a misreading does not count.
 
 `quality off` pauses checks for this project; `quality on` resumes them.
 Reports and reasons stay local. Use the existing native client hooks and plugins;

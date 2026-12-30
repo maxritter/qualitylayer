@@ -621,6 +621,7 @@ test("on Bitbucket a merge names the request's version, and an approval the comm
     author: { user: { name: "max" } },
     fromRef: { displayId: "fix", latestCommit: remoteHead("fix"), repository: place },
     toRef: { displayId: "main", latestCommit: remoteHead("main"), repository: place },
+    links: { self: [{ href: "https://git.acme.test/projects/acme/repos/web/pull-requests/7" }] },
   }
   const reviewedAt = (lastReviewedCommit: string) =>
     forgeSays((now) => {
@@ -641,6 +642,13 @@ test("on Bitbucket a merge names the request's version, and an approval the comm
   expect(await does(actions, { verb: "show", number: 7 })).toContain("tom: Hello")
   await refuses(actions, { verb: "merge", number: 7 }, /Nobody else/)
   reviewedAt(request.fromRef.latestCommit)
+  // A task on this computer holds it: a round does not merge past that.
+  const [{ href: url }] = request.links.self as [{ href: string }]
+  const task = at("home/.ql/projects/web-1/tasks/a-task")
+  put(join(task, "pull-request.json"), JSON.stringify({ url }))
+  put(join(task, "pull-request-hold.json"), JSON.stringify({ url, reason: "the release" }))
+  await refuses(actions, { verb: "merge", number: 7 }, /on hold: the release/)
+  rmSync(join(task, "pull-request-hold.json"))
   await does(actions, { verb: "merge", number: 7 })
   expect(sent().at(-1)).toContain(JSON.stringify('{"version":4}'))
   await actions.close()

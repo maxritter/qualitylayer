@@ -211,7 +211,7 @@ for (const compact of [false, true])
         await webExpect(waiting.getByRole("heading", { name: "Ready to build" })).toBeVisible()
         await webExpect(waiting).toContainText(/Plan approved(?: \d{2}:\d{2})?/)
         await webExpect(waiting).toContainText(
-          compact ? "Building directly in Claude Code." : "The same conversation will build it.",
+          compact ? "It starts from the Plan." : "The same conversation will build it.",
         )
         await waiting.getByRole("button", { name: "Read the Plan" }).click()
         await webExpect(page.locator('[data-step="plan"][data-testid="step-page"]')).toBeVisible()
@@ -221,10 +221,9 @@ for (const compact of [false, true])
         await context.grantPermissions(["clipboard-read", "clipboard-write"])
         const alternatives = waiting
           .locator(".q-disc-sum")
-          .filter({ hasText: "Other ways to build" })
+          .filter({ hasText: "Another session or agent" })
         await alternatives.focus()
         await page.keyboard.press("Enter")
-        await webExpect(waiting).toContainText("Another session or agent")
         const prompt = await waiting.locator("code").innerText()
         await waiting.getByRole("button", { name: "Copy" }).click()
         await webExpect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(prompt)

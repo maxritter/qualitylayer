@@ -33,10 +33,38 @@ Run `qualitylayer factory schema --list` to inspect the pinned JSON Schemas bund
 | `workspace` | `{ mode: worktree \| branch \| checkout \| launch-choice }` | Describes where the factory expects to build; you choose it in New task or when the build starts |
 | `parameters` | Map of `enum`, `boolean`, `number` or `string` parameters | Exposed on the New task card (e.g. `approvalCadence`, `securityScans`) |
 | `checks.suites.<id>` | `{ label, steps[], parallel?, concurrency? }` | Named 0-token check suite referenced by `stage.x-qualitylayer.suite`. With `parallel: true`, up to `concurrency.max` checks (default 3) run at once |
-| `reviews.<id>` | `{ kind, mode, worker, blocking?, familyConstraint? }` | Review lane referenced by `stage.x-qualitylayer.parallel` |
-| `pr` | `{ forge, create: { gate, confirm }, merge, watch }` | Separate PR creation (`publish` gate); `merge: never` by default |
+| `reviews.<id>` | `{ kind, mode, worker, blocking?, familyConstraint?, needs? }` | Review lane referenced by `stage.x-qualitylayer.parallel` |
+| `environment` | `{ parts: { <id>: { run, ready } }, copy?, signIn? }` | How your product runs, for the reviews and stages that use it. See [the keys](#environment) |
+| `pr` | `{ forge, create: { gate, confirm }, merge, watch }` | Separate PR creation (`publish` gate); `merge: never` by default. `watch` follows the open pull request, with [gates of your own](#pr-gates) |
 | `triggers` | `{ from, localActivation, missed, overlap, minPlanLeftPercent }` | Trigger policy and sleep coalescing |
 | `triggers`, for a round | `{ repositories, prPolicy, commands, read }` | What a `runs: background` factory may do when a trigger starts it: `prPolicy` with `ownPrs: { push: auto, reply: auto, merge: when-approved }` and `teammatePrs: { review: auto, approve: auto }`, your own `commands` by name, and folders in your home its tools `read`. What is not named, it only reports |
+
+## Gates on the pull request {#pr-gates}
+
+`pr.watch.gates` names what has to pass beside the builds:
+
+```yaml
+x-qualitylayer:
+  pr:
+    forge: bitbucket
+    watch:
+      mode: true
+      gates:
+        quality: { label: Quality gate, run: scripts/quality-gate, after: builds }
+        rollout: { label: Rollout, run: scripts/rollout-has-commit, after: merge }
+```
+
+`after: builds` asks once every build of the open pull request is green, `after: merge` once it is merged. The commands run one after the other in the task's checkout, and only while it is on the pull request's branch, or after the merge on the base branch too; otherwise the answer is *not yet*. They run like a suite's own command: in the version the task started with, with a reduced environment and your home folder. Each can read `QL_COMMIT` (after the merge, the merge commit), `QL_BRANCH`, `QL_BASE` and `QL_PULL_REQUEST`, and has two minutes.
+
+| It ends with | Meaning |
+| --- | --- |
+| `0` | Passed. It is not asked again for this commit |
+| `1` | Failed. Your agent is woken once and gets what the command printed |
+| `75` | Not yet. It is asked again with the next read of the pull request |
+| `77` | Waiting for you, for example to sign in again. Not a failure |
+| Anything else | The command itself broke. It is shown as waiting for you, with the reason |
+
+The first line it prints is the reason people read. If it also prints a line `commit: <sha>`, the answer counts only for that commit; one for an older commit means *not yet*. QualityLayer stops asking a gate 24 hours after it first asked it for the merge; your agent can still ask it with `qualitylayer pr watch`. The gates belong to the task's own pull request, not to one in a second repository.
 
 ## Stage `x-qualitylayer` keys {#stage-keys}
 
@@ -44,10 +72,12 @@ Run `qualitylayer factory schema --list` to inspect the pinned JSON Schemas bund
 | --- | --- |
 | `surface` | `plan` \| `build` \| `checks` \| `reviews` \| `verify` \| `stage` |
 | `page` | On a `plan`, `build` or `verify` stage: a Markdown file with [what its page always shows or leaves out](../factories/authoring.mdx#page-sections), such as `pages/plan.md`. It takes the place of `sections` and the Plan's `blocks`. On any other stage only `none`: no page is drawn, and you read the stage's output before you decide |
+| `when` | [Runs the stage only for some changes](../factories/index.mdx#one-factory): `{ type: bug }` for bug fixes, `{ type: feature }` for features, or by changed files and parameters. A stage whose `when` does not hold is not needed, and the run goes on |
 | `suite` | Check suite QualityLayer runs itself when the agent completes this stage. A red required check takes the stage's `suite.failed` edge; without one the stage stays until the check passes. `onFail: evidence-only` records it and goes on. One that cannot run is recorded as not run |
 | `work` | In a round: a command that prints what is open for this stage. When it prints nothing, or the same as last time, no agent starts. When it fails, the stage is recorded as not run and the round goes on |
 | `sections` | On the `plan` stage: the building blocks and your own sections the Plan shows, as in the example below |
 | `parallel` | Reviews handed to fresh reviewers in this stage. When you or the factory named another agent for a review, QualityLayer starts that agent itself, read-only. With **Second opinion** on in Settings it also does so for a review that asks for another model family. One whose `when` does not hold is not needed; one whose `mode` is `off` is not run |
+| `needs` | `environment`: every review of this stage, and its agent, use the [running product](#environment). On a review of its own it counts for that one. The commands of a `suite` run without it |
 | `loop` | `{ maxRounds: number \| null, onBlocked: "ask" \| "handback" \| "stop" }`. Without it there is no limit; a background factory needs one where a stage leads back by itself |
 | `memory` | `"off"` \| `"read-only"` \| `"auto"` \| `{ read, capture, maintain }`: what the agent may do with lessons in this stage. `"auto"` leaves it to Settings; no value allows more than Settings do |
 | `blocks` | [Building blocks](../factories/components.mdx) whose words your agent gets in this stage. A `build-block` or `verify-block` is always your own: a `component.yaml`, and a `prompt.md` when its `description` is not enough |
@@ -81,6 +111,24 @@ It checks `benchmarks/` and `scorers/` folders against their schema and does not
 
 </details>
 
+## The running product {#environment}
+
+`x-qualitylayer.environment` says how your product runs. [Let reviewers use it](../factories/authoring.mdx#environment) shows a whole example.
+
+| Key | Purpose |
+| --- | --- |
+| `parts.<id>.run` | The command that runs this part. It gets its own port as `PORT` and `{port}`, and every part's as `QL_PORT_<PART>` and `{port:<part>}`. Leave it out on a shared part something else keeps up, such as a tunnel: QualityLayer then only looks whether it answers |
+| `parts.<id>.ready` | The address that answers once the part is ready: `http://`, `https://` or `tcp://host:port` |
+| `parts.<id>.timeout` | How long that may take. Default `60s` |
+| `parts.<id>.folder` | Where the command runs, from the task's checkout. `../panel` is another repository beside your project |
+| `parts.<id>.open` | The address to look at. Default: the start page of `ready` |
+| `parts.<id>.shared` | `true` for one that serves every task on this computer, such as containers. QualityLayer starts it where it does not answer and never stops it. Only a shared part names its `port` |
+| `parts.<id>.reloads` | `true` when it takes up changed code by itself. Any other part starts again after a fix |
+| `copy` | Files Git ignores that a new worktree lacks, such as `.env`. They are copied from your project's own checkout, where each has to be a real file and no link |
+| `signIn` | `run`: a command that prints a token. `open`: the address to sign in at. Reviewers are told both; QualityLayer runs neither. Never write a password or token into the file |
+
+The parts start one after the other, in the order of the file. A factory with `runs: background` cannot have an environment.
+
 ## Built-in building blocks {#blocks-catalog}
 
 | Family | Component IDs |
@@ -91,6 +139,27 @@ It checks `benchmarks/` and `scorers/` folders against their schema and does not
 | Stages (`ql/stage/*`) | `plan`, `implement`, `simplify`, `checks`, `reviews`, `verify`, `docs-sync`, `triage` |
 | Blueprints (`ql/blueprint/*`) | `standard`, `delivery`, `bugfix`, `hotfix`, `security-hardening`, `migration-zero-downtime`, `data-logic-change`, `ci-flake-healer`, `version-upgrade`, `performance-fix`, `docs-and-release`, `pr-review-triage`, `continuous-pr-maintainer`, `watcher`, `quick-change`, `health-check` |
 | Skills (`ql/skill/*`) | `factory-authoring`, `component-authoring` |
+
+A factory for a team that always runs one command names it itself: `{ use: project-checks, with: { command: "./scripts/check.sh" } }`. Every new Plan then starts with that project check, and you still approve it with the Plan.
+
+A factory can name who challenges every plan. Give each reader a worker of its own and list the reviews on the Plan stage:
+
+```yaml
+x-qualitylayer:
+  reviews:
+    plan-codex:
+      kind: second-opinion
+      points: { plan: always, change: "off" }   # or `risky`: only when the Plan names a trust boundary
+      worker: plan-codex                        # pins agent, model and effort
+      brief: { file: prompts/plan-review.md }   # optional: what it should look for
+blueprint:
+  extends: ql/standard
+  stages:
+    plan:
+      x-qualitylayer: { parallel: [plan-codex, plan-antigravity] }
+```
+
+With two or three readers, each also answers the others' findings once. One that is not set up on this computer is named in the Plan, and the others count. For a single task, `qualitylayer task set planners=<agent:model>,…` names others while it is planned.
 
 ## Example: thin overlay extending `ql/standard` {#example-overlay}
 

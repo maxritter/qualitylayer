@@ -26,6 +26,8 @@ export type TaskSurfaceProps = {
   theme: string
   live: StepLive
   tabs: StageTab[]
+  /** The Plan's file has text of its own: there is something to read while a question waits. */
+  planWritten?: boolean
   onOpen: (view: string) => void
   /** What the task asks of the person, and what its one button does. */
   asks?: TaskAsks | undefined

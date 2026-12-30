@@ -7,6 +7,7 @@ import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { detectAgent } from "../agents/detect.ts"
 import { readBuildStart, recordBuildStart } from "../git/build-start.ts"
 import { finishPlannerForOutsideBuild } from "../handoff/outside.ts"
+import { ownStep } from "../live/record.ts"
 import { noteBuildLead, readBuildLead } from "../next/build-lead.ts"
 import { recordApproval, recordHandoff } from "../next/implement.ts"
 import { refused } from "../next/refusal.ts"
@@ -37,6 +38,7 @@ export async function noteBuilder(ctx: Ctx, task: Task): Promise<void> {
   // Admission succeeds before a new builder is published.
   await touchSession(ctx, task, agent)
   await noteBuildLead(ctx, task)
+  await ownStep(ctx, task)
   await setCheckout(ctx, task, task.repoRoot)
   if (!first) return
   // The App's planner goes on as the build; a planner this session replaces is finished.

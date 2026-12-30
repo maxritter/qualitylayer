@@ -32,7 +32,7 @@
   display: grid;
   flex: 1;
   min-height: 0;
-  /* 288 px, or wider when the longest file name needs it (treeWidth in Tree.tsx). */
+  /* 288 px, or wider when the longest file name needs it (treeWidth in Tree.tsx), or as wide as the person dragged it. */
   grid-template-columns: var(--rw-tree, 288px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   background: var(--ql-bg);
@@ -117,9 +117,26 @@
   outline-offset: 2px;
 }
 
+.rw-tree-col {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.rw-tree-rail {
+  align-items: center;
+  padding-top: 11px;
+}
+.rw-tree-top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 10px 8px 10px 10px;
+}
 .rw-tree {
   display: flex;
   flex-direction: column;
+  height: 100%;
   overflow: auto;
   border-right: 1px solid var(--ql-line);
   background: var(--ql-bg-sunken);
@@ -532,17 +549,9 @@
 
 /* Beside an open panel the tree gives up width first; the diff then reads in one column. */
 @container rw (max-width: 900px) {
-  .rw {
-    grid-template-columns: clamp(200px, 42%, var(--rw-tree, 288px)) minmax(0, 1fr);
+  .rw[data-files="fits"] {
+    grid-template-columns: min(max(200px, 42%), var(--rw-tree, 288px)) minmax(0, 1fr);
   }
-}
-
-/* Focus mode collapses the left tree for full-width split diffs */
-.rw.rw-focused {
-  grid-template-columns: minmax(0, 1fr);
-}
-.rw.rw-focused .rw-tree {
-  display: none;
 }
 
 .rw-tag.pass {
@@ -574,8 +583,9 @@
 .rw-filter {
   display: flex;
   align-items: center;
+  flex: 1;
+  min-width: 0;
   gap: 7px;
-  margin: 10px;
   height: 30px;
   padding: 0 9px;
   border: 1px solid var(--ql-border);

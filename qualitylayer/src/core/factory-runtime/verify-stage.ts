@@ -12,12 +12,15 @@ import {
   type StageAttemptRecord,
 } from "../../factory-contracts.ts"
 import type { Helper } from "../briefs.ts"
+import { readEnvironment } from "../environment/state.ts"
+import { withoutSection } from "../environment/words.ts"
 import type { OpenItem } from "../open-items.ts"
 import { quotedBlock } from "../quoted.ts"
 import type { Task } from "../task/store.ts"
 import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
 import { computeCandidateProofDigest } from "./candidate-digest.ts"
 import { changedLine, foundBlock, recordLines } from "./found-block.ts"
+import { environmentForReviews, whatFailed } from "./stage-environment.ts"
 import { handOutReviews } from "./stage-review-handout.ts"
 import { modeOf, reviewLabel, stageChange, stageReviews } from "./stage-reviews.ts"
 import { keepSuite, runStageSuite, suiteInputs, suiteOnRun } from "./stage-suite.ts"
@@ -35,7 +38,7 @@ async function verifyStage(ctx: Ctx, task: Task): Promise<VerifyStage | null> {
   // Standard's Verify is the whole of it: it adds nothing to itself.
   if (!run || !attempt || run.factoryId === STANDARD_FACTORY_ID) return null
   if (stage?.surface !== "verify") return null
-  return stage.suite || stage.parallel?.length ? { run, stage, attempt } : null
+  return stage.suite || stage.parallel?.length || stage.needs ? { run, stage, attempt } : null
 }
 
 /** Verify's own reviewer reads the code, and its second opinion is the one Settings start. */
@@ -127,13 +130,39 @@ export async function reviewFocus(
   kinds: readonly FactoryReviewDef["kind"][],
 ): Promise<string | null> {
   const at = await verifyStage(ctx, task)
-  const reviews = (at?.stage.parallel ?? []).flatMap((id) => at?.run.pinnedSpec.reviews[id] ?? [])
-  const words = reviews
+  if (at === null) return null
+  const reviews = (at.stage.parallel ?? [])
+    .flatMap((id) => at.run.pinnedSpec.reviews[id] ?? [])
     .filter((review) => kinds.includes(review.kind))
+  const looks = at.stage.needs !== undefined || reviews.some(({ needs }) => needs !== undefined)
+  const words = [focusOf(at.run, reviews), looks ? await productWords(ctx, task, at.run) : null]
+  return words.filter(Boolean).join("\n\n") || null
+}
+
+/** The running product for a review Verify runs itself, which goes on without it where it must. */
+async function productWords(ctx: Ctx, task: Task, run: ResolvedFactoryRun): Promise<string> {
+  const { section, down = "" } = await environmentForReviews(ctx, task, run)
+  return section ?? withoutSection(quotedBlock(down))
+}
+
+/** What did not start of the product this Verify needs, for the agent to mend or to leave; null when it runs. */
+export async function productMissing(ctx: Ctx, task: Task): Promise<string | null> {
+  const at = await verifyStage(ctx, task)
+  const reviews = (at?.stage.parallel ?? []).map((id) => at?.run.pinnedSpec.reviews[id])
+  if (!at || ![at.stage, ...reviews].some((each) => each?.needs !== undefined)) return null
+  return whatFailed(await readEnvironment(ctx, task.runtimeDir))
+}
+
+/** What a factory tells these reviews: their worker's words and their own brief. */
+export function focusOf(
+  run: ResolvedFactoryRun,
+  reviews: readonly FactoryReviewDef[],
+): string | null {
+  const words = reviews
     .map((review) => [
       reviewLabel(review),
-      workerText(at?.run as ResolvedFactoryRun, review.worker),
-      review.briefFile ? (at?.run.pinnedTexts?.[review.briefFile] ?? "") : "",
+      workerText(run, review.worker),
+      review.briefFile ? (run.pinnedTexts?.[review.briefFile] ?? "") : "",
     ])
     .flatMap(([label, ...texts]) => {
       const text = texts.filter(Boolean).join("\n\n")

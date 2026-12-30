@@ -9,6 +9,7 @@ import { startIdleDeadline } from "./agent-sessions.ts"
 import * as api from "./api.ts"
 import { automationsWaiting, startAutomations } from "./automations.ts"
 import { startBuildScheduler } from "./build-schedule.ts"
+import { environmentRuns, startEnvironmentWatch } from "./environment-watch.ts"
 import { type AppSocketData, eventSockets, isAgentSocket, isEventSocket } from "./event-socket.ts"
 import type { cachingGit } from "./git-cache.ts"
 import type { GuardConfig } from "./guard.ts"
@@ -181,6 +182,7 @@ export function startBackgroundServices(deps: {
     attempt(() => startLimitTurns(deps.ctx, deps.hub)),
     attempt(() => startIdleDeadline(deps.handler.idleStop, deps.hub)),
     attempt(() => startUpdateWatch(deps.ctx, deps.hub)),
+    attempt(() => startEnvironmentWatch(deps.ctx, deps.hub)),
     attempt(() => startRetention(deps.ctx)),
     attempt(() => startAutomations(deps.ctx)),
     attempt(() =>
@@ -226,6 +228,7 @@ export async function waitForServerStop(deps: {
     const idleMs = Math.max(1, deps.idleMinutes) * 60_000
     idle = setInterval(async () => {
       try {
+        if (environmentRuns()) return
         const shouldStop = await mayStop({
           pages: () => deps.hub.size,
           terminals: () => deps.handler.runs.size,

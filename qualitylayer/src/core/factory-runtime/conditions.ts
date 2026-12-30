@@ -1,9 +1,10 @@
 import type { Ctx } from "../../ctx.ts"
-import type { WhenCondition } from "../../factory-contracts.ts"
+import type { ResolvedFactoryRun, WhenCondition } from "../../factory-contracts.ts"
 
+/** What a condition may ask about the task, beside the files its change touches. */
 export type ConditionInput = {
-  changedFiles?: readonly string[]
   params?: Readonly<Record<string, string | boolean | number>>
+  type?: ResolvedFactoryRun["taskType"]
 }
 
 /** Every file the change touches since `base`, new ones Git does not track yet included. */
@@ -38,20 +39,26 @@ function paramReason(when: WhenCondition, params: ConditionInput["params"]): str
   return `Runs only when ${when.param} is ${wanted.join(" or ")}.`
 }
 
+function typeReason({ type: wanted }: WhenCondition, type: ConditionInput["type"]): string | null {
+  if (!wanted || !type) return null
+  return wanted === (type === "bugfix" ? "bug" : type) ? null : `Runs only for a ${wanted}.`
+}
+
 export function skipReason(
   when: WhenCondition | undefined,
   files: readonly string[] | null,
-  params: ConditionInput["params"],
+  about: ConditionInput,
 ): string | null {
   if (!when) return null
-  const own = changeReason(when, files) ?? paramReason(when, params)
+  const own =
+    changeReason(when, files) ?? paramReason(when, about.params) ?? typeReason(when, about.type)
   if (own) return own
   for (const clause of when.all ?? []) {
-    const reason = skipReason(clause, files, params)
+    const reason = skipReason(clause, files, about)
     if (reason) return reason
   }
   if (!when.any) return null
-  const reasons = when.any.map((c) => skipReason(c, files, params))
+  const reasons = when.any.map((c) => skipReason(c, files, about))
   return reasons.includes(null) ? null : reasons.join(" or ") || "No alternative matched"
 }
 

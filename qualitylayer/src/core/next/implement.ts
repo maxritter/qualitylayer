@@ -4,10 +4,11 @@ import { detectAgent } from "../agents/detect.ts"
 import type { Config } from "../config.ts"
 import { noteBuilder } from "../done/build.ts"
 import { taskConfig } from "../factory/task-settings.ts"
-import { pinnedRunOf, wordsAhead } from "../factory-runtime/stage-text.ts"
+import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { type GateFile, readGate } from "../gate/gate-types.ts"
 import { recordCheckout } from "../git/branch.ts"
 import { implementPrompt } from "../handoff/prompt.ts"
+import { stageWords } from "../integrations/ticket-file.ts"
 import { patchReadme, readmeFrontmatter, type Task, touchSession } from "../task/store.ts"
 import { base, type NextPayload, slicesFirst } from "./shared.ts"
 
@@ -82,7 +83,7 @@ export async function implementStop(ctx: Ctx, task: Task, here = false): Promise
   if (handover === "continue") {
     await noteBuilder(ctx, task)
     const run = await pinnedRunOf(ctx, task)
-    const words = run === null ? "" : wordsAhead(run).trim()
+    const words = (await stageWords(ctx, task, run)).trim()
     return base(task, {
       message: `The Plan is approved. ${slicesFirst(task)} Build it and test it, then run \`qualitylayer done\`.`,
       then_do: "qualitylayer done",

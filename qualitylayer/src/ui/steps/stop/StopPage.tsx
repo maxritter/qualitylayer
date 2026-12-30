@@ -144,15 +144,13 @@ function Drawn({ props, stop }: Part) {
 
 /** An own stage without a page: its card with its component's panels. */
 function OwnStage({ props, stop, place }: Part & { place: FactoryPlace }) {
-  const { task, view, live, below } = props
+  const { view, live, below } = props
   const text = stageText(props.markdown)
   const document = { leaveOut: IN_LINES, onProof: stop.setPoint, live }
   return (
     <StageCard
-      task={task}
       view={view}
       place={place}
-      now={stop.now}
       kind={text?.kind}
       onOpenStage={props.onOpenStage}
       below={

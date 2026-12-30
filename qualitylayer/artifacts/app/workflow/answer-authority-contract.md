@@ -62,7 +62,7 @@ Current-format App mutations carry one stable action identity per person's actio
 The person sets one place for questions (`answers`) and one for approvals (`approvals`): the App or their own agent. Only that place asks. This replaces the rule of 7 December, under which both places took the same decision.
 
 - **In the App:** the agent says in one line that something waits there, opens no picker and prints no question. It writes no second plan in a plan view of its own harness, whose Start button would ask again.
-- **In my own agent:** the agent's picker asks. The App shows the same question, Plan or result to read, without controls to answer or approve, and one button that leads to the agent (**Answer in Claude Code**, **Approve in Claude Code**). The server refuses an answer or approval sent from a page all the same (`src/core/task/asked-there.ts`, `src/server/one-place.ts`).
+- **In my own agent:** the agent's picker asks. For a question the App shows a notice instead of a card (Max, 30 December 2026): who asks, where to answer, the questions as plain text, and no choices, because boxes that take no click were taken for buttons. The Plan and the result stay there to read, with **Approve in Claude Code** where the buttons would stand. The server refuses an answer or approval sent from a page all the same (`src/core/task/asked-there.ts`, `src/server/one-place.ts`).
 - **When that agent's session has ended,** nobody is left to ask there, so the App takes the answer or the approval. An interrupted turn is not an ended session.
 - Marks and comments on a page stay possible in the App at any time. A task started in the App always asks in the App.
 

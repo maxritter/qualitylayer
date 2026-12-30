@@ -1,6 +1,7 @@
-// What the page of a build or a check says first: what the agent is at, in its own words where it gave any, or where
+// What the page of a step says first: what the agent is at, in its own words where it gave any, or where
 // one stands that nobody works on. Plain data, so every state is tested without a page.
 
+import { stageGateHold } from "../../../core/factory-runtime/stage-hold.ts"
 import { runningHelpers, shellStatus } from "../../../core/interaction-shell/status.ts"
 import { agentName } from "../../../core/live/liveness.ts"
 import { BUILT_HERE } from "../../../core/pages/lanes.ts"
@@ -10,7 +11,7 @@ import { metaLine } from "../meta-line.ts"
 import type { StageItem } from "../progress/items.ts"
 import { agentsOn, isCurrent, type StagePlace } from "../progress/place.ts"
 import { clockWords } from "../progress/work-facts.ts"
-import { doingWords } from "../readiness.ts"
+import { thinkingWords } from "../readiness.ts"
 
 export type BuildNow = {
   agent: string | null
@@ -49,9 +50,44 @@ const AGREED = "It works from the plan you approved"
 
 /** What stands in for the agent's own words, by what the stage does. */
 const WORDS = {
-  build: { works: "builds the change", halted: "built until here", idle: "The build" },
-  verify: { works: "checks the change", halted: "checked until here", idle: "The checks" },
+  plan: {
+    works: "works on the plan",
+    halted: "planned until here",
+    idle: "The plan",
+    below: "The plan opens here when it is ready",
+  },
+  build: {
+    works: "builds the change",
+    halted: "built until here",
+    idle: "The build",
+    below: AGREED,
+  },
+  verify: {
+    works: "checks the change",
+    halted: "checked until here",
+    idle: "The checks",
+    below: AGREED,
+  },
+  stage: {
+    works: "works on this step",
+    halted: "worked until here",
+    idle: "This step",
+    below: AGREED,
+  },
 } as const
+
+const wordsOf = (surface: string) =>
+  surface in WORDS ? WORDS[surface as keyof typeof WORDS] : WORDS.stage
+
+/** What a gate of the factory on this very stage asks of the person. */
+function asksApproval({ run, stage }: StagePlace): Pick<BuildNow, "title" | "words"> | null {
+  const hold = run?.executingStageId === stage?.id ? stageGateHold(run) : null
+  if (hold === null) return null
+  return {
+    title: "Waits for your approval",
+    words: hold.def?.prompt ?? "Look at what was built, then approve it or ask for changes",
+  }
+}
 
 /** `starting`: an agent is on its way and has not given a sign yet. `null` once the stage is over. */
 export function buildNow(
@@ -64,15 +100,18 @@ export function buildNow(
   const status = shellStatus(task, now)
   const { agent, signals } = status
   const name = agentName(agent)
-  const own = WORDS[place.surface === "verify" ? "verify" : "build"]
-  const step = signals?.todo?.items.find(({ state }) => state === "now")?.text
-  const at = step ?? task.taskProgress?.lines.at(-1)?.line
+  const own = wordsOf(place.surface)
+  const said = task.taskProgress?.lines.at(-1)
+  const { todo } = signals ?? {}
+  const step = todo?.items.find(({ state }) => state === "now")?.text
+  // What it wrote last and what its list says it is at: the newer one.
+  const at = todo && said && said.at > todo.at ? said.line : (step ?? said?.line)
   if (agentsOn(task, place, now).active)
     return {
       agent,
       state: "working",
       title: at ?? `${name} ${own.works}`,
-      words: doingWords(task, now) ?? (at === undefined ? AGREED : `${name} works on it`),
+      words: thinkingWords(task, now) ?? (at === undefined ? own.below : `${name} works on it`),
     }
   if (status.state === "stopped" || signals?.limit)
     return {
@@ -81,13 +120,36 @@ export function buildNow(
       title: at ?? `${name} ${own.halted}`,
       words: haltWords(task, status, now),
     }
-  if (starting) return { agent, state: "waiting", title: `${name} is starting`, words: AGREED }
-  return {
-    agent,
-    state: "waiting",
+  const idle = {
     title: at ?? own.idle,
     words:
       status.state === "waits-for-you" ? "Goes on once you answered" : "Nobody works on it now",
+  }
+  const start = starting ? { title: `${name} is starting`, words: own.below } : null
+  return { agent, state: "waiting", ...(asksApproval(place) ?? start ?? idle) }
+}
+
+/** Who reads the plan now: another agent, or a fresh one for its drawn page. */
+const readersOf = (task: TaskDetail): string[] =>
+  task.helpers
+    .filter(({ state }) => state === "running")
+    .flatMap(({ kind, label, role }) => {
+      if (kind === "review") return [label?.replace(/ review$/, "") ?? "Another agent"]
+      return role === "artifact-check" ? ["a fresh reviewer"] : []
+    })
+
+/** The same over a plan that can be read already and is not up for approval yet. */
+export function planNow(task: TaskDetail, place: StagePlace, now: number): BuildNow | null {
+  const at = buildNow(task, place, now, false)
+  if (at?.state !== "working") return null
+  const readers = [...new Set(readersOf(task))]
+  const words = "It can still change. You are asked for your approval when it is ready."
+  if (readers.length === 0) return { ...at, words }
+  const who = readers.join(" and ")
+  return {
+    ...at,
+    title: `${who.charAt(0).toUpperCase()}${who.slice(1)} ${readers.length > 1 ? "check" : "checks"} this plan`,
+    words,
   }
 }
 
@@ -139,15 +201,11 @@ export const saidBefore = (task: TaskDetail, title: string): SaidLine[] =>
 export type BuildHelper = {
   id: string
   words: string
-  doing: string | null
   started: number | null
 }
 
-/** The helpers at work, by what they were given to do. */
+/** The helpers at work, by what they were given to do, the newest first. */
 export const helpersNow = (task: TaskDetail, now: number): BuildHelper[] =>
-  runningHelpers(task, now).map(({ id, subject, doing, started }) => ({
-    id,
-    words: subject,
-    doing: doing === subject ? null : doing,
-    started,
-  }))
+  runningHelpers(task, now)
+    .map(({ id, subject, started }) => ({ id, words: subject, started }))
+    .sort((a, b) => (b.started ?? 0) - (a.started ?? 0))

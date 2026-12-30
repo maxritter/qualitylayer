@@ -1,19 +1,17 @@
 // The one card of a factory's own stage without a drawn page, in every state, in the look of the list of
-// checks: on top what counts now (the decision, what the agent does, the result), below it the rows of
+// checks: on top what counts now (the decision, the result), below it the rows of
 // what the factory says about the stage.
 
 import type { ReactNode } from "react"
 import { agentName } from "../../../core/live/liveness.ts"
 import type { StageAttemptRecord } from "../../../factory-contracts.ts"
-import type { TaskDetail } from "../../api.ts"
 import { iconByName, surfaceIcon } from "../../factory/factory-icons.ts"
 import { AgentMark } from "../../kit/marks/AgentMark.tsx"
 import { WhoMark } from "../../kit/WhoMark.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { isOpen } from "../factory/stage-words.ts"
 import { spanWords } from "../progress/items.ts"
-import { agentsOn, type FactoryPlace, type StagePlace } from "../progress/place.ts"
-import { stepActivity } from "../readiness.ts"
+import type { FactoryPlace, StagePlace } from "../progress/place.ts"
 import type { StageView } from "../stage-view.ts"
 import { StagesBefore } from "./StagesBefore.tsx"
 import { type StageFact, stageAgent, stageFacts } from "./stage-facts.ts"
@@ -73,19 +71,15 @@ function Result({ attempt, children }: { attempt: StageAttemptRecord; children: 
 }
 
 export function StageCard({
-  task,
   view,
   place,
-  now,
   kind,
   onOpenStage,
   below,
   children,
 }: {
-  task: TaskDetail
   view: StagePlace & Partial<Pick<StageView, "hold">>
   place: FactoryPlace
-  now: number
   /** What the stage's text is (`stage-text.ts`). */
   kind?: StageText["kind"] | undefined
   /** Opens another step of the task. */
@@ -113,12 +107,6 @@ export function StageCard({
           <p className="sc-top sc-ask" data-testid="stage-card-ask">
             <WhoMark who="you" label="You decide" />
             <InlineMarkdown text={hold.def.prompt} />
-          </p>
-        ) : null}
-        {agentsOn(task, view, now).active && !over ? (
-          <p className="sc-top sc-live" role="status" data-testid="stage-card-live">
-            <WhoMark who="agent" running />
-            {stepActivity(task, now) ?? `${agentName(stageAgent(place))} works on this step`}
           </p>
         ) : null}
         {over ? <Result attempt={attempt}>{children}</Result> : null}

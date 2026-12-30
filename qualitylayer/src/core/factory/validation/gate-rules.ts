@@ -46,6 +46,24 @@ function checkFinalApproval({ kind, root, out }: RuleContext, gates: readonly Fl
   }
 }
 
+/** A gate the build or Verify could never pass: their own `done` and final review do not open it. */
+function checkPlace({ out }: RuleContext, gates: readonly FlatGate[]): void {
+  for (const { ext, stageExt, where } of gates) {
+    const publishesBuild = stageExt.surface === "build" && ext.kind === "publish"
+    const approvesInVerify =
+      stageExt.surface === "verify" && ext.kind === "approve" && ext.final !== true
+    if (publishesBuild || approvesInVerify)
+      addDiag(
+        out,
+        "ql.gate-place",
+        where,
+        publishesBuild
+          ? "nothing is published from the build: give it a stage of its own after it, with this gate"
+          : "Verify asks for the final approval only: give this one a stage of its own before it",
+      )
+  }
+}
+
 function checkPublishGates(
   { root, out }: RuleContext,
   gates: readonly FlatGate[],
@@ -115,6 +133,7 @@ function checkRound({ model, root, stages, out }: RuleContext): void {
 export function checkGates(context: RuleContext): void {
   const gates = context.stages.flatMap(gatesOf)
   checkFinalApproval(context, gates)
+  checkPlace(context, gates)
   for (const { ext, where } of gates) {
     if (isRecord(ext.skipWhen)) expectParameter(context, ext.skipWhen, null, where)
   }

@@ -56,6 +56,13 @@ function isStalePlanWake(task: AttentionTaskInput, trigger: string): boolean {
   return task.stage === "implement" && task.action !== "implement"
 }
 
+/** It takes the word up between two steps of its own work; one that waits for the person does not. */
+function worksNow(task: AttentionTaskInput, now: number): boolean {
+  const signals = task.live?.signals ?? null
+  if (signals === null || signals.tool?.waits !== undefined) return false
+  return livenessOf(signals, now).state === "working"
+}
+
 export function undeliveredWakeAttention(
   task: AttentionTaskInput,
   now: number,
@@ -71,7 +78,7 @@ export function undeliveredWakeAttention(
   const stale = wake.count > 0 && now - wake.since >= UNDELIVERED_WAKE_DELAY_MS
   // The person still answers: the agent goes on once it has every answer of the batch.
   const answering = wake.trigger === "answers-ready" && !wake.more && openBatchCount(task) > 0
-  if (!failed && (!stale || answering)) return null
+  if (!failed && (!stale || answering || worksNow(task, now))) return null
   return {
     kind: "undelivered-wake",
     summary: wake.error ?? WAKE_LABELS[wake.trigger] ?? "Wake-up waiting for agent",

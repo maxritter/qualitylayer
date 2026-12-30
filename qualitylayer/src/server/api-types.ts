@@ -2,6 +2,7 @@ import type { AdoptedOriginal } from "../core/approved-basis.ts"
 import type { CheckProgress } from "../core/check-progress.ts"
 import type { Answers, GateMode, PlanHandover, PlanningLaunch } from "../core/config-values.ts"
 import type { TaskFile } from "../core/docs/names.ts"
+import type { EnvironmentView } from "../core/environment/state.ts"
 import type { PageSurface } from "../core/factory/page-outline.ts"
 import type { SuiteProgress } from "../core/factory-runtime/suite-progress.ts"
 import type { Comment } from "../core/gate/comments.ts"
@@ -31,8 +32,8 @@ import type { Flow } from "../core/scaling.ts"
 import type { TaskDesignView } from "../core/share/task-design.ts"
 import type { ClosedPass } from "../core/ship/closing-record.ts"
 import type { LandingState } from "../core/ship/landing.ts"
-import type { PullRequestLife } from "../core/ship/pr-life.ts"
 import type { PrText } from "../core/ship/pr-record.ts"
+import type { PullRequestLife } from "../core/ship/pr-words.ts"
 import type { ShippedFacts } from "../core/ship/shipped.ts"
 import type { StopView } from "../core/stop/types.ts"
 import type { Stage } from "../core/task/machine.ts"
@@ -127,6 +128,8 @@ export type TaskSummary = TaskFactoryIdentity & {
     reviewedBefore?: true
     reviewInputUnknown?: true
     round?: number
+    /** The person asked for changes and has not said which. */
+    unsaid?: true
   } | null
   session: Session | null
   checkout?: string
@@ -283,6 +286,8 @@ export type TaskDetail = TaskSummary & {
   factoryRun?: ResolvedFactoryRun | null
   /** The check suite at work now, check by check; absent while none runs. */
   suiteProgress?: SuiteProgress
+  /** The running product, where the task's factory declares one and it was started. */
+  environment?: EnvironmentView
   componentSections?: readonly ComponentSectionView[]
   /** The building blocks the task's own pages draw sections with; absent without such a page. */
   pageBlocks?: readonly PageBlockView[]

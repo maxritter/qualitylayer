@@ -589,6 +589,14 @@ test.describe("Factory Studio", () => {
     await expect(draft).toBeHidden()
     await expect(page.locator('[data-bp-node="contract"]')).toBeVisible()
     await expect(page.locator('[data-bp-node="simplify"]')).toHaveCount(0)
+
+    // A built-in factory's schedule takes its repository where its switch stands.
+    await page.goto("/app-demo/#/factories/ql%2Fcontinuous-pr-maintainer?tab=automations")
+    const own = page.getByRole("switch", { name: "Turn Maintain on here" })
+    await expect(own).toBeDisabled()
+    await page.getByRole("combobox", { name: "Repository" }).click()
+    await page.getByRole("option").last().click()
+    await expect(own).toBeEnabled()
   })
 
   test("a page section can be added, corrected, moved and saved", async ({ page }) => {

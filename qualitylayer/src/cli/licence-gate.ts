@@ -82,6 +82,8 @@ export const DECISIONS: Record<string, Decision> = {
   // Writing a factory or a component is open; running one is not.
   factory: openUnless("complete", "retry"),
   component: "open",
+  // What runs can always be looked at and stopped.
+  environment: openUnless("up"),
   // What a running agent leaves behind stays possible when its licence ends in the middle of work.
   question: "open",
   progress: "open",

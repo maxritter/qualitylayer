@@ -107,11 +107,15 @@ export async function settleOtherRuns(
   const matched = listRuns(ctx.home).filter((run) => matchesTaskRun(run, task))
   const otherRuns = matched.filter((run) => !isOwnRun(ctx, run))
   const hasOwnRun = otherRuns.length < matched.length
-  // The App's planner is done once its Plan is built: it stands in nobody's way.
+  // The App's planner is done once its Plan is built, and a plain terminal is no agent: neither stands in
+  // anybody's way.
   const built = task.stage !== "plan"
   const { reaped, live } = await reapAndFindLiveRuns(
     ctx,
-    otherRuns.filter((run) => !(built && (run.handedOff || isPlanningRunRecord(run)))),
+    otherRuns.filter(
+      (run) =>
+        run.purpose.kind !== "terminal" && !(built && (run.handedOff || isPlanningRunRecord(run))),
+    ),
   )
   if (live.length === 0) return ok(reaped)
   if (!force) {

@@ -100,6 +100,7 @@ function recordFrom(
   const sameFamily = !assignment.by && review.familyConstraint === "different-family"
   const reason = [
     ...(by ? [`Reviewed by: ${by}.`] : []),
+    ...(assignment.ranOn ? [`The product ran on ${assignment.ranOn}.`] : []),
     ...(sameFamily ? ["Read by the working agent's own model family."] : []),
     ...said,
   ].join(" ")

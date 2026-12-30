@@ -31,7 +31,11 @@ function Screens({ taskId, api, live, reload }: Props) {
     )
   const screens = read.data.screens ?? []
   if (screens.length === 0)
-    return <p className="stop-dim">No screen was recorded beside its design.</p>
+    return (
+      <p className="stop-dim">
+        The pictures stand on the page above. None was recorded beside a design to compare with.
+      </p>
+    )
   return (
     <ScreenTabs
       screens={screens}

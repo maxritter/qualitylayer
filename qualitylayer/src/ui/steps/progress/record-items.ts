@@ -86,7 +86,9 @@ export function reviewItems(
     const record = records.findLast((each) => each.stepId === id)
     const handed = attempt?.reviewAssignments?.findLast((each) => each.reviewId === id)
     const agent = handed?.by ?? working
-    if (record) {
+    // Handed out again for the corrected code: the verdict on the code before it is history.
+    const again = handed !== undefined && record?.candidateDigest !== handed.candidateDigest
+    if (record && !again) {
       const read = record.outcome === "passed" || record.outcome === "failed"
       return { ...recordItem(spec, record, key), ...(read && agent ? { agent } : {}) }
     }

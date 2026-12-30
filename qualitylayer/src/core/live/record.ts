@@ -88,7 +88,14 @@ export type ProcessRow = {
   /** Native id for the client's resume command; folder names remain hashed. */
   sessionId?: string | null
 }
-export type SubagentRow = { id: string; words: string; started: number; stopped: number | null }
+/** `call`: the tool call that started it, whose words it has. */
+export type SubagentRow = {
+  id: string
+  words: string
+  started: number
+  stopped: number | null
+  call?: string
+}
 export type OwnerRow = { key: string; at: number }
 export type CliRow = { at: number; command: string }
 /** A refusal of QualityLayer's own: its kind (command and code), its words, and how many in a row. */
@@ -113,6 +120,20 @@ export async function workflowOwnerKey(
   const owner = await readJson<OwnerRow>(ctx, join(liveDir(task.runtimeDir), "owner.json"))
   return owner && /^[a-f0-9]{16}$/.test(owner.key) ? owner.key : null
 }
+
+/**
+ * This session has taken the task: the step is its own from this command on. Left with a session that
+ * ended, the App would call the task stopped and take answers its new agent asks for too.
+ */
+export async function ownStep(ctx: Ctx, task: { runtimeDir: string }): Promise<void> {
+  const key = sessionKey(ctx.env)
+  if (key === null) return
+  const row: OwnerRow = { key, at: ctx.clock.now() }
+  const dir = liveDir(task.runtimeDir)
+  await ctx.fs.mkdir(dir)
+  await write(ctx, join(dir, "owner.json"), row)
+}
+
 export const sessionDir = (runtimeDir: string, key: string) => join(runtimeDir, LIVE_DIR, key)
 
 const str = (value: unknown): string => (typeof value === "string" ? value : "")

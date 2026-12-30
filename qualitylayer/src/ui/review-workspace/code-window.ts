@@ -72,3 +72,47 @@ export function useDiffLayout(column: RefObject<HTMLElement | null>) {
 }
 
 export type DiffLayout = ReturnType<typeof useDiffLayout>
+
+const FILES_WIDTH_KEY = "qualitylayer-code-files-width"
+const FILES_OPEN_KEY = "qualitylayer-code-files"
+/** The column with the files folded away: room for the button that brings it back. */
+export const FILES_RAIL_PX = 44
+
+function keep(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
+  } catch {
+    // Without storage it is this session's.
+  }
+}
+
+/** The column of the changed files: as wide as its names need until the person drags it, or folded away. */
+export function useFilesColumn(needed: number) {
+  const [chosen, setChosen] = useState(() => Number(localStorage.getItem(FILES_WIDTH_KEY)) || null)
+  const [open, setOpen] = useState(() => localStorage.getItem(FILES_OPEN_KEY) !== "closed")
+  return {
+    open,
+    show: (on: boolean) => {
+      setOpen(on)
+      keep(FILES_OPEN_KEY, on ? null : "closed")
+    },
+    width: chosen ?? needed,
+    /** Nobody sized it: beside an open panel it gives up width first (workspace.css). */
+    fits: open && chosen === null,
+    /** For the grid: a width the person chose leaves the code its share of a narrow window. */
+    css: !open ? `${FILES_RAIL_PX}px` : chosen === null ? `${needed}px` : `min(60%, ${chosen}px)`,
+    resize: (width: number) => {
+      const next = Math.round(Math.min(FILES_MAX_PX, Math.max(FILES_MIN_PX, width)))
+      setChosen(next)
+      keep(FILES_WIDTH_KEY, String(next))
+    },
+    reset: () => {
+      setChosen(null)
+      keep(FILES_WIDTH_KEY, null)
+    },
+  }
+}
+export const FILES_MIN_PX = 200
+export const FILES_MAX_PX = 720
+export type FilesColumn = ReturnType<typeof useFilesColumn>

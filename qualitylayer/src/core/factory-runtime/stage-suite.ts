@@ -41,6 +41,7 @@ export async function suiteInputs(
   const inputs = {
     suite: run.pinnedSpec.suites[stage.suite ?? ""] ?? null,
     params: chosenParameters(run),
+    taskType: run.taskType,
     base: suiteBase(run, stage, base),
     commands: planned?.ok ? planned.data.now : null,
   }
@@ -111,6 +112,7 @@ export async function runStageSuite(
     base: suiteBase(run, stage, change.base),
     changedFiles: change.files,
     params: chosenParameters(run),
+    taskType: run.taskType,
     origins: run.parameters,
     factoryId: run.factoryId,
     pinned: run.pinnedSpec.components,

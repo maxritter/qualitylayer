@@ -80,7 +80,7 @@ function buildFocusActions(
   }
 }
 
-export function FocusTurn(props: TaskSurfaceProps & { presentation?: string | undefined }) {
+export function FocusTurn(props: TaskSurfaceProps) {
   const focus = useFocus(props.task, props.view)
   if (focus === null || focus.kind === "approved") return null
   const asking = focus.kind === "asking" ? focus : null
@@ -95,7 +95,6 @@ export function FocusTurn(props: TaskSurfaceProps & { presentation?: string | un
       actions={actions}
       artifactTask={{ id: props.task.id, api: props.api }}
       onOpenArtifact={props.onOpen}
-      nativePresentation={props.presentation}
     />
   )
 }

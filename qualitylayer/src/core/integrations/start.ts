@@ -1,6 +1,6 @@
 // A task started from a ticket link (`task start --from <link>`, `POST /api/tasks` with `from`, the
-// App's "From a link"): the ticket is read with the person's own login, its title and text become the
-// request, and the task keeps the link in its frontmatter (`from:`).
+// App's "From a link"): the ticket is read with the person's own login, its text is kept as a file of
+// the task (ticket-file.ts), and the task keeps the link in its frontmatter (`from:`).
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { missingOf, refused } from "../next/refusal.ts"
@@ -15,7 +15,9 @@ import {
   type TaskType,
 } from "../task/store.ts"
 import { parseTicketLink } from "./links.ts"
-import { previewOf, readTicket, type TicketPreview, ticketRequest } from "./tickets.ts"
+import { saveTicket } from "./ticket-file.ts"
+import { ticketRequest } from "./ticket-request.ts"
+import { previewOf, readTicket, type Ticket, type TicketPreview } from "./tickets.ts"
 
 export type LinkedRequest = {
   /** The link as kept in the task's frontmatter. */
@@ -26,6 +28,8 @@ export type LinkedRequest = {
   type?: TaskType
   /** What was read; absent when the ticket could not be read and the person's words carry the task. */
   ticket?: TicketPreview
+  /** The ticket itself, for the task's file. */
+  read?: Ticket
   /** Why the ticket was not read, when the person's words carry the task instead. */
   unread?: string
 }
@@ -71,6 +75,7 @@ export async function linkedRequest(
         : { title: ticket.title }),
     ...(options.type === undefined && ticket.bug ? { type: "bugfix" as const } : {}),
     ticket: previewOf(ticket),
+    read: ticket,
   })
 }
 
@@ -175,11 +180,13 @@ async function createFromInput(
   if (!started.ok) return started
   const slug = String(started.data.task ?? "")
   const task = (await listTasks(ctx, repo)).find((t) => t.slug === slug)
-  if (task !== undefined && linked !== undefined) await keepLink(ctx, task, linked.from)
+  if (task !== undefined && linked !== undefined)
+    await keepLink(ctx, task, linked.from, linked.read)
   return ok(scriptTaskReply(started.data, linked))
 }
 
-/** Keep the link in the task's frontmatter. */
-export async function keepLink(ctx: Ctx, task: Pick<Task, "dir">, from: string): Promise<void> {
+/** Keep the link in the task's frontmatter, and the ticket just read as its file. */
+export async function keepLink(ctx: Ctx, task: Task, from: string, read?: Ticket): Promise<void> {
   await patchReadme(ctx, task, { from }, "task_from_link")
+  if (read !== undefined && !read.linkOnly) await saveTicket(ctx, task, read)
 }

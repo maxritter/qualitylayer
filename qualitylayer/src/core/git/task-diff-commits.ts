@@ -10,7 +10,7 @@ export class TaskReviewHistoryError extends Error {
       .join(", ")
     super(
       `Task review ${commits.length === 1 ? "commit" : "commits"} ${names} ${commits.length === 1 ? "is" : "are"} not on the candidate's history. ` +
-        "Inspect the rewritten commits. Run qualitylayer verify judge for a fresh full-working-tree review without committed-source ownership. Earlier verification remains historical.",
+        "Inspect the rewritten commits. Run `qualitylayer done` for a fresh full-working-tree review without committed-source ownership. Earlier verification remains historical.",
     )
   }
 }

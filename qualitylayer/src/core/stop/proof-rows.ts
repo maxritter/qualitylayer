@@ -10,8 +10,9 @@ import { type PointState, pointStates } from "../done/points.ts"
 import { otherwiseWords, RESULT_WORDS, stepRan } from "../proof-words.ts"
 import type { AcceptanceAsRun, AcceptanceRow } from "../review/screen-evidence.ts"
 import { acceptanceAsRun } from "../review/screens-acceptance.ts"
-import type { Task } from "../task/store.ts"
+import { readSession, type Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
+import { recheckRuns } from "./page-due.ts"
 import { behindWords, evidenceOf, proofBehind } from "./point-words.ts"
 import { checkedBefore, type RecordedStatus, recordedPoints } from "./recorded-points.ts"
 import { resultState } from "./result-state.ts"
@@ -82,7 +83,10 @@ async function pointRows(ctx: Ctx, task: Task): Promise<ProofRow[]> {
     readAttestations(ctx, task),
     readVerifyMode(ctx, task),
   ])
-  const settled = task.stage === "shipped" || verifying === "yours"
+  // A change that only moved since its checks is being checked again while an agent works on it.
+  const rests =
+    verifying === "rechecking" && !(await recheckRuns(ctx, task, await readSession(ctx, task)))
+  const settled = task.stage === "shipped" || verifying === "yours" || rests
   const confirmed = new Set(attestations.map(({ item }) => item))
   return states.map((found) => {
     const { point } = found

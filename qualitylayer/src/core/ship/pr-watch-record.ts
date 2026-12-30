@@ -41,6 +41,7 @@ const STATES: PrWatchState[] = [
   "resolving",
   "green",
   "gave-up",
+  "person",
   "no-checks",
   "timed-out",
 ]

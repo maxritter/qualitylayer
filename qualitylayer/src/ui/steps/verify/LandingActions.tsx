@@ -7,6 +7,8 @@ import { ExternalLinkIcon, GitPullRequestIcon, HistoryIcon, PlusIcon } from "luc
 import { type ReactNode, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { pendingHead } from "../../../core/ship/landing-pending.ts"
+import { forgeNameOf } from "../../../core/ship/pr-address.ts"
+import { currentRequest } from "../../../core/ship/pr-merge-order.ts"
 import type { TaskDetail } from "../../api.ts"
 import { startFollowUp } from "../../follow-up.ts"
 import type { TaskSurfaceProps } from "../../interaction/props.ts"
@@ -18,7 +20,6 @@ import { approvedWord } from "../../shell/landing-words.ts"
 import { finalApproved, landingHeader, landingOf, prOpen, sinceWords } from "../../shell/lines.ts"
 import { CreatePrSheet, canCreatePullRequest, factoryApproved } from "./CreatePrSheet.tsx"
 import { LandingDiffDialog } from "./LandingDiffDialog.tsx"
-import { forgeNameOf } from "./PullRequestList.tsx"
 
 /** Whether the header has something to say about this task after its approval. */
 export const landingActionsShow = (task: TaskDetail): boolean => landingHeader(task) !== null
@@ -77,16 +78,17 @@ function SinceApproval({ surface }: SlotProps) {
 /** The one button that goes with the line; none where nothing is left to do here. */
 function Move({ surface, create }: SlotProps & { create: () => void }): ReactNode {
   const { task } = surface
-  if (prOpen(task) && task.pullRequest?.url)
+  const request = currentRequest(task.pullRequest)
+  if (prOpen(task) && request?.url)
     return (
       <Button
         variant="outline"
-        render={<a href={task.pullRequest.url} target="_blank" rel="noreferrer" />}
+        render={<a href={request.url} target="_blank" rel="noreferrer" />}
         nativeButton={false}
         data-testid="open-pull-request"
       >
         <ExternalLinkIcon size={14} aria-hidden="true" />
-        Open on {forgeNameOf(task.pullRequest.url)}
+        Open on {forgeNameOf(request.url)}
       </Button>
     )
   if (task.pullRequest?.state === "merged" || task.landing?.state === "landed")

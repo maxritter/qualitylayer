@@ -73,10 +73,28 @@ export const secretWords = (files: readonly string[]): string =>
     ? ""
     : `The commits of this change hold ${names([...files])}, by ${files.length === 1 ? "its name a secret" : "their names secrets"}: a push publishes ${files.length === 1 ? "it" : "them"}`
 
+/** Which files changed after the checks, and which of them another task here changed; empty without one. */
+export function changedWords({ changed = [] }: Pick<Counted, "changed">): string {
+  const others = changed.flatMap(({ task }) => task ?? [])
+  const own = changed.filter(({ task }) => task === undefined)
+  return [
+    own.length > 0 ? `Changed since the checks: ${names(own.map(({ path }) => path))}` : "",
+    ...[...new Set(others)].map((title) => {
+      const files = changed.filter(({ task }) => task === title).map(({ path }) => path)
+      return `Another task in this folder, “${title}”, changed ${names(files)} since the checks`
+    }),
+  ]
+    .filter(Boolean)
+    .join(". ")
+}
+
 /** What the person has to know beside the counts, a sentence each. */
-export const alsoSaid = (facts: Pick<Counted, "beside" | "empty" | "secrets">): string[] =>
+export const alsoSaid = (
+  facts: Pick<Counted, "beside" | "changed" | "empty" | "secrets">,
+): string[] =>
   [
     facts.empty ? "Nothing was changed: no file differs from before the task" : "",
+    changedWords(facts),
     secretWords(facts.secrets ?? []),
     besideWords(facts),
   ].filter(Boolean)

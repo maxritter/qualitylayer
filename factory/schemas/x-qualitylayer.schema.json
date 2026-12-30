@@ -257,6 +257,13 @@
             "$ref": "#/$defs/scalar"
           }
         },
+        "type": {
+          "enum": [
+            "feature",
+            "bug"
+          ],
+          "description": "Holds for a task of this type, as `task start --type` takes it."
+        },
         "all": {
           "type": "array",
           "minItems": 1,
@@ -300,7 +307,7 @@
           ]
         }
       },
-      "description": "A deterministic test the CLI evaluates with no model call: changed or notChanged file globs, a parameter test, and nested all/any lists. Several keys in one object must all hold. A condition that does not hold records the stage, step or review as `not needed`, neither passed nor failed."
+      "description": "A deterministic test the CLI evaluates with no model call: changed or notChanged file globs, a parameter test, the task's type, and nested all/any lists. Several keys in one object must all hold. A condition that does not hold records the stage, step or review as `not needed`, neither passed nor failed."
     },
     "guardrails": {
       "type": "object",
@@ -629,6 +636,9 @@
             "$ref": "#/$defs/review"
           }
         },
+        "environment": {
+          "$ref": "#/$defs/environment"
+        },
         "pr": {
           "$ref": "#/$defs/pr"
         },
@@ -659,6 +669,112 @@
             "$ref": "#/$defs/importExt"
           },
           "description": "Optional per-alias component selection metadata mirrored from imports/*.yaml."
+        }
+      }
+    },
+    "needs": {
+      "type": "string",
+      "enum": [
+        "environment"
+      ]
+    },
+    "liveAddress": {
+      "type": "string",
+      "maxLength": 400,
+      "pattern": "^(?:https?|tcp)://[^\\s/@]+(?:/\\S*)?$",
+      "description": "http://, https:// or tcp://host:port. {port} stands for the part's own port and {port:<part>} for another's. No user name or password."
+    },
+    "environment": {
+      "type": "object",
+      "required": [
+        "parts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "parts": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 12,
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/environmentPart"
+          },
+          "description": "Started one after the other, in this order."
+        },
+        "copy": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/relPath"
+          },
+          "description": "Files Git ignores that a new worktree lacks, such as .env: copied from the project's own checkout, never linked and never over a file that is there."
+        },
+        "signIn": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "run": {
+              "$ref": "#/$defs/command",
+              "description": "A command that prints a token. Reviewers are told it; QualityLayer never runs it. No password or token belongs in this file."
+            },
+            "open": {
+              "$ref": "#/$defs/liveAddress",
+              "description": "The address to sign in at."
+            }
+          }
+        }
+      },
+      "description": "The running product. QualityLayer starts it once per task for the stages and reviews with `needs: environment`, tells them its addresses, and stops what it started when the task ends or nobody uses it."
+    },
+    "environmentPart": {
+      "type": "object",
+      "required": [
+        "ready"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "$ref": "#/$defs/command",
+          "description": "The command that runs it, with its own port in PORT and {port}, and every part's in QL_PORT_<PART> and {port:<part>}. Omitted on a shared part that something else keeps up, such as a tunnel: then it is only looked at."
+        },
+        "folder": {
+          "type": "string",
+          "maxLength": 400,
+          "pattern": "^(?![/~])[^\\\\]+$",
+          "default": ".",
+          "description": "Where the command runs, from the task's checkout. A path that starts with ../ (another repository) and any folder of a shared part start at the project's own checkout. A task can name a worktree of that repository instead: `qualitylayer environment up --folder <part>=<path>`."
+        },
+        "ready": {
+          "$ref": "#/$defs/liveAddress",
+          "description": "It is ready once this answers: http with a status below 400, tcp with a connection."
+        },
+        "timeout": {
+          "$ref": "#/$defs/duration",
+          "description": "How long it may take to be ready. Default 60s."
+        },
+        "open": {
+          "$ref": "#/$defs/liveAddress",
+          "description": "The address to look at. Default: the start page of `ready`."
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "The port of a shared part. Every other part gets a free one in each task."
+        },
+        "shared": {
+          "type": "boolean",
+          "default": false,
+          "description": "true: one for every task on this computer, such as containers. It is started where it does not answer, and never stopped."
+        },
+        "reloads": {
+          "type": "boolean",
+          "default": false,
+          "description": "true: it takes up a changed tree by itself. Otherwise it starts again after a fix."
         }
       }
     },
@@ -1132,7 +1248,7 @@
             },
             "command": {
               "$ref": "#/$defs/command",
-              "description": "sonar only: the command that runs the analysis and waits for its gate. Without it QualityLayer only reports whether sonar-project.properties exists."
+              "description": "project-checks: the one command every new Plan names as its project check, in place of the ones QualityLayer finds. sonar: the command that runs the analysis and waits for its gate; without it QualityLayer only reports whether sonar-project.properties exists."
             },
             "projectFile": {
               "$ref": "#/$defs/relPath",
@@ -1208,7 +1324,7 @@
         },
         "when": {
           "$ref": "#/$defs/whenCondition",
-          "description": "The review exists only while this holds (a parameter test, changed or notChanged globs, or all/any of them)."
+          "description": "The review exists only while this holds (a parameter test, the task's type, changed or notChanged globs, or all/any of them)."
         },
         "point": {
           "type": "string",
@@ -1336,6 +1452,10 @@
             "full"
           ],
           "default": "failed-only"
+        },
+        "needs": {
+          "$ref": "#/$defs/needs",
+          "description": "Its reviewer looks at the running product. Where that does not start, the review is recorded as not run, never as failed."
         },
         "timeout": {
           "$ref": "#/$defs/duration"
@@ -1676,6 +1796,39 @@
               "type": "boolean",
               "default": true,
               "description": "true: something new may wake the task's build session, within the fixed limits of core/ship/pr-wake.ts. false: it only shows in Needs you."
+            },
+            "gates": {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 10,
+              "propertyNames": {
+                "$ref": "#/$defs/id"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "run",
+                  "after"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "label": {
+                    "$ref": "#/$defs/label"
+                  },
+                  "run": {
+                    "$ref": "#/$defs/command"
+                  },
+                  "after": {
+                    "type": "string",
+                    "enum": [
+                      "builds",
+                      "merge"
+                    ],
+                    "description": "builds: once every build of the pull request is green. merge: once it is merged."
+                  }
+                }
+              },
+              "description": "What has to pass beside the builds, such as a quality gate or a rollout. Each command runs in the task's checkout, only while it is on the pull request's branch (after the merge on the base too), with QL_COMMIT, QL_BRANCH, QL_BASE and QL_PULL_REQUEST, and ends with 0 passed, 1 failed, 75 not yet or 77 waiting for the person; the first line it prints is the reason. A line `commit: <sha>` names the commit it answers for: an answer for another one counts as not yet."
             }
           },
           "description": "Follow the task's own pull request while it is open. In a tracked factory this is a definition: each machine switches it on for itself."
@@ -2393,6 +2546,10 @@
         "suite": {
           "$ref": "#/$defs/id",
           "description": "The check suite QualityLayer runs when the stage is completed."
+        },
+        "needs": {
+          "$ref": "#/$defs/needs",
+          "description": "Every review of this stage, and its agent, look at the running product. The commands of a suite run without it."
         },
         "work": {
           "$ref": "#/$defs/command",

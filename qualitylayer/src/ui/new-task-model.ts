@@ -122,11 +122,6 @@ function useNewTaskCallbacks(opts: {
       setFileRevision: fields.setFileRevision,
     })
   const chooseTarget = (selected: ProjectTarget) => {
-    // A built-in factory is there in every repository; one of a repository's own is not.
-    if (selected.path !== fields.target?.path && !fields.factoryId.startsWith("ql/")) {
-      fields.setFactoryId("")
-      fields.setFactoryParams({})
-    }
     fields.setTarget(selected)
     onTarget?.(selected)
     setProblem(null)

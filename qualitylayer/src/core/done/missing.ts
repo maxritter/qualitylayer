@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
 import type { CheckResult } from "../checks.ts"
-import { openFactoryItems } from "../factory-runtime/verify-stage.ts"
+import { openFactoryItems, productMissing } from "../factory-runtime/verify-stage.ts"
 import { lineOf } from "../gate/comment-listing.ts"
 import { type Comment, readComments, take } from "../gate/comments.ts"
 import { FINAL, readGate } from "../gate/gate.ts"
@@ -202,5 +202,24 @@ export async function openPoints(
   const factory = (await factoryReviews(ctx, task)).map(factoryItem)
   const points = (await pointStates(ctx, task)).flatMap(openPoint)
   const named = new Set(found.map(({ id }) => id))
-  return [...found, ...factory, ...points.filter(({ id }) => !named.has(id))].slice(0, SHOWN)
+  return [
+    ...found,
+    ...factory,
+    ...(await productItem(ctx, task)),
+    ...points.filter(({ id }) => !named.has(id)),
+  ].slice(0, SHOWN)
+}
+
+/** The running product a review needed and that did not start: mended here, or left with the reason. */
+async function productItem(ctx: Ctx, task: Task): Promise<MissingItem[]> {
+  const missing = await productMissing(ctx, task)
+  if (missing === null || (await leftNow(ctx, task)).has("environment")) return []
+  const again = "Mend what stops it, then `qualitylayer environment up` before the next `done`."
+  return [
+    {
+      id: "environment",
+      what: `The reviews that need the running product did not get it. ${again}\n${quotedBlock(missing)}`,
+      leave: true,
+    },
+  ]
 }

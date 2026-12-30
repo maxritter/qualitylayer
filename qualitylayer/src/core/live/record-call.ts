@@ -116,9 +116,14 @@ function refusalErrors(error: HarnessError): number {
 const plainToken = (word: string | undefined): string | null =>
   word !== undefined && /^[A-Za-z0-9._/-]{1,24}$/.test(word) && !word.startsWith("-") ? word : null
 
+/**
+ * The task a call belongs to. A session with an id is on the task it is bound to and on no other: an
+ * approval releases it while its `gate wait` still runs, and the task left open is another agent's.
+ */
 async function resolveCallRuntimeDir(ctx: Ctx, key: string | null): Promise<string | null> {
   const bound = await boundTask(ctx, key)
   if (bound !== null) return bound.runtimeDir
+  if (sessionKey(ctx.env) !== null) return null
   const repo = await resolveRepo(ctx)
   if (!repo.ok) return null
   const task = await resolveTask(ctx, repo.data)

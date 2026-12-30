@@ -2,8 +2,9 @@
 // opened on its host itself.
 
 import { FINAL, readGate } from "../../core/gate/gate-types.ts"
-import { readByGh, unreadWords } from "../../core/ship/pr-words.ts"
+import { readByGh, unreadWords } from "../../core/ship/pr-address.ts"
 import { canCreatePullRequest } from "../../core/ship/publish-choices.ts"
+import { readHere } from "../../core/ship/pull-request.ts"
 import { keepOpened } from "../../core/ship/request-opened.ts"
 import { APPROVE_BY_WORDS } from "../../core/task/prompt-words.ts"
 import type { Task } from "../../core/task/store.ts"
@@ -30,7 +31,9 @@ export async function readyForRequest(
   const { state, url = "" } = detail.pullRequest ?? {}
   if (canCreatePullRequest(detail) || (state === "open" && again(url))) return ok(null)
   if (state === undefined) return bad("This task has no change to open a pull request for.")
-  return bad(`This task has a pull request already${readByGh(url) ? ` (${state})` : ""}: ${url}`)
+  return bad(
+    `This task has a pull request already${detail.pullRequest?.followed ? ` (${state})` : ""}: ${url}`,
+  )
 }
 
 /** The request stands on its host; one opened there before can be named anew. */
@@ -45,6 +48,8 @@ export async function keepAddress(
   const kept = await keepOpened(ctx, task, address)
   if (!kept.ok) return kept
   const { url } = kept.data
-  const message = readByGh(url) ? "The task keeps this pull request." : unreadWords(url)
+  const message = readHere(ctx, url)
+    ? "The task follows this pull request."
+    : `The task keeps this pull request. ${unreadWords(url)}`
   return ok({ task: task.slug, ...kept.data, message })
 }

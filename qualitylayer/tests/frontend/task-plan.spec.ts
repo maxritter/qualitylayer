@@ -4,7 +4,7 @@
 
 import { openFact } from "../helpers/task-facts.ts"
 import { expect, geometry, test } from "./fixtures.ts"
-import { accessibleWithin, openMoment } from "./task-helpers.ts"
+import { accessibleWithin, openMoment, TASK_DEMO } from "./task-helpers.ts"
 
 const PLAN = "01-plan.md"
 const STEP = "[data-testid=step-page]"
@@ -103,4 +103,22 @@ test("the Plan is one drawn page without rows of proof, and its Markdown is one 
   await accessibleWithin(page, '[data-testid="step-files"]')
   await page.getByRole("button", { name: "Plan, your review" }).click()
   await expect(frame).toBeVisible()
+})
+
+test("A step says what its agent does, and questions it asks elsewhere are never drawn as answers", async ({
+  page,
+}) => {
+  await page.goto(`/app-demo/?moment=plan-reading#/task/${TASK_DEMO}`)
+  const now = page.getByTestId("stage-now")
+  await expect(now).toContainText("I look for the place where a late event could be counted twice")
+  await expect(now).not.toContainText(/Running |\.ts\b/)
+
+  await page.goto(`/app-demo/?moment=plan-outside#/task/${TASK_DEMO}`)
+  const notice = page.getByTestId("asked-there")
+  await expect(notice).toContainText("Claude Code asks you")
+  await expect(notice.locator("button, input, .cl-row, [tabindex='0']")).toHaveCount(0)
+  await expect(page.getByTestId("task-ask-action")).toHaveCount(0)
+
+  await page.getByTestId("task-runs-on").click()
+  await expect(page).toHaveURL(/#\/factories\/ql%2Fstandard/)
 })

@@ -69,7 +69,7 @@ export function validateWorkers(v: StartRequest): void {
 }
 
 /**
- * A start's extra planners, checked as `task start --planners` checks them: a feature task's
+ * A start's extra planners, checked as `task start --planners` checks them: a task's
  * planning only, at most two, each agent once and not the run's own, at an effort it takes.
  * Whether each can run on this computer is checked when the run starts.
  */
@@ -79,15 +79,8 @@ export function parsePlannersChoice(v: StartRequest): ExtraPlanner[] {
     (v.purpose.kind === "task" && v.purpose.phase === "planning")
   if (!planning || !isNativeAgent(v.agent))
     throw new Error("Extra planners start with a native planning run for a new or waiting task")
-  if (
-    v.purpose.kind === "new-task" &&
-    v.purpose.type !== undefined &&
-    v.purpose.type !== "feature"
-  ) {
-    throw new Error(
-      `Extra planners are for feature tasks, not a ${v.purpose.type === "bugfix" ? "bug fix" : "Chat"}`,
-    )
-  }
+  if (v.purpose.kind === "new-task" && (v.purpose.type === "chat" || v.purpose.type === "review"))
+    throw new Error("Extra planners read a plan, and a Chat or a review has none")
   const planners = validatePlanners(v.planners, v.agent)
   if (typeof planners === "string") throw new Error(planners)
   return planners

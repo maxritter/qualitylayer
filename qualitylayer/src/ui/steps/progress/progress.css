@@ -289,16 +289,16 @@
   .sl-all {
     margin-top: 8px;
   }
-  /* What the agent does while no row is in work, and what an empty list says. */
-  .sl-now,
+  /* What an empty list says. */
   .sl-empty {
     margin: 0;
     color: var(--ql-text-muted);
     font-size: 13px;
     overflow-wrap: anywhere;
   }
-  .sl-now {
-    padding-top: 10px;
+  /* What the agent does now, over the list. */
+  .sl-lead {
+    margin-bottom: 28px;
   }
 
   /* The header's one line after the approval: it gives way before its button does. */

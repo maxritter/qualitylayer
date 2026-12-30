@@ -28,13 +28,6 @@ Most repositories need one factory. `when:` rules decide per change which stages
 
 ```yaml
 x-qualitylayer:
-  parameters:
-    changeKind:                              # you pick it in New task, or with --param changeKind=bugfix
-      type: enum
-      label: Kind of change
-      choices: [{ value: feature, label: Feature }, { value: bugfix, label: Bug fix }]
-      default: feature
-      scope: task
   checks:
     suites:
       pre-pr:
@@ -42,13 +35,13 @@ x-qualitylayer:
           - use: regression-test             # bug fixes must add a test
             when:
               all:
-                - { param: changeKind, is: bugfix }
+                - { type: bug }
                 - { changed: ["src/**/*.py"] }
           - use: osv-scanner                 # only when a lockfile changed
             when: { changed: ["**/uv.lock", "**/package-lock.json"] }
 ```
 
-A condition that does not hold records the step as `not needed`, never as passed. Conditions are `changed`, `notChanged`, `{ param, is }`, and nested `all` / `any`, all checked by the CLI with no model call. Stages also take `guardrails: { maxAttempts, maxMinutes, onExceed }`, and check suites take `parallel: true`.
+A condition that does not hold records the step as `not needed`, never as passed. Conditions are `changed`, `notChanged`, `type: bug` or `feature`, `{ param, is }`, and nested `all` / `any`, all checked by the CLI with no model call. Stages also take `guardrails: { maxAttempts, maxMinutes, onExceed }`, and check suites take `parallel: true`.
 
 Reach for a specialised blueprint when the shape of the work differs, not just the checks.
 

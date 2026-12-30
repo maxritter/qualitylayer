@@ -23,6 +23,7 @@
 import type { Ctx } from "../../ctx.ts"
 import type { RunRecord } from "../run/contracts.ts"
 import type { Task } from "../task/store.ts"
+import { isBeside } from "./pr-beside.ts"
 import type { PullRequestRecord } from "./pr-record.ts"
 import { type CommentsSeen, wakeEvents, wakeMessage } from "./pr-wake-events.ts"
 import {
@@ -168,6 +169,9 @@ async function commentsSeen(
   }
 }
 
+/** What a run's controls say of one that was resumed since it was looked at. */
+const STALE = "stale run generation"
+
 /**
  * Put the message to the session, resuming it first when it was stopped: how the claim ends. A
  * message that could not reach a session that was up gives the claim back (asked again). A stopped
@@ -188,6 +192,8 @@ async function deliver(
   } catch (cause) {
     if (cause instanceof NotResumed) return { ending: { skipped: cause.message } }
     const why = cause instanceof Error ? cause.message : String(cause)
+    // The task's other pull request brought it up a moment ago: the next round finds it up.
+    if (why === STALE) return { ending: "release" }
     return { ending: { skipped: `The session could not be resumed: ${why}` } }
   }
   try {
@@ -224,7 +230,8 @@ async function carryOut(
   deps: WakeDeps,
   { verdict, fresh, at }: Claim,
 ): Promise<WakeOutcome> {
-  const delivered = await deliver(wakeMessage(record, fresh, task.slug), verdict, deps)
+  const about = { slug: task.slug, beside: isBeside(task) }
+  const delivered = await deliver(wakeMessage(record, fresh, about), verdict, deps)
   await finish(ctx, task, fresh, at, delivered)
   deps.changed?.()
   const { ending } = delivered

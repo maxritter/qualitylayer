@@ -25,6 +25,8 @@ export const RECORDS_DIR = "records"
 
 /** The Markdown record of the commands and scans run by QualityLayer. */
 export const CHECKS_RECORD = `${RECORDS_DIR}/checks.md`
+/** The ticket the task works from: its title, text and comments, quoted. */
+export const TICKET_RECORD = `${RECORDS_DIR}/ticket.md`
 /** The other agents' reviews, verbatim. */
 export const REVIEWS_DIR = "reviews"
 /** The research helpers' reports, as written (`research/r1.md`). */

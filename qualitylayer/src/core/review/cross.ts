@@ -237,9 +237,9 @@ function buildRunningRecord(
   step: CrossReviewStep,
   started: number,
   why: string | undefined,
-  read: { input?: PlanReviewInput; place?: BuildPlace },
+  read: { input?: PlanReviewInput; place?: BuildPlace; absent?: string[] },
 ): ReviewRun {
-  const { input, place } = read
+  const { input, place, absent } = read
   return {
     point,
     by: step.by,
@@ -252,6 +252,7 @@ function buildRunningRecord(
     ...(input !== undefined ? { planInput: input.digest } : {}),
     ...(step.kind !== undefined ? { kind: step.kind } : {}),
     ...(why !== undefined ? { why } : {}),
+    ...(absent !== undefined ? { absent } : {}),
   }
 }
 
@@ -286,12 +287,13 @@ async function runCrossReviewWithInput(
   const hardStop = hardStopMs(ctx)
   const gateRun = await readRun(ctx, task, point)
   const place = point === "verify" ? await buildPlace(ctx, task) : undefined
+  const absent = first.absent ?? gateRun?.absent
   let run = buildRunningRecord(
     point,
     first,
     gateRun?.started ?? ctx.clock.now(),
     first.why ?? gateRun?.why,
-    { input, place },
+    { input, place, absent },
   )
   await writeRun(ctx, task, run)
   const getRun = () => run
@@ -316,7 +318,7 @@ async function runCrossReviewWithInput(
       again.by !== first.by
         ? `${first.name} could not run (${(attempts[0] as Attempt).reason}); ${step.name} reviewed it instead`
         : step.why
-    run = buildRunningRecord(point, step, run.started, fallbackWhy, { input, place })
+    run = buildRunningRecord(point, step, run.started, fallbackWhy, { input, place, absent })
     await writeRun(ctx, task, run)
     attempts.push(
       await runSingleAttempt(ctx, task, point, {

@@ -108,8 +108,8 @@ export type AskedBatch = QuestionBatch & {
 }
 export type AnswerValue =
   | { choice: number }
-  /** A `multi` question: indices of the choices picked (at least one, each once). */
-  | { choices: number[] }
+  /** A `multi` question: indices of the choices picked (at least one, each once), with words beside them. */
+  | { choices: number[]; note?: string }
   | { text: string }
   | { unsure: true }
   | { more: { request: string } }
@@ -161,8 +161,6 @@ export type BackgroundAgent = {
 export type TurnSnapshot = {
   batch: QuestionBatch | null
   questions: Question[]
-  /** Native transcript presentation of the exact current question, by its id. */
-  nativeQuestions?: Record<string, string>
   answered: AnsweredQuestion[]
   /** The open batch's answered questions as they were asked: going back shows them again. */
   changeable?: Question[]

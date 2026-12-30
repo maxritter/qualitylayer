@@ -75,7 +75,7 @@ async function renderChoices(q: Question, format: "current" | "v7"): Promise<Ren
       label: recommended.includes(index)
         ? `${withoutRecommendationMarker(choice.label)} (Recommended)`
         : choice.label,
-      description: choiceDescription(q, choice, format) || "Choose this option.",
+      description: choiceDescription(q, choice, format),
       ...(choice.diagram
         ? {
             preview: await renderTerminal(`\`\`\`mermaid\n${choice.diagram}\n\`\`\``, {
@@ -93,13 +93,13 @@ function escapeHintFor(
   offered: readonly RenderedChoice[],
   format: "current" | "v7",
 ): string {
-  if (format === "v7")
-    return offered.some((choice) => choice.label === "Not sure")
-      ? ""
-      : "Type more or not sure in Other"
+  // A choice that says it needs no sentence beside it.
+  const said = format === "v7" ? "Not sure" : "Tell me more"
+  if (offered.some((choice) => choice.label === said)) return ""
+  if (format === "v7") return "Type more or not sure in Other"
   return q.gate || q.ownerRequest?.kind === "budget"
-    ? "Type more in Other"
-    : "Type more or not sure in Other"
+    ? "You can also type your own answer, or: more"
+    : "You can also type your own answer, or: more, not sure"
 }
 
 function formatNumberedEntry(q: Question, list: string, format: "current" | "v7"): string {
@@ -137,7 +137,7 @@ async function formatOneQuestion(
   const list = choices
     .map(
       (choice, index) =>
-        `${index + 1}. ${choice.label}: ${choice.description}${choice.preview ? `\n${choice.preview}` : ""}`,
+        `${index + 1}. ${[choice.label, choice.description].filter(Boolean).join(": ")}${choice.preview ? `\n${choice.preview}` : ""}`,
     )
     .join("\n")
   const multi =

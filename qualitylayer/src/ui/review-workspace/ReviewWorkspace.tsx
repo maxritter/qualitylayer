@@ -27,8 +27,10 @@ import { CodeTools } from "./CodeTools.tsx"
 import type { CodeChange } from "./code-change.ts"
 import {
   type DiffLayout,
+  type FilesColumn,
   useDiffLayout,
   useEscapeClose,
+  useFilesColumn,
   usePointerPosition,
 } from "./code-window.ts"
 import { useFocusLayer } from "./focus.ts"
@@ -130,7 +132,6 @@ function useViewedMarks(taskId: string) {
 }
 
 function useWorkspaceState(props: ReviewWorkspaceProps) {
-  const [focus, setFocus] = useState(false)
   const [generated, setGenerated] = useState(false)
   const [mode, setMode] = useState<ReadingMode>("diff")
   const [format, setFormat] = useState<MarkdownMode>("source")
@@ -144,8 +145,6 @@ function useWorkspaceState(props: ReviewWorkspaceProps) {
   }, [request])
 
   return {
-    focus,
-    setFocus,
     generated,
     setGenerated,
     mode,
@@ -234,8 +233,6 @@ function Tools({
         format: ui.format,
         onFormat: ui.setFormat,
         modified: derived.selectedFile?.status === "M",
-        tree: !ui.focus,
-        onTree: () => ui.setFocus((on) => !on),
       }}
     />
   )
@@ -245,12 +242,14 @@ function FileTree({
   props,
   ui,
   derived,
+  column,
   unreadable,
   counts,
   isViewed,
   setFilesViewed,
   go,
 }: Place & {
+  column: FilesColumn
   unreadable: readonly string[]
   counts: LineCounts
   isViewed: (file: WalkFile) => boolean
@@ -258,6 +257,7 @@ function FileTree({
 }) {
   return (
     <Tree
+      column={column}
       lookFirst={derived.lookFirst}
       files={derived.filesByPath}
       comments={derived.commentCounts}
@@ -397,12 +397,9 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
   const shownOf = wayBack(props.shown ?? NOT_SHOWN, props.onClose)
   useEscapeClose(root, props.onClose)
   const mainLabel = ui.mode === "diff" ? "Diff" : "Full file"
-  const workspaceClass = cn(
-    "rw",
-    ui.focus && "rw-focused",
-    (derived.missing !== null || derived.only) && "rw-file-choice",
-  )
+  const workspaceClass = cn("rw", (derived.missing !== null || derived.only) && "rw-file-choice")
 
+  const filesColumn = useFilesColumn(treeWidth(derived.filesByPath.keys()))
   return (
     <section
       ref={root}
@@ -421,12 +418,14 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
       />
       <div
         className={workspaceClass}
-        style={{ "--rw-tree": `${treeWidth(derived.filesByPath.keys())}px` } as CSSProperties}
+        style={{ "--rw-tree": filesColumn.css } as CSSProperties}
+        data-files={filesColumn.fits ? "fits" : undefined}
       >
         <FileTree
           props={props}
           ui={ui}
           derived={derived}
+          column={filesColumn}
           unreadable={[...diffs.errors.keys()]}
           counts={counts}
           isViewed={isViewed}

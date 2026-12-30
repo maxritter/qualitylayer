@@ -4,6 +4,7 @@ import { projectRuntimeDir } from "../../paths.ts"
 import { CONTENT_LIMIT, witnessed } from "./witness.ts"
 
 export {
+  lastEditors,
   otherTasksOnly,
   ownEdits,
   ownEditTimes,

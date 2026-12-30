@@ -194,7 +194,22 @@ test("a helper check or its end does not force the lead to start another wait", 
         cwd: repo.repo,
       }),
     })
+  await repo.run(["hook", "live"], {
+    input: JSON.stringify({
+      hook_event_name: "PreToolUse",
+      session_id: session,
+      tool_name: "Agent",
+      tool_use_id: "call-1",
+      tool_input: { description: "Read the import path", subagent_type: "general-purpose" },
+      cwd: repo.repo,
+    }),
+  })
   await subagent("SubagentStart")
+  // The person reads what the helper is for, not its kind.
+  const rows = [...new Bun.Glob("**/live/*/agents/*.json").scanSync({ cwd: repo.home, dot: true })]
+  expect(await Bun.file(join(repo.home, rows[0] ?? "")).json()).toMatchObject({
+    words: "Read the import path",
+  })
   expect((await stop()).stdout).toBe("")
   await subagent("SubagentStop")
   expect((await stop()).stdout).toBe("")

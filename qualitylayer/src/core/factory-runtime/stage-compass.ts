@@ -7,6 +7,7 @@ import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { flowStepOf } from "../flow.ts"
 import { roundFeedback } from "../gate/comment-listing.ts"
 import { personWait, waitsOutside } from "../gate/outside-wait.ts"
+import { stageWords } from "../integrations/ticket-file.ts"
 import type { Move } from "../next/moves.ts"
 import { designField } from "../share/task-design.ts"
 import { titleForAgent } from "../task/adoption-context.ts"
@@ -22,7 +23,7 @@ import {
   stageBlocked,
   stageGateHold,
 } from "./stage-hold.ts"
-import { pinnedRunOf, wordsAhead } from "./stage-text.ts"
+import { pinnedRunOf } from "./stage-text.ts"
 import { doneCommand, foundBefore, stageMove, stageWork } from "./stage-work.ts"
 
 export type StageCompass = { message: string; moves: Move[]; waiting_for?: string }
@@ -148,7 +149,7 @@ export async function ownStagePayload(
   const asked = own.waiting_for ? null : await personRequest(ctx, task, run)
   const before = [lead, asked].filter(Boolean).join("\n\n")
   const message = [before, own.message].filter(Boolean).join(before.includes("\n") ? "\n\n" : " ")
-  const text = own.waiting_for ? "" : wordsAhead(run)
+  const text = own.waiting_for ? "" : await stageWords(ctx, task, run)
   return {
     task: task.slug,
     title: await titleForAgent(ctx, task),

@@ -1,125 +1,31 @@
-// The pull request after the approval, until it is merged. Reading it through `gh` keeps its last
-// known state with the task (`pr-record.ts`); this module says what of that waits on the person (a
-// thread nobody has answered, a failing check, a request for changes, a fix ready to push), closes
-// the task once when the merge is seen, lets the person leave what waits for now, and pushes the
-// fix on their click. QualityLayer never pushes or merges by itself.
+// The pull request after the approval, until it is merged. Reading it keeps its last known state with
+// the task (`pr-record.ts`); this module closes the task once when the merge is seen, lets the person
+// leave what waits for now (`pr-life-view.ts` says what does), and pushes the fix on their click. QualityLayer never pushes or merges by itself.
 
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { currentBranch, headSha } from "../git/repo.ts"
 import { appendEvent, readEvents, type Task } from "../task/store.ts"
-import { readRecord } from "./landing-record.ts"
 import { askingGit, forgetGit } from "./person-git.ts"
-import {
-  askedPath,
-  askingOf,
-  branchTip,
-  commitsAhead,
-  keptTime,
-  leftPath,
-  settledThreads,
-  unpushedCommits,
-} from "./pr-life-state.ts"
+import { askingOf } from "./pr-asking.ts"
+import { isBeside } from "./pr-beside.ts"
+import { askedPath, branchTip, keptTime, leftPath, unpushedCommits } from "./pr-life-state.ts"
 import { type PullRequestRecord, readPullRequestRecord } from "./pr-record.ts"
-import { wakeField } from "./pr-wake.ts"
-import { watchOf } from "./pr-watch-record.ts"
-import type { PrFix, PrWaiting, PullRequestLife } from "./pr-words.ts"
-import { readByGh } from "./pr-words.ts"
-import { ghInstalled, pullRequestOf, storedUrl, wrongBranch } from "./pull-request.ts"
-import { goesNow, pushShown, pushTarget } from "./push-target.ts"
+import { ghInstalled, pullRequestOf, readHere, storedUrl, wrongBranch } from "./pull-request.ts"
+import { goesNow, pushShown } from "./push-target.ts"
 
 export { commitsAhead } from "./pr-life-state.ts"
-export type { PullRequestLife, PullRequestRecord }
+export type { PullRequestRecord }
 export { readPullRequestRecord }
 
-const NONE: PrWaiting = {
-  threads: 0,
-  threadIds: [],
-  failing: 0,
-  changes: false,
-  fixReady: false,
-  left: false,
-  since: null,
-}
-
 const bad = (message: string) => ({ code: "bad_args" as const, message })
-
-/** What a push would send now: every commit the remote branch lacks, up to the checkout's own. */
-async function fixOf(ctx: Ctx, task: Task, record: PullRequestRecord): Promise<PrFix | null> {
-  const commits = await unpushedCommits(ctx, task, record.head)
-  const head = commits?.[0]?.sha
-  if (!commits || !head) return null
-  const { to: places, id } = await pushTarget(ctx, task.repoRoot)
-  return { head, commits: commits.map(({ sha, subject }) => ({ sha, subject })), places, to: id }
-}
-
-/**
- * What this checkout knows of a request on a host nobody reads: the commit last pushed from here, and
- * that it is over once the task's change landed (seen in Git, or marked by the person).
- */
-async function knownHere(
-  ctx: Ctx,
-  task: Task,
-  { head, base, branch, state }: PullRequestRecord,
-): Promise<Pick<PullRequestRecord, "head" | "base" | "state">> {
-  const landing = await readRecord(ctx, task).catch(() => null)
-  const ref = `refs/remotes/origin/${branch}`
-  const tip =
-    branch === ""
-      ? null
-      : await ctx.git.run(task.repoRoot, ["rev-parse", "--verify", "--quiet", ref])
-  return {
-    head: tip?.code === 0 ? tip.stdout.trim() : head,
-    base: base || (landing?.base ?? ""),
-    state: landing?.landed ? "merged" : state,
-  }
-}
-
-/** The pull request as last read, with what waits on the person; null for a task that has none. */
-export async function pullRequestLife(ctx: Ctx, task: Task): Promise<PullRequestLife | null> {
-  const read = await readPullRequestRecord(ctx, task)
-  if (read === null) return null
-  // Every list of tasks carries this: only the task's own page reads the text.
-  const { text: _text, ...kept } = read
-  const record = readByGh(kept.url) ? kept : { ...kept, ...(await knownHere(ctx, task, kept)) }
-  const followed = ghInstalled(ctx) && readByGh(record.url)
-  const settled = (await settledThreads(ctx, task)).size
-  if (record.state !== "open") return { ...record, followed, waiting: NONE, settled }
-  const asking = await askingOf(ctx, task, record)
-  const left =
-    asking.signature !== "" && (await keptTime(ctx, leftPath(task), asking.signature)) !== null
-  const watch = await watchOf(ctx, task, record.url)
-  // The failing check or the conflict the agent is fixing is its work for now, not the person's.
-  const agentFixing = watch?.state === "fixing" || watch?.state === "resolving"
-  const ready = followed && (await commitsAhead(ctx, task, record.head)) > 0
-  const fix = ready ? await fixOf(ctx, task, record) : null
-  return {
-    ...record,
-    followed,
-    settled,
-    ...(watch !== null ? { watch } : {}),
-    ...(await wakeField(ctx, task, record)),
-    ...(fix !== null ? { fix } : {}),
-    waiting: {
-      threads: left ? 0 : asking.threads.length,
-      threadIds: left ? [] : asking.threads.map((t) => t.id),
-      failing: left || agentFixing ? 0 : asking.failing.length,
-      changes: left ? false : asking.changes,
-      // A conflict the agent is resolving is its work for now, as a failing check it is fixing is.
-      ...(!left && !agentFixing && asking.conflict ? { conflict: true } : {}),
-      fixReady: fix !== null,
-      left,
-      since: left ? null : await keptTime(ctx, askedPath(task), asking.signature),
-    },
-  }
-}
 
 /** Leave what waits now: the pull request asks again only when a new thread, a new failing check or a new request comes. */
 export async function leavePullRequest(ctx: Ctx, task: Task): Promise<Result<null>> {
   const record = await readPullRequestRecord(ctx, task)
-  if (record === null || record.state !== "open")
+  const signature = record === null ? "" : (await askingOf(ctx, task, record)).signature
+  if (record?.state !== "open" && signature === "")
     return err(bad("This task has no open pull request."))
-  const { signature } = await askingOf(ctx, task, record)
   await ctx.fs.mkdir(task.runtimeDir)
   await ctx.fs.atomicWrite(
     leftPath(task),
@@ -133,7 +39,7 @@ export async function leavePullRequest(ctx: Ctx, task: Task): Promise<Result<nul
  * the commit the task's branch was at then, so a fix is told from what was committed before.
  */
 async function noteAsking(ctx: Ctx, task: Task, record: PullRequestRecord): Promise<void> {
-  if (record.state !== "open") return
+  if (record.state === "closed") return
   const { signature } = await askingOf(ctx, task, record)
   if (signature === "" || (await keptTime(ctx, askedPath(task), signature)) !== null) return
   const tip = await branchTip(ctx, task)
@@ -159,13 +65,12 @@ async function recordMerged(ctx: Ctx, task: Task, record: PullRequestRecord): Pr
 }
 
 /**
- * Read the pull request through `gh` now (the cache is skipped) and keep it with the task; a merge
- * is recorded. Null when `gh` is not installed or the request is on another host: it is not followed,
- * and the task is as the approval left it.
+ * Read the pull request now (the cache is skipped) and keep it with the task; a merge is recorded. Null when nothing here reads that host: it is not followed, and the
+ * task is as the approval left it.
  */
 export async function followPullRequest(ctx: Ctx, task: Task): Promise<PullRequestRecord | null> {
   const url = await storedUrl(ctx, task)
-  if (!ghInstalled(ctx) || (url !== null && !readByGh(url))) return null
+  if (url === null ? !ghInstalled(ctx) : !readHere(ctx, url)) return null
   await pullRequestOf(ctx, task, true)
   return recordSeen(ctx, task)
 }
@@ -177,7 +82,7 @@ export async function followPullRequest(ctx: Ctx, task: Task): Promise<PullReque
  */
 export async function recordSeen(ctx: Ctx, task: Task): Promise<PullRequestRecord | null> {
   const record = await readPullRequestRecord(ctx, task)
-  if (record?.state === "merged") await recordMerged(ctx, task, record)
+  if (record?.state === "merged" && !isBeside(task)) await recordMerged(ctx, task, record)
   if (record !== null) await noteAsking(ctx, task, record)
   return record
 }

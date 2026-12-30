@@ -30,6 +30,9 @@ Everything the App does has a command. `<group> --help` lists the rest of each g
 | manage projects, machines, updates | `projects`, `machines`, `update`, `agents` |
 | manage lessons, webhooks, licence | `memory`, `automations`, `licence` |
 
+Before you write or change a factory, read `qualitylayer component preview ql/skill/factory-authoring`;
+for a building block of one, `qualitylayer component preview ql/skill/component-authoring`.
+
 A command that decides, deletes, publishes or steers another session for the person takes `--asked
 "<their exact words>"`: whole sentences they typed in this chat in the last twelve hours, no question,
 naming the task by its title or short name when this chat is not about it. An approval, a pull request
@@ -63,24 +66,12 @@ step being `plan`, `implement` or `verify`. Start the line
 with `run:` and a backticked command to make it a Project check. Show the line
 it wrote; it applies from the next task. `qualitylayer instructions` lists them.
 
-An automation sends a task's events to a URL as signed JSON, or runs a command
-with the event as JSON on its input. Add one with `qualitylayer automations add
---url <url> | --command "<command>" [--events <names>] [--projects <names or
-ids>]`; `automations list` shows each with its last delivery and `automations
-events` names the events. Change one with `automations set <id>` (`--on`,
-`--off`), and use `automations test <id>`, `automations log [<id>]`,
-`automations secret <id>` and `automations remove <id>`.
+An automation sends a task's events to a URL as signed JSON, or runs a command with the event as
+JSON on its input: `qualitylayer automations --help`.
 
-When earlier decisions matter, including after a fresh start or compaction, use
-`memory_search` and `memory_read` and check the lessons against current code.
-Save useful decisions or corrections with `memory_save` and `replaces`; confirm,
-retire with a reason or restore with `memory_keep`. Without native tools, run
-`qualitylayer memory search <text>`, `qualitylayer memory read <id>` and
-`qualitylayer memory store --title <title> --content <lesson> --file <path>`
-(`--replaces <id>` for a correction). The matching keep operations are
-`qualitylayer memory confirm <id> --reason <why>`, `qualitylayer memory retire <id> --reason <why>`
-and `qualitylayer memory restore <id>`. Hooks return context only where the client supports it;
-missing automatic context is no claim that no lesson exists.
+When earlier decisions matter, search the saved lessons, check them against the current code and save
+useful decisions or corrections: `memory_search`, `memory_read`, `memory_save` and `memory_keep`, or
+without these tools `qualitylayer memory --help`.
 A request to inspect status, read
 feedback or configure QualityLayer does not create a workflow. Report diagnostics or
 feedback externally only when requested, after showing what will be sent.

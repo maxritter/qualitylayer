@@ -103,6 +103,15 @@ function applyLeavePullRequest(task: TaskDetail, onChange: () => void) {
   return { left: true as const, pullRequest: task.pullRequest }
 }
 
+function applyHold(task: TaskDetail, reason: string | undefined, onChange: () => void) {
+  if (task.pullRequest === undefined) throw new Error("This task has no open pull request.")
+  const { hold: _lifted, ...life } = task.pullRequest
+  task.pullRequest =
+    reason === undefined ? life : { ...life, hold: { reason, by: "person", at: Date.now() } }
+  onChange()
+  return { pullRequest: task.pullRequest }
+}
+
 /** *Hand to agent*: a held thread waits in Your turn from now; a held comment leaves the card. */
 function applyHandThread(task: TaskDetail, thread: string, onChange: () => void) {
   const life = task.pullRequest
@@ -215,7 +224,9 @@ export function buildLifecycleRoutes(deps: DemoLifecycleDeps) {
     landingDiff: async (id: string) => readLandingDiff(get(id)),
     approveChange: async (id: string, sha: string) => applyApproveChange(get(id), sha, onChange),
     leavePullRequest: async (id: string) => applyLeavePullRequest(get(id), onChange),
-    handPullRequestThread: async (id: string, thread: string) =>
+    holdPullRequest: async (id: string, _url: string, reason?: string) =>
+      applyHold(get(id), reason, onChange),
+    handPullRequestThread: async (id: string, _url: string, thread: string) =>
       applyHandThread(get(id), thread, onChange),
     buildHere: async (id: string, body: Parameters<Api["buildHere"]>[1]) =>
       deps.gate(id, "approved", body.remark, body.gateId),

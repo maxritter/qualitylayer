@@ -1,7 +1,6 @@
 import { join } from "node:path"
 import { answeredQuestions, openQuestion, projectedQuestion } from "../core/task/question.ts"
 import { batchAnswersToChange, batchReceipts, readBatch } from "../core/task/question-batch.ts"
-import { nativeQuestionPresentation } from "../core/task/question-presentation.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, ok } from "../ctx.ts"
 import type { TurnSnapshot } from "../interaction/contracts.ts"
@@ -33,9 +32,6 @@ async function snapshot(ctx: Ctx, task: Task, items: TurnSnapshot["items"]): Pro
     questions: questions.map(projectedQuestion),
     ...(changeable.length ? { changeable: changeable.map(projectedQuestion) } : {}),
     ...(withdrawn.length ? { withdrawn } : {}),
-    ...(questions.length
-      ? { nativeQuestions: await nativeQuestionPresentation(ctx, task, questions) }
-      : {}),
     answered: (await answeredQuestions(ctx, task)).filter((a) => !a.reopened),
     links: batch?.links ?? [],
     items,

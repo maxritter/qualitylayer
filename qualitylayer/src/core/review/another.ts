@@ -17,6 +17,7 @@ import { readConfig } from "../config.ts"
 import { recordReviewCost } from "../cost/reviews.ts"
 import { agentFileOf, NAMES } from "../docs/names.ts"
 import { buildBase } from "../git/base.ts"
+import { ticketSection } from "../integrations/ticket-file.ts"
 import { nativeCommand } from "../platform.ts"
 import { pidAlive, selfCommand } from "../self.ts"
 import { readSession, type Task } from "../task/store.ts"
@@ -144,6 +145,7 @@ function anotherReviewBrief(
   run: Pick<AnotherRun, "file">,
   base: string | null,
   files: readonly string[],
+  ticket: string,
 ): string {
   const scope = run.file !== undefined ? `The file ${run.file}.` : "The whole change."
   const origin = base !== null ? `Measured from ${base}.` : "The base is not known."
@@ -152,6 +154,7 @@ function anotherReviewBrief(
     `# Scope\n\n${scope}`,
     `# The change\n\n${origin} Changed files:\n${files.map((f) => `- ${f}`).join("\n")}`,
     `# The task's documents\n\nIn ${task.dir}: ${NAMES.plan}, ${agentFileOf("implement")}.`,
+    ...(ticket === "" ? [] : [ticket]),
   ].join("\n\n")
 }
 
@@ -231,7 +234,7 @@ export async function runAnotherReview(
   const outcome = await runReviewer(
     task,
     reviewCommand(reviewer.by, binary, reviewer.model, task.repoRoot, lastMessage),
-    anotherReviewBrief(task, run, base, files),
+    anotherReviewBrief(task, run, base, files, await ticketSection(ctx, task)),
     stop,
     makeProgressReporter(ctx, task, id, reviewer.by),
     reviewer.by,

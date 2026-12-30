@@ -7,8 +7,8 @@ export type RenderedChoice = { label: string; description: string; preview?: str
 export const PLAN_APPROVAL_QUESTION_ID = "review-approve-plan"
 
 /** The picker's tab: clients cut it after twelve characters. */
-const headerOf = ({ gate, id }: Question): string =>
-  gate === undefined ? id.slice(0, 12) : gate === folderDoc("plan") ? "Plan" : "Review"
+const headerOf = ({ gate, number }: Question): string =>
+  gate === undefined ? `Question ${number}` : gate === folderDoc("plan") ? "Plan" : "Review"
 
 export function buildNativeEntry(params: {
   agent: NativeAgent | "other"

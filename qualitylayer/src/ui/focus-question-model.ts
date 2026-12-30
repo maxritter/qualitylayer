@@ -32,7 +32,7 @@ export type Focus =
 
 export type QuestionAnswer =
   | { choice: number }
-  | { choices: number[] }
+  | { choices: number[]; note?: string }
   | { text: string }
   | { more: true; request?: string }
   | { unsure: true }
@@ -63,7 +63,6 @@ export type FocusQuestionProps = {
   task: TaskDetail
   focus: Focus
   doc: string
-  nativePresentation?: string | undefined
   theme: string
   cardRef?: (el: HTMLElement | null) => void
   onOpenDoc: OpenDoc
@@ -72,8 +71,6 @@ export type FocusQuestionProps = {
   continueCommand?: string
   artifactTask?: ArtifactPreviewProps["task"]
   onOpenArtifact?: (file: string) => void
-  onReadDocument?: () => void
-  documentName?: string
 }
 
 export type Ordered = { choice: QuestionChoice; index: number; recommended: boolean }
@@ -177,6 +174,10 @@ export const hhmm = (at: number) =>
 export const agentName = (task: TaskDetail, agent: string | undefined) =>
   agentInfo(agent ?? task.outside?.agent ?? task.session?.agent).name
 
+/**
+ * What the agent of an open question does. It asks and ends its turn, and the answer wakes it: a turn
+ * that is over still waits, and only a session that stopped has ended.
+ */
 export function phaseOf(
   question: Asked,
   beat: Heartbeat | null | undefined,
@@ -192,13 +193,6 @@ export function phaseOf(
   const again = beat?.waiting === true && beat.at > (question.stopped?.at ?? 0)
   if (question.stopped !== undefined && !(again && waits(beat, question.id, now)))
     return { kind: "interrupted", at: question.stopped.at }
-  const active = life?.state === "working" || life?.state === "quiet" || beat == null
-  if (
-    !active &&
-    !waits(beat, question.id, now) &&
-    !(more !== undefined && more.cancelled === undefined)
-  )
-    return { kind: "ended", at: beat.at ?? question.asked }
   return { kind: "waiting" }
 }
 

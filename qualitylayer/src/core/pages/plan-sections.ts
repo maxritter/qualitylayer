@@ -56,7 +56,7 @@ export function decidedRows(
 /** One line per answer of the Plan's questions. */
 export function decidedText(rows: readonly { what: string; answer: string }[]): string {
   return rows.length === 0
-    ? "No question was asked."
+    ? "No decision yet."
     : rows.map(({ what, answer }) => `- Question · ${what} — ${answer}`).join("\n")
 }
 
@@ -104,7 +104,11 @@ function completedReviewText(review: PlanReviewState): string {
 
 /** The reviewer, its verdict and each finding with its answer, from reviews/plan.md. */
 export function reviewedByText(review: PlanReviewState | undefined): string | null {
-  return review === undefined ? null : (pendingReviewText(review) ?? completedReviewText(review))
+  if (review === undefined) return null
+  const said = pendingReviewText(review) ?? completedReviewText(review)
+  return review.without === undefined
+    ? said
+    : `${said}\n\nDid not read it: ${review.without.join("; ")}.`
 }
 
 /** The fresh check of the Plan's designs in one line: how many findings were fixed, kept or are still open. */

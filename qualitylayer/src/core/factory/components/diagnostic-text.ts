@@ -4,9 +4,20 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,}\b/g,
   /\bsk-ant-[A-Za-z0-9_-]{20,}\b/g,
   /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{20,}\b/g,
+  /\bglpat-[\w.-]{20,}/g,
   /\bAKIA[0-9A-Z]{16}\b/g,
+  /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}\b/gi,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+]
+
+/** Values whose name or place says what they are; what stands before one stays, so the line still reads. */
+const NAMED_SECRETS: readonly RegExp[] = [
+  /(:\/\/[^\s/:@]{0,200}:)[^\s/@]{1,500}(?=@)/g,
+  /(\b[\w-]{0,60}(?:secret|token|password|passwd|api[_-]?key)=)(?![={])(?:"[^"\n]*"|'[^'\n]*'|[^\s"',;&]+)/gi,
+  /(\b[A-Z0-9_]{1,60}_KEY=)(?!=)(?:"[^"\n]*"|'[^'\n]*'|[^\s"',;&]+)/g,
+  /("[\w-]{0,60}(?:secret|token|password|passwd|api[_-]?key)" ?: ?)"[^"\n]+"/gi,
+  /(\b[A-Z0-9_]{0,60}(?:SECRET|TOKEN|PASSWORD|PASSWD|_KEY)["']?: ?)(?:"[^"\n]+"|'[^'\n]+'|\S{8,}$)/gm,
 ]
 
 /** C0 controls but tab, newline and carriage return, then DEL and the bidi marks and overrides. */
@@ -73,5 +84,6 @@ export function sanitizeDiagnosticText(raw: string, maxLength = 2000): string {
   for (const pattern of SECRET_PATTERNS) {
     clean = clean.replace(pattern, "[REDACTED]")
   }
+  for (const pattern of NAMED_SECRETS) clean = clean.replace(pattern, "$1[REDACTED]")
   return clean.trim().slice(0, maxLength)
 }

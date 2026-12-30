@@ -5,6 +5,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import type { HistorySession } from "../../core/agents/history-sessions.ts"
 import type { BoardCard } from "../../core/board/types.ts"
+import { forgeNameOf } from "../../core/ship/pr-address.ts"
+import { inMergeOrder, mayMerge } from "../../core/ship/pr-merge-order.ts"
 import type { Project, TaskSummary } from "../api.ts"
 import { writeBoard } from "../board/api.ts"
 import { agentName, blocked } from "../board/presentation.ts"
@@ -15,7 +17,7 @@ import { runNewTaskResume } from "../new-task-actions.ts"
 import type { NewTaskCard } from "../new-task-card.ts"
 import { sessionAge } from "../new-task-state.ts"
 import { useOptionalRuns } from "../run-context.tsx"
-import { prOpen, prWaits } from "../shell/lines.ts"
+import { prWaits } from "../shell/lines.ts"
 import { useProjectLooks } from "../sidebar/look-context.tsx"
 import { ProjectTile } from "../sidebar/ProjectTile.tsx"
 import { projectFacts } from "../sidebar/project-model.ts"
@@ -23,14 +25,13 @@ import "./pick-up.css"
 
 type Go = (route: Route) => void
 
-/** Its pull request is open, every check is green and nothing on it waits for the person: only the merge is left. */
-export function readyToMerge(tasks: readonly TaskSummary[]): TaskSummary[] {
-  return tasks.filter((task) => {
-    const checks = task.pullRequest?.checks ?? []
-    if (!prOpen(task) || prWaits(task) || task.pullRequest?.changesRequested) return false
-    return checks.length > 0 && checks.every((check) => check.result === "passed")
-  })
-}
+/** The pull request of a shipped task that only its merge is left for. */
+const toMerge = ({ stage, pullRequest }: TaskSummary) =>
+  stage === "shipped" && pullRequest ? inMergeOrder(pullRequest).find(mayMerge) : undefined
+
+/** The tasks with a pull request that waits for nothing but its merge. */
+export const readyToMerge = (tasks: readonly TaskSummary[]): TaskSummary[] =>
+  tasks.filter((task) => !prWaits(task) && toMerge(task) !== undefined)
 
 type Idea = { project: string; name: string; card: BoardCard }
 const RANK = { high: 0, normal: 1, low: 2 } as const
@@ -120,7 +121,7 @@ function Row({
 }
 
 function MergeRow({ task, go }: { task: TaskSummary; go: Go }) {
-  const { number, url } = task.pullRequest ?? { number: null, url: "" }
+  const { number, url } = toMerge(task) ?? { number: null, url: "" }
   return (
     <Row
       icon={<GitPullRequestIcon size={15} className="hq-ic" aria-hidden="true" />}
@@ -132,7 +133,7 @@ function MergeRow({ task, go }: { task: TaskSummary; go: Go }) {
           href={url}
           target="_blank"
           rel="noreferrer"
-          title="Opens the pull request on GitHub"
+          title={`Opens the pull request on ${forgeNameOf(url)}`}
         >
           Merge{number === null ? "" : ` #${number}`}
           <ArrowUpRightIcon size={13} aria-hidden="true" />

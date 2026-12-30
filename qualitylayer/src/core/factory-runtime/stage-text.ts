@@ -3,6 +3,7 @@
 
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryStageDef, ResolvedFactoryRun, StageSurface } from "../../factory-contracts.ts"
+import { agentWords } from "../environment/words.ts"
 import { leftOut, pageText } from "../factory/page-schema.ts"
 import { stopOf, stopPageName } from "../stop/names.ts"
 import type { Task } from "../task/store.ts"
@@ -109,6 +110,7 @@ export function wordsAhead(run: ResolvedFactoryRun, fresh = false): string {
     told.add(stage.worker)
     if (stopOf(stage) !== null) break
   }
+  texts.push(agentWords(run, stages[now]))
   return texts.filter((text) => text !== "").join("\n\n")
 }
 

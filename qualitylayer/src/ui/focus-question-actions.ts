@@ -31,6 +31,9 @@ type ActionOpts = {
   setChoosing: (v: boolean) => void
 }
 
+/** What was typed beside the ticks goes along with them. */
+const noteOf = (words: string) => (words.trim() ? { note: words.trim() } : {})
+
 function createSelectionHandlers(
   opts: ActionOpts,
   send: (answer: QuestionAnswer, label?: string, index?: number) => Promise<boolean>,
@@ -54,6 +57,7 @@ function createSelectionHandlers(
   }
   const ownAnswer = () => {
     if (budget) return
+    if (picks.length > 0) return sendPicks()
     const words = draft.words.trim()
     if (words !== "" || draft.files.length)
       void send({ text: words || "See attached files." }, words || "See attached files.")
@@ -61,7 +65,10 @@ function createSelectionHandlers(
   const toggle = (index: number) => toggleDraftPick(opts.draftKey, index)
   const sendPicks = () => {
     if (picks.length > 0)
-      void send({ choices: picks }, picks.map((i) => question.choices[i]?.label ?? "").join(" + "))
+      void send(
+        { choices: picks, ...noteOf(draft.words) },
+        picks.map((i) => question.choices[i]?.label ?? "").join(" + "),
+      )
   }
   return { pick, choose, ownAnswer, toggle, sendPicks }
 }

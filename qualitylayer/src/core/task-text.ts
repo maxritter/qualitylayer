@@ -8,8 +8,9 @@ import type { Ctx } from "../ctx.ts"
 import { leadInstructions } from "../workflow/notice.ts"
 import { fillNames } from "./docs/names.ts"
 import { standardSurface } from "./factory-runtime/stage-hold.ts"
-import { pinnedRunOf, wordsAhead } from "./factory-runtime/stage-text.ts"
+import { pinnedRunOf } from "./factory-runtime/stage-text.ts"
 import { instructionsForTask } from "./instructions.ts"
+import { stageWords } from "./integrations/ticket-file.ts"
 import { taskLines } from "./required-lines.ts"
 import { designField } from "./share/task-design.ts"
 import { stopPageName } from "./stop/names.ts"
@@ -96,7 +97,7 @@ async function taskText(ctx: Ctx, task: Task): Promise<string> {
   return [
     fillNames(text).trim(),
     `## This task\n\n${own}`,
-    run === null ? "" : wordsAhead(run, true).trim(),
+    (await stageWords(ctx, task, run, true)).trim(),
     (await instructionsForTask(ctx)) ?? "",
   ]
     .filter((part) => part !== "")

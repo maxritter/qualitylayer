@@ -10,6 +10,9 @@
     "plan.html": {
       "status": "built",
       "files": [
+        "qualitylayer/src/core/live/said.ts",
+        "qualitylayer/src/ui/steps/progress/StageProgress.tsx",
+        "qualitylayer/src/ui/steps/implement/WorkNow.tsx",
         "qualitylayer/src/ui/steps/StagePage.tsx",
         "qualitylayer/src/ui/steps/stage-view.ts",
         "qualitylayer/src/ui/steps/StageFrame.tsx",
@@ -48,7 +51,6 @@
         "qualitylayer/src/core/stop/names.ts",
         "qualitylayer/src/core/stop/proof-rows.ts",
         "qualitylayer/src/core/stop/proof-section.ts",
-        "qualitylayer/src/core/task/question-presentation.ts",
         "qualitylayer/src/core/run/answer-continuation.ts",
         "qualitylayer/src/core/run/host.ts",
         "qualitylayer/src/core/run/protocol.ts",
@@ -105,6 +107,8 @@
         "qualitylayer/src/ui/steps/progress/pull-request-items.ts",
         "qualitylayer/src/ui/steps/progress/place.ts",
         "qualitylayer/src/ui/steps/progress/progress.css",
+        "qualitylayer/src/ui/steps/EnvironmentLine.tsx",
+        "qualitylayer/src/ui/steps/environment-line.css",
         "qualitylayer/src/ui/steps/readiness.ts",
         "qualitylayer/src/ui/steps/StepQuiet.tsx",
         "qualitylayer/src/ui/steps/steps.css",
@@ -129,7 +133,7 @@
         "qualitylayer/src/core/done/risk.ts"
       ],
       "demo": "/app-demo/?moment=now#/task/platform~demo",
-      "note": "The build's page (demo moments now, impl-limit), the checks' page (verify-running, verify-checking) and the one closed list of every other working stage: a Plan being written, a review and an open pull request."
+      "note": "The build's page (demo moments now, impl-limit), the checks' page (verify-running, verify-checking) and the one closed list of every other working stage: a Plan being written, a review and an open pull request. Where the factory declares an environment, one line stands above each of them and above a stop (EnvironmentLine.tsx): starting, running with its addresses, or what did not start; the demo starts none."
     },
     "verify.html": {
       "status": "built",
@@ -161,7 +165,7 @@
         "qualitylayer/src/ui/section-words.ts"
       ],
       "demo": "/app-demo/?moment=verify#/task/platform~demo",
-      "note": "The stop after a build: the result page or the approved page standing in (verify-plain), how each point was proven (verify-left has one left open), the facts and the decision. The frame, the lines and the tools are those of plan.html."
+      "note": "30 December 2026: 'changed since this was checked' names the files in its tooltip, and which of them another task changed. The stop after a build: the result page or the approved page standing in (verify-plain), how each point was proven (verify-left has one left open), the facts and the decision. The frame, the lines and the tools are those of plan.html."
     },
     "code.html": {
       "status": "built",
@@ -224,7 +228,7 @@
         "qualitylayer/src/ui/shell/TaskMoreMenu.tsx"
       ],
       "demo": "/app-demo/?moment=approved#/task/platform~demo",
-      "note": "29 December 2026 (docs/artifacts/task-header): what was made after the approval asks for nothing in the header, on Home or in the sidebar; the sheet and the menu show it and approve it. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The header rows are drawn from the words of landingHeader (lines.ts), because no demo shows every state. The sheets are captures with throwaway repositories. 29 December 2026, approved by Max (docs/artifacts/create-pull-request-dialog): the sheet has two sides, the text and one column, with one main button at a time; it stays open while the header behind it changes. Factory stage styles load with StagePage.tsx."
+      "note": "30 December 2026, asked for by Max: Bitbucket Data Center is followed through the person's bkt, a factory can name gates of its own, a pull request can be put on hold, and a second repository's request stands beside the first. 29 December 2026 (docs/artifacts/task-header): what was made after the approval asks for nothing in the header, on Home or in the sidebar; the sheet and the menu show it and approve it. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The header rows are drawn from the words of landingHeader (lines.ts), because no demo shows every state. The sheets are captures with throwaway repositories. 29 December 2026, approved by Max (docs/artifacts/create-pull-request-dialog): the sheet has two sides, the text and one column, with one main button at a time; it stays open while the header behind it changes. Factory stage styles load with StagePage.tsx."
     },
     "factories.html": {
       "status": "built",

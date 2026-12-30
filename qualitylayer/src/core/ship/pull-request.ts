@@ -15,21 +15,19 @@ import { recordSeen } from "./pr-life.ts"
 import { postPullRequestNotes } from "./pr-notes.ts"
 import { checkOf, readPullRequestRecord, recordPath, writePullRequestRecord } from "./pr-record.ts"
 import { readConversation, remarkRowOf, rowOf } from "./pr-threads.ts"
-import { readByGh } from "./pr-words.ts"
 import { wrongBranch } from "./pull-request-commands.ts"
 import {
   beforeTask,
   changesReviewOf,
-  FIELDS,
   type GhPull,
-  reviewersOf,
   stateOf,
   statsOf,
   viewOf,
   withRunOutput,
 } from "./pull-request-gh.ts"
+import { askHost, reviewersNow } from "./pull-request-host.ts"
 import { type ApprovedPush, pushAndOpen } from "./pull-request-push.ts"
-import { ghInstalled, run } from "./pull-request-run.ts"
+import { ghInstalled } from "./pull-request-run.ts"
 
 export {
   commandsFor,
@@ -37,7 +35,7 @@ export {
   pullRequestPossible,
   wrongBranch,
 } from "./pull-request-commands.ts"
-export { ghInstalled, run } from "./pull-request-run.ts"
+export { ghInstalled, readHere, readsAny, run } from "./pull-request-run.ts"
 
 /** Looking is cheap for the Cockpit to ask for often, and slow for GitHub to answer. */
 const LOOK_EVERY_MS = 30_000
@@ -101,7 +99,9 @@ async function keepRecord(ctx: Ctx, task: Task, pull: GhPull, branch: string): P
       ...(state === "open" && (pull.mergeable ?? "").toUpperCase() === "CONFLICTING"
         ? { conflicting: true as const }
         : {}),
-      reviewers: reviewersOf(pull),
+      ...(state === "open" && pull.vetoes ? { vetoes: pull.vetoes } : {}),
+      ...(pull.mergeCommit?.oid ? { mergeCommit: pull.mergeCommit.oid } : {}),
+      reviewers: reviewersNow(pull, same?.reviewers),
       stats: statsOf(pull),
       ...(access !== undefined ? { access } : {}),
       readAt: ctx.clock.now(),
@@ -139,14 +139,9 @@ export async function pullRequestOf(
   }
   const branch = own ?? (await currentBranch(ctx, task.repoRoot)) ?? "HEAD"
   let pr: PullRequestView | null = null
-  const asked = url !== null ? [url] : own !== undefined ? [own] : []
-  const seen =
-    url !== null && !readByGh(url)
-      ? null
-      : await run(ctx, task.repoRoot, ["gh", "pr", "view", ...asked, "--json", FIELDS])
-  if (seen !== null && seen.code === 0) {
+  const pull = await askHost(ctx, task, { url, branch: own })
+  if (pull !== null) {
     try {
-      const pull = JSON.parse(seen.stdout) as GhPull
       // One this module opened and remembered is the task's; one found by the branch must come from
       // that branch (a name can also match another repository's) and after the task began.
       if (url === null && (pull.headRefName !== own || beforeTask(pull, task))) pr = null

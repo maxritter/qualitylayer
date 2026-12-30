@@ -137,12 +137,26 @@ export async function excludeArtifacts(
   commonDir: string,
   scope: ArtifactHome["scope"],
 ): Promise<boolean> {
-  const line = EXCLUDE_LINE[scope]
+  return excludeLine(
+    ctx,
+    commonDir,
+    EXCLUDE_LINE[scope],
+    "artifacts are personal and stay out of Git",
+  )
+}
+
+/** Keeps one of QualityLayer's own paths out of Git on this machine; true when the line was added. */
+export async function excludeLine(
+  ctx: Ctx,
+  commonDir: string,
+  line: string,
+  why: string,
+): Promise<boolean> {
   const file = join(commonDir, "info", "exclude")
   const text = (await ctx.fs.exists(file)) ? await ctx.fs.readFile(file) : ""
   if (text.split(/\r?\n/).some((l) => l.trim() === line)) return false
   const lead = text === "" || text.endsWith("\n") ? "" : "\n"
-  const next = `${text}${lead}# QualityLayer: artifacts are personal and stay out of Git\n${line}\n`
+  const next = `${text}${lead}# QualityLayer: ${why}\n${line}\n`
   try {
     await ctx.fs.mkdir(join(commonDir, "info"))
     await ctx.fs.writeFile(file, next)

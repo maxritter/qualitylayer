@@ -16,6 +16,7 @@ import {
   type RecordOptions,
   same,
 } from "./gate-types.ts"
+import { UNSAID_REQUEST } from "./unsaid-request.ts"
 
 export type GatePickInput = {
   item: string | undefined
@@ -76,10 +77,7 @@ function approvalPickRecordOptions(
   flags: { approved: boolean; withPullRequest: boolean; only: boolean },
 ): RecordOptions {
   const { pick } = input
-  const words = samePick(pick, REQUEST_CHANGES)
-    ? (input.notes ??
-      "The user chose Request changes without saying what to change: ask them, then revise.")
-    : pick
+  const words = samePick(pick, REQUEST_CHANGES) ? (input.notes ?? UNSAID_REQUEST) : pick
   const ship =
     flags.approved && gate.target === FINAL && (flags.withPullRequest || flags.only)
       ? flags.withPullRequest

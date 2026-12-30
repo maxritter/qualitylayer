@@ -46,7 +46,8 @@ function applyHelperActivity(
     const lane = laneOf(helper.id, String(helper.role ?? ""))
     if (!lane || !helper.line || helper.line.toLowerCase() === "done") continue
     activity[lane] = {
-      line: helper.line,
+      // A command says nothing to the person: the row alone says that somebody reads.
+      line: helper.line.startsWith("Running ") ? "" : helper.line,
       ...(helper.started ? { since: helper.started } : {}),
     }
     const row = lanes.find((entry) => entry.id === lane)
@@ -67,8 +68,8 @@ export function collectVerifyActivity(
     activity.checks = {
       line:
         check.files.total !== null
-          ? `\`${check.command}\` · ${check.files.done} of ${check.files.total} test files`
-          : `\`${check.command}\` · ${check.i} of ${check.of}`,
+          ? `${check.files.done} of ${check.files.total} test files`
+          : `Check ${check.i} of ${check.of}`,
       since: check.started,
     }
     const row = lanes.find((entry) => entry.id === "checks")

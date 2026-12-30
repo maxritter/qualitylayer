@@ -1,21 +1,12 @@
 // What the pull request's state says to the person, with nothing that touches the machine: the
 // App reads this module too, so Home, the sidebar and the Review page use the same words.
 
+import type { MergeOrder } from "./pr-beside.ts"
+import { type Gated, gateChecks, gatesNow } from "./pr-gate-words.ts"
 import type { PrReviewer, PrReviewerState, PrStats, PullRequestRecord } from "./pr-record.ts"
 import { lowered, type PrWatch, speaks, watchWords } from "./pr-watch-words.ts"
 
 export { type PrWatch, type PrWatchState, watchWords } from "./pr-watch-words.ts"
-
-/**
- * Whether `gh` can read this request. One opened on another host is an address the task keeps: nothing
- * asks that host, so nothing is known of its checks, its comments or its merge.
- */
-export const readByGh = (url: string): boolean =>
-  /^https:\/\/[^\s/]+\/[^\s/]+\/[^\s/]+\/pull\/\d+\/?$/.test(url)
-
-/** A request nobody reads here, said to the agent and the person. */
-export const unreadWords = (url: string): string =>
-  `The pull request is at ${url}. QualityLayer does not read that host: its checks, comments and merge show only there.`
 
 /** What of the pull request waits on the person, in counts. */
 export type PrWaiting = {
@@ -30,6 +21,8 @@ export type PrWaiting = {
   changes: boolean
   /** Commits made after the pull request's head are not on GitHub yet: the fix waits for the push. */
   fixReady: boolean
+  /** A gate only the person can get further: its name and why. Absent when there is none. */
+  person?: string
   /** The person chose to leave what is there for now; it asks again when something new comes. */
   left: boolean
   /** When what waits first showed on a read; null when nothing waits or it was never read here. */
@@ -69,8 +62,14 @@ export function fixWords({ commits, places }: PrFix): string {
 }
 
 export type PullRequestLife = Omit<PullRequestRecord, "text"> & {
-  /** `gh` is there to read it: false says the pull request is not followed here. */
+  /** `gh` or `bkt` is there to read it: false says the pull request is not followed here. */
   followed: boolean
+  /** The task's pull requests in other repositories. */
+  beside?: PullRequestLife[]
+  /** Of one of those: when it merges, seen from the task's own. */
+  order?: MergeOrder
+  /** The one that has to merge before this one, while it has not: "acme/api #7". */
+  mergeAfter?: string
   waiting: PrWaiting
   /** The fix that waits for the push; absent while none does. */
   fix?: PrFix
@@ -91,7 +90,7 @@ export function waitingWords(
     | null
     | undefined,
 ): string | null {
-  if (life === null || life === undefined || life.state !== "open") return null
+  if (life === null || life === undefined || !isWaiting(life.waiting)) return null
   const w = life.waiting
   const watch = speaks(life.watch) ? watchWords(life.watch) : null
   const parts = [
@@ -104,8 +103,8 @@ export function waitingWords(
     w.changes ? "changes requested" : null,
     w.conflict === true ? "conflict" : null,
     w.fixReady ? "fix ready to push" : null,
+    w.person ?? null,
   ].filter((part): part is string => part !== null)
-  if (parts.length === 0) return null
   // Why the agent was not told, where the person looks for what needs them.
   const skipped =
     life.wake?.state === "skipped" ? ` · Agent not woken · ${life.wake.reason ?? ""}` : ""
@@ -115,7 +114,7 @@ export function waitingWords(
 /** Something waits on the person: a thread, a failing check, a request, or a fix to push. */
 export function isWaiting(w: PrWaiting): boolean {
   if (w.threads > 0 || w.failing > 0) return true
-  return w.changes || w.conflict === true || w.fixReady
+  return w.changes || w.conflict === true || w.fixReady || w.person !== undefined
 }
 
 /** One line of the card's Reviews: who, and what they did or were asked. */
@@ -130,6 +129,7 @@ const named = (names: string[]): string =>
 const DID: Record<Exclude<PrReviewerState, "asked">, (name: string) => string> = {
   changes: (name) => `${name} asked for changes`,
   approved: (name) => `${name} approved`,
+  lapsed: (name) => `${name}'s approval was taken away by a push`,
   commented: (name) => `${name} commented`,
   dismissed: (name) => `${name}'s review was dismissed`,
 }
@@ -188,6 +188,13 @@ const CLOSED_LIFE_WORDS: Partial<Record<PullRequestRecord["state"], string>> = {
   closed: "Shipped · pull request closed",
 }
 
+/** What a merged request still waits for: a gate after the merge. */
+function afterMergeWords(life: Gated): string | null {
+  const gate = gatesNow(life).find(({ state }) => state !== "passed")
+  if (gate === undefined) return null
+  return `Merged · ${gate.name} ${gate.state === "failed" ? "failed" : "not yet done"}`
+}
+
 function openChecksLine(checks: PullRequestRecord["checks"]): string {
   if (checks.some((c) => c.result === "running")) return "Pull request · open · checks running"
   if (checks.length > 0 && checks.every((c) => c.result === "passed"))
@@ -197,15 +204,13 @@ function openChecksLine(checks: PullRequestRecord["checks"]): string {
 
 /** The line of a pull request nothing waits on: its state and its checks, in the words the sidebar uses. */
 export function lifeWords(
-  life:
-    | (Pick<PullRequestRecord, "state" | "checks"> & { watch?: PrWatch | null })
-    | null
-    | undefined,
+  life: (Gated & Pick<PullRequestRecord, "hold"> & { watch?: PrWatch | null }) | null | undefined,
 ): string | null {
   if (life === null || life === undefined) return null
   const closed = CLOSED_LIFE_WORDS[life.state]
-  if (closed !== undefined) return closed
+  if (closed !== undefined) return afterMergeWords(life) ?? closed
+  if (life.hold) return `Pull request · on hold: ${life.hold.reason}`
   const watching = watchWords(life.watch)
   if (watching !== null) return `Pull request · ${lowered(watching)}`
-  return openChecksLine(life.checks)
+  return openChecksLine([...life.checks, ...gateChecks(life)])
 }

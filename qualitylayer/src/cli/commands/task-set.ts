@@ -22,6 +22,7 @@ import {
 } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { extractTaskFlag, requireTask, splitAsked, withTask, withWords } from "./shared.ts"
+import { namesPlanners, plannersCmd } from "./task-planners.ts"
 
 const TYPE_ALIASES: Record<string, "feature" | "bugfix"> = {
   feature: "feature",
@@ -61,7 +62,7 @@ function parseSetPairs(pairs: string[]): Result<Record<string, string | boolean>
     else
       return err({
         code: "bad_args",
-        message: `cannot set "${pair}"; use gates=${TASK_GATES.join("|")}, answers=app|terminal, approvals=app|terminal, type=feature|bug|bugfix, ui=true|false or title=<short name>`,
+        message: `cannot set "${pair}"; use gates=${TASK_GATES.join("|")}, answers=app|terminal, approvals=app|terminal, type=feature|bug|bugfix, ui=true|false, title=<short name> or planners=<agent:model[:effort],…>|none`,
       })
   }
   return ok(patch)
@@ -156,23 +157,38 @@ export async function setTaskCmd(
   const { ctx: scoped, pairs, asked } = extracted.data
   const task = await requireTask(scoped)
   if (!task.ok) return task
-  const allowed = await allowedPatch(scoped, task.data, pairs)
+  return pairs.some(namesPlanners)
+    ? plannersCmd(scoped, task.data, pairs, asked)
+    : setValues(scoped, task.data, pairs, asked)
+}
+
+async function setValues(
+  scoped: Ctx,
+  task: Task,
+  pairs: string[],
+  asked: string | undefined,
+): Promise<Result<unknown>> {
+  const allowed = await allowedPatch(scoped, task, pairs)
   if (!allowed.ok) return allowed
   const { final_approval, ...patch } = allowed.data
-  const agreed = await mayLoosen(scoped, await givenUp(scoped, task.data, allowed.data), {
+  // Approvals without a place of their own follow the questions: moving only these leaves them where they are.
+  const { answers, approvals } = task
+  if (patch.answers !== undefined && patch.approvals === undefined && approvals === undefined)
+    patch.approvals = answers
+  const agreed = await mayLoosen(scoped, await givenUp(scoped, task, allowed.data), {
     asked,
     command: typedAs(["task", "set", ...pairs]),
-    acts: { task: task.data },
+    acts: { task: task },
   })
   if (!agreed.ok) return agreed
-  if (Object.keys(patch).length > 0) await patchReadme(scoped, task.data, patch, "task_set")
+  if (Object.keys(patch).length > 0) await patchReadme(scoped, task, patch, "task_set")
   // The document's heading is the title the App shows above it.
   if (typeof patch.title === "string") {
-    const path = readmePath(task.data)
+    const path = readmePath(task)
     const text = await scoped.fs.readFile(path)
     await scoped.fs.writeFile(path, text.replace(/^# .*$/m, `# ${patch.title}`))
   }
-  await appendEvent(scoped, task.data, {
+  await appendEvent(scoped, task, {
     event: "task_classified",
     ...allowed.data,
     ...(agreed.data === null ? {} : { asked: agreed.data.message, said_at: agreed.data.at }),
@@ -181,10 +197,10 @@ export async function setTaskCmd(
   const rewritten = `${folderDoc("plan")} was rewritten: read it again before you edit or write it.`
   const words = [Object.keys(patch).length > 0 ? rewritten : "", approvalsNote(allowed.data)]
   const reply = {
-    task: task.data.slug,
+    task: task.slug,
     ...patch,
     ...(final_approval === "skip" ? { gates: "none" } : {}),
-    document: readmePath(task.data),
+    document: readmePath(task),
     note: words.filter(Boolean).join(" "),
   }
   return withWords(ok(reply), agreed.data)

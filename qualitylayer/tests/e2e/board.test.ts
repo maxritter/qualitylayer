@@ -116,6 +116,13 @@ test("CLI → App → native planning session → Plan review releases the next 
     )
     expect(chat.task).toBeTruthy()
     expect((await read()).cards[0]?.agent).toBe("codex")
+
+    // A task put on the Board names the agent that works on it, not the Board's own default.
+    const session = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: crypto.randomUUID() }
+    const own = await f.run(["task", "start", "Print the build date", "--json"], { env: session })
+    const ref = `${repo.data.id}~${own.json.task}`
+    await post({ op: "link-task", ref, revision: (await read()).revision })
+    expect((await read()).cards.find((c) => c.task === ref)?.agent).toBe("claude-code")
   } finally {
     const cookie =
       (await server.api("/api/session", { method: "POST" })).headers

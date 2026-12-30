@@ -13,6 +13,7 @@ import {
   type Fields,
   given,
   numberOf,
+  oneOf,
   recordOf,
   stringsOf,
   textOf,
@@ -135,6 +136,7 @@ function stageDef(
       work: textOf(ext.work),
       parallel: stringsOf(ext.parallel),
       concurrencyMax: numberOf(recordOrEmpty(ext.concurrency).max),
+      needs: oneOf(ext.needs, ["environment"] as const),
       span: yamlSpanAt(parsedDoc, stagePath, "factory.yaml"),
     }),
   }

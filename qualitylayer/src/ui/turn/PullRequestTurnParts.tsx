@@ -1,4 +1,6 @@
 import type { ReactNode } from "react"
+import { forgeNameOf } from "../../core/ship/pr-address.ts"
+import { gateChecks } from "../../core/ship/pr-gate-words.ts"
 import type { PrCheck, PrThreadRow } from "../../core/ship/pr-record.ts"
 import type { PullRequestLife } from "../../core/ship/pr-words.ts"
 import { WhoMark } from "../kit/WhoMark.tsx"
@@ -14,6 +16,7 @@ const isUrl = (text: string) => /^https?:\/\//.test(text)
 
 function ThreadEntry({ thread, url }: { thread: PrThreadRow; url: string }) {
   const line = thread.url !== ""
+  const where = forgeNameOf(url)
   return (
     <li className="pr-said">
       <span className="pr-av" aria-hidden="true">
@@ -23,11 +26,16 @@ function ThreadEntry({ thread, url }: { thread: PrThreadRow; url: string }) {
         <div className="pr-said-h">
           <b>{thread.by}</b>
           <span>
-            {thread.via} ·{" "}
-            <code>
-              {tail(thread.path)}
-              {thread.line !== null ? `:${thread.line}` : ""}
-            </code>
+            {where.toLowerCase()}
+            {thread.path === "" ? null : (
+              <>
+                {" · "}
+                <code>
+                  {tail(thread.path)}
+                  {thread.line !== null ? `:${thread.line}` : ""}
+                </code>
+              </>
+            )}
           </span>
         </div>
         <p>{thread.text}</p>
@@ -37,15 +45,15 @@ function ThreadEntry({ thread, url }: { thread: PrThreadRow; url: string }) {
         href={line ? thread.url : url}
         target="_blank"
         rel="noreferrer"
-        aria-label={`${line ? "Open the line on GitHub" : "Open the pull request on GitHub"}, ${thread.by}'s comment on ${tail(thread.path)}`}
+        aria-label={`Open the ${line ? "line" : "pull request"} on ${where}, ${thread.by}'s comment on ${tail(thread.path)}`}
       >
-        {line ? "Open the line" : "Open on GitHub"}
+        {line ? "Open the line" : `Open on ${where}`}
       </a>
     </li>
   )
 }
 
-function FailedCheckEntry({ check }: { check: PrCheck }) {
+function FailedCheckEntry({ check, url }: { check: PrCheck; url: string }) {
   return (
     <li className="pr-said" data-kind="check">
       <span className="pr-av pr-av-bad" aria-hidden="true">
@@ -58,7 +66,7 @@ function FailedCheckEntry({ check }: { check: PrCheck }) {
         </div>
         <p>
           {check.summary ||
-            "GitHub says this check failed. Your agent reads its log, reproduces it and fixes it test first."}
+            `${forgeNameOf(url)} says this check failed. Your agent reads its log, reproduces it and fixes it test first.`}
         </p>
       </div>
       {isUrl(check.detail) ? (
@@ -70,7 +78,7 @@ function FailedCheckEntry({ check }: { check: PrCheck }) {
   )
 }
 
-function GitHubNoticeEntry({
+function NoticeEntry({
   kind,
   heading,
   body,
@@ -89,12 +97,12 @@ function GitHubNoticeEntry({
       <div>
         <div className="pr-said-h">
           <b>{heading}</b>
-          <span>github</span>
+          <span>{forgeNameOf(url).toLowerCase()}</span>
         </div>
         <p>{body}</p>
       </div>
       <a className="q-link" href={url} target="_blank" rel="noreferrer">
-        Open on GitHub
+        Open on {forgeNameOf(url)}
       </a>
     </li>
   )
@@ -103,7 +111,8 @@ function GitHubNoticeEntry({
 export function buildWaitingEntries(life: PullRequestLife): { key: string; node: ReactNode }[] {
   const w = life.waiting
   const open = life.threads.filter((t) => w.threadIds.includes(t.id))
-  const failed = life.checks.filter((c) => c.result === "failed" && !w.left)
+  const checks = life.state === "merged" ? [] : life.checks
+  const failed = [...checks, ...gateChecks(life)].filter((c) => c.result === "failed" && !w.left)
   const entries: { key: string; node: ReactNode }[] = [
     ...open.map((thread) => ({
       key: `thread-${thread.id}`,
@@ -111,18 +120,37 @@ export function buildWaitingEntries(life: PullRequestLife): { key: string; node:
     })),
     ...failed.map((check) => ({
       key: `check-${check.name}`,
-      node: <FailedCheckEntry key={`check-${check.name}`} check={check} />,
+      node: <FailedCheckEntry key={`check-${check.name}`} check={check} url={life.url} />,
     })),
   ]
+  if (w.person !== undefined) {
+    const [name = "", ...why] = w.person.split(": ")
+    entries.push({
+      key: "person",
+      node: (
+        <li key="person" className="pr-said" data-kind="person">
+          <span className="pr-av" aria-hidden="true">
+            <WhoMark who="you" />
+          </span>
+          <div>
+            <div className="pr-said-h">
+              <b>{name}</b>
+            </div>
+            <p>{why.join(": ") || "Only you can get this further."}</p>
+          </div>
+        </li>
+      ),
+    })
+  }
   if (w.changes) {
     entries.push({
       key: "changes",
       node: (
-        <GitHubNoticeEntry
+        <NoticeEntry
           key="changes"
           kind="changes"
           heading="Changes were requested"
-          body="A reviewer asked for changes without a comment on a line. Open it on GitHub."
+          body="A reviewer asked for changes without a comment on a line."
           url={life.url}
         />
       ),
@@ -132,7 +160,7 @@ export function buildWaitingEntries(life: PullRequestLife): { key: string; node:
     entries.push({
       key: "conflict",
       node: (
-        <GitHubNoticeEntry
+        <NoticeEntry
           key="conflict"
           kind="conflict"
           heading={`The branch conflicts with ${life.base || "its base"}`}

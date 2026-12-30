@@ -35,7 +35,7 @@ export type NewTaskChoice = {
   /** The saved page someone shared that the task builds from (`qualitylayer task start --design`). */
   design?: { path: string; noun: SharedNoun }
   /**
-   * A feature's extra planners as `task start --planners` takes them, `agent:model[:effort]` each: the
+   * A task's extra planners as `task start --planners` takes them, `agent:model[:effort]` each: the
    * prompt asks the agent to start the task with them.
    */
   planners?: readonly string[]
@@ -91,7 +91,9 @@ function workspaceLine(choice: NewTaskChoice, typed: string, type: TaskKind): st
 }
 
 function plannersLine(choice: NewTaskChoice, type: TaskKind): string {
-  return choice.planners?.length && type === "feature" && choice.fromPlan === undefined
+  return choice.planners?.length &&
+    (type === "feature" || type === "bugfix") &&
+    choice.fromPlan === undefined
     ? `\nStart this task with --planners ${choice.planners.join(",")}.`
     : ""
 }

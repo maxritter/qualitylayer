@@ -392,6 +392,47 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
     expect(await briefsOf("codex")).toHaveLength(1)
     expect(await Bun.file(join(folder, "reviews", "plan-codex-2.md")).exists()).toBe(false)
   })
+
+  // The factory's own readers: also for a bug, also without a risk, with its brief and with second opinions
+  // off in Settings. The one that is not set up here is named, and the others count.
+  test("a factory names who reads the plans of its tasks, and a task may name others", {
+    secondOff: true,
+  }, async () => {
+    await scripted({ codex: ONE_EACH.codex, pi: ONE_EACH.pi, grok: { 1: "APPROVE" } }, 2)
+    const reader = (agent: string, model: string) =>
+      `---\ndescription: Reads the plan.\nworkerRole: review\nx-qualitylayer:\n  pin: { agent: ${agent}, model: ${model} }\n  readOnly: true\n---\nLook for a simpler way.\n`
+    const review = (id: string) =>
+      `    ${id}:\n      kind: second-opinion\n      mode: always\n      points: { plan: always, change: "off" }\n      worker: ${id}\n      familyConstraint: any\n      brief: { file: prompts/plan.md }\n`
+    const readers = { "read-a": "codex", "read-b": "pi", "read-c": "antigravity" }
+    const at = join(repo.repo, ".qualitylayer/factories/careful")
+    const files = {
+      "factory.yaml": `schemaVersion: "0.2.0"\nname: Careful\ndescription: Two models challenge every plan.\nx-qualitylayer:\n  profile: 1\n  kind: task\n  taskTypes: [feature, bugfix]\n  reviews:\n${Object.keys(readers).map(review).join("")}blueprint:\n  extends: ql/standard\n  stages:\n    plan:\n      x-qualitylayer: { parallel: [read-a, read-b, read-c] }\n`,
+      "prompts/plan.md": "Ask whether the measurement proves the claim.\n",
+      ...Object.fromEntries(
+        Object.entries(readers).map(([id, agent]) => [
+          `workers/${id}/worker.md`,
+          reader(agent, `${agent}-reader`),
+        ]),
+      ),
+    }
+    for (const [file, text] of Object.entries(files)) await Bun.write(join(at, file), text)
+    const { folder, slug } = await designed(["--type", "bug", "--factory", "careful"])
+    const opened = await repo.run(["gate", "open", "plan"])
+    expect(opened.json.reviews).toMatchObject([{ name: "Codex and Pi" }])
+    expect(await waitPlanReview(slug)).toMatchObject({ state: "done", absent: ["Antigravity"] })
+    expect((await briefsOf("codex"))[0]).toContain("Ask whether the measurement proves the claim.")
+    await repo.run(["next"])
+    expect(await Bun.file(join(folder, "01-plan.md")).text()).toContain(
+      "Did not read it: Antigravity is not set up here.",
+    )
+
+    const set = await repo.run(["task", "set", "planners=grok:grok-planner-b"])
+    expect(set.json.ok).toBe(true)
+    await Bun.write(join(repo.root, "expect"), "1\n")
+    const again = await repo.run(["gate", "open", "plan"])
+    expect(again.json.reviews).toMatchObject([{ name: "Grok" }])
+    expect(await waitPlanReview(slug)).toMatchObject({ state: "done", model: "grok-planner-b" })
+  })
 })
 
 /** The review file with the planner's answer written under each finding, in order. */

@@ -9,7 +9,7 @@ export const CAPTURE_SCENES = [
 export const DOCS_SCENES = ["new-task", "automations", "code-health", "question", "verify-review"];
 /** Moments between the step pictures that only the walkthrough plays (src/lib/showcase.ts). */
 export const WALKTHROUGH_SCENES = ["plan-screen", "implement-code", "verify-proof", "approved"];
-export const DESKTOP_ONLY_SCENES = ["hero", "chat", "verify-checking", "factories", ...WALKTHROUGH_SCENES, ...DOCS_SCENES];
+export const DESKTOP_ONLY_SCENES = ["hero", "chat", "verify-checking", "factories", "artifacts", "artifacts-open", "pull-request", ...WALKTHROUGH_SCENES, ...DOCS_SCENES];
 export const DOCS_ALIASES = { "setup-light.webp": "settings-light.webp", "setup-dark.webp": "settings-dark.webp" };
 /** The phone hero: the question card alone, taken with the `question` scene. */
 export const HERO_FILES = ["your-turn-light.webp", "your-turn-dark.webp"];

@@ -77,7 +77,6 @@ export function deriveAskingCopy(
       : (task.answeredQuestions ?? [])
           .filter((a) => a.id !== undefined && s.batch?.members.some((m) => m.id === a.id))
           .at(-1)
-  const stepLabel = FLOW_STEPS.find((step) => step.id === viewedStep(doc))?.label
   return {
     settles,
     settlesWord,
@@ -87,8 +86,6 @@ export function deriveAskingCopy(
     decided,
     changes,
     lastInBatch,
-    stepLabel,
     whoLine: whoStatusLine(s.phase, s.who),
-    open: s.batch !== null ? s.openMembers.length : 1,
   }
 }

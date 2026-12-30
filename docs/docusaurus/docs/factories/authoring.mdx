@@ -123,6 +123,48 @@ Without a file, every topic is on Auto. A task keeps the file it started with; t
 - A page that is missing or can't be drawn never holds up a stop: you read the same content as a plain document.
 - When a file has a mistake, `qualitylayer factory validate` and the editor name the line and the fix. A task skips a shared file with a mistake for the next one in the order, and says so when it starts.
 
+## Let reviewers use the running product {#environment}
+
+A reviewer finds more when it can use what you build. Say once how your product runs, and which review needs it:
+
+```yaml
+x-qualitylayer:
+  environment:
+    copy: [.env]
+    parts:
+      database:
+        shared: true
+        port: 5432
+        run: docker compose up -d database
+        ready: tcp://127.0.0.1:{port}
+      api:
+        run: bun run api
+        ready: http://127.0.0.1:{port}/health
+      panel:
+        folder: ../panel
+        run: API_URL=http://127.0.0.1:{port:api} bun run dev
+        ready: http://127.0.0.1:{port}/
+        reloads: true
+    signIn:
+      run: bun scripts/token.ts
+      open: http://127.0.0.1:{port:panel}/login
+  reviews:
+    uses-it:
+      kind: code
+      label: Uses it
+      worker: tester
+      needs: environment
+```
+
+- **Started once.** QualityLayer starts the parts before the reviewers and gives each one the addresses, the way to sign in and the code it runs on. After a fix, a part starts again unless it `reloads`.
+- **Ports of its own.** Each task gets free ports, so several tasks run side by side.
+- **Not up is not a failure.** When a part does not start or a tunnel is down, the review is recorded as not run, with the last lines of the log.
+- **Stopped for you.** At the end of the task, or after an hour without use, QualityLayer stops what it started. Shared parts stay.
+
+The stage's page shows where to open the product. Your agent can use it too: `qualitylayer environment up` starts it, `status` shows the addresses, `down` stops it. When the change needs a worktree of the other repository, it names that one: `environment up --folder panel=../panel-fix`.
+
+A task runs the commands its factory had when you started it. [All keys](../reference/factory-schema.mdx#environment) are in the reference.
+
 ## Validate before committing {#validate}
 
 <Steps>

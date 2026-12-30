@@ -6,8 +6,6 @@ import type { Question } from "../../core/task/question.ts"
 import type { QuestionBatch as Batch, TurnSnapshot } from "../../interaction/contracts.ts"
 import { recommendedIndices } from "../../interaction/question-recommendations.ts"
 import type { ArtifactPreviewProps } from "../artifact/ArtifactPreview.tsx"
-import { agentInfo } from "../model.ts"
-import { OutsideDecide } from "../OutsideDecide.tsx"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
 import { BatchReceipt } from "./BatchReceipt.tsx"
 import { BatchStrip } from "./BatchStrip.tsx"
@@ -56,22 +54,17 @@ export function BatchCardHeader({
   taskId,
   question,
   members,
-  presented,
   canShow,
   onFocusQuestion,
-  there,
 }: {
   batch: Batch
   turn: TurnSnapshot
   taskId: string
   question: Question
   members: ReturnType<typeof batchMembers>
-  presented: unknown
   /** Whether a member can come back on the card: open, or answered and still changeable. */
   canShow: (id: string) => boolean
   onFocusQuestion: (id: string) => void
-  /** The agent asks in its own window: an answer is not changed here either. */
-  there: boolean | undefined
 }) {
   const rest = turn.questions.filter((q) => q.id !== question.id)
   const lastAnswer = turn.answered
@@ -87,24 +80,21 @@ export function BatchCardHeader({
           number={members.find((m) => m.id === lastId)?.number ?? 0}
           turn={turn}
           taskId={taskId}
-          onChange={!there && canShow(lastId) ? () => onFocusQuestion(lastId) : undefined}
+          onChange={canShow(lastId) ? () => onFocusQuestion(lastId) : undefined}
         />
       ) : null}
       <header className="qbc-top">
         <span className="qbc-yt">
           <i aria-hidden="true" />
-          {there ? "Asked in your agent" : "Your turn"}
+          Your turn
         </span>
-        {typeof presented === "string" ? (
-          <span className="qbc-native-presentation">Shown in {agentInfo(presented).name}</span>
-        ) : null}
         <BatchStrip
           title={batch.title}
           members={members}
           currentId={question.id}
           showPosition
           onFocus={onFocusQuestion}
-          onChange={!there && turn.changeable?.length ? onFocusQuestion : undefined}
+          onChange={turn.changeable?.length ? onFocusQuestion : undefined}
         />
       </header>
     </>
@@ -117,7 +107,6 @@ export function QuestionBatchIntro({
   update,
   pointWords,
   openSettles,
-  showLive,
   requestOpen,
   liveWords,
   artifactTask,
@@ -126,9 +115,8 @@ export function QuestionBatchIntro({
   question: Question
   title: RefObject<HTMLHeadingElement | null>
   update: ReturnType<typeof useMoreUpdates>["updates"][string] | undefined
-  pointWords: string
+  pointWords: string | null
   openSettles: (() => void) | undefined
-  showLive: boolean
   requestOpen: boolean
   liveWords: string
   artifactTask?: ArtifactPreviewProps["task"]
@@ -154,7 +142,6 @@ export function QuestionBatchIntro({
       <BatchQuestionMeta
         pointWords={pointWords}
         openSettles={openSettles}
-        showLive={showLive}
         requestOpen={requestOpen}
         liveWords={liveWords}
       />
@@ -272,43 +259,6 @@ export function QuestionBatchActionsSection({
         onTakeAll={() => void dispatch.takeAllRecommendations()}
       />
       {choosingOpen ? <MorePick onSend={askMore} onCancel={closeMore} busy={isBusy} /> : null}
-    </>
-  )
-}
-
-/** The same question while the agent asks it in its own window: all of it to read, and where to answer. */
-export function QuestionAskedThere({
-  question,
-  agent,
-  theme,
-  artifactTask,
-  onOpenDoc,
-}: {
-  question: Question
-  agent: string
-  theme: string
-  artifactTask?: ArtifactPreviewProps["task"]
-  onOpenDoc?: (file: string) => void
-}) {
-  return (
-    <>
-      <ChoiceList
-        key={question.id}
-        readOnly
-        choices={question.choices}
-        recommended={recommendedIndices(question)}
-        grade={(question.grade ?? 1) as 1 | 2 | 3}
-        theme={theme}
-        idPrefix={`batch-${question.id}`}
-        screen={(reference) => (
-          <QuestionScreen reference={reference} task={artifactTask} onOpen={onOpenDoc} />
-        )}
-        testId="batch-choice"
-        listTestId="batch-choices"
-      />
-      <div className="qbc-help">
-        <OutsideDecide move="Answer" agent={agent} />
-      </div>
     </>
   )
 }

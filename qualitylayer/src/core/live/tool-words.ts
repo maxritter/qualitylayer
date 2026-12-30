@@ -102,10 +102,16 @@ function shellWords(args: Record<string, unknown>, phase: "start" | "end") {
   }
 }
 
+const STARTS = "Starting an agent: "
+
+/** What the helper is for that a running call starts; null for every other call. */
+export const startedWork = (words: string): string | null =>
+  words.startsWith(STARTS) ? words.slice(STARTS.length) : null
+
 function agentWords(args: Record<string, unknown>) {
   const what = cut(str(args.description) || str(args.prompt), 50)
   return {
-    now: what !== "" ? `Starting an agent: ${what}` : "Starting an agent",
+    now: what !== "" ? `${STARTS}${what}` : "Starting an agent",
     hook: what !== "" ? `started an agent, ${what}` : "started an agent",
   }
 }

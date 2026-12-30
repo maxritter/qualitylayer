@@ -1,7 +1,7 @@
 // Recording and settling author triage decisions on review threads.
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { replyToPullRequestThread } from "../ship/pr-threads.ts"
+import { replyToPullRequestThread } from "../ship/pr-reply.ts"
 import type { Task } from "../task/store.ts"
 import { DECISIONS, type DecisionKind, readReview, sayInReview } from "./threads.ts"
 import { awaitsFix } from "./triage.ts"

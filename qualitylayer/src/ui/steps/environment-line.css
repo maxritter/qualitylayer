@@ -1,0 +1,25 @@
+/* The running product in one line (EnvironmentLine.tsx). */
+
+@layer components {
+  .env-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    margin: 0;
+    color: var(--ql-text-muted);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .env-line svg {
+    flex: none;
+    margin-right: -6px;
+  }
+  .env-line .q-link {
+    font-size: inherit;
+  }
+  .env-line b {
+    color: var(--ql-text);
+    font-weight: 600;
+  }
+}

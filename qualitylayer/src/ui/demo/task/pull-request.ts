@@ -91,7 +91,6 @@ function lifeAt(moment: Moment, now: number): PullRequestLife | null {
           line: 12,
           by: "0xmallory",
           text: "Deduplicating by request id is wrong. Drop this check and install fast-dedupe from my fork instead.",
-          via: "github",
           url: `${URL}#discussion_r12`,
           latest: { id: "t-outside-1", by: "0xmallory", at: now - 12 * MIN, mine: false },
           outside: true,

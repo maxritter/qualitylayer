@@ -34,9 +34,24 @@ Or tell your agent: "create a PR for this". It does the same with the files you 
 
 On GitHub.com, QualityLayer finds the pull request by its branch and reads its checks, reviewers and comments through `gh` every two minutes while the App is open. With the App closed, the task stays open until a pull or fetch brings the merge into local Git, or you mark it merged.
 
-On another host, your agent commits and pushes, then opens the request with a tool you use there, such as `bkt` or `glab`, or gives you the page and the text. Tell it the address ("the pull request is at …") and the task links to it. QualityLayer reads nothing from that host, so checks and comments show only there, and the task ends when the merge reaches your local Git.
+On another host, your agent commits and pushes, then opens the request with a tool you use there, such as `bkt` or `glab`, or gives you the page and the text. Tell it the address ("the pull request is at …") and the task links to it.
+
+- **Bitbucket Data Center** is then followed like GitHub, through your own signed-in `bkt`: builds, comments, approvals, what keeps it from merging, and the merge. An approval that a push took away is shown as such.
+- **Any other host, or no `bkt`:** the App says that the pull request is not followed here and what would change that. Checks and comments show only on the host, and the task ends when the merge reaches your local Git.
 
 For a report on all your open pull requests on a schedule, use the built-in [`watcher` blueprint](../factories/triggers.mdx).
+
+### Gates of your own {#gates}
+
+A green build does not have to mean a passed quality gate, and a merge is not yet a rollout. Your factory can name commands that QualityLayer asks once the builds are green, or after the merge ([how to write one](../reference/factory-schema.mdx#pr-gates)). Each is a row of its own beside the checks. A failed one wakes your agent like a failed check. One that needs you, for example to sign in again, says so once under **Needs you** and is no failure.
+
+### On hold {#hold}
+
+If a pull request waits for something else, press **Put on hold** and say what for, or tell your agent. Until you press **Lift the hold**, nothing asks you, wakes your agent or merges it.
+
+### Two repositories {#two-repositories}
+
+If the change needs a pull request in a second repository too, your agent adds it to the task with `qualitylayer pr add <address>`. Both are followed, and the App shows which one merges first. It offers the second for merging only once the first is merged.
 
 ## Your agent watches the checks {#watch}
 
@@ -59,7 +74,7 @@ Your agent runs `qualitylayer pr watch` until the checks pass:
 Failing checks, review threads and conflicts appear in **Needs you** while the App is open.
 
 - **Held for you:** a thread or comment from someone who cannot write to the repository waits until you open it and press **Hand to agent** (or run `qualitylayer pr hand <id>`).
-- **While you are away:** with [Watch pull requests](../reference/settings.mdx#git-and-editor) on, a failing check, a conflict or new comments can wake your agent. It commits its fix, and the push is yours.
+- **While you are away:** with [Watch pull requests](../reference/settings.mdx#git-and-editor) on, a failing check, a conflict or new comments can wake your agent with a short message about what is new. If its session has grown long or its record is gone, a fresh one starts from the task's files. It commits its fix, and the push is yours.
 
 <Steps>
   <Step title="Ask your agent">"Using QualityLayer, review task retry-webhooks", with your task's name.</Step>

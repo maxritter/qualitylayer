@@ -8,6 +8,39 @@
     flex-direction: column;
     gap: 16px;
   }
+  .pr-one {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pr-hold {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 13px;
+  }
+  .pr-hold > span:first-of-type {
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+  .pr-hold b {
+    margin-inline-end: 6px;
+    font-weight: 600;
+  }
+  .pr-hold input {
+    flex: 1;
+    min-width: 220px;
+  }
+  .pr-hold [role="alert"] {
+    flex-basis: 100%;
+    color: var(--ql-danger);
+  }
+  .pr-hold-open {
+    align-self: flex-start;
+    color: var(--ql-text-muted);
+  }
   .pr-card {
     max-width: 100%;
     border: 1px solid var(--ql-line);

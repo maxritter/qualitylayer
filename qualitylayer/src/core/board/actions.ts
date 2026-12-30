@@ -9,7 +9,7 @@ import { getCard } from "./card-input.ts"
 import { type CardChange, manageCard, type TaskChange } from "./card-manage.ts"
 import { apply } from "./ledger-actions.ts"
 import { installedPlanners } from "./planners.ts"
-import { cardSlug, workflowState } from "./progress.ts"
+import { cardSlug, taskAgent, workflowState } from "./progress.ts"
 import { resolveSources } from "./sources.ts"
 import { Conflict, type Ledger, snapshot, transact } from "./store.ts"
 import type { BoardAction, BoardState } from "./types.ts"
@@ -43,7 +43,9 @@ async function linkTask(input: CardChange, ref: string) {
   if (!task || task.type === "chat" || task.earlier)
     throw Error("Choose a workflow task in this project.")
   if (db.cards.some((c) => c.task === ref)) return true
-  apply(db, { op: "create", title: task.title }, actor, ctx.clock.now())
+  const own = await taskAgent(ctx, task)
+  const agent = isNativeAgent(own) ? own : await newCardAgent(ctx)
+  apply(db, { op: "create", title: task.title, agent }, actor, ctx.clock.now())
   const linked = db.cards.at(-1)
   if (linked) Object.assign(linked, { task: ref }, await workflowState(ctx, task))
   return false

@@ -71,6 +71,15 @@ function activeStatus(params: {
   return { ...base, state: "working", doing }
 }
 
+/** Nobody is at work, and an open approval or a question is all it waits for. */
+function turnAsks(task: ShellTask, life: Liveness["state"] | null, question: unknown): boolean {
+  // Whether the agent still runs, has ended or went quiet.
+  if ((life === "turn-end" || life === "quiet") && awaitsApproval(task)) return true
+  // It asked and has nothing else to do: its turn is over, or it runs the command that waits.
+  const waits = task.live?.signals?.tool?.waits === "answer"
+  return question != null && (life === "turn-end" || waits)
+}
+
 /** One signal projection shared by Home, navigation and the task header. */
 export function shellStatus(current: ShellTask, now = Date.now()): AgentStatus {
   const task = beforeCall(current, now)
@@ -82,8 +91,6 @@ export function shellStatus(current: ShellTask, now = Date.now()): AgentStatus {
   const ask = signals?.ask?.alive === true && signals.ask.waiting
   const life = signals === null ? null : agentLiveness(task, signals, now).state
   const permission = life === "permission"
-  // Nobody is at work and the approval is open, whether the agent still runs or has ended.
-  const approval = life === "turn-end" && awaitsApproval(task)
   const verifying = task.stage === "verify"
   const outsideChat = task.stage === "chat" && task.outside !== undefined
   const helpers = runningHelpers(task, now)
@@ -91,9 +98,7 @@ export function shellStatus(current: ShellTask, now = Date.now()): AgentStatus {
   const outsideTurn = isOutsideTurnEnd(task, verifying, outsideChat, helpers.length, life)
   const independent = signals?.tool != null && signals.tool.at > (task.session?.heartbeat ?? 0)
   const verifyQuestion = verifying && (question != null || task.action === "final")
-  // The agent asked and has nothing else to do: its turn is over, or it runs the command that waits.
-  const asked = question != null && (life === "turn-end" || signals?.tool?.waits === "answer")
-  const turnWaits = permission || approval || outsideTurn || asked
+  const turnWaits = permission || outsideTurn || turnAsks(task, life, question)
   const chatQuestion = outsideChat && (question != null || ask)
   const needsPerson = turnWaits || verifyQuestion || chatQuestion
   const blocked = needsPerson || ask || (task.session?.state === "waiting" && !independent)

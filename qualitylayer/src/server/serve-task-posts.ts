@@ -89,7 +89,10 @@ export const TASK_POST_HANDLERS: Record<string, TaskPostHandler> = {
     json(await api.postBuildHere(ctx, id, await body(request))),
   push: async (ctx, id, _parts, request) => json(await api.postPush(ctx, id, await body(request))),
   "pull-request": async (ctx, id, parts, request) => {
-    if (parts[4] === "leave") return json(await api.postLeavePullRequest(ctx, id))
+    if (parts[4] === "leave")
+      return json(await api.postLeavePullRequest(ctx, id, await body(request)))
+    if (parts[4] === "hold")
+      return json(await api.postHoldPullRequest(ctx, id, await body(request)))
     if (parts[4] === "hand") return json(await api.postHandThread(ctx, id, await body(request)))
     return null
   },

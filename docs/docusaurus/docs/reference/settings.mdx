@@ -97,7 +97,7 @@ Another installed agent reads the work without editing files.
 
 The reviewer is the first agent here from another model family, so GPT reviews Claude and Claude reviews GPT. To pick the agent, model and effort yourself, use **Second opinion** in [Models](#models) or run `qualitylayer settings set secondOpinion.reviewers.claude-code '{"agent":"codex","model":"gpt-6.3-astra","effort":"high"}'`; if that agent is not installed or signed in, the default reviews.
 
-<Note>For a feature, **New task** also offers up to two extra planners: installed agents other than the one that plans (`--planners agent:model[:effort],…` by command). They review its Plan in place of the second opinion, even with **Second opinion** Off; two answer each other in a second round. Each review round is an extra paid planning run.</Note>
+<Note>For a feature or a bug, **New task** also offers up to two extra planners: installed agents other than the one that plans (`--planners agent:model[:effort],…` by command). They review its Plan in place of the second opinion, even with **Second opinion** Off; two answer each other in a second round. Each review round is an extra paid planning run.</Note>
 
 <details>
 <summary>How the default reviewer is picked</summary>
@@ -214,7 +214,7 @@ QualityLayer never commits on its own. Verify always reads `git diff <base>...HE
 | --- | --- |
 | **Tools** | Whether Git and the GitHub CLI (`gh`) are signed in; pull requests need `gh` |
 | **Open files and folders in** | VS Code, Cursor, Zed, Finder, Terminal or a **Custom editor** (program and arguments; the path goes last) |
-| **Watch pull requests** | On (default): a failing check, a change request or a conflict wakes the task's agent, up to 3 times a day per pull request. New comments can wake it 2 more times. It commits a fix; you push it. Nothing wakes it with less than 10 % of your plan left |
+| **Watch pull requests** | On (default): a failing check or [gate](../steps/pull-request.mdx#gates), a change request or a conflict wakes the task's agent, up to 3 times a day per pull request. New comments can wake it 2 more times. It commits a fix; you push it. Nothing wakes it with less than 10 % of your plan left |
 
 ## Sharing {#sharing}
 

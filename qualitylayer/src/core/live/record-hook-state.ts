@@ -4,51 +4,11 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { isPickerTool } from "../task/picker-tools.ts"
 import type { EndKind } from "./liveness.ts"
-import type { HookPayload, HookRow, OpenTool, ProcessRow, SubagentRow } from "./record.ts"
+import type { HookPayload, HookRow, OpenTool, ProcessRow } from "./record.ts"
+import { readJson, safeName, str, write } from "./record-io.ts"
+import { recordSubagentEvent } from "./record-subagent.ts"
 import { ownCall, toolWords } from "./tool-words.ts"
 import { ownTranscript } from "./transcript.ts"
-
-const str = (value: unknown): string => (typeof value === "string" ? value : "")
-/** A file name from a tool call id: only the characters a name may hold. */
-const safeName = (id: string): string => id.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 80)
-
-async function readJson<T>(ctx: Ctx, path: string): Promise<T | null> {
-  try {
-    return JSON.parse(await ctx.fs.readFile(path)) as T
-  } catch {
-    return null
-  }
-}
-
-const write = (ctx: Ctx, path: string, value: unknown) =>
-  ctx.fs.atomicWrite(path, `${JSON.stringify(value)}\n`)
-
-async function recordSubagentEvent(
-  ctx: Ctx,
-  dir: string,
-  now: number,
-  event: "SubagentStart" | "SubagentStop",
-  payload: HookPayload,
-): Promise<string> {
-  const agentId = safeName(str(payload.agent_id))
-  const type = str(payload.agent_type)
-  const words =
-    event === "SubagentStart"
-      ? `started an agent${type !== "" ? `, ${type}` : ""}`
-      : "an agent finished"
-  if (agentId !== "") {
-    await ctx.fs.mkdir(join(dir, "agents"))
-    const path = join(dir, "agents", `${agentId}.json`)
-    const before = await readJson<SubagentRow>(ctx, path)
-    await write(ctx, path, {
-      id: agentId,
-      words: before?.words ?? (type !== "" ? type : "an agent"),
-      started: before?.started ?? now,
-      stopped: event === "SubagentStop" ? now : null,
-    } satisfies SubagentRow)
-  }
-  return words
-}
 
 const END_WORDS: Readonly<Record<EndKind, string>> = {
   permission: "asks for permission",
@@ -137,8 +97,12 @@ export async function syncHookProcess(
   const { dir, now, event, agent, id, payload, processPid } = details
   // The process and the transcript are looked up once per session, or again when they change.
   const known = await readJson<ProcessRow>(ctx, join(dir, "process.json"))
-  const transcript =
-    ownTranscript(ctx, payload.transcript_path) ?? ownTranscript(ctx, known?.transcript)
+  const before = ownTranscript(ctx, known?.transcript)
+  const named = ownTranscript(ctx, payload.transcript_path)
+  // A helper's hook comes under the session's id with the helper's own record. A record is named after
+  // its session, so the one that carries the id stays.
+  const foreign = id !== "" && before?.includes(id) === true && named?.includes(id) !== true
+  const transcript = foreign ? before : (named ?? before)
   // A resumed native session keeps its id and transcript, but belongs to a new process.
   // Look again at session/turn entry, without adding a process walk to every tool hook.
   const entered = event === "SessionStart" || event === "UserPromptSubmit" ? processPid() : null

@@ -2,10 +2,18 @@
 // name and its counts. Files with a finding that needs the person come first. A filter narrows the
 // list by words in a path.
 
-import { CheckCheckIcon, RotateCcwIcon, SearchIcon } from "lucide-react"
+import {
+  CheckCheckIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  RotateCcwIcon,
+  SearchIcon,
+} from "lucide-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { WalkFile } from "../../core/review/walkthrough.ts"
 import { splitPath } from "../files/changes-card.ts"
+import { Resizer } from "../Resizer.tsx"
+import { FILES_MAX_PX, FILES_MIN_PX, FILES_RAIL_PX, type FilesColumn } from "./code-window.ts"
 import type { LineCounts } from "./ReviewWorkspace.tsx"
 import { type Fold, TreeFolds } from "./TreeFolds.tsx"
 import { handleTreeKeyDown, LookFirst, TreeFiles, type TreeRowCallbacks } from "./TreeRows.tsx"
@@ -31,6 +39,7 @@ export function treeWidth(paths: Iterable<string>): number {
 }
 
 export type TreeProps = {
+  column: FilesColumn
   /** Files with findings that need the person, with how many each has. */
   lookFirst: readonly [string, number][]
   files: ReadonlyMap<string, WalkFile>
@@ -46,7 +55,8 @@ export type TreeProps = {
   details?: ReactNode
 } & TreeRowCallbacks
 
-export function Tree({
+function FilesList({
+  column,
   lookFirst,
   files,
   comments,
@@ -71,18 +81,29 @@ export function Tree({
 
   return (
     <nav ref={tree} className="rw-tree" aria-label="Changed files" onKeyDown={handleTreeKeyDown}>
-      {files.size > 0 ? (
-        <label className="rw-filter">
-          <SearchIcon className="size-3.5" aria-hidden="true" />
-          <input
-            type="search"
-            placeholder="Filter files"
-            aria-label="Filter files"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          />
-        </label>
-      ) : null}
+      <div className="rw-tree-top">
+        {files.size > 0 ? (
+          <label className="rw-filter">
+            <SearchIcon className="size-3.5" aria-hidden="true" />
+            <input
+              type="search"
+              placeholder="Filter files"
+              aria-label="Filter files"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </label>
+        ) : null}
+        <button
+          type="button"
+          className="tb-ic"
+          aria-label="Hide the files"
+          title="Hide the files"
+          onClick={() => column.show(false)}
+        >
+          <PanelLeftCloseIcon size={16} aria-hidden="true" />
+        </button>
+      </div>
       <fieldset
         className="rw-bulk"
         aria-label={words ? "Filtered file progress" : "All file progress"}
@@ -122,5 +143,42 @@ export function Tree({
       {fold !== undefined ? <TreeFolds {...fold} /> : null}
       {details}
     </nav>
+  )
+}
+
+/** The column of the files: its edge drags it wider or narrower, and folded away it leaves a button. */
+export function Tree(props: TreeProps) {
+  const { column } = props
+  return (
+    <div className="rw-tree-col">
+      {column.open ? (
+        <FilesList {...props} />
+      ) : (
+        <div className="rw-tree rw-tree-rail">
+          <button
+            type="button"
+            className="tb-ic"
+            aria-label="Show the files"
+            title="Show the files"
+            onClick={() => column.show(true)}
+          >
+            <PanelLeftOpenIcon size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      <Resizer
+        side="right"
+        label="Resize the files"
+        width={column.open ? column.width : FILES_RAIL_PX}
+        expandedWidth={column.width}
+        collapsed={!column.open}
+        min={FILES_MIN_PX}
+        max={FILES_MAX_PX}
+        onResize={column.resize}
+        onReset={column.reset}
+        onCollapse={() => column.show(false)}
+        onExpand={() => column.show(true)}
+      />
+    </div>
   )
 }

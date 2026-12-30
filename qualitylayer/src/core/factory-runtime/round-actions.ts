@@ -6,6 +6,7 @@
 import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { whyNotMerged } from "../ship/pr-beside.ts"
 import { approvalsIn } from "./round-approval.ts"
 import type { RoundFolders, RoundLimits, RoundReply, RoundRequest } from "./round-contract.ts"
 import { copyOf } from "./round-copy.ts"
@@ -162,6 +163,8 @@ const VERBS: Record<Exclude<Verb, "run">, (at: Look) => Promise<string>> = {
     mustBeOwn(at)
     mustBeRead(at)
     await refuseMerge(forge, pr, me)
+    const waits = await whyNotMerged(round.ctx, pr.url)
+    if (waits !== null) throw new Refusal(`${where(pr)} is not merged. ${waits}`)
     spend(round)
     await forge.merge(pr)
     round.done.push(`Merged ${where(pr)} at ${short(pr.head)}`)

@@ -97,6 +97,8 @@ export type ReducerInput = {
   changedFiles?: readonly string[]
   repoRoot?: string
   baseRef?: string
+  /** What the task is now, for the conditions that ask. */
+  taskType?: ResolvedFactoryRun["taskType"]
   expectedRevision: number
   inputId: string
   event: ReducerEvent

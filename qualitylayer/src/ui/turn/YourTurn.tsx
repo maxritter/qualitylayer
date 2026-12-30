@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react"
 import { FLOW_STEPS, flowStepOf } from "../../core/flow.ts"
 import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import { useAskedThere } from "../asked-there.ts"
@@ -17,7 +18,9 @@ import { AgentTurn } from "../shell/AgentTurn.tsx"
 import { StepQuiet } from "../steps/StepQuiet.tsx"
 import { StepsAgentTurn } from "../steps/StepsAgentTurn.tsx"
 import { isFinalApprovalQuestion, isPlanApprovalQuestion } from "./ApproveCard.tsx"
+import { AskedThere } from "./AskedThere.tsx"
 import { cancelBatchMore, useBatchActions, useTurnData } from "./actions.ts"
+import { DocumentRow } from "./DocumentRow.tsx"
 import { FocusTurn } from "./FocusTurn.tsx"
 import { GateTrack } from "./GateTrack.tsx"
 import { HandedBack } from "./HandedBack.tsx"
@@ -89,6 +92,46 @@ function isNonApprovalQuestion(
   return !isPlanApprovalQuestion(task, question) && !isFinalApprovalQuestion(task, question)
 }
 
+type TurnBatch = NonNullable<NonNullable<ReturnType<typeof useTurnData>>["batch"]>
+
+const isBatched = ({ links }: TurnBatch, questions: readonly { id: string }[]): boolean =>
+  questions.some((q) => links.some((link) => link.questionId === q.id))
+
+/** The task's own open question, unless it is an approval, which has its own place. */
+const singleQuestion = (task: TaskSurfaceProps["task"]) =>
+  task.question && isNonApprovalQuestion(task, task.question) ? task.question : null
+
+/** What the agent asks in its own window, and the Plan's draft where there is one to read. */
+function AskedThereTurn({
+  props: { task, api, theme, planWritten, onOpen },
+  questions,
+  readDocument,
+}: {
+  props: TaskSurfaceProps
+  questions: ComponentProps<typeof AskedThere>["questions"]
+  readDocument: () => void
+}) {
+  return (
+    <>
+      <AskedThere
+        agent={task.session?.agent}
+        questions={questions}
+        theme={theme}
+        task={{ id: task.id, api }}
+        onOpen={onOpen}
+      />
+      {planWritten ? (
+        <DocumentRow
+          file={fileOf(task, "plan")}
+          status="Draft"
+          read="Read Plan"
+          onRead={readDocument}
+        />
+      ) : null}
+    </>
+  )
+}
+
 function ActiveStepTurn({
   props,
   turn,
@@ -109,13 +152,20 @@ function ActiveStepTurn({
   if (autonomous(props.task) && (step !== flowStepOf(props.task.stage) || !hasOpenQuestion)) {
     return <StepsAgentTurn {...props} />
   }
-  const batched =
-    turn?.batch && questions.some((q) => turn.batch?.links.some((link) => link.questionId === q.id))
+  const batched = turn?.batch && isBatched(turn.batch, questions)
+  const single = singleQuestion(props.task)
+  if (there && (batched || single !== null))
+    return (
+      <AskedThereTurn
+        props={props}
+        questions={questions.length > 0 || single === null ? questions : [single]}
+        readDocument={readDocument}
+      />
+    )
   if (batched && turn) {
     return (
       <QuestionBatch
         turn={{ ...turn, questions }}
-        there={there}
         send={send}
         theme={props.theme}
         taskId={props.task.id}
@@ -127,21 +177,15 @@ function ActiveStepTurn({
         live={props.task.live?.signals ?? null}
         resume={resumeCommand(props.task)}
         onCancelMore={(batch, id) => cancelBatchMore(props.task.id, batch, id)}
-        onReadDocument={readDocument}
+        {...(props.planWritten ? { onReadDocument: readDocument } : {})}
       />
     )
   }
-  const single =
-    props.task.question && isNonApprovalQuestion(props.task, props.task.question)
-      ? props.task.question
-      : null
-  if (single !== null) {
-    const presented = turn?.nativeQuestions?.[single.id]
-    return (
-      <FocusTurn {...props} presentation={typeof presented === "string" ? presented : undefined} />
-    )
-  }
-  return <StepFallbackTurn props={props} turn={turn} step={step} />
+  return single !== null ? (
+    <FocusTurn {...props} />
+  ) : (
+    <StepFallbackTurn props={props} turn={turn} step={step} />
+  )
 }
 
 function StepFallbackTurn({

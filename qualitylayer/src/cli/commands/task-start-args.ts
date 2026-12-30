@@ -56,14 +56,6 @@ const TASK_TYPES = new Map<string, TaskType>([
   ["review", "review"],
 ])
 
-/** How a refusal names each task type that takes no extra planners. */
-const TYPE_WORDS: Record<TaskType, string> = {
-  feature: "feature",
-  bugfix: "bug fix",
-  review: "review",
-  chat: "Chat",
-}
-
 function parseTaskType(flag: string | true | undefined): TaskType | null {
   if (flag === undefined) return "feature"
   return (typeof flag === "string" && TASK_TYPES.get(flag)) || null
@@ -76,9 +68,9 @@ function parseExtraPlanners(
   if (flag === undefined) return ok([])
   const read = typeof flag === "string" ? parsePlanners(flag) : PLANNERS_USAGE
   if (typeof read === "string") return bad(`${read}. ${START_USAGE}`)
-  if (chosenType !== "feature")
+  if (chosenType === "chat" || chosenType === "review")
     return bad(
-      `Extra planners are for feature tasks, not a ${TYPE_WORDS[chosenType]}: drop --planners or --type. ${START_USAGE}`,
+      `Extra planners read a plan, and a ${chosenType === "chat" ? "Chat" : "review"} has none: drop --planners or --type. ${START_USAGE}`,
     )
   return ok(read)
 }
@@ -113,7 +105,7 @@ function parsePlanInput(
   flags: Record<string, string | true>,
   chosenType: TaskType,
 ): Result<Pick<ParsedTaskStart, "planners" | "design">> {
-  // Up to two extra planners for a feature task, each an agent on a chosen model and effort (Max, 11 November 2026).
+  // Up to two extra planners for a task, each an agent on a chosen model and effort (Max, 11 November 2026).
   const planners = parseExtraPlanners(flags.planners, chosenType)
   if (!planners.ok) return planners
   const design = designFlag(flags)

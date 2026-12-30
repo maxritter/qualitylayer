@@ -15,6 +15,7 @@ import { spanWords } from "../progress/items.ts"
 import type { StagePlace } from "../progress/place.ts"
 import { StopDocument } from "../stop/StopDocument.tsx"
 import { ApprovedPage } from "./ApprovedPage.tsx"
+import { BuildCost } from "./BuildCost.tsx"
 import { type BuildNow, buildNow, helpersNow } from "./build-now.ts"
 import { ChangedFiles } from "./ChangedFiles.tsx"
 import { openTask, Slices } from "./Slices.tsx"
@@ -51,22 +52,39 @@ function StepRows({ steps, state }: { steps: readonly Step[]; state: "done" | "n
   ))
 }
 
+/** More helpers than this fold behind their number: what the agent is at stays in view. */
+const HELPERS_SHOWN = 6
+
 function Helpers({ task, now }: { task: TaskDetail; now: number }) {
+  const [all, setAll] = useState(false)
   const helpers = helpersNow(task, now)
   if (helpers.length === 0) return null
+  // One hidden helper would cost the line it saves.
+  const folds = helpers.length > HELPERS_SHOWN + 1
+  const shown = folds && !all ? helpers.slice(0, HELPERS_SHOWN) : helpers
   return (
-    <ul className="bp-helpers" aria-label="Its helpers" data-testid="build-helpers">
-      {helpers.map(({ id, words, doing, started }) => (
-        <li key={id}>
-          <BotIcon aria-hidden="true" />
-          <span>
-            <InlineMarkdown text={words} />
-            {doing ? <small>{doing}</small> : null}
-          </span>
-          <time>{started === null ? "" : spanWords(now - started)}</time>
-        </li>
-      ))}
-    </ul>
+    <div className="bp-helpers" data-testid="build-helpers">
+      {helpers.length > 1 ? <h3>{helpers.length} helpers at work</h3> : null}
+      <ul aria-label="Its helpers">
+        {shown.map(({ id, words, started }) => (
+          <li key={id} title={words}>
+            <BotIcon aria-hidden="true" />
+            <span>{words}</span>
+            <time>{started === null ? "" : spanWords(now - started)}</time>
+          </li>
+        ))}
+      </ul>
+      {folds ? (
+        <button
+          type="button"
+          className="bp-more"
+          aria-expanded={all}
+          onClick={() => setAll((on) => !on)}
+        >
+          {all ? "Show fewer" : `${helpers.length - shown.length} more`}
+        </button>
+      ) : null}
+    </div>
   )
 }
 
@@ -169,6 +187,7 @@ export function BuildPage({
       </div>
       <aside className="bp-side">
         {beside ? <ChangedFiles task={task} first={8} /> : null}
+        <BuildCost task={task} />
         <ApprovedPage task={task} />
       </aside>
     </div>

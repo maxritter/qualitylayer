@@ -83,6 +83,11 @@ test("a question the agent asks is not answered in the App, alone or in a batch"
   const inBatch = await post("interaction/turn/answer", { batch: "b", id: "two", choice: 1 })
   expect(inBatch).toMatchObject({ ok: false, error: { code: "held" } })
   expect(await answeredQuestions(ctx, task)).toEqual([])
+
+  // Moving the questions moves them at once, and leaves the approvals where they were.
+  expect((await repo.run(["task", "set", "answers=app"])).json.ok).toBe(true)
+  expect(await post("question/answer", { id: "one", choice: 1 })).toMatchObject({ ok: true })
+  expect(await post("gate", APPROVE)).toMatchObject({ ok: false })
 })
 
 test("the App answers its own questions, and approvals follow their own side", async () => {

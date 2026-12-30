@@ -11,6 +11,7 @@ import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { standardSurface } from "../factory-runtime/stage-hold.ts"
 import { skipsPlanGate } from "../flow.ts"
 import { readGate } from "../gate/gate.ts"
+import { requestUnsaid } from "../gate/unsaid-request.ts"
 import { personNeeds, readNeeds } from "../need/need.ts"
 import { approvedHandover } from "../next/implement.ts"
 import { readRun as readCrossRun } from "../review/cross-runs.ts"
@@ -160,6 +161,8 @@ export async function activeAutonomousStep(
     (await ctx.fs.exists(join(task.dir, "handback.md"))) ||
     (await helperRunning(ctx, task, keyOf(session), 0))
   if (inactive) return null
+  // They asked for changes and have yet to say which: the agent asks them and ends its turn.
+  if (await requestUnsaid(ctx, task)) return null
 
   // A stage that projects onto Plan, Implement or Verify (Standard's, a copy's) keeps those steps'
   // boundaries; only a factory's own stages use the generic rule.

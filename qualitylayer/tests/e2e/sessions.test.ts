@@ -4,7 +4,9 @@
 // command: CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID, or a terminal pane.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
-import { join } from "node:path"
+import { basename, join } from "node:path"
+import { createRun } from "../../src/core/run/registry.ts"
+import { keyOf } from "../../src/core/task/binding.ts"
 import { BINARY, ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 beforeAll(async () => {
@@ -81,10 +83,30 @@ describe("parallel sessions", () => {
     )
     await run(["task", "start", "--title", "Beta flag", "add a --beta flag"], claudeB)
     const slug = alpha.task as string
+    const which = { id: "q1", question: "Which?", choices: ["A", "B"], points: [1] }
+    const ask = JSON.stringify({ id: "b", questions: [which] })
+    await run(["question", "ask", "--batch", ask], claudeA)
     // The handoff's goal names the plan folder: a fresh session takes that task, not the newest.
     // `next` only reads; taking that task binds the session to it.
     const fresh = { CLAUDE_CODE_SESSION_ID: "eeeeeeee-0000-4000-8000-000000000005" }
+    // A plain terminal opened from the App is no agent: it asks nobody to force anything.
+    const home = join(repo.home, ".qualitylayer")
+    const [live = ""] = new Bun.Glob(`projects/*/tasks/${slug}/live`).scanSync({
+      ...{ cwd: home, onlyFiles: false, absolute: true },
+    })
+    const id = `${basename(join(live, "../../.."))}~${slug}`
+    createRun(home, {
+      ...{ agent: "other", cwd: repo.repo, idempotencyKey: "shell" },
+      purpose: { kind: "terminal", shell: true, context: { kind: "task", task: id } },
+    })
     expect((await run(["task", "takeover", slug], fresh)).task).toBe(slug)
+    // The App follows the session that took it, not the one that is gone.
+    const { key } = await Bun.file(join(live, "owner.json")).json()
+    expect(key).toBe(keyOf(fresh.CLAUDE_CODE_SESSION_ID))
+    // The person may answer in the App after all: `next` names the one command for it.
+    await run(["task", "set", "answers=terminal"], fresh)
+    const { moves } = await run(["next"], fresh)
+    expect(JSON.stringify(moves)).toContain("qualitylayer task set answers=app")
     expect((await run(["next"], fresh)).task).toBe(slug)
     expect(await shown(fresh)).toBe("Alpha flag")
   })

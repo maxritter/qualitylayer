@@ -5,11 +5,8 @@ description: 'Start or continue a QualityLayer Chat when explicitly asked ("Usin
 
 The binary: `{{QUALITYLAYER_BIN}}`
 
-When earlier project decisions matter, search and read relevant lessons again after a fresh
-start or compaction. Use `memory_search` and `memory_read`; save reusable corrections with
-`memory_save` and `replaces`, and confirm, retire or restore with `memory_keep`. Without those
-tools, use the matching `qualitylayer memory` commands described by `ql-manage`. A client without
-an automatic lesson hook uses this same CLI fallback.
+When earlier project decisions matter, search the saved lessons first (`memory_search`, or
+`qualitylayer memory --help` without that tool) and save reusable corrections.
 
 ## Start or continue
 

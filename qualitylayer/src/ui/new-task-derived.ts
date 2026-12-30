@@ -60,7 +60,12 @@ function planSource(prompt: string, files: File[], shared: boolean) {
 
 /** A shared page that is no plan is a request of its own: words beside it are optional. */
 const pageSource = (kind: NewTaskKind) => ({
-  ...{ existing: false, plannable: kind === "feature", pasted: false, planFile: null },
+  ...{
+    existing: false,
+    plannable: kind === "feature" || kind === "bugfix",
+    pasted: false,
+    planFile: null,
+  },
   ...{ fromPlan: undefined, empty: false, need: {} },
 })
 
@@ -71,7 +76,7 @@ function newTaskSource(
 ) {
   const buildsNothing = kind === "chat" || kind === "review"
   const existing = !buildsNothing && startMode === "existing"
-  const plannable = kind === "feature" && !existing
+  const plannable = (kind === "feature" || kind === "bugfix") && !existing
   const { pasted, planFile, fromPlan } = existing
     ? planSource(prompt, files, shared)
     : { pasted: prompt.trim() !== "", planFile: null, fromPlan: undefined }

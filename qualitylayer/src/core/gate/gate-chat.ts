@@ -1,4 +1,6 @@
 import type { Ctx } from "../../ctx.ts"
+import { appLinkOpensHere } from "../../server/machines/served.ts"
+import { taskLink } from "../automations/payload.ts"
 import { clockSecond } from "../clock-time.ts"
 import { describePictured } from "../ship/pr-body.ts"
 import { pictureLink } from "../ship/pr-pictures.ts"
@@ -35,6 +37,12 @@ async function screenshotsToo(ctx: Ctx, task: Task): Promise<string> {
   return ` with its ${count === 1 ? "screenshot" : `${count} screenshots`}, on a branch of their own`
 }
 
+/** Where the Plan is shown with its pictures; nothing on a machine whose address opens nothing here. */
+const planPage = async (ctx: Ctx, task: Task): Promise<string> =>
+  appLinkOpensHere(ctx.home)
+    ? ` The Plan with its pictures: ${await taskLink(ctx, `${task.repoId}~${task.slug}`)}`
+    : ""
+
 /** The approval question of the gate, for a person who approves in the agent. */
 export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<ChatQuestion[]> {
   const open = await readGate(ctx, task)
@@ -49,6 +57,7 @@ export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<
         gateId,
         points: [],
         question: "Approve the Plan?",
+        lead: `${task.title}. Nothing is built yet.${await planPage(ctx, task)}`,
         choices: [
           { label: "Approve Plan", detail: `Clears the Plan of ${since} for building.` },
           { label: "Give feedback", detail: "Say what should change first." },
@@ -75,7 +84,7 @@ export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<
       gateId,
       points: [],
       question: "Approve the change?",
-      lead: "Approval accepts the reviewed change.",
+      lead: `${task.title}. Approval accepts the reviewed change.`,
       choices: [
         { label: APPROVE, detail: `The change as reviewed at ${since}. Nothing is pushed` },
         ...prChoice,

@@ -1,9 +1,8 @@
-import { shellStatus } from "../../core/interaction-shell/status.ts"
+import { agentAtWork, shellStatus } from "../../core/interaction-shell/status.ts"
 import { agoShort } from "../../core/live/liveness.ts"
 import type { TaskDetail } from "../api.ts"
 
 const QUIET_THINKING_MS = 15_000
-const GENERIC_HOOK_WORDS = new Set(["you wrote to it", "its turn ended", "the session ended"])
 
 /** A draft names work only while an attached agent is actually working or quietly thinking. */
 export function stepIsWorking(task: TaskDetail, now = Date.now()): boolean {
@@ -13,39 +12,22 @@ export function stepIsWorking(task: TaskDetail, now = Date.now()): boolean {
     task.helpers.some((helper) => helper.state === "running")
   if (!attached) return false
   const status = shellStatus(task, now)
-  if (status.state === "working") return true
+  // An agent whose turn is over while its reviewers read is at work, as the sidebar says too.
+  if (status.state === "working" || status.state === "waits-for-you") return agentAtWork(task, now)
   return (
     status.state === "quiet" && status.doing !== "No active turn" && status.signals?.limit == null
   )
 }
 
-function quietThinkingText(task: TaskDetail, now: number): string | null {
+/**
+ * How long the model has been thinking, once that is worth saying. The commands, files and searches of
+ * the session stand in the Agent panel: on a step's page they say nothing to the person.
+ */
+export function thinkingWords(task: TaskDetail, now: number): string | undefined {
   const signals = task.live?.signals
-  if (signals?.modelWaiting !== true || signals.tool != null) return null
+  if (signals?.modelWaiting !== true || signals.tool != null) return undefined
   const last = shellStatus(task, now).lastActivity
-  if (last === null) return null
+  if (last === null) return undefined
   const age = Math.max(0, now - last)
-  return age >= QUIET_THINKING_MS ? `Thinking for ${agoShort(age)}` : null
-}
-
-const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
-
-function fallbackActivity(task: TaskDetail): string | undefined {
-  const hook = task.live?.signals?.hook
-  const words = hook?.event !== "SessionEnd" ? hook?.words?.trim() || null : null
-  if (words !== null && !GENERIC_HOOK_WORDS.has(words)) return sentence(words)
-  return task.helpers.find((one) => one.state === "running")?.line?.trim() || undefined
-}
-
-/** The tool that runs, how long the model thinks, or what it did last. */
-export const doingWords = (task: TaskDetail, now: number): string | undefined =>
-  task.live?.signals?.tool?.words?.trim() || quietThinkingText(task, now) || fallbackActivity(task)
-
-/** Concise live activity line for a step still being written, or undefined when none is active. */
-export function stepActivity(task: TaskDetail, now = Date.now()): string | undefined {
-  if (!stepIsWorking(task, now)) return undefined
-  const todo = task.live?.signals?.todo?.items.find((item) => item.state === "now")?.text.trim()
-  if (!todo) return doingWords(task, now)
-  const detail = task.live?.signals?.tool?.words?.trim() || quietThinkingText(task, now)
-  return detail && detail !== todo ? `${todo} · ${detail}` : todo
+  return age >= QUIET_THINKING_MS ? `Thinking for ${agoShort(age)}` : undefined
 }

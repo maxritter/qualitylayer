@@ -9,6 +9,7 @@ import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
 import { withManagedRunNext } from "../../core/run/bind.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { watchEnvironment } from "./environment.ts"
 import { requireTask, strictArgs } from "./shared.ts"
 import { showStop } from "./stop-shown.ts"
 
@@ -37,6 +38,12 @@ async function shown(ctx: Ctx, reply: Result<DoneReply>): Promise<Result<DoneRep
   return ok({ ...reply.data, say: `${reply.data.say} ${words}` })
 }
 
+async function handedIn(ctx: Ctx, options: Parameters<typeof doneVerb>[1]) {
+  const task = await requireTask(ctx)
+  if (task.ok) await watchEnvironment(ctx, await pinnedRunOf(ctx, task.data))
+  return shown(ctx, await doneVerb(ctx, options))
+}
+
 export async function doneCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const parsed = strictArgs(args, DONE_USAGE, {
     values: ["leave", "why", "attempt", "output", "not-run"],
@@ -63,5 +70,5 @@ export async function doneCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
     bound = at
     return ok({})
   })
-  return held.ok ? shown(bound, await doneVerb(bound, options)) : held
+  return held.ok ? handedIn(bound, options) : held
 }

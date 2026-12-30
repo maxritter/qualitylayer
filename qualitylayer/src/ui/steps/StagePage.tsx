@@ -19,6 +19,7 @@ import { OriginalRequest } from "../step-page/OriginalRequest.tsx"
 import { planPreparation } from "../step-page/state-preparation.ts"
 import { useSelectionMark } from "../step-page/step-page-hooks.ts"
 import { STEP_TITLES } from "../step-page/titles.ts"
+import { EnvironmentLine } from "./EnvironmentLine.tsx"
 import { ReviewDrafts } from "./factory/ReviewDrafts.tsx"
 import { parseDrafts } from "./factory/review-drafts.ts"
 import { StageMemory } from "./factory/StageMemory.tsx"
@@ -106,6 +107,8 @@ function Rounds({
   props: StagePageProps
   idle: boolean
 }) {
+  // The Plan and the result keep nothing of a round but their one page, which holds the newest.
+  if (view.surface === "plan" || view.surface === "verify") return null
   return (
     <StageRounds
       attempts={view.attempts}
@@ -180,6 +183,7 @@ export function StagePage(props: StagePageProps): ReactElement {
     rootRef: root,
     tools: <Rounds props={props} idle={idle} />,
     decision: reviewMoves(props),
+    banner: <EnvironmentLine task={task} view={view} />,
   }
 
   if (view.body === "list")
@@ -220,7 +224,9 @@ export function StagePage(props: StagePageProps): ReactElement {
           ),
           banner: preparing?.request ? (
             <OriginalRequest key={task.id} request={preparing.request} />
-          ) : null,
+          ) : (
+            frame.banner
+          ),
         }}
       />
     )

@@ -48,6 +48,19 @@ export async function ownEditTimes(
   return times
 }
 
+/** The task whose session last edited each file after `since`; a file no session is known to have edited is not here. */
+export async function lastEditors(
+  ctx: Ctx,
+  repo: { id: string },
+  since: number,
+): Promise<Map<string, string>> {
+  const last = new Map<string, { task: string; at: number }>()
+  for (const { task, files } of await readSessionEditFiles(ctx, repo.id))
+    for (const [path, at] of Object.entries(files))
+      if (at > Math.max(since, last.get(path)?.at ?? 0)) last.set(path, { task, at })
+  return new Map([...last].map(([path, { task }]) => [path, task]))
+}
+
 /**
  * The files sessions of other tasks edited in this repository and no session of `task` ever did:
  * another build's work on the same branch, which this task's review leaves out of its diff. A file

@@ -86,7 +86,7 @@ const KINDS: readonly [RegExp, Leave][] = [
   // The name of its helper alone is the reviewer too.
   [/^(?:review:|(?=(?:[js]\d+|review)-))(.+)$/, leaveReview],
   [/^file:(.+)$/, leaveFile],
-  [/^(page)$/, (ctx, task, id, why) => leaveEvent(ctx, task, { id, why })],
+  [/^(page|environment)$/, (ctx, task, id, why) => leaveEvent(ctx, task, { id, why })],
 ]
 
 /** `found`: the findings that are open now; any other `finding:` is none. */

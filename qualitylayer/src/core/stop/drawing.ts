@@ -85,7 +85,8 @@ export const rechecks = (
 ): boolean =>
   task.stage === "verify" &&
   task.verifyMode === "rechecking" &&
-  (task.gate?.decision === "changes" || workedOn({ ...task, signals: task.live?.signals }, now))
+  ((task.gate?.decision === "changes" && task.gate.unsaid !== true) ||
+    workedOn({ ...task, signals: task.live?.signals }, now))
 
 /**
  * The open stop is still the agents': they draw its page or check the change again, and ask nothing. An

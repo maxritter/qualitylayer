@@ -1,0 +1,72 @@
+/* A notice, not a card to answer (AskedThere.tsx): nothing in it has a border, a key or a hover. */
+.at {
+  box-sizing: border-box;
+  width: min(var(--qx-measure, 1200px), calc(100% - 48px));
+  margin: 32px auto 0;
+  color: var(--ql-text);
+  font-size: 14px;
+}
+.at:focus {
+  outline: none;
+}
+.at > header {
+  display: flex;
+  gap: 12px;
+}
+.at > header > svg {
+  flex: none;
+  margin-top: 1px;
+}
+.at h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.at p {
+  margin: 4px 0 0;
+  color: var(--ql-text-muted);
+  line-height: 1.5;
+}
+.at ol {
+  display: grid;
+  gap: 14px;
+  margin: 22px 0 0;
+  padding: 0 0 0 34px;
+  color: var(--ql-text-muted);
+  line-height: 1.55;
+  list-style: none;
+}
+.at ol[data-many] {
+  padding-left: 54px;
+  list-style: decimal;
+}
+.at li::marker {
+  color: var(--ql-text-dim);
+}
+.at :is(h2, p, li > :not(details)) {
+  max-width: 760px;
+}
+.at details {
+  margin-top: 8px;
+}
+.at summary {
+  width: fit-content;
+  color: var(--ql-accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+.at figure {
+  margin: 12px 0 0;
+}
+.at figcaption {
+  margin-bottom: 6px;
+  color: var(--ql-text);
+  font-size: 13px;
+}
+.at > footer {
+  margin: 22px 0 0;
+  padding-left: 34px;
+  color: var(--ql-text-dim);
+  font-size: 12.5px;
+}

@@ -2,6 +2,7 @@
 import {
   BotIcon,
   MinusIcon,
+  MonitorPlayIcon,
   PencilIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -160,10 +161,20 @@ function StageCard({ spec, drawn, runs, selectedStageId, highlighted, onSelectSt
             <span>{blockText}</span>
           </>
         ) : null}
+        {needsEnvironment(spec, stage) ? (
+          <span className="fac-bp-who">
+            <MonitorPlayIcon size={13} aria-hidden="true" />
+            Needs the environment
+          </span>
+        ) : null}
       </div>
     </button>
   )
 }
+
+/** The stage, or a review it hands out, looks at the running product. */
+const needsEnvironment = (spec: FactorySpec, stage: FactoryStageDef): boolean =>
+  stage.needs !== undefined || (stage.parallel ?? []).some((id) => spec.reviews[id]?.needs)
 
 /** A stage inside another one: a click selects the stage that holds it. */
 function InnerStage({

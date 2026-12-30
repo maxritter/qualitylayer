@@ -1,6 +1,7 @@
 import { CopyIcon, PlayIcon } from "lucide-react"
 import { agentName } from "../../../core/live/liveness.ts"
 import { stagePrompt } from "../../../core/run/launch-spec.ts"
+import { agentGone } from "../../../core/task/asked-there.ts"
 import type { TaskDetail } from "../../api.ts"
 import type { ClipboardCopy } from "../../clipboard.ts"
 import { Disclosure } from "../../kit/Fold.tsx"
@@ -27,7 +28,7 @@ export function ApprovedOutside({
           hour12: false,
         })}`
   const compact = task.start?.compact === true
-  const compactLine = `Building directly in ${agent}.`
+  const gone = agentGone(task.live?.signals, Date.now())
   const plan = task.implementStart
   const prompt =
     plan?.agents.find((choice) => choice.agent === "other")?.prompt ??
@@ -47,12 +48,14 @@ export function ApprovedOutside({
       </header>
       <div className="grid gap-1">
         <h2 className="m-0 text-[15px] font-semibold">
-          {compact ? "Compact, then build" : `Building next in ${agent}`}
+          {gone ? `${agent}'s session ended` : `Building next in ${agent}`}
         </h2>
         <p className="m-0">
-          {compact
-            ? `${compactLine} You can also say “continue the plan” in ${agent} at any time.`
-            : "The same conversation will build it."}
+          {gone
+            ? "Nobody builds yet. Start the build here, or give the prompt below to your agent."
+            : compact
+              ? `It starts from the Plan. You can also say “continue the plan” in ${agent} at any time.`
+              : "The same conversation will build it."}
         </p>
       </div>
       {onBuildHere !== undefined ? (
@@ -61,33 +64,30 @@ export function ApprovedOutside({
           data-testid="outside-build-escape"
         >
           <div className="grid gap-0.5">
-            <h2 className="m-0 text-[13.5px] font-semibold">Build in QualityLayer instead</h2>
-            <p className="m-0 text-[12.5px] text-muted-foreground">
-              Stop the outside session first if it already started building.
-            </p>
+            <h2 className="m-0 text-[13.5px] font-semibold">
+              {gone ? "Build in QualityLayer" : "Build in QualityLayer instead"}
+            </h2>
+            {gone ? null : (
+              <p className="m-0 text-[12.5px] text-muted-foreground">
+                Stop the outside session first if it already started building.
+              </p>
+            )}
           </div>
           <button type="button" className="q-btn sm shrink-0" onClick={onBuildHere}>
             <PlayIcon size={13} aria-hidden="true" />
-            Start building here instead
+            {gone ? "Start building here" : "Start building here instead"}
           </button>
         </div>
       ) : null}
       <Disclosure
-        head="Other ways to build"
+        head="Another session or agent"
         className="w-full border-t border-line pt-3"
         summaryProps={{ className: "w-fit font-medium" }}
       >
         <div className="grid gap-4 pt-3">
-          <div className="grid gap-1">
-            <h2 className="m-0 text-[15px] font-semibold">
-              {compact ? "Build without compacting" : "Compact first"}
-            </h2>
-            <p className="m-0">{compact ? `Building directly in ${agent}.` : compactLine}</p>
-          </div>
           <div className="grid min-w-0 gap-1">
-            <h2 className="m-0 text-[15px] font-semibold">Another session or agent</h2>
             <p className="m-0">
-              {compact
+              {compact || gone
                 ? "Paste this prompt in the other session."
                 : `If ${agent} has started building, stop it before starting another session.`}
             </p>

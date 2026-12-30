@@ -3,6 +3,7 @@
 // the logic suites test them.
 
 import { agentIdOf } from "../../core/interaction-shell/status.ts"
+import { currentRequest } from "../../core/ship/pr-merge-order.ts"
 import type { TaskSummary } from "../api.ts"
 
 const MINUTE = 60_000
@@ -56,7 +57,7 @@ export const changeKey = (task: TaskSummary): string =>
       ? task.live.signals.end.at
       : "",
     task.closing?.shipped ?? "",
-    pullKey(task.pullRequest),
+    pullKey(currentRequest(task.pullRequest)),
   ].join("|")
 
 /** "now", "4 min", "3 h", "2 d": how long ago, in the row's few characters. */
@@ -93,7 +94,7 @@ function stateOf(pr: NonNullable<TaskSummary["pullRequest"]>): PrState {
 
 /** The pull request a row names; none while it has no number to show. */
 export function prFacts(task: Pick<TaskSummary, "pullRequest">): PrFacts | null {
-  const pr = task.pullRequest
+  const pr = currentRequest(task.pullRequest)
   if (pr === undefined || pr.number === null) return null
   const state = stateOf(pr)
   return { number: pr.number, state, title: `Pull request #${pr.number} · ${STATE_WORDS[state]}` }

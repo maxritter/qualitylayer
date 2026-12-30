@@ -160,6 +160,9 @@ function buildSidebarNode(opts: {
       onAddProject={nt.openAddProject}
       tasks={q.allTasks}
       reading={q.firstRead}
+      onRetryTasks={
+        q.tasks.data === null && q.tasks.error !== null ? () => q.tasks.reload() : undefined
+      }
       projects={q.projects.data ?? []}
       filter={filter}
       onFilter={setFilter}

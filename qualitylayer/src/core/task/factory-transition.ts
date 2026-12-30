@@ -59,7 +59,9 @@ function stageEvent(
       decidedBy,
       gateKey: gateKeyOf(run, attempt, gate),
     }
-  if (gate || attempt.surface === "checks" || attempt.surface === "reviews") return null
+  // The build ends at a gate of its own: the run waits there, and its page takes the decision.
+  const elsewhere = gate !== undefined && stage.surface !== "build"
+  if (elsewhere || attempt.surface === "checks" || attempt.surface === "reviews") return null
   return { type: "stage.completed", attemptId: attempt.attemptId }
 }
 

@@ -4,7 +4,9 @@
 import { useState } from "react"
 import { toast } from "sonner"
 import { launchAgent, stagePrompt } from "../../core/run/launch-spec.ts"
-import { fixWords, isWaiting, type PrFix, type PullRequestLife } from "../../core/ship/pr-words.ts"
+import { forgeNameOf } from "../../core/ship/pr-address.ts"
+import { currentRequest } from "../../core/ship/pr-merge-order.ts"
+import { fixWords, isWaiting, type PullRequestLife } from "../../core/ship/pr-words.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import { ContinueCommand } from "./ContinueCommand.tsx"
 import { buildWaitingEntries } from "./PullRequestTurnParts.tsx"
@@ -23,14 +25,20 @@ export function waitingTitle(life: PullRequestLife): string {
     w.failing > 0 ? plural(w.failing, "failing check", "failing checks") : null,
     w.changes ? "a request for changes" : null,
     w.conflict === true ? "a conflict with its base" : null,
+    w.person === undefined ? null : "a gate",
   ].filter((part): part is string => part !== null)
   if (parts.length === 0) return "A fix is ready to push"
-  const count = w.threads + w.failing + (w.changes ? 1 : 0) + (w.conflict === true ? 1 : 0)
+  const single = w.changes || w.conflict === true || w.person !== undefined
+  const count = w.threads + w.failing + (single ? 1 : 0)
   const said =
     parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? "")
   const verb = parts.length === 1 && count === 1 ? "waits" : "wait"
   return `${said.charAt(0).toUpperCase()}${said.slice(1)} ${verb} on you`
 }
+
+/** Something of what waits is work for the agent; a gate that needs the person alone is not. */
+const forAgent = ({ waiting: { threads, failing, changes, conflict } }: PullRequestLife) =>
+  threads + failing > 0 || changes || conflict === true
 
 function WaitingBody({
   task,
@@ -56,29 +64,34 @@ function WaitingBody({
           </li>
         ) : null}
       </ul>
-      <p className="pr-in">
-        In your agent, in <code>{task.projectName}</code>
-      </p>
-      <ContinueCommand
-        command={command}
-        testId="review-command"
-        copiedMessage="Copied. Paste it in your agent."
-      />
+      {forAgent(life) ? (
+        <>
+          <p className="pr-in">
+            In your agent, in <code>{task.projectName}</code>
+          </p>
+          <ContinueCommand
+            command={command}
+            testId="review-command"
+            copiedMessage="Copied. Paste it in your agent."
+          />
+        </>
+      ) : null}
     </div>
   )
 }
 
 function WaitingFooter({
-  fix,
+  life,
   asking,
   busy,
   onAct,
 }: {
-  fix: PrFix | undefined
+  life: PullRequestLife
   asking: boolean
   busy: "push" | "leave" | null
   onAct: (what: "push" | "leave") => void
 }) {
+  const { fix } = life
   return (
     <footer className="pr-turn-f">
       {fix ? (
@@ -103,8 +116,10 @@ function WaitingFooter({
           Leave them for now
         </button>
       ) : null}
-      {asking ? (
-        <span className="pr-hint">Settled answers are posted on GitHub in your name.</span>
+      {forAgent(life) ? (
+        <span className="pr-hint">
+          Settled answers are posted on {forgeNameOf(life.url)} in your name.
+        </span>
       ) : null}
       {fix ? (
         <span
@@ -122,22 +137,22 @@ function WaitingFooter({
 async function performPullRequestAction(
   api: Api,
   taskId: string,
-  /** The fix to push as the card names it; none leaves what waits for now. */
-  fix: PrFix | undefined,
+  { url, fix }: Pick<PullRequestLife, "url" | "fix">,
+  what: "push" | "leave",
   reload: (() => void) | undefined,
 ): Promise<string | null> {
   try {
-    if (fix !== undefined) {
+    if (what === "push" && fix !== undefined) {
       await api.pushFix(taskId, { head: fix.head, to: fix.to })
-      toast.success("Pushed. GitHub runs the checks again.")
+      toast.success(`Pushed. ${forgeNameOf(url)} runs the checks again.`)
     } else {
-      await api.leavePullRequest(taskId)
+      await api.leavePullRequest(taskId, url)
     }
     reload?.()
     return null
   } catch (cause) {
     // What the push would send may be another commit or place now: the card names it again.
-    if (fix !== undefined) reload?.()
+    if (what === "push") reload?.()
     return cause instanceof Error ? cause.message : "That did not go through. Try again."
   }
 }
@@ -157,7 +172,7 @@ function Waiting({
   const [busy, setBusy] = useState<"push" | "leave" | null>(null)
   const [error, setError] = useState<string | null>(null)
   const w = life.waiting
-  const asking = w.threads + w.failing > 0 || w.changes || w.conflict === true
+  const asking = forAgent(life) || w.person !== undefined
   const command = stagePrompt(
     launchAgent(task.session?.agent ?? "claude-code"),
     task.slug,
@@ -166,12 +181,7 @@ function Waiting({
   const act = async (what: "push" | "leave") => {
     setBusy(what)
     setError(null)
-    const err = await performPullRequestAction(
-      api,
-      task.id,
-      what === "push" ? life.fix : undefined,
-      reload,
-    )
+    const err = await performPullRequestAction(api, task.id, life, what, reload)
     if (err !== null) setError(err)
     setBusy(null)
   }
@@ -199,7 +209,7 @@ function Waiting({
           {error}
         </p>
       ) : null}
-      <WaitingFooter fix={life.fix} asking={asking} busy={busy} onAct={(what) => void act(what)} />
+      <WaitingFooter life={life} asking={asking} busy={busy} onAct={(what) => void act(what)} />
     </section>
   )
 }
@@ -214,8 +224,8 @@ export function PullRequestTurn({
   api: Api | undefined
   reload: (() => void) | undefined
 }) {
-  const life = task.pullRequest
-  if (task.stage !== "shipped" || life?.state !== "open" || api === undefined) return null
+  const life = currentRequest(task.pullRequest)
+  if (task.stage !== "shipped" || life === undefined || api === undefined) return null
   return isWaiting(life.waiting) ? (
     <Waiting task={task} life={life} api={api} reload={reload} />
   ) : null

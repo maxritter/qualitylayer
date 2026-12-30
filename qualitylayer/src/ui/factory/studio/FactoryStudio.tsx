@@ -1,11 +1,12 @@
 // The Studio of one factory: its header, and the tab that is open.
 import { InfoIcon } from "lucide-react"
-import type { ReactElement } from "react"
+import { type ReactElement, useEffect } from "react"
 import { Button } from "../../components/ui/button.tsx"
 import { FactoryAuthorDrawer } from "../FactoryAuthorDrawer.tsx"
 import { FactoryAutomationsTab } from "../FactoryAutomationsTab.tsx"
 import { FactoryDefinitionTab } from "../FactoryDefinitionTab.tsx"
 import { FactoryPageEditor } from "../FactoryPageEditor.tsx"
+import { FactoryRepoPick } from "../FactoryRepoSelect.tsx"
 import { FactoryRunsTab } from "../FactoryRunsTab.tsx"
 import { FactoryPagesContext } from "../factory-pages.ts"
 import { StudioHeader } from "./StudioHeader.tsx"
@@ -66,8 +67,16 @@ function RunsTab({ props: { onOpenTask }, studio, loaded }: TabProps) {
   )
 }
 
-function AutomationsTab({ studio, loaded }: TabProps) {
-  const { api, activeRef, detail, view } = studio
+function AutomationsTab({ props, studio, loaded }: TabProps) {
+  const { api, activeRef, scope, detail, view } = studio
+  const { nav, navigate, projects } = props
+  // A built-in or personal factory runs in any repository, so its switch needs one.
+  const anywhere = loaded.spec.builtIn || scope.personal !== undefined
+  const chosen = activeRef.projectId
+  const only = anywhere && chosen === "" && projects.length === 1 ? projects[0]?.id : undefined
+  useEffect(() => {
+    if (only !== undefined) navigate({ ...nav, project: only, tab: "automations" }, true)
+  }, [only, nav, navigate])
 
   async function setEnabled(automationId: string, enabled: boolean, digest: string) {
     const updated = await api.setAutomationEnabled(activeRef, automationId, enabled, digest)
@@ -83,7 +92,19 @@ function AutomationsTab({ studio, loaded }: TabProps) {
       spec={loaded.spec}
       definitionDigest={detail.treeDigest}
       automations={detail.automations}
-      repositoryChosen={Boolean(activeRef.projectId)}
+      repository={{
+        chosen: chosen !== "",
+        pick: anywhere ? (
+          <div className="pg-scope">
+            <FactoryRepoPick
+              projects={projects}
+              value={chosen}
+              unchosen="Choose a repository"
+              onChange={(project) => navigate({ ...nav, project, tab: "automations" }, true)}
+            />
+          </div>
+        ) : null,
+      }}
       onToggleEnabled={setEnabled}
       onTestTrigger={(automationId) => api.testTrigger(activeRef, automationId)}
       onHighlightStage={view.setHighlightedStageId}

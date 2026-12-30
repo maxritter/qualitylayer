@@ -33,16 +33,20 @@ export function costHeadline(cost: TaskCost): string {
   return costWords({ ...cost.total, usd: knownUsd(cost) })
 }
 
+/** What the dollars mean, for people with a subscription and with an API key alike. */
+export const API_COST_HINT =
+  "What these tokens cost at API list prices. With a subscription you pay nothing extra."
+
 function CostHeadlineSummary({ cost }: { cost: TaskCost }) {
   const hasCredits = cost.total.nativeCredits?.amount !== undefined
   const label = hasCredits
     ? cost.total.estimateUsd !== undefined
       ? "Usage value + list estimate"
       : "AI-credit usage value"
-    : "so far"
+    : "equivalent API cost"
   const hint = hasCredits
     ? "Copilot credit value; not an additional charge. Other usage at API prices."
-    : "Estimated at list price."
+    : API_COST_HINT
   return (
     <div className="grid gap-0.5" data-testid="cost-headline">
       <b className="text-[26px] font-semibold leading-tight tracking-[-0.03em] tabular-nums">

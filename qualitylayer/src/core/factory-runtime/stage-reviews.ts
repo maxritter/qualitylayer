@@ -53,7 +53,8 @@ function whyIdle(
   files: readonly string[],
 ): string | null {
   if (review.point === "plan") return "Reads the Plan, not the change."
-  const unmet = skipReason(review.when, files, chosenParameters(run))
+  const about = { params: chosenParameters(run), type: run.taskType }
+  const unmet = skipReason(review.when, files, about)
   if (unmet !== null) return unmet
   const due = modeOf(run, review) === "always" || largeOrSensitive(files)
   return due ? null : "Auto: a small change that touches nothing sensitive."

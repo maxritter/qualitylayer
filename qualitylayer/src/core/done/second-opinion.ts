@@ -62,14 +62,24 @@ async function stopReviewer(ctx: Ctx, { state, pid }: ReviewRun): Promise<void> 
   }
 }
 
-/** Take back a second opinion that read another checkout than the task's; its answer is kept under records/. */
-export async function withdrawSecondOpinion(ctx: Ctx, task: Task): Promise<void> {
-  const run = await readRun(ctx, task, "verify")
+/**
+ * Take back a review whose reader or checkout is not the task's any more; its answer is kept under
+ * records/, and the next one due starts anew.
+ */
+export async function withdrawSecondOpinion(
+  ctx: Ctx,
+  task: Task,
+  point: "plan" | "verify" = "verify",
+): Promise<void> {
+  const run = await readRun(ctx, task, point)
   if (run !== null) await stopReviewer(ctx, run)
-  await ctx.fs.remove(runPath(task, "verify"))
-  const answer = reviewFile(task, "verify")
+  await ctx.fs.remove(runPath(task, point))
+  const answer = reviewFile(task, point)
   if (!(await ctx.fs.exists(answer))) return
   const kept = join(task.dir, RECORDS_DIR)
   await ctx.fs.mkdir(kept)
-  await rename(answer, join(kept, `second-opinion-${ctx.clock.now()}.md`))
+  await rename(
+    answer,
+    join(kept, `${point === "plan" ? "plan-review" : "second-opinion"}-${ctx.clock.now()}.md`),
+  )
 }

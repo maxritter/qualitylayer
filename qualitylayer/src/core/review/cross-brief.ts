@@ -2,16 +2,19 @@
 
 import { phaseText } from "#workflow"
 import type { Ctx } from "../../ctx.ts"
-import { reviewFocus } from "../factory-runtime/verify-stage.ts"
+import { focusOf, reviewFocus } from "../factory-runtime/verify-stage.ts"
 import { secondChangesSection } from "../git/second-code.ts"
 import { defaultVerifyBase } from "../git/verify-range.ts"
 import { instructionsSection } from "../instructions.ts"
+import { ticketSection } from "../integrations/ticket-file.ts"
 import type { Task } from "../task/store.ts"
 import { changeSection } from "./cross-diff.ts"
 import { existingDocuments } from "./cross-documents.ts"
 import type { ReviewKind, ReviewPoint, StageReviewPoint } from "./cross-step.ts"
+import { planReviewsNamed } from "./factory-planners.ts"
 import { mockupSection, mockupShots } from "./mockup-shots.ts"
 import type { PlanReviewInput } from "./plan-input.ts"
+import { plannersSet } from "./planners.ts"
 
 type TaskPoint = Exclude<ReviewPoint, StageReviewPoint>
 
@@ -56,6 +59,8 @@ export async function briefFor(
       "Read the saved Plan documents listed here. Links in them resolve from their original locations in the task folder.",
     )
   }
+  const ticket = await ticketSection(ctx, task)
+  if (ticket !== "") parts.push(ticket)
   if (point === "plan") {
     const mockups = mockupSection(await mockupShots(ctx, task))
     if (mockups !== null) parts.push(mockups)
@@ -66,7 +71,12 @@ export async function briefFor(
   }
   const instructions = await instructionsSection(ctx, task, point === "plan" ? "plan" : "verify")
   if (instructions !== null) parts.push(instructions)
-  const focus = point === "verify" ? await reviewFocus(ctx, task, ["second-opinion"]) : null
+  const named =
+    point === "plan" && !(await plannersSet(ctx, task)) ? await planReviewsNamed(ctx, task) : null
+  const focus =
+    named === null
+      ? await reviewFocus(ctx, task, ["second-opinion"])
+      : focusOf(named.run, named.reviews)
   if (focus !== null) parts.push(focus)
   parts.push(`The repository is \`${task.repoRoot}\`. Change no file.`)
   return parts.join("\n\n")
@@ -80,9 +90,11 @@ export async function secondRoundBrief(
   input?: PlanReviewInput,
 ): Promise<string> {
   const files = await existingDocuments(ctx, task, "plan", input)
+  const ticket = await ticketSection(ctx, task)
   return [
     phaseText("cross-review-round") ?? "",
     `## The Plan's files\n\n${files.map((f) => `- \`${f}\``).join("\n")}`,
+    ...(ticket === "" ? [] : [ticket]),
     findings,
     `The repository is \`${task.repoRoot}\`. Change no file.`,
   ].join("\n\n")

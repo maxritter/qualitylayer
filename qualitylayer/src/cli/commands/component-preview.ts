@@ -118,8 +118,8 @@ export async function handlePreview(ctx: Ctx, args: string[]): Promise<Result<un
   const read = await previewData(ctx, scope.root, flagValue(args, "--data"), parsed.example)
   if (!read.ok) return read
   if (parsed.renderSpec) return sectionReply(parsed, parsed.renderSpec, read.data, theme)
-  const fallback =
-    parsed.rawFiles["prompt.md"]?.content ?? parsed.rawFiles["brief.md"]?.content ?? ""
+  const own = ["prompt.md", "brief.md", "SKILL.md"].find((name) => parsed.rawFiles[name])
+  const fallback = own ? (parsed.rawFiles[own]?.content ?? "") : ""
   return ok({
     component: parsed.descriptor.ref,
     theme,

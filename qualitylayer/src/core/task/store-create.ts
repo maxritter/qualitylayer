@@ -3,7 +3,11 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import type { FactoryLaunchSelection, ResolvedFactoryRun } from "../../factory-contracts.ts"
+import type {
+  FactoryLaunchSelection,
+  FactorySpec,
+  ResolvedFactoryRun,
+} from "../../factory-contracts.ts"
 import { readConfig } from "../config.ts"
 import type { Answers } from "../config-values.ts"
 import { type Frontmatter, parseDoc, withFrontmatter } from "../docs/frontmatter.ts"
@@ -86,9 +90,19 @@ async function writeNewPlan(
   ctx: Ctx,
   repo: RepoRef,
   task: Task,
-  { frontmatter, request, kind }: { frontmatter: Frontmatter; request: string; kind: NewFile },
+  {
+    frontmatter,
+    request,
+    kind,
+    factory,
+  }: {
+    frontmatter: Frontmatter
+    request: string
+    kind: NewFile
+    factory?: FactorySpec | undefined
+  },
 ): Promise<void> {
-  const checks = kind === "words" ? [] : await knownChecks(ctx, repo)
+  const checks = kind === "words" ? [] : await knownChecks(ctx, repo, factory)
   const words = `# ${task.title}\n\n## Your request\n\n${quoteRequest(request)}\n`
   const body =
     kind === "agreement"
@@ -150,6 +164,7 @@ async function startPinnedRun(ctx: Ctx, task: Task, launchId: string): Promise<v
   const started = await advanceFactoryRun(ctx, task.runtimeDir, {
     inputId: `start:${bound.record.run.runId}`,
     expectedRevision: 0,
+    taskType: task.type,
     event: { type: "start" },
   })
   if (!started.ok) throw new Error(started.message)
@@ -210,6 +225,7 @@ export async function createTask(
   await ctx.fs.mkdir(runtimeDir)
   await registerProject(ctx, repo)
   await writeNewPlan(ctx, repo, task, {
+    factory: run?.pinnedSpec,
     frontmatter: newTaskFrontmatter(ctx, task, request, options),
     request,
     kind: oneStep ? "words" : plansNothing(run) ? "checks" : "agreement",

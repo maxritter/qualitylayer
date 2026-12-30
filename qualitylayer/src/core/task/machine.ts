@@ -118,9 +118,11 @@ async function retriesClosing(
   return ctx.fs.exists(join(task.runtimeDir, "closing-pending"))
 }
 
+const asOf = (task: Task, input: ReducerInput): ReducerInput => ({ ...input, taskType: task.type })
+
 /** The reducer moved the run: the task's step follows it. */
 function advanceByInput(ctx: Ctx, task: Task, input: ReducerInput): Promise<ReducerResult> {
-  return advanceFactoryRun(ctx, task.runtimeDir, input, async (run) => {
+  return advanceFactoryRun(ctx, task.runtimeDir, asOf(task, input), async (run) => {
     if (run.runId !== task.factory?.runId) return false
     const to = projection(run, task.stage)
     if (to !== task.stage) {
@@ -211,7 +213,7 @@ async function projectFactoryTransition(
       message: "Reload this task and complete its active factory attempt before continuing.",
     })
   let saved: Result<Task> | undefined
-  const reduced = await advanceFactoryRun(ctx, task.runtimeDir, input, async (run) => {
+  const reduced = await advanceFactoryRun(ctx, task.runtimeDir, asOf(task, input), async (run) => {
     saved = await commit(projection(run, task.stage))
     return saved.ok
   })

@@ -5,20 +5,34 @@
 // fix attempts for the pull request). Each answer is kept beside the pull request's record
 // (`pr-watch-record.ts`), so the App shows the watch and a later run counts the attempts it finds.
 //
-// Reads of GitHub are bounded: one `gh pr view` per cadence (cached for that long), one read of a
+// Reads of the host are bounded: one look at the request per cadence (cached for that long), one read of a
 // failed run's log per run and answer, and nothing at all when no task is being watched: the loop
 // lives in the agent's own command, not in the server.
 
-import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { type Ctx, ok, type Result } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
-import type { PrCheck } from "./pr-record.ts"
-import type { PrRemark } from "./pr-threads.ts"
+import { forgeNameOf, readByGh } from "./pr-address.ts"
+import { mergesAfter, ownerOf } from "./pr-beside.ts"
+import { gateChecks, gatesNow, personGate } from "./pr-gate-words.ts"
+import { askGates } from "./pr-gates.ts"
+import { recordSeen } from "./pr-life.ts"
+import { type PrCheck, type PrGate, readPullRequestRecord } from "./pr-record.ts"
+import {
+  bad,
+  fresh,
+  gaveUp,
+  inOrder,
+  left,
+  onHold,
+  type WatchAnswer,
+  type WatchStatus,
+  watchedUrl,
+} from "./pr-watch-answer.ts"
 import {
   cadenceOf,
   conflictFiles,
   type FailingCheck,
   failingWithLogs,
-  gaveUpSay,
   greenWords,
   nap,
   reviewersSaid,
@@ -32,47 +46,8 @@ import {
   type WatchRecord,
   writeWatch,
 } from "./pr-watch-record.ts"
-import { readByGh, unreadWords } from "./pr-words.ts"
-import { ghInstalled, pullRequestOf, storedUrl } from "./pull-request.ts"
 
-export type { FailingCheck } from "./pr-watch-github.ts"
 export { MAX_ATTEMPTS }
-
-/** Every status the command answers with; the text Ship gives the agent names each one. */
-export const WATCH_STATUSES = [
-  "green",
-  "pending",
-  "failing",
-  "conflict",
-  "gave-up",
-  "no-checks",
-  "timed-out",
-  "merged",
-  "closed",
-] as const
-
-export type WatchStatus = (typeof WATCH_STATUSES)[number]
-
-export type WatchAnswer = {
-  status: WatchStatus
-  url: string
-  number: number | null
-  /** Fix attempts used so far, of three. */
-  attempt: number
-  attempts_left: number
-  failing?: FailingCheck[]
-  conflict?: { base: string; files: string[] }
-  /** On gave-up: the checks that still fail. */
-  still_failing?: string[]
-  /** On pending and timed-out: the checks that still run. */
-  running?: string[]
-  /** On green: review threads the author has not triaged yet. */
-  open_threads?: number
-  /** On green: comments and review texts on the pull request not told before. */
-  remarks?: PrRemark[]
-  /** One line for the agent to say or act on. */
-  say: string
-}
 
 export type WatchOptions = {
   /** Before the first read after a push, so the checks have started: 5 minutes. */
@@ -97,39 +72,6 @@ const EMPTY_READS = 3
 /** Reads gh cannot answer before the watch gives up on it. */
 const UNREADABLE_READS = 3
 
-const bad = (message: string) => err({ code: "bad_args" as const, message })
-
-const fresh = (url: string, now: number): WatchRecord => ({
-  url,
-  state: "watching",
-  attempt: 0,
-  max: MAX_ATTEMPTS,
-  failing: [],
-  base: "",
-  files: [],
-  at: now,
-  started: now,
-  attempts: [],
-  told: [],
-})
-
-const left = (w: Pick<WatchRecord, "attempt">) => Math.max(0, MAX_ATTEMPTS - w.attempt)
-
-/** What a watch that gave up says, from the record alone: a stop on a conflict names no failing check. */
-function gaveUp(w: WatchRecord, number: number | null): WatchAnswer {
-  const conflict = w.failing.length === 0
-  return {
-    status: "gave-up",
-    url: w.url,
-    number,
-    attempt: w.attempt,
-    attempts_left: 0,
-    still_failing: w.failing,
-    ...(conflict ? { conflict: { base: w.base, files: w.files } } : {}),
-    say: gaveUpSay(w),
-  }
-}
-
 /**
  * Watch the task's pull request until its checks settle, then answer what to do. Each failing or
  * conflicting answer is one fix attempt, three at most per pull request; the answer after the third
@@ -142,14 +84,22 @@ export async function watchPullRequest(
 ): Promise<Result<WatchAnswer>> {
   const url = await watchedUrl(ctx, task)
   if (!url.ok) return url
+  const held = await onHold(ctx, task, url.data)
+  if (held !== null) return held
   const r = await beginRound(ctx, task, url.data, given)
   if (r.w.state === "gave-up") return ok(gaveUp(r.w, null))
   let unreadable = 0
   for (;;) {
     const snapshot = await snapshotOf(ctx, task, r.url, r.opts.cadenceMs)
     unreadable = snapshot === null ? unreadable + 1 : 0
-    if (unreadable >= UNREADABLE_READS) return bad("gh could not read the pull request.")
-    const settled = snapshot === null ? null : await settle(r, snapshot)
+    if (unreadable >= UNREADABLE_READS)
+      return bad(
+        readByGh(r.url)
+          ? "gh could not read the pull request."
+          : `The pull request could not be read: ${(await readPullRequestRecord(ctx, task))?.unread}`,
+      )
+    const settled =
+      (await onHold(ctx, task, r.url)) ?? (snapshot === null ? null : await settle(r, snapshot))
     if (settled !== null) return settled
     await save(r, {})
     await nap(ctx, task, r.opts.cadenceMs)
@@ -166,16 +116,6 @@ type Round = {
   /** When this call began; one call's limit is counted from here. */
   begun: number
   empty: number
-}
-
-/** The pull request to watch: the one remembered for the task, else the one its branch has. */
-async function watchedUrl(ctx: Ctx, task: Task): Promise<Result<string>> {
-  const kept = await storedUrl(ctx, task)
-  if (kept !== null && !readByGh(kept)) return bad(unreadWords(kept))
-  if (!ghInstalled(ctx))
-    return bad("gh is not installed here, so the pull request cannot be watched.")
-  const url = kept ?? (await pullRequestOf(ctx, task, true))?.url ?? null
-  return url === null ? bad("This task has no pull request to watch.") : ok(url)
 }
 
 /**
@@ -232,10 +172,13 @@ function answer(
 
 /** What one read of the pull request settles: its answer, or null to read again after the cadence. */
 async function settle(r: Round, snapshot: Snapshot): Promise<Result<WatchAnswer> | null> {
-  if (snapshot.state !== "open")
-    return answer(r, snapshot.state, snapshot, {
-      say: `The pull request is ${snapshot.state}. Nothing more to watch.`,
-    })
+  if (snapshot.state !== "open") {
+    const over = async () =>
+      answer(r, snapshot.state as "merged" | "closed", snapshot, {
+        say: `The pull request is ${snapshot.state}. Nothing more to watch.`,
+      })
+    return snapshot.state === "merged" ? gatesSettled(r, snapshot, over) : over()
+  }
   if (snapshot.mergeable === "CONFLICTING") return attemptFor(r, "conflict", snapshot, [])
   return (await checksSettled(r, snapshot)) ?? (await limitReached(r, snapshot))
 }
@@ -249,20 +192,63 @@ async function checksSettled(r: Round, snapshot: Snapshot): Promise<Result<Watch
   r.empty = 0
   if (snapshot.checks.some((c) => c.result === "running")) return null
   const failed = snapshot.checks.filter((c) => c.result === "failed")
-  return failed.length > 0 ? attemptFor(r, "failing", snapshot, failed) : green(r, snapshot)
+  return failed.length > 0
+    ? attemptFor(r, "failing", snapshot, failed)
+    : gatesSettled(r, snapshot, () => green(r, snapshot))
+}
+
+/**
+ * The factory's gates whose turn it is, after the builds or after the merge: the answer when one failed
+ * or waits for the person, `passed` once all are through, null while one has no answer yet.
+ */
+async function gatesSettled(
+  r: Round,
+  snapshot: Snapshot,
+  passed: () => Promise<Result<WatchAnswer>>,
+): Promise<Result<WatchAnswer> | null> {
+  const { number: _number, mergeable: _mergeable, ...seen } = snapshot
+  const record = await askGates(r.ctx, r.task, seen)
+  const gates = record === null ? [] : gatesNow(record)
+  if (record === null || gates.length === 0) return passed()
+  await recordSeen(r.ctx, r.task)
+  const failed = gates.filter(({ state }) => state === "failed")
+  if (failed.length > 0) return gateFailed(r, snapshot, failed)
+  const person = personGate(record)
+  if (person !== null) {
+    await save(r, { state: "person", failing: [] })
+    return answer(r, "waits-for-person", snapshot, {
+      say: `${person}. This waits for the person and is no failure: tell them once and stop.`,
+    })
+  }
+  return gates.every(({ state }) => state === "passed")
+    ? passed()
+    : limitReached(r, { ...snapshot, checks: gateChecks(record) })
+}
+
+async function gateFailed(r: Round, snapshot: Snapshot, failed: PrGate[]) {
+  const failing = failed.map(({ name, log = "" }) => ({ name, url: "", log }))
+  if (snapshot.state === "open") return attemptFor(r, "failing", snapshot, failing)
+  return answer(r, "merged", snapshot, {
+    failing,
+    say: `Merged, and ${failing.map(({ name }) => name).join(", ")} failed after it. Tell the person what it says; a fix is a change of its own.`,
+  })
 }
 
 async function noChecks(r: Round, snapshot: Snapshot): Promise<Result<WatchAnswer>> {
   await save(r, { state: "no-checks" })
   return answer(r, "no-checks", snapshot, {
-    say: "GitHub reports no checks for this pull request. Say so in one line and stop.",
+    say: `${forgeNameOf(r.url)} reports no checks for this pull request. Say so in one line and stop.`,
   })
 }
 
 async function green(r: Round, snapshot: Snapshot): Promise<Result<WatchAnswer>> {
   const said = await reviewersSaid(r.ctx, r.task, r.url, r.w.told)
   await save(r, { state: "green", failing: [], files: [], told: said.told })
-  return answer(r, "green", snapshot, { ...said.fields, say: greenWords(r.task, said.fields) })
+  const say = greenWords(ownerOf(r.task), said.fields)
+  return answer(r, "green", snapshot, {
+    ...said.fields,
+    ...inOrder(await mergesAfter(r.ctx, r.task), say),
+  })
 }
 
 /** Checks still run: past the round's hour it is `timed-out`, past one call's limit `pending`. */
@@ -289,7 +275,7 @@ async function attemptFor(
   r: Round,
   kind: WatchAttempt["kind"],
   snapshot: Snapshot,
-  failed: PrCheck[],
+  failed: (PrCheck | FailingCheck)[],
 ): Promise<Result<WatchAnswer>> {
   const names = failed.map((c) => c.name)
   const files = kind === "conflict" ? await conflictFiles(r.ctx, r.task, snapshot.base) : []

@@ -12,7 +12,13 @@ import {
   ShieldCheckIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
-import { besideWords, PLAN_MOVED, redBefore, secretWords } from "../../../core/stop/facts-words.ts"
+import {
+  besideWords,
+  changedWords,
+  PLAN_MOVED,
+  redBefore,
+  secretWords,
+} from "../../../core/stop/facts-words.ts"
 import type { StopFacts } from "../../../core/stop/types.ts"
 import { BarFact } from "../../shell/bar-slots.tsx"
 
@@ -67,10 +73,19 @@ function redChips(red: StopFacts["red"]): FactChip[] {
     }))
 }
 
-function movedChips({ moved, words }: StopFacts): FactChip[] {
-  if (!moved) return []
-  const strong = words.includes(PLAN_MOVED) ? "Plan or review changed" : "Code changed"
-  return [{ key: "moved", strong, words: "since this was checked", tone: "warn" }]
+function movedChips(facts: StopFacts): FactChip[] {
+  if (!facts.moved) return []
+  const strong = facts.words.includes(PLAN_MOVED) ? "Plan or review changed" : "Code changed"
+  const title = changedWords(facts)
+  return [
+    {
+      key: "moved",
+      strong,
+      words: "since this was checked",
+      tone: "warn",
+      ...(title ? { title: `${title}.` } : {}),
+    },
+  ]
 }
 
 /** What a reviewer found and nobody has to wait for: read before the approval all the same. */

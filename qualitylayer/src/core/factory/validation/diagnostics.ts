@@ -58,6 +58,8 @@ const RULE_FIX_HINTS: Readonly<Record<string, string>> = {
     "Automation factories cannot declare `triggers.from` and require at least one `automations/<name>/automation.md`.",
   "ql.round":
     "In a background factory with a trigger, keep to `surface: stage` and `surface: checks`: give each stage a prompt, a `suite` or `work`, and no `parallel` reviews.",
+  "ql.environment":
+    "Declare `environment: { parts: { api: { run, ready } } }`. A line may use `{port}` for its own part and `{port:<part>}` for another; only a `shared: true` part sets `port`.",
   "ql.sections":
     "Keep `done-means` when verify/checks/reviews exist, place section edits in one spot on a `plan` stage, and reference existing section anchors.",
   "ql.page":

@@ -142,30 +142,47 @@
     line-height: 20px;
     white-space: nowrap;
   }
-  .bp-helpers li {
-    display: flex;
-    gap: 10px;
-    padding: 8px 12px;
+  /* The helpers share one box, two beside each other where there is room. */
+  .bp-helpers {
+    container: helpers / inline-size;
+    padding: 9px 12px;
     border-radius: 8px;
     background: var(--ql-surface-2);
+  }
+  .bp-helpers ul {
+    display: grid;
+    gap: 3px 28px;
+  }
+  @container helpers (min-width: 520px) {
+    .bp-helpers ul:has(> :nth-child(2)) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .sp-doc .bp .bp-helpers h3 {
+    font-size: 12px;
+  }
+  .bp-helpers li {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
     font-size: 13px;
-    line-height: 20px;
-    overflow-wrap: anywhere;
+    line-height: 22px;
   }
   .bp-helpers li > svg {
     flex: none;
-    width: 14px;
-    height: 20px;
+    width: 13px;
+    height: 22px;
     color: var(--ql-text-dim);
   }
   .bp-helpers li > span {
     flex: 1;
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .bp-helpers small {
-    display: block;
-    color: var(--ql-text-muted);
-    font-size: 12.5px;
+  .bp-helpers time {
+    line-height: 22px;
   }
 
   .bp-part {
@@ -231,6 +248,7 @@
   }
   .bp-more {
     align-self: flex-start;
+    justify-self: start;
     padding: 0;
     border: 0;
     background: none;
@@ -242,6 +260,41 @@
     color: var(--ql-text);
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+
+  /* ── Cost so far ─────────────────────────────────────────── */
+  .bp-tokens {
+    margin-left: auto;
+    color: var(--ql-text-dim);
+    font: 12px var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .bp-total {
+    min-width: 64px;
+    color: var(--ql-text);
+    font: 600 14px var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .bp-cost li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 26px;
+    font-size: 13px;
+  }
+  .bp-cost i {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .bp-cost b {
+    min-width: 64px;
+    font: 12px var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
   }
 
   /* ── What must hold ──────────────────────────────────────── */

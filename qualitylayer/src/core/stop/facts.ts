@@ -19,6 +19,7 @@ import type { PassJudgedOn } from "../proof-words.ts"
 import { readRun, reasonOf } from "../review/cross.ts"
 import type { ReviewOnlyRecord } from "../review/review-only.ts"
 import { otherVendorInstalled } from "../review/vendors.ts"
+import { changedSinceReview } from "../ship/changed-since-review.ts"
 import { type ClosingPass, passOf, readClosedPass } from "../ship/closing-pass.ts"
 import type { Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
@@ -111,6 +112,17 @@ async function ranBeside(ctx: Ctx, task: Task, records: readonly CheckRecord[]):
   )
 }
 
+/** The files behind a pass that no longer stands, while the review of it is still open. */
+async function changedAt(
+  ctx: Ctx,
+  task: Task,
+  judged: PassJudgedOn | null,
+): Promise<Pick<StopFacts, "changed">> {
+  if (!judged?.code || task.stage !== "verify") return {}
+  const changed = await changedSinceReview(ctx, task)
+  return changed.length > 0 ? { changed } : {}
+}
+
 /** The facts of a stop; null while the records say nothing about it. */
 export async function stopFacts(
   ctx: Ctx,
@@ -138,6 +150,7 @@ export async function stopFacts(
   const empty = task.stage === "verify" && verified && (await holdsNothing(ctx, task))
   const beside = verified ? await ranBeside(ctx, task, records) : []
   const secrets = verified ? await secretsCommitted(ctx, task) : []
+  const changed = await changedAt(ctx, task, judged)
   const facts = {
     // Nobody has ruled on any result yet: "0 of 3" would read as a failure.
     points: proof.some(({ state }) => state !== "checking") ? countProven(proof) : null,
@@ -150,6 +163,7 @@ export async function stopFacts(
     ...(beside.length > 0 ? { beside } : {}),
     ...(secrets.length > 0 ? { secrets } : {}),
     moved: judged !== null,
+    ...changed,
   }
   const words = factsWords(facts, "proven", judged ?? undefined)
   return words === "" ? null : { ...facts, words }

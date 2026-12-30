@@ -1,3 +1,4 @@
+import { gatesNow } from "./pr-gate-words.ts"
 import {
   cleanCheckName,
   type PrThreadRow,
@@ -104,13 +105,24 @@ function pullRequestEvents(record: PullRequestRecord): WakeEvent[] {
   ]
 }
 
-/** What on the open pull request could wake the agent, each with the key that makes it one event. */
+/** A gate of the factory failed: once for the commit it judged. One that waits for the person is theirs. */
+const gateEvents = (record: PullRequestRecord): WakeEvent[] =>
+  gatesNow(record)
+    .filter(({ state }) => state === "failed")
+    .map(({ id, name, commit, reason }) => ({
+      key: `gate:${id}:${commit}`,
+      what: `a failed gate (${cleanCheckName(name)}${reason ? `: ${cleanCheckName(reason)}` : ""})`,
+    }))
+
+/** What on the pull request could wake the agent, each with the key that makes it one event. */
 export function wakeEvents(
   record: PullRequestRecord,
   seen: CommentsSeen = NOTHING_SEEN,
 ): WakeEvent[] {
-  if (record.state !== "open" || record.readAt === 0) return []
-  return [...pullRequestEvents(record), ...commentEvents(record, seen)]
+  if (record.state === "closed" || record.readAt === 0) return []
+  const gates = gateEvents(record)
+  if (record.state === "merged") return gates
+  return [...pullRequestEvents(record), ...gates, ...commentEvents(record, seen)]
 }
 
 /**
@@ -122,20 +134,26 @@ export function wakeEvents(
 export function wakeMessage(
   record: PullRequestRecord,
   events: readonly WakeEvent[],
-  task: string,
+  { slug: task, beside }: { slug: string; beside: boolean },
 ): string {
   const number = record.number === null ? "" : ` #${record.number}`
+  const which = beside ? ` --pr ${record.url}` : ""
+  const news = `QualityLayer: pull request${number} has ${events.map((event) => event.what).join(" and ")}.`
+  if (record.state === "merged")
+    return `${news} It is merged. Run \`qualitylayer pr watch --wait 0${which}\` for what the gate says and tell the author; a fix is a change of its own.`
   const words = (event: WakeEvent) => event.key.startsWith("review:") || isCommentEvent(event)
   const conflict = events.some((event) => event.key.startsWith("conflict:"))
   return [
-    `QualityLayer: pull request${number} has ${events.map((event) => event.what).join(" and ")}.`,
+    news,
     events.some((event) => !words(event))
-      ? `Run \`qualitylayer pr watch --wait 0\`, fix what it names and commit the fix${conflict ? " (a conflict with a merge, not a rebase)" : ""}.`
+      ? `Run \`qualitylayer pr watch --wait 0${which}\`, fix what it names and commit the fix${conflict ? " (a conflict with a merge, not a rebase)" : ""}.`
       : "",
     events.some(words)
-      ? `Read what people wrote with \`qualitylayer next --task ${task}\` (the review threads' triage) and \`qualitylayer pr read --task ${task}\` (the rest). Ask the author in the App before changing anything it asks for.`
+      ? `Read what people wrote with ${beside ? "" : `\`qualitylayer next --task ${task}\` (the review threads' triage) and `}\`qualitylayer pr read --task ${task}${which}\`${beside ? "" : " (the rest)"}. Ask the author in the App before changing anything it asks for.`
       : "",
-    "Push nothing and reply to nobody: the author pushes with *Push the fix* in the App.",
+    beside
+      ? "It is in another repository: push nothing and reply to nobody before the author says so."
+      : "Push nothing and reply to nobody: the author pushes with *Push the fix* in the App.",
   ]
     .filter((line) => line !== "")
     .join(" ")

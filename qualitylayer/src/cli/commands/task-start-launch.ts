@@ -1,6 +1,7 @@
 // Starting the task itself: in the agent's own session, or from a script, where it waits on Home.
 
 import { keepLink, type LinkedRequest } from "../../core/integrations/start.ts"
+import { ticketLine } from "../../core/integrations/ticket-file.ts"
 import type { Incoming } from "../../core/interaction-docs/attachments.ts"
 import { taskStart } from "../../core/next.ts"
 import { quotedBlock } from "../../core/quoted.ts"
@@ -25,7 +26,7 @@ async function attachStartMetadata(
   planners: ExtraPlanner[],
 ): Promise<Task | null> {
   const named = await requireTaskNamed(ctx, slug)
-  if (named !== null && linked !== undefined) await keepLink(ctx, named, linked.from)
+  if (named !== null && linked !== undefined) await keepLink(ctx, named, linked.from, linked.read)
   if (named !== null && planners.length > 0) await writePlanners(ctx, named, planners)
   return named
 }
@@ -95,14 +96,19 @@ export async function startManagedTask(ctx: Ctx, launch: StartLaunch): Promise<R
         await taskStart(bound, launch.request, launch.options),
       )
       if (!started.ok) return started
-      if (launch.linked !== undefined || launch.input.planners.length > 0)
-        await attachStartMetadata(
-          bound,
-          String(started.data.task ?? ""),
-          launch.linked,
-          launch.input.planners,
-        )
-      return ok({ ...started.data, ...launch.replyExtras })
+      const named =
+        launch.linked !== undefined || launch.input.planners.length > 0
+          ? await attachStartMetadata(
+              bound,
+              String(started.data.task ?? ""),
+              launch.linked,
+              launch.input.planners,
+            )
+          : null
+      // The task's text was written before the link was on it.
+      const ticket = named === null ? "" : await ticketLine(bound, named)
+      const told: Record<string, unknown> = ticket === "" ? {} : { ticket_then: ticket }
+      return ok({ ...started.data, ...launch.replyExtras, ...told })
     },
     { allowRebindFromClosed: true },
   )

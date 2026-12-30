@@ -9,6 +9,7 @@ import { TaskWorkspace } from "./interaction/TaskWorkspace.tsx"
 import { PageBoundary } from "./kit/PageBoundary.tsx"
 import { viewedStep } from "./model.ts"
 import { TaskBarProvider, useTaskBar } from "./shell/bar-slots.tsx"
+import { TaskCostContext } from "./steps/context.ts"
 import { stageOf } from "./steps/stage-view.ts"
 import type { TaskAsides } from "./task-view-asides.tsx"
 import { TaskPrimaryBody } from "./task-view-body.tsx"
@@ -210,7 +211,9 @@ export function TaskPage({ parts, asides }: { parts: TaskViewParts; asides: Task
           menu={menu}
           panel={panelOf(parts)}
         />
-        <TaskMain parts={parts} />
+        <TaskCostContext.Provider value={c.cost.data}>
+          <TaskMain parts={parts} />
+        </TaskCostContext.Provider>
         {asides.reviewWorkspace}
         {asides.sidebarColumn}
       </div>

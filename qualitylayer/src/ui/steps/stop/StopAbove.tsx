@@ -3,15 +3,22 @@
 import { MessageSquareIcon } from "lucide-react"
 import type { ReactElement } from "react"
 import type { Api, TaskDetail } from "../../api.ts"
+import { useNow } from "../../hooks.ts"
 import { settledGates } from "../factory/stage-words.ts"
+import { planNow } from "../implement/build-now.ts"
+import { WorkLead } from "../implement/WorkNow.tsx"
 import { SkippedPageNote } from "../SkippedPageNote.tsx"
 import type { StageView } from "../stage-view.ts"
 import { JiraSyncCard } from "../verify/JiraSyncCard.tsx"
 import { PullRequestList } from "../verify/PullRequestList.tsx"
 
-/** The person's words when they sent this stage back, on the round that takes them up. */
-function Remarks({ view }: { view: StageView }) {
-  const said = settledGates(view.attempt).flatMap((gate) => gate.remark ?? [])
+/** The person's words when they last sent this stage back, on the round that took them up. */
+function Remarks({ view: { attempt, attempts } }: { view: StageView }) {
+  const rounds = attempt ? attempts.slice(0, attempts.indexOf(attempt) + 1) : []
+  const said =
+    rounds
+      .map((each) => settledGates(each).flatMap((gate) => gate.remark ?? []))
+      .findLast((remarks) => remarks.length > 0) ?? []
   return said.map((remark) => (
     <p key={remark} className="fs-remark">
       <MessageSquareIcon size={14} aria-hidden="true" />
@@ -38,8 +45,11 @@ export function StopAbove({
 }): ReactElement {
   const { surface } = view
   const { ticket } = task
+  const now = useNow(surface === "plan", 5000)
+  const working = surface === "plan" ? planNow(task, view, now) : null
   return (
     <>
+      {working ? <WorkLead task={task} at={working} now={now} /> : null}
       {surface === "plan" || surface === "verify" ? (
         <SkippedPageNote task={task} surface={surface} />
       ) : null}

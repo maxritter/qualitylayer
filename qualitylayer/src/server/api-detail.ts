@@ -199,8 +199,8 @@ async function readTaskDetail(
     comments: col.comments,
     answering: await answering(ctx, task, col.comments),
     events: col.events,
-    ...(task.stage === "implement" || (task.stage === "verify" && !reviewing)
-      ? { taskProgress: { lines: await saidLines(ctx, task, since) } }
+    ...(task.type !== "chat" && !isTerminal(task.stage) && !reviewing
+      ? { taskProgress: { lines: await saidLines(ctx, task, Math.max(since, task.created)) } }
       : {}),
     prDescription: col.prDescription,
     showMe: filesInfo.showMe,

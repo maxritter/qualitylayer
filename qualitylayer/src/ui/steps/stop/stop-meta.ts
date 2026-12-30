@@ -41,6 +41,7 @@ function planLine(task: TaskDetail): string {
           decision: approve.decided?.decision,
           at: approve.decided?.at,
           approvedBy: task.gate?.by === "outside" ? task.gate.outside : undefined,
+          unasked: approve.decided?.unasked === true,
         }),
     undefined,
   )

@@ -2,10 +2,13 @@ import { approveChange, landingView, markMerged } from "../core/ship/landing.ts"
 import { headUnder } from "../core/ship/landing-change.ts"
 import { diffBetween, diffFromApproved } from "../core/ship/landing-diff.ts"
 import { readRecord } from "../core/ship/landing-record.ts"
+import { ownerOf, requestTask } from "../core/ship/pr-beside.ts"
 import { handThread } from "../core/ship/pr-hand.ts"
-import { leavePullRequest, pullRequestLife, pushFix } from "../core/ship/pr-life.ts"
+import { holdRequest, liftHold } from "../core/ship/pr-hold.ts"
+import { leavePullRequest, pushFix } from "../core/ship/pr-life.ts"
+import { pullRequestLife } from "../core/ship/pr-life-view.ts"
 import type { Task } from "../core/task/store.ts"
-import { type Ctx, err, ok } from "../ctx.ts"
+import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate, refuseArchived } from "./api-projects.ts"
 
 export { openChosenPullRequest } from "./api-ship-open.ts"
@@ -28,24 +31,50 @@ export async function postPush(ctx: Ctx, id: string, shown: { head?: unknown; to
   })
 }
 
-export async function postLeavePullRequest(ctx: Ctx, id: string) {
+/** The task's own request, or the one beside it that `url` names. */
+async function namedRequest(ctx: Ctx, id: string, url: unknown): Promise<Result<Task>> {
   const found = await locate(ctx, id)
   if (!found.ok) return found
-  const left = await leavePullRequest(ctx, found.data.task)
+  return requestTask(ctx, found.data.task, typeof url === "string" ? url : undefined)
+}
+
+export async function postLeavePullRequest(ctx: Ctx, id: string, body: { url?: unknown } = {}) {
+  const request = await namedRequest(ctx, id, body.url)
+  if (!request.ok) return request
+  const left = await leavePullRequest(ctx, request.data)
   return left.ok
-    ? ok({ left: true, pullRequest: await pullRequestLife(ctx, found.data.task) })
+    ? ok({ left: true, pullRequest: await pullRequestLife(ctx, ownerOf(request.data)) })
     : left
 }
 
+/** *Put on hold* with its reason, and *Lift the hold* with none: the person's own click. */
+export async function postHoldPullRequest(
+  ctx: Ctx,
+  id: string,
+  { url, reason }: { url?: unknown; reason?: unknown } = {},
+) {
+  const request = await namedRequest(ctx, id, url)
+  if (!request.ok) return request
+  const done =
+    reason === undefined
+      ? await liftHold(ctx, request.data, "person")
+      : await holdRequest(ctx, request.data, { reason, by: "person" })
+  return done.ok ? ok({ pullRequest: await pullRequestLife(ctx, ownerOf(request.data)) }) : done
+}
+
 /** *Hand to agent*: the person hands a held review thread (a comment in it by someone who cannot write to the repository) to the agent. */
-export async function postHandThread(ctx: Ctx, id: string, body: { thread?: unknown } = {}) {
+export async function postHandThread(
+  ctx: Ctx,
+  id: string,
+  body: { thread?: unknown; url?: unknown } = {},
+) {
   if (typeof body?.thread !== "string" || body.thread === "")
     return err({ code: "bad_args", message: "expected { thread: <the thread's id> }" })
-  const found = await locate(ctx, id)
-  if (!found.ok) return found
-  const handed = await handThread(ctx, found.data.task, body.thread)
+  const request = await namedRequest(ctx, id, body.url)
+  if (!request.ok) return request
+  const handed = await handThread(ctx, request.data, body.thread)
   return handed.ok
-    ? ok({ handed: true, pullRequest: await pullRequestLife(ctx, found.data.task) })
+    ? ok({ handed: true, pullRequest: await pullRequestLife(ctx, ownerOf(request.data)) })
     : handed
 }
 

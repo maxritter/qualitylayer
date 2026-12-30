@@ -15,8 +15,8 @@ export const moreOpen = (more: MoreRequest | undefined): more is MoreRequest =>
 export type MoreUpdate = { id: string; kind: MoreKind; reworded: boolean; at: number }
 
 const updatedWords = (update: MoreUpdate) => {
-  if (update.kind === "explain") return "each choice explained below the reason"
-  if (update.kind === "ask") return "answered below the reason"
+  if (update.kind === "explain") return "the choices are explained"
+  if (update.kind === "ask") return "answered"
   return update.reworded ? "rewritten in plainer words" : "more context added"
 }
 

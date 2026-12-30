@@ -140,13 +140,21 @@ function verifyDoingWords(task: StatusInput, helpers: number): string {
       : "fixing the gaps"
   }
   return helpers > 0
-    ? `checking the change · ${count(helpers, "lane", "lanes")} running`
+    ? `checking the change · ${count(helpers, "reviewer", "reviewers")} at work`
     : "checking the change"
+}
+
+function planDoingWords(task: StatusInput, helpers: number): string {
+  if (task.action === "review" && !task.gate?.locked && !planUnwritten(task))
+    return "ready to approve"
+  return helpers > 0
+    ? `reading the code · ${count(helpers, "helper", "helpers")} at work`
+    : "writing the Plan"
 }
 
 /**
  * What the agent does in the task's step, in a few words that move with the step's own facts: the
- * helpers reading the code for the Plan and the lanes running in Verify.
+ * helpers reading the code for the Plan and the reviewers in Verify.
  */
 export const doingWords = (task: StatusInput, now = Date.now()): string =>
   drawsPage(task, now) ? "drawing the page" : stepWords(task, now)
@@ -157,11 +165,7 @@ function stepWords(task: StatusInput, now: number): string {
   if (own !== null) return `working on ${own}`
   if (task.stage === "implement") return "building"
   if (task.stage === "verify") return verifyDoingWords(task, helpers)
-  if (task.stage === "plan") {
-    return helpers > 0
-      ? `reading the code · ${count(helpers, "helper", "helpers")} at work`
-      : "writing the Plan"
-  }
+  if (task.stage === "plan") return planDoingWords(task, helpers)
   return task.stage === "shipped" ? "after your approval" : "reading the code"
 }
 

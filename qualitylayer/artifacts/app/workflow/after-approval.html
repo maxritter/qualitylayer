@@ -25,6 +25,7 @@
 <tr><td>Approvals switched off for the task</td><td><div class="hdr"><span>Finished</span><i class="on">Create pull request</i></div></td><td>You switched its approvals off: “your words”</td></tr>
 <tr><td>Nothing changed</td><td><div class="hdr"><span>Approved. Nothing to merge.</span></div></td><td></td></tr>
 <tr><td>Pull request open</td><td><div class="hdr"><span>Pull request #412 · checks running</span><i>Open on GitHub</i></div></td><td>Names what waits for you first</td></tr>
+<tr><td>Pull request on hold</td><td><div class="hdr"><span>Pull request #412 · on hold</span><i>Open on GitHub</i></div></td><td>With what you said it waits for</td></tr>
 <tr><td>Pull request closed</td><td><div class="hdr"><span>Pull request #412 was closed without a merge</span></div></td><td></td></tr>
 <tr><td>Merged or pushed</td><td><div class="hdr"><span>Merged into main</span><i>Start a follow-up</i></div></td><td>QualityLayer sees it in Git and closes the task</td></tr></tbody></table>
 <p class="note">Home and the sidebar use the same words. For the rare merge Git can't show, Mark as merged is in ⋯ while nothing is open on GitHub; in a terminal it is <code>qualitylayer pr merged --asked</code>. Where no pull request can be created, the line says Approved. Not merged yet. What was made after your approval you can also approve in the chat, once your agent has shown it; until then nothing of it goes out. Nothing here ever pushes, merges or commits by itself.</p></section>
@@ -45,7 +46,11 @@
 <table style="margin-top:22px"><tbody><tr><td>It needs you</td><td>A card above the list, only while something waits: a check the agent gave up on, or a comment it can't settle.</td></tr>
 <tr><td>Words from outside</td><td>A comment by someone who can't write to the repository is held. Its row says so. The agent neither reads it nor is woken by it until you choose Hand to agent.</td></tr>
 <tr><td>A fix waits to go out</td><td>One line names the commits and the place, with Push the fix. If either moved since, nothing is pushed.</td></tr>
-<tr><td>Opened on another host</td><td>Your agent keeps its address with the task, and the task links to it. Nothing is read there: one line says that checks and comments show on that host only.</td></tr>
+<tr><td>Bitbucket Data Center</td><td>Read like GitHub, through your own signed-in <code>bkt</code>: builds, comments, approvals, what keeps it from merging, and the merge.</td></tr>
+<tr><td>Any other host, or no bkt</td><td>One line says that it is not followed here and what would change that. The task links to it.</td></tr>
+<tr><td>Gates of your factory</td><td>Commands your factory names for after the builds or after the merge, each a row of its own. A failed one wakes the agent like a failed check. One that needs you, such as a sign-in, is no failure and says so once.</td></tr>
+<tr><td>Put on hold</td><td>Below the list, with what it waits for. Until you press Lift the hold, nothing asks you, wakes the agent or merges it.</td></tr>
+<tr><td>A second repository</td><td>A list for each pull request, numbered in the order they merge. The later one is offered for merging once the first is merged.</td></tr>
 <tr><td>The pull request as a page</td><td>In Files, as the reviewer reads it. No button on the result page.</td></tr></tbody></table>
 <figure class="pic"><img class="lt" src="pictures/pr-push-fix-light.webp" alt="The line that offers to push a fix."><img class="dk" src="pictures/pr-push-fix-dark.webp" alt="The line that offers to push a fix."></figure></section>
 </main>

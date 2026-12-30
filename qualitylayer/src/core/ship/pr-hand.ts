@@ -7,7 +7,8 @@ import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
 import { recordSeen } from "./pr-life.ts"
-import { handedPath, readHanded, readPullRequestRecord } from "./pr-record.ts"
+import { readPullRequestRecord } from "./pr-record.ts"
+import { handedPath, readHanded } from "./pr-record-beside.ts"
 
 const bad = (message: string) => err({ code: "bad_args" as const, message })
 

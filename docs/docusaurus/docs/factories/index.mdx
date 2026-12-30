@@ -83,13 +83,6 @@ To review someone's pull request, choose **+ New › Review**, name it and pick 
 
 ```yaml
 x-qualitylayer:
-  parameters:
-    changeKind:            # picked in New task, or --param changeKind=bugfix
-      type: enum
-      label: Kind of change
-      choices: [{ value: feature, label: Feature }, { value: bugfix, label: Bug fix }]
-      default: feature
-      scope: task
   checks:
     suites:
       pre-pr:
@@ -98,7 +91,7 @@ x-qualitylayer:
           - use: regression-test   # bug fixes must add a test
             when:
               all:
-                - { param: changeKind, is: bugfix }
+                - { type: bug }
                 - { changed: ["src/**/*.py"] }
           - use: osv-scanner       # only when a lockfile changed
             when: { changed: ["**/uv.lock", "**/package-lock.json"] }
@@ -114,7 +107,7 @@ blueprint:
 
 | Key | Where | What it does |
 | --- | --- | --- |
-| `when` | stage, check, review | `changed`, `notChanged`, `{ param, is }`, nested `all` / `any`; no model call. A check whose rule does not hold is **not needed**, never passed |
+| `when` | stage, check, review | `changed`, `notChanged`, `type: bug` or `feature`, `{ param, is }`, nested `all` / `any`; no model call. A check whose rule does not hold is **not needed**, never passed |
 | `guardrails` | stage | `maxAttempts`, `maxMinutes`, `onExceed: pause-human \| fail \| skip`, so a stage cannot circle. `pause-human` is for stages without a gate of their own |
 | `parallel`, `concurrency` | check suite | Run independent checks at once, up to `concurrency.max` |
 

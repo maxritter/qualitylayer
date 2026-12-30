@@ -12,8 +12,9 @@ export const MAX_FACT_CHARS = 200
 
 export function validMember(raw: { choices?: unknown; points?: unknown }): boolean {
   if (!Array.isArray(raw.choices) || raw.choices.length > 6) return false
-  if (!Array.isArray(raw.points) || raw.points.length > 32) return false
-  return raw.points.every((n: unknown) => Number.isInteger(n) && Number(n) >= 1)
+  const { points = [] } = raw
+  if (!Array.isArray(points) || points.length > 32) return false
+  return points.every((n: unknown) => Number.isInteger(n) && Number(n) >= 1)
 }
 
 function longFactsForQuestion(q: unknown): string[] {

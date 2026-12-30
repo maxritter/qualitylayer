@@ -14,6 +14,8 @@ export type PlanReviewState = {
   /** "Second opinion · Codex, GPT-6.1 Sol", or "Plan review · Sonnet 5.6 (no second vendor installed)". */
   label: string
   state: "running" | "done" | "failed" | "timed_out"
+  /** Who was named to read the Plan and did not, each with the reason. */
+  without?: string[]
   /** When it failed: why, in plain words. */
   reason?: string
   /** `APPROVE`, `REVISE: 2 items` or `BLOCK: …`, once it answered. */
@@ -69,9 +71,18 @@ export async function planReviewState(ctx: Ctx, task: Task): Promise<PlanReviewS
   const verdict = done
     ? (text.match(/^(APPROVE|REVISE[^\n]*|BLOCK[^\n]*)/m)?.[1]?.trim() ?? null)
     : null
+  const without = [
+    ...(run.absent ?? []).map((name) => `${name} is not set up here`),
+    ...(run.panel?.members ?? [])
+      .filter(({ round1 }) => round1 === "failed" || round1 === "timed_out")
+      .map(({ name, round1, reason }) =>
+        round1 === "timed_out" ? `${name} ran out of time` : `${name}: ${reason ?? "it stopped"}`,
+      ),
+  ]
   return {
     label: planReviewLabel(run),
     state: run.state,
+    ...(without.length > 0 ? { without } : {}),
     ...(run.state === "failed" ? { reason: reasonOf(run) } : {}),
     verdict,
     ...(run.state === "running" && run.panel !== undefined ? { round: run.panel.round } : {}),

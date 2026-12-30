@@ -10,6 +10,7 @@ import type { Route } from "../hooks-route.ts"
 import { ReviewWorkspaceHost } from "../review-workspace/Host.tsx"
 import type { AgentLaunchValue } from "../run/AgentLaunchFields.tsx"
 import type { AgentTabTerminal } from "../run/AgentTab.tsx"
+import { attachedAgent } from "../run/attached-agent.ts"
 import { taskAgentEmpty } from "../run/OutsideLead.tsx"
 import { TaskAgentLaunch } from "../run/TaskAgentLaunch.tsx"
 import { useOptionalRuns, type WorkflowController } from "../run-context.tsx"
@@ -56,6 +57,17 @@ function openConversationFile({
     .catch((error) =>
       onError(error instanceof Error ? error.message : "Could not open this artifact. Try again."),
     )
+}
+
+/** Nobody is on the chat; an agent that is, outside the App, says so itself in the card below. */
+function NoSession({ task }: { task: TaskDetail }) {
+  if (attachedAgent(task, Date.now()) !== null) return null
+  return (
+    <>
+      <h2>No App session connected</h2>
+      <p>Start the agent to continue this conversation. Its work and previous messages are kept.</p>
+    </>
+  )
 }
 
 export function ChatPage({
@@ -217,11 +229,7 @@ export function ChatPage({
             agentEmpty={taskAgentEmpty(
               task,
               <div className="q-chat-empty">
-                <h2>No App session connected</h2>
-                <p>
-                  Start the agent to continue this conversation. Its work and previous messages are
-                  kept.
-                </p>
+                <NoSession task={task} />
                 <TaskAgentLaunch
                   task={task}
                   config={config}

@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import { useLayoutEffect, useMemo, useRef } from "react"
 import { Button } from "@/components/ui/button"
+import { forgeNameOf } from "../../../core/ship/pr-address.ts"
 import { type PullRequestLife, statsWords } from "../../../core/ship/pr-words.ts"
 import type { Api, TaskDetail } from "../../api.ts"
 import { DocReader } from "../../reader/DocReader.tsx"
@@ -23,7 +24,7 @@ import { useSelectionMark } from "../../step-page/step-page-hooks.ts"
 import { NoStepNote } from "../NoStepNote.tsx"
 import { PageSection } from "../PageSection.tsx"
 import { StageFrame } from "../StageFrame.tsx"
-import { forgeNameOf, PullRequestList } from "./PullRequestList.tsx"
+import { PullRequestList } from "./PullRequestList.tsx"
 import { pullRequestSections, pullRequestText } from "./pull-request-view.ts"
 
 const STANDS = {
@@ -79,7 +80,8 @@ function PageTools({
           <span className="tb-w1">Copy text</span>
         </Button>
       ) : null}
-      {life !== undefined && life.url !== "" ? (
+      {/* While it is open the header leads there. */}
+      {life !== undefined && life.url !== "" && life.state !== "open" ? (
         <Button
           size="sm"
           variant="ghost"

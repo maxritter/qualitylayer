@@ -7,15 +7,15 @@ import { detectAgent } from "../agents/detect.ts"
 import { AGENT_NAMES, isNativeAgent } from "../agents/ids.ts"
 import { modelMaker } from "../agents/model-maker.ts"
 import { modelName } from "../agents/model-values.ts"
-import { freshSessionWhy } from "../agents/reviewer-pick.ts"
+import { freshSessionWhy, PANEL_SEATS } from "../agents/reviewer-pick.ts"
 import { type CrossReviewPoint, readConfig } from "../config.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
 import { changeIsRisky } from "../done/risk.ts"
 import { readSession, type Task } from "../task/store.ts"
 import { planIsRisky, taskFlow } from "../task-flow.ts"
 import { namesOf } from "./cross-flags.ts"
+import { planReaders } from "./factory-planners.ts"
 import type { PanelSeat } from "./panel.ts"
-import { readPlanners } from "./planners.ts"
 import { installedAgents, type SelectedReviewer, selectedReviewer } from "./vendors.ts"
 
 const NAMES = AGENT_NAMES
@@ -49,6 +49,8 @@ export type CrossReviewStep = {
   kind?: ReviewKind
   /** Why this reviewer: "Codex (GPT) checks Claude's work." */
   why?: string
+  /** Who was named to read the Plan too and is not set up on this computer. */
+  absent?: string[]
   /** A Plan's review panel (the task's extra planners): two or three seats. */
   panel?: ReviewSeat[]
   /** A stage's review: its own brief, in place of the point's. */
@@ -129,33 +131,43 @@ async function planReviewerStep(ctx: Ctx, task: Task): Promise<CrossReviewStep |
   const installed = await installedAgents(ctx)
   // The agent that planned never reads its own Plan as an extra planner (it may have been picked
   // after `task start --planners`); the others still do, or the second opinion does.
-  const extra = (await readPlanners(ctx, task)).filter(
-    (p) => installed.includes(p.agent) && p.agent !== working,
+  const named = (await planReaders(ctx, task, () => planIsRisky(ctx, task))).filter(
+    (p) => p.agent !== working,
   )
+  const extra = named.filter((p) => installed.includes(p.agent)).slice(0, PANEL_SEATS)
+  const missing = named.filter((p) => !installed.includes(p.agent)).map((p) => NAMES[p.agent])
+  const absent = missing.length > 0 ? { absent: missing } : {}
   if (extra.length >= 2)
-    return panelStep(
-      task,
-      extra.map((p) => ({
-        by: p.agent,
-        name: NAMES[p.agent],
-        model: p.model,
-        ...(p.effort !== undefined ? { effort: p.effort } : {}),
-      })),
-    )
+    return {
+      ...panelStep(
+        task,
+        extra.map((p) => ({
+          by: p.agent,
+          name: NAMES[p.agent],
+          model: p.model,
+          ...(p.effort !== undefined ? { effort: p.effort } : {}),
+        })),
+      ),
+      ...absent,
+    }
   const only = extra[0]
   if (only !== undefined)
     return {
+      ...absent,
       point: "plan",
       by: only.agent,
       name: NAMES[only.agent],
       model: only.model,
       ...(only.effort !== undefined ? { effort: only.effort } : {}),
       file: reviewFile(task, "plan"),
-      why: `${NAMES[only.agent]} reads the Plan as this task's extra planner.`,
+      why: `${NAMES[only.agent]} was named to read this Plan.`,
     }
   const other = await selectedReviewer(ctx, working, task)
-  if (other !== null && installed.includes(other.agent)) return stepOf("plan", task, other)
-  return sameVendorStep(task, config, working, installed)
+  const usual =
+    other !== null && installed.includes(other.agent)
+      ? stepOf("plan", task, other)
+      : sameVendorStep(task, config, working, installed)
+  return usual && { ...usual, ...absent }
 }
 
 /**

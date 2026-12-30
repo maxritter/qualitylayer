@@ -1,13 +1,13 @@
 // Reading a ticket a task starts from, on the person's own machine: GitHub through their `gh`,
 // GitLab through their `glab`. QualityLayer never signs in to another system itself (Max, 11 Nov), so
 // a Jira or Confluence link is not read here: the task keeps the link and the agent reads it with its
-// own tools. The ticket's text is untrusted data: it is quoted into the request, never run, and its
-// images and attachments stay links (nothing is downloaded).
+// own tools. The ticket's text is untrusted data: it is quoted into a file of the task
+// (ticket-file.ts), never run, and its images and attachments stay links (nothing is downloaded).
 
 import { tmpdir } from "node:os"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { type Missing, refused } from "../next/refusal.ts"
-import { run } from "../ship/pull-request.ts"
+import { run } from "../ship/pull-request-run.ts"
 import { KIND_LABEL, type LinkKind, parseTicketLink, shortRef, type TicketLink } from "./links.ts"
 
 export type Ticket = {
@@ -81,6 +81,9 @@ export async function readTicket(ctx: Ctx, text: string): Promise<Result<Ticket>
 
 // ---------------------------------------------------------------- GitHub and GitLab, by their CLIs
 
+/** A stage waits for its ticket this long at most, then goes on with the copy it has. */
+const READ_MS = 10_000
+
 type Cli = { program: "gh" | "glab"; install: string; login: string }
 const GH: Cli = {
   program: "gh",
@@ -115,11 +118,13 @@ async function cliJson(
   args: string[],
 ): Promise<Result<Record<string, unknown>>> {
   // Reading by URL needs no checkout; the temporary folder keeps the CLI out of any repository's config.
-  const done = await run(ctx, tmpdir(), [cli.program, ...args]).catch((cause: unknown) => ({
-    code: -1,
-    stdout: "",
-    stderr: cause instanceof Error ? cause.message : String(cause),
-  }))
+  const done = await run(ctx, tmpdir(), [cli.program, ...args], READ_MS).catch(
+    (cause: unknown) => ({
+      code: -1,
+      stdout: "",
+      stderr: cause instanceof Error ? cause.message : String(cause),
+    }),
+  )
   if (done === null)
     return refused(
       `${cli.program} is not installed, so the ${KIND_LABEL[link.kind]} cannot be read.`,
@@ -190,11 +195,32 @@ async function readGitHub(ctx: Ctx, link: TicketLink): Promise<Result<Ticket>> {
   })
 }
 
+/**
+ * The comments of `glab … view --comments`: `Notes`, or `Discussions` where a newer one answers. Not the
+ * notes only the project's members may read (`confidential` before GitLab 15.5): the ticket's file is no
+ * place for them.
+ */
+const gitLabComments = (data: Record<string, unknown>): Ticket["comments"] =>
+  [
+    ...list(data.Notes),
+    ...list(data.Discussions).flatMap((discussion) => list(field(discussion, "notes"))),
+  ]
+    .filter(
+      (note) => !["system", "internal", "confidential"].some((is) => field(note, is) === true),
+    )
+    .map((note) => ({
+      author: str(field(field(note, "author"), "username")) || "someone",
+      body: str(field(note, "body")),
+    }))
+
 async function readGitLab(ctx: Ctx, link: TicketLink): Promise<Result<Ticket>> {
   const read = await cliJson(ctx, GLAB, link, [
     link.kind === "gitlab-mr" ? "mr" : "issue",
     "view",
     link.url,
+    "--comments",
+    "--per-page",
+    "100",
     "--output",
     "json",
   ])
@@ -207,11 +233,9 @@ async function readGitLab(ctx: Ctx, link: TicketLink): Promise<Result<Ticket>> {
     label: `${KIND_LABEL[link.kind]} ${shortRef(link)}`,
     title: str(data.title).trim() || `${KIND_LABEL[link.kind]} ${shortRef(link)}`,
     body: str(data.description),
-    comments: [],
+    comments: gitLabComments(data),
     attachments: [],
     labels,
     bug: labels.some((label) => /^(bug|type::bug|kind::bug)$/i.test(label)),
   })
 }
-
-export { ticketRequest } from "./ticket-request.ts"

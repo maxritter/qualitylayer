@@ -14,11 +14,16 @@ import { copyFactory } from "../../src/core/factory/eject.ts"
 import { factoryEngine } from "../../src/core/factory/index.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { roundLimits } from "../../src/core/factory-runtime/round-contract.ts"
+import { stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
+import { gateKeyOf } from "../../src/core/task/factory-transition.ts"
 import { takeoverTask } from "../../src/core/task/takeover.ts"
 import { realCtx } from "../../src/ctx.ts"
 import type { FactoryAutomationDef } from "../../src/factory-contracts.ts"
+import { taskDetail } from "../../src/server/api-detail.ts"
 import { readFactoryFields } from "../../src/server/api-detail-components.ts"
 import { taskFactoryProblem } from "../../src/server/api-projects.ts"
+import { decideStageGate } from "../../src/server/stage-decisions.ts"
+import { stageView } from "../../src/ui/steps/stage-view.ts"
 import { agentChat } from "../helpers/agentChat.ts"
 import { replyInstructions } from "../helpers/brief.ts"
 import { approve, cleanWorlds, unwrap, world } from "../helpers/stopWorld.ts"
@@ -207,7 +212,10 @@ blueprint:
       displayName: Build
       worker: lead
       prompt: Build it our way.
-      to: ours
+      gates: { trial: { prompt: Does it greet well?, outputs: Approve., x-qualitylayer: { kind: approve } } }
+      to:
+        - { stage: build, when: Changes., x-qualitylayer: { fact: gate.changes-requested, gate: trial } }
+        - { stage: ours, when: Approved., x-qualitylayer: { fact: gate.approved, gate: trial } }
       x-qualitylayer: { surface: build }
     ours:
       displayName: Our checks
@@ -249,6 +257,13 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   const w = await world()
   const own = join(w.ctx.home, "factories", "lane")
   const put = (path: string, text: string) => Bun.write(join(own, path), text)
+  // An approval the Verify step could never pass is refused with the way to have it.
+  const final = "{ kind: approve, final: true } }"
+  const early = "early: { prompt: Really?, outputs: Yes., x-qualitylayer: { kind: approve } }"
+  await put("factory.yaml", LANE.replace(final, `${final}, ${early}`))
+  const ref = { projectId: "here", checkoutId: "here", factoryId: "lane" }
+  const wrong = await loadFactoryForCheckout(w.ctx, w.cwd, ref)
+  expect(wrong.spec.diagnostics.map(({ code }) => code)).toContain("ql.gate-place")
   await put("factory.yaml", LANE)
   await put("stages/plan.md", "# Plan\n\nSay what it costs.\n")
   // As a copy of Standard made with 16.0 holds it, on a computer that writes Windows line ends.
@@ -281,13 +296,35 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   }
   const done = async (...args: string[]) => unwrap(await doneCmd(w.ctx, args)) as Said
 
-  // The check fails: the change is back in the build with the reason, and nothing else ran.
+  /** The person tries the build, which waits for them, and decides on its page. */
+  const tried = async (decision: "approved" | "changes-requested") => {
+    expect(await done()).toMatchObject({ kind: "waiting", for: [expect.stringContaining("Build")] })
+    const task = await w.load(slug)
+    const run = await readTaskFactoryRun(w.ctx, task.runtimeDir)
+    const hold = stageGateHold(run)
+    if (!run || !hold) throw new Error("The build waits for nobody")
+    const detail = unwrap(await taskDetail(w.ctx, `${w.repo.id}~${slug}`))
+    expect(detail).toMatchObject({ stage: "implement", factory: { gate: { id: "trial" } } })
+    expect(stageView(detail, "implement")?.hold?.gate.gateId).toBe("trial")
+    const gateKey = gateKeyOf(run, hold.attempt, hold.gate)
+    const at = { expectedRevision: run.revision, inputId: crypto.randomUUID(), wake: false }
+    const decided = await decideStageGate(w.ctx, task, {
+      ...{ ...at, gateKey, decision, decidedBy: "app" },
+      ...(decision === "approved" ? {} : { remark: "Say it louder" }),
+    })
+    expect(decided).toMatchObject({ ok: true, applied: true })
+  }
+
   await Bun.write(join(w.cwd, "greet.ts"), "export const greet = () => 'Hello'\n")
+  await tried("changes-requested")
+  await tried("approved")
+  // The check fails: the change is back in the build with the reason, and nothing else ran.
   const red = await done()
   expect(red).toMatchObject({ kind: "stage", stage: "Build", then_do: "qualitylayer done" })
   expect(red.say).toContain("Our checks: 1 failed")
   expect(red.instructions).toContain("Build it our way.")
   await Bun.write(join(w.cwd, "fixed.txt"), "yes\n")
+  await tried("approved")
   const reading = await done()
   expect(reading).toMatchObject({ kind: "review", start: [{ name: "Tone review" }] })
   // Asked too early it hands out the same review, and nobody else's.

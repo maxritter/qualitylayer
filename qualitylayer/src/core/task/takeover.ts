@@ -9,6 +9,7 @@ import { noteCostSession } from "../cost/index.ts"
 import { noteBuilder, takeTaskHere } from "../done/build.ts"
 import { stageStands } from "../factory-runtime/stage-compass.ts"
 import { flowStepOf } from "../flow.ts"
+import { ownStep } from "../live/record.ts"
 import { BUILD_STAGES } from "../next/shared.ts"
 import { applyDecision, wrongCheckout } from "../next-build.ts"
 import { type RepoRef, resolveBoundRepo, taskRuntimeDir } from "../paths.ts"
@@ -173,6 +174,7 @@ export async function takeoverTask(
 
   await clearTaskBindings(owningCtx, task, { closeWorking: false })
   await bindSession(owningCtx, task)
+  await ownStep(owningCtx, task)
   await touchSession(owningCtx, task, agent, "busy")
   if (previous !== null && previous.checkout !== task.repoRoot) {
     await setCheckout(owningCtx, task, task.repoRoot)

@@ -13,7 +13,6 @@ import {
   ListFilterIcon,
   ListTreeIcon,
   type LucideIcon,
-  PanelLeftIcon,
   RefreshCwIcon,
   Rows2Icon,
   SlidersHorizontalIcon,
@@ -56,8 +55,6 @@ export type Reading = {
   format: MarkdownMode
   onFormat: (format: MarkdownMode) => void
   modified: boolean
-  tree: boolean
-  onTree: () => void
 }
 
 const filesGroup = ({ only, onOnly, mode }: Reading): Group => ({
@@ -125,15 +122,8 @@ function layoutGroup(reading: Reading): Group | null {
   }
 }
 
-const besideGroup = ({ tree, onTree }: Reading): Group => ({
-  name: "Beside it",
-  choices: [{ label: "File tree", icon: PanelLeftIcon, on: tree, pick: onTree }],
-})
-
 function ViewMenu({ reading }: { reading: Reading }) {
-  const groups = [filesGroup, modeGroup, layoutGroup, besideGroup].flatMap(
-    (make) => make(reading) ?? [],
-  )
+  const groups = [filesGroup, modeGroup, layoutGroup].flatMap((make) => make(reading) ?? [])
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -153,7 +143,7 @@ function ViewMenu({ reading }: { reading: Reading }) {
             {choices.map(({ label, icon: Icon, on, pick, disabled = false, title }) => (
               <DropdownMenuItem
                 key={label}
-                role={name === "Beside it" ? "menuitemcheckbox" : "menuitemradio"}
+                role="menuitemradio"
                 aria-checked={on}
                 disabled={disabled}
                 title={title}

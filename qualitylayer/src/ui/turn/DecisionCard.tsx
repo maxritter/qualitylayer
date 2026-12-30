@@ -11,7 +11,6 @@ import type { QuestionChoice } from "../../core/task/question.ts"
 import { useApprovedThere } from "../asked-there.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { agentInfo } from "../model.ts"
-import { OutsideDecide } from "../OutsideDecide.tsx"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
 import { ChoiceList } from "./ChoiceList.tsx"
 import {
@@ -195,38 +194,39 @@ export function DecisionCard({
       />
       <div className="qbc-question">
         <DecisionIntro item={item} stepLabel={meta.stepLabel} who={who} stopped={stopped} />
-        <ChoiceList
-          choices={meta.choices}
-          recommended={[]}
-          grade={1}
-          theme={surface.theme}
-          idPrefix={`decision-${item.id}`}
-          onChoose={(n) => {
-            const kind = item.answers.options[n]
-            if (kind !== undefined) choose(kind)
-          }}
-          disabled={locked}
-          readOnly={there}
-          testId="decision-choice"
-        />
         {there ? (
-          <OutsideDecide agent={who} />
+          <p className="qbc-why">Decide this in the window where {who} runs.</p>
         ) : (
-          <QuestionComposer
-            id={`decision-note-${item.id}`}
-            label={composer.label}
-            showLabel={editing !== null}
-            words={note}
-            files={files}
-            field={field}
-            onWords={(words) => writeDraft(key, { words, writing: true })}
-            onFiles={(nextFiles) => writeDraft(key, { files: nextFiles, writing: true })}
-            busy={locked}
-            error={problem}
-            submit={() => void deliver(editing ?? WORDS)}
-            sendLabel={composer.sendLabel}
-            {...editingProps}
-          />
+          <>
+            <ChoiceList
+              choices={meta.choices}
+              recommended={[]}
+              grade={1}
+              theme={surface.theme}
+              idPrefix={`decision-${item.id}`}
+              onChoose={(n) => {
+                const kind = item.answers.options[n]
+                if (kind !== undefined) choose(kind)
+              }}
+              disabled={locked}
+              testId="decision-choice"
+            />
+            <QuestionComposer
+              id={`decision-note-${item.id}`}
+              label={composer.label}
+              showLabel={editing !== null}
+              words={note}
+              files={files}
+              field={field}
+              onWords={(words) => writeDraft(key, { words, writing: true })}
+              onFiles={(nextFiles) => writeDraft(key, { files: nextFiles, writing: true })}
+              busy={locked}
+              error={problem}
+              submit={() => void deliver(editing ?? WORDS)}
+              sendLabel={composer.sendLabel}
+              {...editingProps}
+            />
+          </>
         )}
         <div className="qbc-help">{foot}</div>
       </div>

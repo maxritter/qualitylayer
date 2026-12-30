@@ -17,6 +17,7 @@ import { serveCmd } from "./cli/commands/cockpit.ts"
 import { componentCmd } from "./cli/commands/component.ts"
 import { designCmd } from "./cli/commands/design.ts"
 import { DONE_USAGE, doneCmd } from "./cli/commands/done.ts"
+import { ENVIRONMENT_USAGE, environmentCmd } from "./cli/commands/environment.ts"
 import { evidenceCmd } from "./cli/commands/evidence.ts"
 import { factoryCmd } from "./cli/commands/factory.ts"
 import { feedbackCmd } from "./cli/commands/feedback.ts"
@@ -126,9 +127,11 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer chat check | review [--done --id <id> --report <file>] | promote --type feature|bugfix [--from-saved-plan]
   qualitylayer chat rename "<title>"   (gives the Chat a short title after the first reply)
   qualitylayer branch new [name]   (start the build on a new branch: creates it and switches to it, ql/<the task's name> or the name you give; only when you run it)
-  qualitylayer pr watch [--wait <seconds>] [--limit <seconds>] [--again]   (after the pull request is open: wait for its checks and answer green, failing with the failed logs, conflict, no-checks, pending or gave-up after three fix attempts)
+  qualitylayer pr watch [--wait <seconds>] [--limit <seconds>] [--again]   (after the pull request is open: wait for its checks and answer green, failing with the failed logs, conflict, waits-for-person, on-hold, no-checks, pending or gave-up after three fix attempts; --pr <request> names another pull request of the task)
   qualitylayer pr read   (the comments on the pull request outside its review threads, quoted; those by people who cannot write to the repository are held for the person and only counted)
   qualitylayer pr hand <id> --asked "<the person's words>"   (a review thread or comment by someone who cannot write to the repository is held from the agent until the person hands it over by the id they name)
+  qualitylayer pr hold "<what it waits for>" · pr unhold   (nothing asks, wakes you or merges until it is lifted; a hold the person set is lifted with --asked "<their words>")
+  qualitylayer pr add <address> [--first | --any-order] · pr drop <request>   (a pull request of this task in another repository; it merges after the task's own unless you say otherwise)
   qualitylayer pr leave --asked "<the person's words>" · pr merged --asked "<the person's words>"   (stop asking about what waits on the open pull request now · the change was merged where Git and GitHub do not show it)
   qualitylayer verdict <review> [--file <path>] < answer   (a reviewer done handed out hands in its answer, once and in plain text: "1 pass: <what it saw>" per point, "bug <file>:<line> <what goes wrong>" or "bugs: none")
   qualitylayer attest <item> "<what the person said>" [--evidence <file>]   (record what the person confirmed, outside the build log)
@@ -141,6 +144,7 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer need "<what. why>" [--kind secret|login|account|service|permission] [--check <ENV_VAR or file>] [--step "<text>"]   (the build needs something only the person can do; nothing stops; --kind defaults to secret)
   qualitylayer need resolved <n> · need reopen <n> "<why>"   (say whether you found what the person gave)
   qualitylayer instructions [list] · instructions add <step> "<line>" · instructions done|skip <step> <n> --note|--reason "<sentence>"   (step checks: a "- [ ]" line under a step heading of your instructions; the agent does it or skips it with a reason, and Verify shows which)
+  ${ENVIRONMENT_USAGE}   (the running product, where the task's factory declares one: started on the code in this checkout, each task on ports of its own, with its addresses; --folder names a worktree of the part's repository; QualityLayer stops it at the end of the task)
   qualitylayer heavy hold --reason "<why>" [--until <HH:MM>] [--holder <name>] [--lease <id>] · heavy release --lease <id> · heavy status [--json]   (optional: say that this session runs a long measurement, for people and other heavy holders; check all and next never wait on it)
   qualitylayer task set gates=two-gates|verify-only|none answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false title=<short name> [--asked "<the person's words>"]   (verify-only skips the Plan approval, none also that of the finished change; fewer approvals than now take the person's words)
   qualitylayer task override +security|-security|+second-opinion|-second-opinion|+second-opinion:plan|-second-opinion:plan|+second-opinion:change|-second-opinion:change [--asked "<the person's words>"]   (one more review for this task, or one less, which takes the person's words)
@@ -295,6 +299,7 @@ export const commands: Record<string, Handler> = {
   need: needCmd,
   limit: oldCommand("limit"),
   instructions: instructionsCmd,
+  environment: environmentCmd,
   heavy: heavyCmd,
   tasks: tasksCmd,
   doctor: doctorCmd,

@@ -3,10 +3,13 @@ import { detectAgent } from "../agents/detect.ts"
 import { quotedBlock } from "../quoted.ts"
 import { openThreads } from "../review/triage.ts"
 import { type Task, touchSession } from "../task/store.ts"
+import { isBeside, ownerOf } from "./pr-beside.ts"
 import { checkOf, type PrCheck, remarkKey, threadWordsKey } from "./pr-record.ts"
 import { type PrRemark, readableConversation, rowOf } from "./pr-threads.ts"
 import { MAX_ATTEMPTS, type WatchRecord } from "./pr-watch-record.ts"
 import { run as runCommand } from "./pull-request.ts"
+import { stateOf } from "./pull-request-gh.ts"
+import { askHost } from "./pull-request-host.ts"
 
 const POLL_MS = 60_000
 /** The task's session is kept alive this often while the command waits. */
@@ -27,6 +30,7 @@ export type Snapshot = {
   head: string
   number: number | null
   checks: PrCheck[]
+  mergeCommit?: string
 }
 
 export type ReviewersSaid = {
@@ -46,7 +50,7 @@ export function tailOf(text: string, lines = LOG_LINES, chars = LOG_CHARS): stri
   return kept.length > chars ? kept.slice(kept.length - chars) : kept
 }
 
-/** What GitHub says of the pull request now, remembered for one cadence; null when gh cannot say. */
+/** What the host says of the pull request now, remembered for one cadence; null when it cannot be read. */
 export async function snapshotOf(
   ctx: Ctx,
   task: Task,
@@ -55,38 +59,24 @@ export async function snapshotOf(
 ): Promise<Snapshot | null> {
   const known = looked.get(task.dir)
   if (known !== undefined && ctx.clock.now() - known.at < ttl) return known.snapshot
-  const seen = await runCommand(ctx, task.repoRoot, [
-    "gh",
-    "pr",
-    "view",
-    url,
-    "--json",
-    "number,state,mergeable,baseRefName,headRefOid,statusCheckRollup",
-  ])
-  if (seen === null || seen.code !== 0) return null
-  try {
-    const pull = JSON.parse(seen.stdout) as {
-      number?: number
-      state?: string
-      mergeable?: string
-      baseRefName?: string
-      headRefOid?: string
-      statusCheckRollup?: Parameters<typeof checkOf>[0][]
-    }
-    const state = (pull.state ?? "OPEN").toUpperCase()
-    const snapshot: Snapshot = {
-      state: state === "MERGED" ? "merged" : state === "CLOSED" ? "closed" : "open",
-      mergeable: (pull.mergeable ?? "").toUpperCase(),
-      base: pull.baseRefName ?? "",
-      head: pull.headRefOid ?? "",
-      number: typeof pull.number === "number" ? pull.number : null,
-      checks: (pull.statusCheckRollup ?? []).map(checkOf),
-    }
-    looked.set(task.dir, { at: ctx.clock.now(), snapshot })
-    return snapshot
-  } catch {
-    return null
+  const pull = await askHost(
+    ctx,
+    task,
+    { url },
+    "number,state,mergeable,baseRefName,headRefOid,statusCheckRollup,mergeCommit",
+  )
+  if (pull === null) return null
+  const snapshot: Snapshot = {
+    state: stateOf(pull),
+    mergeable: (pull.mergeable ?? "").toUpperCase(),
+    base: pull.baseRefName ?? "",
+    head: pull.headRefOid ?? "",
+    number: typeof pull.number === "number" ? pull.number : null,
+    checks: (pull.statusCheckRollup ?? []).map(checkOf),
+    ...(pull.mergeCommit?.oid ? { mergeCommit: pull.mergeCommit.oid } : {}),
   }
+  looked.set(task.dir, { at: ctx.clock.now(), snapshot })
+  return snapshot
 }
 
 const isUrl = (text: string) => /^https?:\/\//.test(text)
@@ -95,11 +85,15 @@ const isUrl = (text: string) => /^https?:\/\//.test(text)
 export async function failingWithLogs(
   ctx: Ctx,
   task: Task,
-  failed: PrCheck[],
+  failed: (PrCheck | FailingCheck)[],
 ): Promise<FailingCheck[]> {
   const logs = new Map<string, string>()
   const out: FailingCheck[] = []
   for (const check of failed) {
+    if ("log" in check) {
+      out.push(check)
+      continue
+    }
     const run = /\/actions\/runs\/(\d+)/.exec(check.detail)?.[1]
     let log = ""
     if (run !== undefined && logs.size < LOGS_READ) {
@@ -123,7 +117,7 @@ export async function failingWithLogs(
 
 /** The files git names as conflicting between the task's branch and the base; empty when git cannot say. */
 export async function conflictFiles(ctx: Ctx, task: Task, base: string): Promise<string[]> {
-  if (base === "") return []
+  if (base === "" || isBeside(task)) return []
   await ctx.git.run(task.repoRoot, ["fetch", "--quiet", "origin", base])
   const merged = await ctx.git.run(task.repoRoot, [
     "merge-tree",
@@ -149,7 +143,7 @@ export async function nap(ctx: Ctx, task: Task, ms: number): Promise<void> {
     await ctx.clock.sleep(step)
     left -= step
     try {
-      await touchSession(ctx, task, detectAgent(ctx.env), "busy")
+      await touchSession(ctx, ownerOf(task), detectAgent(ctx.env), "busy")
     } catch {
       // keeping the session alive is a courtesy
     }

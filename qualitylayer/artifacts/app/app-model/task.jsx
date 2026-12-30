@@ -409,7 +409,7 @@
       return (
         <div ref={box} className="more-st done" role="status">
           <Icon name="check" size={14} />
-          <span><b>Updated</b> · {more.kind === "explain" ? "each choice explained below the reason" : more.kind === "ask" ? "answered below the reason" : "rewritten in plainer words"}</span>
+          <span><b>Updated</b> · {more.kind === "explain" || more.kind === "ask" ? "more context added" : "rewritten in plainer words"}</span>
           <span className="sp" />
           <button type="button" className="lnk" onClick={() => app.set({ more: null })}>Dismiss</button>
         </div>

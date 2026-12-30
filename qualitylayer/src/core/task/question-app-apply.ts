@@ -87,7 +87,9 @@ async function recordClosedAppAnswer(
       open,
       literalWords: "text" in answer,
       ...(options.note?.trim() ? { note: options.note.trim() } : {}),
-      ...("choices" in answer ? { picks: answer.choices } : {}),
+      ...("choices" in answer
+        ? { picks: answer.choices, ...(answer.note ? { note: answer.note } : {}) }
+        : {}),
       held: true,
       ...(files ? { files } : {}),
       ...(originReceipt ? { originReceipt } : {}),

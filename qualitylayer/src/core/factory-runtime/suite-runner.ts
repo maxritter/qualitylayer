@@ -38,6 +38,7 @@ export type SuiteRunInput = {
   base: string
   changedFiles: readonly string[]
   params?: ConditionInput["params"]
+  taskType?: ConditionInput["type"]
   /** Where each of those choices was made, for the words of a check that is off. */
   origins?: ChoiceOrigins["parameters"]
   factoryId: string
@@ -104,13 +105,16 @@ const notRun = (reason: string, summary = "Not run"): CheckResult => ({
 
 /** The result of a step that does not run on this change, or null: switched off, or its condition does not hold. */
 function idleResult(
-  run: Pick<SuiteRunInput, "params" | "origins" | "factoryId" | "changedFiles">,
+  run: Pick<SuiteRunInput, "params" | "taskType" | "origins" | "factoryId" | "changedFiles">,
   step: FactorySuiteStep,
 ): CheckResult | null {
-  const { params = {}, origins = {}, factoryId } = run
+  const { params = {}, taskType, origins = {}, factoryId } = run
   const off = stepOff({ factoryId, parameters: origins }, params, step)
   if (off !== null) return switchedOff(off)
-  const idle = skipReason(step.when ?? { changed: step.whenChanged }, run.changedFiles, run.params)
+  const idle = skipReason(step.when ?? { changed: step.whenChanged }, run.changedFiles, {
+    params,
+    type: taskType,
+  })
   return idle === null ? null : { outcome: "not-needed", summary: idle, reason: idle }
 }
 

@@ -177,6 +177,8 @@
     // The design canvas and design viewer (21 December 2026): put a view in the request, an editable copy beside it, a note, a reference
     // picture
     "canvas.include": "list-plus", "canvas.variation": "copy-plus", "canvas.note": "sticky-note", "canvas.reference": "image-plus",
+    // The running product a factory declares, on the stage's page and in the Blueprint
+    "environment": "monitor-play",
     "disconnected": "unplug", "plan.use": "file-plus", "agent.follow": "locate-fixed",
     // What a chosen part is; its layer and alignment; a design's component and an edge-case flow (split is shared with role.subagents)
     "element.heading": "heading", "element.text": "type", "element.control": "square-mouse-pointer", "design.component": "component", "flow.edge": "split",

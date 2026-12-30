@@ -31,7 +31,7 @@ export type BoardTab = (typeof BOARD_TABS)[number][0]
 export const LANES = [
   ["Ideas", Lightbulb, "Save an idea to get started."],
   ["With agents", Bot, "Drag an idea here to start planning."],
-  ["Needs you", UserRound, "No decisions waiting."],
+  ["Needs you", UserRound, "No card waits for you."],
   ["Shipped", CircleCheck, "No shipments yet."],
 ] as const
 

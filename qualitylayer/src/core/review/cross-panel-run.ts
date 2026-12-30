@@ -206,6 +206,7 @@ export async function runPanelReview(
   const hardStop = hardStopMs(ctx)
   const gateRun = await readRun(ctx, task, "plan")
   const why = step.why ?? gateRun?.why
+  const absent = step.absent ?? gateRun?.absent
   let run: ReviewRun = {
     point: "plan",
     by: step.by,
@@ -216,6 +217,7 @@ export async function runPanelReview(
     pid: process.pid,
     ...(input !== undefined ? { planInput: input.digest } : {}),
     ...(why !== undefined ? { why } : {}),
+    ...(absent !== undefined ? { absent } : {}),
     panel: { round: 1, members: seats.map((seat) => ({ ...seat, round1: "running" as const })) },
   }
   await writeRun(ctx, task, run)

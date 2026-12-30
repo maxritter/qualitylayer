@@ -11,6 +11,7 @@ import { reviewFocus } from "../factory-runtime/verify-stage.ts"
 import { buildBase } from "../git/base.ts"
 import { leftOutWords } from "../git/left-out.ts"
 import { otherWork, taskDiffCommand, taskFiles } from "../git/task-change.ts"
+import { ticketSection } from "../integrations/ticket-file.ts"
 import { quotedBlock } from "../quoted.ts"
 import { shellQuote } from "../shell.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
@@ -137,6 +138,7 @@ export async function briefOf(ctx: Ctx, task: Task, own: OwnBrief): Promise<Help
       ? "**This fixes a bug.** See that it failed before (a test that fails without the fix), and that the cause is fixed, not only what it showed."
       : "",
     ...(await agreementSection(ctx, task, own)),
+    await ticketSection(ctx, task),
     await changeSection(ctx, task, own),
     scans === null ? "" : scanBrief(scans),
     (await reviewFocus(ctx, task, security ? ["security"] : ["code", "independent"])) ?? "",

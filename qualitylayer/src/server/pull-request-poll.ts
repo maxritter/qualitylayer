@@ -1,18 +1,20 @@
 // While the server runs and Settings › Git and editor › Watch pull requests is on, it reads the open
-// pull request of each shipped task through `gh` every two minutes, so a new thread, a failing check,
-// a request for changes, a conflict or a merge reaches the sidebar and Home without anyone
+// pull request of each shipped task through `gh` or `bkt` every two minutes, so a new thread, a failing
+// check, a request for changes, a conflict, a gate's answer or a merge reaches the sidebar and Home without anyone
 // opening the task. Something new on it may also wake the task's build session, within the limits of
-// core/ship/pr-wake.ts. With the setting off, or without `gh`, it reads nothing at all: the pull
+// core/ship/pr-wake.ts. With the setting off, or with neither, it reads nothing at all: the pull
 // request is not followed. The writes land in each task's `pull-request.json`, which the file
 // watcher already turns into an event for the page. Each tick also lets server/landing-poll.ts read,
 // from git alone, whether an approved task landed; that runs with the setting off as well.
 
 import { readConfig } from "../core/config.ts"
-import { followPullRequest, pullRequestLife } from "../core/ship/pr-life.ts"
-import { readPullRequestRecord } from "../core/ship/pr-record.ts"
+import { askGates } from "../core/ship/pr-gates.ts"
+import { followPullRequest } from "../core/ship/pr-life.ts"
+import { pullRequestLife } from "../core/ship/pr-life-view.ts"
+import { type PullRequestRecord, readPullRequestRecord } from "../core/ship/pr-record.ts"
 import { type WakeDeps, wakeSession } from "../core/ship/pr-wake.ts"
 import type { PullRequestLife } from "../core/ship/pr-words.ts"
-import { ghInstalled, pullRequestOf } from "../core/ship/pull-request.ts"
+import { pullRequestOf, readsAny } from "../core/ship/pull-request.ts"
 import type { Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
 import { shippedWithOpenPullRequest } from "./api.ts"
@@ -72,6 +74,33 @@ export function resetPullRequestSchedule(): void {
   resetLandingSchedule()
 }
 
+/** The gates being asked, by task folder: a slow one holds up neither the round nor another request. */
+const asking = new Map<string, Promise<void>>()
+
+/** Every gate asked so far has answered: for tests. */
+export const pendingGates = async (): Promise<void> => {
+  await Promise.all(asking.values())
+}
+
+const answersIn = (record: PullRequestRecord | null): string =>
+  JSON.stringify(record?.gates?.map(({ id, state, commit }) => [id, state, commit]) ?? [])
+
+/** Ask a request's gates beside the round; a new answer has the next round read it, and tell the agent. */
+function askBeside(ctx: Ctx, task: Task): void {
+  if (asking.has(task.dir)) return
+  const work = readPullRequestRecord(ctx, task)
+    .then(async (before) => {
+      const now = await askGates(ctx, task)
+      const schedule = watched.get(task.dir)
+      if (schedule && answersIn(before) !== answersIn(now))
+        watched.set(task.dir, { ...schedule, nextAt: 0 })
+    })
+    // Asked again after the next read.
+    .catch(() => {})
+    .finally(() => asking.delete(task.dir))
+  asking.set(task.dir, work)
+}
+
 /**
  * Read one pull request now and wake its agent when something new is on it: whether the read
  * succeeded (it kept a record newer than the moment it began), and the pull request as it is then.
@@ -92,7 +121,7 @@ async function readAndWake(
   // person chose to leave is not to be put to the agent.
   const state = life?.watch?.state
   const agentOnIt = state === "watching" || state === "fixing" || state === "resolving"
-  const held = agentOnIt || life?.waiting.left === true
+  const held = agentOnIt || life?.waiting.left === true || life?.hold !== undefined
   const outcome = await wakeSession(ctx, { ...who, record, held }, wake)
   if (outcome === "woken" || outcome === "skipped" || outcome === "sending")
     life = await pullRequestLife(ctx, who.task)
@@ -105,7 +134,7 @@ export async function pollPullRequests(
   wake: WakeDeps = wakeDeps(ctx, withoutResume),
 ): Promise<boolean> {
   const interval = pullRequestInterval(ctx)
-  if (!ghInstalled(ctx) || hostBackoff.blocked(ctx.clock.now())) return false
+  if (!readsAny(ctx) || hostBackoff.blocked(ctx.clock.now())) return false
   let changed = false
   const listed = await shippedWithOpenPullRequest(ctx)
   // Only the tasks of this listing are kept: a task that closed or left stops being remembered.
@@ -144,6 +173,7 @@ export async function pollPullRequests(
       continue
     }
     ok++
+    askBeside(ctx, task)
     // `followPullRequest` just read it, so this answers from the core's own short memory, not `gh`.
     cachePullRequest(task.dir, await pullRequestOf(ctx, task), ctx.clock.now())
     if (differs) changed = true

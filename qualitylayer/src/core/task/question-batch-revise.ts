@@ -76,7 +76,7 @@ export function reviseMember(
     return badBatch(
       !question
         ? "that question is not in this batch"
-        : "give each question 2 to 6 choices and its Done means point numbers",
+        : "give each question 2 to 6 choices; `points`, if you name any, are numbers of Done means",
     )
   if (moreRequestChanged(question, raw))
     return badBatch(
@@ -101,7 +101,8 @@ export function reviseMember(
     ...(found ? { found } : more && moreOpen(question) ? { more } : {}),
   }
   const link = batch.links.find((l) => l.questionId === question.id)
-  if (link && Array.isArray(raw.points)) link.points = [...new Set<number>(raw.points as number[])]
+  if (link && Array.isArray(raw.points))
+    link.points = [...new Set<number>((raw.points ?? []) as number[])]
   return ok(null)
 }
 

@@ -14,13 +14,14 @@ export type PlanApproval = {
   locked: string | null
   /** Approve waits while the planner folds a late answer in: when the person sent it. */
   folding?: number
-  decided?: { decision: string; at?: number }
+  /** `unasked`: this task goes on without the person's approval of its Plan. */
+  decided?: { decision: string; at?: number; unasked?: true }
 }
 
-const approvedAt = ({ factoryRun }: TaskDetail): number | undefined =>
+const settledInRun = ({ factoryRun }: TaskDetail) =>
   factoryRun?.attempts
     .findLast(({ surface }) => surface === "plan")
-    ?.gates.find(({ state }) => state === "approved")?.decidedAt
+    ?.gates.find(({ state }) => state === "approved" || state === "skipped")
 
 export function planApproval(task: TaskDetail): PlanApproval {
   const gate = reviewGate(task)
@@ -37,13 +38,15 @@ export function planApproval(task: TaskDetail): PlanApproval {
   if (!decided && (task.stage === "plan" || pageAhead(task.factoryRun, "plan")))
     return { phase: "writing", locked: null }
   // Once a later gate opened, the approval's time is in the run: the task's gate is that later one.
-  const at = decided ? gate?.decided : approvedAt(task)
+  const settled = settledInRun(task)
+  const at = decided ? gate?.decided : settled?.decidedAt
   return {
     phase: "decided",
     locked: null,
     decided: {
       decision: decided ? (gate?.decision ?? "approved") : "approved",
       ...(at !== undefined ? { at } : {}),
+      ...(settled?.state === "skipped" ? { unasked: true as const } : {}),
     },
   }
 }

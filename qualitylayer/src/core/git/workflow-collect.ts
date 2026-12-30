@@ -26,7 +26,7 @@ export function recordCommitWarnings(
   for (const sha of committed.historical ? [] : (committed.staleCommits ?? []))
     pending.set(
       `Commit ${sha.slice(0, 12)}`,
-      "Historical receipt no longer on this branch; only current registered commits are shown. Re-register exclusive slice replacements; retain shared receipts and use qualitylayer verify judge for a proven rewrite's fresh full-working-tree review. Earlier verification is retained.",
+      "Historical receipt no longer on this branch; only current registered commits are shown. Re-register exclusive slice replacements; retain shared receipts and use `qualitylayer done` for a proven rewrite's fresh full-working-tree review. Earlier verification is retained.",
     )
   for (const sha of committed.unavailableCommits ?? [])
     pending.set(`Commit ${sha.slice(0, 12)}`, "This registered patch is unavailable.")

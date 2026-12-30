@@ -16,17 +16,14 @@ import type { Ctx } from "../ctx.ts"
 import type { LaunchContext } from "./run-purpose-context.ts"
 import { stableChoices } from "./runs-types.ts"
 
-/** Extra planners run only for a feature task, on agents this computer can start. */
+/** Extra planners run only for a task with a plan, on agents this computer can start. */
 export async function assertPlannersRun(
   ctx: Ctx,
   planners: readonly ExtraPlanner[],
   task?: Task,
 ): Promise<void> {
-  if (task !== undefined && task.type !== "feature") {
-    throw new Error(
-      `Extra planners are for feature tasks, not a ${task.type === "bugfix" ? "bug fix" : "Chat"}`,
-    )
-  }
+  if (task?.type === "chat" || task?.type === "review")
+    throw new Error("Extra planners read a plan, and a Chat or a review has none")
   const installed = await installedAgents(ctx)
   const missing = planners.find((p) => !installed.includes(p.agent))
   if (missing !== undefined) {

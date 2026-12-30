@@ -37,6 +37,10 @@ export async function readPlanners(
   }
 }
 
+/** Whether this task was told who reads its Plan, and be it nobody besides Settings' own reviewer. */
+export const plannersSet = (ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<boolean> =>
+  ctx.fs.exists(join(task.runtimeDir, FILE))
+
 /** Keep a task's extra planners. */
 export async function writePlanners(
   ctx: Ctx,

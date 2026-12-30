@@ -162,12 +162,7 @@ export function useArtifactFeedback(options: Options) {
     return editing ? comments.controls(places, base) : base
   }
   useDropOnLeave(selection, unmark, comments.settle)
-  useCleared(
-    { editing, drawn: editing ? `${drawn}\n${revision ?? ""}` : drawn },
-    selection,
-    unmark,
-    comments.settle,
-  )
+  useCleared({ editing, drawn }, selection, unmark, comments.settle)
   // biome-ignore lint/correctness/useExhaustiveDependencies: these changes are what reset it
   useEffect(() => setWords(null), [folder.shownFile, reload, marks])
   useShowAdding(selection, mark, controlsFor)

@@ -270,7 +270,15 @@ export function useArtifactViewer(props: ArtifactPageProps) {
     onUnmark: props.onUnmark,
     editing,
     page: shownKey(folder),
-    drawn: `${folder.shownFile ?? ""}\n${view.shownState ?? ""}\n${view.viewport}`,
+    // Saving a hand edit updates page.html, but the same frame and file picker are still open.
+    // Only a replacement drawing should settle the draft against the previous revision.
+    drawn: JSON.stringify([
+      folder.shownFile,
+      view.shownState,
+      view.viewport,
+      editing && shownArtifactRevision(page.drawn),
+      page.n,
+    ]),
     reload: runtime.reload,
     showVariations:
       changeable && canvasMode === null

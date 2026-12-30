@@ -174,30 +174,26 @@ const SOURCE: Record<LaunchDiagnostic["source"], string> = {
   missing: "Physical command not found",
 }
 
+/** What the search for the agent's command found, one short statement each. */
+function discovery(d: LaunchDiagnostic): string {
+  const said = [LOGIN[d.outcome]]
+  if (d.outcome !== "not-recorded")
+    said.push(
+      `${d.inheritedEntries} inherited / ${d.loginEntries} login / ${d.pathEntries} launch PATH folders`,
+    )
+  if (d.source !== "not-recorded")
+    said.push(`${d.knownFoldersChecked} known install locations checked`)
+  said.push(SOURCE[d.source])
+  if (d.nativeVersion) said.push(`Agent ${d.nativeVersion}`)
+  return [...said, `Server ${d.serverVersion}`].join(" · ")
+}
+
 export function launchDiagnosticRows(value: LaunchDiagnostic): { label: string; value: string }[] {
   const d = cleanLaunchDiagnostic(value)
   if (!d) return []
+  const start = `${AGENT_NAMES[d.agent]} · ${PHASE[d.phase]} · ${RESULT[d.result]}`
   return [
-    {
-      label: "Recent agent start",
-      value: `${AGENT_NAMES[d.agent]} · ${PHASE[d.phase]} · ${RESULT[d.result]}`,
-    },
-    {
-      label: "Command discovery",
-      value: [
-        LOGIN[d.outcome],
-        ...(d.outcome !== "not-recorded"
-          ? [
-              `${d.inheritedEntries} inherited / ${d.loginEntries} login / ${d.pathEntries} launch PATH folders`,
-            ]
-          : []),
-        ...(d.source !== "not-recorded"
-          ? [`${d.knownFoldersChecked} known install locations checked`]
-          : []),
-        SOURCE[d.source],
-        ...(d.nativeVersion ? [`Agent ${d.nativeVersion}`] : []),
-        `Server ${d.serverVersion}`,
-      ].join(" · "),
-    },
+    { label: "Recent agent start", value: start },
+    { label: "Command discovery", value: discovery(d) },
   ]
 }

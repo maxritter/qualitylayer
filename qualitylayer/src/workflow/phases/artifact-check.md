@@ -4,7 +4,7 @@ Read this once per artifact review; it starts no workflow. The acceptance points
 or the task's Done means. You are read-only: pictures go to the supplied paths or a temporary directory,
 and the only other file you write is your report (one report for a draft with several pages).
 
-1. **Establish the reference**: the request, the artifact's purpose and *What this shows*, the product
+1. **Establish the reference**: the request, the artifact's purpose, *What this shows* where it has one, the product
    system.
 2. **Take the four pictures first, then open each**: the capture files do not exist until you run the supplied capture commands (else `qualitylayer artifact
    shot <name> --matrix`, with `--page <page>` for a folder), and `artifact check <name> --render`. A

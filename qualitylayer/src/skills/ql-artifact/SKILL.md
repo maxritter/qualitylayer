@@ -1,6 +1,6 @@
 ---
 name: ql-artifact
-description: 'Create, open, edit, review, rename, copy, archive, or delete QualityLayer artifacts and address artifact feedback (standalone or workflow drafts). Does not start a coding workflow.'
+description: 'Create, open, edit, review, rename, copy, archive, or delete QualityLayer artifacts (a page, design or mockup to look at) and address artifact feedback (standalone or workflow drafts). Does not start a coding workflow.'
 ---
 
 QualityLayer is commercial software. These workflow instructions are covered by the QualityLayer licence. Source inspection and contributions do not grant complete product build or standalone distribution rights.
@@ -21,9 +21,5 @@ Read `qualitylayer artifact guide` once before authoring or editing an artifact;
 - **Delete:** remove any task or `--project` draft cleanly with `qualitylayer artifact delete <name> [--project]` (no `--if-match` required unless guarding concurrent writes; deletes whole folder drafts unless `--page` is passed). For lasting Library artifacts, use `qualitylayer artifact library <inspect|rename|copy|archive|restore|delete> <name> --if-match <revision>`. Deleting an artifact never touches application source.
 - **Check & screenshot:** verify with `qualitylayer artifact check <name> --render` and `qualitylayer artifact shot <name> --matrix`. A structured prototype takes the same two commands; `--section <screen-id>` draws one screen, `screen:<id>:<variant>` one of its states. Refresh drifted tokens with `qualitylayer artifact tokens <name> --refresh --if-match <revision>`.
 - **Review:** before presenting a finished design, run `qualitylayer artifact review <name> [--page <page>] [--request "<what was asked for>"]`, hand the brief to a fresh subagent if requested, record with `--done --report <file>`, and fix findings in one batch.
-
-## Models & workflow parity
-
-When implementation is covered by a project's lasting App, backend, workflow, or website artifact, update the lasting model and implementation in the same change, verify parity against actual rendered states or contracts, and pass the project's model checks.
 
 Load `ql-workflow` only when the person asks for a planning/build workflow.

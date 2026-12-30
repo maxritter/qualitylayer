@@ -16,7 +16,7 @@ import { startHelpers } from "../helpers.ts"
 import { stageWords } from "../integrations/ticket-file.ts"
 import type { Task } from "../task/store.ts"
 import { backgroundEnd, runIsOver } from "./background.ts"
-import { foundBlock } from "./found-block.ts"
+import { changedSinceRound, foundBlock } from "./found-block.ts"
 import { personRequest } from "./person-request.ts"
 import { sentBack, stageCompassOf, waitOf } from "./stage-compass.ts"
 import { type CompletedStage, completeStage } from "./stage-complete.ts"
@@ -192,7 +192,10 @@ async function reviewsReply(
   own: OwnStage,
   lead: readonly string[],
 ): Reply {
-  const { helpers, running, notes, without } = await handOutReviews(ctx, task, { run, ...own })
+  const { helpers, running, notes, without, moved } = await handOutReviews(ctx, task, {
+    run,
+    ...own,
+  })
   if (helpers.length === 0 && running.length === 0)
     return without.length > 0 ? withoutReply(task, own, lead, without) : null
   const filed = await fileBriefs(ctx, task, helpers)
@@ -211,6 +214,7 @@ async function reviewsReply(
       filed.start.length > 0
         ? `${own.stage.displayName}: the change is reviewed. Start ${one ? "this one" : "all of these side by side"}: ${names}. ${filed.how}`
         : `${own.stage.displayName}: still reading. ${NO_ANSWER}`,
+      changedSinceRound(moved),
       ...notes,
       without.length > 0
         ? `The running product did not start, so these are not run:\n${foundBlock(without)}\n${TRY_AGAIN}`

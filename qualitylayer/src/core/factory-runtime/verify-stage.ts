@@ -112,16 +112,21 @@ export async function addedReviewers(
   ctx: Ctx,
   task: Task,
   securityRuns: boolean,
-): Promise<{ helper: Helper; required: boolean }[]> {
+): Promise<{ reviewers: { helper: Helper; required: boolean }[]; moved: string[] }> {
   const at = await verifyStage(ctx, task)
-  if (!at?.stage.parallel?.length || typeof (await codeNow(ctx, task)) !== "string") return []
+  if (!at?.stage.parallel?.length || typeof (await codeNow(ctx, task)) !== "string")
+    return { reviewers: [], moved: [] }
   const handed = await handOutReviews(ctx, task, at, added(at.run, securityRuns))
   const optional = new Set(
     handed.standing
       .filter(({ review }) => !review.required)
       .map(({ review }) => reviewLabel(review)),
   )
-  return handed.helpers.map((helper) => ({ helper, required: !optional.has(helper.name ?? "") }))
+  const reviewers = handed.helpers.map((helper) => ({
+    helper,
+    required: !optional.has(helper.name ?? ""),
+  }))
+  return { reviewers, moved: handed.moved }
 }
 
 /** The factory's words for the reviews Verify runs itself, for the brief of the one named. */

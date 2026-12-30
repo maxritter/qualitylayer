@@ -24,6 +24,7 @@ import {
   type Where,
 } from "./artifact-shared.ts"
 import { shotCmd } from "./artifact-shot.ts"
+import { answerIn, unanswered } from "./comment-answer.ts"
 
 async function addCommentSub(
   ctx: Ctx,
@@ -69,12 +70,15 @@ async function resolveCommentSub(
   const holder = commentsHolder(ctx, home)
   const open = await artifactComments(ctx, holder, page.file)
   const ids = asked.includes("all") ? open.filter(isOpenDelivered).map((c) => c.id) : asked
+  const answer = answerIn(flags.answer)
+  const missing = answer === undefined ? unanswered(open, ids) : null
+  if (missing !== null) return missing
   const known = new Set(open.filter((c) => c.answer === undefined).map((c) => c.id))
   const resolved = await resolveComments(
     ctx,
     holder,
     ids.filter((id) => known.has(id)),
-    typeof flags.answer === "string" ? flags.answer : undefined,
+    answer,
   )
   return ok({
     artifact: entry.name,

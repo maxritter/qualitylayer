@@ -18,11 +18,13 @@ import { AGENT_NAMES, type NativeAgent } from "../agents/ids.ts"
 import { briefDocuments, briefText, type Helper, salt } from "../briefs.ts"
 import { readerPackage } from "../build-package.ts"
 import { answerSection, REVIEW_RULES } from "../done/review-briefs.ts"
+import { type Files, movedFiles } from "../done/reviews.ts"
+import { fileRevision } from "../git/entry-revision.ts"
 import { taskDiffCommand } from "../git/task-change.ts"
 import { ticketSection } from "../integrations/ticket-file.ts"
 import { changeSection } from "../review/cross-diff.ts"
 import type { Task } from "../task/store.ts"
-import { computeCandidateProofDigest } from "./candidate-digest.ts"
+import { candidateState } from "./candidate-digest.ts"
 import { foundBlock } from "./found-block.ts"
 import { environmentForReviews, type ForReviews, notRunWithout } from "./stage-environment.ts"
 import { needsEnvironment } from "./stage-map.ts"
@@ -152,6 +154,8 @@ export type ReviewHandout = {
   notes: string[]
   /** The reviews that are not run because the running product did not start. */
   without: ComponentCheckRecord[]
+  /** The files that changed since the reviews handed out now were handed out before. */
+  moved: string[]
 }
 
 type StageAt = { run: ResolvedFactoryRun; stage: FactoryStageDef; attempt: StageAttemptRecord }
@@ -301,10 +305,11 @@ async function standingWithProduct(
 ) {
   const now = async () => {
     const change = await stageChange(ctx, task)
-    const digest = (await computeCandidateProofDigest(ctx, task.repoRoot)).combinedDigest
+    const { digest: code, untracked } = await candidateState(ctx, task.repoRoot)
+    const digest = code.combinedDigest
     const on = { files: change.files, digest }
     const standing = stageReviews(run, stage, attempt, on).filter((each) => wanted(each.review))
-    return { change, digest, standing }
+    return { change, digest, standing, paths: new Set([...change.files, ...untracked.keys()]) }
   }
   const before = await now()
   const needed = before.standing.some(
@@ -313,6 +318,27 @@ async function standingWithProduct(
   if (!needed) return { ...before, running: undefined }
   const running = await environmentForReviews(ctx, task, run)
   return { ...(await now()), running }
+}
+
+/** Keeps what each review handed out now was given, and names what changed since it was given last. */
+async function movedSinceHandout(
+  ctx: Ctx,
+  task: Task,
+  paths: ReadonlySet<string>,
+  fresh: readonly FactoryReviewAssignment[],
+): Promise<string[]> {
+  if (fresh.length === 0) return []
+  const kept = join(task.runtimeDir, "review-files.json")
+  const given: Record<string, Files> = await ctx.fs
+    .readFile(kept)
+    .then(JSON.parse)
+    .catch(() => ({}))
+  const now: Files = {}
+  for (const path of paths) now[path] = await fileRevision(ctx, join(task.repoRoot, path))
+  const moved = fresh.flatMap(({ reviewId }) => movedFiles(given[reviewId] ?? now, now))
+  const handed = Object.fromEntries(fresh.map(({ reviewId }) => [reviewId, now]))
+  await ctx.fs.atomicWrite(kept, `${JSON.stringify({ ...given, ...handed })}\n`)
+  return [...new Set(moved)]
 }
 
 /**
@@ -326,7 +352,12 @@ export async function handOutReviews(
   wanted: (review: FactoryReviewDef) => boolean = () => true,
 ): Promise<ReviewHandout> {
   const { run, stage, attempt } = at
-  const { change, digest, standing, running } = await standingWithProduct(ctx, task, at, wanted)
+  const { change, digest, standing, paths, running } = await standingWithProduct(
+    ctx,
+    task,
+    at,
+    wanted,
+  )
   const liveFor = (review: FactoryReviewDef) =>
     needsEnvironment(stage, [review]) ? running : undefined
   const handed: Handed = { fresh: [], starts: [], records: [], helpers: [] }
@@ -344,6 +375,7 @@ export async function handOutReviews(
   }
   handed.records.push(...without)
   await keepHandout(ctx, task, attempt.attemptId, handed, standing)
+  const moved = await movedSinceHandout(ctx, task, paths, handed.fresh)
   for (const [assignment, reviewer] of handed.starts) {
     const review = run.pinnedSpec.reviews[assignment.reviewId] as FactoryReviewDef
     await ctx.fs.mkdir(dirname(assignment.briefFile))
@@ -355,6 +387,7 @@ export async function handOutReviews(
     helpers: handed.helpers,
     standing,
     without,
+    moved,
     running: takers.flatMap((taker) => (runsOutside(taker) ? [taker.said] : [])),
     notes: takers.flatMap((taker) => (runsOutside(taker) || !taker.said ? [] : [taker.said])),
   }

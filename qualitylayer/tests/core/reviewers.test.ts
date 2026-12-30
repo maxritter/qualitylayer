@@ -153,8 +153,9 @@ test.concurrent("with helpers set to this session its own reading proves nothing
     words: "Proven earlier",
     otherwise: "Shown in a picture from before the last change",
   })
-  const again = (await w.done()).start?.[0]?.brief_file ?? ""
-  await w.answer(again, "bugs: none\n")
+  const second = await w.done()
+  expect(second.say).toContain("Changed since the last round: src/main.ts\n")
+  await w.answer(second.start?.[0]?.brief_file ?? "", "bugs: none\n")
   expect((await w.done()).kind).toBe("ready")
   await decide("passt so", "approve")
   expect(await w.done()).toMatchObject({

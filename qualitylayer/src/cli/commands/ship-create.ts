@@ -18,6 +18,7 @@ import {
   wordCount,
 } from "../../core/ship/publish-choices.ts"
 import { type PublishFacts, publishFacts } from "../../core/ship/publish-facts.ts"
+import { withRecorded } from "../../core/stop/evidence-pictures.ts"
 import { APPROVE_BY_WORDS } from "../../core/task/prompt-words.ts"
 import type { Task } from "../../core/task/store.ts"
 import { titleInFull } from "../../core/task/store-title.ts"
@@ -103,8 +104,11 @@ async function fieldsOf(
   const { values, on } = choices
   const files = await filesOf(ctx, choices)
   if (files === null) return bad("The description or commit message file could not be read.")
-  const drafted = on("no-screenshots") ? undefined : facts.pictured?.body
-  const written = files.body ?? drafted ?? detail.prDescription ?? ""
+  const pictured = on("no-screenshots") ? undefined : facts.pictured
+  const written =
+    files.body === undefined
+      ? (pictured?.body ?? detail.prDescription ?? "")
+      : withRecorded(files.body, pictured?.pictures ?? [])
   const body = publicDescription(on("no-screenshots") ? withoutPictures(written) : written)
   if (files.body !== undefined && publicDescription(files.body) !== files.body)
     return bad("The description holds QualityLayer's private Ship section. Remove it first.")
@@ -131,14 +135,15 @@ function fieldProblem(
   const most = detail.prPolicy?.maxWords ?? Number.POSITIVE_INFINITY
   const longest = detail.factoryRun?.pinnedSpec.pr?.text?.titleMaxLength ?? Number.POSITIVE_INFINITY
   const create = facts.how === "create"
+  const words = wordCount(withoutPictures(body))
   const problems: [boolean, string][] = [
     [
       policy.locked && draft !== policy.draft,
       `This factory opens its pull requests ${policy.draft ? "as drafts" : "ready"}.`,
     ],
     [
-      create && wordCount(body) > most,
-      `This factory allows ${most} words in a description; this one has ${wordCount(body)}.`,
+      create && words > most,
+      `This factory allows ${most} words in a description; this one has ${words}.`,
     ],
     [
       create && title.length > longest,

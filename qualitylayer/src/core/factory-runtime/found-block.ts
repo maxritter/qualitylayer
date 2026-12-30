@@ -23,9 +23,15 @@ function recordLine(record: ComponentCheckRecord): string {
 }
 
 /** The files that changed while the checks ran, as one line; empty without any. */
-export const changedLine = (files: readonly string[] = []): string =>
+export const changedLine = (files: readonly string[] = [], since = "meanwhile"): string =>
   files.length > 0
-    ? `Changed meanwhile: ${files.slice(0, 20).join(", ")}${files.length > 20 ? `, ${files.length - 20} more` : ""}`
+    ? `Changed ${since}: ${files.slice(0, 20).join(", ")}${files.length > 20 ? `, ${files.length - 20} more` : ""}`
+    : ""
+
+/** Why a review is asked for again: what changed since it was handed out; empty where nothing did. */
+export const changedSinceRound = (files: readonly string[]): string =>
+  files.length > 0
+    ? `${quotedBlock(changedLine(files, "since the last round"))}\nFiles the product or a tool generates belong in .gitignore.`
     : ""
 
 /** The records as lines, for the person's records. */

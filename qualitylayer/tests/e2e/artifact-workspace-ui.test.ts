@@ -393,6 +393,10 @@ async function keepOfflineReview() {
         expect.objectContaining({ id: saved[0]?.id, artifactEdits: saved[0]?.artifactEdits }),
       ]),
     )
+    expect(take.json.then_do).toContain("--answer")
+    const name = file.replace(/\.html$/, "")
+    const resolve = ["artifact", "comments", name, "resolve", saved[0]?.id ?? "", "--task", slug]
+    expect((await repo.run(resolve)).json).toMatchObject({ error: { code: "bad_args" } })
     const archived = await cockpit.json(`/api/tasks/${encodeURIComponent(id)}/archive`, {
       method: "PUT",
       body: JSON.stringify({ archived: true }),

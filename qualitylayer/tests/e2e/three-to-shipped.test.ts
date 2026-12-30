@@ -225,7 +225,10 @@ beforeAll(async () => {
     QUALITYLAYER_TASK: slug,
   })
   words.push(await gateCmd(chat, ["decide", "approve", "--asked", "ja, passt so"]))
-  words.push(await shipCmd(chat, ["create", "--asked", "mach den PR auf"]))
+  // The agent brings a description of its own; the recorded picture goes out with it all the same.
+  const own = join(repo.root, "description.md")
+  await Bun.write(own, "The tool says which version it is.\n")
+  words.push(await shipCmd(chat, ["create", "--asked", "mach den PR auf", "--body-file", own]))
 }, 480_000)
 
 afterAll(() => repo?.cleanup())
@@ -245,6 +248,7 @@ test("a task goes from the request to its pushed commit with three commands and 
   expect(await Bun.file(join(dir, "01-plan.md")).text()).toContain("stage: shipped")
   // No page was drawn: the request shows the picture the result file does, from a branch of its own.
   const body = await Bun.file(join(gh.state, "body.md")).text()
+  expect(body).toStartWith("The tool says which version it is.\n\n![Before](")
   const [, commit, path] =
     /!\[Before\]\(https:\/\/github\.com\/acme\/web\/blob\/(\w+)\/(\S+)\?raw=true\)\\\n\*Before\*/.exec(
       body,

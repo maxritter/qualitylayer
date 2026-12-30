@@ -487,8 +487,10 @@ describe("the one gate before any code", () => {
     await writeComments(mem.ctx, task, [{ ...sent, created: mem.clock.now(), delivered: false }])
     const reply = await gateCmd(mem.ctx, ["wait", "--wait-seconds", "1"])
     expect(reply).toMatchObject({ ok: true, data: { decision: "comments", comments: [{ id }] } })
-    const early = await commentsCmd(mem.ctx, ["resolve", "all"])
-    expect(early.ok ? "resolved" : early.error.message).toContain(`${id} was sent on an artifact`)
+    for (const answer of [[], ["--answer", "  "]]) {
+      const early = await commentsCmd(mem.ctx, ["resolve", id, ...answer])
+      expect(early.ok ? "resolved" : early.error.message).toContain(`${id} was sent on an artifact`)
+    }
     await commentsCmd(mem.ctx, ["resolve", id, "--answer", "It says Pay now."])
     expect(await readComments(mem.ctx, task)).toMatchObject([{ id, answer: "It says Pay now." }])
   })

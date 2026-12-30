@@ -399,11 +399,22 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
 
   // Asked too early it hands out the same review, and nobody else's.
   expect(await done()).toMatchObject({ kind: "review", start: [], atWork: [expect.any(String)] })
-  const brief = await Bun.file(reading.start[0]?.brief_file ?? "").text()
   const answer = join(w.root, "answer.txt")
   await Bun.write(answer, "bugs: none\nnote Read greet.ts.\n")
-  const id = / verdict (\S+) --task /.exec(brief)?.[1] ?? ""
-  unwrap(await verdictCmd(w.ctx, [id, "--file", answer]))
+  const handIn = async ({ start }: Said) => {
+    const brief = await Bun.file(start[0]?.brief_file ?? "").text()
+    const id = / verdict (\S+) --task /.exec(brief)?.[1] ?? ""
+    return verdictCmd(w.ctx, [id, "--file", answer])
+  }
+  // The product the reviewer used wrote into the repository: the next round names the file.
+  expect(reading.say).not.toContain("Changed since")
+  await Bun.write(join(w.cwd, "tmp/loans.db"), "1\n")
+  await handIn(reading)
+  const reread = await done()
+  expect(reread).toMatchObject({ kind: "review", start: [{ name: "Tone review" }] })
+  expect(reread.say).toContain("Changed since the last round: tmp/loans.db\n")
+  expect(reread.say).toContain(".gitignore")
+  unwrap(await handIn(reread))
 
   // The next stage is the agent's work: a bare `done`, or the reply said twice, ends nothing.
   const sign = await done()

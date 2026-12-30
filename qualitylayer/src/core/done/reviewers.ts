@@ -164,6 +164,8 @@ export type ReviewState = {
   /** How this agent starts a helper. */
   how: string
   why: string
+  /** What changed since the reviewers started now read last. */
+  moved: string[]
 }
 
 /** The state of every reviewer that is due; the ones to start are handed out here, together. */
@@ -179,12 +181,15 @@ export async function review(ctx: Ctx, task: Task): Promise<Result<ReviewState>>
   const wanted: OwnBrief[] = []
   const atWork: string[] = []
   const open: MissingItem[] = []
+  const moved: string[] = []
   for (const seat of (["independent", "security"] as const).filter((each) => known.has(each))) {
     const state = await seatState(ctx, task, seat, now, left)
     if (state.state === "working") atWork.push(await atWorkLine(ctx, task, state.review))
     else if (state.state === "open") open.push(...state.open)
-    else if (state.state !== "settled")
+    else if (state.state !== "settled") {
+      if (state.state === "again") moved.push(...state.moved)
       wanted.push(await newReview(ctx, task, { seat, files: now, all }, state))
+    }
   }
   const second = await secondOpinion(ctx, task)
   if (second.working !== undefined) atWork.push(second.working)
@@ -192,11 +197,11 @@ export async function review(ctx: Ctx, task: Task): Promise<Result<ReviewState>>
   const factory = await addedReviewers(ctx, task, known.has("security"))
   const helpers = [
     ...(await Promise.all(wanted.map((each) => briefOf(ctx, task, each)))),
-    ...factory.map(({ helper }) => helper),
+    ...factory.reviewers.map(({ helper }) => helper),
   ]
   const filed = await fileBriefs(ctx, task, helpers)
   const fresh = new Set(filed.start.map(({ id }) => id))
-  for (const { helper, required } of factory)
+  for (const { helper, required } of factory.reviewers)
     if (required && !fresh.has(helper.id ?? "")) atWork.push(stageAtWork(ctx, task, helper))
   await keepReviews(
     ctx,
@@ -205,7 +210,14 @@ export async function review(ctx: Ctx, task: Task): Promise<Result<ReviewState>>
   )
   await startHelpers(ctx, task, filed.helpers)
   await countRounds(ctx, task)
-  return ok({ start: filed.start, atWork, open, how: filed.how, why })
+  return ok({
+    start: filed.start,
+    atWork,
+    open,
+    how: filed.how,
+    why,
+    moved: [...new Set([...moved, ...factory.moved])],
+  })
 }
 
 async function newReview(

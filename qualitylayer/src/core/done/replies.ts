@@ -1,6 +1,7 @@
 // The replies of `done` while something is open: what is missing, who reads, what waits for the person.
 
 import type { Ctx } from "../../ctx.ts"
+import { changedSinceRound } from "../factory-runtime/found-block.ts"
 import { ANSWER_WAIT, outsideApp } from "../gate/outside-wait.ts"
 import { waitsForPerson } from "../open-items.ts"
 import type { Task } from "../task/store.ts"
@@ -35,7 +36,7 @@ export function missingReply(task: Task, missing: MissingItem[]): DoneReply {
 /** The reviewers to start and those at work; null once everybody has answered. */
 export function reviewReply(
   task: Task,
-  { start, atWork, how, why }: ReviewState,
+  { start, atWork, how, why, moved }: ReviewState,
   page: readonly MissingItem[],
 ): DoneReply | null {
   if (start.length + atWork.length === 0) return null
@@ -48,7 +49,8 @@ export function reviewReply(
     ...page.map(({ what }) => what),
     `Once they have ended, run \`${DONE}\` again.`,
   ]
-  return { task: task.slug, kind: "review", say: words.join(" "), start, atWork, then_do: DONE }
+  const say = [changedSinceRound(moved), words.join(" ")].filter(Boolean).join("\n\n")
+  return { task: task.slug, kind: "review", say, start, atWork, then_do: DONE }
 }
 
 /** What only the person can go on with, once everything else is done; null when nothing waits. */

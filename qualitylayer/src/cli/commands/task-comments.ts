@@ -18,6 +18,7 @@ import { dropCommentWakes } from "../../core/run/pending-wake.ts"
 import type { Task } from "../../core/task/store.ts"
 import { asComment, takeTeam } from "../../core/team/comments.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { answerIn, unanswered } from "./comment-answer.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 async function takeOpenGateComments(
@@ -39,7 +40,7 @@ async function takeOpenGateComments(
       : 'New review feedback arrives with the Plan decision (qualitylayer next). If an earlier comment blocks reopening the Plan, run qualitylayer comments list, then qualitylayer comments resolve <id> --answer "<what you did>".',
     ...(comments.length > 0
       ? {
-          then_do: `${COMMENT_PLACEMENT_THEN_DO} Apply each comment like feedback in the chat, then run: qualitylayer comments resolve all`,
+          then_do: `${COMMENT_PLACEMENT_THEN_DO} ${review.length > 0 ? ANSWER_EACH : "Apply each comment like feedback in the chat, then run: qualitylayer comments resolve all"}`,
         }
       : {}),
   })
@@ -83,13 +84,6 @@ async function takeCommentsCmd(ctx: Ctx, task: Task): Promise<Result<unknown>> {
   })
 }
 
-/** The requests on artifacts among these, which only an answer settles. */
-const wantingAnswer = async (ctx: Ctx, task: Task, ids: readonly string[]): Promise<string[]> =>
-  (await readComments(ctx, task))
-    .filter((c) => c.artifactReview && c.answer === undefined && c.resolved === undefined)
-    .filter((c) => (ids.includes("all") ? c.delivered === true : ids.includes(c.id)))
-    .map(({ id }) => id)
-
 async function resolveCommentsCmd(
   ctx: Ctx,
   task: Task,
@@ -103,19 +97,10 @@ async function resolveCommentsCmd(
         'usage: qualitylayer comments resolve <id…> | all [--answer "<one line>"] [--changed]',
     })
   }
-  const unanswered = typeof flags.answer === "string" ? [] : await wantingAnswer(ctx, task, ids)
-  if (unanswered.length > 0)
-    return err({
-      code: "bad_args",
-      message: `Nothing was resolved: ${unanswered.join(", ")} was sent on an artifact and needs an answer. ${ANSWER_EACH}`,
-    })
-  const done = await resolveComments(
-    ctx,
-    task,
-    ids,
-    typeof flags.answer === "string" ? flags.answer : undefined,
-    flags.changed === true,
-  )
+  const answer = answerIn(flags.answer)
+  const missing = answer === undefined ? unanswered(await readComments(ctx, task), ids) : null
+  if (missing !== null) return missing
+  const done = await resolveComments(ctx, task, ids, answer, flags.changed === true)
   const sent = (await readComments(ctx, task)).filter(({ id }) => done.resolved.includes(id))
   await dropCommentWakes(
     ctx,

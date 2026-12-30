@@ -53,6 +53,20 @@ const inText = (places: readonly PlacedPicture[], as: (picture: PlacedPicture) =
   shown: (text: string) => places.filter((_, at) => text.includes(markOf(at))),
 })
 
+/** A picture in a text, with its name under it. */
+const namedImage = (picture: PlacedPicture) => `${imageOf(picture)}\\\n*${picture.label}*`
+
+/** A description of the agent's own with the recorded pictures it does not show yet under it. */
+export function withRecorded(body: string, pictures: readonly PlacedPicture[]): string {
+  if (body === "") return body
+  const shown = body.match(/!\[[^[\]\n]*\]\([^()\s]+|\bsrc="[^"]+"/g) ?? []
+  const missing = pictures.filter(({ file }) => {
+    const name = file.slice(file.lastIndexOf("/") + 1)
+    return !shown.some((picture) => picture.includes(name))
+  })
+  return [body, ...missing.map(namedImage)].join("\n\n")
+}
+
 /** The same for the pictures a task's file shows, each with its name under it; any other one goes. */
 export function placedInFile(markdown: string, files: ReadonlySet<string>) {
   const places: PlacedPicture[] = []
@@ -60,7 +74,7 @@ export function placedInFile(markdown: string, files: ReadonlySet<string>) {
     if (!files.has(file) || places.some((place) => place.file === file)) return ""
     return markOf(places.push({ file, label }) - 1)
   })
-  return { text, ...inText(places, (picture) => `${imageOf(picture)}\\\n*${picture.label}*`) }
+  return { text, ...inText(places, namedImage) }
 }
 
 const labelOf = (alt = "") => alt.replace(/[[\]\\\s]+/g, " ").trim() || "Screenshot"

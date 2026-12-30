@@ -137,7 +137,7 @@ for (const agent of ["claude-code", "codex"] as const) {
               await ask("Looks good to me. No pull request yet.", call)
               const said = async (words: string) =>
                 gateCmd(underItsAgent(f.ctx), ["decide", "approve", "--asked", words])
-              expect((await said("Clears this revision for building")).ok).toBe(false)
+              expect((await said("Clears the Plan")).ok).toBe(false)
               expect(await said("Looks good to me")).toMatchObject({
                 ok: true,
                 data: { decision: "approved" },

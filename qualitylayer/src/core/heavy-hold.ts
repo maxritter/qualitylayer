@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto"
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { sessionIdentity } from "./agents/detect.ts"
+import { clockTime } from "./clock-time.ts"
 import { pidAlive } from "./self.ts"
 
 export type HeavyHold = {
@@ -89,11 +90,6 @@ export function holdIsStale(
 export async function readHeavy(ctx: Ctx): Promise<HeavyHold | null> {
   const hold = await readRaw(ctx)
   return hold === null || holdIsStale(hold, ctx.clock.now()) ? null : hold
-}
-
-const clockTime = (at: number) => {
-  const date = new Date(at)
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
 }
 
 /** "until 14:30", or "until it is released" when the holder gave no end. */

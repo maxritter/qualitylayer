@@ -14,6 +14,8 @@ import {
 
 /** A script of the agent's, or a call of its own, that opens the dialog and waits for the person. */
 const ASKS = /request_user_input\s*\(/
+/** The commands that open a review or a question of QualityLayer's. */
+const OPENS_REVIEW = /qualitylayer\S*\s+(?:gate open|done|question ask|task start)\b/
 const NOTE = "user_note: "
 const NO_CHOICE = "None of the above"
 
@@ -24,7 +26,7 @@ function noteCommand(row: Row, running: Running): void {
   const item = asObject(asObject(row.payload)?.item)
   const at = parseStamp(row.timestamp)
   if (item?.type !== "CommandExecution" || at === null) return
-  if (!JSON.stringify(item.command ?? "").includes("qualitylayer")) return
+  if (!OPENS_REVIEW.test(JSON.stringify(item.command ?? ""))) return
   // Once a script let go of its turn, a command can be from a later one, with its dialog still open.
   for (const call of running.values()) if (call.alone) call.at = Math.max(call.at, at)
 }
@@ -65,7 +67,7 @@ function answerIn(value: unknown) {
   const taken = question.lastIndexOf(`\n${label}: `)
   return {
     question: taken < 0 ? question : question.slice(0, taken),
-    options: taken < 0 ? [] : [{ label }],
+    options: taken < 0 ? [] : [{ label, description: question.slice(taken + label.length + 3) }],
     answers: [label, ...typed],
   }
 }

@@ -6,6 +6,7 @@ import { resolveRepo } from "../paths.ts"
 import { keyOf } from "./binding.ts"
 import { observedTarget } from "./bound-target.ts"
 import { formattedQuestions, offeredLabels } from "./chat-questions-format.ts"
+import { choiceDescription } from "./choice-description.ts"
 import type { Question } from "./question.ts"
 import type { SessionAnswer, SessionProof } from "./session-proof-types.ts"
 import { inAgent } from "./sides.ts"
@@ -85,32 +86,46 @@ export async function matchesChatQuestion(
   return matches(await formattedQuestions(ctx, [q], { agent }, "v7"))
 }
 
+type Taken = { label: string; description: string } | undefined
+
+const takenIn = (input: unknown, question: string): Taken =>
+  (input as { questions: { question: string; options: Taken[] }[] }).questions.find(
+    (entry) => entry.question === question,
+  )?.options[0]
+
+const tookOwnChoice = (q: Question, taken: Taken): boolean =>
+  taken !== undefined &&
+  q.choices.some(
+    (choice) =>
+      withoutRecommendationMarker(choice.label) === withoutRecommendationMarker(taken.label) &&
+      plainWords(choiceDescription(q, choice, "current")) === plainWords(taken.description),
+  )
+
 /** Answers beside the choices proper, which QualityLayer offers where the agent's dialog has room. */
 const ESCAPES = new Set(["Tell me more", "Not sure"])
 
 /**
  * Whether the dialog offered QualityLayer's own choices for this question, all of them, with their labels
  * and no others: only then does a click decide an approval. Beside other questions the escapes may differ.
- * Of a client that keeps only the choice taken, that one is QualityLayer's own.
+ * Of a client that keeps only the choice taken, that one is QualityLayer's own, with the words under it:
+ * they say which review it approves.
  */
 export function offersOwnChoices(
   q: Question,
-  { agent, answers, by, onlyTaken }: SessionProof,
-  { offered = [] }: SessionAnswer,
+  { agent, answers, by, onlyTaken, input }: SessionProof,
+  { offered = [], question }: SessionAnswer,
 ): boolean {
   if (by === "nobody") return false
+  if (onlyTaken) return tookOwnChoice(q, takenIn(input, question))
   const read = (labels: readonly string[]) =>
     labels
       .map(withoutRecommendationMarker)
       .filter((label) => answers.length === 1 || !ESCAPES.has(label))
       .sort()
       .join("\n")
-  return (["current", "v7"] as const).some((format) => {
-    const own = offeredLabels(q, agent, format)
-    if (onlyTaken)
-      return offered.length === 1 && own.some((label) => read([label]) === read(offered))
-    return read(own) === read(offered)
-  })
+  return (["current", "v7"] as const).some(
+    (format) => read(offeredLabels(q, agent, format)) === read(offered),
+  )
 }
 
 /**

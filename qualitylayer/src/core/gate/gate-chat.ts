@@ -1,4 +1,5 @@
 import type { Ctx } from "../../ctx.ts"
+import { clockTime } from "../clock-time.ts"
 import { describePictured } from "../ship/pr-body.ts"
 import { pictureLink } from "../ship/pr-pictures.ts"
 import { pullRequestPossible } from "../ship/pull-request.ts"
@@ -38,6 +39,8 @@ async function screenshotsToo(ctx: Ctx, task: Task): Promise<string> {
 export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<ChatQuestion[]> {
   const open = await readGate(ctx, task)
   const gateId = open?.id ?? String(open?.opened ?? "")
+  // Under each approval stands which review it is for: a dialog that stood before it names another.
+  const since = clockTime(open?.opened ?? 0)
   if (approvesInAgent(task) && target === PLAN_TARGET) {
     return [
       {
@@ -47,7 +50,7 @@ export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<
         points: [],
         question: "Approve the Plan?",
         choices: [
-          { label: "Approve Plan", detail: "Clears this revision for building." },
+          { label: "Approve Plan", detail: `Clears the Plan of ${since} for building.` },
           { label: "Give feedback", detail: "Say what should change first." },
           { label: "Show the Plan", detail: "Print the Plan here." },
         ],
@@ -61,7 +64,7 @@ export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<
       ? [
           {
             label: APPROVE_PULL_REQUEST,
-            detail: `Pushes ${task.branch ?? "the branch"} to ${places.join(" and ")} and opens the pull request${await screenshotsToo(ctx, task)}`,
+            detail: `Pushes ${task.branch ?? "the branch"} to ${places.join(" and ")} and opens the pull request${await screenshotsToo(ctx, task)}, as reviewed at ${since}`,
           },
         ]
       : []
@@ -74,7 +77,7 @@ export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<
       question: "Approve the change?",
       lead: "Approval accepts the reviewed change.",
       choices: [
-        { label: APPROVE, detail: "Nothing is pushed" },
+        { label: APPROVE, detail: `The change as reviewed at ${since}. Nothing is pushed` },
         ...prChoice,
         { label: REQUEST_CHANGES, words: true as const },
       ],

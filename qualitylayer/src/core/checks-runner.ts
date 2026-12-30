@@ -102,6 +102,8 @@ export type CheckRecord = {
   log?: string
   notRun?: string
   leftOut?: string[]
+  /** Files that lay in the checkout while it ran and are not in the change (git/left-out.ts). */
+  beside?: string[]
   strays?: string[]
   display?: { version: 1; lines: string[] }
 }
@@ -114,11 +116,7 @@ export const checkProcessOptions = (platform: string = process.platform) => ({
   windowsHide: true,
 })
 
-/** A moment as the hour and minute on this machine's clock: `14:32`. */
-export function clockTime(at: number): string {
-  const when = new Date(at)
-  return `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`
-}
+export { clockTime } from "./clock-time.ts"
 
 export function initialProgress(ctx: Ctx, check: string, commands: string[]): CheckProgress {
   const started = ctx.clock.now()

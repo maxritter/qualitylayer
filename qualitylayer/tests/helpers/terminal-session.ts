@@ -113,7 +113,13 @@ export async function terminalSession(
     opencode: "question",
   }[agent]
   const picker = async (
-    input: { questions: { id?: string; question: string; options?: { label: string }[] }[] },
+    input: {
+      questions: {
+        id?: string
+        question: string
+        options?: { label: string; description?: string }[]
+      }[]
+    },
     label: string,
     id: string,
     save = true,
@@ -123,6 +129,7 @@ export async function terminalSession(
     if (!question) throw new Error("fixture picker has no question")
     // Words that are no choice are what the person typed into the dialog's own field.
     const typed = !question.options?.some((option) => option.label.startsWith(label))
+    const taken = question.options?.find((option) => option.label.startsWith(label))
     const answer =
       agent === "claude-code"
         ? { ...input, answers: { [question.question]: label }, annotations: {} }
@@ -174,8 +181,8 @@ export async function terminalSession(
                       answer: `None of the above\nuser_note: ${label}`,
                     }
                   : {
-                      question: `${question.question}\n${label}: Its description.`,
-                      answer: label,
+                      question: `${question.question}\n${taken?.label}: ${taken?.description}`,
+                      answer: taken?.label,
                     },
               ],
             },

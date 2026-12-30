@@ -549,13 +549,13 @@
         "origin": "builtin",
         "kind": "review",
         "version": "1.0.0",
-        "digest": "70596e3d3d19dccf4fc2af7b52d6a9c80ad3468970620d3465cfc5979133e080"
+        "digest": "70e23b446d55fa4b23f99744d9d764314b14686c919415aa0ac18e95791cadf7"
       },
       "ql/review/security": {
         "origin": "builtin",
         "kind": "review",
         "version": "1.0.0",
-        "digest": "3cfe2e71e656f2eb4c9d24d7cbb6eb57f3514c9a13d19c282d96c3d192379803"
+        "digest": "3cc4292556acf83336421b9336f496875976f8d158e0eec9e50e9f10ebc79908"
       },
       "local/api-diff-card": {
         "origin": "local",

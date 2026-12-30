@@ -72,13 +72,15 @@ const settles: Step = async (ctx, at) => {
     const left = await leaveOpen(ctx, task, options.leave, [])
     if (!left.ok) return left
   }
-  await takeBackUsed(ctx, task)
   const { out } = await taskFiles(ctx, task)
   const moved =
     out.some(({ as }) => as === "late") || (await readVerifyMode(ctx, task)) === "rechecking"
   const reopened = moved ? await reopenVerify(ctx, task) : ok(true)
   if (reopened === null) return doneVerb(ctx, options)
-  return reopened.ok ? null : reopened
+  if (!reopened.ok) return reopened
+  // Only now a file that changed under the open review counts as the change, and what it uses with it.
+  await takeBackUsed(ctx, task)
+  return null
 }
 
 const proves: Step = async (ctx, at) => {

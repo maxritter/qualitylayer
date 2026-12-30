@@ -1,4 +1,4 @@
-import { artifactFeedback, codeButton, newTaskRequest, stepInWork } from "./config.mjs";
+import { artifactFeedback, codeButton, newTaskRequest } from "./config.mjs";
 import { positionInScroller } from "./layout.mjs";
 
 async function openCode(page) {
@@ -96,10 +96,6 @@ const READY_HANDLERS = {
     await studio.waitFor({ state: "visible" });
     await studio.getByTestId("factory-panel").getByText("Session", { exact: true }).waitFor({ state: "visible" });
     await studio.getByText("Final approval", { exact: true }).first().waitFor({ state: "visible" });
-  },
-  implement: async (page, phone) => {
-    // Every step stands open, so the one in work can be further down than the picture reaches.
-    if (!phone) await positionInScroller(stepInWork(page), 380);
   },
   "implement-code": openCode,
   "verify-review": async (page) => {

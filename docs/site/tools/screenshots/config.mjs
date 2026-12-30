@@ -75,7 +75,7 @@ export const conversationText = {
   verify: RESULT_SAID,
   "verify-proof": RESULT_SAID,
   approved: RESULT_SAID,
-  "verify-checking": "Three of the six results are proven",
+  "verify-checking": "four of the six results are shown",
   "pull-request": "Pull request #412 is open",
 };
 
@@ -88,8 +88,8 @@ export const desktopHeights = {
 /** The page the agent drew, inside its frame. */
 export const drawnPage = (page) => page.getByTestId("stop-page").frameLocator("iframe").first();
 export const codeButton = (page) => page.getByTestId("code-tab").first();
-/** The task the agent works on: the only one with its details open. */
-export const stepInWork = (page) => page.locator("[data-task-id]").filter({ has: page.getByTestId("task-detail") }).first();
+/** The step the agent works on, with what it does and said. */
+export const stepInWork = (page) => page.getByTestId("build-now");
 const approvePlan = (page) => page.getByRole("button", { name: "Approve Plan", exact: true }).first();
 const approve = (page) => page.getByRole("button", { name: "Approve result", exact: true }).first();
 
@@ -100,7 +100,7 @@ export const TOUR_TARGETS = {
   implement: { item: stepInWork, code: codeButton },
   "implement-code": { diff: (page) => page.getByRole("region", { name: "Diff", exact: true }) },
   verify: { facts: (page) => page.getByTestId("task-facts").locator("button[data-fact]:visible").first() },
-  "verify-proof": { proof: (page) => page.getByTestId("proof-rows").first(), approve },
+  "verify-proof": { proof: (page) => page.getByTestId("stop-proof").first(), approve },
   approved: { create: (page) => page.getByTestId("open-create-pr-sheet").first() },
   "pull-request": { list: (page) => page.getByTestId("pull-request-top").getByTestId("stage-list").first() },
 };

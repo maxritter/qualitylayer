@@ -57,7 +57,7 @@ if (values.board) {
   // Capture the same billing idea on both sides of a real Board handoff.
   const url = new URL("/app-demo/?moment=plan-decide&story&before#/board/platform", values.url);
   if (!["localhost", "127.0.0.1"].includes(url.hostname)) throw Error("Use a local App demo");
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
   const width = 1280, height = 781;
   let measured;
   try {
@@ -166,7 +166,7 @@ function changedBox(a, b, width, height) {
 
 const work = values.keep ? resolve(values.keep) : mkdtempSync(join(tmpdir(), "showcase-"));
 mkdirSync(work, { recursive: true });
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
 try {
   for (const theme of values.themes.split(",")) {
     const page = await browser.newPage({ viewport: { width: 1000, height: 698 }, deviceScaleFactor: Number(values.scale), colorScheme: theme });

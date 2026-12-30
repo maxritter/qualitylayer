@@ -74,16 +74,11 @@ const peek = async (d, trigger, ms = 1600) => {
   await d.wait(300)
   if ((await d.page.locator('[role="menu"], [role="listbox"]').count()) > 0) await trigger.click().catch(() => {})
 }
-/** A closed line of a step page ("Second opinion", "Decided with you", "Screens") by its test id, opened or closed. */
-/** A fact in the task's first row, opened: what is behind it shows in a panel under the row. */
+/** A row of "Behind this page" ("Second opinion", "Decided with you", "Screens") by its test id, opened. */
 const openFact = async (d, id) => {
-  const row = testid(d, "task-facts")
-  await row.waitFor({ timeout: 10000 })
-  // The row measures its facts on a hidden copy, which comes first; one that does not fit is behind the count.
-  const facts = d.page.locator(`button[data-fact="${id}"]`)
-  if ((await facts.count()) < 2) await d.click(testid(d, "more-facts"))
-  await d.click(facts.last())
-  const panel = testid(d, "fact-panel")
+  const behind = testid(d, "behind-page")
+  await d.click(behind.locator(`button[data-fact="${id}"]`))
+  const panel = testid(d, id)
   await panel.waitFor({ state: "visible", timeout: 10000 })
   return panel
 }
@@ -349,7 +344,7 @@ export const CHAPTERS = [
         act: async (d) => d.focus(await openFact(d, "second-opinion")),
       },
       {
-        note: "What I decided stays above the page. One click changes an answer.",
+        note: "What I decided stands under the page. One click changes an answer.",
         act: async (d) => {
           await d.page.keyboard.press("Escape")
           await d.focus(await openFact(d, "decided-with-you"))
@@ -421,22 +416,19 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "While agents build, I see four steps: two done, one under way. I am not needed. Commits stay mine; the agents never commit.",
+        note: "While agents build, I see what is done, what is under way and what comes next. I am not needed. Commits stay mine; the agents never commit.",
         act: async (d) => {
           await d.go(at("now"))
-          await d.focus(testid(d, "board"), { taskPane: true })
+          await d.focus(testid(d, "build-steps"), { taskPane: true })
         },
       },
       {
-        note: "The step in work is open with its tasks. Each starts with a failing test, then the code that makes it pass.",
-        act: async (d) => {
-          const step = d.page.getByTestId("slice").filter({ hasText: "Show usage to Finance and customers" }).first()
-          await d.focus(step, { taskPane: true })
-        },
+        note: "The work of this moment, in the agent's own words: the test for a saved limit fails as expected, now comes the code.",
+        act: (d) => d.focus(testid(d, "build-now"), { taskPane: true }),
       },
       {
         short: true,
-        note: "Code stands after the steps, the same from every one of them. The code so far: 27 files, grouped by step.",
+        note: "Code stands after the steps, the same from every one of them. The code so far: 27 files.",
         act: openCode,
       },
       {
@@ -519,7 +511,7 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "Beside the name, two facts from QualityLayer's own records: six of six results proven, all checks passed.",
+        note: "Beside the name, what QualityLayer's own records say: six of six results proven.",
         act: (d) => d.focus(testid(d, "task-facts")),
       },
       {
@@ -528,7 +520,7 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "A click opens what was recorded: here the run that reached the cap, and both emails.",
+        note: "A click opens what was recorded: who checked it, and the output of the run that reached the cap.",
         act: async (d) => {
           await d.click(testid(d, "proof-rows").getByRole("button", { name: /^At 225,000 requests/ }).first())
           await d.focus(testid(d, "proof-dialog"))
@@ -543,7 +535,7 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "Code opens the whole change: all 61 files, grouped by step, with a line on why each one changed. I mark what I have viewed, and a comment goes on any line.",
+        note: "Code opens the whole change: all 61 files in one list. I mark what I have viewed, and a comment goes on any line.",
         act: openCode,
       },
       {

@@ -54,7 +54,7 @@ try {
     });
     base = await ready(server);
   }
-  browser = await chromium.launch({ headless: true, args: ["--disable-features=IsolateSandboxedIframes"] });
+  browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH, args: ["--disable-features=IsolateSandboxedIframes"] });
   const destination = reviewOutput ? resolve(reviewOutput) : resolve(site, "public/product");
   const output = staging = await mkdtemp(resolve(tmpdir(), "ql-media-capture-"));
   const runtimeErrors = [];

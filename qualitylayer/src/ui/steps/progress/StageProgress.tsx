@@ -4,11 +4,13 @@
 
 import type { ReactElement } from "react"
 import type { Api, TaskDetail } from "../../api.ts"
+import { useAskedThere } from "../../asked-there.ts"
 import { useNow } from "../../hooks.ts"
 import { AgentTurn } from "../../shell/AgentTurn.tsx"
 import type { StepDocument } from "../../step-page/document.ts"
 import type { StepLive } from "../../step-page/live.ts"
 import { useSteadyStep } from "../../step-page/steady.ts"
+import { useTurnSnapshot } from "../../turn/projection.ts"
 import { useStepsNow } from "../context.ts"
 import { StageBlockedCard } from "../factory/StageBlockedCard.tsx"
 import { BuildPage } from "../implement/BuildPage.tsx"
@@ -37,6 +39,8 @@ export type StageProgressProps = {
 /** What the agent does now, in its own words: the first thing on every page of a step it works on. */
 function Lead({ task, view, now }: Pick<StageProgressProps, "task" | "view"> & { now: number }) {
   const at = buildNow(task, view, now, false)
+  // The question above says who waits for whom: nobody works meanwhile.
+  if (useAskedThere(task, useTurnSnapshot(task.id)?.questions ?? [])) return null
   return at?.state === "working" ? <WorkLead at={at} now={now} /> : null
 }
 

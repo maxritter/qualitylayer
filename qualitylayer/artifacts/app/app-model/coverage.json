@@ -335,7 +335,7 @@
         "qualitylayer/src/ui/turn/PullRequestTurn.tsx"
       ],
       "demo": "/app-demo/?moment=now#/home",
-      "note": "30 December 2026 (16.1.1): A saved review whose agent's session ended reads Reviewed, not Stopped. what waits on a pull request is put off with Not now. A project with a single kind of row shows its word. An agent that pauses at a plan limit and goes on by itself is Paused and asks for nothing. The page mounts the App with the demo (build.ts), so it shows what is built."
+      "note": "30 December 2026 (16.1.1): A task row always shows the ring of its step whole. A saved review whose agent's session ended reads Reviewed, not Stopped. what waits on a pull request is put off with Not now. A project with a single kind of row shows its word. An agent that pauses at a plan limit and goes on by itself is Paused and asks for nothing. The page mounts the App with the demo (build.ts), so it shows what is built."
     },
     "agent-conversation.html": {
       "status": "built",

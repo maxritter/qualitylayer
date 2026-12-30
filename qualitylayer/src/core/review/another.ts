@@ -34,6 +34,7 @@ import {
 } from "./cross.ts"
 import { answerOf, progressOf } from "./events.ts"
 import { type AnotherRun, anotherRunsPath, readAnotherRuns } from "./findings.ts"
+import { withoutLocalLinks } from "./local-links.ts"
 import { reviewerContext } from "./vendors.ts"
 
 /** The reviewer's hard stop; tests shorten it with QUALITYLAYER_ANSWER_TIMEOUT_MS. */
@@ -165,7 +166,7 @@ async function readAnotherReply(
   lastMessage: string,
 ): Promise<string> {
   if (by === "codex" && (await ctx.fs.exists(lastMessage))) {
-    const reply = await ctx.fs.readFile(lastMessage)
+    const reply = withoutLocalLinks(await ctx.fs.readFile(lastMessage))
     await ctx.fs.remove(lastMessage)
     return reply
   }

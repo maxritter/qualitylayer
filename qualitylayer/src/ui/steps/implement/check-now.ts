@@ -26,6 +26,7 @@ function sinceAnswer(
     ...at,
     title: `${agentName(at.agent)} ${found ? "takes up what the review found" : "finishes the result"}`,
     words: "",
+    said: [],
   }
 }
 

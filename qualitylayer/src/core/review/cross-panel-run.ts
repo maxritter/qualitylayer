@@ -30,6 +30,7 @@ import {
 } from "./cross-step.ts"
 import { answerOf } from "./events.ts"
 import { planStandIn } from "./factory-planners.ts"
+import { withoutLocalLinks } from "./local-links.ts"
 import { mockupShots, shotPaths } from "./mockup-shots.ts"
 import { type MemberAnswer, type PanelResult, type PanelSeat, runPanel, unreadOf } from "./panel.ts"
 import type { PlanReviewInput } from "./plan-input.ts"
@@ -99,7 +100,7 @@ async function runPanelMember(
   )
   let answer = answerOf(member.by, outcome.stdout).trim()
   if (member.by === "codex" && (await ctx.fs.exists(lastMessage))) {
-    answer = (await ctx.fs.readFile(lastMessage)).trim()
+    answer = withoutLocalLinks((await ctx.fs.readFile(lastMessage)).trim())
     await ctx.fs.remove(lastMessage)
   }
   return {

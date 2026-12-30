@@ -52,6 +52,7 @@ import {
   whyNoReview,
 } from "./cross-step.ts"
 import { answerOf, progressOf } from "./events.ts"
+import { withoutLocalLinks } from "./local-links.ts"
 import { mockupShots, shotPaths } from "./mockup-shots.ts"
 import { notRead } from "./panel.ts"
 import { firstRound } from "./panel-parse.ts"
@@ -185,7 +186,7 @@ async function runSingleAttempt(
   await progress.stop()
   let answer = answerOf(step.by, outcome.stdout).trim()
   if (step.by === "codex" && (await ctx.fs.exists(lastMessage))) {
-    answer = (await ctx.fs.readFile(lastMessage)).trim()
+    answer = withoutLocalLinks((await ctx.fs.readFile(lastMessage)).trim())
     await ctx.fs.remove(lastMessage)
   }
   const answered = !outcome.timedOut && outcome.code === 0 && answer !== ""

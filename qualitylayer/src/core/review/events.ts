@@ -7,6 +7,7 @@
 import type { Reviewer } from "../agents/binary.ts"
 import { clip, hint, parse, text } from "./event-lines.ts"
 import { readerOf } from "./headless-events.ts"
+import { withoutLocalLinks } from "./local-links.ts"
 
 /** OpenCode's tool call as a status line. */
 function opencodeProgress(event: Record<string, unknown>): string | null {
@@ -97,7 +98,10 @@ function nextAnswer(
 }
 
 /** The reviewer's last words as the stream carries them, or "" when it carries none. */
-export function answerOf(agent: Reviewer, lines: string[]): string {
+export const answerOf = (agent: Reviewer, lines: string[]): string =>
+  withoutLocalLinks(rawAnswer(agent, lines))
+
+function rawAnswer(agent: Reviewer, lines: string[]): string {
   const reader = readerOf(agent)
   if (reader !== undefined) return reader.answer(lines)
   let answer = ""

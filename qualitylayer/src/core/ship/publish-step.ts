@@ -24,7 +24,7 @@ export type PublishStep = "commit" | "push" | "create"
 
 export type StepDone =
   | Committed
-  | { done: true; branch: string; commit: string }
+  | { done: true; branch: string; commit: string; note?: string }
   | { done: true; url: string | null; number: number | null; existing?: true; note?: string }
 
 export type StepResult = StepDone | Stopped

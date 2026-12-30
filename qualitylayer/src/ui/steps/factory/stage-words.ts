@@ -61,7 +61,8 @@ export function gistOf(spec: Spec, record: ComponentCheckRecord): string {
   if (outcome === "failed" && findings.length > 0) return foundWords(spec, record)
   const didNotRun = outcome === "unavailable" || outcome === "unverified"
   if (didNotRun || (record.point === "review" && reason)) return firstClause(reason)
-  return REPEATS.test(summary) ? "" : summary
+  // The words of a row, like those QualityLayer's own checks end with: "nothing found".
+  return REPEATS.test(summary) ? "" : summary.replace(/^[A-Z](?=[a-z])/, (a) => a.toLowerCase())
 }
 
 /** What the row opens to beside its findings: the output or the reviewer's words, when the gist cut them. */

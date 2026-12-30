@@ -147,9 +147,12 @@ async function pushStep(
   await notePushed(ctx, task, { commit: subject.head, to: id })
   // On a host where the App opens nothing itself, a request kept by its address holds the change now.
   const kept = await readPullRequestRecord(ctx, task)
-  if (kept?.state === "open" && (await openedByHand(ctx, task)) !== null)
-    await settlePublication(ctx, task, kept.url)
-  return ok({ done: true, branch, commit: subject.head })
+  const itsOwn = kept?.state === "open" && kept.branch === branch
+  const note =
+    itsOwn && (await openedByHand(ctx, task)) !== null
+      ? await settlePublication(ctx, task, kept.url)
+      : null
+  return ok({ done: true, branch, commit: subject.head, ...(note === null ? {} : { note }) })
 }
 
 const STEPS: Record<

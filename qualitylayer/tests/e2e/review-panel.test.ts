@@ -193,7 +193,7 @@ const PLANNERS = ["--planners", "codex:gpt-planner-a,grok:grok-planner-b"]
 /** Two reviewers: two findings the other backs, one it disputes, one raised in the second round. */
 const TWO: Script = {
   codex: {
-    1: "REVISE: 2 items\n\n1. The acceptance test cannot fail.\n2. The cost row can be lost.",
+    1: "REVISE: 2 items\n\n1. The acceptance test cannot fail.\n2. The cost row can be lost ([cost.ts](file:///Users/someone/cost.ts#L4)).",
     2: "3: DISAGREE · a large Plan needs the time\n\nNEW:\n1. Settings never says what a panel costs.",
   },
   grok: {
@@ -245,7 +245,8 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
     expect(briefs.codex[1]).toContain("3. [Grok] One limit for both rounds is too long.")
     expect(briefs.codex[1]).not.toContain("[Codex]")
     expect(briefs.grok[1]).toContain("1. [Codex] The acceptance test cannot fail.")
-    expect(briefs.grok[1]).toContain("2. [Codex] The cost row can be lost.")
+    // A reviewer's link to a file on its computer is only the name of the file.
+    expect(briefs.grok[1]).toContain("2. [Codex] The cost row can be lost (cost.ts:4).")
 
     // Acceptance step 4: one list, with who backs what, and each reviewer's two answers beside it.
     const review = await Bun.file(join(folder, "reviews", "plan.md")).text()

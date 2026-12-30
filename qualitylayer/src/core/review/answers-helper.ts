@@ -19,6 +19,7 @@ import {
   runReviewer,
 } from "./cross.ts"
 import { answerOf, progressOf } from "./events.ts"
+import { withoutLocalLinks } from "./local-links.ts"
 
 /** The helper's hard stop; tests shorten it with QUALITYLAYER_ANSWER_TIMEOUT_MS. */
 const HELPER_STOP_MS = 4 * 60_000
@@ -112,7 +113,7 @@ async function readHelperReply(
   lastMessage: string,
 ): Promise<string> {
   if (by === "codex" && (await ctx.fs.exists(lastMessage))) {
-    const reply = await ctx.fs.readFile(lastMessage)
+    const reply = withoutLocalLinks(await ctx.fs.readFile(lastMessage))
     await ctx.fs.remove(lastMessage)
     return reply
   }

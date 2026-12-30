@@ -252,6 +252,9 @@
     color: var(--ql-danger);
   }
   .bp-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     align-self: flex-start;
     justify-self: start;
     padding: 0;

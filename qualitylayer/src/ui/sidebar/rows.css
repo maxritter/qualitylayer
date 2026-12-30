@@ -137,7 +137,8 @@
   display: inline-flex;
   flex: 0 1 auto;
   align-items: center;
-  min-width: 0;
+  /* Its ring always shows whole. */
+  min-width: 12px;
 }
 .tm-step > .ql-step-mark {
   flex: 0 1 auto;

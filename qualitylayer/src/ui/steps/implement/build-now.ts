@@ -101,7 +101,7 @@ function wordsOf(task: TaskDetail, { surface, run, stage }: StagePlace) {
   const kind = surface in WORDS ? WORDS[surface as keyof typeof WORDS] : WORDS.stage
   const own = {
     ...kind,
-    ...(kind === WORDS.stage && stage ? { works: `works on ${stage.displayName}` } : {}),
+    ...(kind === WORDS.stage && stage ? { works: `works on “${stage.displayName}”` } : {}),
     ...(kind.below === AGREED && !planned(task) ? { below: "" } : {}),
   }
   const sent = surface === "verify" && run ? sentBackByPerson(run) : null
@@ -165,7 +165,8 @@ const readersOf = (task: TaskDetail): string[] =>
   task.helpers
     .filter(({ state }) => state === "running")
     .flatMap(({ kind, label, role }) => {
-      if (kind === "review") return [label?.replace(/ review$/, "") ?? "Another agent"]
+      if (kind === "review")
+        return [label?.replace(/^Panel review · | review$/g, "") ?? "Another agent"]
       return role === "artifact-check" ? ["a fresh reviewer"] : []
     })
 

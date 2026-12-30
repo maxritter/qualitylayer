@@ -2,6 +2,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { currentBranch } from "../git/repo.ts"
 import type { Task } from "../task/store.ts"
+import { isAncestor } from "./landing-git.ts"
 import { readRecord } from "./landing-record.ts"
 import { wrongBranch } from "./pull-request.ts"
 
@@ -135,7 +136,11 @@ export async function lacksApproved(ctx: Ctx, task: Task, head: string): Promise
   const approved = (await readRecord(ctx, task).catch(() => null))?.approvedHead
   if (!approved) return false
   const missing = await unpushedCommits(ctx, task, head)
-  return missing?.some(({ sha }) => sha === approved) ?? false
+  if (!missing?.some(({ sha }) => sha === approved)) return false
+  // A branch squashed or rebased there holds the change under another commit.
+  const there = await onTheRemote(ctx, task, head)
+  const behind = there.map((commit) => isAncestor(ctx, task.repoRoot, commit, approved))
+  return (await Promise.all(behind)).every(Boolean)
 }
 
 /** The signature a small file of the task's runtime folder holds, and its time; null when it holds another or none. */

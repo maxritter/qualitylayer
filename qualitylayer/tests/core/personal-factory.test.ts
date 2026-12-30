@@ -425,7 +425,7 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
     return buildNow(paged(at), page, now, false)?.title
   }
   expect(led(startedAt - 1)).toBe(
-    `Codex works on ${pinned.pinnedSpec.blueprint.stages.read?.displayName}`,
+    `Codex works on “${pinned.pinnedSpec.blueprint.stages.read?.displayName}”`,
   )
   expect(led(startedAt)).toBe("The build is done.")
   // Its turn is over while commands of its own still run: the page says so, and since when.

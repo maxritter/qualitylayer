@@ -32,8 +32,7 @@ export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
   const task = await (sub === "decide" ? requireOwnTask(ctx) : requireTask(ctx, sub === "open"))
   if (task.ok && isOneStepType(task.data.type)) return chatWorkflowRefusal(task.data.type)
   if (sub === "open") return openGateCmd(ctx, task, rest)
-  if (sub === "decide" && task.ok) return decideGateCmd(ctx, task.data, rest)
-  if (sub === "decide") return closedBy(ctx, task)
+  if (sub === "decide") return task.ok ? decideGateCmd(ctx, task.data, rest) : closedBy(ctx, task)
   if (sub === "wait") return waitOnTask(ctx, task, rest)
   return err({
     code: "bad_args",

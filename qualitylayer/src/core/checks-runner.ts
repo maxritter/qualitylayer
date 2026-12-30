@@ -116,8 +116,6 @@ export const checkProcessOptions = (platform: string = process.platform) => ({
   windowsHide: true,
 })
 
-export { clockTime } from "./clock-time.ts"
-
 export function initialProgress(ctx: Ctx, check: string, commands: string[]): CheckProgress {
   const started = ctx.clock.now()
   return {

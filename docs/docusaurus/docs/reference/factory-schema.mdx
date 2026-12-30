@@ -54,7 +54,7 @@ x-qualitylayer:
         rollout: { label: Rollout, run: scripts/rollout-has-commit, after: merge }
 ```
 
-`after: builds` asks once every build of the open pull request is green, `after: merge` once it is merged. The commands run one after the other in the task's checkout, and only while it is on the pull request's branch, or after the merge on the base branch too; otherwise the answer is *not yet*. They run like a suite's own command: in the version the task started with, with a reduced environment and your home folder. Each can read `QL_COMMIT` (after the merge, the merge commit), `QL_BRANCH`, `QL_BASE` and `QL_PULL_REQUEST`, and has two minutes.
+`after: builds` asks once every build of the open pull request is green, `after: merge` once it is merged. The commands run one after the other in the task's checkout, and only while it is on the pull request's branch, or after the merge on the base branch too; otherwise the answer is *not yet*. They run like a suite's own command: in the version the task started with, with a reduced environment and your home folder. Each can read `QL_COMMIT` (after the merge, the merge commit), `QL_BRANCH`, `QL_BASE`, `QL_PULL_REQUEST` (its address) and `QL_REPOSITORY` (such as `acme/web`), and has two minutes.
 
 | It ends with | Meaning |
 | --- | --- |
@@ -64,7 +64,9 @@ x-qualitylayer:
 | `77` | Waiting for you, for example to sign in again. Not a failure |
 | Anything else | The command itself broke. It is shown as waiting for you, with the reason |
 
-The first line it prints is the reason people read. If it also prints a line `commit: <sha>`, the answer counts only for that commit; one for an older commit means *not yet*. QualityLayer stops asking a gate 24 hours after it first asked it for the merge; your agent can still ask it with `qualitylayer pr watch`. The gates belong to the task's own pull request, not to one in a second repository.
+The first line it prints is the reason people read. If it also prints a line `commit: <sha>`, the answer counts only for that commit; one for an older commit means *not yet*. QualityLayer stops asking a gate 24 hours after it first asked it for the merge; your agent can still ask it with `qualitylayer pr watch`. A pull request on hold is not asked about.
+
+A pull request [in a second repository](../steps/pull-request.mdx#two-repositories) gets the same gates, with its own values and its own answers. The commands still run in the task's checkout, while that is on the task's own change. If a gate fits only one repository, let it look at `QL_REPOSITORY` and, for any other, print `not for this repository` and end with `0`: the App shows that line beside the gate.
 
 ## Stage `x-qualitylayer` keys {#stage-keys}
 
@@ -120,7 +122,7 @@ It checks `benchmarks/` and `scorers/` folders against their schema and does not
 | `parts.<id>.run` | The command that runs this part. It gets its own port as `PORT` and `{port}`, and every part's as `QL_PORT_<PART>` and `{port:<part>}`. Leave it out on a shared part something else keeps up, such as a tunnel: QualityLayer then only looks whether it answers |
 | `parts.<id>.ready` | The address that answers once the part is ready: `http://`, `https://` or `tcp://host:port` |
 | `parts.<id>.timeout` | How long that may take. Default `60s` |
-| `parts.<id>.folder` | Where the command runs, from the task's checkout. `../panel` is another repository beside your project |
+| `parts.<id>.folder` | Where the command runs, from the task's checkout. `../panel` is another repository beside your project. If the task works in a worktree of that repository, the part runs there. `qualitylayer environment up` prints the folder of each part |
 | `parts.<id>.open` | The address to look at. Default: the start page of `ready` |
 | `parts.<id>.shared` | `true` for one that serves every task on this computer, such as containers. QualityLayer starts it where it does not answer and never stops it. Only a shared part names its `port` |
 | `parts.<id>.reloads` | `true` when it takes up changed code by itself. Any other part starts again after a fix |
@@ -159,9 +161,22 @@ blueprint:
       x-qualitylayer: { parallel: [plan-codex, plan-antigravity] }
 ```
 
+Each worker is a file of its own, here `workers/plan-codex/worker.md`:
+
+```md
+---
+description: Codex challenges the plan.
+workerRole: review
+x-qualitylayer:
+  pin: { agent: codex, model: gpt-6.3-astra, effort: high }
+  readOnly: true
+---
+Look for what the plan misses. Change nothing.
+```
+
 With two or three readers, each also answers the others' findings once. One that is not set up on this computer is named in the Plan, and the others count. For a single task, `qualitylayer task set planners=<agent:model>,…` names others while it is planned, or the same ones to read a changed Plan again. They read it with the same brief.
 
-A reviewer's worker can name who stands in with `fallback: [{ agent: codex, model: gpt-6.3-astra }]`, next to its `pin`. The stand-in reads when the pinned agent is not set up, is signed out or stops without a verdict, and the review's record says why. When several read a Plan and one stops, the others count instead.
+A reviewer's worker can name who stands in with `fallback: [{ agent: codex, model: gpt-6.3-astra }]`, next to its `pin`. The stand-in reads when the pinned agent is not set up, is signed out or stops without a verdict, and the review's record says why. The same holds where several read a Plan: without a stand-in, the others count. The Plan names everyone who did not read it, with the reason.
 
 ## Example: thin overlay extending `ql/standard` {#example-overlay}
 

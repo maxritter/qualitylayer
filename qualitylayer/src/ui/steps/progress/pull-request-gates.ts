@@ -23,7 +23,7 @@ export const gateRows = (life: PullRequestLife, fixing: boolean): StageItem[] =>
       ...row,
       ...(state === "failed" && fixing ? { state: "fixing" as const } : {}),
       // What waits for the person is said in the card above the list.
-      ...(reason && (state === "failed" || state === "waiting") ? { gist: reason } : {}),
+      ...(reason && state !== "person" ? { gist: reason } : {}),
       ...(log ? { detail: { output: log } } : {}),
     }
   }),

@@ -158,7 +158,7 @@ export function verifyItems(
   const items = [
     ...suite,
     ...lanes.map((lane) => laneItem(lane, task, run.activity)),
-    ...(place ? reviewItems(place, added) : []),
+    ...(place ? reviewItems(task, place, added) : []),
   ]
   const commands = new Set(
     task.verifyActivity?.projectChecks?.commands.map(({ command }) => command),

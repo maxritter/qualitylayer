@@ -37,7 +37,24 @@ export type PanelMemberRun = PanelSeat & {
   findings?: number
   /** Why it did not answer, in plain words. */
   reason?: string
+  /** Who was named for this seat and could not read, with the reason, in one sentence's words. */
+  insteadOf?: string
 }
+
+/** Why a reviewer of the panel did not read, in one sentence's words: "Grok stopped with an error". */
+export function notRead(name: string, timedOut: boolean, reason = "it stopped"): string {
+  if (timedOut) return `${name} ran out of time`
+  return reason.startsWith(name) ? reason : `${name}: ${reason}`
+}
+
+/** Everyone a panel names who did not read, each with the reason. */
+export const unreadOf = (members: readonly PanelMemberRun[]): string[] =>
+  members.flatMap(({ name, round1, reason, insteadOf }) => [
+    ...(insteadOf === undefined ? [] : [insteadOf]),
+    ...(round1 === "failed" || round1 === "timed_out"
+      ? [notRead(name, round1 === "timed_out", reason)]
+      : []),
+  ])
 
 export type PanelProgress = { round: 1 | 2; members: PanelMemberRun[] }
 
@@ -53,6 +70,8 @@ export type MemberAnswer = {
 export type PanelDeps = {
   /** Run one member for one round to its end or its hard stop; never throws. `findings` is the second round's part of the brief. */
   run(seat: PanelSeat, round: 1 | 2, findings?: string): Promise<MemberAnswer>
+  /** Who takes the seat of a member that failed; null when it is tried once more as it was. */
+  standIn(failed: PanelSeat): Promise<PanelSeat | null>
   /** Keep a member's own answer of a round (`reviews/plan-<agent>-<round>.md`). */
   save(seat: PanelSeat, round: 1 | 2, text: string): Promise<void>
   /** The round or a member's state changed. */
@@ -105,14 +124,40 @@ const reviewed = (a: MemberAnswer): MemberAnswer =>
     ? a
     : { ...a, good: false, reason: "it gave no readable review" }
 
+/** Gives a failed member's seat to the one its factory names for that; null when nobody else can take it. */
+async function takeSeat(
+  at: number,
+  reason: string,
+  seats: PanelSeat[],
+  members: PanelMemberRun[],
+  deps: PanelDeps,
+): Promise<PanelSeat | null> {
+  const failed = seats[at] as PanelSeat
+  const other = await deps.standIn(failed)
+  if (other === null || seats.some(({ by }) => by === other.by)) return null
+  seats[at] = other
+  members[at] = {
+    ...other,
+    round1: "running",
+    insteadOf: `${notRead(failed.name, false, reason)}, so ${other.name} read it instead`,
+  }
+  await deps.progress({ round: 1, members })
+  return other
+}
+
 async function runFirstRoundMember(
-  seat: PanelSeat,
-  member: PanelMemberRun,
+  at: number,
+  seats: PanelSeat[],
   members: PanelMemberRun[],
   deps: PanelDeps,
 ): Promise<MemberAnswer> {
+  let seat = seats[at] as PanelSeat
   let answer = reviewed(await deps.run(seat, 1))
-  if (!answer.good && !answer.timedOut) answer = reviewed(await deps.run(seat, 1))
+  if (!answer.good && !answer.timedOut) {
+    seat = (await takeSeat(at, answer.reason, seats, members, deps)) ?? seat
+    answer = reviewed(await deps.run(seat, 1))
+  }
+  const member = members[at] as PanelMemberRun
   if (answer.good) await deps.save(seat, 1, answer.answer)
   member.round1 = stateOf(answer)
   if (answer.good) member.findings = approves(answer.answer) ? 0 : findingsOf(answer.answer).length
@@ -167,29 +212,22 @@ async function runSecondRoundMember(
 }
 
 /**
- * Run the panel. Round one: every member side by side; one that fails is tried once more as it was
- * (never after running out of time), then dropped. No survivor: `empty`. One: its review stands alone.
+ * Run the panel. Round one: every member side by side; one that fails gives its seat to its stand-in, or is
+ * tried once more as it was (never after running out of time), then dropped. No survivor: `empty`. One: its review stands alone.
  * Otherwise, when round one found anything, round two: each survivor gets the others' findings; an
  * answer with no readable stance counts as not answered and is tried once more.
  */
 export async function runPanel(
-  seats: readonly PanelSeat[],
+  named: readonly PanelSeat[],
   deps: PanelDeps,
   effort = "high",
 ): Promise<PanelResult> {
+  const seats = [...named]
   const members: PanelMemberRun[] = seats.map((seat) => ({ ...seat, round1: "running" }))
   await deps.progress({ round: 1, members })
-  const first = await Promise.all(
-    seats.map((seat, i) => runFirstRoundMember(seat, members[i] as PanelMemberRun, members, deps)),
-  )
+  const first = await Promise.all(named.map((_, i) => runFirstRoundMember(i, seats, members, deps)))
   const standing = seats.map((_, i) => i).filter((i) => first[i]?.good === true)
-  const dropped = seats.flatMap((seat, i) =>
-    first[i]?.good === true
-      ? []
-      : [
-          `${seat.name} did not answer: ${first[i]?.timedOut === true ? "it ran out of time" : (first[i]?.reason ?? "it stopped")}.`,
-        ],
-  )
+  const dropped = unreadOf(members).map((line) => `${line}.`)
   if (standing.length === 0) {
     return {
       kind: "empty",

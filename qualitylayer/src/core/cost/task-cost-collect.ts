@@ -38,7 +38,6 @@ export type CostCollector = {
   rollouts: ParsedRollout[] | null
   helpers: Map<string, HelperRow>
   pending: LedgerCall[]
-  incompleteSteps: Set<FlowStepId>
   missing: number
   ours: (cwd: string | null) => Promise<boolean>
   stepAt: (at: number | null) => FlowStepId
@@ -72,7 +71,6 @@ export function createCollector(input: {
     rollouts: null,
     helpers,
     pending,
-    incompleteSteps: new Set(),
     missing: 0,
     record(agent, session, call, helper) {
       pending.push(

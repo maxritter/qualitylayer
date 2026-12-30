@@ -197,6 +197,6 @@ export async function amendWithin(
     by,
     changed,
     rebound: stale,
-    message: `Recorded: ${note} The Plan's approval stands.${behind}${repaired.repaired ? ` ${repaired.message}` : ""}`,
+    message: `Recorded: ${note} The Plan's approval stands.${behind}${task.stage === "implement" ? " A slice or task that says otherwise now changes with it." : ""}${repaired.repaired ? ` ${repaired.message}` : ""}`,
   })
 }

@@ -143,8 +143,12 @@ function LiveLink({ live }: { live: LiveStageJump }) {
       onClick={onJump}
     >
       <RadioIcon size={13} aria-hidden="true" />
-      Live · {stageLabel}
-      {round > 1 ? ` R${round}` : ""}
+      Live
+      {/* Where it leads is a step of this row already: its name goes before any step's. */}
+      <span className="tb-w1">
+        · {stageLabel}
+        {round > 1 ? ` R${round}` : ""}
+      </span>
     </button>
   )
 }

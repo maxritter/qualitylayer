@@ -10,6 +10,7 @@ import {
   PLAN_TARGET,
   readGate,
 } from "../../core/gate/gate-types.ts"
+import { pickedWords } from "../../core/gate/request-picked.ts"
 import { factoryGoesOn } from "../../core/next/after-approval.ts"
 import { approvedHandover } from "../../core/next/implement.ts"
 import { slicesFirst } from "../../core/next/shared.ts"
@@ -66,7 +67,7 @@ const APPROVED: Record<string, (ctx: Ctx, task: Task, gate: GateFile) => Promise
   [FINAL]: async (ctx, task) =>
     (await factoryGoesOn(ctx, task))
       ? "If they approved the change, `qualitylayer next` says what the factory does now."
-      : `If they approved the change, nothing is left to run. Only when they ask for the pull request: \`qualitylayer ship create --task ${task.slug} --asked "<their exact words>"\`.`,
+      : `If they approved the change, nothing is left to run. ${pickedWords(task.slug)} Otherwise only when they ask for the pull request: the same with \`--asked "<their exact words>"\`.`,
 }
 
 /**

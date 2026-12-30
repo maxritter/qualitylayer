@@ -37,8 +37,8 @@ export type ReviewRun = {
   at?: number
   /** The process doing the work. */
   pid?: number
-  /** Who was named to read the Plan too and is not set up on this computer. */
-  absent?: string[]
+  /** Who was named to read the Plan too and did not, each with the reason in one sentence's words. */
+  without?: string[]
   /** `sonnet` and `same-family`: see `ReviewKind`. */
   kind?: ReviewKind
   /** A panel's round and how each member stands; absent for a single review. */
@@ -211,7 +211,7 @@ export async function startReview(ctx: Ctx, task: Task, step: CrossReviewStep): 
     ...(step.point === "verify" ? { place: await buildPlace(ctx, task) } : {}),
     ...(step.kind !== undefined ? { kind: step.kind } : {}),
     ...(step.why !== undefined ? { why: step.why } : {}),
-    ...(step.absent !== undefined ? { absent: step.absent } : {}),
+    ...(step.without !== undefined ? { without: step.without } : {}),
     ...(step.panel !== undefined
       ? {
           panel: {

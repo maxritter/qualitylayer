@@ -385,7 +385,7 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
     })
     const review = await Bun.file(join(folder, "reviews", "plan.md")).text()
     expect(review).toStartWith("# Plan review by Codex (gpt-planner-a")
-    expect(review).toContain("Grok did not answer, so Codex's review stands alone.")
+    expect(review).toContain("Grok stopped with an error. Codex's review stands alone.")
     expect(panelLines(review)).toEqual([])
     // Grok was tried once more as it was, never a third time.
     expect(await briefsOf("grok")).toHaveLength(2)
@@ -398,15 +398,21 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
   test("a factory names who reads the plans of its tasks, and a task may name others", {
     secondOff: true,
   }, async () => {
-    await scripted({ ...ONE_EACH, grok: { 1: "APPROVE", 2: "1: AGREE" } }, 2)
+    // Pi stops, so its worker's fallback takes the seat.
+    await scripted({ codex: ONE_EACH.codex, grok: { 1: "APPROVE", 2: "1: AGREE" } }, 2)
     const reader = (agent: string, model: string) =>
-      `---\ndescription: Reads the plan.\nworkerRole: review\nx-qualitylayer:\n  pin: { agent: ${agent}, model: ${model} }\n  readOnly: true\n---\nLook for a simpler way.\n`
+      `---\ndescription: Reads the plan.\nworkerRole: review\nx-qualitylayer:\n  pin: { agent: ${agent}, model: ${model} }\n${agent === "pi" ? "  fallback: [{ agent: grok, model: grok-reader }]\n" : ""}  readOnly: true\n---\nLook for a simpler way.\n`
     const review = (id: string) =>
       `    ${id}:\n      kind: second-opinion\n      mode: always\n      points: { plan: always, change: "off" }\n      worker: ${id}\n      familyConstraint: any\n      brief: { file: prompts/plan.md }\n`
-    const readers = { "read-a": "codex", "read-b": "pi", "read-c": "antigravity" }
+    const readers = {
+      "read-a": "codex",
+      "read-b": "pi",
+      "read-c": "antigravity",
+      "read-d": "claude-code",
+    }
     const at = join(repo.repo, ".qualitylayer/factories/careful")
     const files = {
-      "factory.yaml": `schemaVersion: "0.2.0"\nname: Careful\ndescription: Two models challenge every plan.\nx-qualitylayer:\n  profile: 1\n  kind: task\n  taskTypes: [feature, bugfix]\n  reviews:\n${Object.keys(readers).map(review).join("")}blueprint:\n  extends: ql/standard\n  stages:\n    plan:\n      x-qualitylayer: { parallel: [read-a, read-b, read-c] }\n`,
+      "factory.yaml": `schemaVersion: "0.2.0"\nname: Careful\ndescription: Two models challenge every plan.\nx-qualitylayer:\n  profile: 1\n  kind: task\n  taskTypes: [feature, bugfix]\n  reviews:\n${Object.keys(readers).map(review).join("")}blueprint:\n  extends: ql/standard\n  stages:\n    plan:\n      x-qualitylayer: { parallel: [${Object.keys(readers).join(", ")}] }\n`,
       "prompts/plan.md": "Ask whether the measurement proves the claim.\n",
       ...Object.fromEntries(
         Object.entries(readers).map(([id, agent]) => [
@@ -419,14 +425,15 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
     const { folder, slug } = await designed(["--type", "bug", "--factory", "careful"])
     const opened = await repo.run(["gate", "open", "plan"])
     expect(opened.json.reviews).toMatchObject([{ name: "Codex and Pi" }])
-    expect(await waitPlanReview(slug)).toMatchObject({ state: "done", absent: ["Antigravity"] })
+    expect(await waitPlanReview(slug)).toMatchObject({ state: "done", name: "Codex and Grok" })
     expect((await briefsOf("codex"))[0]).toContain("Ask whether the measurement proves the claim.")
     await repo.run(["next"])
     expect(await Bun.file(join(folder, "01-plan.md")).text()).toContain(
-      "Did not read it: Antigravity is not set up here.",
+      "Did not read it: Antigravity is not set up here; Claude Code wrote this Plan and does not review its own; Pi stopped with an error, so Grok read it instead.",
     )
 
     // Two still read it, so this needs no word of the person.
+    await scripted({ pi: ONE_EACH.pi }, 2)
     const set = await repo.run(["task", "set", "planners=grok:grok-planner-b,pi:pi-reader"])
     expect(set.json).toMatchObject({ ok: true })
     const again = await repo.run(["gate", "open", "plan"])

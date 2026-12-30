@@ -55,7 +55,6 @@ export async function collectReviewCosts(collector: CostCollector): Promise<void
     if (review.missing) {
       row.missing = true
       collector.missing++
-      collector.incompleteSteps.add(collector.stepAt(review.started))
     }
   }
   // Older ephemeral reviews left no usage. Their cost is unknown, never zero.
@@ -75,6 +74,5 @@ export async function collectReviewCosts(collector: CostCollector): Promise<void
     row.missing = true
     row.byModel[run.model] = zeroTokens()
     collector.missing++
-    collector.incompleteSteps.add(collector.stepAt(run.started))
   }
 }

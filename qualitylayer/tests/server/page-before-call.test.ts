@@ -36,6 +36,7 @@ import { liveNoticesFor } from "../../src/ui/live-notify.ts"
 import { statusOf } from "../../src/ui/live-status.ts"
 import { homeNeedsYou } from "../../src/ui/model.ts"
 import { stageTabs } from "../../src/ui/model-tabs.ts"
+import { planNow } from "../../src/ui/steps/implement/build-now.ts"
 import { stepIsWorking } from "../../src/ui/steps/readiness.ts"
 import { stageView } from "../../src/ui/steps/stage-view.ts"
 import { stopMeta } from "../../src/ui/steps/stop/stop-meta.ts"
@@ -415,8 +416,20 @@ describe("the other stops", () => {
     expect(before.detail.stops?.plan?.state).toBe("open")
     await draw(task, "plan", HTML("Plan"))
     // The header names the agent's work while it goes on; everything that calls says "needs you".
-    const { header: _header, ...calls } = (await surfaces(w, task, soon())).says
+    const { detail, says } = await surfaces(w, task, soon())
+    const { header: _header, ...calls } = says
     expect(calls).toMatchObject({ home: true, sidebar: true, board: true, notice: true, cli: true })
+    // The page no longer says that they are asked later: it names the agent that asks them.
+    const lead = (at: TaskDetail) => {
+      const view = stageView(at, "plan")
+      return view && planNow(at, view, soon())
+    }
+    expect(lead(before.detail)?.words).toStartWith("It can still change.")
+    expect(lead({ ...detail, answers: "app", approvals: "app" })).toBeNull()
+    expect(lead({ ...detail, approvals: "terminal" })).toMatchObject({
+      title: "The plan is ready for your approval",
+      words: expect.stringContaining("Approve it or ask for changes in "),
+    })
   })
 
   test.concurrent("a stage of the factory's own calls once its page stands, and its decision is open before", async () => {

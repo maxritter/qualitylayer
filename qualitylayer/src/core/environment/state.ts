@@ -15,7 +15,9 @@ export type PartState = {
   port?: number
   /** Where to look at it. */
   open?: string
-  /** The code it runs on: its digest, and in words. */
+  /** Where the code it runs on lies. */
+  folder?: string
+  /** That code: its digest, and in words. */
   tree?: { digest: string; words: string }
   /** The folder, command and ports it runs with: another one starts it again. */
   runsAs?: string

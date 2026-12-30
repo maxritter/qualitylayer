@@ -4,8 +4,6 @@
 
 import { resolve } from "node:path"
 import { WorkflowStateBusy } from "../../core/lock-busy.ts"
-import { aboutTask } from "../../core/run/asked-about.ts"
-import { personAsked } from "../../core/run/person-asked.ts"
 import { withoutPictures } from "../../core/ship/pr-picture-names.ts"
 import { type PublishInput, type PublishStep, publishStep } from "../../core/ship/publish.ts"
 import {
@@ -20,18 +18,17 @@ import {
   wordCount,
 } from "../../core/ship/publish-choices.ts"
 import { type PublishFacts, publishFacts } from "../../core/ship/publish-facts.ts"
-import { askableSince } from "../../core/ship/publish-gate.ts"
 import { APPROVE_BY_WORDS } from "../../core/task/prompt-words.ts"
 import type { Task } from "../../core/task/store.ts"
 import { titleInFull } from "../../core/task/store-title.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { TaskDetail } from "../../server/api.ts"
 import { strictArgs } from "./shared.ts"
+import { askedFor } from "./ship-asked.ts"
 import { keepAddress, readyForRequest } from "./ship-opened.ts"
-import { shownTask } from "./ship-status.ts"
 
 export const SHIP_CREATE_USAGE =
-  'qualitylayer ship create [--draft | --ready] [--base <branch>] [--branch <new branch>] [--title "<title>"] [--body-file <markdown>] [--no-screenshots] [--message-file <commit message>] [--reviewers <a,b>] --asked "<the person\'s words>" · qualitylayer ship create --opened <address> --asked "<the person\'s words>"   (the request is open on its host already: keep its address)'
+  'qualitylayer ship create [--draft | --ready] [--base <branch>] [--branch <new branch>] [--title "<title>"] [--body-file <markdown>] [--no-screenshots] [--message-file <commit message>] [--reviewers <a,b>] [--asked "<the person\'s words>"] · qualitylayer ship create --opened <address> [--asked "<the person\'s words>"]   (without --asked when they picked the pull request in your dialog; --opened: the request is open on its host already: keep its address)'
 
 const bad = (message: string) => err({ code: "bad_args", message })
 
@@ -67,21 +64,6 @@ function parseChoices(args: string[]): Result<Choices> {
   return wrong ? bad(`usage: ${SHIP_CREATE_USAGE}`) : parsed
 }
 
-/** The task as its page shows it, once the words that ask for its pull request are the person's. */
-async function askedFor(ctx: Ctx, quote: string | undefined) {
-  const shown = await shownTask(ctx)
-  if (!shown.ok) return shown
-  const { task } = shown.data
-  const allowed = await personAsked(ctx, {
-    quote,
-    what: "creates a pull request",
-    about: aboutTask(ctx, task),
-    since: await askableSince(ctx, task),
-    judged: true,
-  })
-  return allowed.ok ? shown : allowed
-}
-
 /** The approved change as the sheet shows it, or why there is nothing to create now. */
 async function shownFacts(ctx: Ctx, task: Task, detail: TaskDetail): Promise<Result<PublishFacts>> {
   const now = await readyForRequest(ctx, task, detail)
@@ -91,7 +73,7 @@ async function shownFacts(ctx: Ctx, task: Task, detail: TaskDetail): Promise<Res
   if (!blocked) return facts
   const way =
     blocked.since || blocked.review
-      ? ` Show the person what changed. Once they approve it in this chat, run \`${APPROVE_BY_WORDS}\`, then this again.`
+      ? ` Show the person what changed and ask whether the pull request takes it. Once they say so in this chat, run \`${APPROVE_BY_WORDS}\`, then this again with the same words.`
       : ""
   return bad(`${blocked.why} Nothing was committed or pushed.${way}`)
 }

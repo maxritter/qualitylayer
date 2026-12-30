@@ -53,6 +53,7 @@ import {
 } from "./cross-step.ts"
 import { answerOf, progressOf } from "./events.ts"
 import { mockupShots, shotPaths } from "./mockup-shots.ts"
+import { notRead } from "./panel.ts"
 import { firstRound } from "./panel-parse.ts"
 import { capturePlanReviewInput, type PlanReviewInput } from "./plan-input.ts"
 import { wakeReviewed } from "./review-wake.ts"
@@ -237,9 +238,9 @@ function buildRunningRecord(
   step: CrossReviewStep,
   started: number,
   why: string | undefined,
-  read: { input?: PlanReviewInput; place?: BuildPlace; absent?: string[] },
+  read: { input?: PlanReviewInput; place?: BuildPlace; without?: string[] },
 ): ReviewRun {
-  const { input, place, absent } = read
+  const { input, place, without } = read
   return {
     point,
     by: step.by,
@@ -252,7 +253,7 @@ function buildRunningRecord(
     ...(input !== undefined ? { planInput: input.digest } : {}),
     ...(step.kind !== undefined ? { kind: step.kind } : {}),
     ...(why !== undefined ? { why } : {}),
-    ...(absent !== undefined ? { absent } : {}),
+    ...(without !== undefined ? { without } : {}),
   }
 }
 
@@ -287,13 +288,13 @@ async function runCrossReviewWithInput(
   const hardStop = hardStopMs(ctx)
   const gateRun = await readRun(ctx, task, point)
   const place = point === "verify" ? await buildPlace(ctx, task) : undefined
-  const absent = first.absent ?? gateRun?.absent
+  const without = first.without ?? gateRun?.without
   let run = buildRunningRecord(
     point,
     first,
     gateRun?.started ?? ctx.clock.now(),
     first.why ?? gateRun?.why,
-    { input, place, absent },
+    { input, place, without },
   )
   await writeRun(ctx, task, run)
   const getRun = () => run
@@ -318,7 +319,19 @@ async function runCrossReviewWithInput(
       again.by !== first.by
         ? `${first.name} could not run (${(attempts[0] as Attempt).reason}); ${step.name} reviewed it instead`
         : step.why
-    run = buildRunningRecord(point, step, run.started, fallbackWhy, { input, place, absent })
+    const reason = (attempts[0] as Attempt).reason
+    const unread =
+      again.by === first.by
+        ? without
+        : [
+            ...(without ?? []),
+            `${notRead(first.name, false, reason)}, so ${step.name} read it instead`,
+          ]
+    run = buildRunningRecord(point, step, run.started, fallbackWhy, {
+      input,
+      place,
+      without: unread,
+    })
     await writeRun(ctx, task, run)
     attempts.push(
       await runSingleAttempt(ctx, task, point, {

@@ -79,9 +79,20 @@ export async function writeShipRecord(
   )
 }
 
-/** Whether the App opens the pull request of this approval, or `ship create` did: `ship` follows it. */
-export const requestAsked = async (ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<boolean> =>
-  (await readShipRecord(ctx, task))?.choice === "pull-request"
+/**
+ * What the pull request asked for with this approval needs of the agent: `create` it, which the person
+ * picked in its dialog, or `follow` the one the App opens or `ship create` opened. Null when none was asked for.
+ */
+export type RequestStep = "create" | "follow"
+
+export async function requestStep(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+): Promise<RequestStep | null> {
+  const record = await readShipRecord(ctx, task)
+  if (record?.choice !== "pull-request") return null
+  return record.state === undefined ? "create" : "follow"
+}
 
 /** A choice that was not carried through (the approval turned into changes, or was refused). */
 export async function clearShipRecord(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<void> {

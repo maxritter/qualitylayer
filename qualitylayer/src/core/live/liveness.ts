@@ -40,10 +40,19 @@ export type EndKind =
 /** Every signal of one task's agent, as the server read it a moment ago. Times are ms epochs. */
 export type Todo = { items: { text: string; state: "done" | "now" | "next" }[]; at: number }
 
-/** What the agent is at: the item in work on its list or its last own words, whichever is newer. */
-export function atNow(todo: Todo | undefined, said: { line: string; at: number } | undefined) {
-  if (todo && said && said.at > todo.at) return said.line
-  return todo?.items.find(({ state }) => state === "now")?.text ?? said?.line
+/**
+ * What the agent is at: the item in work on its list or its last own words, whichever is newer. What it
+ * said or listed before the step began (`since`) is about the step before.
+ */
+export function atNow(
+  todo: Todo | undefined,
+  said: { line: string; at: number } | undefined,
+  since = 0,
+) {
+  const words = said && said.at >= since ? said : undefined
+  const list = todo && todo.at >= since ? todo : undefined
+  if (list && words && words.at > list.at) return words.line
+  return list?.items.find(({ state }) => state === "now")?.text ?? words?.line
 }
 
 export type LiveSignals = {

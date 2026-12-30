@@ -94,3 +94,7 @@ export const statusWords = (attempt: StageAttemptRecord, idle = false): string =
 
 export const isOpen = (attempt: StageAttemptRecord | undefined): boolean =>
   attempt?.status === "running" || attempt?.status === "queued"
+
+/** This change did not need the stage, so it never ran. */
+export const wasSkipped = ({ status }: Pick<StageAttemptRecord, "status">): boolean =>
+  status === "skipped" || status === "not-needed"

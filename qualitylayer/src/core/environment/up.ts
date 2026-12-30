@@ -29,7 +29,7 @@ const rowOf = ({ parts }: EnvironmentState, { id }: FactoryEnvironmentPart): Par
 
 async function folderOf(at: Starting, part: FactoryEnvironmentPart): Promise<string> {
   const { ctx, task, state, project } = at
-  const folder = state.folders?.[part.id] ?? ownFolder(part, task.repoRoot, project)
+  const folder = state.folders?.[part.id] ?? (await ownFolder(ctx, part, task, project))
   if ((await ctx.fs.lstat?.(folder))?.kind !== "directory")
     throw new Error(`Its folder ${folder} is not there.`)
   return folder
@@ -47,10 +47,11 @@ async function givePorts({ spec, state }: Starting): Promise<void> {
 
 /** A part of this task's own: kept while it runs on this very code, else started again. */
 async function startOwn(at: Starting, part: FactoryEnvironmentPart): Promise<string | null> {
-  const { ctx, task, spec, state } = at
+  const { ctx, task, spec, state, project } = at
   const row = rowOf(state, part)
   const folder = await folderOf(at, part)
-  await copyInto(ctx, spec.copy, folder, !part.folder.startsWith(".."))
+  row.folder = folder
+  await copyInto(ctx, spec.copy, folder, project)
   const tree = await treeOf(ctx, folder)
   const address = filled(part.ready, state, part.id)
   const { runsAs } = commandOf(at, part, folder)

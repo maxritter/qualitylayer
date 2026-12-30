@@ -3,21 +3,27 @@
 
 import { stageGateHold } from "../../../core/factory-runtime/stage-hold.ts"
 import { runningHelpers, shellStatus } from "../../../core/interaction-shell/status.ts"
+import { planUnwritten } from "../../../core/interaction-shell/status-helpers.ts"
 import { agentName, atNow } from "../../../core/live/liveness.ts"
 import { BUILT_HERE } from "../../../core/pages/lanes.ts"
 import { stopWhy } from "../../../core/run/stop-why.ts"
+import { drawsPage } from "../../../core/stop/drawing.ts"
+import { approvedThere } from "../../../core/task/asked-there.ts"
 import type { TaskDetail } from "../../api.ts"
 import { metaLine } from "../meta-line.ts"
 import type { StageItem } from "../progress/items.ts"
 import { agentsOn, isCurrent, type StagePlace } from "../progress/place.ts"
 import { clockWords } from "../progress/work-facts.ts"
-import { thinkingWords } from "../readiness.ts"
+import { quietWords } from "../readiness.ts"
+import { planApproval } from "../stop/plan-approval.ts"
 
 export type BuildNow = {
   agent: string | null
   state: "working" | "waiting" | "stopped"
   title: string
   words: string
+  /** The agent's own sentences since the step began, oldest first. */
+  said: readonly SaidLine[]
 }
 
 export type SaidLine = { line: string; at: number }
@@ -101,17 +107,21 @@ export function buildNow(
   const { agent, signals } = status
   const name = agentName(agent)
   const own = wordsOf(place.surface)
-  const at = atNow(signals?.todo, task.taskProgress?.lines.at(-1))
+  const since = place.attempt?.startedAt ?? 0
+  const said = (task.taskProgress?.lines ?? []).filter((each) => each.at >= since)
+  const at = atNow(signals?.todo, said.at(-1), since)
   if (agentsOn(task, place, now).active)
     return {
       agent,
+      said,
       state: "working",
       title: at ?? `${name} ${own.works}`,
-      words: thinkingWords(task, now) ?? (at === undefined ? own.below : `${name} works on it`),
+      words: quietWords(task, now) ?? (at === undefined ? own.below : `${name} works on it`),
     }
   if (status.state === "stopped" || signals?.limit)
     return {
       agent,
+      said,
       state: "stopped",
       title: at ?? `${name} ${own.halted}`,
       words: haltWords(task, status, now),
@@ -122,7 +132,7 @@ export function buildNow(
       status.state === "waits-for-you" ? "Goes on once you answered" : "Nobody works on it now",
   }
   const start = starting ? { title: `${name} is starting`, words: own.below } : null
-  return { agent, state: "waiting", ...(asksApproval(place) ?? start ?? idle) }
+  return { agent, said, state: "waiting", ...(asksApproval(place) ?? start ?? idle) }
 }
 
 /** Who reads the plan now: another agent, or a fresh one for its drawn page. */
@@ -134,10 +144,28 @@ const readersOf = (task: TaskDetail): string[] =>
       return role === "artifact-check" ? ["a fresh reviewer"] : []
     })
 
-/** The same over a plan that can be read already and is not up for approval yet. */
+/** The person is asked to approve the plan now, in the App or in the agent's own window. */
+const asksForPlan = (task: TaskDetail, now: number): boolean => {
+  const { phase, locked } = planApproval(task)
+  return phase === "open" && locked === null && !planUnwritten(task) && !drawsPage(task, now)
+}
+
+/** The same over a plan that can be read already: that it can still change, or where it is approved. */
 export function planNow(task: TaskDetail, place: StagePlace, now: number): BuildNow | null {
   const at = buildNow(task, place, now, false)
-  if (at?.state !== "working") return null
+  if (at === null) return null
+  if (asksForPlan(task, now))
+    // In the App the first row holds the decision itself.
+    return approvedThere(task, task.live?.signals, now)
+      ? {
+          agent: at.agent,
+          state: "waiting",
+          title: "The plan is ready for your approval",
+          words: `Approve it or ask for changes in ${at.agent === null ? "your own agent" : agentName(at.agent)}`,
+          said: [],
+        }
+      : null
+  if (at.state !== "working") return null
   const readers = [...new Set(readersOf(task))]
   const words = "It can still change. You are asked for your approval when it is ready."
   if (readers.length === 0) return { ...at, words }
@@ -191,8 +219,8 @@ export function checkNow(
 }
 
 /** Its last sentences, the newest first, without the one the page already leads with. */
-export const saidBefore = (task: TaskDetail, title: string): SaidLine[] =>
-  (task.taskProgress?.lines ?? []).filter(({ line }) => line !== title).reverse()
+export const saidBefore = ({ said, title }: BuildNow): SaidLine[] =>
+  said.filter(({ line }) => line !== title).reverse()
 
 export type BuildHelper = {
   id: string

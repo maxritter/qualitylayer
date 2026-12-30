@@ -21,7 +21,7 @@ function rowsOf(task: TaskDetail, place: StagePlace, active: boolean): StageItem
   if (place.surface === "build" || place.surface === "plan") return active ? agentItems(task) : []
   const at = factoryPlace(place)
   if (place.surface === "verify") return verifyItems(task, at, place.stop?.facts?.notRun)
-  const recorded = at ? [...checkItems(task, at), ...reviewItems(at)] : []
+  const recorded = at ? [...checkItems(task, at), ...reviewItems(task, at)] : []
   if (recorded.length > 0) return recorded
   return active ? agentItems(task) : []
 }

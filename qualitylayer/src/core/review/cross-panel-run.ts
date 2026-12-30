@@ -2,6 +2,7 @@
 
 import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import type { Reviewer } from "../agents/binary.ts"
 import { recordReviewCost } from "../cost/reviews.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
 import { PANEL_REVIEW_KIND, recordDuration } from "../helper-history.ts"
@@ -10,6 +11,7 @@ import type { Task } from "../task/store.ts"
 import { briefFor, secondRoundBrief } from "./cross-brief.ts"
 import { REVIEW_EFFORT, reviewCommand } from "./cross-command.ts"
 import { agentFolders, hardStopMs, reviewerBinary } from "./cross-env.ts"
+import { namesOf } from "./cross-flags.ts"
 import { handleOf } from "./cross-handles.ts"
 import {
   type CrossReviewResult,
@@ -19,10 +21,17 @@ import {
   runReviewer,
 } from "./cross-runner.ts"
 import { type ReviewRun, readRun, writeRun } from "./cross-runs.ts"
-import { type CrossReviewStep, type ReviewSeat, retryStep } from "./cross-step.ts"
+import {
+  type CrossReviewStep,
+  type ReviewSeat,
+  retryStep,
+  seatOf,
+  workingAgentOf,
+} from "./cross-step.ts"
 import { answerOf } from "./events.ts"
+import { planStandIn } from "./factory-planners.ts"
 import { mockupShots, shotPaths } from "./mockup-shots.ts"
-import { type MemberAnswer, type PanelResult, type PanelSeat, runPanel } from "./panel.ts"
+import { type MemberAnswer, type PanelResult, type PanelSeat, runPanel, unreadOf } from "./panel.ts"
 import type { PlanReviewInput } from "./plan-input.ts"
 import { wakeReviewed } from "./review-wake.ts"
 
@@ -114,12 +123,10 @@ async function settleEmptyPanel(
   const { step, run, result, runFallback } = spec
   const { panel: _seats, ...single } = step
   const fallback = result.timedOut ? single : await retryStep(ctx, task, single)
-  if (fallback.kind === "sonnet") return runFallback(fallback)
-  const lines = result.members
-    .map(
-      (m) =>
-        `- ${m.name}: ${m.reason ?? (m.round1 === "timed_out" ? "ran out of time" : "did not answer")}`,
-    )
+  const without = [...(run.without ?? []), ...unreadOf(result.members)]
+  if (fallback.kind === "sonnet") return runFallback({ ...fallback, without })
+  const lines = unreadOf(result.members)
+    .map((line) => `- ${line}`)
     .join("\n")
   await ctx.fs.writeFile(
     step.file,
@@ -154,20 +161,24 @@ async function settleAnsweredPanel(
   let updated = run
   if (result.kind === "single") {
     const seat = result.seat as ReviewSeat
-    const others = result.members
-      .filter((m) => m.by !== seat.by)
-      .map((m) => m.name)
-      .join(" and ")
+    const unread = unreadOf(result.members)
     verdict = verdictOf(result.answer)
     findings = verdict === "APPROVE" ? 0 : reviewFindings(result.answer).length
     await ctx.fs.writeFile(
       step.file,
-      `# Plan review by ${seat.name} (${seat.model} · ${seat.effort ?? REVIEW_EFFORT})\n\n${others} did not answer, so ${seat.name}'s review stands alone.\n\n${result.answer}\n`,
+      `# Plan review by ${seat.name} (${seat.model} · ${seat.effort ?? REVIEW_EFFORT})\n\n${unread.join("; ")}. ${seat.name}'s review stands alone.\n\n${result.answer}\n`,
     )
-    updated = { ...updated, by: seat.by, name: seat.name, model: seat.model }
+    updated = {
+      ...updated,
+      by: seat.by,
+      name: seat.name,
+      model: seat.model,
+      without: [...(updated.without ?? []), ...unread],
+    }
   } else {
     verdict = result.verdict
     findings = result.findings
+    updated = { ...updated, name: namesOf(result.members.filter((m) => m.round1 === "done")) }
     await ctx.fs.writeFile(step.file, result.text)
   }
   const { panel: _progress, ...base } = updated
@@ -206,7 +217,7 @@ export async function runPanelReview(
   const hardStop = hardStopMs(ctx)
   const gateRun = await readRun(ctx, task, "plan")
   const why = step.why ?? gateRun?.why
-  const absent = step.absent ?? gateRun?.absent
+  const without = step.without ?? gateRun?.without
   let run: ReviewRun = {
     point: "plan",
     by: step.by,
@@ -217,7 +228,7 @@ export async function runPanelReview(
     pid: process.pid,
     ...(input !== undefined ? { planInput: input.digest } : {}),
     ...(why !== undefined ? { why } : {}),
-    ...(absent !== undefined ? { absent } : {}),
+    ...(without !== undefined ? { without } : {}),
     panel: { round: 1, members: seats.map((seat) => ({ ...seat, round1: "running" as const })) },
   }
   await writeRun(ctx, task, run)
@@ -237,6 +248,11 @@ export async function runPanelReview(
           shots,
           folders,
         }),
+      async standIn(seat) {
+        const other = await planStandIn(ctx, task, seat.by as Reviewer)
+        const working = await workingAgentOf(ctx, task)
+        return other === null || other.agent === working ? null : seatOf(other)
+      },
       async save(seat, round, text) {
         const heading = `# Plan review by ${seat.name} (${seat.model} · ${seat.effort ?? REVIEW_EFFORT}) · round ${round} of the panel`
         await ctx.fs.writeFile(panelAnswerFile(task, seat.by, round), `${heading}\n\n${text}\n`)

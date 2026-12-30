@@ -177,7 +177,11 @@ export function AmendsLine({ amends }: { amends: readonly PlanAmend[] }) {
   return (
     <StopLine
       icon={PenLineIcon}
-      words="changed after the review"
+      words={
+        amends.every(({ asked }) => asked !== undefined)
+          ? "changed as you asked"
+          : "changed after the review"
+      }
       count={amends.length}
       title={amends.at(-1)?.note}
       testId="changed-after-approval"
@@ -217,11 +221,18 @@ export function SecondOpinionLine({
   running: boolean | undefined
 }) {
   if (review === null) return null
+  const { without = [] } = review
+  const missing = without.length === 0 ? "" : ` · ${without.length} did not`
   const words = running
     ? "Second opinion is reading it"
-    : sentence(reviewMeta(review, before) ?? "Second opinion")
+    : `${sentence(reviewMeta(review, before) ?? "Second opinion")}${missing}`
   return (
     <StopLine icon={ScanSearchIcon} words={words} title="Second opinion" testId="second-opinion">
+      {without.map((why) => (
+        <p key={why} className="stop-dim">
+          {why}
+        </p>
+      ))}
       <ReviewBlock review={review} working={working} running={running} expanded />
     </StopLine>
   )

@@ -3,13 +3,15 @@
 
 import { createHash } from "node:crypto"
 import { constants } from "node:fs"
-import { copyFile, mkdir, stat } from "node:fs/promises"
-import { dirname, join, resolve } from "node:path"
+import { copyFile, mkdir, realpath, stat } from "node:fs/promises"
+import { basename, dirname, join, relative, resolve } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryEnvironmentPart } from "../../factory-contracts.ts"
 import { computeCandidateProofDigest } from "../factory-runtime/candidate-digest.ts"
 import { linkInside, resolveContainedPath } from "../factory-runtime/paths.ts"
+import { readPlaces } from "../git/repository-places.ts"
 import { mainCheckout } from "../paths.ts"
+import type { Task } from "../task/store.ts"
 import type { PartState } from "./state.ts"
 
 const NOTHING = createHash("sha256").digest("hex")
@@ -18,10 +20,45 @@ const NOTHING = createHash("sha256").digest("hex")
 export const projectCheckout = async (ctx: Ctx, root: string): Promise<string> =>
   mainCheckout(await ctx.git.commonDir(root)) ?? root
 
-/** A part's own folder: in the task's checkout, or from the project's for a shared part and `../`. */
-export function ownFolder(part: FactoryEnvironmentPart, repoRoot: string, project: string): string {
-  if (part.shared || part.folder.startsWith("..")) return resolve(project, part.folder)
-  return [".", "./"].includes(part.folder) ? repoRoot : resolveContainedPath(repoRoot, part.folder)
+/** The repository a folder lies in and where in it, behind any link; also for a folder that is not there yet. */
+async function inRepository(
+  ctx: Ctx,
+  folder: string,
+): Promise<{ root: string; commonDir: string; within: string } | null> {
+  const real = await realpath(folder).catch(() => null)
+  if (real === null) {
+    const above = dirname(folder) === folder ? null : await inRepository(ctx, dirname(folder))
+    return above && { ...above, within: join(above.within, basename(folder)) }
+  }
+  const [root, commonDir] = await Promise.all([ctx.git.topLevel(real), ctx.git.commonDir(real)])
+  if (root === null || commonDir === null) return null
+  return { root, commonDir, within: relative(root, real) }
+}
+
+const inside = (root: string, folder: string): string =>
+  ["", ".", "./"].includes(folder)
+    ? root
+    : resolveContainedPath(root, folder, { allowMissingLeaf: true })
+
+/**
+ * A part's own folder. `../` names a repository, seen from the project's own checkout: the code is the
+ * one in the checkout this task works in, its own or the one its work in another repository stands in.
+ */
+export async function ownFolder(
+  ctx: Ctx,
+  part: FactoryEnvironmentPart,
+  task: Pick<Task, "repoRoot" | "runtimeDir">,
+  project: string,
+): Promise<string> {
+  const named = resolve(project, part.folder)
+  if (part.shared) return named
+  if (!part.folder.startsWith("..")) return inside(task.repoRoot, part.folder)
+  const at = await inRepository(ctx, named)
+  if (at === null) return named
+  for (const checkout of [task.repoRoot, ...Object.values(await readPlaces(ctx, task))])
+    if ((await inRepository(ctx, checkout))?.commonDir === at.commonDir)
+      return inside(checkout, at.within)
+  return inside(at.root, at.within)
 }
 
 /** The code a folder holds; undefined outside Git. */
@@ -39,18 +76,19 @@ export async function treeOf(ctx: Ctx, folder: string): Promise<PartState["tree"
 
 /**
  * Copies the files Git ignores into a worktree that lacks them, never as a link and never over a file.
- * `needed`: one the project's checkout lacks too is an error; another repository may do without.
+ * One the project's checkout lacks too is an error; another repository than `own` may do without.
  */
 export async function copyInto(
   ctx: Ctx,
   paths: readonly string[],
   folder: string,
-  needed: boolean,
+  own: string,
 ): Promise<void> {
   const root = await ctx.git.topLevel(folder)
   if (root === null || paths.length === 0) return
   const from = await projectCheckout(ctx, root)
   if (resolve(from) === resolve(root)) return
+  const needed = resolve(from) === resolve(own)
   for (const path of paths) {
     if (await ctx.fs.exists(join(root, path))) continue
     const link = linkInside(from, path)
@@ -108,10 +146,10 @@ export async function notItsWorktree(
   const own = resolve(await projectCheckout(ctx, repoRoot), part.folder)
   const there = await stat(folder).catch(() => null)
   const [wanted, given] = await Promise.all([
-    ctx.git.commonDir(own),
-    there?.isDirectory() ? ctx.git.commonDir(folder) : null,
+    inRepository(ctx, own),
+    there?.isDirectory() ? inRepository(ctx, folder) : null,
   ])
-  return wanted !== null && wanted === given
+  return wanted !== null && wanted.commonDir === given?.commonDir
     ? null
     : `${folder} is no worktree of the repository ${part.id} runs in (${own}).`
 }

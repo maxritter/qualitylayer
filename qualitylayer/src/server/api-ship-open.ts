@@ -4,7 +4,8 @@
 import { join } from "node:path"
 import { readComments } from "../core/gate/comments.ts"
 import { FINAL, readGate, settle } from "../core/gate/gate.ts"
-import { approvedCommit, type GateFile } from "../core/gate/gate-types.ts"
+import { approvedCommit } from "../core/gate/gate-types.ts"
+import { movedSince } from "../core/gate/request-picked.ts"
 import { baseBranchRefusal, baseWhenOn } from "../core/git/branch.ts"
 import { currentBranch } from "../core/git/repo.ts"
 import { shipBlockers } from "../core/review/summary.ts"
@@ -32,16 +33,6 @@ async function closeBeforePush(ctx: Ctx, task: Task): Promise<Result<null>> {
       message: `Nothing was pushed: the closing record could not be made. ${cause instanceof Error ? cause.message : String(cause)}`,
     })
   }
-}
-
-/** Whether the checkout or the push stood elsewhere on the page the person approved from. */
-function movedSince(gate: GateFile) {
-  const { approvedOn, shownHead, pushTo, earlierPlaces } = gate
-  const place = approvedOn === undefined ? pushTo?.id : earlierPlaces?.[approvedOn]
-  return (
-    (shownHead !== undefined && shownHead !== approvedCommit(gate)) ||
-    (place !== undefined && place !== pushTo?.id)
-  )
 }
 
 async function openPullRequest(ctx: Ctx, task: Task) {

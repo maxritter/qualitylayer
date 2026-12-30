@@ -29,6 +29,7 @@ import {
   pollPullRequests,
   resetPullRequestSchedule,
 } from "../../src/server/pull-request-poll.ts"
+import { pullRequestItems } from "../../src/ui/steps/progress/pull-request-items.ts"
 import { buildWaitingEntries } from "../../src/ui/turn/PullRequestTurnParts.tsx"
 import { BITBUCKET, installFakeBkt } from "../helpers/fakeBkt.ts"
 import { atTerminal } from "../helpers/processesAbove.ts"
@@ -291,13 +292,32 @@ test.skipIf(process.platform === "win32")(
 test.skipIf(process.platform === "win32")(
   "a second repository's request is followed with the task and offered for its merge only after the first",
   async () => {
-    const { bkt, ctx, id, wake, gate, told, read, pr } = await followed()
+    const { w, bkt, ctx, id, wake, gate, asked, told, read, pr } = await followed()
     const green = { builds: { ci: "SUCCESSFUL" } } as const
     bkt.says(API, { head: FIRST, ...green })
     bkt.says(PANEL, { head: FIXED, ...green })
-    await gate("quality", 0, "OK")
+    // The factory's gate judges each request by itself, told which one it is asked about.
+    await writeFile(
+      join(w.cwd, "quality.answer"),
+      `ENDS=0 SAYS="not for this one"\n[ "$QL_REPOSITORY $QL_COMMIT $QL_PULL_REQUEST" = "SHOP/panel ${FIXED} ${bkt.url(PANEL)}" ] && ENDS=1 SAYS="3 new issues"\n`,
+    )
     await pr("add", `${bkt.url(PANEL)}/overview`)
     let life = await read()
+    const row = { key: "gate-quality", title: "Quality gate" }
+    expect(pullRequestItems(life)).toContainEqual({
+      ...row,
+      state: "done",
+      gist: "not for this one",
+    })
+    const failed = pullRequestItems(life.beside?.[0] as PullRequestLife)
+    expect(failed).toContainEqual(
+      expect.objectContaining({ ...row, state: "failed", gist: "3 new issues" }),
+    )
+    await read()
+    expect(told).toEqual([expect.stringContaining("a failed gate (Quality gate: 3 new issues)")])
+    expect(told[0]).toContain(`--pr ${bkt.url(PANEL)}`)
+    await gate("quality", 0, "OK")
+    life = await read()
     const [panel] = life.beside ?? []
     expect(panel).toMatchObject({ number: 12, mergeAfter: "SHOP/api #7", order: "after" })
     expect(mayMerge(life)).toBe(true)
@@ -327,6 +347,11 @@ test.skipIf(process.platform === "win32")(
     unwrap(await postHoldPullRequest(ctx, id, { url: bkt.url(PANEL), reason: "Thursday" }))
     expect(await prCmd(ctx, ["drop", "12"])).toMatchObject({ ok: false })
     expect(await whyNotMerged(ctx, bkt.url(PANEL))).toBe("It is on hold: Thursday")
+    // Nor are its gates asked meanwhile, whatever is pushed.
+    const asks = (await asked()).length
+    bkt.says(PANEL, { head: "7".repeat(40) })
+    await read()
+    expect(await asked()).toHaveLength(asks)
     unwrap(await postHoldPullRequest(ctx, id, { url: bkt.url(PANEL) }))
 
     // The first is over; the task goes on with the second, which fails.

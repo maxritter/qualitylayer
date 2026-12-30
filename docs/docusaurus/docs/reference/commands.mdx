@@ -152,7 +152,7 @@ The colour theme, task rows and the agent terminal's look change only in the App
 | Finishing | `done` runs the project checks, scans and reviews the change needs, then says what is missing or opens your review · `done --leave "<id>" --why "<why>"` leaves one open, and your review says so |
 | Reviewers | `verdict <review> [--file <path>]` hands in a reviewer's answer · `review ask [--file <path>]` · `review findings` · `review finding <id> --adopt \| --dismiss "<reason>"` |
 | Shipping | `ship [--task <name>]` after your approval; it lists files not committed yet and never commits them · `ship status` also asks your remote whether the branch is there · `ship skip --asked "<your words>"` goes on without a pull request at a factory's publish step |
-| Open the pull request | `ship create [--draft \| --ready] [--base <branch>] [--title "<title>"] [--body-file <file>] [--no-screenshots] [--reviewers <a,b>] --asked "<your words>"` commits the approved files, pushes and opens it, with the result page's screenshots and the factory's rules for draft, target, reviewers and length. On another host than GitHub it commits and pushes; `ship create --opened <address> --asked "<your words>"` then keeps the address of the request opened there |
+| Open the pull request | `ship create [--draft \| --ready] [--base <branch>] [--title "<title>"] [--body-file <file>] [--no-screenshots] [--reviewers <a,b>] --asked "<your words>"` commits the approved files, pushes and opens it, with the result page's screenshots and the factory's rules for draft, target, reviewers and length. When you picked **Approve and open a pull request** in your agent's dialog, it needs no `--asked`. On another host than GitHub it commits and pushes; `ship create --opened <address> --asked "<your words>"` then keeps the address of the request opened there |
 | Follow the pull request | `pr watch` · `pr read` · `pr hand <id>` **\*** · `pr leave` **\*** · `pr merged` **\*** · `pr hold "<what it waits for>"` · `pr unhold`, with your words when you set the hold |
 | A second repository | `pr add <address> [--first \| --any-order]` follows another pull request with the task · `pr drop <request>`, with your words when you hold it · `--pr <request>` names it to the commands above |
 
@@ -202,6 +202,7 @@ Outside the App, `gate wait` holds your agent until you approve, ask for changes
 | --- | --- |
 | `artifact comments <name> [--page <page>] resolve all` | Resolve the task comments on that page that the agent has read and that still need an answer. Existing answers stay visible |
 | `artifact comments <name> --resolved` · `artifact comments <name> reopen\|reply <id> --asked "<your words>"` | List resolved comments. Reopen one, or reply with what you said in the chat |
+| `artifact comments <name> address <id> --revision <saved revision> --note "<what changed>"` | Your agent links the version that answers your comment. Use `--page` for another page. You resolve the comment or reopen it |
 | `artifact canvas <name> [--page <page>] [--project] [--operation <json>]` | Read a page's variations, make one, edit it, or make it the page (`--help` lists each operation) |
 | `artifact canvas <name> --use-in-plan --frame <view>` | Save a view as a fixed selection and get the reference for a Plan |
 
@@ -234,7 +235,7 @@ Edits take `--if-match <revision>` from `artifact inspect` or `artifact library 
 | --- | --- |
 | `gate decide approve --asked "<your words>"` · `gate decide changes "<remark>" --asked "<your words>"` | Record what you decided in the chat: on the Plan, a factory's own stage, the result, or a change made after you approved it. [Any words of yours count](../work-in-your-agent.mdx#own-words). If you asked for a change of the Plan and approved it in one message, `--changed "<what changed>"` says what the agent changed for it |
 | `factory retry [<task>] [--back] --asked "<your words>"` | Run a stage again after its last fix round, or with `--back` fix once more |
-| `environment up [--folder <part>=<path>]` · `status` · `down` | Start the [running product](../factories/authoring.mdx#environment) the task's factory declares, on the code in this checkout; show its addresses; stop it |
+| `environment up [--folder <part>=<path>]...` · `status` · `down` | Start the [running product](../factories/authoring.mdx#environment) the task's factory declares, on the code in this checkout; show its addresses; stop it |
 | `done [--attempt <id>] [--output <file>] [--not-run "<why>"]` | End a factory's own stage. QualityLayer runs its checks and hands out its reviews; `--not-run` goes on without a required check that cannot run, recorded as not run |
 
 **[Building blocks](../factories/components.mdx)**

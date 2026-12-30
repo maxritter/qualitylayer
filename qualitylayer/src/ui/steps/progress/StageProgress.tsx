@@ -37,7 +37,7 @@ export type StageProgressProps = {
 /** What the agent does now, in its own words: the first thing on every page of a step it works on. */
 function Lead({ task, view, now }: Pick<StageProgressProps, "task" | "view"> & { now: number }) {
   const at = buildNow(task, view, now, false)
-  return at?.state === "working" ? <WorkLead task={task} at={at} now={now} /> : null
+  return at?.state === "working" ? <WorkLead at={at} now={now} /> : null
 }
 
 /** A session that stopped has its one line with Continue, where no other column draws it. */
@@ -81,7 +81,7 @@ function StageItemsBody({
       <>
         <Lead task={task} view={view} now={now} />
         <StageList title={title} items={items} now={now} />
-        <StageCard view={view} place={place} />
+        <StageCard task={task} view={view} place={place} />
       </>
     )
   if (items.length === 0 && !agentsOn(task, view, now).active)

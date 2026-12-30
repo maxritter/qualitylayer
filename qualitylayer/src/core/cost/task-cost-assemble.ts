@@ -46,10 +46,7 @@ export function helperRowOf(
 }
 
 /** One row per step that ran, in the workflow's order. */
-function stepRowsOf(
-  steps: Map<FlowStepId, StepBucket>,
-  incompleteSteps: ReadonlySet<FlowStepId>,
-): CostStep[] {
+function stepRowsOf(steps: Map<FlowStepId, StepBucket>): CostStep[] {
   const order: FlowStepId[] = ["plan", "implement", "verify"]
   return order.flatMap((step) => {
     const s = steps.get(step)
@@ -62,7 +59,6 @@ function stepRowsOf(
         ms: activeMs(s.times),
         session: session.all > 0 ? { ...session, model, modelLabel: modelLabel(model) } : null,
         ...lineOf(s.all),
-        ...(incompleteSteps.has(step) ? { usd: null } : {}),
       },
     ]
   })
@@ -109,12 +105,11 @@ export async function assembleTaskCost(
     helpers: Map<string, HelperRow>
     total: Bucket
     missing: number
-    incompleteSteps: ReadonlySet<FlowStepId>
     stepAt: (at: number | null) => FlowStepId
   },
 ): Promise<TaskCost> {
-  const { steps, helpers, total, missing, incompleteSteps, stepAt } = state
-  const stepList = stepRowsOf(steps, incompleteSteps)
+  const { steps, helpers, total, missing, stepAt } = state
+  const stepList = stepRowsOf(steps)
   const named = labelHelpers(
     [...helpers.entries()].map(([id, row]) => ({
       id,
@@ -126,6 +121,7 @@ export async function assembleTaskCost(
     })),
   )
   const runs = projectChecks(await readCheckRecords(ctx, task))
+  const sum = lineOf(total)
   return {
     steps: stepList,
     // In the order they started.
@@ -133,8 +129,9 @@ export async function assembleTaskCost(
     checks: runs === null ? null : { step: stepAt(runs.firstAt), runs: runs.runs, ms: runs.ms },
     total: {
       ms: stepList.reduce((n, s) => n + s.ms, 0),
-      ...lineOf(total),
-      ...(missing ? { usd: null } : {}),
+      ...sum,
+      // What is not known hides nothing that is; only with nothing known there is no figure.
+      ...(missing && sum.all === 0 ? { usd: null } : {}),
     },
     note:
       total.nativeCredits?.amount !== undefined

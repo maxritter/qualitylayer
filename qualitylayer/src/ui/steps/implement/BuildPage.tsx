@@ -94,7 +94,7 @@ type WorkProps = { task: TaskDetail; at: BuildNow; now: number }
 function Now({ task, at, now }: WorkProps) {
   return (
     <div className="bp-now" data-state={at.state} data-testid="build-now" aria-current="step">
-      <WorkNow task={task} at={at} now={now}>
+      <WorkNow at={at} now={now}>
         <Helpers task={task} now={now} />
       </WorkNow>
     </div>

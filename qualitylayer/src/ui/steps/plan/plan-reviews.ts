@@ -21,6 +21,8 @@ export type ReviewView = {
   /** A review panel's reviewers by name ("Codex", "Grok", "Pi"); absent for one reviewer. */
   panel?: string[]
   findings: { what: string; answer: string; backing?: Backing }[]
+  /** Who was named to read it and did not, each with the reason (core/pages/plan-sections.ts). */
+  without?: string[]
 }
 
 /** A finding's `Panel:` words ("Grok, Pi · Codex disagrees: needs the time; Pi gave no readable answer") as parts. */
@@ -78,6 +80,7 @@ export function reviewOf(fallback: string): ReviewView | null {
         ]
       : [{ what, answer: rest }]
   })
+  const without = /^Did not read it: (.+)\.$/m.exec(fallback)?.[1]?.split("; ")
   const panel = label.match(/^Review panel · (.+)$/)?.[1]
   const trimmed = said.trim()
   const cut = verdictLength(trimmed)
@@ -88,6 +91,7 @@ export function reviewOf(fallback: string): ReviewView | null {
     summary,
     ...(panel !== undefined ? { panel: panel.split(/,\s*/).map((n) => n.trim()) } : {}),
     findings,
+    ...(without === undefined ? {} : { without }),
   }
 }
 

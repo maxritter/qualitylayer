@@ -12,7 +12,7 @@ import { buildBase } from "../git/base.ts"
 import { codeDiff } from "../git/code-specs.ts"
 import { currentBranch } from "../git/repo.ts"
 import { projectRuntimeDir, type RepoRef } from "../paths.ts"
-import { readShipRecord } from "../ship/choice.ts"
+import { readShipRecord, requestStep } from "../ship/choice.ts"
 import { shipStatePath } from "../ship/closing-record.ts"
 import { landingView } from "../ship/landing.ts"
 import { readRecord } from "../ship/landing-record.ts"
@@ -163,7 +163,7 @@ async function shipPayload(
     ...(since !== null ? { diff: codeDiff(`${since}..HEAD`) } : {}),
     ...(shipped !== null ? await shipChoiceFields(ctx, shipped) : {}),
     ...(shipped !== null ? await uncommittedFields(ctx, shipped) : {}),
-    ...(shipped !== null ? await byHandFields(ctx, shipped) : {}),
+    ...(shipped !== null ? await requestFields(ctx, shipped) : {}),
   }
 }
 
@@ -175,10 +175,14 @@ async function uncommittedFields(ctx: Ctx, task: Task): Promise<Record<string, u
   return { uncommitted_files: files, ...(unsure ? { say_first: unsureWords(unsure) } : {}) }
 }
 
-/** On a host where the App opens no request: what happens there when the person asks for one. */
-async function byHandFields(ctx: Ctx, task: Task): Promise<Record<string, unknown>> {
+/** The request they picked in the agent's dialog, or what happens on a host where the App opens none. */
+async function requestFields(ctx: Ctx, task: Task): Promise<Record<string, unknown>> {
   if ((await storedUrl(ctx, task)) !== null) return {}
   const host = await openedByHand(ctx, task)
+  if ((await requestStep(ctx, task)) === "create")
+    return {
+      request_picked: `They picked the pull request in your dialog: ${requestWords(task.slug, host, true)}`,
+    }
   if (host === null) return {}
   return { request_by_hand: `When they ask for the pull request, ${requestWords(task.slug, host)}` }
 }

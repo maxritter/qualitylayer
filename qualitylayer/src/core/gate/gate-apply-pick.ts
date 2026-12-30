@@ -42,7 +42,7 @@ function normalizePickLabel(raw: string): string {
   return (sep >= 0 ? clean.slice(0, sep) : clean).trim()
 }
 
-const samePick = (pick: string, expected: string): boolean =>
+export const samePick = (pick: string, expected: string): boolean =>
   same(normalizePickLabel(pick), expected)
 
 function offersApprovalChoice(gate: GateFile, choices: readonly string[] | undefined): boolean {

@@ -1,17 +1,23 @@
 import { beforeAll, expect, test } from "bun:test"
-import { watch } from "node:fs/promises"
+import { chmod, watch } from "node:fs/promises"
+import { delimiter, join } from "node:path"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
+import { shipCmd } from "../../src/cli/commands/ship.ts"
 import { buildStarted } from "../../src/core/done/build.ts"
 import { type ChatQuestion, readGate } from "../../src/core/gate/gate.ts"
 import { chatReview } from "../../src/core/gate/gate-chat.ts"
+import { APPROVE_PULL_REQUEST as PICKED } from "../../src/core/gate/gate-types.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { answeredQuestions, openQuestion } from "../../src/core/task/question.ts"
 import { loadTask } from "../../src/core/task/store.ts"
+import { type Result, realCtx } from "../../src/ctx.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { installFakeGh } from "../helpers/fakeGh.ts"
+import { claudeTranscript } from "../helpers/pickerTranscript.ts"
 import { underItsAgent } from "../helpers/processesAbove.ts"
 import { fixtureOutputPath, runAgent } from "../helpers/scriptedAgent.ts"
 import { terminalSession } from "../helpers/terminal-session.ts"
-import { ensureBuilt } from "../helpers/tmpRepo.ts"
+import { ensureBuilt, type TmpRepo } from "../helpers/tmpRepo.ts"
 import { budget } from "../helpers/windowsBudget.ts"
 
 beforeAll(ensureBuilt)
@@ -85,6 +91,70 @@ test.concurrent.skipIf(process.platform === "linux")(
   },
 )
 
+/** A repository whose approval can open a pull request: a branch, and a GitHub that Git and `gh` find here. */
+async function onGitHub(repo: TmpRepo): Promise<void> {
+  const origin = join(repo.root, "origin.git")
+  await repo.git(["clone", "--quiet", "--bare", repo.repo, origin], repo.root)
+  await repo.git(["remote", "add", "origin", "git@github.com:acme/web.git"])
+  const ssh = join(repo.root, "ssh")
+  await Bun.write(ssh, `#!/bin/sh\nfor last; do :; done\nexec "\${last%% *}" '${origin}'\n`)
+  await chmod(ssh, 0o755)
+  await repo.git(["config", "core.sshCommand", ssh])
+  await repo.git(["switch", "--quiet", "-c", "feature/version"])
+  repo.env.PATH = `${installFakeGh(repo.root).bin}${delimiter}${repo.env.PATH}`
+}
+
+/**
+ * The person picked "Approve and open a pull request": the click opens it once, and only while the
+ * client's own record says that they took that choice in this review's dialog.
+ */
+async function opensWhatWasPicked({
+  repo,
+  session,
+  agent,
+}: Awaited<ReturnType<typeof terminalSession>>) {
+  const ctx = underItsAgent(realCtx({ env: repo.env, cwd: repo.repo }))
+  const create = (...more: string[]) => shipCmd(ctx, ["create", ...more])
+  if (agent === "claude-code")
+    await refusesWhatNobodyPicked(claudeTranscript(repo.home, repo.repo, session), create)
+  expect(await create()).toMatchObject({ ok: true, data: { done: ["commit", "push", "create"] } })
+  // Once: with the request there, the click asks for nothing more.
+  expect(await create("--asked", PICKED)).toMatchObject({ error: { code: "not_owner" } })
+}
+
+async function refusesWhatNobodyPicked(
+  file: string,
+  create: (...more: string[]) => Promise<Result<unknown>>,
+) {
+  const record = await Bun.file(file).text()
+  const rows = record.trimEnd().split("\n")
+  const told = async (asked: (row: string) => string, answered: (row: string) => string) => {
+    const [question = "", answer = ""] = rows.slice(-2)
+    const changed = [...rows.slice(0, -2), asked(question), answered(answer)]
+    expect(changed).not.toEqual(rows)
+    await Bun.write(file, `${changed.join("\n")}\n`)
+  }
+  const same = (row: string) => row
+  const older = (row: string) => row.replace(/"timestamp":"[^"]+"/, '"timestamp":"2026-01-01"')
+  for (const [why, asked, answered] of [
+    ["a hook's answer", same, (row) => row.replace("user_temporary", "hook")],
+    ["a record that names nobody", same, (row) => row.replace("permissionDecision", "unknown")],
+    [
+      "a dialog that ran out of time",
+      same,
+      (row) => row.replace('"toolUseResult":{', '"toolUseResult":{"afkTimeoutMs":60000,'),
+    ],
+    // What QualityLayer's own files say of the choice counts for nothing by itself.
+    ["the plain approval", same, (row) => row.replace(`":"${PICKED}"`, '":"Approve"')],
+    ["a dialog of an older review", older, same],
+  ] as [string, typeof same, typeof same][]) {
+    await told(asked, answered)
+    for (const quote of [[], ["--asked", PICKED]])
+      expect([why, await create(...quote)]).toMatchObject([why, { error: { code: "not_owner" } }])
+  }
+  await Bun.write(file, record)
+}
+
 type Option = { label: string; description: string }
 
 for (const agent of ["claude-code", "codex"] as const) {
@@ -93,6 +163,7 @@ for (const agent of ["claude-code", "codex"] as const) {
     async () => {
       const f = await terminalSession(agent)
       const { repo } = f
+      await onGitHub(repo)
       const server = await startCockpit(repo)
       try {
         expect((await repo.run(["settings", "set", "answers", "terminal"])).code).toBe(0)
@@ -147,7 +218,7 @@ for (const agent of ["claude-code", "codex"] as const) {
               const ref = await resolveRepo(f.ctx)
               const task = ref.ok ? await loadTask(f.ctx, ref.data, slug) : null
               expect(task && (await readGate(f.ctx, task))?.decision).toBe("pending")
-              await ask("Approve", call)
+              await ask(PICKED, call)
               // The click recorded itself; its agent often records it once more.
               const again = await original(["gate", "decide", "approve", "--asked", "Approve"])
               expect(again.json, again.stdout).toMatchObject({ ok: true, already: true })
@@ -157,6 +228,8 @@ for (const agent of ["claude-code", "codex"] as const) {
               const ref = await resolveRepo(f.ctx)
               const task = ref.ok ? await loadTask(f.ctx, ref.data, slug) : null
               expect(task && (await buildStarted(f.ctx, task))).toBe(true)
+            } else if (agent === "claude-code") {
+              await ask(PICKED, call)
             } else {
               await ask("Looks good to me. No pull request yet.", call)
               const said = async (words: string) =>
@@ -270,6 +343,8 @@ for (const agent of ["claude-code", "codex"] as const) {
           typeof ref === "string" ? await Bun.file(ref).text() : String(shipped.instructions),
         ).toContain("qualitylayer ship create --asked")
         expect(gates.length).toBeGreaterThanOrEqual(2)
+        expect(shipped.request_picked).toContain("qualitylayer ship create")
+        await opensWhatWasPicked(f)
         // At a stop the page to approve opens in the browser: Linux needs a desktop session for it.
         if (process.platform !== "linux")
           expect(await Bun.file(f.witnesses).text()).toContain(DESKTOP.launch)

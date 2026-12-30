@@ -18,8 +18,9 @@ import type {
   StageAttemptRecord,
 } from "../../../factory-contracts.ts"
 import { surfaceIcon } from "../../factory/factory-icons.ts"
-import { runsWithoutAgent, stageRunner } from "../../factory/factory-words.ts"
+import { stageRunner } from "../../factory/factory-words.ts"
 import { waitsForPerson } from "../../new-task-factory.ts"
+import { wasSkipped } from "../factory/stage-words.ts"
 import type { FactoryPlace } from "../progress/place.ts"
 
 export type StageFact = {
@@ -76,16 +77,8 @@ function endedWords(
   return status === "passed" || status === "failed" ? status : ""
 }
 
-/** The agent at work or bound to the stage; null where no agent runs it or none is known. */
-export function stageAgent({ run, stage, attempt }: FactoryPlace): string | null {
-  if (runsWithoutAgent(stage)) return null
-  const bound = run.bindings?.[attempt?.workerId ?? stage.worker]?.resolvedAgent
-  return attempt?.resolvedAgent ?? bound ?? null
-}
-
-function workerFact(place: FactoryPlace): StageFact {
+function workerFact(place: FactoryPlace, agent: string | null): StageFact {
   const role = stageRunner(place.stage, place.run.pinnedSpec.workers)
-  const agent = stageAgent(place)
   const shown = { key: "worker", icon: BotIcon, label: "Worker" }
   return agent === null
     ? { ...shown, words: role }
@@ -137,8 +130,11 @@ export function stageFacts(
   place: FactoryPlace,
   state: "ahead" | "waits" | "over",
   written: boolean,
+  agent: string | null,
 ): StageFact[] {
-  const { run, stage } = place
+  const { run, stage, attempt } = place
+  // It never ran: nothing it promised is still to come.
+  if (attempt !== undefined && wasSkipped(attempt)) return []
   const { checks, next } = whatFollows(run.pinnedSpec.blueprint.stages, stage)
   const line = (key: string, icon: LucideIcon, label: string, words: string | undefined) =>
     words ? [{ key, icon, label, words }] : []
@@ -146,7 +142,7 @@ export function stageFacts(
   return [
     ...(written ? [] : line("does", PencilLineIcon, "Work", stage.description)),
     ...(written ? [] : line("delivers", TargetIcon, "To deliver", stage.outputs)),
-    ...(state === "ahead" ? [workerFact(place)] : []),
+    ...(state === "ahead" ? [workerFact(place, agent)] : []),
     ...checkFacts(place, checks),
     ...(state === "ahead" ? [approvalFact(place)] : []),
     ...(state === "over" ? [] : line("next", ArrowRightIcon, nextLabel, next?.displayName)),

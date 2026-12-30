@@ -19,10 +19,14 @@ import { gateKeyOf } from "../../src/core/task/factory-transition.ts"
 import { takeoverTask } from "../../src/core/task/takeover.ts"
 import { realCtx } from "../../src/ctx.ts"
 import type { FactoryAutomationDef } from "../../src/factory-contracts.ts"
+import type { TaskDetail } from "../../src/server/api.ts"
 import { taskDetail } from "../../src/server/api-detail.ts"
 import { readFactoryFields } from "../../src/server/api-detail-components.ts"
 import { taskFactoryProblem } from "../../src/server/api-projects.ts"
 import { decideStageGate } from "../../src/server/stage-decisions.ts"
+import { buildNow } from "../../src/ui/steps/implement/build-now.ts"
+import { stageItemsOf } from "../../src/ui/steps/progress/stage-items.ts"
+import { stageFacts } from "../../src/ui/steps/stage-card/stage-facts.ts"
 import { stageView } from "../../src/ui/steps/stage-view.ts"
 import { agentChat } from "../helpers/agentChat.ts"
 import { replyInstructions } from "../helpers/brief.ts"
@@ -327,6 +331,72 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   await tried("approved")
   const reading = await done()
   expect(reading).toMatchObject({ kind: "review", start: [{ name: "Tone review" }] })
+  // Its page: the reviewer is a helper of the agent that has the task, not the one the role names, and
+  // what that agent said before the step began does not lead it.
+  const { live: _live, ...read } = unwrap(await taskDetail(w.ctx, `${w.repo.id}~${slug}`))
+  const pinned = read.factoryRun
+  if (!pinned) throw new Error("No run")
+  const attempts = pinned.attempts.map((each) => ({
+    ...each,
+    resolvedAgent: "claude-code" as const,
+  }))
+  const now = Date.now()
+  const paged = (at: number): TaskDetail => ({
+    ...read,
+    session: {
+      agent: "codex",
+      phase: "verify",
+      state: "busy",
+      heartbeat: now,
+      since: now,
+      checkout: w.cwd,
+    },
+    factoryRun: { ...pinned, attempts },
+    taskProgress: { lines: [{ line: "The build is done.", at }] },
+  })
+  const { startedAt = 0 } = attempts.at(-1) ?? {}
+  const led = (at: number) => {
+    const page = stageView(paged(at), "stage:read")
+    if (page === null) throw new Error("No page of the reviews")
+    expect(stageItemsOf(paged(at), page, now).items).toMatchObject([
+      { title: "Tone review", agent: "codex" },
+    ])
+    return buildNow(paged(at), page, now, false)?.title
+  }
+  expect(led(startedAt - 1)).toBe("Codex works on this step")
+  expect(led(startedAt)).toBe("The build is done.")
+  // Its turn is over while commands of its own still run: the page says so, and since when.
+  const end = { at: now - 3 * 60_000, kind: "turn-end" as const }
+  const signals = {
+    agent: "codex",
+    hook: null,
+    tool: null,
+    transcript: now,
+    cli: null,
+    question: null,
+  }
+  const idle: TaskDetail = {
+    ...paged(startedAt),
+    live: {
+      needs: [],
+      refusal: null,
+      question: null,
+      backgroundRunning: true,
+      signals: { ...signals, process: "alive", end, agents: [] },
+    },
+  }
+  const page = stageView(idle, "stage:read")
+  expect(page && buildNow(idle, page, now, false)?.words).toStartWith(
+    "Waits for its own background work since ",
+  )
+  // A stage this change did not need promises nothing any more.
+  const { sign: ownStage } = pinned.pinnedSpec.blueprint.stages
+  const [last] = attempts.slice(-1)
+  if (!ownStage || !last) throw new Error("No stage of its own")
+  const skipped = { ...last, stageId: "sign", status: "not-needed" as const }
+  const place = { run: pinned, stage: { ...ownStage, outputs: "Release notes." }, attempt: skipped }
+  expect(stageFacts(place, "over", false, null)).toEqual([])
+
   // Asked too early it hands out the same review, and nobody else's.
   expect(await done()).toMatchObject({ kind: "review", start: [], atWork: [expect.any(String)] })
   const brief = await Bun.file(reading.start[0]?.brief_file ?? "").text()

@@ -2,6 +2,7 @@
 // builds it. Reviewers get the same one from `done` (factory-runtime/stage-environment.ts).
 
 import { resolve } from "node:path"
+import { parseArgs } from "node:util"
 import { environmentDown } from "../../core/environment/down.ts"
 import { notItsWorktree } from "../../core/environment/place.ts"
 import {
@@ -18,10 +19,10 @@ import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { ensureCockpit } from "../../server/lock.ts"
-import { requireTask, strictArgs } from "./shared.ts"
+import { requireTask } from "./shared.ts"
 
 export const ENVIRONMENT_USAGE =
-  "qualitylayer environment up [--folder <part>=<path>] | status | down"
+  "qualitylayer environment up [--folder <part>=<path>]... | status | down"
 
 const bad = (message: string) => err({ code: "bad_args", message })
 
@@ -33,20 +34,24 @@ export async function watchEnvironment(ctx: Ctx, run: ResolvedFactoryRun | null)
   if (run?.pinnedSpec.environment) await ensureCockpit(ctx, { explicit: false }).catch(() => null)
 }
 
-/** `--folder api=../api-fix` as the folder of that part; null without one. */
-async function namedFolder(
+/** Each `--folder api=../api-fix` as the folder of that part. */
+async function namedFolders(
   ctx: Ctx,
   task: Task,
   run: ResolvedFactoryRun,
-  given: string | undefined,
-): Promise<Result<Record<string, string> | undefined>> {
-  if (given === undefined) return ok(undefined)
-  const at = given.indexOf("=")
-  const part = run.pinnedSpec.environment?.parts.find(({ id }) => id === given.slice(0, at))
-  if (at < 1 || !part || part.shared) return bad(`usage: ${ENVIRONMENT_USAGE}`)
-  const folder = resolve(ctx.env.cwd(), given.slice(at + 1))
-  const problem = await notItsWorktree(ctx, task.repoRoot, part, folder)
-  return problem === null ? ok({ [part.id]: folder }) : bad(problem)
+  given: readonly string[],
+): Promise<Result<Record<string, string>>> {
+  const folders: Record<string, string> = {}
+  for (const each of given) {
+    const at = each.indexOf("=")
+    const part = run.pinnedSpec.environment?.parts.find(({ id }) => id === each.slice(0, at))
+    if (at < 1 || !part || part.shared) return bad(`usage: ${ENVIRONMENT_USAGE}`)
+    const folder = resolve(ctx.env.cwd(), each.slice(at + 1))
+    const problem = await notItsWorktree(ctx, task.repoRoot, part, folder)
+    if (problem !== null) return bad(problem)
+    folders[part.id] = folder
+  }
+  return ok(folders)
 }
 
 function reply(ctx: Ctx, state: EnvironmentState, message: string): Result<unknown> {
@@ -54,8 +59,8 @@ function reply(ctx: Ctx, state: EnvironmentState, message: string): Result<unkno
   return ok({ ...view, message: [message, ...whereLines(state)].join("\n") })
 }
 
-async function up(ctx: Ctx, task: Task, run: ResolvedFactoryRun, folder: string | undefined) {
-  const folders = await namedFolder(ctx, task, run, folder)
+async function up(ctx: Ctx, task: Task, run: ResolvedFactoryRun, given: readonly string[]) {
+  const folders = await namedFolders(ctx, task, run, given)
   if (!folders.ok) return folders
   await watchEnvironment(ctx, run)
   const state = await environmentUp(ctx, task, run, folders.data)
@@ -92,12 +97,19 @@ async function down(ctx: Ctx, task: Task): Promise<Result<unknown>> {
   return ok({ state: "stopped", message: "What this task started is stopped. Shared parts stay." })
 }
 
+function argsOf(args: string[]) {
+  try {
+    const options = { folder: { type: "string", multiple: true } } as const
+    const { positionals, values } = parseArgs({ args, options, allowPositionals: true })
+    return positionals.length > 1 ? null : { verb: positionals[0] ?? "", ...values }
+  } catch {
+    return null
+  }
+}
+
 export async function environmentCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const parsed = strictArgs(args, ENVIRONMENT_USAGE, { values: ["folder"] })
-  if (!parsed.ok) return parsed
-  const [verb = ""] = parsed.data.words
-  const { folder } = parsed.data.values
-  const verbs = { up, ...(folder === undefined ? { status, down } : {}) }
+  const { verb = "", folder = [] } = argsOf(args) ?? {}
+  const verbs = { up, ...(folder.length === 0 ? { status, down } : {}) }
   const act = ownValue(verbs, verb)
   if (act === undefined) return bad(`usage: ${ENVIRONMENT_USAGE}`)
   const task = await requireTask(ctx)

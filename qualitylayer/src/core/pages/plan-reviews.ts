@@ -6,6 +6,7 @@ import type { Ctx } from "../../ctx.ts"
 import { modelName } from "../agents/model-values.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
 import { readRun, reasonOf, reviewFile } from "../review/cross.ts"
+import { unreadOf } from "../review/panel.ts"
 import { reviewFindings } from "../task/items.ts"
 import type { Task } from "../task/store.ts"
 
@@ -71,14 +72,7 @@ export async function planReviewState(ctx: Ctx, task: Task): Promise<PlanReviewS
   const verdict = done
     ? (text.match(/^(APPROVE|REVISE[^\n]*|BLOCK[^\n]*)/m)?.[1]?.trim() ?? null)
     : null
-  const without = [
-    ...(run.absent ?? []).map((name) => `${name} is not set up here`),
-    ...(run.panel?.members ?? [])
-      .filter(({ round1 }) => round1 === "failed" || round1 === "timed_out")
-      .map(({ name, round1, reason }) =>
-        round1 === "timed_out" ? `${name} ran out of time` : `${name}: ${reason ?? "it stopped"}`,
-      ),
-  ]
+  const without = [...(run.without ?? []), ...unreadOf(run.panel?.members ?? [])]
   return {
     label: planReviewLabel(run),
     state: run.state,

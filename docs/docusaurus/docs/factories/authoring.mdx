@@ -161,7 +161,7 @@ x-qualitylayer:
 - **Not up is not a failure.** When a part does not start or a tunnel is down, the review is recorded as not run, with the last lines of the log.
 - **Stopped for you.** At the end of the task, or after an hour without use, QualityLayer stops what it started. Shared parts stay.
 
-The stage's page shows where to open the product. Your agent can use it too: `qualitylayer environment up` starts it, `status` shows the addresses, `down` stops it. When the change needs a worktree of the other repository, it names that one: `environment up --folder panel=../panel-fix`.
+The stage's page shows where to open the product. Your agent can use it too: `qualitylayer environment up` starts it, `status` shows the addresses and the folder each part runs in, `down` stops it. A part runs in the worktree the task works in, also in another repository. To run one from a different worktree, your agent names it, once per part: `environment up --folder panel=../panel-fix`.
 
 A task runs the commands its factory had when you started it. [All keys](../reference/factory-schema.mdx#environment) are in the reference.
 

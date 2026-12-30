@@ -91,7 +91,7 @@ describe("a task's cost", () => {
     expect(cost.missing).toBe(0)
     expect(cost.total.all).toBeGreaterThan(0)
   })
-  test("a completed ephemeral cross review without captured usage makes the total incomplete", async () => {
+  test("a cross review without captured usage has no figure of its own, and hides none of the others", async () => {
     const { ctx, task } = world({ CLAUDE_CODE_SESSION_ID: "s1" })
     await noteCostSession(ctx, task)
     await withClaudeSession(ctx)
@@ -110,7 +110,8 @@ describe("a task's cost", () => {
     )
     const cost = await taskCost(ctx, task)
     expect(cost.missing).toBe(1)
-    expect(cost.total.usd).toBeNull()
+    expect(cost.total.usd).toBeGreaterThan(0)
+    for (const { usd } of cost.steps) expect(usd).toBeGreaterThan(0)
     expect(cost.helpers).toContainEqual(
       expect.objectContaining({ kind: "cross-review", usd: null }),
     )

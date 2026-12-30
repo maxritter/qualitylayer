@@ -14,7 +14,7 @@ import { changeIsRisky } from "../done/risk.ts"
 import { readSession, type Task } from "../task/store.ts"
 import { planIsRisky, taskFlow } from "../task-flow.ts"
 import { namesOf } from "./cross-flags.ts"
-import { planReaders, planStandIn } from "./factory-planners.ts"
+import { type PlanReader, planReaders, planStandIn } from "./factory-planners.ts"
 import type { PanelSeat } from "./panel.ts"
 import type { ExtraPlanner } from "./planners.ts"
 import { installedAgents, type SelectedReviewer, selectedReviewer } from "./vendors.ts"
@@ -50,8 +50,8 @@ export type CrossReviewStep = {
   kind?: ReviewKind
   /** Why this reviewer: "Codex (GPT) checks Claude's work." */
   why?: string
-  /** Who was named to read the Plan too and is not set up on this computer. */
-  absent?: string[]
+  /** Who was named to read the Plan too and did not, each with the reason in one sentence's words. */
+  without?: string[]
   /** A Plan's review panel (the task's extra planners): two or three seats. */
   panel?: ReviewSeat[]
   /** A stage's review: its own brief, in place of the point's. */
@@ -78,6 +78,13 @@ function panelStep(task: Task, seats: ReviewSeat[]): CrossReviewStep {
     panel: seats,
   }
 }
+
+export const seatOf = ({ agent, model, effort }: ExtraPlanner): ReviewSeat => ({
+  by: agent,
+  name: NAMES[agent],
+  model,
+  ...(effort !== undefined ? { effort } : {}),
+})
 
 function stepOf(point: ReviewPoint, task: Task, pick: SelectedReviewer): CrossReviewStep {
   return {
@@ -138,39 +145,51 @@ async function planReviewStep(ctx: Ctx, task: Task): Promise<CrossReviewStep | n
     : step
 }
 
+/** Who is named to read the Plan and does not, each with the reason in one sentence's words. */
+function notReading(
+  named: readonly PlanReader[],
+  reading: readonly PlanReader[],
+  { working, installed }: { working: string; installed: readonly string[] },
+): string[] {
+  return named.flatMap((reader) => {
+    const { agent, insteadOf } = reader
+    if (reading.includes(reader)) {
+      if (insteadOf === undefined) return []
+      const why = installed.includes(insteadOf)
+        ? "is too close to the agent that wrote this Plan"
+        : "is not set up here"
+      return [`${NAMES[insteadOf]} ${why}, so ${NAMES[agent]} read it instead`]
+    }
+    const why =
+      agent === working
+        ? " wrote this Plan and does not review its own"
+        : installed.includes(agent)
+          ? `: ${PANEL_SEATS} others read it, the most a Plan gets`
+          : " is not set up here"
+    return [`${NAMES[agent]}${why}`]
+  })
+}
+
 async function planReviewerStep(ctx: Ctx, task: Task): Promise<CrossReviewStep | null> {
   const config = await readConfig(ctx)
   const working = await workingAgentOf(ctx, task)
   const installed = await installedAgents(ctx)
   // The agent that planned never reads its own Plan as an extra planner (it may have been picked
   // after `task start --planners`); the others still do, or the second opinion does.
-  const named = (await planReaders(ctx, task, () => planIsRisky(ctx, task))).filter(
-    (p) => p.agent !== working,
-  )
-  const extra = named.filter((p) => installed.includes(p.agent)).slice(0, PANEL_SEATS)
-  const missing = named.filter((p) => !installed.includes(p.agent)).map((p) => NAMES[p.agent])
-  const absent = missing.length > 0 ? { absent: missing } : {}
-  if (extra.length >= 2)
-    return {
-      ...panelStep(
-        task,
-        extra.map((p) => ({
-          by: p.agent,
-          name: NAMES[p.agent],
-          model: p.model,
-          ...(p.effort !== undefined ? { effort: p.effort } : {}),
-        })),
-      ),
-      ...absent,
-    }
+  const named = await planReaders(ctx, task, () => planIsRisky(ctx, task))
+  const able = named.filter((p) => p.agent !== working && installed.includes(p.agent))
+  const extra = able.slice(0, PANEL_SEATS)
+  const unread = notReading(named, extra, { working, installed })
+  const without = unread.length > 0 ? { without: unread } : {}
+  if (extra.length >= 2) return { ...panelStep(task, extra.map(seatOf)), ...without }
   const only = extra[0]
-  if (only !== undefined) return { ...absent, ...namedStep(task, only) }
+  if (only !== undefined) return { ...without, ...namedStep(task, only) }
   const other = await selectedReviewer(ctx, working, task)
   const usual =
     other !== null && installed.includes(other.agent)
       ? stepOf("plan", task, other)
       : sameVendorStep(task, config, working, installed)
-  return usual && { ...usual, ...absent }
+  return usual && { ...usual, ...without }
 }
 
 /**

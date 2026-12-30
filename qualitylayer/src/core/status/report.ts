@@ -294,7 +294,7 @@ async function doingOf(ctx: Ctx, task: Task, summary: TaskSummary | null): Promi
   if (task.stage !== "implement") return null
   const since = (await readEvents(ctx, task)).findLast((event) => event.to === "implement")?.ts
   const said = await saidLines(ctx, task, Number(since ?? 0)).catch(() => [])
-  const words = atNow(summary?.live?.signals?.todo, said.at(-1))
+  const words = atNow(summary?.live?.signals?.todo, said.at(-1), Number(since ?? 0))
   if (words === undefined) return null
   return words.length > DOING_MAX ? `${words.slice(0, DOING_MAX - 1).trimEnd()}…` : words
 }

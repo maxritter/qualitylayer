@@ -7,7 +7,7 @@ import { readGate } from "../gate/gate.ts"
 import { secretsCommitted } from "../git/task-change.ts"
 import type { RepoRef } from "../paths.ts"
 import { notApprovedWords } from "../ship/approved-change.ts"
-import { requestAsked } from "../ship/choice.ts"
+import { requestStep } from "../ship/choice.ts"
 import { requestWords, unsureWords } from "../ship/publish-choices.ts"
 import { openedByHand } from "../ship/publish-facts.ts"
 import { secretWords } from "../stop/facts-words.ts"
@@ -36,7 +36,8 @@ export async function afterApproval(
 ): Promise<{ message: string; then_do?: string }> {
   const now = await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)
   const shipped = now?.stage === "shipped"
-  if (shipped && (await requestAsked(ctx, task)))
+  const step = shipped ? await requestStep(ctx, task) : null
+  if (step === "follow")
     return {
       message: "The change is approved, and the App opens its pull request.",
       then_do: shipCommand(task.slug),
@@ -50,9 +51,14 @@ export async function afterApproval(
   const first = unsure
     ? ` First tell them, before anything is committed: ${unsureWords(unsure)}`
     : ""
-  const request = requestWords(task.slug, await openedByHand(ctx, task))
+  const picked = step === "create"
+  const request = requestWords(task.slug, await openedByHand(ctx, task), picked)
+  const left = shipped && !picked ? "; nothing is left to run" : ""
+  const when = picked
+    ? "They picked its pull request in your dialog:"
+    : "Only when their words ask for the pull request too,"
   return {
-    message: `The change is approved${shipped ? "; nothing is left to run" : ""}.${out === "" ? "" : ` Tell them: ${out}`}${first} Only when their words ask for the pull request too, ${request}`,
+    message: `The change is approved${left}.${out === "" ? "" : ` Tell them: ${out}`}${first} ${when} ${request}`,
     ...(shipped ? {} : { then_do: "qualitylayer next" }),
   }
 }
@@ -61,6 +67,6 @@ export async function afterApproval(
 export async function requestedShips(ctx: Ctx, repo: RepoRef): Promise<string[]> {
   const asked: string[] = []
   for (const { slug, tasksDir } of await waitingShips(ctx, repo))
-    if (await requestAsked(ctx, { runtimeDir: join(tasksDir, slug) })) asked.push(slug)
+    if (await requestStep(ctx, { runtimeDir: join(tasksDir, slug) })) asked.push(slug)
   return asked
 }

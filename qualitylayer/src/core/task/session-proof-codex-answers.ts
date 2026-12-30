@@ -1,6 +1,7 @@
 // The answers Codex keeps as given by the person (`verified_answer`), for its agent often asks from a
 // script: the record then holds no call that names the question or its choices.
 
+import { asyncCall, CODEX_ASYNC_PICKER, stepAsyncReply } from "./session-proof-codex-async.ts"
 import {
   asObject,
   type Call,
@@ -97,17 +98,20 @@ export function verifiedCalls(rows: readonly Row[]): NativeCall[] {
   })
 }
 
-/** One row of a dialog the agent opened by a call of its own, which holds the question itself. */
-export function stepCodexRow(row: Row, id: string, call: Call | null): Call | null {
-  const p = asObject(row.payload)
-  if (p?.call_id !== id || row.type !== "response_item") return call
+/** One row of a dialog the agent opened by a call that waits for the answer. */
+function stepWaiting(row: Row, p: Record<string, unknown>, call: Call | null): Call | null {
   if (p.type === "function_call" && p.name === "request_user_input")
     return { input: parseJsonValue(p.arguments), recordedAt: parseStamp(row.timestamp) }
-  if (p.type === "function_call_output" && call)
-    return completedCall(
-      { ...call, by: "person" as const },
-      parseJsonValue(p.output),
-      row.timestamp,
-    )
-  return call
+  // What a call that does not wait returns says only that its question stands.
+  if (p.type !== "function_call_output" || call === null || call.questions !== undefined)
+    return call
+  return completedCall({ ...call, by: "person" as const }, parseJsonValue(p.output), row.timestamp)
+}
+
+/** One row of a dialog the agent opened by a call of its own, which holds the question itself. */
+export function stepCodexRow(row: Row, id: string, call: Call | null): Call | null {
+  if (row.type === "event_msg") return stepAsyncReply(row, id, call)
+  const p = asObject(row.payload)
+  if (p?.call_id !== id || row.type !== "response_item") return call
+  return p.name === CODEX_ASYNC_PICKER ? asyncCall(row, p) : stepWaiting(row, p, call)
 }

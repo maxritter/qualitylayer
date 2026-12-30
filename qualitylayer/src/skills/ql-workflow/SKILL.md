@@ -17,7 +17,7 @@ When the person asks QualityLayer or QL to carry work, in any language, or names
 
 Asked to plan without a mention of QualityLayer, and `qualitylayer settings get offerWorkflow` is `true`: ask once, alone, "Plan this with QualityLayer?" (**Yes, plan it with QualityLayer**, recommended / **No, just answer**). Never for a small edit, a question or an open task.
 
-- **New:** `qualitylayer task start "<request>" --title "<short name>"`. Add `--type bug` for a bug, `--type review` for a pull request or branch to review, `--from-plan <file>` for a plan they have, `--design <link|file.html>` for a page someone shared, `--factory <id>` when they name one (`qualitylayer factory list`), `--gates verify-only` when they want no approval of the plan or `--gates none` when they want none at all, each with `--asked "<their words>"`, `--terminal` when headless or when they want to answer here.
+- **New:** `qualitylayer task start "<request>" --title "<short name>"`. Add `--type bug` for a bug, `--type review` for a pull request or branch to review, `--from <link>` for a ticket they link, `--from-plan <file>` for a plan they have, `--design <link|file.html>` for a page someone shared, `--factory <id>` when they name one (`qualitylayer factory list`), `--gates verify-only` when they want no approval of the plan or `--gates none` when they want none at all, each with `--asked "<their words>"`, `--terminal` when headless or when they want to answer here.
 - **Open task, feedback, an approval:** `qualitylayer next --task <task>` says what comes next.
 - **A task another session had:** `qualitylayer task takeover <task>`, when the person asks for it.
 

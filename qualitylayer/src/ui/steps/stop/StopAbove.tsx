@@ -49,7 +49,7 @@ export function StopAbove({
   const working = surface === "plan" ? planNow(task, view, now) : null
   return (
     <>
-      {working ? <WorkLead task={task} at={working} now={now} /> : null}
+      {working ? <WorkLead at={working} now={now} /> : null}
       {surface === "plan" || surface === "verify" ? (
         <SkippedPageNote task={task} surface={surface} />
       ) : null}

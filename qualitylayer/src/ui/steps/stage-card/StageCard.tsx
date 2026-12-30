@@ -5,30 +5,29 @@
 import type { ReactNode } from "react"
 import { agentName } from "../../../core/live/liveness.ts"
 import type { StageAttemptRecord } from "../../../factory-contracts.ts"
+import type { TaskDetail } from "../../api.ts"
 import { iconByName, surfaceIcon } from "../../factory/factory-icons.ts"
 import { AgentMark } from "../../kit/marks/AgentMark.tsx"
 import { WhoMark } from "../../kit/WhoMark.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
-import { isOpen } from "../factory/stage-words.ts"
+import { isOpen, wasSkipped } from "../factory/stage-words.ts"
 import { spanWords } from "../progress/items.ts"
-import type { FactoryPlace, StagePlace } from "../progress/place.ts"
+import { type FactoryPlace, type StagePlace, stageAgent } from "../progress/place.ts"
 import type { StageView } from "../stage-view.ts"
 import { StagesBefore } from "./StagesBefore.tsx"
-import { type StageFact, stageAgent, stageFacts } from "./stage-facts.ts"
+import { type StageFact, stageFacts } from "./stage-facts.ts"
 import type { StageText } from "./stage-text.ts"
 
 /** What a stage that is over says when it left no text. */
 function withoutText({ status, error, reason }: StageAttemptRecord): string {
   if (error) return error
-  if (status === "skipped" || status === "not-needed")
-    return reason || "This change did not need it."
+  if (wasSkipped({ status })) return reason || "This change did not need it."
   if (status === "cancelled") return "It was stopped before it was done."
   return "This step left no text."
 }
 
 /** Who worked on the result, and for how long; a stage with an approval also waited for the person. */
-function WorkedBy({ place }: { place: FactoryPlace }) {
-  const agent = stageAgent(place)
+function WorkedBy({ place, agent }: { place: FactoryPlace; agent: string | null }) {
   const { startedAt = 0, endedAt, gates = [] } = place.attempt ?? {}
   if (agent === null) return null
   return (
@@ -71,6 +70,7 @@ function Result({ attempt, children }: { attempt: StageAttemptRecord; children: 
 }
 
 export function StageCard({
+  task,
   view,
   place,
   kind,
@@ -78,6 +78,7 @@ export function StageCard({
   below,
   children,
 }: {
+  task: TaskDetail
   view: StagePlace & Partial<Pick<StageView, "hold">>
   place: FactoryPlace
   /** What the stage's text is (`stage-text.ts`). */
@@ -92,7 +93,9 @@ export function StageCard({
   const { attempt, stage } = place
   const { hold } = view
   const over = attempt !== undefined && !isOpen(attempt)
-  const title = over ? "Result" : "This step"
+  const skipped = over && wasSkipped(attempt)
+  const title = over && !skipped ? "Result" : "This step"
+  const agent = stageAgent(task, place)
   const Icon = iconByName(stage.icon, surfaceIcon("stage"))
   const state = !over ? "ahead" : hold ? "waits" : "over"
   const card = (
@@ -100,7 +103,7 @@ export function StageCard({
       <h2 className="sl-h">
         <Icon className="size-4" aria-hidden="true" />
         <span>{title}</span>
-        {over ? <WorkedBy place={place} /> : null}
+        {over && !skipped ? <WorkedBy place={place} agent={agent} /> : null}
       </h2>
       <div className="sl sc" data-kind={kind}>
         {hold?.def ? (
@@ -111,7 +114,7 @@ export function StageCard({
         ) : null}
         {over ? <Result attempt={attempt}>{children}</Result> : null}
         <dl>
-          {stageFacts(place, state, over && Boolean(children)).map((fact) => (
+          {stageFacts(place, state, over && Boolean(children), agent).map((fact) => (
             <FactRow key={fact.key} fact={fact} />
           ))}
         </dl>

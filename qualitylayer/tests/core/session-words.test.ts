@@ -59,6 +59,20 @@ const claudeRow = (entrypoint: string, content: unknown, minute: number) => ({
 const codexRow = (payload: Row, minute: number) => ({
   ...{ type: "event_msg", timestamp: iso(minute), payload },
 })
+/** Codex 0.180's question that does not wait: a call that returns at once, and the answer as a message. */
+const besideTheChat = (title: string, answer: string, minute: number) => {
+  const [name, call_id] = ["request_user_input_async", `call_${minute}`]
+  const input = JSON.stringify({ questions: [{ title, options: [SENT, "No"] }] })
+  const reply = [{ answer, question: title, questionItemId: JSON.stringify([name, call_id, 0]) }]
+  const text = `<send_user_message_question_reply>\n${JSON.stringify(reply)}\n</send_user_message_question_reply>`
+  const said = { type: "UserMessage", id: `item-${minute}`, content: [{ type: "text", text }] }
+  const row = (payload: Row) => ({ type: "response_item", timestamp: iso(minute), payload })
+  return [
+    row({ type: "function_call", name, call_id, arguments: input }),
+    row({ type: "function_call_output", call_id, output: '{"accepted":true}' }),
+    codexRow({ type: "item_completed", thread_id: SESSION, turn_id: "t1", item: said }, minute),
+  ]
+}
 const antigravityRow = sample("antigravity/transcript.jsonl", "Ignore planning")
 const copilotRow = sample("copilot/events.jsonl", '"type": "user.message"')
 const wrapped = (text: string) => `<USER_REQUEST>\n${text}\n</USER_REQUEST>`
@@ -132,10 +146,13 @@ const RECORDS: Partial<Record<NativeAgent, Record_>> = {
       codexRow({ type: "task_started", turn_attribution: { turn_trigger: "exec" } }, minute),
       codexRow({ type: "user_message", message }, minute),
       codexRow({ type: "task_started", turn_attribution: { turn_trigger: "user" } }, minute),
+      // A click on a choice whose question and labels are the agent's words.
+      ...besideTheChat(message, message, minute),
     ],
     work: (message, minute) => codexRow({ type: "agent_message", message }, minute),
     dialog: (answer, minute) => {
       // The agent asks from a script, so the call names no answer: Codex keeps it apart.
+      if (answer === TYPED) return besideTheChat("Ready?", answer, minute)
       const input = `await tools.message_user__request_user_input(${JSON.stringify(ASKED)})`
       const taken = answer === CHOICE
       const said = taken

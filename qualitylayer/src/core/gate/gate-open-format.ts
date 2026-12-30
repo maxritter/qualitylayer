@@ -10,6 +10,7 @@ import {
 } from "../review/cross.ts"
 import { type PlanReviewCoverage, planReviewCoverageNote } from "../review/plan-input.ts"
 import type { ChatQuestions } from "../task/chat-questions.ts"
+import { askWith } from "../task/picker-tools.ts"
 import { APPROVE_BY_WORDS, CHANGES_BY_WORDS } from "../task/prompt-words.ts"
 import { FINAL, type GateFile } from "./gate-types.ts"
 
@@ -85,7 +86,7 @@ export function approvalAsk(target: string, form: ChatQuestions | undefined): st
   const [what, doc] = target === FINAL ? ["change", NAMES.verify] : ["Plan", NAMES.plan]
   if (form === undefined) return `The ${what} is ready for the person in the App. ${IN_WORDS}`
   const ask = form.tool
-    ? `ask with ${form.tool}, \`chat_questions\` as given (the question may be in their language, the choices stay)`
+    ? `ask with ${askWith(form.tool)}, \`chat_questions\` as given (the question may be in their language, the choices stay)`
     : "print `chat_questions.calls` and end your turn"
   return `Say in two sentences what they approve (\`qualitylayer read ${doc} --lead\` prints it), then ${ask}. ${IN_WORDS}`
 }

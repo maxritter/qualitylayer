@@ -7,10 +7,11 @@ import type { EnvironmentState, PartState } from "./state.ts"
 export const ranOn = ({ parts }: Pick<EnvironmentState, "parts">): string =>
   parts.flatMap(({ id, tree }) => (tree ? [`${id} ${tree.words}`] : [])).join(", ")
 
-const about = ({ shared, tree }: PartState): string => {
+const about = ({ shared, tree, folder }: PartState): string => {
   if (shared)
     return " (shared with every task on this computer: change only what you made yourself)"
-  return tree ? ` (code ${tree.words})` : ""
+  if (folder === undefined) return ""
+  return ` (${tree ? `code ${tree.words}, ` : ""}in ${folder})`
 }
 
 /** Where each part answers, and how to sign in. */

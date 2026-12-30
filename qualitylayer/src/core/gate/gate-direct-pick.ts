@@ -49,7 +49,7 @@ function inputHasMatchingId(
   })
 }
 
-async function directCandidateMatches(
+export async function directCandidateMatches(
   ctx: Ctx,
   candidate: Question,
   input: PickedAnswer,

@@ -1,4 +1,5 @@
 import type { NativeAgent } from "../agents/ids.ts"
+import { CODEX_ASYNC_PICKER } from "./session-proof-codex-async.ts"
 import {
   asObject,
   type Call,
@@ -9,26 +10,27 @@ import {
   type Row,
 } from "./session-proof-types.ts"
 
-/** The tool each hooked agent's picker is, as its record names it. */
-const HOOKED_PICKERS: Partial<Record<NativeAgent, string>> = {
-  "claude-code": "AskUserQuestion",
-  codex: "request_user_input",
-  pi: "ql_ask",
-  opencode: "question",
+/** The tools each hooked agent asks with, as its record names them. */
+const HOOKED_PICKERS: Partial<Record<NativeAgent, readonly string[]>> = {
+  "claude-code": ["AskUserQuestion"],
+  codex: ["request_user_input", CODEX_ASYNC_PICKER],
+  pi: ["ql_ask"],
+  opencode: ["question"],
 }
 
 /** The ids of the picker calls a hooked agent's record holds, oldest first. */
 export function hookedCallIds(rows: Row[], agent: NativeAgent): string[] {
-  const name = HOOKED_PICKERS[agent]
+  const names = HOOKED_PICKERS[agent] ?? []
+  const asks = (name: unknown) => typeof name === "string" && names.includes(name)
   const ids = new Set<string>()
   for (const row of rows) {
     const p = asObject(row.payload)
-    if (agent === "codex" && p?.type === "function_call" && p.name === name)
+    if (agent === "codex" && p?.type === "function_call" && asks(p.name))
       if (typeof p.call_id === "string") ids.add(p.call_id)
     const parts = agent === "opencode" ? p?.content : asObject(row.message)?.content
     for (const value of Array.isArray(parts) ? parts : []) {
       const part = asObject(value)
-      if (part?.name === name && typeof part?.id === "string") ids.add(part.id)
+      if (asks(part?.name) && typeof part?.id === "string") ids.add(part.id)
     }
   }
   return [...ids]

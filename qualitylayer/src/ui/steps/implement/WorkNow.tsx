@@ -2,14 +2,13 @@
 // build's page and of the checks' page.
 
 import type { ReactNode } from "react"
-import type { TaskDetail } from "../../api.ts"
 import { AgentMark } from "../../kit/marks/AgentMark.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { clockWords } from "../progress/work-facts.ts"
 import { type BuildNow, saidBefore } from "./build-now.ts"
 
-function Said({ task, title, now }: { task: TaskDetail; title: string; now: number }) {
-  const lines = saidBefore(task, title)
+function Said({ at: work, now }: { at: BuildNow; now: number }) {
+  const lines = saidBefore(work)
   if (lines.length === 0) return null
   return (
     <ol className="bp-said" aria-label="What the agent said" data-testid="build-said">
@@ -26,12 +25,10 @@ function Said({ task, title, now }: { task: TaskDetail; title: string; now: numb
 }
 
 export function WorkNow({
-  task,
   at,
   now,
   children,
 }: {
-  task: TaskDetail
   at: BuildNow
   now: number
   children?: ReactNode
@@ -48,7 +45,7 @@ export function WorkNow({
         <p role="status">
           <InlineMarkdown text={at.words} />
         </p>
-        <Said task={task} title={at.title} now={now} />
+        <Said at={at} now={now} />
         {children}
       </div>
     </>
@@ -56,11 +53,11 @@ export function WorkNow({
 }
 
 /** The same over a page or a list that says no more about it. */
-export function WorkLead({ task, at, now }: { task: TaskDetail; at: BuildNow; now: number }) {
+export function WorkLead({ at, now }: { at: BuildNow; now: number }) {
   return (
     <div className="bp sl-lead">
       <div className="bp-now" data-state={at.state} data-testid="stage-now">
-        <WorkNow task={task} at={at} now={now} />
+        <WorkNow at={at} now={now} />
       </div>
     </div>
   )

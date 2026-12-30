@@ -2,6 +2,7 @@
 // the three can never disagree (plan §3.7). It reads no files and imports only small pure helpers.
 
 import { ownValue } from "../own-value.ts"
+import type { RequestStep } from "../ship/choice.ts"
 import { parseStart } from "../task/intake.ts"
 import { APPROVE_BY_WORDS, GO_AHEAD } from "../task/prompt-words.ts"
 import type { VerifyMode } from "../task/stages.ts"
@@ -35,8 +36,8 @@ export type MoveState =
   /** `started`: a session builds it; `theirs`: another session than this one; `here`: this one will. */
   | { stage: "implement"; started: boolean; theirs?: true; here?: true }
   | { stage: "verify"; mode: VerifyMode; waiting?: "question"; theirs?: true }
-  /** `request`: its pull request was asked for; `done`: nothing is left to run. */
-  | { stage: "shipped"; done?: boolean; request?: true }
+  /** `request`: what the pull request they asked for needs; `done`: nothing is left to run. */
+  | { stage: "shipped"; done?: boolean; request?: RequestStep }
   | { stage: "abandoned" }
 
 const START: Move = {
@@ -67,7 +68,19 @@ const APPROVED_HERE: Move = {
   by: "person",
 }
 
-const STATIC_STAGE_MOVES: Record<"none" | "chat" | "shipped" | "abandoned", Move[]> = {
+const CREATE_REQUEST: Move = {
+  command: "qualitylayer ship create",
+  does: "open the pull request they picked in your dialog",
+  by: "agent",
+}
+
+const FOLLOW_REQUEST: Move = {
+  command: "qualitylayer ship",
+  does: "follow the pull request they asked for",
+  by: "agent",
+}
+
+const STATIC_STAGE_MOVES: Record<"none" | "chat" | "abandoned", Move[]> = {
   none: [START],
   chat: [
     {
@@ -81,9 +94,6 @@ const STATIC_STAGE_MOVES: Record<"none" | "chat" | "shipped" | "abandoned", Move
       by: "agent",
     },
   ],
-  shipped: [
-    { command: "qualitylayer ship", does: "follow the pull request they asked for", by: "agent" },
-  ],
   abandoned: [{ ...START, does: "start a new task" }],
 }
 
@@ -95,6 +105,11 @@ export function movesOf(state: MoveState): Move[] {
   return led ? openMoves(state).filter((move) => move !== TAKE) : openMoves(state)
 }
 
+function shippedMoves({ done, request }: Extract<MoveState, { stage: "shipped" }>): Move[] {
+  if (request === "create") return [CREATE_REQUEST]
+  return done === true ? [] : [FOLLOW_REQUEST]
+}
+
 function openMoves(state: MoveState): Move[] {
   if (state.stage === "plan") return planMoves(state.gate)
   if (state.stage === "implement") return [DONE, TAKE]
@@ -102,7 +117,7 @@ function openMoves(state: MoveState): Move[] {
     return state.waiting
       ? [wait("end your turn and check again after the person responds")]
       : VERIFY_MOVES[state.mode]
-  if (state.stage === "shipped" && state.done === true) return []
+  if (state.stage === "shipped") return shippedMoves(state)
   return STATIC_STAGE_MOVES[state.stage]
 }
 

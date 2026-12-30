@@ -51,9 +51,18 @@ const KEEP_ADDRESS =
 export const handOverWords = ({ why, destination }: PublishFacts): string =>
   destination.host === "" && why ? why : `${why ?? byHandWords(destination)} ${KEEP_ADDRESS}`
 
-/** What the agent runs when the person asks for the request, and what that does on another host. */
-export const requestWords = (slug: string, byHand: ReviewDestination | null): string =>
-  `run \`qualitylayer ship create --task ${slug} --asked "<their exact words>"\` now${
+export const createCommand = (slug: string): string => `qualitylayer ship create --task ${slug}`
+
+/**
+ * What the agent runs when the person asks for the request, in words or by the choice in its dialog
+ * (`picked`), and what that does on another host.
+ */
+export const requestWords = (
+  slug: string,
+  byHand: ReviewDestination | null,
+  picked = false,
+): string =>
+  `run \`${createCommand(slug)}${picked ? "" : ' --asked "<their exact words>"'}\` now${
     byHand === null
       ? "."
       : `. It commits the approved files, pushes their branch to ${byHand.host}/${byHand.project} and returns the text and the page. ${byHandWords(byHand)} ${KEEP_ADDRESS}`

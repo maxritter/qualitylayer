@@ -2,7 +2,8 @@
 // no passed quality gate, and a merge is no rollout. Each is a command of the project, taken like a
 // suite's commands from the factory the task started with. The server asks it after a read of the pull
 // request (never on a clock of its own), `pr watch` while the agent waits, nobody again once it passed for
-// the commit, and only while the task's checkout stands on this change.
+// the commit, and only while the task's checkout stands on this change. A request in a second repository
+// is asked about by the same commands from the same checkout; `QL_REPOSITORY` tells them which one it is.
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
@@ -13,6 +14,8 @@ import { buildScrubbedCheckEnv } from "../factory-runtime/check-environment.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { WorkflowStateBusy } from "../lock-busy.ts"
 import type { Task } from "../task/store.ts"
+import { requestName } from "./pr-address.ts"
+import { ownerOf } from "./pr-beside.ts"
 import { gateCommit, gateDue } from "./pr-gate-words.ts"
 import {
   type PrGate,
@@ -68,6 +71,7 @@ async function ask(
     QL_BRANCH: record.branch,
     QL_BASE: record.base,
     QL_PULL_REQUEST: record.url,
+    QL_REPOSITORY: requestName(record.url, null),
   }
   try {
     const ran = await runBounded(
@@ -109,7 +113,10 @@ async function answersOf(
   declared: Readonly<Record<string, FactoryPrGate>>,
 ): Promise<PrGate[]> {
   const commit = gateCommit(record)
-  const away = await elsewhere(ctx, task, record)
+  // The commands are the task's own code: its own change has to stand there, whichever request they are about.
+  const owner = ownerOf(task)
+  const own = owner === task ? record : await readPullRequestRecord(ctx, owner)
+  const away = own && (await elsewhere(ctx, owner, own))
   const gates: PrGate[] = []
   for (const [id, gate] of Object.entries(declared)) {
     const { after } = gate
@@ -130,8 +137,9 @@ async function answersOf(
 type Seen = Partial<Pick<PullRequestRecord, "state" | "head" | "base" | "checks" | "mergeCommit">>
 
 /**
- * Ask the gates whose turn it is and keep what they said; the record with it. `seen` is a newer read. One
- * process at a time asks for a task: another one goes on with the answers known so far.
+ * Ask the gates whose turn it is and keep what they said; the record with it. `seen` is a newer read.
+ * Nobody asks while the request is on hold, and else one process at a time: another one goes on with the
+ * answers known so far.
  */
 export async function askGates(
   ctx: Ctx,
@@ -139,10 +147,11 @@ export async function askGates(
   seen: Seen = {},
 ): Promise<PullRequestRecord | null> {
   const kept = await readPullRequestRecord(ctx, task)
-  const declared = (await pinnedRunOf(ctx, task))?.pinnedSpec.pr?.watch?.gates ?? {}
+  const declared = (await pinnedRunOf(ctx, ownerOf(task)))?.pinnedSpec.pr?.watch?.gates ?? {}
   if (kept === null || Object.keys(declared).length === 0) return kept && { ...kept, ...seen }
   const record = { ...kept, ...seen }
   if (Object.keys(seen).length > 0) await writePullRequestRecord(ctx, task, record)
+  if (record.hold && record.state === "open") return record
   try {
     await ctx.fs.withLock(
       join(task.runtimeDir, "pull-request-gates.lock"),

@@ -1,5 +1,6 @@
 import { cursorUserMessage } from "../agents/cursor-messages.ts"
 import type { NativeAgent } from "../agents/ids.ts"
+import { asyncReplies } from "./session-proof-codex-async.ts"
 import {
   asObject,
   contentText,
@@ -39,9 +40,11 @@ function validCodexUserItem(
   )
 }
 
+/** What a person typed to Codex; the answer to a question it showed beside the chat is a dialog's, not a message. */
 export function extractCodexMessage(request: SessionRequest, row: Row): { words: unknown } | null {
   const p = asObject(row.payload)
   if (row.type !== "event_msg" || !p) return null
+  if (asyncReplies(contentText(p.message ?? asObject(p.item)?.content)) !== null) return null
   if (p.type === "user_message") return { words: p.message }
   if (
     (p.type === "item_completed" || p.type === "item_started") &&

@@ -19,6 +19,7 @@ import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { pidDomain } from "../../src/core/process-info.ts"
 import { nativeProcess } from "../../src/core/run/processes.ts"
 import { deleteTask, setArchived } from "../../src/core/task/archive.ts"
+import { loadTask } from "../../src/core/task/store.ts"
 import { environmentRuns, startEnvironmentWatch } from "../../src/server/environment-watch.ts"
 import { Hub } from "../../src/server/watch.ts"
 import { cleanWorlds, unwrap, type World, world } from "../helpers/stopWorld.ts"
@@ -144,6 +145,71 @@ test("only the commands the person started the task with run, and a changed tree
   await other.stop(true)
   unwrap(await environmentCmd(w.ctx, ["down"]))
 })
+
+test.skipIf(process.platform === "win32")(
+  "a part in `../` runs the code of this task's checkouts, and says which folder it took",
+  async () => {
+    const says = `bun -e 'const says=await Bun.file("says").text();Bun.serve({hostname:"127.0.0.1",port:Number(process.env.PORT),fetch:()=>new Response(says)})'`
+    const inFolder = (id: string, folder: string) =>
+      `${id}:\n  folder: ${folder}\n  run: ${JSON.stringify(says)}\n  ready: "http://127.0.0.1:{port}/"\n  timeout: 20s`
+    const w = await world()
+    const panel = join(w.root, "panel")
+    await mkdir(join(w.cwd, "web"))
+    await writeFile(join(w.cwd, "web/says"), "main checkout")
+    await put(w, [inFolder("own", "../linked/web"), inFolder("panel", "../panel")].join("\n"))
+    await w.git("add", "-A")
+    await w.git("commit", "-qm", "product")
+    await writeFile(join(w.cwd, ".git/info/exclude"), ".env\n")
+    await writeFile(join(w.cwd, ".env"), "")
+    await symlink(w.cwd, join(w.root, "linked"))
+    await w.git("clone", "-q", w.cwd, panel)
+    await writeFile(join(panel, "says"), "panel's main checkout")
+
+    // The task works in a worktree of its own repository and in one of the other.
+    const [mine, theirs, fix] = ["mine", "theirs", "fix"].map((name) => join(w.root, name)) as [
+      string,
+      string,
+      string,
+    ]
+    await w.git("worktree", "add", "-q", "--detach", mine)
+    for (const folder of [theirs, fix])
+      await w.ctx.git.run(panel, ["worktree", "add", "-q", "--detach", folder])
+    await writeFile(join(mine, "web/says"), "this task")
+    await writeFile(join(theirs, "says"), "this task's panel")
+    await writeFile(join(fix, "says"), "another panel")
+    const there: World["ctx"] = { ...w.ctx, env: { ...w.ctx.env, cwd: () => mine } }
+    const { task: slug } = unwrap(
+      await startTaskCmd(there, ["Greet people", "--factory", "local/live"]),
+    ) as { task: string }
+    const task = await loadTask(there, { ...w.repo, root: mine }, slug)
+    await writeFile(
+      join(task?.runtimeDir ?? "", "checkouts.json"),
+      JSON.stringify({ [panel]: theirs }),
+    )
+    const run = async (...args: string[]) => {
+      const { parts, message } = unwrap(await environmentCmd(there, args)) as {
+        parts: { open: string }[]
+        message: string
+      }
+      return { pages: await Promise.all(parts.map(({ open }) => seen(open))), message }
+    }
+
+    const first = await run("up")
+    expect(first.pages).toEqual(["this task", "this task's panel"])
+    expect(first.message).toContain(`in ${join(mine, "web")})`)
+    expect(first.message).toContain(`in ${theirs})`)
+    // Both named in one call; a wrong one among them starts nothing.
+    const named = (own: string) => ["up", "--folder", `own=${own}`, "--folder", `panel=${fix}`]
+    expect(await environmentCmd(there, named(panel))).toMatchObject({ ok: false })
+    expect((await run("status")).pages).toEqual(first.pages)
+    expect((await run(...named(join(w.cwd, "web")))).pages).toEqual([
+      "main checkout",
+      "another panel",
+    ])
+    unwrap(await environmentCmd(there, ["down"]))
+  },
+  60_000,
+)
 
 test("the end of a task and a start cut off stop what it started, and never a process of somebody else", async () => {
   const { w, task, state, part } = await started(PANEL(`sleep 300 & ${SERVE("mine")}`))

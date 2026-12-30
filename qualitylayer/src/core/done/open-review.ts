@@ -9,12 +9,15 @@ import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { finalLetGo } from "../gate/final-approval.ts"
 import { ensureFinalReview, FINAL, finalChatReview, record } from "../gate/gate.ts"
 import { approvalAsk } from "../gate/gate-open-format.ts"
+import { APPROVE_PULL_REQUEST } from "../gate/gate-types.ts"
 import { GATE_WAIT, personWait, waitsOutside } from "../gate/outside-wait.ts"
+import { pickedWords } from "../gate/request-picked.ts"
 import { newFilesWords } from "../git/left-out.ts"
 import { editedByTask, taskFiles } from "../git/task-change.ts"
 import { quotedBlock } from "../quoted.ts"
 import { settleDecisions } from "../review/triage.ts"
 import { ensureDraftDescription } from "../ship/closing-record.ts"
+import { createCommand } from "../ship/publish-choices.ts"
 import { alsoSaid, openThings } from "../stop/facts-words.ts"
 import { proofBehind } from "../stop/point-words.ts"
 import { stopProof } from "../stop/proof.ts"
@@ -113,6 +116,10 @@ export async function openReview(
   const over = letGo && (await overWithoutThem(ctx, task, { letGo, facts, unchecked, more }))
   if (over) return over
   const chat = await finalChatReview(ctx, task)
+  const offered = chat?.chat_review.flatMap(({ choices }) => choices.map(({ label }) => label))
+  const picked = offered?.includes(APPROVE_PULL_REQUEST)
+    ? `${pickedWords(task.slug)} Otherwise only`
+    : "Only"
   const change = chatRequestMove(await pinnedRunOf(ctx, task))
   const outside = waitsOutside(ctx, task)
   const words = [
@@ -130,7 +137,7 @@ export async function openReview(
             ? `Then ${personWait(ctx)}`
             : "End your turn: QualityLayer wakes you when they approve or comment.",
         ]),
-    'Once they approve, nothing is left to run. Only when they want the pull request: `qualitylayer ship create --asked "<their exact words>"`.',
+    `Once they approve, nothing is left to run. ${picked} when they want the pull request: \`${createCommand(task.slug)} --asked "<their exact words>"\`.`,
     ...(change === null ? [] : [change.words]),
     ...more,
   ]

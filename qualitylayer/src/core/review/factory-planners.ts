@@ -97,24 +97,32 @@ export async function planStandIn(
     : null
 }
 
+/** `insteadOf`: the agent the factory names, whose place this one took when the task started. */
+export type PlanReader = ExtraPlanner & { insteadOf?: NativeAgent }
+
 /** Everyone who reads this Plan by name: the person's own choice for the task, else its factory's. */
 export async function planReaders(
   ctx: Ctx,
   task: Task,
   risky: () => Promise<boolean>,
-): Promise<ExtraPlanner[]> {
+): Promise<PlanReader[]> {
   if (await plannersSet(ctx, task)) return readPlanners(ctx, task)
   const named = await planReviewsNamed(ctx, task)
   if (named === null) return []
   const config = await readConfig(ctx)
-  const readers = new Map<NativeAgent, ExtraPlanner>()
+  const readers = new Map<NativeAgent, PlanReader>()
   for (const { points, worker } of named.reviews) {
     const binding = named.run.bindings[worker ?? ""]
     // The one the factory names, also where it is not set up here: the Plan then says so.
     const agent = binding?.standsInFor ?? binding?.resolvedAgent ?? binding?.pin?.agent
     if (!binding || !isNativeAgent(agent) || readers.has(agent)) continue
     if (points?.plan !== "always" && !(await risky())) continue
-    readers.set(agent, readerOf(config, agent, binding))
+    const pinned = binding.pin?.agent
+    const took = binding.status === "fallback-applied" && pinned !== undefined && pinned !== agent
+    readers.set(agent, {
+      ...readerOf(config, agent, binding),
+      ...(took ? { insteadOf: pinned } : {}),
+    })
   }
   return [...readers.values()]
 }

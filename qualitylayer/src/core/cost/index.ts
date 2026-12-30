@@ -81,7 +81,6 @@ export async function taskCost(ctx: Ctx, task: Task): Promise<TaskCost> {
     helpers: collector.helpers,
     total,
     missing: collector.missing,
-    incompleteSteps: collector.incompleteSteps,
     stepAt,
   })
 }

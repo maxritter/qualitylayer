@@ -8,9 +8,10 @@ import {
   isSwitchedOff,
   type StageAttemptRecord,
 } from "../../../factory-contracts.ts"
+import type { TaskDetail } from "../../api.ts"
 import { checkName, detailOf, gistOf } from "../factory/stage-words.ts"
 import { filledDetail, type StageItem, type StageItemState } from "./items.ts"
-import type { FactoryPlace } from "./place.ts"
+import { type FactoryPlace, stageAgent } from "./place.ts"
 
 export const OUTCOME_STATE: Record<CheckOutcome, StageItemState> = {
   passed: "done",
@@ -74,13 +75,15 @@ export function recordItem(spec: Spec, record: ComponentCheckRecord, key: string
 
 /** The reviews the stage asks for, with the verdict each fresh reviewer recorded. */
 export function reviewItems(
-  { run, stage, attempt }: FactoryPlace,
-  ids: readonly string[] = stage.parallel ?? [],
+  task: TaskDetail,
+  place: FactoryPlace,
+  ids: readonly string[] = place.stage.parallel ?? [],
 ): StageItem[] {
+  const { run, attempt } = place
   const spec = run.pinnedSpec
   const records = attempt?.checkRecords?.filter((record) => record.point === "review") ?? []
-  // A review is run by the working agent's own helper, or by the agent it was handed to.
-  const working = run.bindings?.[attempt?.workerId ?? stage.worker]?.resolvedAgent ?? undefined
+  // A review is run by a helper of the agent at work, or by the agent it was handed to.
+  const working = stageAgent(task, place) ?? undefined
   return ids.map((id): StageItem => {
     const key = `review-${id}`
     const record = records.findLast((each) => each.stepId === id)

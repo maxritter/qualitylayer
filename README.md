@@ -47,8 +47,8 @@ You approve the plan and the result. Your agents write, test and review the code
 <a href="https://qualitylayer-media.max-ritter.workers.dev/overview-v2026122701.mp4"><img src="docs/img/watch-the-film.svg" alt="Watch the film, 5:29" width="208" height="44"></a>&nbsp;<a href="https://qualitylayer.dev/inside"><img src="docs/img/inside-qualitylayer-deep-dive.svg" alt="Inside QualityLayer, a 28-minute deep dive" width="258" height="44"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026123001.webp">
-  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026123001.webp" alt="A billing idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." width="804">
+  <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026123002.webp">
+  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026123002.webp" alt="A billing idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." width="804">
 </picture>
 
 <sub>Watch the [full-resolution video](https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026123001.mp4) or [try the demo](https://qualitylayer.dev/app-demo/?story&guide) in your browser. Fictional project.</sub>

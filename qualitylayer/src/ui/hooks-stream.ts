@@ -68,7 +68,7 @@ export function topicsOf(type: string, path = ""): EventTopic[] {
   // Task pages and their comments update both the viewer and the task documents.
   if (
     type === "artifact-changed" &&
-    /[\\/]artifacts[\\/]page-|[\\/]tasks[\\/][^\\/]+[\\/]comments\.json$/.test(path)
+    /(?:[\\/]artifacts[\\/]page-)|(?:[\\/]tasks[\\/][^\\/]+[\\/]comments\.json$)/.test(path)
   )
     return ["artifacts", "files"]
   const fixed = STATIC_TOPIC_MAP[type]

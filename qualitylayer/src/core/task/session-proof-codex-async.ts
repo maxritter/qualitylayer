@@ -12,16 +12,18 @@ import {
 } from "./session-proof-types.ts"
 
 export const CODEX_ASYNC_PICKER = "request_user_input_async"
-const REPLY =
-  /^\s*<send_user_message_question_reply>\s*([\s\S]*?)\s*<\/send_user_message_question_reply>\s*$/
+const [OPENS, CLOSES] = [
+  "<send_user_message_question_reply>",
+  "</send_user_message_question_reply>",
+]
 
 /** The answers in such a message: which question of which call, and what was chosen or typed. Null for any other message. */
 export function asyncReplies(
   words: string,
 ): { id: string; index: number; answer: string }[] | null {
-  const text = REPLY.exec(words)?.[1]
-  if (text === undefined) return null
-  const entries = parseJsonValue(text)
+  const said = words.trim()
+  if (!said.startsWith(OPENS) || !said.endsWith(CLOSES)) return null
+  const entries = parseJsonValue(said.slice(OPENS.length, -CLOSES.length))
   return (Array.isArray(entries) ? entries : []).flatMap((value) => {
     const { questionItemId, answer } = asObject(value) ?? {}
     const at = parseJsonValue(questionItemId)

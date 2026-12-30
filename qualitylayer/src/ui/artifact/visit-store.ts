@@ -26,11 +26,14 @@ const fallback = new Map<string, VisitRecord>()
 let opening: Promise<IDBDatabase> | undefined
 let pending: Promise<unknown> = Promise.resolve()
 
+const failed = (error: DOMException | null): Error =>
+  error ?? new Error("Artifact visit storage stopped.")
+
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise((resolve, reject) => {
     const request = indexedDB.open("qualitylayer-artifact-visits", 1)
     request.onupgradeneeded = () => request.result.createObjectStore(STORE).createIndex("at", "at")
-    request.onerror = () => reject(request.error)
+    request.onerror = () => reject(failed(request.error))
     request.onblocked = () => reject(new Error("Artifact visit storage is blocked."))
     request.onsuccess = () => {
       const db = request.result
@@ -80,7 +83,7 @@ async function persist(key: string, seen: VisitSnapshot, at: number): Promise<Vi
       trim(store, at - MAX_AGE_MS)
     }
     tx.oncomplete = () => resolve(result)
-    tx.onabort = () => reject(tx.error)
+    tx.onabort = () => reject(failed(tx.error))
   })
 }
 
@@ -140,7 +143,7 @@ export function forgetArtifactVisits(where: ArtifactWhere, file?: string, folder
           cursor.continue()
         }
         tx.oncomplete = () => resolve()
-        tx.onabort = () => reject(tx.error)
+        tx.onabort = () => reject(failed(tx.error))
       })
     })
     .catch(() => undefined)

@@ -436,7 +436,7 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   expect(await leave("nobody")).toMatchObject({ ok: false, error: { code: "bad_args" } })
   expect(unwrap(await leave(id))).toMatchObject({ kind: "stage", then_do: "qualitylayer done" })
   const compass = unwrap(await nextCmd(w.ctx, [])) as { message: string }
-  expect(compass.message).toContain("settled with your reason")
+  expect(compass.message).toContain("is settled with your reason")
   expect(compass.message).not.toContain("still names nobody")
   // A reason covers what was read: the same words, rated otherwise or on another line, ask again.
   const spot = { id: "1", file: "greet.ts", startLine: 1, endLine: 1, severity: "low" as const }
@@ -466,7 +466,7 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   // Verify is Standard's: what is missing there is said as in every task.
   expect(await done()).toMatchObject({ kind: "missing", missing: [{ id: "point:1" }] })
   expect(await leftOpen(w.ctx, await w.load(slug))).toEqual([
-    { what: "Tone review: still names nobody.", why: "Names are private." },
+    { what: "Tone review, high: still names nobody (greet.ts:1)", why: "Names are private." },
   ])
   expect(JSON.stringify([text, sign, decided])).not.toContain("qualitylayer verify")
 }, 60_000)

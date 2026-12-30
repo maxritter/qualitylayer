@@ -19,11 +19,7 @@ import { leftNow } from "./left-open.ts"
 import { aboutSecurity } from "./reviews.ts"
 import type { DoneReply } from "./types.ts"
 
-/** What was found, in the reviewer's words; for the person without the place in the code. */
-const wordsOf = ({ found }: StageFinding): string => {
-  const words = found.message.replace(/\s+/g, " ").trim()
-  return /[.!?…]$/.test(words) ? words : `${words}.`
-}
+const wordsOf = ({ found }: StageFinding): string => found.message.replace(/\s+/g, " ").trim()
 
 const placeOf = ({ found: { file, startLine } }: StageFinding): string =>
   file === null ? "" : `${file}${startLine === null ? "" : `:${startLine}`} `
@@ -62,13 +58,18 @@ function reviewerNamed(all: readonly StageFinding[], name: string): Result<never
 }
 
 async function record(ctx: Ctx, task: Task, finding: StageFinding, why: string): Promise<void> {
-  const { id, review } = finding
-  const security = review.kind === "security" || aboutSecurity("independent", lineOf(finding))
+  const { id, review, found } = finding
+  // Rather one too many: a pull request, which others may read before the fix, then only counts it.
+  const security =
+    review.kind === "security" ||
+    /\bsecurity\b/i.test(found.message) ||
+    [found.message, found.file ?? ""].some((each) => aboutSecurity("independent", each))
+  const place = placeOf(finding).trim()
   await appendEvent(ctx, task, {
     event: "point_left",
     by: "agent",
     id,
-    what: `${reviewLabel(review)}: ${wordsOf(finding)}`,
+    what: `${reviewLabel(review)}, ${found.severity}: ${wordsOf(finding)}${place && ` (${place})`}`,
     why,
     ...(security ? { security: true } : {}),
   })

@@ -23,8 +23,8 @@ export const stageFindingId = (
     .slice(0, 8)}`
 
 /** How a finding is settled without a fix, said wherever findings that hold a stage are named. */
-export const LEAVE_FINDING =
-  'Fix them. One that is wrong or has to wait: `qualitylayer done --leave "<its finding: id>" --why "<why>"`. It then holds nothing up, and the person reads it with your reason before they approve.'
+export const leaveFinding = ({ pinnedSpec }: Pick<ResolvedFactoryRun, "pinnedSpec">): string =>
+  `Fix them. One that is wrong or has to wait: \`qualitylayer done --leave "<its finding: id>" --why "<why>"\`. It then holds nothing up, and ${pinnedSpec.background ? "stands in the run's record" : "the person reads it with your reason before they approve"}.`
 
 const lowest = (severities: readonly FindingSeverity[]): FindingSeverity =>
   (["info", "low", "medium", "high", "critical"] as const).find((s) => severities.includes(s)) ??

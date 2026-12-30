@@ -35,7 +35,7 @@ export const LEFT_OPEN = "Left open"
 
 /** What stays open with the agent's reason; words that end a sentence keep their end. */
 export const withReason = ({ what, why }: { what: string; why: string }): string =>
-  /[.!?…]$/.test(what) ? `${what} Why: ${why}` : `${what}: ${why}`
+  /[.!?…)]$/.test(what) ? `${what} Why: ${why}` : `${what}: ${why}`
 
 const PROVEN_WORDS: Record<Behind["by"], (command?: string) => string | undefined> = {
   command: (command) => `“${command}” passed`,

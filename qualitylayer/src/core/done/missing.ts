@@ -4,7 +4,8 @@
 import { createHash } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
 import type { CheckResult } from "../checks.ts"
-import { LEAVE_FINDING } from "../factory-runtime/stage-findings.ts"
+import { leaveFinding } from "../factory-runtime/stage-findings.ts"
+import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { openFactoryItems, productMissing } from "../factory-runtime/verify-stage.ts"
 import { lineOf } from "../gate/comment-listing.ts"
 import { type Comment, readComments, take } from "../gate/comments.ts"
@@ -200,9 +201,10 @@ export async function openPoints(
   task: Task,
   found: readonly MissingItem[],
 ): Promise<MissingItem[]> {
+  const run = await pinnedRunOf(ctx, task)
   const factory = (await factoryReviews(ctx, task)).map((open) => {
     const item = factoryItem(open)
-    return open.said ? { ...item, what: `${item.what}\n${LEAVE_FINDING}` } : item
+    return open.said && run ? { ...item, what: `${item.what}\n${leaveFinding(run)}` } : item
   })
   const points = (await pointStates(ctx, task)).flatMap(openPoint)
   const named = new Set(found.map(({ id }) => id))

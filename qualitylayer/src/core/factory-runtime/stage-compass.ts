@@ -111,7 +111,7 @@ export function sentBack(run: ResolvedFactoryRun, left: Settled): string | null 
   if (!from || from.transitionTaken?.to !== run.executingStageId) return null
   if (fact !== "suite.failed" && fact !== "reviews.blocking") return null
   const failed = (from.checkRecords ?? []).filter((record) => record.outcome === "failed")
-  return `${from.stageLabel} sent the change back.\n${holdingBlock(failed, left)}`
+  return `${from.stageLabel} sent the change back.\n${holdingBlock(run, failed, left)}`
 }
 
 /** `stageCompassOf` for a task's own pinned run. */

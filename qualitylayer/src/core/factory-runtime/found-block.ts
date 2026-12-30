@@ -1,9 +1,9 @@
 // What a factory's checks and reviewers report, in lines. It quotes the repository and whatever a
 // command printed, so it reaches an agent only as a quoted block.
 
-import type { ComponentCheckRecord } from "../../factory-contracts.ts"
+import type { ComponentCheckRecord, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { quotedBlock } from "../quoted.ts"
-import { LEAVE_FINDING, stageFindingId } from "./stage-findings.ts"
+import { holdsStage, leaveFinding, stageFindingId } from "./stage-findings.ts"
 
 /** At most this many findings of one record are written out; the rest is counted. */
 const MAX_FINDINGS = 50
@@ -53,19 +53,21 @@ function unsettled(record: ComponentCheckRecord, left: ReadonlyMap<unknown, unkn
 
 /** The same where they hold the work up: what is not settled yet, with the way to settle it without a fix. */
 export function holdingBlock(
+  run: ResolvedFactoryRun,
   records: readonly ComponentCheckRecord[],
   left: ReadonlyMap<unknown, unknown>,
 ): string {
-  const open = records.flatMap((record) => unsettled(record, left))
-  const read = open.some(
-    ({ point, outcome, findings }) =>
-      point === "review" && outcome === "failed" && findings.length > 0,
-  )
-  const settled = records.length > 0 && open.length === 0
+  const holds = (record: ComponentCheckRecord, settled: ReadonlyMap<unknown, unknown>) => {
+    const review = record.point === "review" ? run.pinnedSpec.reviews[record.stepId] : undefined
+    return review?.required === true && holdsStage(review, record, settled)
+  }
+  const held = records.filter((record) => holds(record, new Map()))
+  const how = held.some((record) => holds(record, left))
+    ? leaveFinding(run)
+    : "What the reviewers held the change for is settled with your reason."
   return [
-    foundBlock(open),
-    read ? LEAVE_FINDING : "",
-    settled ? "Each finding is settled with your reason. Run `qualitylayer done` to go on." : "",
+    foundBlock(records.flatMap((record) => unsettled(record, left))),
+    held.length > 0 ? how : "",
   ]
     .filter(Boolean)
     .join("\n")

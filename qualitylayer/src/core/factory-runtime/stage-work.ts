@@ -53,6 +53,7 @@ export function foundBefore(
   const own = before.findLastIndex(({ surface }) => surface !== "checks" && surface !== "reviews")
   const records = before.slice(own + 1).flatMap((attempt) => attempt.checkRecords ?? [])
   return holdingBlock(
+    run,
     records.filter(
       ({ outcome, findings }) =>
         findings.length > 0 || (outcome !== "passed" && outcome !== "not-needed"),

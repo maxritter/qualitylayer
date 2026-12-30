@@ -335,7 +335,7 @@
         "qualitylayer/src/ui/turn/PullRequestTurn.tsx"
       ],
       "demo": "/app-demo/?moment=now#/home",
-      "note": "The page mounts the App with the demo (build.ts), so it shows what is built."
+      "note": "30 December 2026 (16.1.1): what waits on a pull request is put off with Not now. The page mounts the App with the demo (build.ts), so it shows what is built."
     },
     "agent-conversation.html": {
       "status": "built",
@@ -457,7 +457,7 @@
         "qualitylayer/src/workflow/native/opencode.ts.tmpl"
       ],
       "demo": "/app-demo/?moment=plan-approve&run=plan-ready#/task/demo",
-      "note": "The page mounts the App with the demo (build.ts), so it shows what is built."
+      "note": "30 December 2026 (16.1.1): Start here is plain while a question or decision of the person stands elsewhere, and once the change is approved. The page mounts the App with the demo (build.ts), so it shows what is built."
     },
     "conversation-markdown.html": {
       "status": "built",
@@ -2074,7 +2074,7 @@
         "qualitylayer/src/server/artifact-bridge-page.ts"
       ],
       "demo": null,
-      "note": "The page mounts the App with the demo task (build.ts), so it shows what the App draws. States no demo moment reaches change only the demo's answers (stop-states.ts), which is why the page has no single demo address. The stages' own source is mapped in the Workflow model's coverage.json."
+      "note": "30 December 2026 (16.1.1): the request stands under Needed from you, and the header names what is needed, with Open. Below open questions no empty Plan is drawn. The page mounts the App with the demo task (build.ts), so it shows what the App draws. States no demo moment reaches change only the demo's answers (stop-states.ts), which is why the page has no single demo address. The stages' own source is mapped in the Workflow model's coverage.json."
     },
     "open-shared.html": {
       "status": "built",

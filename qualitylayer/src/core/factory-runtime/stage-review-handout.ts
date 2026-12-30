@@ -86,7 +86,7 @@ async function outsideBrief(
   ctx: Ctx,
   task: Task,
   run: ResolvedFactoryRun,
-  { review, change, live }: Reviewed,
+  { review, change, live, moved }: Reviewed & { moved: readonly string[] },
 ): Promise<string> {
   return [
     briefText("stage-review"),
@@ -95,7 +95,7 @@ async function outsideBrief(
     await ticketSection(ctx, task),
     await changeSection(ctx, task, `${change.base}...HEAD`),
     liveSection(live),
-    earlierFindings(run, review.id, await leftNow(ctx, task)),
+    earlierFindings(run, review.id, await leftNow(ctx, task), moved),
     ANSWER_SECTION,
     `The repository is \`${task.repoRoot}\`. Change no file.`,
   ]
@@ -374,7 +374,10 @@ export async function handOutReviews(
   for (const [assignment, reviewer] of handed.starts) {
     const review = run.pinnedSpec.reviews[assignment.reviewId] as FactoryReviewDef
     await ctx.fs.mkdir(dirname(assignment.briefFile))
-    const brief = await outsideBrief(ctx, task, run, { review, change, live: liveFor(review) })
+    const brief = await outsideBrief(ctx, task, run, {
+      ...{ review, change, moved },
+      live: liveFor(review),
+    })
     await ctx.fs.writeFile(assignment.briefFile, brief)
     await startOutside(ctx, task, assignment, reviewer)
   }

@@ -13,10 +13,10 @@ The pages are the Workflow model's (`implement.html`; code `src/ui/steps/impleme
 
 ## Verify, while agents check
 
-The same look: what runs now ("Running the project's checks", "A fresh reviewer reads the change"), then the checks and reviewers, first what runs, then what waits, then what is done. Beside them stand **What it must do** with the results that hold so far, and the approved page.
+The same look: what runs now ("Running the project's checks", "A fresh reviewer checks the change"), then the checks and reviewers, first what runs, then what waits, then what is done. Beside them stand **What it must do** with the results that hold so far, and the approved page.
 
 ## What waits for the person
 
-A request stands above the page as Owner requests (`stop-states.html`). Review need in the header opens the stage, opens the request and moves the focus to it. While the Plan is written, Decided with you is there already, with Change (`?state=writing`).
+A request stands above the page as Needed from you (`stop-states.html`). Open in the header opens the stage, opens the request and moves the focus to it. While the Plan is written, Decided with you is there already, with Change (`?state=writing`).
 
 The receipt of the project checks names the commits as Checked, Checked out now and In the result. Where they differ, it says first that the checks ran on another version of the code (`?state=checks`).

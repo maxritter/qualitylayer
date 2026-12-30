@@ -1,6 +1,7 @@
 // What the page of a step says first: what the agent is at, in its own words where it gave any, or where
 // one stands that nobody works on. Plain data, so every state is tested without a page.
 
+import { AGENT_NAMES, NATIVE_AGENTS } from "../../../core/agents/ids.ts"
 import {
   requestOf,
   sentBackByPerson,
@@ -138,8 +139,7 @@ export function buildNow(
     }
   const idle = {
     title: at ?? own.idle,
-    words:
-      status.state === "waits-for-you" ? "Goes on once you answered" : "Nobody works on it now",
+    words: status.state === "waits-for-you" ? "Waits for your answer" : "Nobody works on it now",
   }
   const start = starting ? { title: `${name} is starting`, words: own.below } : null
   return { agent, said, state: "waiting", ...(asksApproval(place) ?? start ?? idle) }
@@ -187,8 +187,11 @@ export function planNow(task: TaskDetail, place: StagePlace, now: number): Build
   const readers = [...new Set(readersOf(task))]
   if (readers.length === 0) return { ...at, words: NOT_YET }
   const who = readers.join(" and ")
+  const [reader] = readers
+  const known = NATIVE_AGENTS.find((id) => AGENT_NAMES[id] === reader)
   return {
     ...at,
+    ...(known && readers.length === 1 ? { agent: known } : {}),
     title: `${who.charAt(0).toUpperCase()}${who.slice(1)} ${readers.length > 1 ? "check" : "checks"} this plan`,
     words: NOT_YET,
   }
@@ -225,12 +228,12 @@ export function checkNow(
     ...at,
     ...(reading === 1
       ? {
-          title: "A fresh reviewer reads the change",
-          words: "It reads the whole change and tries it out",
+          title: "A fresh reviewer checks the change",
+          words: "",
         }
       : {
-          title: `${reading} fresh reviewers read the change`,
-          words: "They read the whole change and try it out",
+          title: `${reading} fresh reviewers check the change`,
+          words: "",
         }),
   }
 }

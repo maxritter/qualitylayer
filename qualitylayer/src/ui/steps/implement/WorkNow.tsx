@@ -7,6 +7,14 @@ import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { clockWords } from "../progress/work-facts.ts"
 import { type BuildNow, saidBefore } from "./build-now.ts"
 
+/** The first sentence leads; what the agent said beyond it is text below. */
+function firstSentence(said: string): [lead: string, rest: string] {
+  const end = /\.(?=\s+\p{Lu})/u.exec(said)
+  return end
+    ? [said.slice(0, end.index), said.slice(end.index + 1).trim()]
+    : [said.replace(/\.$/, ""), ""]
+}
+
 function Said({ at: work, now }: { at: BuildNow; now: number }) {
   const lines = saidBefore(work)
   if (lines.length === 0) return null
@@ -33,6 +41,7 @@ export function WorkNow({
   now: number
   children?: ReactNode
 }) {
+  const [lead, rest] = firstSentence(at.title)
   return (
     <>
       <span className="bp-mark">
@@ -40,11 +49,18 @@ export function WorkNow({
       </span>
       <div>
         <h2>
-          <InlineMarkdown text={at.title} />
+          <InlineMarkdown text={lead} />
         </h2>
-        <p role="status">
-          <InlineMarkdown text={at.words} />
-        </p>
+        {rest === "" ? null : (
+          <p className="bp-rest">
+            <InlineMarkdown text={rest} />
+          </p>
+        )}
+        {at.words === "" ? null : (
+          <p role="status">
+            <InlineMarkdown text={at.words} />
+          </p>
+        )}
         <Said at={at} now={now} />
         {children}
       </div>

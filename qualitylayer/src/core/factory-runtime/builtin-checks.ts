@@ -9,7 +9,12 @@ import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
 import { switchedOff } from "./switched-off.ts"
 
 export type CheckResult = Pick<ComponentCheckRecord, "outcome" | "summary"> &
-  Partial<Pick<ComponentCheckRecord, "reason" | "findings" | "durationMs" | "exitCode">>
+  Partial<
+    Pick<
+      ComponentCheckRecord,
+      "reason" | "findings" | "findingsDropped" | "durationMs" | "exitCode"
+    >
+  >
 
 export const SCAN_OF: Partial<Record<FactoryBuiltinCheckUse, ScanKind>> = Object.fromEntries(
   Object.entries(SCANNER_OF).map(([kind, scanner]) => [scanner, kind]),
@@ -58,6 +63,7 @@ function scan(result: ScanResult | undefined): CheckResult {
       outcome: "failed",
       summary: plural(result.findings.length, "finding"),
       durationMs,
+      findingsDropped: result.more ?? 0,
       findings: result.findings.map((finding) => ({
         id: finding.id,
         file: finding.path,

@@ -1,7 +1,8 @@
 // The page of the last stage while agents check the change: what goes on now, the checks and reviewers
 // with where each stands, and beside them the results that have to hold. In the look of the build's page.
 
-import { CheckIcon, CircleIcon } from "lucide-react"
+import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
+import { useState } from "react"
 import type { ProofRow } from "../../../core/stop/types.ts"
 import type { TaskDetail } from "../../api.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
@@ -15,33 +16,59 @@ import { StageList } from "./StageList.tsx"
 
 const holds = ({ state }: ProofRow) => state === "proven" || state === "confirmed"
 
+/** One result in a line; a click reads the whole sentence. */
+function Result({ row }: { row: ProofRow }) {
+  const [open, setOpen] = useState(false)
+  const Mark = holds(row) ? CheckIcon : CircleIcon
+  return (
+    <li data-holds={holds(row)}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Mark aria-hidden="true" />
+        <span>
+          <InlineMarkdown text={row.title} />
+          <span className="sr-only">, {row.words}</span>
+        </span>
+      </button>
+    </li>
+  )
+}
+
+/** How many of the agreed results hold, as a bar; below it only those that are still open. */
 function Results({ proof }: { proof: readonly ProofRow[] }) {
+  const [all, setAll] = useState(false)
   if (proof.length === 0) return null
-  const proven = proof.filter(holds).length
+  const open = proof.filter((row) => !holds(row))
+  const proven = proof.length - open.length
+  const shown = all ? proof : open
   return (
     <section className="bp-part" aria-label={AGREED_HEADING} data-testid="check-results">
       <h3>
-        {AGREED_HEADING}
-        {proven > 0 ? (
+        <button
+          type="button"
+          className="bp-count"
+          aria-expanded={all}
+          disabled={proven === 0}
+          onClick={() => setAll(!all)}
+        >
+          {AGREED_HEADING}
           <span className="bd-n">
-            {proven} of {proof.length}
+            {proven} of {proof.length} proven
           </span>
-        ) : null}
+          {proven > 0 ? <ChevronRightIcon aria-hidden="true" /> : null}
+        </button>
       </h3>
-      <ul className="bp-results">
-        {proof.map((row) => {
-          const Mark = holds(row) ? CheckIcon : CircleIcon
-          return (
-            <li key={row.point} data-holds={holds(row)}>
-              <Mark aria-hidden="true" />
-              <span>
-                <InlineMarkdown text={row.title} />
-                <span className="sr-only">, {row.words}</span>
-              </span>
-            </li>
-          )
-        })}
-      </ul>
+      <div className="bp-bar" aria-hidden="true">
+        {[...proof.filter(holds), ...open].map((row) => (
+          <i key={row.point} data-holds={holds(row)} />
+        ))}
+      </div>
+      {shown.length > 0 ? (
+        <ul className="bp-results">
+          {shown.map((row) => (
+            <Result key={row.point} row={row} />
+          ))}
+        </ul>
+      ) : null}
     </section>
   )
 }

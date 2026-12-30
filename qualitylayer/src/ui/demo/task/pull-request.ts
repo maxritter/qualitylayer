@@ -2,7 +2,7 @@
 // moments: pull request #412 of the usage-billing task, as the server's `pull-request.json` would hold it.
 // The task is shipped; its pull request is open with two checks running, or has a
 // failing check waiting on the person and a thread held from the agent, or is merged. The demo's
-// *Push the fix*, *Leave them for now* and *Hand to agent* act on this memory only: no git, no GitHub.
+// *Push the fix*, *Not now* and *Hand to agent* act on this memory only: no git, no GitHub.
 
 import type { PullRequestView } from "../../../core/review/summary.ts"
 import type { PrCheck } from "../../../core/ship/pr-record.ts"

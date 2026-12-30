@@ -35,6 +35,8 @@ function TaskUnopenedBody({
   derived: DerivedTaskViewState
   open: (next: string) => void
 }) {
+  // The questions above are the page now; an empty one below them says nothing more.
+  if (derived.writingStep !== null && task.question) return null
   if (derived.writingStep !== null) {
     const before = derived.writingBefore
     return (

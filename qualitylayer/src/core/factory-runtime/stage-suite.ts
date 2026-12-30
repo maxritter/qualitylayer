@@ -12,6 +12,7 @@ import { commandsFor } from "../checks-commands.ts"
 import { leftNow } from "../done/left-open.ts"
 import { personalDir } from "../factory/personal-dir.ts"
 import { chosenParameters } from "../factory/task-settings.ts"
+import { secondCode } from "../git/second-code.ts"
 import type { Task } from "../task/store.ts"
 import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
 import { changedInputs } from "./input-digest.ts"
@@ -29,7 +30,8 @@ function suiteBase(run: ResolvedFactoryRun, stage: FactoryStageDef, fallback: st
 
 /**
  * What the stage's suite runs with beside the code: its own steps, the task's choices, the commit it
- * compares with and the commands the Plan names. Another suite, or an amended Plan, reads different.
+ * compares with, the commands the Plan names and its code in other repositories. Another suite, an
+ * amended Plan or an edit there reads different.
  */
 export async function suiteInputs(
   ctx: Ctx,
@@ -45,6 +47,7 @@ export async function suiteInputs(
     taskType: run.taskType,
     base: suiteBase(run, stage, base),
     commands: planned?.ok ? planned.data.now : null,
+    second: await secondCode(ctx, task),
   }
   return createHash("sha256").update(JSON.stringify(inputs)).digest("hex")
 }

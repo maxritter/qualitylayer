@@ -86,7 +86,7 @@ export function HandedBack({
         </div>
       </section>
       {onRead !== undefined ? (
-        <DocumentRow file={file} status="Handed back" read="Read the Plan" onRead={onRead} />
+        <DocumentRow file={file} status="Handed back" read="Read it" onRead={onRead} />
       ) : null}
     </>
   )

@@ -9,7 +9,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import type { Ctx } from "../../../ctx.ts"
 import { diagnostic, runQualityProcess } from "../engine.ts"
-import { named } from "../finding-id.ts"
+import { listed } from "../finding-id.ts"
 import { toolHome } from "../setup.ts"
 import type { QualityFinding, QualityRunner } from "../types.ts"
 import { SCANNERS, type ScannerId } from "./registry.ts"
@@ -51,6 +51,8 @@ export type ScanResult = {
   findings: ScanFinding[]
   /** Found in the changed files, but there before the change: named, and not counted against it. */
   before?: ScanFinding[]
+  /** How many more it found than `findings` lists. */
+  more?: number
   /** Files (or the whole scan, without a path) it could not read, with why. */
   notChecked: Missed[]
   elapsedMs: number
@@ -261,7 +263,7 @@ async function scanOne({
     })
     const notChecked = [...skipped, ...read.notChecked]
     return result(finalState(notChecked.length, files.length + skipped.length, findings, before), {
-      findings: await named(ctx, root, findings.slice(0, MAX_FINDINGS)),
+      ...(await listed(ctx, root, findings, MAX_FINDINGS)),
       ...(before.length > 0 ? { before: before.slice(0, MAX_FINDINGS) } : {}),
       notChecked,
     })

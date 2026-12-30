@@ -1,9 +1,10 @@
-// What a reviewer of a later round reads about the one before: what was found, and what the agent
-// answered, so that a fix is checked and a point rejected with a reason is not reported again.
+// What a reviewer of a later round reads about the one before: what was found, what the agent answered
+// and what changed since, so that a fix is checked, a point rejected with a reason is not reported again
+// and nobody reads the whole change once more for rarer and rarer cases.
 
 import type { ComponentCheckRecord, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { quotedBlock } from "../quoted.ts"
-import { foundBlock } from "./found-block.ts"
+import { changedLine, foundBlock } from "./found-block.ts"
 import { stageFindingId } from "./stage-findings.ts"
 
 /** At most this much of the agent's answer to a round goes into the next brief. */
@@ -14,6 +15,7 @@ export function earlierFindings(
   run: ResolvedFactoryRun,
   reviewId: string,
   left: ReadonlyMap<unknown, { why: string }>,
+  moved: readonly string[] = [],
 ): string {
   // The last time it was read counts: what an earlier round found and a later one cleared is over.
   const read = ({ point, stepId, outcome }: ComponentCheckRecord) =>
@@ -28,9 +30,10 @@ export function earlierFindings(
   })
   const answer = [...settled, ...rounds.flatMap(({ output }) => output?.trim() || [])].join("\n\n")
   return [
-    "## Found in the last round",
-    "The agent worked through these since. Check each fix, and what it changed.",
+    "## This is a second look",
+    "The whole change was read before, and the agent worked through what was found. Check each fix, and what was changed since. Everything else stands: report something new there only where it breaks the change in normal use or lets somebody in.",
     foundBlock([last]),
+    ...(moved.length > 0 ? [quotedBlock(changedLine(moved, "since the last round"))] : []),
     ...(answer === ""
       ? []
       : [

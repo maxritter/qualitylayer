@@ -526,7 +526,7 @@ export const api = {
       `/api/tasks/${enc(id)}/push`,
       { method: "POST", body: JSON.stringify(shown) },
     ),
-  /** *Leave them for now*: what waits on the pull request stops asking until something new comes. */
+  /** *Not now*: what waits on the pull request stops asking until something new comes. */
   leavePullRequest: (id: string, url: string) =>
     call<{ left: true; pullRequest: PullRequestLife | null }>(
       `/api/tasks/${enc(id)}/pull-request/leave`,

@@ -82,12 +82,13 @@ function workflowAttention(task: AttentionTaskInput, now: number): TaskAttention
 }
 
 function verifyOrRecoveryAttention(task: AttentionTaskInput, now: number): TaskAttention | null {
-  const openNeeds = (task.live?.needs ?? []).filter((n) => n.state === "open").length
-  if (openNeeds > 0) {
+  const open = (task.live?.needs ?? []).filter((n) => n.state === "open")
+  const [first] = open
+  if (first) {
     return {
       kind: "verify-need",
-      summary: openNeeds === 1 ? "1 prerequisite needs you" : `${openNeeds} prerequisites need you`,
-      actionLabel: "Review need",
+      summary: open.length === 1 ? first.what : `${open.length} things only you can set`,
+      actionLabel: "Open",
       target: { surface: "need", step: flowStepOf(task.stage) ?? "verify" },
       urgent: "amber",
       since: sinceOf(task, now),

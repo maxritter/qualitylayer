@@ -1,4 +1,4 @@
-// Review need, from the banner to the request itself: the banner asks for a task, and the page that
+// What is needed, from the header to the request itself: the banner asks for a task, and the page that
 // draws its requests opens the first one, at once or as soon as it stands there.
 
 import { useEffect, useSyncExternalStore } from "react"

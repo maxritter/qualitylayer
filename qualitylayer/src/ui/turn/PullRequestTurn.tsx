@@ -113,7 +113,7 @@ function WaitingFooter({
           onClick={() => onAct("leave")}
           data-testid="leave-pull-request"
         >
-          Leave them for now
+          Not now
         </button>
       ) : null}
       {forAgent(life) ? (
@@ -157,7 +157,7 @@ async function performPullRequestAction(
   }
 }
 
-/** The Your turn card: what waits, the command for the agent, Leave them for now, Push the fix. */
+/** The Your turn card: what waits, the command for the agent, Not now, Push the fix. */
 function Waiting({
   task,
   life,

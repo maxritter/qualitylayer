@@ -236,13 +236,15 @@ function LaunchHeading({
   )
 }
 
-/** The task's own decision stands in the header as the main move, so Start here stays plain. */
+/** The person's own move stands elsewhere, or none is left: Start here stays plain. */
 function headerDecides(task: TaskDetail): boolean {
+  const waits = [task.question != null, taskApprovalReady(task) !== null, task.stage === "shipped"]
+  const { action } = task
   return (
-    taskApprovalReady(task) !== null ||
+    waits.includes(true) ||
     task.gate?.decision === "pending" ||
-    task.action === "final" ||
-    task.action === "review"
+    action === "final" ||
+    action === "review"
   )
 }
 

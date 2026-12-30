@@ -121,6 +121,11 @@
     line-height: 1.5;
     overflow-wrap: anywhere;
   }
+  .bp-now .bp-rest {
+    margin: 6px 0 8px;
+    color: var(--ql-text);
+    font-size: 14px;
+  }
   .bp :is(.bp-said, .bp-helpers) {
     display: grid;
     gap: 8px;
@@ -298,19 +303,70 @@
   }
 
   /* ── What must hold ──────────────────────────────────────── */
-  .bp-results {
-    display: grid;
-    gap: 9px;
+  .bp-count {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
   }
-  .bp-results li {
+  .bp-count:disabled {
+    cursor: default;
+  }
+  .bp-count:not(:disabled):hover {
+    color: var(--ql-text);
+  }
+  .bp-count svg {
+    align-self: center;
+    width: 14px;
+    height: 14px;
+    margin-left: -2px;
+  }
+  .bp-count[aria-expanded="true"] svg {
+    transform: rotate(90deg);
+  }
+  .bp-bar {
+    display: flex;
+    gap: 3px;
+  }
+  .bp-bar i {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--ql-border);
+  }
+  .bp-bar i[data-holds="true"] {
+    background: var(--ql-pass);
+  }
+  .bp-results button {
     display: flex;
     gap: 10px;
+    width: 100%;
+    padding: 4px 0;
+    border: 0;
+    background: none;
     color: var(--ql-text-muted);
-    font-size: 13.5px;
-    line-height: 20px;
+    font: 13.5px / 20px var(--font-sans);
+    text-align: left;
+    cursor: pointer;
+  }
+  .bp-results button:hover {
+    color: var(--ql-text);
+  }
+  .bp-results button > span {
+    min-width: 0;
     overflow-wrap: anywhere;
   }
-  .bp-results li > svg {
+  .bp-results button[aria-expanded="false"] > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bp-results svg {
     flex: none;
     box-sizing: content-box;
     width: 9px;
@@ -318,10 +374,7 @@
     padding: 6px 2.5px 0;
     color: var(--ql-text-dim);
   }
-  .bp-results li[data-holds="true"] {
-    color: var(--ql-text);
-  }
-  .bp-results li[data-holds="true"] > svg {
+  .bp-results li[data-holds="true"] svg {
     width: 14px;
     height: 14px;
     padding: 3px 0 0;

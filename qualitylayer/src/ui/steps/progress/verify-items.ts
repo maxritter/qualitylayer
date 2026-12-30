@@ -9,17 +9,11 @@ import type { StopFacts } from "../../../core/stop/types.ts"
 import type { FactoryReviewDef } from "../../../factory-contracts.ts"
 import type { TaskDetail } from "../../api.ts"
 import { personVerify } from "../../model.ts"
-import {
-  checkReceiptOf,
-  excusedChecks,
-  executingCheck,
-  failedChecks,
-  projectCheckWords,
-} from "../verify/checks.ts"
+import { checkReceiptOf, excusedChecks, failedChecks, projectCheckWords } from "../verify/checks.ts"
 import { filledDetail, type StageItem, type StageItemDetail, type StageItemState } from "./items.ts"
 import type { FactoryPlace } from "./place.ts"
 import { reviewItems } from "./record-items.ts"
-import { checkItems, runningFiles } from "./suite-items.ts"
+import { checkItems } from "./suite-items.ts"
 import { applyProjectReceipt, collectVerifyActivity } from "./verify-activity.ts"
 
 /** Until version 17: a 16.0 task kept its fix round as a lane, which no row shows. */
@@ -85,10 +79,6 @@ function laneItem(
   const state = laneState(lane, stillRed)
   const at = state === "working" ? activity[lane.id] : undefined
   const result = lane.result === "" ? "" : withoutStateWord(lane.result)
-  const files =
-    lane.id === "checks" && state === "working"
-      ? runningFiles(executingCheck(task.checkProgress))
-      : undefined
   const text = at?.line ?? lane.found?.join("\n\n") ?? setupHint(lane.notRun)
   const detail: StageItemDetail = {
     ...(text ? { text } : {}),
@@ -102,8 +92,8 @@ function laneItem(
     ...(state === "working" && (lane.id === "checks" || lane.id === "scans")
       ? { word: "running" }
       : {}),
-    // What it says while it runs is the row's own words; a result stands once there is one.
-    gist: state === "working" ? files : result.replace(/ scans? not run:/, ""),
+    // While it runs, the lead of the page says how far it is; a result stands once there is one.
+    gist: state === "working" ? undefined : result.replace(/ scans? not run:/, ""),
     detail: filledDetail(detail),
   }
 }

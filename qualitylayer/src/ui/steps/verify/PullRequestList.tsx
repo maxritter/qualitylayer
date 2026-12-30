@@ -97,7 +97,10 @@ function HoldLine({ life, hold }: { life: PullRequestLife; hold: Hold | undefine
 function standingWords(life: PullRequestLife, rows: number): string | null {
   if (!life.followed) return notFollowedWords(life.url)
   if (life.unread !== undefined) return `The last read did not work. ${life.unread}`
-  return rows === 0 ? `${forgeNameOf(life.url)} has reported no checks yet.` : null
+  // Still opening: nobody can have reported anything.
+  return rows === 0 && life.url !== ""
+    ? `${forgeNameOf(life.url)} has reported no checks yet.`
+    : null
 }
 
 function Request({

@@ -371,7 +371,7 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   const [real = ""] = await alarms("// key-example\n// key-real\n")
   const [swapped = ""] = await alarms("// key-other\n")
   expect(new Set([alarm, real, swapped, ""]).size).toBe(4)
-  await Bun.write(join(w.cwd, "keys.ts"), "\n// key-example\n")
+  await Bun.write(join(w.cwd, "keys.ts"), "\n// key-example\n// key-example\n")
   await tried("approved")
   const reading = await done()
   expect(reading).toMatchObject({ kind: "review", start: [{ name: "Tone review" }] })

@@ -61,13 +61,22 @@ async function redChecks(ctx: Ctx, task: Task, { checks }: Proven): Promise<Miss
 
 /** What the security scans found new in this change. */
 const scanFindings = ({ report }: Proven): MissingItem[] =>
-  report.security.flatMap(({ kind, findings }) =>
-    findings.map(({ id, path, line, message }) => ({
+  report.security.flatMap(({ kind, findings, more = 0 }) => [
+    ...findings.map(({ id, path, line, message }) => ({
       id: `finding:${id}`,
       what: `${kind} · ${path}:${line} · ${said(message)}`,
       leave: true,
     })),
-  )
+    ...(more > 0
+      ? [
+          {
+            id: `more:${kind}`,
+            what: `${kind} · ${more} more findings than are listed. Fix those listed first; the next \`done\` names the rest.`,
+            leave: false,
+          },
+        ]
+      : []),
+  ])
 
 /** What code health and the models found new in it. */
 function qualityFindings({ report }: Proven): MissingItem[] {

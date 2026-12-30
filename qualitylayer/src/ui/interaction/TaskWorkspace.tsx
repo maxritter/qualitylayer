@@ -31,7 +31,7 @@ function supportingOf(
   autonomous: boolean,
 ): ReactNode {
   if (!surface) return null
-  // On the stage that waits for them they can be answered, and Review need opens the first one.
+  // On the stage that waits for them they can be answered, and the header opens the first one.
   if ((step === "implement" || step === "verify") && surface.task.stage === step) {
     return (
       <OwnerRequests

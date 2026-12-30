@@ -12,6 +12,10 @@ type Placed = { id: string; rule: string; path: string; line: number; message: s
 const nameOf = (parts: readonly string[]): string =>
   createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 8)
 
+/**
+ * Each finding once, by its name. The same line at several places, a test key in a list of fixtures, is
+ * one finding that says so: one reason settles it, and the person reads how often it stands there.
+ */
 export async function named<T extends Placed & { endLine?: number }>(
   ctx: Ctx,
   root: string,
@@ -21,9 +25,40 @@ export async function named<T extends Placed & { endLine?: number }>(
   for (const { path } of findings)
     if (!texts.has(path))
       texts.set(path, (await ctx.fs.readFile(join(root, path)).catch(() => "")).split("\n"))
-  return findings.map((finding) => {
+  const same = new Map<string, { finding: T; lines: number[] }>()
+  for (const finding of findings) {
     const { rule, path, line, endLine = line, message } = finding
     const text = (texts.get(path) ?? []).slice(line - 1, endLine).join("\n")
-    return { ...finding, id: nameOf([rule, path, message, text]) }
-  })
+    const id = nameOf([rule, path, message, text])
+    const known = same.get(id)
+    if (known) known.lines.push(line)
+    else same.set(id, { finding: { ...finding, id }, lines: [] })
+  }
+  return [...same.values()].map(({ finding, lines }) =>
+    lines.length === 0
+      ? finding
+      : { ...finding, message: `${finding.message} (the same on ${lineWords(lines)})` },
+  )
 }
+
+/** The first `max` of them, and how many more there are. */
+export async function listed<T extends Placed & { endLine?: number }>(
+  ctx: Ctx,
+  root: string,
+  findings: readonly T[],
+  max: number,
+): Promise<{ findings: T[]; more?: number }> {
+  const all = await named(ctx, root, findings)
+  return all.length > max
+    ? { findings: all.slice(0, max), more: all.length - max }
+    : { findings: all }
+}
+
+const lineWords = (lines: readonly number[]): string =>
+  lines.length > 3 ? `${lines.length} more lines` : `line ${lines.join(", ")}`
+
+/** The same in another repository of the plan: the reason for one does not cover the other. */
+export const elsewhere = <T extends { id: string }>(folder: string, finding: T): T => ({
+  ...finding,
+  id: nameOf([folder, finding.id]),
+})

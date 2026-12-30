@@ -6,6 +6,7 @@ import { basename, join } from "node:path"
 import type { Ctx } from "../../../ctx.ts"
 import type { SecondFiles } from "../../git/second-code.ts"
 import type { Task } from "../../task/store.ts"
+import { elsewhere } from "../finding-id.ts"
 import { type ScanOptions, type ScanResult, scanChanges } from "./scan.ts"
 
 export type TaskScans = {
@@ -25,7 +26,8 @@ const STATES: ScanResult["state"][] = ["findings", "not_checked", "clean", "not_
 function together(own: ScanResult, name: string, there: ScanResult): ScanResult {
   const named = <T extends { path?: string }>(row: T): T =>
     row.path === undefined ? row : { ...row, path: `${name}/${row.path}` }
-  const findings = [...own.findings, ...there.findings.map(named)]
+  const findings = [...own.findings, ...there.findings.map((row) => elsewhere(name, named(row)))]
+  const more = (own.more ?? 0) + (there.more ?? 0)
   const before = [...(own.before ?? []), ...(there.before ?? []).map(named)]
   const states = [own.state, there.state]
   const unread = findings.length === 0 && states.includes("not_checked")
@@ -34,6 +36,7 @@ function together(own: ScanResult, name: string, there: ScanResult): ScanResult 
     state: unread ? "not_checked" : (STATES.find((state) => states.includes(state)) ?? own.state),
     scanned: own.scanned + there.scanned,
     findings,
+    ...(more > 0 ? { more } : {}),
     ...(before.length > 0 ? { before } : {}),
     notChecked: [...own.notChecked, ...there.notChecked.map(named)],
     elapsedMs: Math.max(own.elapsedMs, there.elapsedMs),

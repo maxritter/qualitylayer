@@ -214,10 +214,10 @@ export function OwnerRequests({
   })
   if (!rows.length) return null
   return (
-    <section className="q-owner-requests" aria-label="Owner requests" data-testid="owner-requests">
+    <section className="q-owner-requests" aria-label="Needed from you" data-testid="owner-requests">
       <div className="q-owner-requests-head">
-        <h2>Owner requests</h2>
-        <span>{open.length} open</span>
+        <h2>Needed from you</h2>
+        {open.length > 1 ? <span>{open.length} open</span> : null}
       </div>
       <ul>
         {rows.map((row) => (

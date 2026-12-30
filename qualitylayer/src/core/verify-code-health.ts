@@ -4,7 +4,7 @@
 
 import { basename, join } from "node:path"
 import type { Ctx } from "../ctx.ts"
-import { named as withNames } from "./code-quality/finding-id.ts"
+import { elsewhere, named as withNames } from "./code-quality/finding-id.ts"
 import {
   checkIntroduced,
   diffStart,
@@ -101,7 +101,10 @@ export async function codeHealthEverywhere(
     all = {
       state: WORST.find((state) => [all.state, there.state].includes(state)) ?? all.state,
       findings: all.findings + there.findings,
-      introduced: [...all.introduced, ...there.introduced.map(named)],
+      introduced: [
+        ...all.introduced,
+        ...there.introduced.map((row) => elsewhere(basename(other), named(row))),
+      ],
       acknowledged: [...all.acknowledged, ...there.acknowledged.map(named)],
       ...(reason ? { reason } : {}),
     }

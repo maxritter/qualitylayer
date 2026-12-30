@@ -1,7 +1,7 @@
 // The task after the approval, and the places that say what the pull request holds (App Model: pr-open,
 // pr-threads, pr-merged), in the browser on the demo adapter: the header's one line with Open on GitHub,
 // the list of its checks and comments with the ones held from someone who cannot write to the
-// repository, the Your turn card with the failing check, the command and Leave them for now, the track's
+// repository, the Your turn card with the failing check, the command and Not now, the track's
 // Verify label, and Home's and the sidebar's rows for it. An approved task nobody has to act on is filed
 // with the shipped ones, its pull request open or not (Max, 10 November 2026).
 
@@ -84,16 +84,16 @@ test.describe("pr-threads: a failing check waits on you, a thread is held", () =
       `Using QualityLayer, continue verification of task ${SLUG}`,
     )
     await expect(turn.getByRole("button", { name: "Copy" })).toBeVisible()
-    await expect(turn.getByRole("button", { name: "Leave them for now" })).toBeVisible()
+    await expect(turn.getByRole("button", { name: "Not now" })).toBeVisible()
     // No fix is ready: nothing to push.
     await expect(turn.getByRole("button", { name: "Push the fix" })).toHaveCount(0)
     await geometry(page)
     await contained(page, TURN)
   })
 
-  test("Leave them for now quiets the card from the keyboard; the list stays", async ({ page }) => {
+  test("Not now quiets the card from the keyboard; the list stays", async ({ page }) => {
     await openReview(page, "pr-threads")
-    const leave = page.getByRole("button", { name: "Leave them for now" })
+    const leave = page.getByRole("button", { name: "Not now" })
     await leave.focus()
     await expect(leave).toBeFocused()
     await page.keyboard.press("Enter")

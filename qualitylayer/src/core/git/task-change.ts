@@ -12,6 +12,7 @@ import type { Task } from "../task/store.ts"
 import { buildBase } from "./base.ts"
 import { readBuildStart, untouchedSinceBuildStart } from "./build-start.ts"
 import { codeDiff, codePaths } from "./code-specs.ts"
+import { type LeftOut, leftOutOf } from "./left-out.ts"
 import { exactForeignEdits, otherTasksOnly, ownEdits } from "./session-edits.ts"
 import { taskCommitDiff } from "./task-diff.ts"
 import { verifyPaths } from "./verify-paths.ts"
@@ -34,9 +35,13 @@ async function fromBeforeTask(ctx: Ctx, task: Task): Promise<(path: string) => P
   }
 }
 
-/** Of `paths`, uncommitted in the task's checkout: not the task's, and without a known author. */
-async function sortLoose(ctx: Ctx, task: Task, paths: string[]) {
-  const edited = new Set(await editedByTask(ctx, task))
+/** Of `paths`, the ones that are surely not the task's, and the ones without a known author. */
+async function sortByAuthor(
+  ctx: Ctx,
+  task: Task,
+  paths: string[],
+  edited: ReadonlySet<string>,
+): Promise<{ others: string[]; unclear: string[] }> {
   const open = paths.filter((path) => !edited.has(path))
   if (open.length === 0) return { others: [], unclear: [] }
   const start = await readBuildStart(ctx, task)
@@ -56,22 +61,37 @@ async function sortLoose(ctx: Ctx, task: Task, paths: string[]) {
   return { others, unclear: start === null ? [] : unclear }
 }
 
+/** Of `paths`, uncommitted in the task's checkout: not in its change, `out` of them said by name. */
+async function sortLoose(ctx: Ctx, task: Task, paths: string[]) {
+  const edited = new Set(await editedByTask(ctx, task))
+  const { others, unclear } = await sortByAuthor(ctx, task, paths, edited)
+  const theirs = new Set(others)
+  const mine = paths.filter((path) => !theirs.has(path))
+  const out = await leftOutOf(ctx, task, mine, edited)
+  const gone = new Set(out.map(({ path }) => path))
+  return { others: [...others, ...gone], unclear: unclear.filter((path) => !gone.has(path)), out }
+}
+
 /** The App asks on every refresh: the server's git answers again only when a file changed. */
 const KEPT = { fresh: false }
 
-/** The uncommitted files of the task's checkout: `own` is the task's, and holds what is `unclear`. */
-export type TaskFiles = { own: string[]; others: string[]; unclear: string[] }
+/**
+ * The uncommitted files of the task's checkout: `own` is the task's, and holds what is `unclear`; `out`
+ * says of some of the `others` why they are not in the change.
+ */
+export type TaskFiles = { own: string[]; others: string[]; unclear: string[]; out: LeftOut[] }
 
 /**
  * The one answer to whose an uncommitted file is. Everything changed is the task's but for what is
- * surely not: older than the task and untouched since, or exactly as another task's session left it.
+ * surely not (older than the task and untouched since, or exactly as another task's session left it) and
+ * for what is left out by name, by a reason or for coming after the review (left-out.ts).
  */
 export async function taskFiles(ctx: Ctx, task: Task): Promise<TaskFiles> {
   const dirty = await dirtyPaths(ctx, task.repoRoot, SOURCE, KEPT)
-  if (dirty.length === 0) return { own: [], others: [], unclear: [] }
-  const { others, unclear } = await sortLoose(ctx, task, dirty)
-  const out = new Set(others)
-  return { own: dirty.filter((path) => !out.has(path)), others, unclear }
+  if (dirty.length === 0) return { own: [], others: [], unclear: [], out: [] }
+  const { others, unclear, out } = await sortLoose(ctx, task, dirty)
+  const gone = new Set(others)
+  return { own: dirty.filter((path) => !gone.has(path)), others, unclear, out }
 }
 
 /**

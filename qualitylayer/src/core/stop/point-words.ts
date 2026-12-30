@@ -2,14 +2,16 @@
 // show it.
 
 import type { PointProof, PointState } from "../done/points.ts"
+import { TAKEN_BEFORE } from "../proof-words.ts"
 import type { ProofEvidence, ProofRow } from "./types.ts"
 
 type Behind = NonNullable<ProofRow["proof"]>
 
 /** What this proof proves the point by; undefined where it proves nothing. */
 function provenBy(each: PointProof): Behind | undefined {
-  if (each.by === "reviewer") return each.verdict === "pass" ? { by: each.by } : undefined
-  if (each.by === "picture") return { by: each.by }
+  if (each.by === "reviewer")
+    return each.verdict === "pass" && !each.self ? { by: each.by } : undefined
+  if (each.by === "picture") return { by: each.by, ...(each.current ? {} : { old: true }) }
   return each.by === "command" && each.current && each.exit === 0
     ? { by: each.by, command: each.command }
     : undefined
@@ -22,7 +24,11 @@ export function proofBehind({ state, proof }: PointState): Behind | undefined {
   if (state !== "proven") return undefined
   return proof
     .flatMap((each) => provenBy(each) ?? [])
-    .sort((a, b) => STRONGEST_FIRST.indexOf(a.by) - STRONGEST_FIRST.indexOf(b.by))[0]
+    .sort(
+      (a, b) =>
+        STRONGEST_FIRST.indexOf(a.by) - STRONGEST_FIRST.indexOf(b.by) ||
+        (a.old ? 1 : 0) - (b.old ? 1 : 0),
+    )[0]
 }
 
 export const LEFT_OPEN = "Left open"
@@ -40,13 +46,19 @@ function openWords({ state, proof }: PointState): string | undefined {
   if (ran !== undefined && state === "failed")
     return `“${ran.command}” ended with ${ran.exit ?? "a stop"}`
   if (ran !== undefined && !ran.current) return "The code changed since it was run"
-  return state === "shown" ? "A file the agent brought, not checked by QualityLayer" : undefined
+  if (state === "not-shown" && proof.some((each) => each.by === "reviewer" && each.self))
+    return "Only read by the session that built it"
+  if (state !== "shown") return undefined
+  const old = proof.some((each) => each.by === "file" && each.current) ? "" : TAKEN_BEFORE
+  return `A file the agent brought, not checked by QualityLayer${old}`
 }
 
 /** One line on what the word beside the point leaves out. */
 export function behindWords(found: PointState, proof: Behind | undefined): string | undefined {
   if (found.left !== undefined) return `${LEFT_OPEN}: ${found.left}`
-  return proof === undefined ? openWords(found) : PROVEN_WORDS[proof.by](proof.command)
+  if (proof === undefined) return openWords(found)
+  const words = PROVEN_WORDS[proof.by](proof.command)
+  return proof.old ? `${words}${TAKEN_BEFORE}` : words
 }
 
 export const evidenceOf = (proof: readonly PointProof[]): ProofEvidence[] =>

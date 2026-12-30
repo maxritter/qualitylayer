@@ -5,13 +5,15 @@ import type { Ctx } from "../../ctx.ts"
 import { agentControlPaths } from "../code-quality/scanners/agent-controls.ts"
 import { buildBase } from "../git/base.ts"
 import { isGeneratedPath } from "../review/generated.ts"
-import { SENSITIVE_REVIEW_PATH } from "../review-modes.ts"
 import type { Task } from "../task/store.ts"
 import { planIsRisky } from "../task-flow.ts"
-import { besideCode, filesNow } from "./reviews.ts"
+import { besideCode, filesNow, sensitivePath } from "./reviews.ts"
 
 const FILES_MAX = 8
 const LINES_MAX = 400
+
+/** What makes a change big: the code somebody wrote, without tests, docs and generated files. */
+const sized = (path: string): boolean => !besideCode(path) && !isGeneratedPath(path)
 
 /** Lines added and removed in `paths`, a new file's whole; null when git cannot say. */
 async function changedLines(ctx: Ctx, task: Task, paths: string[]): Promise<number | null> {
@@ -46,12 +48,12 @@ export async function reasonOf(
 ): Promise<{ why: string; risky: boolean } | null> {
   const files = Object.keys(await filesNow(ctx, task))
   const controls = agentControlPaths(files)
-  const code = files.filter((path) => !besideCode(path) && !isGeneratedPath(path))
-  const sensitive = code.find((path) => SENSITIVE_REVIEW_PATH.test(path))
+  const sensitive = files.find(sensitivePath)
   if (controls.length > 0)
     return { why: `\`${controls[0]}\` steers an agent, a hook or CI`, risky: true }
   if (sensitive !== undefined) return { why: `\`${sensitive}\` is a sensitive place`, risky: true }
   if (await planIsRisky(ctx, task)) return { why: "the plan names a trust boundary", risky: true }
+  const code = files.filter(sized)
   if (code.length > FILES_MAX) return { why: `${code.length} files changed`, risky: false }
   const local = code.filter((path) => !path.startsWith("/"))
   const lines = local.length === 0 ? 0 : await changedLines(ctx, task, local)
@@ -61,10 +63,8 @@ export async function reasonOf(
 }
 
 /** The same rule for paths alone, as a factory's own reviews weigh them under Automatic. */
-export const largeOrSensitive = (paths: readonly string[]): boolean => {
-  const code = paths.filter((path) => !besideCode(path) && !isGeneratedPath(path))
-  return code.length > FILES_MAX || code.some((path) => SENSITIVE_REVIEW_PATH.test(path))
-}
+export const largeOrSensitive = (paths: readonly string[]): boolean =>
+  paths.some(sensitivePath) || paths.filter(sized).length > FILES_MAX
 
 export const changeIsRisky = async (ctx: Ctx, task: Task): Promise<boolean> =>
   (await reasonOf(ctx, task))?.risky === true

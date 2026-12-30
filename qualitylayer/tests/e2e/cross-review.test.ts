@@ -461,7 +461,7 @@ describe("independent review by the other agent", () => {
   })
 
   test("a factory's review staffed with Codex is Codex's own; without its verdict the review is a helper's or not run", async () => {
-    await fakeCodex("hold", "FAIL high app.ts:1 the total is wrong\n- [FAIL] low app.ts:2 a typo")
+    await fakeCodex("hold", "bug high app.ts:1 the total is wrong\n- **bug** low app.ts:2 a typo")
     // New files only, as a build that was never committed leaves them.
     await Bun.write(join(repo.repo, "app.ts"), "export const total = 1\n")
     await twoReviewsFactory()

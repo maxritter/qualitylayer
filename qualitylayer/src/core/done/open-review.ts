@@ -9,20 +9,39 @@ import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { ensureFinalReview, FINAL, finalChatReview, record } from "../gate/gate.ts"
 import { approvalAsk } from "../gate/gate-open-format.ts"
 import { GATE_WAIT, personWait, waitsOutside } from "../gate/outside-wait.ts"
+import { newFilesWords } from "../git/left-out.ts"
+import { editedByTask, taskFiles } from "../git/task-change.ts"
 import { settleDecisions } from "../review/triage.ts"
 import { ensureDraftDescription } from "../ship/closing-record.ts"
+import { proofBehind } from "../stop/point-words.ts"
 import { notedPage } from "../stop/reply.ts"
 import { finalStop } from "../stop/stops.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { receiptPath, recordProven } from "../verification.ts"
+import { pointStates } from "./points.ts"
+import { BUILT_HERE } from "./reviews.ts"
 import { ownRounds } from "./rounds.ts"
 import type { DoneReply } from "./types.ts"
 
-/** The pass, recorded once: the recorded checks and proof are what it rests on. */
-async function recordPass(ctx: Ctx, task: Task): Promise<void> {
-  if ((await readVerifyMode(ctx, task)) === "yours") return
+/** The points only a picture from before the last change shows: worth a look, and no reason to wait. */
+async function agedPictures(ctx: Ctx, task: Task): Promise<string[]> {
+  const aged = (await pointStates(ctx, task)).filter((found) => proofBehind(found)?.old)
+  if (aged.length === 0) return []
+  const points = aged.map(({ point }) => point.n).join(", ")
+  return [
+    `Taken before the last change, and the page says so: the pictures of Done means ${points}. Where that change can be seen in them, take them again with \`qualitylayer evidence shot <name> --url <address> --point <n>\`; the review is open either way.`,
+  ]
+}
+
+const newFiles = async (ctx: Ctx, task: Task): Promise<string[]> =>
+  newFilesWords(ctx, task, await taskFiles(ctx, task), await editedByTask(ctx, task))
+
+/** The pass, recorded once: the recorded checks and proof are what it rests on. Whether this call did. */
+async function recordPass(ctx: Ctx, task: Task): Promise<boolean> {
+  if ((await readVerifyMode(ctx, task)) === "yours") return false
   const rounds = await ownRounds(ctx, task)
+  const judge = rounds.at(-1)?.judge ?? null
   await recordProven(ctx, task, rounds.length > 0)
   // Until version 17: what 16.0 handed a reviewer and never read back is replaced by this pass.
   await ctx.fs.remove(receiptPath(task))
@@ -31,9 +50,10 @@ async function recordPass(ctx: Ctx, task: Task): Promise<void> {
     passed: true,
     budgeted: false,
     iteration: task.iterations,
-    judge: rounds.at(-1)?.judge ?? null,
-    independent: rounds.length > 0,
+    judge,
+    independent: judge !== null && judge !== BUILT_HERE,
   })
+  return true
 }
 
 /** `unchecked`: the scans that did not run, for the person to hear. */
@@ -44,7 +64,7 @@ export async function openReview(
 ): Promise<Result<DoneReply>> {
   // What the proof and the reviewers wrote goes out with the change: no secret with it.
   await redactTaskRecords(ctx, task)
-  await recordPass(ctx, task)
+  const opened = await recordPass(ctx, task)
   await settleDecisions(ctx, task)
   await ensureFinalReview(ctx, task)
   // In the background nobody reviews it: what stands is the end, and nothing is published.
@@ -76,6 +96,7 @@ export async function openReview(
         ]),
     'Once they approve, nothing is left to run. Only when they want the pull request: `qualitylayer ship create --asked "<their exact words>"`.',
     ...(change === null ? [] : [change.words]),
+    ...(opened ? [...(await agedPictures(ctx, task)), ...(await newFiles(ctx, task))] : []),
   ]
   return ok({
     task: task.slug,

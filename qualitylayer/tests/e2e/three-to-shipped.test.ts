@@ -22,6 +22,9 @@ let dir = ""
 /** The replies of the walk, each looked at by the test it belongs to. */
 const said: Record<string, RunResult> = {}
 
+/** Two pixels each way. */
+const PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGNgZGIGIgYIBQAArgAZhy4cnQAAAABJRU5ErkJggg=="
 const QUICK = "bun scripts/quick.ts"
 const SLOW = "bun scripts/slow.ts"
 const missingIds = (reply: RunResult | undefined) =>
@@ -155,6 +158,10 @@ beforeAll(async () => {
   await approveInCockpit(repo, { slug })
   said.approved = await repo.run(["gate", "wait"])
 
+  // A picture from before the first edit shows the old state, whatever point it is handed in for.
+  const picture = join(repo.root, "before.png")
+  await Bun.write(picture, Buffer.from(PNG, "base64"))
+  said.before = await repo.run(["evidence", "add", picture, "--point", "2"])
   // The build: files a shell makes, which no edit tool ever names.
   await mkdir(join(repo.repo, "src"), { recursive: true })
   await Bun.write(join(repo.repo, "src", "wrong.ts"), "export const version = '1'\n")
@@ -183,7 +190,7 @@ beforeAll(async () => {
   said.first = await repo.run(["done", "--leave", "point:2", "--why", "The README is generated."])
   await reviewer(
     said.first,
-    `1. **pass**: it printed 1.0.0\n2 fail - the README does not name the flag\n\n## Bugs\n- src/version.ts:1 the version is typed in\n  next to ${SECRET}`,
+    `1. **pass**: it printed 1.0.0\n2 fail - the README does not name the flag\n\n## Bugs\n- bug src/version.ts:1 the version is typed in\n  next to ${SECRET}`,
   )
   said.found = await repo.run(["done"])
   await Bun.write(
@@ -195,7 +202,7 @@ beforeAll(async () => {
   // An answer that rules on nothing is no pass: it comes back to be read, and what is handed in counts.
   await reviewer(said.again, "The version comes from package.json now, that is better.")
   said.unread = await repo.run(["done"])
-  await reviewer(said.again, "The version comes from package.json now.\nbugs: none")
+  await reviewer(said.again, "bugs: none\nnote The version comes from package.json now.")
   said.ready = await repo.run(["done"])
   // The person answers in the agent's own chat, in their words: the change, then its pull request.
   const chat = await agentChat(repo.root, repo.repo, ["ja, passt so", "mach den PR auf"], {
@@ -228,6 +235,7 @@ test("`done` names what is missing, and nothing counts that was not run or shown
   expect(kept).toContain(QUICK)
   expect(quickRuns).toBe(1)
   expect(missingIds(said.missing)).toEqual([`check:${SLOW}`, "point:1", "point:2"])
+  expect(said.before?.json).toMatchObject({ ok: true, note: expect.stringContaining("proves no") })
   expect(said.proof?.json.ok).toBe(true)
 })
 

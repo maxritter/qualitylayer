@@ -183,7 +183,7 @@ async function captureSurfacePng(
     const current = await screenNamed(ctx, task, surface.key)
     if (
       (await captureSource(ctx, task)) !== source ||
-      (await takenOn(ctx, task)) !== spec.revision ||
+      (await takenOn(ctx, task)).buildRevision !== spec.revision ||
       current?.artifactDigest !== surface.artifactDigest
     )
       throw new Error(

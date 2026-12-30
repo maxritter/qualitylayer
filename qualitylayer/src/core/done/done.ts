@@ -8,6 +8,8 @@ import { doneOwnStage } from "../factory-runtime/stage-done.ts"
 import { ensurePlanBaseline } from "../gate/amend.ts"
 import { reopenVerify } from "../gate/gate.ts"
 import { ANSWER_WAIT, outsideApp } from "../gate/outside-wait.ts"
+import { FILE_LEFT } from "../git/left-out.ts"
+import { taskFiles } from "../git/task-change.ts"
 import { refused } from "../next/refusal.ts"
 import { usable } from "../next.ts"
 import { applyDecision, approvalFirst, wrongCheckout } from "../next-build.ts"
@@ -193,8 +195,16 @@ async function proveAndOpen(
   task: Task,
   options: DoneOptions,
 ): Promise<Result<DoneReply>> {
-  // The change moved under an open review: it is checked again, and an approval already saved stands.
-  if ((await readVerifyMode(ctx, task)) === "rechecking") {
+  // A file left out is no part of what is proven below.
+  const { leave, ...rest } = options
+  if (leave?.what.trim().startsWith(FILE_LEFT)) {
+    const left = await leaveOpen(ctx, task, leave)
+    return left.ok ? proveAndOpen(ctx, task, rest) : left
+  }
+  // The change moved under an open review, or files came after it: all of it is checked again, and an
+  // approval already saved stands.
+  const { out } = await taskFiles(ctx, task)
+  if (out.some(({ as }) => as === "late") || (await readVerifyMode(ctx, task)) === "rechecking") {
     const reopened = await reopenVerify(ctx, task)
     if (reopened === null) return doneVerb(ctx, options)
     if (!reopened.ok) return reopened

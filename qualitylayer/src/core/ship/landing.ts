@@ -10,7 +10,12 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { branchState } from "../git/branch.ts"
 import { headSha } from "../git/repo.ts"
 import type { Task } from "../task/store.ts"
-import { type ApprovedChange, approvedChange, holdsWork } from "./approved-change.ts"
+import {
+  type ApprovedChange,
+  approvedChange,
+  holdsWork,
+  reviewedChange,
+} from "./approved-change.ts"
 import type { LandingCommit } from "./landing-commits.ts"
 import {
   type LandingRecord,
@@ -40,9 +45,9 @@ export { landingPath }
 export type Approved = { head: string | undefined; change: ApprovedChange | null }
 
 /**
- * The closing record calls this after saving the final decision. The approval covers `given`: its
+ * The closing record calls this after saving the final decision. The approval covers `approved`: its
  * commit, and the task's files no commit held as they were then. Without what those files held, only
- * its commit counts. An approval given at this moment covers what is here now.
+ * its commit counts. An approval given at this moment covers what the last review showed.
  * Workflow documents stay on disk. A task reopened and shipped again keeps its earlier approvals and
  * starts landing again.
  */
@@ -50,10 +55,11 @@ export async function recordApproval(
   ctx: Ctx,
   task: Task,
   branch: string | null,
-  given?: Approved,
+  approved?: Approved,
 ): Promise<void> {
   const cycle = randomUUID()
   try {
+    const given = approved ?? (await reviewedChange(ctx, task)) ?? undefined
     const head = given ? given.head : await headSha(ctx, task.repoRoot)
     if (!head) throw new Error("The approved head could not be read")
     const base = (await branchState(ctx, task)).base

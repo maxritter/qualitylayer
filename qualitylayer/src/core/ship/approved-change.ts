@@ -10,11 +10,21 @@ import type { Ctx } from "../../ctx.ts"
 import { freshFinalContext } from "../gate/gate-phase.ts"
 import { effectiveBase } from "../git/base.ts"
 import { readBuildStart } from "../git/build-start.ts"
+import { leftOutWords } from "../git/left-out.ts"
+import { headSha } from "../git/repo.ts"
 import { editedByTask, taskFiles } from "../git/task-change.ts"
 import type { RepoRef } from "../paths.ts"
 import { listTasks, readmeFrontmatter, type Task } from "../task/store.ts"
 import { dirtyPaths, gitRows, literal, SOURCE } from "./change-paths.ts"
-import { type Content, type Contents, contentsNow, missingIn } from "./file-contents.ts"
+import { names } from "./commit-stopped.ts"
+import {
+  type Content,
+  type Contents,
+  changedSince,
+  contentsNow,
+  missingIn,
+} from "./file-contents.ts"
+import { readReviewed } from "./reviewed.ts"
 
 export type ApprovedChange = {
   /** The approved head holds work of the task made since the build began. */
@@ -53,15 +63,39 @@ export async function holdsWork(ctx: Ctx, task: Task, head: string): Promise<boo
   return files === null || files.length > 0
 }
 
-/** What the approval of `head` covers, read as it is given. */
+/** What the approval of `head` covers where no review was kept: read as it is given. */
 export async function approvedChange(ctx: Ctx, task: Task, head: string): Promise<ApprovedChange> {
   const committed = await holdsWork(ctx, task, head)
   const files = await openFiles(ctx, task)
-  const unsure = files.length === 0 ? [] : await unsureOf(ctx, task, files)
+  const unsure = await unsureOf(ctx, task, files)
   return {
     committed,
     open: await contentsNow(ctx, task.repoRoot, files, true),
     ...(unsure.length > 0 ? { unsure } : {}),
+  }
+}
+
+/**
+ * What the person's review showed, and so what their approval covers: the commit and the files of the
+ * last passed `done`, whatever is in the checkout by now; where the person has committed exactly those
+ * files since, that commit. Null for a review of 16.0.
+ */
+export async function reviewedChange(
+  ctx: Ctx,
+  task: Task,
+): Promise<{ head: string; change: ApprovedChange } | null> {
+  const reviewed = await readReviewed(ctx, task)
+  if (reviewed === null) return null
+  const { head, open } = reviewed
+  const root = task.repoRoot
+  const to = await headSha(ctx, root)
+  const since = { from: head, to: to ?? head, shared: false }
+  const made = await commitOfOpen(ctx, root, since, open)
+  if (made !== null) return { head: made, change: { committed: true, open: {} } }
+  const unsure = await unsureOf(ctx, task, Object.keys(open))
+  return {
+    head,
+    change: withUnsure({ committed: await holdsWork(ctx, task, head), open }, unsure),
   }
 }
 
@@ -71,6 +105,7 @@ export async function approvedChange(ctx: Ctx, task: Task, head: string): Promis
  * written: an agent's shell leaves no record, so alone that says nothing.
  */
 async function unsureOf(ctx: Ctx, task: Task, files: string[]): Promise<string[]> {
+  if (files.length === 0) return []
   const start = await readBuildStart(ctx, task)
   const before = new Set([...Object.keys(start?.state ?? {}), ...(start?.staged ?? [])])
   const alone = start !== null && !(await othersSince(ctx, task, start.at))
@@ -85,6 +120,27 @@ async function othersSince(ctx: Ctx, task: Task, at: number): Promise<boolean> {
     .filter(({ slug }) => slug !== task.slug)
     .map(({ runtimeDir }) => stat(join(runtimeDir, "events.ndjson")).catch(() => null))
   return (await Promise.all(logs)).some((log) => log !== null && log.mtimeMs >= at)
+}
+
+/**
+ * What the checkout holds that the approval does not cover: files that came after the review or stay out
+ * by name or reason, and reviewed ones that were changed since. Empty when there is nothing.
+ */
+export async function notApprovedWords(ctx: Ctx, task: Task, open: Contents = {}): Promise<string> {
+  const { own, out } = await taskFiles(freshFinalContext(ctx), task)
+  const reviewed = await readReviewed(ctx, task)
+  const seen = new Set(reviewed?.files ?? own)
+  const later = own.filter((path) => !seen.has(path)).map((path) => ({ path, as: "late" as const }))
+  const edited = [
+    ...(await changedSince(ctx, task.repoRoot, open)),
+    ...own.filter((path) => seen.has(path) && !Object.hasOwn(open, path) && reviewed !== null),
+  ]
+  return [
+    leftOutWords([...later, ...out]),
+    edited.length > 0 ? `Changed after the review, and not approved as now: ${names(edited)}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
 }
 
 /**

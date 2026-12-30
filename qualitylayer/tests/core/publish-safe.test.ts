@@ -253,7 +253,7 @@ describe("a file's mode", () => {
   test("changed after the approval is a change: it is shown, and approved before it goes out", async () => {
     await approved()
     await chmod(at("calc.py"), 0o755)
-    expect((await stopped("commit")).why).toContain("calc.py changed after your approval")
+    expect((await stopped("commit")).why).toContain("calc.py changed after the review")
     const waiting = await landingView(ctx, task)
     expect(waiting?.uncommitted?.changed).toEqual(["calc.py"])
     const kept = await git("hash-object", "calc.py")

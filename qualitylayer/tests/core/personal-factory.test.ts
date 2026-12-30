@@ -294,7 +294,7 @@ test("a factory's own checks, review and approval run on `done`, and Standard's 
   expect(await done()).toMatchObject({ kind: "review", start: [], atWork: [expect.any(String)] })
   const brief = await Bun.file(reading.start[0]?.brief_file ?? "").text()
   const answer = join(w.root, "answer.txt")
-  await Bun.write(answer, "bugs: none\nRead greet.ts.\n")
+  await Bun.write(answer, "bugs: none\nnote Read greet.ts.\n")
   const id = / verdict (\S+) --task /.exec(brief)?.[1] ?? ""
   unwrap(await verdictCmd(w.ctx, [id, "--file", answer]))
 

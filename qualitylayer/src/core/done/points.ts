@@ -1,12 +1,13 @@
 // What proves each point of Done means. A point reads proven only when a fresh reviewer passed it, a
-// command QualityLayer ran is green on the code as it is, or a picture of the product shows it. An
-// agent's word, also as a file it brought, never does. Proof is kept with the point's words: reworded
+// command QualityLayer ran is green on the code as it is, or a picture of the changed product shows it.
+// An agent's word, also as a file it brought, never does. Proof is kept with the point's words: reworded
 // or renumbered, the point has none.
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { type CommandRunner, shellRunner } from "../checks.ts"
 import { type DonePoint, doneMeansOf } from "../docs/done-means.ts"
 import { screenRows } from "../review/screens.ts"
+import { ofTheBuild, type TakenOn } from "../review/taken-on.ts"
 import { readStepRuns } from "../step-proof.ts"
 import { readEvents, type Task } from "../task/store.ts"
 import type { VerdictEntry } from "../verdicts.ts"
@@ -24,7 +25,14 @@ import {
 } from "./runs.ts"
 
 export type PointProof =
-  | { by: "reviewer"; verdict: "pass" | "fail" | "user"; text: string; evidence?: string }
+  | {
+      by: "reviewer"
+      verdict: "pass" | "fail" | "user"
+      text: string
+      evidence?: string
+      /** The session that built the change read it itself: what it passes is no proof. */
+      self?: true
+    }
   | { by: "command"; command: string; exit: number | null; log: string; current: boolean }
   | { by: "picture" | "file"; file: string; current: boolean }
 
@@ -37,12 +45,17 @@ export type PointState = {
   left?: string
 }
 
-const reviewerProof = ({ verdict, text, evidence }: VerdictEntry): PointProof => ({
+const reviewerProof = ({ verdict, text, evidence }: VerdictEntry, self: boolean): PointProof => ({
   by: "reviewer",
   verdict: verdict === "pass" || verdict === "user" ? verdict : "fail",
   text,
   ...(evidence !== undefined ? { evidence } : {}),
+  ...(self ? { self } : {}),
 })
+
+/** Whether a picture or a file shows the code as it is; an earlier one still counts, and says so. */
+const shows = ({ buildRevision, content }: TakenOn, now: CodeNow): boolean =>
+  buildRevision === now.revision || (content !== undefined && content === now.content)
 
 /** The command that proves a point, as it last ran. */
 const commandProof = (run: PointRun, now: CodeNow): PointProof => ({
@@ -72,8 +85,8 @@ function stateOf(proof: readonly PointProof[]): PointState["state"] {
   if (ruled?.verdict === "fail") return "failed"
   const ran = proof.find((each) => each.by === "command")
   if (ran?.current && ran.exit !== 0) return "failed"
-  if (ruled?.verdict === "pass" || ran?.current || proof.some(({ by }) => by === "picture"))
-    return "proven"
+  const passed = ruled?.verdict === "pass" && !ruled.self
+  if (passed || ran?.current || proof.some(({ by }) => by === "picture")) return "proven"
   if (ruled?.verdict === "user") return "yours"
   return proof.some(({ by }) => by === "file") ? "shown" : "not-shown"
 }
@@ -90,7 +103,13 @@ export async function pointStates(ctx: Ctx, task: Task): Promise<PointState[]> {
   const [now, runs, rows, left, verdicts] = await Promise.all([
     codeNow(ctx, task),
     readPointRuns(ctx, task),
-    screenRows(ctx, task),
+    screenRows(ctx, task).then((all) =>
+      ofTheBuild(
+        ctx,
+        task,
+        all.filter((row) => row.point !== undefined),
+      ),
+    ),
     leftPoints(ctx, task),
     pointVerdicts(ctx, task),
   ])
@@ -103,7 +122,7 @@ export async function pointStates(ctx: Ctx, task: Task): Promise<PointState[]> {
               {
                 by: row.kind === "picture" ? "picture" : "file",
                 file: row.file,
-                current: row.buildRevision === now.revision,
+                current: shows(row, now),
               },
             ]
           : [],
@@ -112,7 +131,7 @@ export async function pointStates(ctx: Ctx, task: Task): Promise<PointState[]> {
         ({ n, outcome }) => n === point.n && outcome === point.outcome,
       )
       const proof = [
-        ...(ruled === undefined ? [] : [reviewerProof(ruled.entry)]),
+        ...(ruled === undefined ? [] : [reviewerProof(ruled.entry, ruled.self)]),
         ...(last ? [commandProof(last, now)] : await stepProof(ctx, task, point)),
         ...files,
       ]

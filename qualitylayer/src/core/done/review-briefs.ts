@@ -8,14 +8,15 @@ import { scanBrief } from "../code-quality/scanners/scan.ts"
 import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
 import { reviewFocus } from "../factory-runtime/verify-stage.ts"
 import { buildBase } from "../git/base.ts"
-import { otherWork, taskDiffCommand } from "../git/task-change.ts"
+import { leftOutWords } from "../git/left-out.ts"
+import { otherWork, taskDiffCommand, taskFiles } from "../git/task-change.ts"
 import { staff } from "../helper-staff.ts"
 import { helperLines } from "../helpers.ts"
 import { quotedBlock } from "../quoted.ts"
 import { shellQuote } from "../shell.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
 import { type PointProof, pointStates } from "./points.ts"
-import type { Review } from "./reviews.ts"
+import { BUILT_HERE, type Review } from "./reviews.ts"
 import type { Handout } from "./types.ts"
 
 export type OwnBrief = { review: Review; name: string; moved?: string[] }
@@ -97,8 +98,10 @@ const listed = (files: readonly string[]): string =>
 async function changeSection(ctx: Ctx, task: Task, { review, moved }: OwnBrief): Promise<string> {
   const base = (await buildBase(ctx, task).catch(() => null)) ?? "HEAD"
   const all = Object.keys(review.files)
-  if (moved === undefined)
-    return `## The change\n\nRepository \`${task.repoRoot}\`, \`${await taskDiffCommand(ctx, task, base)}\`.\n\n${listed(all)}`
+  if (moved === undefined) {
+    const out = leftOutWords((await taskFiles(ctx, task)).out)
+    return `## The change\n\nRepository \`${task.repoRoot}\`, \`${await taskDiffCommand(ctx, task, base)}\`.\n\n${listed(all)}${out === "" ? "" : `\n\nBeside it, uncommitted:\n\n${quotedBlock(out)}`}`
+  }
   const rest = all.filter((path) => !moved.includes(path) && !path.startsWith("/"))
   const diff = await taskDiffCommand(ctx, task, base, [...(await otherWork(ctx, task)), ...rest])
   return [
@@ -186,8 +189,5 @@ export async function fileBriefs(
 /** The record says so when nobody fresh read the change. */
 const answeredHere = (helper: Helper): Helper => ({
   ...helper,
-  brief: helper.brief.replace(
-    / <<'QL_ANSWER'/,
-    ` --judge "the session that built it" <<'QL_ANSWER'`,
-  ),
+  brief: helper.brief.replace(/ <<'QL_ANSWER'/, ` --judge "${BUILT_HERE}" <<'QL_ANSWER'`),
 })

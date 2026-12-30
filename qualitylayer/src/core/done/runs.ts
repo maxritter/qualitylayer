@@ -10,6 +10,7 @@ import { buildRevision, fileRevision } from "../gate/revision.ts"
 import { checkoutContent } from "../git/checkout-content.ts"
 import { approvedCheckouts } from "../git/implement-repository.ts"
 import { shellQuote } from "../shell.ts"
+import { readReviewed } from "../ship/reviewed.ts"
 import type { Task } from "../task/store.ts"
 
 /** What a run rests on. A value that could not be read, or that moved while it ran, is null and proves nothing. */
@@ -58,8 +59,13 @@ export const ranOn = (run: Pick<CodeNow, "code" | "content">, now: CodeNow): boo
   (run.code !== null && run.code === now.code) ||
   (run.content !== null && run.content === now.content)
 
-/** The code as it is now. */
+/**
+ * The code as it is now. While the change is the one that passed, and once it was approved, that is the
+ * code of the pass: a commit of it, or a file beside it, takes back nothing that was proven.
+ */
 export async function codeNow(ctx: Ctx, task: Task): Promise<CodeNow> {
+  const passed = (await readReviewed(ctx, task))?.code
+  if (passed !== undefined && task.stage === "shipped") return passed
   const roots = approvedCheckouts(ctx, task).then((all) => all.map(({ root }) => root))
   const each = <T>(read: (root: string) => Promise<T>) =>
     roots.then((all) => Promise.all(all.map(read))).catch(() => [null])
@@ -70,6 +76,7 @@ export async function codeNow(ctx: Ctx, task: Task): Promise<CodeNow> {
     each((root) => fileRevision(ctx, root)),
     roots.then((all) => Promise.all([task.repoRoot, ...all].map((r) => checkoutContent(ctx, r)))),
   ])
+  if (passed !== undefined && revision !== null && passed.revision === revision) return passed
   const joined = (first: string | undefined, rest: (string | null)[]) =>
     first === undefined || rest.includes(null) ? null : [first, ...rest].join(":")
   return { revision, code: joined(own?.inputs, second), content: joined(own?.toolchain, content) }

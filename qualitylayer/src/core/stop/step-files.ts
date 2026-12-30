@@ -12,9 +12,11 @@ import { includingAdded } from "../docs/added.ts"
 import { lastIteration, readBuildRecord } from "../docs/build-log.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
 import { type DocRole, folderDoc } from "../docs/names.ts"
-import { buildOwnPaths } from "../git/task-change.ts"
+import { BUILT_HERE } from "../done/reviews.ts"
+import { leftOutReason } from "../git/left-out.ts"
+import { buildOwnPaths, taskFiles } from "../git/task-change.ts"
 import { buildLines } from "../helpers-activity.ts"
-import { PROOF_MARKS } from "../proof-words.ts"
+import { PROOF_MARKS, TAKEN_BEFORE } from "../proof-words.ts"
 import { requiredLimits } from "../required-lines.ts"
 import { planSummary } from "../ship/pr-text.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
@@ -62,7 +64,8 @@ async function buildText(ctx: Ctx, task: Task): Promise<string> {
 
 /** One result with what came of it; a proven one ends as `readProof` reads it for the pull request. */
 function pointLine({ point, title, state, words, otherwise, proof }: ProofRow): string {
-  const mark = proof === undefined ? "" : PROOF_MARKS[proof.by](proof.command)
+  const old = proof?.old ? TAKEN_BEFORE : ""
+  const mark = proof === undefined ? "" : `${PROOF_MARKS[proof.by](proof.command)}${old}`
   const why = otherwise?.startsWith(LEFT_OPEN) ? otherwise : ""
   const open =
     mark === "" && state !== "proven" && state !== "confirmed"
@@ -98,11 +101,13 @@ const scanWords = (scan: ScanResult): string | null => {
   return scan.findings.length === 0 ? "nothing new" : `${scan.findings.length} found`
 }
 
-/** What the last fresh reviewer said, once one has. */
+/** What the last review said, once there is one, and whether somebody fresh read the change. */
 async function reviewLine(ctx: Ctx, task: Task): Promise<string[]> {
-  const result = lastIteration(await readBuildRecord(ctx, task))?.result
-  if (result === "pass") return ["- Fresh reviewer: passed"]
-  return result === "fail" ? ["- Fresh reviewer: found something open"] : []
+  const last = lastIteration(await readBuildRecord(ctx, task))
+  const who =
+    last?.judge === BUILT_HERE ? `Read by ${BUILT_HERE}, no fresh reviewer` : "Fresh reviewer"
+  if (last?.result === "pass") return [`- ${who}: passed`]
+  return last?.result === "fail" ? [`- ${who}: found something open`] : []
 }
 
 /** The project's checks and the scans, each with what came of it; what was not needed is left out. */
@@ -121,7 +126,9 @@ async function checkLines(ctx: Ctx, task: Task, facts: StopFacts | null): Promis
   const asked = (await requiredLimits(ctx, task))
     .filter(({ text }) => !text.includes(": `"))
     .map(({ text }) => `- ${line(text)}`)
-  return [...checks, ...scans, ...missed, ...(await reviewLine(ctx, task)), ...asked]
+  const { out } = await taskFiles(ctx, task)
+  const beside = out.map((each) => `- \`${each.path}\`: ${line(leftOutReason(each))}`)
+  return [...checks, ...scans, ...missed, ...(await reviewLine(ctx, task)), ...asked, ...beside]
 }
 
 async function resultText(ctx: Ctx, task: Task): Promise<string | null> {

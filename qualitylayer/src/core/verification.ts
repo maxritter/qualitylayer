@@ -4,11 +4,14 @@
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { folderDoc } from "./docs/names.ts"
+import { codeNow } from "./done/runs.ts"
 import { taskConfig } from "./factory/task-settings.ts"
 import { FINAL, readGate } from "./gate/gate.ts"
 import { buildRevision, gateRevision } from "./gate/revision.ts"
 import { type SecondCode, secondCode, secondMoved } from "./git/second-code.ts"
+import { buildOwnPaths, taskFiles } from "./git/task-change.ts"
 import type { ReviewSkip } from "./scaling.ts"
+import { keepReviewed } from "./ship/reviewed.ts"
 import { PAGE_FIELD, readPageStamp } from "./stop/page-stamp.ts"
 import { readmeFrontmatter, type Task } from "./task/store.ts"
 import { reviewSkipOf } from "./task-flow.ts"
@@ -22,13 +25,16 @@ export const receiptPath = (task: Pick<Task, "runtimeDir">) =>
   join(task.runtimeDir, "verification.json")
 
 /**
- * The change as `done` found nothing missing in it: the code, the Plan, and whether a fresh reviewer
- * read it or why none was due. The pass stands while neither moves.
+ * The change as `done` found nothing missing in it: the code, the Plan, the files the person's approval
+ * will cover, and whether a review read it or why none was due. The pass stands while neither moves.
  */
 export async function recordProven(ctx: Ctx, task: Task, reviewed: boolean): Promise<void> {
-  const revision = await buildRevision(ctx, task)
-  const why = reviewed ? {} : { why: reviewSkipOf(await taskConfig(ctx, task)) }
   await ctx.fs.mkdir(task.runtimeDir)
+  const revision = await buildRevision(ctx, task)
+  const { own: open } = await taskFiles(ctx, task)
+  const own = (await buildOwnPaths(ctx, task)) ?? open
+  await keepReviewed(ctx, task, { own, open, code: await codeNow(ctx, task) })
+  const why = reviewed ? {} : { why: reviewSkipOf(await taskConfig(ctx, task)) }
   await ctx.fs.atomicWrite(
     withoutJudgePath(task),
     `${JSON.stringify({ revision, context: await verificationContextRevision(ctx, task), secondCode: await secondCode(ctx, task), reviewed, ...why, at: ctx.clock.now() })}\n`,

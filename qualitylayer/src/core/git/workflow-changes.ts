@@ -1,6 +1,8 @@
 import type { Ctx } from "../../ctx.ts"
 import type { ChangeHistory, WalkFile } from "../review/walkthrough.ts"
 import type { Task } from "../task/store.ts"
+import { type LeftOut, leftOutReason } from "./left-out.ts"
+import { taskFiles } from "./task-change.ts"
 import type { VerifyRange } from "./verify-range.ts"
 import {
   applyCoverageRelation,
@@ -82,6 +84,19 @@ function historyOf(
   return lost ? "unavailable" : undefined
 }
 
+/** Without the uncommitted files that stay out of the change, each named with its reason instead. */
+function withoutLeftOut(
+  files: WalkFile[],
+  out: readonly LeftOut[],
+  pending: Map<string, string>,
+): WalkFile[] {
+  for (const each of out) pending.set(each.path, leftOutReason(each))
+  const gone = new Set(out.map(({ path }) => path))
+  return files.filter(
+    ({ path, parts }) => !gone.has(path) || parts?.some(({ kind }) => kind !== "working"),
+  )
+}
+
 const workingFilesOf = (files: WalkFile[]): string[] =>
   files
     .filter((file) => file.parts?.some((part) => part.kind === "working"))
@@ -142,7 +157,11 @@ export async function workflowChanges(
     history,
   )
   // Every file the approval takes along is shown, also one no edit hook saw.
-  const all = history ? traced : await withUntraced(ctx, task, traced, { parts, pending }, patches)
+  const { out } = await taskFiles(ctx, task)
+  const inChange = history ? traced : withoutLeftOut(traced, out, pending)
+  const all = history
+    ? traced
+    : await withUntraced(ctx, task, inChange, { parts, pending }, patches)
   // Registered history is shown as it was recorded, commit by commit.
   const files = options.net && !history ? await netFiles(ctx, task, all, parts) : all
   if (options.net && patches) await materializeNet(ctx, task, files, parts, pending)

@@ -134,7 +134,7 @@ export async function blockedBy(ctx: Ctx, task: Task, subject: Subject): Promise
   const now = await contentsNow(ctx, task.repoRoot, Object.keys(open))
   const changed = differing(now, open)
   if (changed.length === 0) return movedOn(ctx, task, subject)
-  const why = `${changed.length === 1 ? changed[0] : `${changed.length} files`} changed after your approval.`
+  const why = `${changed.length === 1 ? changed[0] : `${changed.length} files`} changed after the review.`
   if (!(await approvableHere(ctx, task, subject))) return { why, review: true }
   const scope = await landingScope(ctx, task, subject.record)
   return { why, since: { head: filesValue(now), scope, commits: [] } }

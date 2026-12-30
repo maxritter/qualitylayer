@@ -19,6 +19,8 @@ const BY_REVIEW = " · passed the independent review"
 const BY_PERSON = " · confirmed by you"
 const BY_CHECK = " · checked with "
 const BY_PICTURE = " · shown in a picture"
+/** Follows what a picture or a file shows when the code moved since. */
+export const TAKEN_BEFORE = ", taken before the last change"
 /** One line, and no backtick of its own: the mark is read back between two. */
 const oneLine = (command: string) => command.replace(/\s+/g, " ").replaceAll("`", "'").trim()
 
@@ -57,10 +59,13 @@ type Marked = { text: string; proven: boolean; check?: string; person?: true }
 
 /** A step's line without its mark, and what the mark said. */
 function readMark(line: string): Marked {
-  if (line.endsWith(BY_REVIEW)) return { text: line.slice(0, -BY_REVIEW.length), proven: true }
-  if (line.endsWith(BY_PERSON))
-    return { text: line.slice(0, -BY_PERSON.length), proven: true, person: true }
-  if (line.endsWith(BY_PICTURE)) return { text: line.slice(0, -BY_PICTURE.length), proven: true }
+  const mark = [BY_REVIEW, BY_PERSON, BY_PICTURE].find((each) => line.endsWith(each))
+  if (mark !== undefined) {
+    const text = line.slice(0, -mark.length)
+    return { text, proven: true, ...(mark === BY_PERSON ? { person: true } : {}) }
+  }
+  // Said in the pull request too: a current picture needs no word.
+  if (line.endsWith(`${BY_PICTURE}${TAKEN_BEFORE}`)) return { text: line, proven: true }
   const at = line.lastIndexOf(`${BY_CHECK}\``)
   if (at === -1 || !line.endsWith("`")) return { text: line, proven: false }
   const check = line.slice(at + BY_CHECK.length + 1, -1)

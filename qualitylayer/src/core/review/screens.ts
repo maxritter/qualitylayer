@@ -19,6 +19,8 @@ import { citedEvidence } from "./screens-standing.ts"
 import { recordEvidence, recordScreen, screenRows } from "./screens-store.ts"
 import { screenSurfaces } from "./screens-surfaces.ts"
 
+import type { TakenOn } from "./taken-on.ts"
+
 export type { WalkScreen } from "./screen-pairs.ts"
 export type { ScreenOutcome, ScreenRow }
 export { checkedScreenPng, citedEvidence, recordEvidence, recordScreen, screenRows, screenSurfaces }
@@ -26,7 +28,7 @@ export { checkedScreenPng, citedEvidence, recordEvidence, recordScreen, screenRo
 /** What a capture of a planned screen is recorded from; the file, digest and time are made here. */
 export type ScreenInput = Omit<ScreenRow, "kind" | "file" | "shotDigest" | "at">
 /** What an added picture or output is recorded from. */
-export type EvidenceInput = EvidenceSource & { kind: EvidenceKind; buildRevision: string }
+export type EvidenceInput = EvidenceSource & TakenOn & { kind: EvidenceKind }
 export type ScreenSurface = {
   key: string
   width: number

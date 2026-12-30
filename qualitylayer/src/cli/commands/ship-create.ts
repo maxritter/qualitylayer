@@ -243,6 +243,9 @@ async function create(
   if (!made.ok) return made
   const created = made.data.done.includes("create")
   const { title, body } = fields
+  const left = [facts.later ? laterWords(facts.later.commits.length) : "", facts.left ?? ""]
+    .filter(Boolean)
+    .join(" ")
   return ok({
     task: task.slug,
     created,
@@ -256,6 +259,6 @@ async function create(
           title,
           body,
         }),
-    ...(facts.later ? { left_out: laterWords(facts.later.commits.length) } : {}),
+    ...(left === "" ? {} : { left_out: left }),
   })
 }

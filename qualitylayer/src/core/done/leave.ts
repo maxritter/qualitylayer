@@ -3,11 +3,16 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { runBaseCheck } from "../checks-base.ts"
+import { FILE_LEFT } from "../git/left-out.ts"
+import { taskFiles } from "../git/task-change.ts"
 import { leaveRed } from "../next/left-red.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 import { pointNamed } from "./points.ts"
 
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim()
+
+const holdsFile = async (ctx: Ctx, task: Task, path: string): Promise<boolean> =>
+  (await taskFiles(ctx, task)).own.includes(path)
 
 export async function leaveOpen(
   ctx: Ctx,
@@ -36,7 +41,12 @@ export async function leaveOpen(
     await appendEvent(ctx, task, { event: "point_left", by: "agent", ...left })
     return ok(left)
   }
-  if (id !== "page" && !/^(?:finding|review):/.test(id))
+  if (id.startsWith(FILE_LEFT) && !(await holdsFile(ctx, task, id.slice(FILE_LEFT.length))))
+    return err({
+      code: "bad_args",
+      message: `${id.slice(FILE_LEFT.length)} is no uncommitted file of this change, so there is nothing to leave out.`,
+    })
+  if (id !== "page" && !/^(?:finding|review|file):/.test(id))
     return err({
       code: "bad_args",
       message: `Nothing here is called ${JSON.stringify(id)}. \`qualitylayer done\` names each open thing with its id.`,

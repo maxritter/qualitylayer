@@ -72,6 +72,8 @@ export type ScreenRow = EvidenceSource & {
   /** The digest of the stored file's bytes. */
   shotDigest: string | null
   buildRevision: string
+  /** The code itself, whatever commit held it. */
+  content?: string
   at: number
   waitFor?: string
   crop?: string
@@ -88,6 +90,7 @@ export type AddedRow = EvidenceSource & {
   imageWidth?: number
   imageHeight?: number
   buildRevision: string
+  content?: string
   at: number
 }
 
@@ -96,7 +99,7 @@ export type EvidenceRow = ScreenRow | AddedRow
 /** Opens what a record from before the build is bound to: the commit that stood then. */
 export const BEFORE = "before:"
 
-/** Taken before the Plan was approved: it shows the state before the change and proves no point. */
+/** Taken before the build changed anything: it shows the state before the change and proves no point. */
 export const isBefore = ({ buildRevision }: Pick<EvidenceRow, "buildRevision">): boolean =>
   buildRevision.startsWith(BEFORE)
 

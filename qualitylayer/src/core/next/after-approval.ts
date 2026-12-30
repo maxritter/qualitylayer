@@ -5,6 +5,7 @@ import type { Ctx } from "../../ctx.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { readGate } from "../gate/gate.ts"
 import type { RepoRef } from "../paths.ts"
+import { notApprovedWords } from "../ship/approved-change.ts"
 import { requestAsked } from "../ship/choice.ts"
 import { requestWords, unsureWords } from "../ship/publish-choices.ts"
 import { openedByHand } from "../ship/publish-facts.ts"
@@ -38,13 +39,15 @@ export async function afterApproval(
       message: "The change is approved, and the App opens its pull request.",
       then_do: shipCommand(task.slug),
     }
-  const unsure = (await readGate(ctx, task))?.approvedChange?.unsure
+  const change = (await readGate(ctx, task))?.approvedChange
+  const unsure = change?.unsure
+  const out = await notApprovedWords(ctx, now ?? task, change?.open)
   const first = unsure
     ? ` First tell them, before anything is committed: ${unsureWords(unsure)}`
     : ""
   const request = requestWords(task.slug, await openedByHand(ctx, task))
   return {
-    message: `The change is approved${shipped ? "; nothing is left to run" : ""}.${first} Only when their words ask for the pull request too, ${request}`,
+    message: `The change is approved${shipped ? "; nothing is left to run" : ""}.${out === "" ? "" : ` Tell them: ${out}`}${first} Only when their words ask for the pull request too, ${request}`,
     ...(shipped ? {} : { then_do: "qualitylayer next" }),
   }
 }

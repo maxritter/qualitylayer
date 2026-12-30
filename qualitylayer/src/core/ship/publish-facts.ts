@@ -6,6 +6,7 @@ import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { senderOf } from "../integrations/approval-git.ts"
 import type { ReviewDestination } from "../integrations/review-destination.ts"
 import type { Task } from "../task/store.ts"
+import { notApprovedWords } from "./approved-change.ts"
 import { dirtyPaths } from "./change-paths.ts"
 import { askingGit, personGit } from "./person-git.ts"
 import { describePictured, type PicturedText } from "./pr-body.ts"
@@ -52,6 +53,8 @@ export type PublishFacts = {
   files: { path: string; status: "added" | "changed" | "deleted" }[]
   /** The ones among them that may hold more than this task's work. */
   unsure?: string[]
+  /** What the checkout holds beside the approved files, and why it stays there. */
+  left?: string
   /** Other changed files in the checkout: they stay as they are. */
   others: string[]
   message: string
@@ -215,6 +218,7 @@ export async function publishFacts(
     way.how === "create" && pictureLink(target) !== null ? await describePictured(ctx, task) : null
   const blocked = await blockedBy(ctx, task, subject)
   const later = await laterThan(ctx, task, subject)
+  const left = await notApprovedWords(ctx, task, subject.change.open)
   // A commit goes to the branch that is checked out; one that is made already stays on its own.
   const goesTo = uncommitted(subject).length > 0 ? subject.here : subject.branch
   return ok({
@@ -231,6 +235,7 @@ export async function publishFacts(
     commits: await commitsOf(ctx, task, subject),
     files: await filesOf(ctx, task, subject),
     ...(subject.change.unsure ? { unsure: subject.change.unsure } : {}),
+    ...(left === "" ? {} : { left }),
     others: await otherFiles(ctx, task, uncommitted(subject)),
     message: await commitMessage(ctx, task),
     ...(pictured === null ? {} : { pictured }),

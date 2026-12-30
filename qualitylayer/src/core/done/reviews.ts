@@ -10,6 +10,7 @@ import { type DonePoint, doneMeansOf } from "../docs/done-means.ts"
 import { fileRevision } from "../git/entry-revision.ts"
 import { secondCode } from "../git/second-code.ts"
 import { buildOwnPaths, taskFiles } from "../git/task-change.ts"
+import { SENSITIVE_REVIEW_PATH } from "../review-modes.ts"
 import type { Task } from "../task/store.ts"
 import type { VerdictEntry } from "../verdicts.ts"
 import { readAllVerdictEntries, verdictsPath } from "../verdicts-read.ts"
@@ -34,6 +35,9 @@ export type Review = {
   again?: string[]
 }
 
+/** Who read the change where helpers are set to this session: nobody fresh. */
+export const BUILT_HERE = "the session that built it"
+
 /** How a reviewer ended, with the files as they were then. */
 export type Ended = {
   result: "pass" | "fail"
@@ -42,7 +46,7 @@ export type Ended = {
   files: Files
   /** Its answer in full, in the task folder. */
   answer?: string
-  /** The answer says neither what it found nor that it found nothing. */
+  /** The answer holds lines nobody can sort, or says neither what it found nor that it found nothing. */
   unread?: true
 }
 
@@ -93,14 +97,25 @@ export const movedFiles = (then: Files, now: Files): string[] =>
     .filter((path) => then[path] !== now[path])
     .sort()
 
-const BESIDE =
-  /(^|\/)(tests?|__tests__|specs?|docs)\/|[._](test|spec)s?\.[^/]+$|(^|\/)test_[^/]+$|\.(md|mdx|rst|txt)$/i
+const TESTS = /(^|\/)(tests?|__tests__|specs?)\/|[._](test|spec)s?\.[^/]+$|(^|\/)test_[^/]+$/i
 /** .NET and JVM projects name tests `FooTests.cs` in `Foo.Tests/`; case kept, so `contests/` is not one. */
-const BESIDE_CASED = /Tests\/|Tests?\.[^/]+$/
+const TESTS_CASED = /Tests\/|Tests?\.[^/]+$/
+/** Text and pictures: what else stands under `docs/` (a site, its functions) runs. */
+const DOCS =
+  /\.(md|mdx|rst|adoc)$|(^|\/)docs\/.*\.(txt|png|jpe?g|gif|webp|avif|svg|pdf)$|(^|\/)(readme|changelog|changes|licen[cs]e|notice|authors)[^/]*\.txt$/i
+/** Named like a text, and read by a build or an installer. */
+const BUILD_TEXT =
+  /(^|\/)([^/]*(requirements|constraints)[^/]*|requirements\/[^/]+|CMakeLists)\.txt$/i
 
 /** Tests and docs, which a reviewer may add and which run nothing. What steers an agent is no doc. */
 export const besideCode = (path: string): boolean =>
-  (BESIDE.test(path) || BESIDE_CASED.test(path)) && agentControlPaths([path]).length === 0
+  [TESTS, TESTS_CASED, DOCS].some((kind) => kind.test(path)) &&
+  !BUILD_TEXT.test(path) &&
+  agentControlPaths([path]).length === 0
+
+/** A place somebody else always reads, whatever kind of file stands there. */
+export const sensitivePath = (path: string): boolean =>
+  SENSITIVE_REVIEW_PATH.test(path) || agentControlPaths([path]).length > 0
 
 /** What the independent reviewer fails has to be fixed; of the security review's, critical and high. */
 const blocks = (seat: OwnSeat, text: string): boolean =>
@@ -123,19 +138,20 @@ export function findingsOf(seat: OwnSeat, entries: readonly VerdictEntry[]): Fin
   })
 }
 
-/** What the reviewers of a seat said of each point, the latest last. */
+/** What the reviewers of a seat said of each point, the latest last; `self` where the session read its own work. */
 export async function pointVerdicts(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
   seat: OwnSeat = "independent",
-): Promise<{ n: number; outcome: string; entry: VerdictEntry; ended: boolean }[]> {
+): Promise<{ n: number; outcome: string; entry: VerdictEntry; ended: boolean; self: boolean }[]> {
   const said = []
   for (const review of (await readReviews(ctx, task)).filter((each) => each.seat === seat)) {
     const lines = await readAllVerdictEntries(ctx, task, review.id)
-    const ended = (await readEnded(ctx, task, review.id)) !== null
+    const end = await readEnded(ctx, task, review.id)
+    const how = { ended: end !== null, self: end?.judge === BUILT_HERE }
     for (const { n, outcome } of review.points) {
       const entry = lines.find(({ item }) => item === `done:${n}`)
-      if (entry !== undefined) said.push({ n, outcome, entry, ended })
+      if (entry !== undefined) said.push({ n, outcome, entry, ...how })
     }
   }
   return said

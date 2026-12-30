@@ -227,7 +227,7 @@ describe("the commit", () => {
     const opened = await facts()
     await write("calc.py", "times\n")
     const seen = (await facts()).blocked
-    expect(seen).toMatchObject({ why: "calc.py changed after your approval." })
+    expect(seen).toMatchObject({ why: "calc.py changed after the review." })
     if (!seen?.since) throw new Error("no way on")
     expect((await landingView(ctx, task))?.uncommitted?.now).toBe(seen.since.head)
     /** Every way out of the sheet, with what it showed when it was opened. */

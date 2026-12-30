@@ -6,13 +6,11 @@ import { randomUUID } from "node:crypto"
 import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { salt } from "../briefs.ts"
-import { agentControlPaths } from "../code-quality/scanners/agent-controls.ts"
 import { independentReviewModeOf, securityScansModeOf } from "../config.ts"
 import { type DonePoint, doneMeansOf } from "../docs/done-means.ts"
 import { taskConfig } from "../factory/task-settings.ts"
 import { addedReviewers, openFactoryItems } from "../factory-runtime/verify-stage.ts"
 import { helperLines, startHelpers } from "../helpers.ts"
-import { SENSITIVE_REVIEW_PATH } from "../review-modes.ts"
 import { patchReadme, readEvents, type Task } from "../task/store.ts"
 import { readAllVerdictEntries } from "../verdicts-read.ts"
 import { briefOf, fileBriefs, type OwnBrief } from "./review-briefs.ts"
@@ -29,6 +27,7 @@ import {
   type Review,
   readEnded,
   readReviews,
+  sensitivePath,
 } from "./reviews.ts"
 import { reasonOf } from "./risk.ts"
 import { readRounds } from "./rounds.ts"
@@ -78,11 +77,12 @@ export async function leftOf(ctx: Ctx, task: Task): Promise<Set<unknown>> {
 /** What of the change moved so that a pass has to be looked at again. */
 function movedSince(review: Review, ended: Ended, now: Files): string[] {
   const code = movedFiles(review.files, now).filter((path) => !besideCode(path))
-  if (review.seat === "independent" || ended.result === "fail") return code
+  // A test or a text in a sensitive place counts too, once it moved after the reviewer's own additions.
+  const sensitive = movedFiles(ended.files, now).filter(sensitivePath)
+  const moved = [...new Set([...code, ...sensitive])].sort()
+  if (review.seat === "independent" || ended.result === "fail") return moved
   // The security reviewer reads again what is sensitive; the rest is the independent reviewer's.
-  return code.filter(
-    (path) => SENSITIVE_REVIEW_PATH.test(path) || agentControlPaths([path]).length > 0,
-  )
+  return moved.filter(sensitivePath)
 }
 
 async function seatState(
@@ -101,40 +101,41 @@ async function seatState(
     ({ id, point }) => !left.has(point === undefined ? id : words.get(point)),
   )
   const added = seat === "independent" ? await newPoints(ctx, task) : []
-  // Its answer says neither what it found nor that it found nothing: the session reads it once.
-  const unread = `review:${review.id.slice(0, 8)}`
-  if (ended.unread && !left.has(unread) && movedFiles(ended.files, now).length === 0)
-    return {
-      state: "open",
-      open: [
+  // Its own tests came with the review; a fix is what moved after it ended.
+  const fixed = movedFiles(ended.files, now).length > 0
+  // Its answer holds more than the lines it was asked for: the session reads it once, or somebody reads
+  // the change again. It never settles by itself.
+  const id = `review:${review.id.slice(0, 8)}`
+  const unread = ended.unread === true && !left.has(id)
+  const toRead: MissingItem[] = unread
+    ? [
         {
-          id: unread,
-          what: `${NAMES[seat]}: its answer names neither a bug nor that there is none. Read it and fix what it says`,
+          id,
+          what: `${NAMES[seat]}: its answer says more than QualityLayer can sort. Read all of it and fix what it finds`,
           ...(ended.answer === undefined ? {} : { log: ended.answer }),
           leave: true,
         },
-      ],
-    }
+      ]
+    : []
   const failed = found.map(({ text, point }) =>
     point === undefined ? text : `Point ${point}: ${text}`,
   )
   const points = (await doneMeansOf(ctx, task)).filter(
     ({ n }) => found.some(({ point }) => point === n) || added.some((point) => point.n === n),
   )
-  // Its own tests came with the review; a fix is what moved after it ended.
-  const fixed = movedFiles(ended.files, now).length > 0
-  if (found.length > 0 && !fixed)
-    return {
-      state: "open",
-      open: found.map(({ id, text }) => ({
-        id,
-        what: `${NAMES[seat]}: ${JSON.stringify(text)}`,
-        leave: true,
-      })),
-    }
+  const open = [
+    ...toRead,
+    ...found.map(({ id, text }) => ({
+      id,
+      what: `${NAMES[seat]}: ${JSON.stringify(text)}`,
+      leave: true,
+    })),
+  ]
+  if (open.length > 0 && !fixed) return { state: "open", open }
   const moved = movedSince(review, ended, now)
-  return found.length > 0 || moved.length > 0 || added.length > 0
-    ? { state: "again", failed, points, moved }
+  const whole = unread ? [`What it said is in ${ended.answer ?? "its answer"}.`] : []
+  return open.length + moved.length + added.length > 0
+    ? { state: "again", failed: [...failed, ...whole], points, moved }
     : { state: "settled" }
 }
 
@@ -168,7 +169,7 @@ export async function review(ctx: Ctx, task: Task): Promise<Result<ReviewState>>
     if (state.state === "working") atWork.push(await atWorkLine(ctx, task, state.review))
     else if (state.state === "open") open.push(...state.open)
     else if (state.state !== "settled")
-      wanted.push(await newReview(ctx, task, seat, now, all, state))
+      wanted.push(await newReview(ctx, task, { seat, files: now, all }, state))
   }
   const second = await secondOpinion(ctx, task)
   if (second.working !== undefined) atWork.push(second.working)
@@ -192,9 +193,7 @@ export async function review(ctx: Ctx, task: Task): Promise<Result<ReviewState>>
 async function newReview(
   ctx: Ctx,
   task: Task,
-  seat: OwnSeat,
-  files: Files,
-  all: readonly Review[],
+  { seat, files, all }: { seat: OwnSeat; files: Files; all: readonly Review[] },
   state: Extract<SeatState, { state: "first" | "again" }>,
 ): Promise<OwnBrief> {
   const points = state.state === "first" ? await doneMeansOf(ctx, task) : state.points

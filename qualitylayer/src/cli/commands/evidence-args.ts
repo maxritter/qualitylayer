@@ -8,7 +8,7 @@ import {
   isEvidenceMode,
   isRunId,
 } from "../../core/review/screen-evidence.ts"
-import { takenOn } from "../../core/review/taken-on.ts"
+import { type TakenOn, takenOn } from "../../core/review/taken-on.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 
@@ -59,7 +59,7 @@ export function evidenceSource(flags: Flags): EvidenceSource | string {
   return typeof shown === "string" ? shown : { run, ...shown, mode }
 }
 
-export type TakenSource = EvidenceSource & { buildRevision: string }
+export type TakenSource = EvidenceSource & TakenOn
 
 /**
  * The source with the code it shows and the words its point has now: a point that is reworded later is no
@@ -71,9 +71,8 @@ export async function takenSource(
   from: EvidenceSource,
 ): Promise<Result<TakenSource>> {
   const { run, mode } = from
-  const revision = await takenOn(ctx, task).catch((cause: Error) => cause)
-  if (revision instanceof Error) return bad(revision.message)
-  const taken = { buildRevision: revision }
+  const taken = await takenOn(ctx, task).catch((cause: Error) => cause)
+  if (taken instanceof Error) return bad(taken.message)
   if (isBefore(taken)) return ok({ run, mode, ...taken })
   if (from.point === undefined) return ok({ ...from, ...taken })
   const point = await pointNamed(ctx, task, from.point)
@@ -84,6 +83,6 @@ export async function takenSource(
 export const beforeNote = (row: { buildRevision: string }): { note?: string } =>
   isBefore(row)
     ? {
-        note: "Taken before the Plan is approved: it is kept as the state before the change and proves no Done means sentence.",
+        note: "Taken before the build changed anything: it is kept as the state before the change and proves no Done means sentence.",
       }
     : {}

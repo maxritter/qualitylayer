@@ -23,7 +23,12 @@ export type ProofRow = {
   state: ProofRowState
   words: string
   /** What proved it, where one thing did. */
-  proof?: { by: "command" | "reviewer" | "person" | "picture"; command?: string }
+  proof?: {
+    by: "command" | "reviewer" | "person" | "picture"
+    command?: string
+    /** The picture shows the change as it was before the last edit. */
+    old?: true
+  }
   /** What the reviewer said it ran and saw, or what is wrong. */
   said?: string
   /** What the state alone does not say: how it was shown, or why it is open. */

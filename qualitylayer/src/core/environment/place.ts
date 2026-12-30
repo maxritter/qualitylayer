@@ -111,10 +111,21 @@ export async function copyInto(
 
 const SECRET_MIN = 8
 
+/** A value without its quotation marks, or without the comment or comma behind it. */
+function bareValue(value: string): string {
+  const mark = value.charAt(0)
+  const end = mark === '"' || mark === "'" ? value.indexOf(mark, 1) : -1
+  if (end > 0) return value.slice(1, end)
+  const comment = value.search(/\s#/)
+  if (comment >= 0) return value.slice(0, comment).trimEnd()
+  return value.endsWith(",") ? value.slice(0, -1) : value
+}
+
 /** What a line of a file with secrets may hide: its value, the password in an address, or all of it. */
 function secretsOf(line: string): string[] {
-  const value = /^[^=:]*[=:]\s*(.*)$/.exec(line)?.[1] ?? ""
-  const quoted = /^(["'])(.*?)\1/.exec(value)?.[2] ?? value.replace(/\s+#.*$|,$/, "")
+  const at = line.search(/[=:]/)
+  const value = at < 0 ? "" : line.slice(at + 1).trimStart()
+  const quoted = bareValue(value)
   const password = /:\/\/[^\s/:@]*:([^\s@]+)@/.exec(line)?.[1] ?? ""
   return [line, value, quoted, password]
 }

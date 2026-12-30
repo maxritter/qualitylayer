@@ -14,13 +14,13 @@ Fill in `{plan_doc}`: what will be different and for whom; **Done means**, numbe
 
 ## Build
 
-Unless it is a small fix, cut the plan into slices before you write code: each one thing somebody can try on its own, from the screen down to the data, rather than a layer of the code, with a few tasks in plain words, as a checklist in `{implement_doc}` (`## 1. <slice>`, below it `- [ ] <task>`). The person follows the build there, so tick each task off as soon as it is done. Change the slices whenever you like; nothing checks them.
+Unless it is a small fix, cut the plan into slices before you write code: each one thing somebody can try on its own, from the screen down to the data, rather than a layer of the code, with a few tasks in plain words, as a checklist in `{implement_doc}` (`## 1. <slice>`, below it `- [ ] <task>`). The person follows the build there, so tick each task off as soon as it is done. Change the slices whenever you like.
 
-Build it and test it as you would for yourself, in the running product where there is one, and leave the changes in the working tree. Fix what stands in the way, also a check that was red before. Before a step that costs money or cannot be undone, let another agent read the code (`qualitylayer review ask`). What you decided yourself you may change: say so with `qualitylayer plan amend --by agent --note "<what and why>"`. What they approved changes only with them: ask, then `--by user --asked "<their words>"`. If only the person can help (a login, a right, a contradiction in the request), ask and go on with the rest.
+Build it and test it as you would for yourself, in the running product where there is one, and leave the changes in the working tree. Fix what stands in the way, also a check that was red before. Stop only processes you started, by their id. Before a step that costs money or cannot be undone, let another agent read the code (`qualitylayer review ask`). What you decided yourself you may change: say so with `qualitylayer plan amend --by agent --note "<what and why>"`. What they approved changes only with them: ask, then `--by user --asked "<their words>"`. If only the person can help (a login, a right, a contradiction in the request), ask and go on with the rest.
 
 ## Show
 
-While you test, keep what proves each point of Done means: `qualitylayer evidence shot <name> --url <local address> --point <n>`, `evidence add <file> --point <n>`, or `evidence add --point <n> -- <command>` for a command QualityLayer runs itself. Draw the result page where it shows more than the approved one. Then run `qualitylayer done`: it runs the project's checks and scans on the code as it stands, names what is missing, and opens the person's review when nothing is. Fix and run it again as often as it takes; never ask whether to go on. When it hands you a reviewer's brief, give it to a fresh helper and work through what comes back. What truly cannot be fixed stays red, with your reason.
+While you test, keep what proves each point of Done means: `qualitylayer evidence shot <name> --url <local address> --point <n>`, `evidence add <file> --point <n>`, or `evidence add --point <n> -- <command>` for a command QualityLayer runs itself. Draw the result page where it shows more than the approved one. Then run `qualitylayer done`: it runs the project's checks and scans on the code, names what is missing, and opens the person's review when nothing is. Fix and run it again as often as it takes; never ask whether to go on. When it hands you a reviewer's brief, give it to a fresh helper and work through what comes back. What cannot be fixed stays red, with your reason.
 
 ## The pages
 
@@ -31,4 +31,4 @@ Draw them in the project's own look, so that a colleague gets it in a minute: le
 
 The App shows the whole page, light and dark, 650 to 1200 px wide: no viewport heights, nothing fixed. Others may read it, so no local paths or notes to yourself. These marks work: `<img data-ql-evidence="evidence/<file>">` for a recorded screenshot, `<pre class="mermaid">` for a diagram (no colours of your own), `data-ql-view="<caption>"` on each view of a switch, `data-ql-code="<changed file>"` on a part that opens its code. `qualitylayer artifact check <name> --render` draws it whole in both themes: look at the pictures.
 
-`qualitylayer next` says where the task stands, at any time.
+`qualitylayer next` says where the task stands.

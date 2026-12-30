@@ -7,6 +7,7 @@ import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { taskRuntimeDirs } from "../paths.ts"
 import type { Task } from "../task/store.ts"
+import { trimEndCharacters } from "../text-boundaries.ts"
 import { requestName } from "./pr-address.ts"
 import { readPullRequestRecord, recordPath } from "./pr-record.ts"
 
@@ -125,7 +126,7 @@ export async function dropRequest(ctx: Ctx, request: Task): Promise<Result<null>
   return ok(null)
 }
 
-const alike = (url: string) => url.toLowerCase().replace(/\/+$/, "")
+const alike = (url: string) => trimEndCharacters(url.toLowerCase(), "/")
 
 /** Every request a task on this computer follows. */
 async function* requestsHere(ctx: Ctx): AsyncGenerator<Task> {

@@ -5,6 +5,7 @@
 
 import type { DocBlock, Marker } from "../docs/markers.ts"
 import type { Step } from "../docs/names.ts"
+import type { Slice } from "../docs/slices.ts"
 
 /** One marked section of a step document, as the page draws it. */
 export type PageMarker = Marker & {
@@ -28,6 +29,8 @@ export type StepPage = {
   blocks: DocBlock[]
   /** Marker lines written wrong: unclosed, unknown, nested. */
   problems: { line: number; message: string }[]
+  /** The build's file only: the slices the agent keeps there; none where it keeps none. */
+  slices?: Slice[]
   /** A page QualityLayer writes whole that an agent changed: it stays until it is deleted. */
   edited: boolean
 }

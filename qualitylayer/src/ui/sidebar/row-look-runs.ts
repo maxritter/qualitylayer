@@ -58,7 +58,6 @@ export function sessionRowLook(
   return {
     build,
     mark: stopped && !neutral ? "stop" : look.mark,
-    title: session.line,
     sub: needsLine(session),
     state: stopped && neutral ? "ended" : look.state,
     tone: stopped && !neutral ? "red" : look.tone,
@@ -110,7 +109,6 @@ export function waitingRunLook(
   return {
     build: waitingRun,
     mark: "you",
-    title: line,
     sub: line,
     state: "waits-for-you",
     tone: "amb",
@@ -124,7 +122,6 @@ export function buildStoppedLook(build: RunWindow, asked: boolean): RowLook {
   return {
     build,
     mark: asked ? "open" : "stop",
-    title: STOPPED_LABEL,
     sub: STOPPED_LABEL,
     state: asked ? "ended" : "stopped",
     tone: asked ? null : "red",
@@ -138,7 +135,6 @@ export function plannerStoppedLook(planner: RunWindow): RowLook {
   return {
     build: undefined,
     mark: "stop",
-    title: line,
     sub: line,
     state: "stopped",
     tone: "red",

@@ -1,6 +1,3 @@
-// Shared v1 wire contract for the Interaction Rethink build. Frozen after the skeleton commit.
-// Runtime implementations belong to one lane each; absent facts stay null, never invented.
-import type { Artifact } from "../core/artifact/format.ts"
 import type { FlowStepId } from "../core/flow.ts"
 import type { Comment } from "../core/gate/comments.ts"
 import type { Item } from "../core/items.ts"
@@ -8,7 +5,6 @@ import type { LiveSignals } from "../core/live/liveness.ts"
 import type { AnsweredQuestion, Question } from "../core/task/question.ts"
 import type { ThreadReply } from "../core/team/thread-publication.ts"
 import type { FactoryAttentionKind, FactoryAttentionTarget } from "../factory-contracts.ts"
-import type { DocEntry } from "../server/api.ts"
 
 export type AgentState = "working" | "waits-for-you" | "quiet" | "stopped" | "step-done"
 
@@ -141,17 +137,6 @@ export type DeliveryReceipt = {
   note?: string
   labels?: string[]
 }
-// The storage authority remains task/point-confirmations.ts and Item.changedFrom/digest.
-export type PointAgreement = {
-  item: string
-  point: number
-  text: string
-  hash: string
-  agreedText: string | null
-  agreedHash: string | null
-  at: number | null
-  state: "open" | "agreed" | "changed"
-}
 export type AgentStatus = {
   state: AgentState
   agent: string | null
@@ -191,7 +176,6 @@ export type TurnSnapshot = {
   withdrawn?: AnsweredQuestion[]
   links: QuestionPointLink[]
   items: Item[]
-  agreements: PointAgreement[]
   receipts: DeliveryReceipt[]
 }
 export type ShellSnapshot = {
@@ -244,23 +228,4 @@ export type CommentThread = {
   delivery: "with-approval" | "immediate" | "saved"
   /** Where the person's newest comment stands (sent, queued, helper answering, answered…); planning documents. */
   handling?: import("../core/comment-handling.ts").CommentHandling
-}
-export type DocsSnapshot = {
-  documents: DocEntry[]
-  threads: CommentThread[]
-  artifacts: Artifact[]
-}
-export type InteractionCapabilities = {
-  batches: boolean
-  status: boolean
-  homeFacts: boolean
-  threads: boolean
-}
-export type InteractionSnapshot = {
-  version: 1
-  taskId: string
-  capabilities: InteractionCapabilities
-  turn: TurnSnapshot
-  shell: ShellSnapshot
-  docs: DocsSnapshot
 }

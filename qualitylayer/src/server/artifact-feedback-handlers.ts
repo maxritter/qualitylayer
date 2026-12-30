@@ -12,12 +12,10 @@ import { attachmentDir, type Incoming } from "../core/interaction-docs/attachmen
 import { asComment, readTeamComments } from "../core/team/comments.ts"
 import type { Ctx } from "../ctx.ts"
 import type { CommentThread } from "../interaction/contracts.ts"
-import type { locate } from "./api.ts"
 import { resolveArtifactAgentContext } from "./artifact-agent.ts"
 import type { ArtifactFeedbackAddress } from "./artifact-feedback.ts"
 import { packFolderPage } from "./artifact-pack.ts"
 import { type Located, spotOf } from "./artifacts.ts"
-import { tellOutsideAgent } from "./comment-wake.ts"
 import { serveCommentAttachment } from "./interaction-docs-read.ts"
 
 export type FeedbackHolder = ReturnType<typeof commentsHolder>
@@ -164,22 +162,10 @@ async function verifyNewThreadRevision(
   return missingPage ? failFeedback("This pin names a page outside this artifact.") : null
 }
 
-function artifactLabel(file: string): string {
-  return (
-    folderArtifactOf(file)?.name ??
-    file
-      .replace(/\.html$/, "")
-      .split("/")
-      .at(-1) ??
-    file
-  )
-}
-
 export type CreateThreadContext = {
   ctx: Ctx
   address: ArtifactFeedbackAddress
   holder: FeedbackHolder
-  task: Awaited<ReturnType<typeof locate>> | undefined
   backstop: () => Promise<void>
 }
 
@@ -203,18 +189,6 @@ export async function handleCreateThreadPost(
     artifactRevision: body.revision as string | undefined,
     files,
   })
-  if (thread.handling !== undefined) {
-    await env.backstop()
-    const fresh = thread.comments.at(-1)
-    if (env.task?.ok && fresh !== undefined) {
-      await tellOutsideAgent(
-        env.ctx,
-        env.task.data.task,
-        [fresh.id],
-        env.address.file,
-        artifactLabel(env.address.file),
-      )
-    }
-  }
+  if (thread.handling !== undefined) await env.backstop()
   return Response.json({ ok: true, thread })
 }

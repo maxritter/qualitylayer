@@ -300,7 +300,6 @@ export function appGateRequest(
       ...(model ? { model } : {}),
       effort:
         agent === "codex" || agent === "claude-code" ? profileEffort(policy) : QUALIFICATION_EFFORT,
-      windowMode: "open",
     },
     cols: 100,
     rows: 30,

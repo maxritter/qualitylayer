@@ -6,16 +6,3 @@ export type InteractionRoute = (
   path: string[],
   request: Request,
 ) => Promise<Response | null>
-export function laneStub(lane: string): Response {
-  return Response.json(
-    {
-      ok: false,
-      error: {
-        code: "not_implemented",
-        lane,
-        message: `The ${lane} build lane has not implemented this route yet.`,
-      },
-    },
-    { status: 501, headers: { "cache-control": "no-store" } },
-  )
-}

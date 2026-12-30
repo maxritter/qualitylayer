@@ -4,7 +4,6 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryRef } from "../../factory-contracts.ts"
-import type { FactoryEnginePort } from "../factory/ports.ts"
 import {
   type LocalAutomationToggleRecord,
   readFactoriesLocalState,
@@ -63,10 +62,10 @@ export async function* enabledAutomations(
 /** What a tick needs from the factory as it is now; null when it no longer runs this automation. */
 export async function currentDefinition(
   ctx: Ctx,
-  engine: Pick<FactoryEnginePort, "loadFactory">,
   { ref, automationId }: Pick<EnabledAutomation, "automationId" | "ref">,
 ) {
-  const loaded = await engine.loadFactory(ctx, ref).catch(() => null)
+  const { factoryEngine } = await import("../factory/index.ts")
+  const loaded = await factoryEngine.loadFactory(ctx, ref).catch(() => null)
   const automation = loaded?.spec.automations[automationId]
   if (!loaded?.spec.valid || !automation?.enabledInDefinition) return null
   const { spec, rawFiles, treeDigest } = loaded
@@ -99,7 +98,6 @@ export async function consentEnded(
   const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automationId)
   if (!local?.enabledLocally) return "Its trigger was switched off."
   if (local.frozen?.id !== consent.frozen.id) return "Its trigger was switched on anew."
-  const { factoryEngine } = await import("../factory/index.ts")
-  const now = await currentDefinition(ctx, factoryEngine, enabled)
+  const now = await currentDefinition(ctx, enabled)
   return now?.definitionDigest === consent.digest ? null : CONSENT_CHANGED
 }

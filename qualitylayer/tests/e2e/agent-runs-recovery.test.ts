@@ -37,7 +37,7 @@ async function fixture() {
     purpose: { kind: "task", task: "synthetic~task", phase: "planning" },
     nativeSession: "saved-native",
     idempotencyKey: "recovery",
-    settings: { perm: "own", typeFrom: "keyPaired", onQuit: "keep", windowMode: "fold" },
+    settings: { perm: "own", typeFrom: "keyPaired", onQuit: "keep" },
   })
   const record = updateRun(ctx.home, run.id, 1, { status: "running", host: dead })
   writeHost(ctx.home, run.id, {
@@ -357,7 +357,7 @@ test("raw shells, Other, intentional stops and paused intent never restart autom
     { status: "stopped" },
     { status: "failed" },
     { status: "stopping" },
-    { settings: { perm: "own", typeFrom: "keyPaired", onQuit: "stop", windowMode: "fold" } },
+    { settings: { perm: "own", typeFrom: "keyPaired", onQuit: "stop" } },
     {
       intent: {
         version: 1,

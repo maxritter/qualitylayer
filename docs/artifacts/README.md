@@ -39,8 +39,6 @@ source with QualityLayer's React runtime and content policy. Model checks live i
 `qualitylayer/TESTING.md`. A prototype render does not prove an installed App.
 
 - [Demo story](demo-story.md): illustrative content shared by the App Model and source demo.
-- [Step pages](step-pages.md): the band rules the step-page code still cites, written for the seven steps (18 October 2026). The three-step workflow (`docs/plans/2026-11-11-three-step-workflow`) and the Workflow model supersede its step list and file order.
-- [Workflow benchmark](workflow-bench.md) and [results](workflow-bench-log.md): the method and recorded comparisons for requested workflow measurements.
 
 New project artifacts created by the CLI use this folder. They stay local by
 default; registered lasting artifacts have their own `.qualitylayer/artifacts/`

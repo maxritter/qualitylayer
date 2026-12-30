@@ -2,19 +2,11 @@
 // target sits in, scrolls to it and gives it the focus, so the keyboard and a screen reader land
 // where the eye does.
 
-import { sectionId } from "./sections.ts"
-
 /**
- * Scroll an item of the page into view and give it the focus. `target` is the element's id; when
- * the page does not draw it, `section` (a section's title) is the fallback, so a line that names a
- * section still lands there.
+ * Scroll an item of the page into view and give it the focus. `target` is the element's id.
  */
-export function jumpTo(target: string | HTMLElement, section?: string): void {
-  const el =
-    typeof target === "string"
-      ? (document.getElementById(target) ??
-        (section !== undefined ? document.getElementById(sectionId(section)) : null))
-      : target
+export function jumpTo(target: string | HTMLElement): void {
+  const el = typeof target === "string" ? document.getElementById(target) : target
   if (el === null) return
   for (let parent = el.parentElement; parent; parent = parent.parentElement)
     if (parent instanceof HTMLDetailsElement) parent.open = true

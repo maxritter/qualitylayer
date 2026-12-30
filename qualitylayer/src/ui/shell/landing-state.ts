@@ -19,6 +19,10 @@ export function hasUnsettledFinalApproval(task: Pick<TaskSummary, "stage" | "gat
 export const finalApproved = (task: Pick<TaskSummary, "stage" | "gate">): boolean =>
   task.stage === "shipped" || hasUnsettledFinalApproval(task)
 
+/** The change was finished without the person's approval, as they had asked for. */
+export const withoutThem = ({ gate }: Pick<TaskSummary, "gate">): boolean =>
+  gate?.target === "final" && gate.by === "auto-mode"
+
 /**
  * The message an approval given in the agent's chat rests on, for the words that say it is approved;
  * absent for one given in the App.
@@ -29,7 +33,8 @@ export function approvalMessage(
 ): string | undefined {
   const { gate } = task
   if (gate?.decision !== "approved" || (gate.target === "final") !== final) return undefined
-  return gate.asked ? `Approved in the chat: “${gate.asked}”` : undefined
+  if (!gate.asked) return undefined
+  return `${withoutThem(task) ? "You switched its approvals off" : "Approved in the chat"}: “${gate.asked}”`
 }
 
 /** A shipped task whose pull request is open: it stays under Open now, not under Shipped. */

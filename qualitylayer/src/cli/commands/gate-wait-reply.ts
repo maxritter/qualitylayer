@@ -39,9 +39,9 @@ async function approvedReply(ctx: Ctx, task: Task, approved: gate.GateFile): Pro
       then_do:
         "The Plan was approved in the QualityLayer App; the person chooses there where the build runs. End your turn.",
     }
-  // The wait wakes on the saved decision, often before its settle has moved the task to Implement:
-  // apply it here (settle runs once and waits for one in progress), so the stop honours the handover.
-  if (approved.settled !== true) await gate.settle(ctx, task, approved).catch(() => null)
+  // The wait wakes on the saved decision, and `settled` stands in it before the task has moved to
+  // Implement: settling applies it once and waits for one in progress, so the stop honours the handover.
+  await gate.settle(ctx, task, approved).catch(() => null)
   const stop = await planApprovedReply(ctx, task)
   if (stop === null)
     return {

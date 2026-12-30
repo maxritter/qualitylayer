@@ -132,14 +132,9 @@ async function withStepText({ ctx, task }: About, payload: NextPayload): Promise
 
 /**
  * A reply as it leaves: what the person said meanwhile (comments, App answers), the step's text with
- * the task's file names and helper briefs as files. `task`
- * extras are left out for a reply that is not about a task's step (a teammate's ask).
+ * the task's file names and helper briefs as files.
  */
-export async function served(
-  ctx: Ctx,
-  payload: NextPayload,
-  extras = true,
-): Promise<Result<NextPayload>> {
+export async function served(ctx: Ctx, payload: NextPayload): Promise<Result<NextPayload>> {
   const repo = await resolveRepo(ctx)
   const task =
     repo.ok && typeof payload.task === "string"
@@ -147,8 +142,7 @@ export async function served(
       : null
   const about: About = { ctx, repo: repo.ok ? repo.data : null, task }
   let reply = payload
-  if (extras)
-    for (const step of [withAppAnswers, withUpdateNotice]) reply = await step(about, reply)
+  for (const step of [withAppAnswers, withUpdateNotice]) reply = await step(about, reply)
   const named = await withStepText(about, withFileNames(about, reply))
   const final = reportingTo(ctx.home, named)
   const marked = await withFiles(about, final)

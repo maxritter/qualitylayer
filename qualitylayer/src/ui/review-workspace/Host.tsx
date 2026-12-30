@@ -3,7 +3,7 @@
 // a Files row, a Conversation chip, ⌘K. What it opened stands still while agents write; the row above
 // says when a newer version is there.
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { findingFileStamp, findingRequest } from "../../core/review/line-drafts.ts"
 import type { TaskDetail } from "../api.ts"
 import { openInEditor, useEditor } from "../files/editor.ts"
@@ -205,14 +205,8 @@ export function ReviewWorkspaceHost({
   shown?: string
 }) {
   const { task, api } = page
-  const [closed, setClosed] = useState(0)
-  const code = useTaskCodeRead({ api, task, activity, marked: closed })
+  const code = useTaskCodeRead({ api, task, activity })
   const asked = useOpenedCode(task.id, shown)
-  const open = asked !== null
-  // Viewed marks were set in it: they are counted again once it closed.
-  useEffect(() => {
-    if (open) return () => setClosed((n) => n + 1)
-  }, [open])
   if (asked === null) return null
   if (code.change === null)
     return <Opening reason={code.error?.message ?? null} retry={code.reload} />

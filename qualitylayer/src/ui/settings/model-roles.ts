@@ -103,7 +103,6 @@ export type MachineRoleBinding = {
   model: string
   effort: EffortChoice
   recommendedModel: string
-  recommendedEffort: EffortChoice
   changed: boolean
 }
 
@@ -119,7 +118,6 @@ export function machineRoleBinding(
     model,
     effort,
     recommendedModel: def.model,
-    recommendedEffort: def.effort,
     changed: model !== def.model || (own && effort !== def.effort),
   }
 }

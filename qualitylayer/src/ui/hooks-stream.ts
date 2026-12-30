@@ -74,8 +74,7 @@ export function topicsOf(type: string, path = ""): EventTopic[] {
 
 let pageServerVersion: string | null = null
 
-export function serverReplaced(version: unknown, reset = false): boolean {
-  if (reset) pageServerVersion = null
+export function serverReplaced(version: unknown): boolean {
   if (typeof version !== "string" || version === "") return false
   if (pageServerVersion === null) {
     pageServerVersion = version

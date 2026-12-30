@@ -9,7 +9,6 @@ import {
 } from "../../src/workflow/asset-bundle.ts"
 import type {
   AssetDefinition,
-  AssetId,
   AssetSource,
   WorkflowBundle,
 } from "../../src/workflow/asset-contract.ts"
@@ -170,10 +169,6 @@ export async function generateWorkflowBundle(
         .digest("hex"),
     })
   return createAssetBundle(version, assets, composition)
-}
-
-export function assetTexts(bundle: WorkflowBundle): Record<AssetId, string> {
-  return Object.fromEntries(bundle.assets.map((asset) => [asset.id, asset.text]))
 }
 
 if (import.meta.main) {

@@ -92,16 +92,29 @@ export async function startTaskCmd(
   const { ctx: scoped, said } = launched.data
   const started = await executeStart(scoped, input)
   if (!started.ok) return started
-  if (said !== null) await keepWords(ctx, started.data as { task?: string }, said)
+  await keepWords(ctx, started.data as { task?: string }, { said, finalLetGo: input.finalLetGo })
   return withWords({ ...started, data: { ...(started.data as object), ...leftOut(input) } }, said)
 }
 
-/** The person's message that gave up an approval or a review stands in the record of the task. */
-async function keepWords(ctx: Ctx, { task }: { task?: string }, said: Said): Promise<void> {
+/** What the person gave up, with their message where an agent quoted one, stands in the record of the new task. */
+async function keepWords(
+  ctx: Ctx,
+  { task, already }: { task?: string; already?: boolean },
+  { said, finalLetGo }: { said: Said | null; finalLetGo: boolean },
+): Promise<void> {
+  if (task === undefined || already || (said === null && !finalLetGo)) return
   const repo = await resolveBoundRepo(ctx)
-  if (!repo.ok || task === undefined) return
+  if (!repo.ok) return
   const runtimeDir = taskRuntimeDir(ctx, repo.data.id, task)
-  await appendEvent(ctx, { runtimeDir }, { event: "approvals_given_up", asked: said.message })
+  await appendEvent(
+    ctx,
+    { runtimeDir },
+    {
+      event: "approvals_given_up",
+      ...(finalLetGo ? { final_approval: "skip" } : {}),
+      ...(said === null ? {} : { asked: said.message, said_at: said.at }),
+    },
+  )
 }
 
 /** What of a shared page stayed out of the task, by name. The names are somebody else's words. */

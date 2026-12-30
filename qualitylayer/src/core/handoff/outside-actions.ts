@@ -1,7 +1,5 @@
-import { join } from "node:path"
 import { type Ctx, err, type HarnessError, type Result } from "../../ctx.ts"
 import { AGENT_NAMES, isNativeAgent } from "../agents/ids.ts"
-import { liveDir, type ProcessRow } from "../live/record.ts"
 import { otherBuildLead } from "../next/build-lead.ts"
 import type { Missing } from "../next/refusal.ts"
 import type { RunRecord } from "../run/contracts.ts"
@@ -9,7 +7,7 @@ import { idleRunBoundary } from "../run/idle.ts"
 import { listRuns, readHost, updateRun } from "../run/registry.ts"
 import { sendToRun } from "../run/send-message.ts"
 import { sessionKey } from "../task/binding.ts"
-import { readSession, type Task } from "../task/store.ts"
+import type { Task } from "../task/store.ts"
 import { plannerFinishMessage } from "./finish-message.ts"
 import {
   BUILD_STEPS,
@@ -17,7 +15,6 @@ import {
   type OutsideBuild,
   outsideBuild,
   planningRun,
-  readJson,
   taskRuns,
 } from "./outside.ts"
 
@@ -112,15 +109,15 @@ export type ForeignLead = {
 /**
  * From `build start` on, the session that took the build (next/build-lead.ts) leads it and owns
  * its gates, up to the final approval; a planner whose build was handed off is finished. Null
- * when `key` leads, when the task is not in a build step, when no session took the build, or when
+ * when the caller leads, when the task is not in a build step, when no session took the build, or when
  * the caller has no session key (a person at a plain terminal). Otherwise the refusal naming the
  * lead's place, for `gate decide` and `question answered`.
  */
 export async function foreignBuildLead(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir" | "slug" | "repoId" | "stage" | "repoRoot">,
-  key: string | null = sessionKey(ctx.env),
 ): Promise<ForeignLead | null> {
+  const key = sessionKey(ctx.env)
   if (key === null || !BUILD_STEPS.has(task.stage)) return null
   if ((await otherBuildLead(ctx, task, key)) === null) return null
   const place = await builtPlace(ctx, task).catch(() => null)
@@ -158,49 +155,4 @@ export function foreignLeadRefusal(
     },
   ]
   return err({ code: "not_owner", message, missing } as HarnessError)
-}
-
-/** How a session outside the App is woken with a message: Codex takes one through its own queue. */
-export type OutsideWaker = (threadId: string, text: string, cwd: string) => "queued" | "waiting"
-
-/**
- * The person answered here a question the outside session asked in its terminal: wake that session
- * with the answer through QualityLayer's message path, so it goes on without waiting for the person
- * to type there. Codex is woken through its own queue; another agent picks the answer up at its next
- * QualityLayer call. Returns how it was told; never throws.
- */
-export async function wakeOutsideSession(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir" | "slug" | "repoId" | "stage" | "repoRoot">,
-  text: string,
-  wake?: OutsideWaker,
-): Promise<"queued" | "waiting" | "not-woken"> {
-  try {
-    if (!wake) return "not-woken"
-    const owner = await readJson<{ key?: unknown }>(
-      ctx,
-      join(liveDir(task.runtimeDir), "owner.json"),
-    )
-    const key =
-      typeof owner?.key === "string" && /^[a-f0-9]{16}$/.test(owner.key) ? owner.key : null
-    if (key === null) return "not-woken"
-    const hook = await readJson<{ run?: unknown }>(
-      ctx,
-      join(liveDir(task.runtimeDir), key, "hook.json"),
-    )
-    const proc =
-      hook?.run === undefined
-        ? await readJson<ProcessRow>(ctx, join(liveDir(task.runtimeDir), key, "process.json"))
-        : null
-    if (
-      proc?.agent !== "codex" ||
-      !proc.sessionId ||
-      !/^[A-Za-z0-9_-]{1,128}$/.test(proc.sessionId)
-    )
-      return "not-woken"
-    const recorded = await readSession(ctx, task)
-    return wake(proc.sessionId, text, recorded?.checkout ?? task.repoRoot)
-  } catch {
-    return "not-woken"
-  }
 }

@@ -30,7 +30,6 @@ import { isOutsideTask, useTaskSidebar } from "./task-view/useTaskSidebar.ts"
 import type { TaskDocReaderState } from "./task-view-reader.tsx"
 import { RAIL_FALLBACK, type TaskViewProps, VIEWS, viewOf } from "./task-view-types.ts"
 import { useTurnTask } from "./turn/projection.ts"
-import { turnLayoutFor } from "./turn/YourTurn.tsx"
 import { useAnswers } from "./useAnswers.ts"
 
 function isFileReaderView(opts: {
@@ -87,7 +86,7 @@ export function useTaskDocReaderState(opts: {
 }
 
 function useTaskViewIdentity(props: TaskViewProps) {
-  const { task: serverTask, doc, at, api, onArtifactContext, railSize = RAIL_FALLBACK } = props
+  const { task: serverTask, doc, at, onArtifactContext, railSize = RAIL_FALLBACK } = props
   const task = useTurnTask(serverTask)
   const terminalLayout = useTerminalLayout()
   const effectiveRailWidth = terminalLayout?.rightActive ? terminalLayout.width : railSize.width
@@ -106,7 +105,6 @@ function useTaskViewIdentity(props: TaskViewProps) {
       ? "Your agent"
       : AGENT_NAMES[startupRun.agent]
   const view = viewOf(task, doc)
-  const turnLayoutReady = turnLayoutFor(view, api, task.id)
   const artifactFile = artifactFileOfView(view)
   const bindArtifactContext = useCallback(
     (address: ArtifactFeedbackAddress, title: string) => onArtifactContext?.(address, title),
@@ -142,7 +140,6 @@ function useTaskViewIdentity(props: TaskViewProps) {
     startupRun,
     startupAgent,
     view,
-    turnLayoutReady,
     artifactFile,
     bindArtifactContext,
     isDoc,
@@ -214,10 +211,7 @@ export function useTaskViewModeAndData(props: TaskViewProps) {
   const { foreground, mounted } = useTaskLifecycleRefs(id.task.id, id.view, id.fullDocument)
   const compact = useViewportWidth() <= 820
   const { answers, answer, flush, clear } = useAnswers(api, id.task, reload)
-  const visibleTask = useMemo(
-    () => itemPreview(id.task, answers, id.turnLayoutReady),
-    [id.task, answers, id.turnLayoutReady],
-  )
+  const visibleTask = useMemo(() => itemPreview(id.task, answers), [id.task, answers])
   useEffect(() => {
     onVisibleTask?.(visibleTask)
   }, [visibleTask, onVisibleTask])

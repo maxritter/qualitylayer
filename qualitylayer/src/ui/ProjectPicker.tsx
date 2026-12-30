@@ -163,7 +163,6 @@ export function ProjectPicker({
   }
   const flow: FolderFlowActions = {
     api,
-    typedOnly,
     sequence,
     controller,
     setLoading,

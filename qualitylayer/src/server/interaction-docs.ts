@@ -1,27 +1,11 @@
 // DOCS owns this adapter and /interaction/docs/*; existing guarded document/artifact APIs stay.
 
-import { readThreads } from "../core/interaction-docs/threads.ts"
 import { isArchived } from "../core/task/archive.ts"
 import type { Ctx } from "../ctx.ts"
-import type { DocsSnapshot } from "../interaction/contracts.ts"
-import type { TaskDetail } from "./api.ts"
 import { locate } from "./api.ts"
-import { taskArtifacts } from "./artifacts.ts"
 import { docsPostRoute } from "./interaction-docs-post.ts"
 import { docsGetRoute, failDocs } from "./interaction-docs-read.ts"
 import type { InteractionRoute } from "./interaction-route.ts"
-
-export const docsCapabilities = { threads: true }
-
-export async function docsSnapshot(task: TaskDetail, ctx: Ctx): Promise<DocsSnapshot> {
-  const found = await locate(ctx, task.id)
-  const artifacts = await taskArtifacts(ctx, task.id)
-  return {
-    documents: task.docs,
-    threads: found.ok ? await readThreads(ctx, found.data.task) : [],
-    artifacts: artifacts.ok ? artifacts.data.task : [],
-  }
-}
 
 const POST_ACTIONS = new Set(["thread", "resolve", "reopen", "helper"])
 

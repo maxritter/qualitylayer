@@ -33,7 +33,7 @@ const root = await realpath(await mkdtemp(join(tmpdir(), "ql-personal-")))
 afterAll(() => rm(root, { recursive: true, force: true }))
 afterAll(cleanWorlds)
 
-test("a personal factory runs its own files in every repository, and a repository's of its name wins", async () => {
+test.concurrent("a personal factory runs its own files in every repository, and a repository's of its name wins", async () => {
   const repo = join(root, "repo")
   const home = join(root, "home", ".qualitylayer")
   const own = join(home, "factories", "mae")
@@ -119,7 +119,7 @@ x-qualitylayer: { enabledLocally: false, events: { via: polling }, task: none }
 ---
 `
 
-test("a person's own round has its trigger, takes no Plan, draws its component, and a red check holds its stage", async () => {
+test.concurrent("a person's own round has its trigger, takes no Plan, draws its component, and a red check holds its stage", async () => {
   const w = await world()
   const own = join(w.ctx.home, "factories", "round")
   const put = (path: string, text: string) => Bun.write(join(own, path), text)
@@ -245,7 +245,7 @@ blueprint:
       x-qualitylayer: { surface: verify }
 `
 
-test("a factory's own checks, review and approval run on `done`, and Standard's text of 16.0 in a copy is not served", async () => {
+test.concurrent("a factory's own checks, review and approval run on `done`, and Standard's text of 16.0 in a copy is not served", async () => {
   const w = await world()
   const own = join(w.ctx.home, "factories", "lane")
   const put = (path: string, text: string) => Bun.write(join(own, path), text)

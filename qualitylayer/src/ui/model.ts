@@ -9,7 +9,6 @@ export {
   autonomous,
   decidedGate,
   fileOf,
-  gateDocs,
   inReview,
   isClosed,
   isEarlier,
@@ -22,16 +21,14 @@ export {
   stepLabel,
   stepPhase,
   stepView,
-  taskTag,
   viewedStep,
 } from "./model-core.ts"
 export * from "./model-lists.ts"
 export * from "./model-notices.ts"
 export * from "./model-notifications.ts"
-export * from "./model-step.ts"
+export { approvalLockReason } from "./model-step-runs.ts"
 export * from "./model-tabs.ts"
 export {
-  commentTarget,
   defaultDoc,
   initialsOf,
   notesWorking,

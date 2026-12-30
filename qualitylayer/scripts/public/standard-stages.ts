@@ -35,6 +35,7 @@ function partOf(text: string, heading: string): string {
 export async function standardStageTexts(): Promise<Map<string, string>> {
   const text = (await phase("task"))
     .replaceAll("{plan_doc}", "01-plan.md")
+    .replaceAll("{implement_doc}", "02-implement.md")
     .replaceAll("{plan_page_name}", "page-plan")
     .replaceAll("{result_page_name}", "page-verify")
   const texts = new Map<string, string>()

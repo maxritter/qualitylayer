@@ -3,7 +3,6 @@ import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import { type Api, api as liveApi } from "../api.ts"
 import { useAskedThere } from "../asked-there.ts"
 import { setDocumentFullSize, setDocumentReturn } from "../docs/mode.ts"
-import { PLAN_TURN_READY } from "../docs/PlanTurn.tsx"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import {
   autonomous,
@@ -18,7 +17,6 @@ import {
 import { AgentTurn } from "../shell/AgentTurn.tsx"
 import { StepQuiet } from "../steps/StepQuiet.tsx"
 import { StepsAgentTurn } from "../steps/StepsAgentTurn.tsx"
-import { STEPS_TURN_READY, StepTurn } from "../steps/StepTurn.tsx"
 import { isFinalApprovalQuestion, isPlanApprovalQuestion } from "./ApproveCard.tsx"
 import { cancelBatchMore, useBatchActions, useTurnData } from "./actions.ts"
 import { FocusTurn } from "./FocusTurn.tsx"
@@ -27,16 +25,11 @@ import { HandedBack } from "./HandedBack.tsx"
 import { foldingTurn } from "./projection.ts"
 import { QuestionBatch } from "./QuestionBatch.tsx"
 
-export function turnLayoutFor(view: string, api: Api = liveApi, _taskId?: string): boolean {
+function turnLayoutFor(view: string, api: Api): boolean {
   if (api !== liveApi && api.currentTurnLayout !== true) return false
   const step = viewedStep(view)
-  if (step === "plan") return PLAN_TURN_READY
   // A factory's own stage asks like every other one: a question can come anywhere.
-  if (step === "implement" || step === "verify" || view.startsWith("stage:"))
-    // These controls come from TaskDetail; waiting for the first turn snapshot remounts
-    // the need card and discards any note the person already typed.
-    return STEPS_TURN_READY
-  return false
+  return step !== null || view.startsWith("stage:")
 }
 export function YourTurn(props: TaskSurfaceProps) {
   return <CurrentTurn {...props} />
@@ -178,7 +171,7 @@ function StepFallbackTurn({
     }
     return <GateTrack {...props} />
   }
-  if (step === "implement" || step === "verify") return <StepTurn {...props} />
+  if (step === "implement" || step === "verify") return <StepsAgentTurn {...props} />
   return <AgentTurn {...props} />
 }
 
@@ -186,7 +179,7 @@ function CurrentTurn(props: TaskSurfaceProps) {
   const turn = useTurnData(props.task, props.api, props.version + (props.activity ?? 0))
   const send = useBatchActions(props.task, props.reload)
   const future = stepPhase(props.task, props.view) === "future"
-  if (!future && !turnLayoutFor(props.view, props.api, props.task.id)) return null
+  if (!future && !turnLayoutFor(props.view, props.api)) return null
   const readDocument = () => {
     setDocumentReturn({ taskId: props.task.id, view: props.view })
     setDocumentFullSize(true)

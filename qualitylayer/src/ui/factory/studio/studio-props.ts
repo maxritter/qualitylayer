@@ -1,5 +1,5 @@
 // What the Factories page hands to the Studio of one factory.
-import type { FactoryBrowserApi, FactoryDiscoveryEntry } from "../../../factory-contracts.ts"
+import type { FactoryBrowserApi } from "../../../factory-contracts.ts"
 import type { StandardDefaultsApi } from "../../api-factories.ts"
 import type { CopyRequest } from "../FactoryCopyDialog.tsx"
 import type { FactoryNav, FactoryPageProps, FactoryProject } from "../FactoryPage.tsx"
@@ -15,7 +15,6 @@ export type StudioProps = FactoryPageProps & {
   api: FactoryBrowserApi
   nav: FactoryNav
   navigate: (next: FactoryNav, replace?: boolean) => void
-  builtins: readonly FactoryDiscoveryEntry[]
   projects: readonly FactoryProject[]
   defaultFor: (projectId: string) => string
   defaultsApi: StandardDefaultsApi | null

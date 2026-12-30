@@ -21,14 +21,20 @@ export const donePoints = (capped: boolean): string[] => [
   "Finance can switch an account, and support staff can’t",
 ]
 
-/** How far a build is: the minutes since it began, the files written by now, and what the agent said last. */
-export type BuildPoint = { minutes: number; files: number; said: readonly string[] }
+/** How far a build is: the minutes since it began, the files written and tasks ticked by now, and what the agent said last. */
+export type BuildPoint = {
+  minutes: number
+  files: number
+  ticked: number
+  said: readonly string[]
+}
 
 /** The build a few minutes after the approval, and with about half of it done. */
 export const BUILDS = {
   first: {
     minutes: 6,
     files: 4,
+    ticked: 1,
     said: [
       "The gateway answers from three routes. One middleware behind them can count every request.",
       "Its test sends a request five times and expects one entry. It fails, as it should for now.",
@@ -37,6 +43,7 @@ export const BUILDS = {
   third: {
     minutes: 40,
     files: 27,
+    ticked: 7,
     said: [
       "The comparison with October is within the 0.1 % you agreed: one invoice was off by a cent.",
       "The limits page reads the account's use from the ledger, so it shows what the invoice will say.",

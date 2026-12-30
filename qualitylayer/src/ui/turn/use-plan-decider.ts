@@ -6,7 +6,7 @@ import type { TaskSurfaceProps } from "../interaction/props.ts"
 import type { computeApproveCardState, DecisionRoute } from "./approve-card-state.ts"
 import { submitPlanDecision } from "./plan-decision.ts"
 
-export function usePlanDecider(surface: TaskSurfaceProps, here: boolean, _terminal: boolean) {
+export function usePlanDecider(surface: TaskSurfaceProps, here: boolean) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: another task clears this one's error

@@ -67,11 +67,7 @@ export async function existingDocuments(
 ): Promise<string[]> {
   const base =
     input === undefined
-      ? await contextOf(
-          ctx,
-          point === "plan" ? "secondPlan" : point === "build" ? "secondBuild" : "secondVerify",
-          task,
-        )
+      ? await contextOf(ctx, point === "plan" ? "secondPlan" : "secondVerify", task)
       : [...input.files.keys()]
   const embedded = await embeddedArtifactFiles(ctx, task, base, input)
   const markers = await planMarkerArtifactFiles(ctx, task, input)

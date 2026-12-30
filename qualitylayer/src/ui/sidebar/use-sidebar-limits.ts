@@ -1,8 +1,7 @@
 // The plan limits the sidebar's block shows. They are read when the sidebar shows and each time the run
 // host says it recorded a turn (the stream's `turns` event, as the Conversation footer reads), from the
 // last reading: no agent is run by looking. Opening the popover reloads with a refresh, the person's
-// explicit ask, as is Retry on a row that could not be read (`busy` while it is on its way). There is
-// no timer: nothing polls. A failed read keeps what is held.
+// explicit ask, as is Retry on a row that could not be read. There is no timer: nothing polls. A failed read keeps what is held.
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { AgentLimits } from "../../core/limits/index.ts"
@@ -10,31 +9,12 @@ import { useEventCount } from "../hooks.ts"
 
 type Load = ((refresh?: boolean) => Promise<readonly AgentLimits[] | undefined>) | undefined
 
-/** One read: its answer is shown, and `done` runs when it ends either way, while the reader still listens. */
-function ask(
-  read: NonNullable<Load>,
-  refresh: boolean,
-  on: { live: () => boolean; show: (all: readonly AgentLimits[]) => void; done: () => void },
-): void {
-  read(refresh)
-    .then((all) => {
-      if (on.live() && all) on.show(all)
-    })
-    .catch(() => {})
-    .finally(() => {
-      if (on.live()) on.done()
-    })
-}
-
 export function useSidebarLimits(load: Load): {
   limits: readonly AgentLimits[]
   reload(): void
-  /** An explicit read is on its way. */
-  busy: boolean
 } {
   const [limits, setLimits] = useState<readonly AgentLimits[]>([])
   const [again, setAgain] = useState(0)
-  const [busy, setBusy] = useState(false)
   const turns = useEventCount("turns")
   const usage = useEventCount("usage")
   const loader = useRef(load)
@@ -52,19 +32,17 @@ export function useSidebarLimits(load: Load): {
     let live = true
     const refresh = asked.current
     asked.current = false
-    setBusy(refresh)
-    ask(read, refresh, {
-      live: () => live,
-      show: setLimits,
-      done: () => setBusy(false),
-    })
+    read(refresh)
+      .then((all) => {
+        if (live && all) setLimits(all)
+      })
+      .catch(() => {})
     return () => {
       live = false
     }
   }, [present, turns, again, usage])
   return {
     limits,
-    busy,
     reload: useCallback(() => {
       asked.current = true
       setAgain((n) => n + 1)

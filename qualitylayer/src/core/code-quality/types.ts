@@ -24,7 +24,6 @@ export type QualityFinding = QualityLocation & {
   message: string
   actual?: number
   threshold?: number
-  scopeHash?: string
   related?: QualityLocation[]
 }
 

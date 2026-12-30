@@ -79,12 +79,7 @@ export const reasonOf = (run: Pick<ReviewRun, "name" | "reason">): string =>
 
 /** The one plain line a review that could not run puts on the page and in the agent's reply. */
 export function couldNotRunLine(run: Pick<ReviewRun, "point" | "name" | "reason">): string {
-  const what =
-    run.point === "plan"
-      ? "The Plan review"
-      : run.point === "build"
-        ? "The review of the first finished slices"
-        : "The second opinion on the change"
+  const what = run.point === "plan" ? "The Plan review" : "The second opinion on the change"
   return `${what} could not run: ${reasonOf(run)}`
 }
 

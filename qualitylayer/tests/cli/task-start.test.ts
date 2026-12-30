@@ -18,15 +18,9 @@ import { projectRuntimeDir, resolveRepo } from "../../src/core/paths.ts"
 import { listRuns } from "../../src/core/run/registry.ts"
 import { loadTask, planDetailsText, readEvents, readmePath } from "../../src/core/task/store.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
-import { mountDom, unmountDom } from "../helpers/dom.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
-
-// The Home row model is the page's own. Its modules load under a browser-like global and the global
-// goes again at once: the row model needs none to run, and the server tests below keep Bun's fetch.
-const rtl = await mountDom()
-unmountDom(rtl)
 
 type Reply = { ok: boolean; [key: string]: unknown }
 
@@ -48,7 +42,7 @@ function through(ctx: ReturnType<typeof memCtx>["ctx"]) {
 let cli: ReturnType<typeof through>
 let mem: ReturnType<typeof memCtx>
 beforeEach(() => {
-  mem = memCtx({ env: { HOME: "/home/test", QUALITYLAYER_NO_COCKPIT: "1" } })
+  mem = memCtx({ env: { HOME: "/nobody/test", QUALITYLAYER_NO_COCKPIT: "1" } })
   cli = through(mem.ctx)
 })
 
@@ -58,13 +52,13 @@ afterAll(() => rmSync(bin, { recursive: true, force: true }))
 function withCodexAndCursor(): void {
   mem = memCtx({
     env: {
-      HOME: "/home/test",
+      HOME: "/nobody/test",
       QUALITYLAYER_NO_COCKPIT: "1",
       QUALITYLAYER_CODEX_BIN: fakeExecutable(bin, "codex", ""),
       QUALITYLAYER_CURSOR_BIN: fakeExecutable(bin, "cursor-agent", ""),
     },
   })
-  for (const folder of [".codex", ".cursor"]) mem.fs.dirs.add(`/home/test/${folder}`)
+  for (const folder of [".codex", ".cursor"]) mem.fs.dirs.add(`/nobody/test/${folder}`)
   cli = through(mem.ctx)
 }
 
@@ -107,7 +101,7 @@ describe("task start", () => {
   })
 
   test("a person's own terminal is no agent; an agent known only by its process is one", async () => {
-    const env = { HOME: "/home/test", QUALITYLAYER_NO_COCKPIT: "1", TERM_SESSION_ID: "window-1" }
+    const env = { HOME: "/nobody/test", QUALITYLAYER_NO_COCKPIT: "1", TERM_SESSION_ID: "window-1" }
     mem = memCtx({ env })
     const repo = await repoOf()
     const onRecord = async (task: unknown) => {
@@ -202,7 +196,11 @@ describe("task start", () => {
   // script's start from there names itself with --plan, and leaves the session where it was.
   test("a script's start inside an agent's session leaves that session where it was", async () => {
     mem = memCtx({
-      env: { HOME: "/home/test", QUALITYLAYER_NO_COCKPIT: "1", CLAUDE_CODE_SESSION_ID: "s-agent" },
+      env: {
+        HOME: "/nobody/test",
+        QUALITYLAYER_NO_COCKPIT: "1",
+        CLAUDE_CODE_SESSION_ID: "s-agent",
+      },
     })
     cli = through(mem.ctx)
     const repo = await repoOf()

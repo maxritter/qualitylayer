@@ -8,7 +8,7 @@ import { helperCmd } from "../../src/cli/commands/helper.ts"
 import { checkArtifactSource } from "../../src/core/artifact/check.ts"
 import { createFolderArtifact } from "../../src/core/artifact/folder-new.ts"
 import { artifactFolder, createArtifact } from "../../src/core/artifact/store.ts"
-import { pendingArtifactChecks, unansweredArtifactFindings } from "../../src/core/artifact-check.ts"
+import { unansweredArtifactFindings } from "../../src/core/artifact-check.ts"
 import { shotsOf } from "../../src/core/artifact-check-handout.ts"
 import { writeConfig } from "../../src/core/config.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
@@ -63,19 +63,18 @@ async function world() {
   return { ...mem, task, artifact: (name: string) => join(artifactFolder(home), `${name}.html`) }
 }
 
-test("saving each returned artifact report through helper result settles its existing missing-report warning", async () => {
+test("saving each returned artifact report through helper result files it under its artifact", async () => {
   const w = await world()
   const { helpers = [] } = await handedOut(w)
   expect(helpers).toHaveLength(2)
   const report = "Result: done\n\nNot checked: keyboard focus.\n"
-  for (const [index, helper] of helpers.entries()) {
+  for (const helper of helpers) {
     const saved = await helperCmd(w.ctx, ["result", helper.id], async () => report)
     expect(saved.ok).toBe(true)
     if (!saved.ok) throw new Error(saved.error.message)
     const file = (saved.data as { file: string }).file
     expect(file).toMatch(/^reviews\/artifact-.*\.md$/)
     expect(await w.ctx.fs.readFile(join(w.task.dir, file))).toBe(report)
-    expect(await artifactRules(w)).toHaveLength(helpers.length - index - 1)
   }
 })
 
@@ -224,16 +223,15 @@ test("a Plan embedding three pages of two drafts gets one check per draft, cover
     expect(gallery).toContain(`artifact shot gallery --page ${page} --width 390 --theme dark `)
     expect(gallery).toContain(`artifact check gallery --page ${page} --render`)
   }
-  expect(await artifactRules(w)).toEqual([
-    "artifact-check-missing gallery",
-    "artifact-check-missing list",
-  ])
 
   // One report for the draft settles the draft once; `helper result` files it under the draft's name.
-  const saved = await helperCmd(w.ctx, ["result", helpers[1]?.id ?? ""], async () => ANSWERED)
+  const saved = await helperCmd(
+    w.ctx,
+    ["result", helpers[1]?.id ?? ""],
+    async () => "Result: fine\n\nNot checked: the keyboard path.\n",
+  )
   if (!saved.ok) throw new Error(saved.error.message)
   expect((saved.data as { file: string }).file).toBe("reviews/artifact-gallery.md")
-  expect(await artifactRules(w)).toEqual(["artifact-check-missing list"])
 })
 
 /** Markup a model's sample backdrop carries inside a script: text, not sections of the page. */
@@ -302,7 +300,6 @@ test("a wireframe of a screen that exists gets no artifact check", async () => {
   const reply = await handedOut(w)
   expect(reply.helpers).toBeUndefined()
   expect(reply.artifact_checks).toBeUndefined()
-  expect(await artifactRules(w)).toEqual([])
 })
 
 test("a CSS-only revision retains the existing artifact check and answered findings", async () => {
@@ -319,7 +316,7 @@ test("a CSS-only revision retains the existing artifact check and answered findi
   )
   const again = await handedOut(w)
   expect(again.helpers).toBeUndefined()
-  expect(await artifactRules(w)).toEqual([])
+  expect(await unansweredArtifactFindings(w.ctx, w.task)).toEqual([])
   expect(await w.ctx.fs.readFile(join(w.task.dir, "reviews/artifact-list.md"))).toContain(
     "Answer: Taken",
   )
@@ -333,27 +330,14 @@ test("a Plan that shows no artifact gets no check", async () => {
   expect(plain.artifact_checks).toBeUndefined()
 })
 
-test("with design review off no check is handed out or named", async () => {
+test("with design review off no check is handed out", async () => {
   const w = await world()
   await writeConfig(w.ctx, { designReview: "off" })
-  expect(await artifactRules(w)).toEqual([])
   const first = await handedOut(w)
   expect(first.helpers).toBeUndefined()
   expect(first.artifact_checks).toBeUndefined()
   const again = await handedOut(w)
   expect(again.helpers).toBeUndefined()
-  expect(await artifactRules(w)).toEqual([])
-})
-
-test("turning design review off after a check was handed out drops its report", async () => {
-  const w = await world()
-  await handedOut(w)
-  expect(await artifactRules(w)).toEqual([
-    "artifact-check-missing detail",
-    "artifact-check-missing list",
-  ])
-  await writeConfig(w.ctx, { designReview: "off" })
-  expect(await artifactRules(w)).toEqual([])
 })
 
 test("design review set back to designs hands out the checks that were skipped while it was off", async () => {
@@ -364,47 +348,6 @@ test("design review set back to designs hands out the checks that were skipped w
   await writeConfig(w.ctx, { designReview: "designs" })
   const on = await handedOut(w)
   expect(on.helpers).toHaveLength(2)
-})
-
-/** What is open of the design checks, each with the artifact its message names. */
-async function artifactRules(w: Awaited<ReturnType<typeof world>>): Promise<string[]> {
-  return [
-    ...(await pendingArtifactChecks(w.ctx, w.task)),
-    ...(await unansweredArtifactFindings(w.ctx, w.task)),
-  ]
-    .map(
-      (e) =>
-        `${e.rule} ${/artifact (\w+)|artifact-(\w+)\.md/.exec(e.message)?.slice(1).find(Boolean)}`,
-    )
-    .sort()
-}
-
-const ANSWERED =
-  "Result: fine\n\n1. The phone layout, dark: the status chips are low on contrast.\n   Answer: Taken · the chips use the darker border.\n\nNot checked: the keyboard path.\n"
-
-test("the check of each artifact that has not reported is named", async () => {
-  const w = await world()
-  // No check was handed out for either artifact yet.
-  expect(await artifactRules(w)).toEqual([
-    "artifact-check-current detail",
-    "artifact-check-current list",
-  ])
-  await handedOut(w)
-  // Handed out, not reported yet.
-  expect(await artifactRules(w)).toEqual([
-    "artifact-check-missing detail",
-    "artifact-check-missing list",
-  ])
-  for (const name of ["list", "detail"])
-    await w.ctx.fs.writeFile(join(w.task.dir, "reviews", `artifact-${name}.md`), ANSWERED)
-  expect(await artifactRules(w)).toEqual([])
-
-  // The artifact changed after its check (the planner fixed its findings): its answered report
-  // stands, and no second check is awaited.
-  await w.ctx.fs.writeFile(w.artifact("detail"), "<html><body>changed</body></html>")
-  expect(await artifactRules(w)).toEqual([])
-  await handedOut(w)
-  expect(await artifactRules(w)).toEqual([])
 })
 
 test("a finding of an artifact's report without an answer is named until it has one", async () => {

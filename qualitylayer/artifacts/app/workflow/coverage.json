@@ -119,6 +119,8 @@
         "qualitylayer/src/core/task-flow.ts",
         "qualitylayer/src/ui/steps/implement/implement.css",
         "qualitylayer/src/ui/steps/implement/BuildPage.tsx",
+        "qualitylayer/src/ui/steps/implement/Slices.tsx",
+        "qualitylayer/src/core/docs/slices.ts",
         "qualitylayer/src/ui/steps/implement/WorkNow.tsx",
         "qualitylayer/src/ui/steps/implement/build-now.ts",
         "qualitylayer/src/ui/steps/implement/ChangedFiles.tsx",

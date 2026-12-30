@@ -20,7 +20,7 @@ import { adoptCompletedReviews } from "./artifact-check-reuse.ts"
 import { artifactCheckHelper, type Helper, salt } from "./briefs.ts"
 import { designReviewOf } from "./config.ts"
 import { sectionText } from "./docs/build-log.ts"
-import { folderDoc, REVIEWS_DIR } from "./docs/names.ts"
+import { REVIEWS_DIR } from "./docs/names.ts"
 import { taskConfig } from "./factory/task-settings.ts"
 import { isSketch } from "./review-modes.ts"
 import { stopPageName } from "./stop/names.ts"
@@ -52,10 +52,6 @@ export type DueChecks = {
 }
 const designReviewMode = async (ctx: Ctx, task: Task) =>
   designReviewOf((await taskConfig(ctx, task)).designReview)
-
-/** Whether the Plan's designs get a fresh check. */
-const reviewsDesigns = async (ctx: Ctx, task: Task): Promise<boolean> =>
-  (await designReviewMode(ctx, task)) !== "off"
 
 /** A wireframe (`artifact new --wire`): grey boxes for a bounded change to a screen that exists. */
 export const isWireframe = (html: string): boolean => html.includes("A QualityLayer wireframe:")
@@ -178,57 +174,6 @@ export async function dueArtifactChecks(ctx: Ctx, task: Task, plan: string): Pro
     due.seen[draft.key] = digest(draft.pages.map((p) => p.html).join("\n"))
   }
   return due
-}
-
-async function pendingCheckError(
-  ctx: Ctx,
-  task: Task,
-  draft: Draft,
-  handed: Record<string, string>,
-): Promise<ValidationError | null> {
-  const name = draft.key
-  const report = artifactReviewFile(name)
-  if (handed[name] === undefined) {
-    if (draft.pages.every((p) => isWireframe(p.html))) return null
-    const files = draft.pages.map((p) => p.file).join(", ")
-    return {
-      line: 1,
-      rule: "artifact-check-current",
-      message: `no fresh check of artifact ${name} was handed out yet`,
-      fix_hint: `run \`qualitylayer plan draft\`: it hands out the fresh check of ${files}; save the returned report with \`qualitylayer helper result <helper id> --file <report path>\``,
-      severity: "error",
-    }
-  }
-  if (await ctx.fs.exists(join(task.dir, report))) return null
-  return {
-    line: 1,
-    rule: "artifact-check-missing",
-    message: `the fresh check of artifact ${name} has not reported yet: ${report} is not written`,
-    fix_hint: `wait for the \`artifact-check\` helper; save its returned report with \`qualitylayer helper result <helper id> --file <report path>\`, then answer each finding in ${report}`,
-    severity: "error",
-  }
-}
-
-/**
- * Each finished artifact the Plan shows whose one fresh check has not reported: none was handed out
- * yet (`plan draft` hands it out), or its report is not written yet. `plan draft` waits for both. A page
- * changed after its check (the planner fixing the findings) needs no second one. None for a task
- * without a user interface, none for a wireframe, and none while design review is off.
- */
-export async function pendingArtifactChecks(ctx: Ctx, task: Task): Promise<ValidationError[]> {
-  if (!(await reviewsDesigns(ctx, task))) return []
-  const planPath = join(task.dir, folderDoc("plan"))
-  if (!(await ctx.fs.exists(planPath))) return []
-  const drafts = await draftsInPlan(ctx, task, await ctx.fs.readFile(planPath))
-  const handed = await adoptCompletedReviews(
-    ctx,
-    task,
-    drafts,
-    await offered(ctx, task),
-    reuseHelpers(task),
-  )
-  const found = await Promise.all(drafts.map((d) => pendingCheckError(ctx, task, d, handed)))
-  return found.filter((error): error is ValidationError => error !== null)
 }
 
 /**

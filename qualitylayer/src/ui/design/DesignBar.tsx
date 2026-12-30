@@ -42,8 +42,6 @@ export type DesignFrame = {
 
 export type ShownScreen = {
   screen: DesignScreen
-  variantId: string | null
-  playHotspots: boolean
 }
 
 type DesignInView = {

@@ -9,7 +9,7 @@ import { type GateFile, readGate } from "../gate/gate-types.ts"
 import { recordCheckout } from "../git/branch.ts"
 import { implementPrompt } from "../handoff/prompt.ts"
 import { patchReadme, readmeFrontmatter, type Task, touchSession } from "../task/store.ts"
-import { base, type NextPayload } from "./shared.ts"
+import { base, type NextPayload, slicesFirst } from "./shared.ts"
 
 const handoffMarker = (task: Task) => join(task.runtimeDir, "handoff.json")
 
@@ -84,7 +84,7 @@ export async function implementStop(ctx: Ctx, task: Task, here = false): Promise
     const run = await pinnedRunOf(ctx, task)
     const words = run === null ? "" : wordsAhead(run).trim()
     return base(task, {
-      message: `The Plan is approved. Build it and test it, then run \`qualitylayer done\`.`,
+      message: `The Plan is approved. ${slicesFirst(task)} Build it and test it, then run \`qualitylayer done\`.`,
       then_do: "qualitylayer done",
       ...(words === "" ? {} : { instructions: words }),
     })

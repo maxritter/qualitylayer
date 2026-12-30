@@ -9,13 +9,13 @@ import type {
 } from "../core/task/question.ts"
 import type { TaskDetail } from "./api.ts"
 import type { ArtifactPreviewProps } from "./artifact/ArtifactPreview.tsx"
-import { aheadWords, ordered, useQuestionCard } from "./focus-question-hooks.ts"
+import { aheadWords, ordered } from "./focus-question-hooks.ts"
 import { useNow } from "./hooks.ts"
 import { agentInfo, fileOf, pendingGate, viewedStep } from "./model.ts"
 import { sectionWords } from "./section-words.ts"
 import { stripAnswered } from "./turn/members.ts"
 
-export { aheadWords, ordered, useQuestionCard }
+export { aheadWords, ordered }
 
 export type Asked = NonNullable<TaskDetail["question"]>
 
@@ -26,9 +26,9 @@ const RERUN_GRACE_MS = 15_000
 
 /** What the card shows: the question that waits, or the answer given a moment ago. */
 export type Focus =
-  | { kind: "asking"; question: Asked; answered: AnsweredQuestion[] }
-  | { kind: "answered"; last: AnsweredQuestion; answered: AnsweredQuestion[] }
-  | { kind: "approved"; at: number; by?: string; asked?: string; answered: AnsweredQuestion[] }
+  | { kind: "asking"; question: Asked }
+  | { kind: "answered"; last: AnsweredQuestion }
+  | { kind: "approved"; at: number; asked?: string }
 
 export type QuestionAnswer =
   | { choice: number }
@@ -95,7 +95,6 @@ function approvedPlan(task: TaskDetail): Extract<Focus, { kind: "approved" }> | 
     at: gate.decided ?? gate.opened,
     ...(gate.by !== undefined ? { by: gate.by } : {}),
     ...(gate.asked !== undefined ? { asked: gate.asked } : {}),
-    answered: task.answeredQuestions ?? [],
   }
 }
 
@@ -144,13 +143,13 @@ export function useFocus(task: TaskDetail, view: string): Focus | null {
   const fresh = task.question == null && last !== undefined && onPage
   const now = useNow(fresh)
   if (!onPage) return null
-  if (task.question != null) return { kind: "asking", question: task.question, answered }
+  if (task.question != null) return { kind: "asking", question: task.question }
   const approved = view === fileOf(task, "plan") ? approvedPlan(task) : null
   if (approved !== null) return approved
   if (last === undefined || stripAnswered(task)) return null
   // Beside an open approval only an answer nobody has read yet is worth a word.
   const recent = pendingGate(task) === null && now - last.at < ANSWERED_STAYS_MS
-  return recent || unread(last, task, now) ? { kind: "answered", last, answered } : null
+  return recent || unread(last, task, now) ? { kind: "answered", last } : null
 }
 
 export function settlesWords(task: TaskDetail, about: QuestionAbout | undefined, item?: string) {

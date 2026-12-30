@@ -1,0 +1,91 @@
+// The slices an agent keeps in 02-implement.md: read however it writes them, kept word for word when
+// QualityLayer adds its own part, and never a condition of anything.
+
+import { afterAll, expect, test } from "bun:test"
+import { writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import { doneCmd } from "../../src/cli/commands/done.ts"
+import { slicesOf } from "../../src/core/docs/slices.ts"
+import { writeStepFiles } from "../../src/core/stop/step-files.ts"
+import { stepPages } from "../../src/server/step-pages.ts"
+import { approve, cleanWorlds, planned, unwrap, world } from "../helpers/stopWorld.ts"
+
+afterAll(cleanWorlds)
+
+const short = (text: string) =>
+  slicesOf(text).map(({ n, title, tasks }) => [
+    n,
+    title,
+    tasks.map((task) => `${task.done ? "x" : "-"} ${task.title}`),
+  ])
+
+test("slices are read however the agent writes them, and stay its own when QualityLayer writes below them", async () => {
+  expect(
+    short(
+      [
+        "- [ ] Before any heading",
+        "# The build",
+        "Some words, and a list that is no task:",
+        "- a note",
+        "## 1. Find the road",
+        "- [x] Search `the map`",
+        "  - [ ] a detail of it",
+        "* [X] Roads that are closed",
+        "```md",
+        "## 9. An example",
+        "- [ ] not a task",
+        "```",
+        "### Slice 4: In the terminal ###",
+        "1. [ ] T7 Print the route",
+        "## 3 small fixes",
+        "- [ ] One",
+        "## Notes",
+      ].join("\r\n"),
+    ),
+  ).toEqual([
+    [1, "", ["- Before any heading"]],
+    [1, "Find the road", ["x Search `the map`", "x Roads that are closed"]],
+    [4, "In the terminal", ["- Print the route"]],
+    [4, "3 small fixes", ["- One"]],
+  ])
+  const absurd = slicesOf(`## 1. ${"long ".repeat(9_000)}\n${"- [ ] a\n".repeat(9_000)}`)
+  expect([absurd[0]?.title.length, absurd[0]?.tasks.length]).toEqual([297, 100])
+
+  const w = await world()
+  const { task } = await planned(w)
+  await approve(w, task.slug)
+  const file = join(task.dir, "02-implement.md")
+  const read = () => Bun.file(file).text()
+  const slices = "## 1. The flag\n\nIt prints  the version.\n\n- [x] Read it\n- [ ] Print it"
+  await writeFile(file, slices)
+  await writeFile(join(w.cwd, "app.ts"), "export const version = '1.2.3'\n")
+  // `done` runs with a task still open, says nothing of it and keeps the text.
+  const reply = JSON.stringify(unwrap(await doneCmd(w.ctx, [])))
+  expect(reply).not.toMatch(/slice|02-implement|Print it/i)
+  const first = await read()
+  expect(first.startsWith(`${slices}\n\n<!-- QualityLayer`)).toBe(true)
+  expect(first).toContain("- `app.ts`")
+  // The agent goes on in the file, also below QualityLayer's part.
+  const later = `${first.replace("- [ ] Print it", "- [x] Print it")}\n## 2. The help\n- [ ] Name it\n`
+  await writeFile(file, later)
+  await writeStepFiles(w.ctx, await w.load(task.slug))
+  const second = await read()
+  expect(second.match(/## Changed files/g)).toHaveLength(1)
+  expect(second.indexOf("## 2. The help")).toBeLessThan(second.indexOf("## Changed files"))
+  await writeStepFiles(w.ctx, await w.load(task.slug))
+  expect(await read()).toBe(second)
+  const kept = [
+    [1, "The flag", ["x Read it", "x Print it"]],
+    [2, "The help", ["- Name it"]],
+  ]
+  expect(short(second)).toEqual(kept)
+  // A build of 16.0 kept its tasks in the agents' file.
+  const fixture = join(import.meta.dir, "../fixtures/standard-16/task/agents/02-implement.md")
+  await writeFile(file, "## Slices\n\n<!-- ql:slices live -->\n| 1 |\n<!-- /ql:slices -->\n")
+  await Bun.write(join(task.dir, "agents/02-implement.md"), Bun.file(fixture))
+  const page = (await stepPages(w.ctx, await w.load(task.slug)))[1]
+  expect(page?.slices?.map(({ n, title, tasks }) => [n, title, tasks[0]?.title])).toEqual([
+    [1, "The binary prints its version", "Embed the version at build time"],
+    [2, "The help text lists the flag", "Document the flag"],
+  ])
+})

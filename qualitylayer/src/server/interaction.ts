@@ -1,41 +1,17 @@
-// Frozen shared composition; no persistence here. Lane adapters can evolve without serve/api edits.
+// What `/api/tasks/<id>/interaction` and its lanes answer: the turn, the shell's status and the documents.
 import { type Ctx, ok, type Result } from "../ctx.ts"
-import type { InteractionSnapshot } from "../interaction/contracts.ts"
 import { type TaskDetail, taskDetail } from "./api.ts"
-import { docsCapabilities, docsRoute, docsSnapshot } from "./interaction-docs.ts"
-import { shellCapabilities, shellRoute, shellSnapshot } from "./interaction-shell.ts"
-import { stepsRoute } from "./interaction-steps.ts"
-import { turnCapabilities, turnRoute, turnSnapshot } from "./interaction-turn.ts"
+import { docsRoute } from "./interaction-docs.ts"
+import { shellRoute } from "./interaction-shell.ts"
+import { turnRoute, turnSnapshot } from "./interaction-turn.ts"
 
-export async function interactionSnapshot(
-  task: TaskDetail,
-  ctx: Ctx,
-): Promise<InteractionSnapshot> {
-  const [turn, shell, docs] = await Promise.all([
-    turnSnapshot(task, ctx),
-    shellSnapshot(task, ctx),
-    docsSnapshot(task, ctx),
-  ])
-  return {
-    version: 1,
-    taskId: task.id,
-    capabilities: {
-      ...turnCapabilities,
-      ...shellCapabilities,
-      ...docsCapabilities,
-    },
-    turn,
-    shell,
-    docs,
-  }
-}
 export async function readInteraction(
   ctx: Ctx,
   id: string,
   read: () => Promise<Result<TaskDetail>> = () => taskDetail(ctx, id),
 ) {
   const task = await read()
-  return task.ok ? ok({ interaction: await interactionSnapshot(task.data, ctx) }) : task
+  return task.ok ? ok({ turn: await turnSnapshot(task.data, ctx) }) : task
 }
 export async function interactionRoute(
   ctx: Ctx,
@@ -43,7 +19,7 @@ export async function interactionRoute(
   path: string[],
   request: Request,
 ): Promise<Response | null> {
-  for (const route of [turnRoute, shellRoute, docsRoute, stepsRoute]) {
+  for (const route of [turnRoute, shellRoute, docsRoute]) {
     const response = await route(ctx, id, path, request)
     if (response !== null) return response
   }

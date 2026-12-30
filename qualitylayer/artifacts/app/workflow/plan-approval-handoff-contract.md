@@ -23,7 +23,9 @@ A terminal opened beside the task shares its checkout. Only a run bound to the t
 ## Before the approval
 
 - **One place asks:** the App or the agent's chat, as the person set it (`answer-authority-contract.md`). A session outside the App waits with `qualitylayer gate wait`, however long it takes.
-- **The cadence is fixed at the start** (`gate_mode`; `task start --gates` picks another). Under `verify-only` and `autonomous`, `gate open plan` approves the Plan itself (`by: "auto-mode"`) once nothing waits for the person.
+- **The cadence is set at the start** (`gate_mode`; `task start --gates` picks another, `task set gates=…` until the Plan's approval). Under `verify-only` and `autonomous`, `gate open plan` approves the Plan itself (`by: "auto-mode"`) once nothing waits for the person.
+- **Both approvals off, for one task:** `--gates none` or `task set gates=none` (also during the build), from an agent only with the person's words. `done` then ends the task itself (`src/core/done/open-review.ts`) once nothing is open: no red check, nothing left with a reason, no point that is the person's to confirm. Else the review opens as always. No setting does this; commits, pushes and pull requests still take their words, which count from the message that switched the approvals off.
+- **A factory that asks less often** than the one tasks start with here (`fewerApprovals` in `src/core/run/asked-to-loosen.ts`) is an agent's to start or make the default only with the person's words. A review or an automation changes no code and is free.
 - **An open question holds the approval,** however it was asked. The reply says how many wait. Home names the questions, not the approval.
 - **A second opinion** says which Plan it read. The planner answers each finding, Taken or Kept with a reason. A finding only the person can settle becomes a question, marked `late: true` and `settles: ["plan:finding:<n>"]`. While it still reads, the person can read too; approving then asks whether to wait.
 - **After an approval at Plan** the person can still ask for a change. The approval stays in history for the version they read; the next one is for the new version.

@@ -18,14 +18,11 @@
     "tests/**/*.test.{ts,tsx}",
     // The Playwright specs (`bun run test:ui`), and the artifact fixtures they spawn with bun.
     "tests/frontend/**/*.spec.ts",
-    "tests/helpers/artifact{App,FolderApp,Scroll}Fixture.ts",
+    "tests/helpers/artifact{App,FolderApp}Fixture.ts",
     // Spawned by the answers-controls tests, rather than imported.
     "tests/helpers/answers-app-fixture.ts",
-    // Playwright --config entry and Bun.build browser fixtures named by e2e tests.
-    "tests/fixtures/browser/*.tsx",
     // The real-agent runs package.json starts; what they do not import is dead.
     "tests/release/{run-agent,evals,activation}.ts",
-    // tests/evals/*.json start it by path.
     // scripts/build/build.ts bundles it as the file of its own that the server serves as /mermaid.js.
     "src/ui/reader/mermaid-entry.ts",
     // Opened headless by server/document-export.ts for `plan export` and `verify export`.

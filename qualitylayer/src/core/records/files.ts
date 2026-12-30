@@ -9,7 +9,7 @@ const inside = (root: string, path: string) => {
 }
 
 /** Check every existing component below the trusted root; never follow a link. */
-export async function recordPath(root: string, path: string, missing = false): Promise<void> {
+export async function recordPath(root: string, path: string): Promise<void> {
   if (!inside(root, path)) throw new Error("Record path is outside its owner")
   if ((await realpath(root)) !== root || !(await lstat(root)).isDirectory())
     throw new Error("Record root is not a canonical directory")
@@ -17,13 +17,7 @@ export async function recordPath(root: string, path: string, missing = false): P
   const parts = relative(root, path).split(sep).filter(Boolean)
   for (const [index, part] of parts.entries()) {
     current = join(current, part)
-    let entry: Awaited<ReturnType<typeof lstat>>
-    try {
-      entry = await lstat(current)
-    } catch (cause) {
-      if (missing && (cause as NodeJS.ErrnoException).code === "ENOENT") return
-      throw cause
-    }
+    const entry = await lstat(current)
     if (entry.isSymbolicLink() || (index < parts.length - 1 && !entry.isDirectory()))
       throw new Error("Linked or non-directory record path")
   }

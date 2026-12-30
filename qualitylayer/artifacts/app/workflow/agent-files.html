@@ -11,12 +11,12 @@
 <main>
 <a class="back" href="index.html">← Workflow</a>
 <header><h1>Files of a task</h1>
-<p class="lead">The agent writes one short file, the plan. QualityLayer writes the other two from its records. All of it is plain text and pictures in your project.</p></header>
+<p class="lead">The agent writes the plan and the slices of the build. QualityLayer adds the rest from its records. All of it is plain text and pictures in your project.</p></header>
 
 <section><h2>A task’s folder</h2>
 <div class="two"><pre>docs/plans/&lt;date&gt;-&lt;slug&gt;/
   01-plan.md         the agreement
-  02-implement.md    what was done, the changed files
+  02-implement.md    the slices, what was done
   03-verify.md       the result as a document
   artifacts/         the drawn pages
     page-plan.html
@@ -30,7 +30,7 @@
 <section><h2>What stands where</h2>
 <table><thead><tr><th>File</th><th>Written by</th><th>What is in it</th></tr></thead><tbody>
 <tr><td><code>01-plan.md</code></td><td>The agent</td><td>Summary, Done means, Out, Decisions, Checks. QualityLayer adds Decided with you and Reviews</td></tr>
-<tr><td><code>02-implement.md</code></td><td>QualityLayer</td><td>What was done, in the agent’s own lines, and the changed files</td></tr>
+<tr><td><code>02-implement.md</code></td><td>The agent</td><td>The slices, each with its tasks to tick. QualityLayer adds what was done, in the agent’s own lines, and the changed files</td></tr>
 <tr><td><code>03-verify.md</code></td><td>QualityLayer</td><td>Why, What changed (the result page’s words, or the recorded pictures), Done means with what came of each, Checks</td></tr>
 <tr><td>The drawn pages</td><td>The agent</td><td>What people see, do or get differently</td></tr>
 <tr><td><code>records/</code></td><td>QualityLayer</td><td>What each check printed, and each reviewer’s answer in full</td></tr></tbody></table>

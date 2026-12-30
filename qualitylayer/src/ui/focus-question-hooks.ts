@@ -1,41 +1,6 @@
-import { useCallback, useEffect, useState } from "react"
 import { questionsAhead } from "../core/task/question-ahead.ts"
 import { recommendedIndices } from "../interaction/question-recommendations.ts"
 import type { Asked, Ordered } from "./focus-question-model.ts"
-import { gentleNow } from "./motion.ts"
-
-export function useQuestionCard(): {
-  ref: (el: HTMLElement | null) => void
-  past: boolean
-  back: () => void
-} {
-  const [card, setCard] = useState<HTMLElement | null>(null)
-  const [past, setPast] = useState(false)
-  useEffect(() => {
-    if (card === null || typeof IntersectionObserver === "undefined") {
-      setPast(false)
-      return
-    }
-    const root = card.closest("[data-scroll-root]")
-    const watch = new IntersectionObserver(
-      (entries) => {
-        const entry = entries.at(-1)
-        if (entry === undefined) return
-        const top = entry.rootBounds?.top ?? 0
-        setPast(!entry.isIntersecting && entry.boundingClientRect.bottom <= top)
-      },
-      root !== null ? { root } : {},
-    )
-    watch.observe(card)
-    return () => watch.disconnect()
-  }, [card])
-  const back = useCallback(() => {
-    if (card === null) return
-    card.scrollIntoView?.({ block: "start", behavior: gentleNow() ? "auto" : "smooth" })
-    card.focus({ preventScroll: true })
-  }, [card])
-  return { ref: setCard, past, back }
-}
 
 export function aheadWords(question: { number: number; ahead?: number; of?: number }): string {
   const ahead = questionsAhead(question)

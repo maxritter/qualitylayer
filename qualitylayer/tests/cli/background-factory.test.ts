@@ -10,7 +10,6 @@ import { nextCmd } from "../../src/cli/commands/next.ts"
 import { questionCmd } from "../../src/cli/commands/question.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { taskCost } from "../../src/core/cost/index.ts"
-import { factoryEngine } from "../../src/core/factory/index.ts"
 import { dispatchInboundAutomationTask } from "../../src/core/factory-runtime/automation-dispatch.ts"
 import { setAutomationLocallyEnabled } from "../../src/core/factory-runtime/automation-states.ts"
 import { currentDefinition } from "../../src/core/factory-runtime/enabled-automations.ts"
@@ -304,7 +303,7 @@ test("a round starts only for something new, skips what cannot run, and ends wha
 
   const ref = { projectId: w.repo.id, checkoutId: checkoutIdOf(w.cwd), factoryId: "pulls" }
   const enabled = { ref, checkoutRoot: w.cwd, automationId: "hourly" }
-  const definition = await currentDefinition(ctx, factoryEngine, enabled)
+  const definition = await currentDefinition(ctx, enabled)
   if (!definition) throw new Error("No definition")
   await setAutomationLocallyEnabled(
     ctx,

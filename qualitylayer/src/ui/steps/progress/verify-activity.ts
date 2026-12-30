@@ -7,7 +7,7 @@ import type { TaskDetail } from "../../api.ts"
 import { executingCheck, projectCheckWords } from "../verify/checks.ts"
 
 /** What a reviewer or a check reports it is doing: the line, when, and when it began. */
-export type LaneActivity = { line: string; at: number | null; since?: number }
+export type LaneActivity = { line: string; since?: number }
 
 /** Which lane a helper works for, from its id and role. */
 const laneOf = (id: string, role: string): VerifyLaneId | null => {
@@ -47,7 +47,6 @@ function applyHelperActivity(
     if (!lane || !helper.line || helper.line.toLowerCase() === "done") continue
     activity[lane] = {
       line: helper.line,
-      at: helper.at ?? helper.started ?? null,
       ...(helper.started ? { since: helper.started } : {}),
     }
     const row = lanes.find((entry) => entry.id === lane)
@@ -70,7 +69,6 @@ export function collectVerifyActivity(
         check.files.total !== null
           ? `\`${check.command}\` · ${check.files.done} of ${check.files.total} test files`
           : `\`${check.command}\` · ${check.i} of ${check.of}`,
-      at: check.updated ?? check.started,
       since: check.started,
     }
     const row = lanes.find((entry) => entry.id === "checks")

@@ -5,7 +5,6 @@
 import { lstat } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { byCode } from "../code-order.ts"
 import type { Task } from "../task/store.ts"
 import {
   stagedPaths,
@@ -25,8 +24,6 @@ export type BuildStart = {
   blobs?: Record<string, string>
   /** The paths staged then, the task's own plan folder left out. */
   staged: string[]
-  /** Files the task cards named when this exact dirty baseline was captured (absent before the cards). */
-  approvedFiles?: string[]
 }
 
 const startPath = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "build-start.json")
@@ -36,11 +33,7 @@ export const planFolder = (task: Pick<Task, "repoRoot" | "dir">): string =>
   `${relative(task.repoRoot, task.dir).split(sep).join("/")}/`
 
 /** Record what the checkout holds as the build starts; null when git cannot say. */
-export async function recordBuildStart(
-  ctx: Ctx,
-  task: Task,
-  approvedFiles?: string[],
-): Promise<BuildStart | null> {
+export async function recordBuildStart(ctx: Ctx, task: Task): Promise<BuildStart | null> {
   const head = await ctx.git.run(task.repoRoot, ["rev-parse", "HEAD"])
   const state = await workState(task.repoRoot)
   const staged = await stagedPaths(task.repoRoot)
@@ -55,7 +48,6 @@ export async function recordBuildStart(
       [...state.keys()].filter((path) => !path.startsWith(own)),
     ),
     staged: staged.filter((path) => !path.startsWith(own)),
-    ...(approvedFiles ? { approvedFiles: [...new Set(approvedFiles)].sort(byCode) } : {}),
   }
   await ctx.fs.mkdir(task.runtimeDir)
   await ctx.fs.atomicWrite(startPath(task), `${JSON.stringify(start)}\n`)

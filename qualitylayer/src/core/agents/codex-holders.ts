@@ -39,24 +39,20 @@ function collectExistingPaths(paths: (string | null | undefined)[]): {
   return { existing, seen, error: null }
 }
 
-function windowsCodexHolders(
-  existing: string[],
-  onlyPid: number | null,
-): [Holders, boolean, string | null] {
+function windowsCodexHolders(existing: string[]): [Holders, boolean, string | null] {
   const out: Holders = new Map()
   const [holders, codex, error] = windowsFileHolders(existing)
   if (error !== null) return [out, false, error]
   for (const [path, pids] of holders) {
     const list: [number, string][] = [...pids]
-      .filter((pid) => codex.has(pid) && (onlyPid === null || pid === onlyPid))
+      .filter((pid) => codex.has(pid))
       .map((pid) => [pid, "codex"])
     if (list.length > 0) out.set(canon(path) as string, list)
   }
   return [out, true, null]
 }
 
-function resolveLsofScope(onlyPid: number | null): string[] | null {
-  if (onlyPid !== null) return ["-a", "-p", String(onlyPid)]
+function resolveLsofScope(): string[] | null {
   const [found, stdout, stderr] = runCmd(
     ["pgrep", ...(process.platform === "linux" ? [] : ["-a"]), "-i", "codex"],
     { timeoutMs: 2000 },
@@ -71,19 +67,17 @@ function resolveLsofScope(onlyPid: number | null): string[] | null {
 function recordLsofPath(
   out: Holders,
   seen: Set<string>,
-  onlyPid: number | null,
   entry: { pid: number; cmd: string; value: string },
 ): void {
   const base = (entry.cmd.split("/").pop() ?? "").toLowerCase()
   const key = canon(entry.value) as string
-  if (!base.includes("codex") || !seen.has(key) || (onlyPid !== null && entry.pid !== onlyPid))
-    return
+  if (!base.includes("codex") || !seen.has(key)) return
   const list = out.get(key) ?? []
   list.push([entry.pid, entry.cmd])
   out.set(key, list)
 }
 
-function parseLsofHolders(stdout: string, seen: Set<string>, onlyPid: number | null): Holders {
+function parseLsofHolders(stdout: string, seen: Set<string>): Holders {
   const out: Holders = new Map()
   let pid: number | null = null
   let cmd = ""
@@ -96,7 +90,7 @@ function parseLsofHolders(stdout: string, seen: Set<string>, onlyPid: number | n
       pid = Number.isNaN(parsed) ? null : parsed
       cmd = ""
     } else if (tag === "c") cmd = value
-    else if (tag === "n" && pid !== null) recordLsofPath(out, seen, onlyPid, { pid, cmd, value })
+    else if (tag === "n" && pid !== null) recordLsofPath(out, seen, { pid, cmd, value })
   }
   return out
 }
@@ -104,9 +98,8 @@ function parseLsofHolders(stdout: string, seen: Set<string>, onlyPid: number | n
 function unixCodexHolders(
   existing: string[],
   seen: Set<string>,
-  onlyPid: number | null,
 ): [Holders, boolean, string | null] {
-  const scope = resolveLsofScope(onlyPid)
+  const scope = resolveLsofScope()
   if (scope === null) return [new Map(), true, null]
   const descriptors = process.platform === "darwin"
   const [code, stdout, stderr] = runCmd(
@@ -124,17 +117,14 @@ function unixCodexHolders(
   )
   if (code !== 0 && !(code === 1 && stderr.trim() === ""))
     return [new Map(), false, stderr.trim() || stdout.trim() || `lsof exited ${code}`]
-  return [parseLsofHolders(stdout, seen, onlyPid), true, null]
+  return [parseLsofHolders(stdout, seen), true, null]
 }
 
 export function lsofHoldersChecked(
   paths: (string | null | undefined)[],
-  onlyPid: number | null = null,
 ): [Holders, boolean, string | null] {
   const { existing, seen, error } = collectExistingPaths(paths)
   if (error !== null) return [new Map(), false, error]
   if (existing.length === 0) return [new Map(), true, null]
-  return windows
-    ? windowsCodexHolders(existing, onlyPid)
-    : unixCodexHolders(existing, seen, onlyPid)
+  return windows ? windowsCodexHolders(existing) : unixCodexHolders(existing, seen)
 }

@@ -23,6 +23,7 @@ export const NO_ANSWER =
 export type Left = {
   id: string
   why: string
+  at: number
   /** What a finding says, as it stood when it was left. */
   what?: string
   /** Found by a tool that looks again on each change, so it is over once the tool finds it no more. */
@@ -40,6 +41,7 @@ export async function leftNow(ctx: Ctx, task: Records): Promise<Map<unknown, Lef
     left.set(event.asked ?? event.id, {
       id: String(event.id),
       why: String(event.why),
+      at: Number(event.ts),
       ...(typeof event.what === "string" ? { what: event.what } : {}),
       ...(event.scanned === true ? { scanned: true } : {}),
       ...(event.security === true ? { security: true } : {}),

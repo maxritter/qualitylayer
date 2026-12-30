@@ -99,7 +99,7 @@ export async function noteCommitStart(
 /**
  * Reads HEAD at a hook event of the session `key`, building `task`, and says which commits its
  * shell calls created by hand (`git commit` and the other commands `shellCommits` knows): the
- * task's own, although no `commit slice` or `commit fix` registered them. Every hook event calls
+ * task's own, although nothing registered them. Every hook event calls
  * it: a tool call's end (`call`, whether it succeeded or failed), any other event, and the end of
  * a turn or a session (`ended`).
  */

@@ -16,7 +16,7 @@ import type { Ctx } from "../ctx.ts"
 import { locate } from "./api-projects.ts"
 
 const LOOK_MS = 5_000
-const POINTS = ["plan", "build", "verify"] as const
+const POINTS = ["plan", "verify"] as const
 
 /** The worker is gone and nobody told the agent; its own ending tells it while it still runs. */
 async function lostReview(

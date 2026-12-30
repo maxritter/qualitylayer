@@ -1,6 +1,6 @@
 // Artifact-check and artifact-review briefs for fresh-context visual reviewers.
 
-import { briefProgressSection, briefRules, briefText, type Helper } from "./briefs.ts"
+import { BRIEF_RULES, briefProgressSection, briefText, type Helper } from "./briefs.ts"
 import { shellQuote } from "./shell.ts"
 import type { Task } from "./task/store.ts"
 
@@ -89,7 +89,7 @@ export function artifactCheckHelper(task: Task, check: ArtifactCheck): Helper {
       `## The pictures\n\nThese picture files do not exist yet — run every capture command below first, then open each saved PNG:\n\n${shots.join("\n")}`,
       `## The render check\n\n${renders.join("\n")}`,
       briefProgressSection(check.id, "each picture"),
-      briefRules(),
+      BRIEF_RULES,
     ].join("\n\n"),
     fallback:
       "Look at the artifact again from the top as the person will, with no memory of how it was " +
@@ -134,6 +134,6 @@ export function artifactReviewBrief(review: ArtifactReview, commandHeader: strin
     `## The acceptance points\n\n${review.asked !== "" ? review.asked : "Nobody wrote down what was asked for: judge the artifact against its own first part."}`,
     `## The pictures\n\nThese picture files do not exist yet — run every capture command below first (each prints where its PNG is saved), then open each picture:\n\n${pictures.join("\n")}`,
     `## The render check\n\n${renders.join("\n")}`,
-    briefRules(),
+    BRIEF_RULES,
   ].join("\n\n")
 }

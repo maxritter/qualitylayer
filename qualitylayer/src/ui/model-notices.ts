@@ -17,7 +17,6 @@ export type Notice = {
   taskId: string
   view: string | null
   text: string
-  task: string
   at: number
   tone: "you" | "bad"
   command?: string
@@ -69,7 +68,6 @@ function toNotice(t: TaskSummary, at: number, n: NoticeInput): Notice {
     taskId: t.id,
     view: n.view,
     text: n.text,
-    task: t.title,
     at: n.at ?? at,
     tone: n.tone ?? "you",
     ...(n.command !== undefined ? { command: n.command } : {}),
@@ -105,13 +103,10 @@ export type NeedsGroup = {
   since: number
 }
 
-export function homeNeeds(
-  tasks: TaskSummary[],
-  now = Date.now(),
-): { groups: NeedsGroup[]; items: number; oldest: number | null } {
+export function homeNeeds(tasks: TaskSummary[], now = Date.now()): NeedsGroup[] {
   const waiting = tasks.filter((t) => needsYou(t, now))
   const all = notices(waiting)
-  const groups = waiting
+  return waiting
     .map((task): NeedsGroup => {
       const mine = all.filter((n) => n.taskId === task.id)
       const items = (task.needs ?? []).filter((i) => i.state === "open" || i.state === "chosen")
@@ -127,6 +122,4 @@ export function homeNeeds(
     })
     .filter((g) => g.items.length > 0 || g.notices.length > 0)
     .sort((a, b) => a.since - b.since)
-  const items = groups.reduce((n, g) => n + g.items.length, 0) + all.length
-  return { groups, items, oldest: groups.length > 0 ? (groups[0]?.since ?? null) : null }
 }

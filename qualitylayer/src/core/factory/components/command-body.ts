@@ -19,7 +19,6 @@ export type ParsedComponentCommand = {
   env?: readonly string[]
   onSlice: boolean
   resultFormat: ComponentResultFormat
-  resultFrom: "stdout" | "file"
   defaultClassification: ReviewFindingClass
   failOn: FindingSeverity
 }
@@ -48,7 +47,6 @@ function parseCommandBody(raw: unknown): ParsedComponentCommand | null {
     ...(Array.isArray(raw.env) ? { env: raw.env.map(String) } : {}),
     onSlice: raw.onSlice === true,
     resultFormat: (result.format as ComponentResultFormat) ?? "ql-check-result/v1",
-    resultFrom: result.from === "file" ? "file" : "stdout",
     defaultClassification:
       result.defaultClassification === "unambiguous" ? "unambiguous" : "ambiguous",
     failOn: (result.failOn as FindingSeverity) ?? "high",

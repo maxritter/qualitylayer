@@ -33,7 +33,6 @@ export type BoardTargetMachineView = {
     currentBranch: string | null
     onTargetBranch: boolean
     aheadOfOrigin: number
-    originExists: boolean
   }
 }
 

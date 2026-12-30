@@ -90,13 +90,7 @@ function isExternalAgentTask(
   return Boolean(openTask.outside || openTask.session?.agent)
 }
 
-export function useAppPageController(opts: {
-  api: Api
-  look?: LookApi
-  events: boolean
-  /** Kept for callers; the tour starts only from first-run Home's Show me around. */
-  onTour: (at: number) => void
-}) {
+export function useAppPageController(opts: { api: Api; look?: LookApi; events: boolean }) {
   const { api, look, events } = opts
   const runs = useOptionalRuns()
   const buildVersion = buildRunsVersion(runs?.runs ?? [])

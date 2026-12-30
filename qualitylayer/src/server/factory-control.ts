@@ -2,7 +2,6 @@
 // default factory, and runs across every registered repository.
 import { readConfig } from "../core/config.ts"
 import { canonicalFactoryId, discoverFactoriesForCheckout } from "../core/factory/discovery.ts"
-import type { FactoryEnginePort } from "../core/factory/ports.ts"
 import { asRunRow, readAutomationRuns } from "../core/factory-runtime/automation-runs.ts"
 import { checkoutIdOf } from "../core/factory-runtime/paths.ts"
 import { listFactoryRuns } from "../core/factory-runtime/pin-store.ts"
@@ -20,22 +19,18 @@ export type ScopedFactoryEntry = FactoryDiscoveryEntry & {
 }
 
 /** What no repository holds, the built-in and the person's own: discovery from the state home sees none. */
-export async function factoriesEverywhere(ctx: Ctx, engine?: FactoryEnginePort) {
-  const found = engine
-    ? await engine.discoverFactories(ctx, ctx.home, "")
-    : await discoverFactoriesForCheckout(ctx, ctx.home, "")
+export async function factoriesEverywhere(ctx: Ctx) {
+  const found = await discoverFactoriesForCheckout(ctx, ctx.home, "")
   return found.entries
 }
 
 /** Repository factories of every registered checkout, each with its project and checkout. */
-export async function projectFactories(ctx: Ctx, engine?: FactoryEnginePort) {
+export async function projectFactories(ctx: Ctx) {
   const entries: ScopedFactoryEntry[] = []
   for (const project of await registeredProjects(ctx)) {
     for (const root of project.paths) {
       if (!(await ctx.fs.exists(root))) continue
-      const found = engine
-        ? await engine.discoverFactories(ctx, root, project.id)
-        : await discoverFactoriesForCheckout(ctx, root, project.id, true)
+      const found = await discoverFactoriesForCheckout(ctx, root, project.id, true)
       const location = {
         projectId: project.id,
         projectName: project.name,
@@ -96,7 +91,7 @@ export async function setDefaultFactory(
 /** Pinned runs of one factory (or every factory) across registered repositories, newest first. */
 export async function factoryRunsAcrossRepos(
   ctx: Ctx,
-  options: { factoryId?: string; projectId?: string; engine?: FactoryEnginePort } = {},
+  options: { factoryId?: string; projectId?: string } = {},
 ) {
   const runs: import("../factory-contracts.ts").FactoryRunRow[] = []
   const projects = (await registeredProjects(ctx)).filter(
@@ -104,7 +99,7 @@ export async function factoryRunsAcrossRepos(
   )
   const ids = options.factoryId
     ? [canonicalFactoryId(options.factoryId)]
-    : await factoryIdsWithRuns(ctx, projects, options.engine)
+    : await factoryIdsWithRuns(ctx, projects)
   const usageOf = await stageUsageReader(ctx)
   for (const project of projects) {
     for (const run of await readAutomationRuns(ctx, project.id)) {
@@ -156,10 +151,9 @@ async function taskRunRow(
 async function factoryIdsWithRuns(
   ctx: Ctx,
   projects: Awaited<ReturnType<typeof registeredProjects>>,
-  engine?: FactoryEnginePort,
 ) {
-  const ids = new Set((await factoriesEverywhere(ctx, engine)).map((e) => e.id))
-  for (const entry of await projectFactories(ctx, engine))
+  const ids = new Set((await factoriesEverywhere(ctx)).map((e) => e.id))
+  for (const entry of await projectFactories(ctx))
     if (projects.some((p) => p.id === entry.projectId)) ids.add(entry.id)
   return [...ids]
 }

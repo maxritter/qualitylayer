@@ -1,8 +1,7 @@
-// 02-implement.md and 03-verify.md as QualityLayer writes them from its records, whole each time: what the
-// agent said while it built and the files it changed; what came of each result, the checks and the
-// reviews. The Markdown tab, a stop without a page and the pull request read them.
+// 03-verify.md as QualityLayer writes it from its records, whole each time: what came of each result, the
+// checks and the reviews; 02-implement.md is written beside it (build-file.ts). The Markdown tab, a stop
+// without a page and the pull request read them.
 
-import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { latestRuns, readCheckRecords } from "../checks.ts"
 import { didNotRun, shortReason } from "../code-quality/scanners/not-run.ts"
@@ -11,15 +10,14 @@ import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
 import { includingAdded } from "../docs/added.ts"
 import { lastIteration, readBuildRecord } from "../docs/build-log.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
-import { type DocRole, folderDoc } from "../docs/names.ts"
 import { BUILT_HERE } from "../done/reviews.ts"
 import { leftOutReason } from "../git/left-out.ts"
-import { buildOwnPaths, taskFiles } from "../git/task-change.ts"
-import { buildLines } from "../helpers-activity.ts"
+import { taskFiles } from "../git/task-change.ts"
 import { PROOF_MARKS, TAKEN_BEFORE } from "../proof-words.ts"
 import { requiredLimits } from "../required-lines.ts"
 import { planSummary } from "../ship/pr-text.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
+import { line, section, writeBuild } from "./build-file.ts"
 import { keptEarlier } from "./earlier-result.ts"
 import { nameOf } from "./facts-checks.ts"
 import { alsoSaid, openThings } from "./facts-words.ts"
@@ -31,38 +29,11 @@ import { stopProof } from "./proof.ts"
 import { finalStop } from "./stops.ts"
 import type { ProofRow, StopFacts } from "./types.ts"
 
-/** The first line under the title of a file that is QualityLayer's to write. */
+/** The first line under the title of the result, which is QualityLayer's to write. */
 const OURS = "<!-- QualityLayer writes this file from its records. -->"
-
-const FILES_NAMED = 60
-
-/** One line of Markdown, whatever is quoted in it. */
-const line = (text: string): string => text.replace(/\s+/g, " ").trim()
-
-const section = (heading: string, lines: readonly string[]): string[] =>
-  lines.length === 0 ? [] : [`## ${heading}`, "", ...lines, ""]
 
 const written = (title: string, parts: readonly string[]): string =>
   `${[`# ${title}`, "", OURS, "", ...parts].join("\n").trimEnd()}\n`
-
-async function buildText(ctx: Ctx, task: Task): Promise<string> {
-  const [said, changed] = await Promise.all([
-    buildLines(ctx, task),
-    buildOwnPaths(ctx, task).catch(() => null),
-  ])
-  const files = (changed ?? []).filter((path) => !path.startsWith("docs/plans/"))
-  const more = files.length - FILES_NAMED
-  return written(`${task.title} · the build`, [
-    ...section(
-      "What was done",
-      said.map((each) => `- ${line(each.line)}`),
-    ),
-    ...section("Changed files", [
-      ...files.slice(0, FILES_NAMED).map((path) => `- \`${path}\``),
-      ...(more > 0 ? [`- and ${more} more`] : []),
-    ]),
-  ])
-}
 
 /** One result with what came of it; a proven one ends as `readProof` reads it for the pull request. */
 function pointLine({ point, title, state, words, otherwise, proof }: ProofRow): string {
@@ -158,20 +129,19 @@ async function resultText(ctx: Ctx, task: Task): Promise<string | null> {
   ])
 }
 
-/** Write a file of ours, unless somebody else's text stands there. */
-async function writeOurs(ctx: Ctx, task: Task, role: DocRole, text: string | null): Promise<void> {
+/** Write the result, unless somebody else's text stands there. */
+async function writeResult(ctx: Ctx, task: Task): Promise<void> {
+  const text = await resultText(ctx, task)
   if (text === null) return
-  const path = join(task.dir, folderDoc(role))
+  const path = taskDocPath(task, "verify")
   const before = (await ctx.fs.exists(path)) ? await ctx.fs.readFile(path) : null
   if (before === text) return
-  if (before !== null && !before.includes(OURS))
-    if (role !== "verify" || !(await keptEarlier(ctx, task, before))) return
+  if (before !== null && !before.includes(OURS) && !(await keptEarlier(ctx, task, before))) return
   await ctx.fs.writeFile(path, text)
 }
 
 /** Bring both files up to date with the records. */
 export async function writeStepFiles(ctx: Ctx, task: Task): Promise<void> {
-  await writeOurs(ctx, task, "implement", await buildText(ctx, task))
-  if (task.stage === "verify" || task.stage === "shipped")
-    await writeOurs(ctx, task, "verify", await resultText(ctx, task))
+  await writeBuild(ctx, task)
+  if (task.stage === "verify" || task.stage === "shipped") await writeResult(ctx, task)
 }

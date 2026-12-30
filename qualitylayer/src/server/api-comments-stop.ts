@@ -15,7 +15,6 @@ import { stopPageName, stopPageOfFile } from "../core/stop/names.ts"
 import { type Stop, taskStops } from "../core/stop/stops.ts"
 import type { Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
-import { tellOutsideAgent } from "./comment-wake.ts"
 import { wakeTaskSession } from "./task-wake.ts"
 
 export async function waitingStop(ctx: Ctx, task: Task) {
@@ -46,7 +45,7 @@ export async function savePageComment(
     remark,
     spot,
   )
-  if (stop?.surface === "plan") await wakePlanner(ctx, task, file, [comment], [])
+  if (stop?.surface === "plan") await wakePlanner(ctx, task, [comment], [])
   return comment
 }
 
@@ -63,7 +62,7 @@ export async function savePageReturned(
   const held = (await waitingStop(ctx, task))?.id === stop.id
   const holder = held ? { ...task, stop: stop.id } : task
   const comment = await addPageComment(ctx, holder, file, said)
-  if (stop.surface === "plan") await wakePlanner(ctx, task, file, [comment], [])
+  if (stop.surface === "plan") await wakePlanner(ctx, task, [comment], [])
   else if (!held) await startAnswering(ctx, task).catch(() => {})
   return comment
 }
@@ -81,7 +80,7 @@ export async function saveDesignReturned(
   const stop = await waitingStop(ctx, task)
   const holder = stop?.surface === "plan" ? { ...task, stop: stop.id } : task
   const comment = await addPageComment(ctx, holder, file, said)
-  if (task.stage === "plan") await wakePlanner(ctx, task, file, [comment], [])
+  if (task.stage === "plan") await wakePlanner(ctx, task, [comment], [])
   else await startAnswering(ctx, task).catch(() => {})
 }
 
@@ -108,7 +107,6 @@ export async function saveDocumentDrafts(
     await wakePlanner(
       ctx,
       task,
-      doc,
       saved.filter((c) => c.doc === doc && c.stop === hold),
       before,
     )
@@ -122,13 +120,7 @@ export async function planStopOf(ctx: Ctx, task: Task, doc: string): Promise<str
   return stop?.surface === "plan" ? stop.id : undefined
 }
 
-export async function wakePlanner(
-  ctx: Ctx,
-  task: Task,
-  doc: string,
-  saved: Comment[],
-  before: Comment[],
-) {
+export async function wakePlanner(ctx: Ctx, task: Task, saved: Comment[], before: Comment[]) {
   const commentIds = saved
     .filter(
       (c) => !c.delivered && !before.some((old) => old.id === c.id && old.remark === c.remark),
@@ -141,5 +133,4 @@ export async function wakePlanner(
     commentIds,
     count: commentIds.length,
   })
-  await tellOutsideAgent(ctx, task, commentIds, doc)
 }

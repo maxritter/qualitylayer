@@ -1,5 +1,5 @@
 import { firstTag, tagsOf } from "../spans.ts"
-import { escapeRegExp, isLineText, skipWhitespace } from "../text-boundaries.ts"
+import { escapeRegExp } from "../text-boundaries.ts"
 
 export type ArtifactSection = { label: string; id: string }
 
@@ -144,16 +144,4 @@ export function wireframePage(template: string, options: boolean): string {
   return options
     ? template.replace(/<!-- options:(?:start|end) -->\n?/g, "")
     : template.replace(/<!-- options:start -->[\s\S]*?<!-- options:end -->\n?/g, "")
-}
-
-/** The parts of a section's label: "3 Plan · 03-plan.md" is number 3, "Plan · 03-plan.md". */
-export function labelParts(label: string): { n: string | null; text: string } {
-  const prefix = /^\d+[a-z]?/.exec(label)?.[0]
-  if (prefix) {
-    let start = skipWhitespace(label, prefix.length)
-    if (start === label.length && start > prefix.length + 1) start--
-    const text = label.slice(start)
-    if (start > prefix.length && text !== "" && isLineText(text)) return { n: prefix, text }
-  }
-  return { n: null, text: label }
 }

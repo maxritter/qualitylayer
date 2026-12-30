@@ -1,9 +1,0 @@
-{
-  "session_id": "00000000-0000-4000-8000-000000000001",
-  "transcript_path": "/tmp/claude-home/projects/-tmp-repo/00000000-0000-4000-8000-000000000001.jsonl",
-  "cwd": "/tmp/repo",
-  "permission_mode": "default",
-  "hook_event_name": "PreCompact",
-  "trigger": "auto",
-  "custom_instructions": ""
-}

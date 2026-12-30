@@ -1,6 +1,7 @@
 // The three files of a demo task as QualityLayer keeps them: the short agreement the agent writes, and the two
 // files QualityLayer writes from its records, in the words the server uses (`core/stop/step-files.ts`).
 
+import { OWN_HEADINGS, OWN_PART } from "../../core/docs/slices.ts"
 import { PROOF_MARKS } from "../../core/proof-words.ts"
 import type { ProofRow } from "../../core/stop/types.ts"
 
@@ -57,17 +58,36 @@ export const agreementText = (plan: Agreement): string =>
 
 const OURS = "<!-- QualityLayer writes this file from its records. -->\n"
 
-/** `02-implement.md`: what the agent said while it built, and the files it changed. */
+/** The slices a build is cut into, each with its tasks. */
+export type DemoSlices = readonly (readonly [title: string, tasks: readonly string[]])[]
+
+/** The agent's checklist with the first `done` tasks ticked; every task when absent. */
+function checklist(slices: DemoSlices, done = Number.POSITIVE_INFINITY): string[] {
+  let left = done
+  return slices.map(([title, tasks], at) =>
+    section(
+      `${at + 1}. ${title}`,
+      tasks.map((task) => `- [${left-- > 0 ? "x" : " "}] ${task}`).join("\n"),
+    ),
+  )
+}
+
+/** `02-implement.md`: the agent's slices, then what it said while it built, and the files it changed. */
 export const buildText = (
   title: string,
-  said: readonly string[],
-  files: readonly string[],
+  build: {
+    slices?: DemoSlices | undefined
+    ticked?: number | undefined
+    said: readonly string[]
+    files: readonly string[]
+  },
 ): string =>
   joined([
     `# ${title} · the build\n`,
-    OURS,
-    section("What was done", bullets(said)),
-    section("Changed files", bullets(files.map((path) => `\`${path}\``))),
+    ...checklist(build.slices ?? [], build.ticked),
+    `${OWN_PART}\n`,
+    section(OWN_HEADINGS.said, bullets(build.said)),
+    section(OWN_HEADINGS.files, bullets(build.files.map((path) => `\`${path}\``))),
   ])
 
 const pointLine = ({ point, title, state, words, otherwise, proof }: ProofRow): string => {

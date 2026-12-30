@@ -9,7 +9,6 @@ import type { TaskAgentControls } from "./agent-window/task-controls.ts"
 import type {
   Api,
   Config,
-  HomeQuestion,
   Identity,
   Licence,
   Project,
@@ -29,14 +28,12 @@ import type { StoredWidth } from "./Resizer.tsx"
 import type { AgentLaunchValue } from "./run/AgentLaunchFields.tsx"
 import type { AgentTabMode } from "./run/AgentTabMenu.tsx"
 import type { RunWindow, useOptionalRuns } from "./run-context.tsx"
-import type { SetupPageApi } from "./Setup.tsx"
 import type { NewPick } from "./sidebar/NewMenu.tsx"
 import type { Updates } from "./Updates.tsx"
 
 export type AppRoutesProps = {
   api: Api
   productionApi: boolean
-  setup: SetupPageApi
   route: Route
   go: (route: Route, replace?: boolean) => void
   restored: boolean
@@ -54,8 +51,6 @@ export type AppRoutesProps = {
   /** The one order and hidden flags of the projects, saved for every list that shows them. */
   changeLook: (projectId: string, patch: LookPatch) => void
   changeOrder: (ids: string[]) => void
-  homeQuestions: HomeQuestion[]
-  reloadHomeQuestions: () => void
   reloadTasks: () => void
   project: string
   agent: string
@@ -73,7 +68,6 @@ export type AppRoutesProps = {
   setNewTaskAgent: (agent: DefaultsAgent | null) => void
   discardUnfinished: () => void
   onTour: (at: number) => void
-  persistSetting: (patch: unknown) => Promise<string | null>
   saveSetting: (patch: unknown) => Promise<string | null>
   changeConfig: (patch: unknown) => Promise<void>
   onCopy: (text: ClipboardText, note: string) => Promise<boolean>

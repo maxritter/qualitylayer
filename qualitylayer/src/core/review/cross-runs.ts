@@ -6,14 +6,11 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { Reviewer } from "../agents/binary.ts"
 import type { CrossReviewPoint } from "../config.ts"
-import { waitForPathChange } from "../fs-watch.ts"
 import { type BuildPlace, buildPlace } from "../git/build-place.ts"
 import { nativeCommand } from "../platform.ts"
 import { pidAlive, selfCommand } from "../self.ts"
 import type { Task } from "../task/store.ts"
-import { needsCheckout } from "./checkout.ts"
-import { copyMs } from "./copy-limits.ts"
-import { hardStopMs, MINUTE, POINT_TARGET, reviewWorkerEnv } from "./cross-env.ts"
+import { POINT_TARGET, reviewWorkerEnv } from "./cross-env.ts"
 import { reviewWorkerArguments } from "./cross-flags.ts"
 import type { CrossReviewStep, GateStep, ReviewKind, ReviewPoint } from "./cross-step.ts"
 import type { PanelProgress } from "./panel.ts"
@@ -237,26 +234,4 @@ export async function startReview(ctx: Ctx, task: Task, step: CrossReviewStep): 
   }
   await writeRun(ctx, task, run)
   return run
-}
-
-/** Block until the review has ended, one way or another; null when none was started. */
-export async function waitForReview(
-  ctx: Ctx,
-  task: Task,
-  point: ReviewPoint,
-): Promise<ReviewRun | null> {
-  const began = ctx.clock.now()
-  for (;;) {
-    const run = await readRun(ctx, task, point)
-    if (run === null || run.state !== "running") return run
-    const seats = run.panel?.members ?? [run]
-    const copying = seats.some((seat) => needsCheckout(seat.by as Reviewer)) ? copyMs() : 0
-    const rounds = run.panel !== undefined ? 2 : 1
-    const deadline = began + rounds * (hardStopMs(ctx) + copying) + MINUTE
-    const remaining = deadline - ctx.clock.now()
-    if (remaining <= 0) return run
-    await waitForPathChange(task.runtimeDir, Math.min(remaining, 5_000), (ms) =>
-      ctx.clock.sleep(Math.min(ms, 500)),
-    )
-  }
 }

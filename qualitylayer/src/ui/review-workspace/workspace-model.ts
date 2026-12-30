@@ -3,7 +3,6 @@
 import type { LineFinding } from "../../core/review/findings.ts"
 import type { WalkFile } from "../../core/review/walkthrough.ts"
 import type { Anchor } from "../timeline/FilesChanged.tsx"
-import { type CodeChange, listedFiles } from "./code-change.ts"
 import type { DiffsModule } from "./load.ts"
 
 export type Viewer = InstanceType<DiffsModule["CodeView"]>
@@ -33,12 +32,6 @@ export function writeViewed(taskId: string, next: Record<string, string>): void 
   } catch {
     // A full or blocked storage keeps the marks for this session only.
   }
-}
-
-/** How many of the change's files this person marked viewed, unchanged since. */
-export function viewedCount(taskId: string, change: CodeChange): number {
-  const marks = readViewed(taskId)
-  return listedFiles(change).filter((f) => marks[f.path] === contentMark(f)).length
 }
 
 /** A line's text as the patch shows it: what Replace with starts from and what the comment quotes. */

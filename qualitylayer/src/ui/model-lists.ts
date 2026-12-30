@@ -20,23 +20,10 @@ export const NEED_WORD: Record<Exclude<Need, "">, string> = {
   shipped: "Shipped",
 }
 
-export function matchesFactoryFilter(task: TaskSummary, factory = ""): boolean {
-  if (factory === "") return true
-  const taskFactoryId = task.factory?.id ?? "ql/standard"
-  return taskFactoryId === factory
-}
-
-export function filterTasks(
-  tasks: TaskSummary[],
-  project: string,
-  agent: string,
-  factory = "",
-): TaskSummary[] {
+function filterTasks(tasks: TaskSummary[], project: string, agent: string): TaskSummary[] {
   return tasks.filter(
     (t) =>
-      (project === "" || t.project === project) &&
-      (agent === "" || t.session?.agent === agent) &&
-      matchesFactoryFilter(t, factory),
+      (project === "" || t.project === project) && (agent === "" || t.session?.agent === agent),
   )
 }
 

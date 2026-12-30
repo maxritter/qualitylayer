@@ -24,7 +24,6 @@ export function documentReadFailure(
   return {
     kind: "document_read_refused",
     reason: refused.reason,
-    commentSaved: false,
     ...(!artifact && doc !== "final" && thread === undefined
       ? {
           recovery: {

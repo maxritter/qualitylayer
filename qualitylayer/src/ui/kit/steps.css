@@ -69,73 +69,7 @@
     font-size: 13px;
   }
 
-  /* ── The agent's question ─────────────────────────────── */
-  .q-opts {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .q-opt {
-    display: grid;
-    grid-template-columns: 18px minmax(0, 1fr);
-    gap: 2px 10px;
-    padding: 10px 12px;
-    border: 1px solid var(--ql-border);
-    border-radius: 8px;
-  }
-  .q-opt.rec {
-    border-color: var(--ql-accent-line);
-    background: var(--ql-accent-soft);
-  }
-  .q-opt .r {
-    width: 14px;
-    height: 14px;
-    margin-top: 3px;
-    border: 1.5px solid var(--ql-border-strong);
-    border-radius: 50%;
-  }
-  .q-opt.rec .r {
-    border: 4px solid var(--ql-accent);
-  }
-  .q-opt b {
-    font-weight: 500;
-  }
-  .q-opt .d {
-    grid-column: 2;
-    color: var(--ql-text-muted);
-    font-size: 13px;
-  }
-  .q-where {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    margin-top: 12px;
-    color: var(--ql-text-dim);
-    font-size: 12.5px;
-  }
-  .q-where .q-chosen {
-    background: transparent;
-  }
-
-  /* ── A prompt to copy ──────────── */
-  .q-prompt {
-    padding: 10px 12px;
-    border: 1px solid var(--ql-border);
-    border-radius: 8px;
-    background: var(--ql-bg-sunken);
-    font-size: 13px;
-    user-select: all;
-  }
-
   /* ── Done means: every point in full ──────────────────── */
-  .q-points {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    border: 1px solid var(--ql-border);
-    border-radius: 10px;
-  }
   .q-point {
     display: grid;
     grid-template-columns: 28px minmax(0, 1fr) auto;

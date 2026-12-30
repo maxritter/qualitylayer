@@ -1,22 +1,15 @@
-// Composing review briefs for Plan, build, verification, and panel second-round reviews.
+// Composing review briefs for Plan, verification, and panel second-round reviews.
 
 import { phaseText } from "#workflow"
 import type { Ctx } from "../../ctx.ts"
 import { reviewFocus } from "../factory-runtime/verify-stage.ts"
-import { buildBase } from "../git/base.ts"
-import { readBuildStart } from "../git/build-start.ts"
 import { secondChangesSection } from "../git/second-code.ts"
 import { defaultVerifyBase } from "../git/verify-range.ts"
 import { instructionsSection } from "../instructions.ts"
 import type { Task } from "../task/store.ts"
-import { changeSection, readBuildScope } from "./cross-diff.ts"
+import { changeSection } from "./cross-diff.ts"
 import { existingDocuments } from "./cross-documents.ts"
-import {
-  type ReviewKind,
-  type ReviewPoint,
-  reviewFile,
-  type StageReviewPoint,
-} from "./cross-step.ts"
+import type { ReviewKind, ReviewPoint, StageReviewPoint } from "./cross-step.ts"
 import { mockupSection, mockupShots } from "./mockup-shots.ts"
 import type { PlanReviewInput } from "./plan-input.ts"
 
@@ -25,7 +18,6 @@ type TaskPoint = Exclude<ReviewPoint, StageReviewPoint>
 const REVIEWING: Record<TaskPoint, string> = {
   plan: "the plan",
   verify: "the built change",
-  build: "the first finished slices of the build",
 }
 
 const PLACE_SECTIONS: Record<ReviewKind, string> = {
@@ -38,34 +30,10 @@ const PLACE_SECTIONS: Record<ReviewKind, string> = {
 async function verifyBriefSections(ctx: Ctx, task: Task): Promise<string[]> {
   // With no recorded base, use Verify's merge base, never an unrelated last commit.
   const base = (await defaultVerifyBase(ctx, task.repoRoot, task)) ?? "HEAD"
-  const sections = [
+  return [
     "## What this review is for\n\nThe independent review proves each Done means point on the running program, and the security review has its own record: do not repeat either. Hunt what would break: bugs, regressions, claims in the build's or the checks' record that the diff does not support, and tests that would pass without the change.",
     await changeSection(ctx, task, `${base}...HEAD`),
   ]
-  const answered = reviewFile(task, "build")
-  if (await ctx.fs.exists(answered)) {
-    sections.push(
-      `## Already reviewed during the build\n\n\`${answered}\` holds the findings of an earlier review of the first finished slices, and the build's answer under each (Answer: Taken · … or Answer: Kept · …). ` +
-        "A finding answered there is settled: do not repeat it. One with no answer is still open; report it again only if the code still has the fault. " +
-        "Check that a Taken answer holds in the diff, and report what that file did not reach.",
-    )
-  }
-  return sections
-}
-
-async function buildBriefSections(ctx: Ctx, task: Task): Promise<string[]> {
-  const intro =
-    "## What this review is for\n\nThe build is not finished: you read the task cards, the build log and the files of the slices that are finished so far, while the other slices are still being built. " +
-    "The independent review proves each Done means point on the running program later, and the slices not built yet are not missing: do not prove Done means and do not list unbuilt work. " +
-    "Hunt what would break: bugs, regressions, a slice that departs from the Plan's artifact or the cards' modules, claims in the build log that the diff does not support, and tests that would pass without the change. " +
-    "The rest of the build will follow what you find, so name the file and the line."
-  const base = (await readBuildStart(ctx, task))?.head ?? (await buildBase(ctx, task)) ?? "HEAD"
-  const scope = await readBuildScope(ctx, task)
-  const change =
-    scope !== null
-      ? await changeSection(ctx, task, base, { scope })
-      : "## The change\n\nNo finished slice is recorded for this review: read the task cards and the build log, and say under *Not checked* that no diff was read."
-  return [intro, change]
 }
 
 export async function briefFor(
@@ -91,12 +59,10 @@ export async function briefFor(
   if (point === "plan") {
     const mockups = mockupSection(await mockupShots(ctx, task))
     if (mockups !== null) parts.push(mockups)
-  } else if (point === "verify") {
+  } else {
     parts.push(...(await verifyBriefSections(ctx, task)))
     const second = await secondChangesSection(ctx, task)
     if (second !== null) parts.push(second)
-  } else {
-    parts.push(...(await buildBriefSections(ctx, task)))
   }
   const instructions = await instructionsSection(ctx, task, point === "plan" ? "plan" : "verify")
   if (instructions !== null) parts.push(instructions)

@@ -1,6 +1,5 @@
-// review <plan | build | verify>: the independent review by the other agent. An opened gate, or the
-// build reaching its first finished slices, starts it by itself, in the background; `wait --for
-// review` blocks until it is back. Thin parsing over core/review/cross.
+// review <plan | verify>: the independent review by the other agent. An opened gate or `done` starts it
+// by itself, in the background. Thin parsing over core/review/cross.
 
 import { runStageReview } from "../../core/factory-runtime/stage-review-worker.ts"
 import { ownValue } from "../../core/own-value.ts"
@@ -15,9 +14,9 @@ import { REVIEW_CHANGE_USAGE, REVIEW_CHANGE_VERBS } from "./review-change.ts"
 import { REVIEW_ONLY_VERBS, reviewOnlyCmd } from "./review-only.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
-const POINTS: ReviewPoint[] = ["plan", "build", "verify"]
+const POINTS: ReviewPoint[] = ["plan", "verify"]
 
-const USAGE = `usage: qualitylayer review plan | build | verify · review threads · review decide <thread> --as fix|other|answer|replan --note "…" · ${REVIEW_CHANGE_USAGE} · on a review task: review brief | independent | save | post`
+const USAGE = `usage: qualitylayer review plan | verify · review threads · review decide <thread> --as fix|other|answer|replan --note "…" · ${REVIEW_CHANGE_USAGE} · on a review task: review brief | independent | save | post`
 
 /** `review threads`: the open threads of this task's Review. `review decide`: how the author settled one. */
 async function threadsCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {

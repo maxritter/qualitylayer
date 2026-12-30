@@ -57,7 +57,6 @@ export type DeterministicVerifyOptions = {
 
 export type DeterministicVerifyReport = {
   ok: boolean
-  tokensUsed: 0
   elapsedMs: number
   repoRoot: string
   task: string | null
@@ -131,11 +130,8 @@ function detectSonar(repoRoot: string): DeterministicVerifyReport["sonar"] {
   return { status: "skipped" }
 }
 
-/** The one line on the whole result; `also` names what ran beside these checks. */
-export function verifySummary(
-  report: Omit<DeterministicVerifyReport, "summary">,
-  also: readonly string[] = [],
-): string {
+/** The one line on the whole result. */
+function verifySummary(report: Omit<DeterministicVerifyReport, "summary">): string {
   const failedChecks = report.checks.filter((c) => !c.passed).length
   const health = report.qlty
   const parts = [
@@ -151,7 +147,6 @@ export function verifySummary(
         : `qlty ${health.state.replace("_", " ")}`,
   ]
   if (report.formal.status !== "skipped") parts.push(`formal ${report.formal.status}`)
-  parts.push(...also)
   return `${report.ok ? "PASS" : "FAIL"} (0 tokens, ${report.elapsedMs}ms) · ${parts.join(" · ")}`
 }
 
@@ -222,7 +217,6 @@ export async function runDeterministicVerify(
 
   const partial: Omit<DeterministicVerifyReport, "summary"> = {
     ok: checksOk && securityOk && formalOk && qlty.introduced.length === 0,
-    tokensUsed: 0,
     elapsedMs: Math.round(performance.now() - started),
     repoRoot,
     task: task?.slug ?? null,

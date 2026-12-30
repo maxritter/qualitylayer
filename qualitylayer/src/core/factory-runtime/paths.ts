@@ -135,16 +135,6 @@ export function factoryLockPath(runDir: string): string {
   return join(runDir, "factory.lock.json")
 }
 
-/** Append-only execution journal inside a task or standalone run directory. */
-export function factoryJournalPath(runDir: string): string {
-  return join(runDir, "factory-journal.ndjson")
-}
-
-/** Outbox intents written atomically by the locked reducer without holding the lock during I/O. */
-export function factoryOutboxPath(runDir: string): string {
-  return join(runDir, "factory-outbox.ndjson")
-}
-
 /** Durable inbound scheduler state (watermarks, cursors, stats) for one project. */
 export function inboundSchedulerStatePath(ctx: Ctx, projectId: string): string {
   assertSafeRuntimeId(projectId, "projectId")

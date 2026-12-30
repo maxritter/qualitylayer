@@ -23,8 +23,6 @@ export type Invocation = {
   marker: string
   /** The words after it on its line, which are the skill's arguments. */
   args: string
-  /** It opens the message: the agent's own command handling may already have started the skill. */
-  atStart: boolean
 }
 
 const MARKER =
@@ -84,7 +82,6 @@ function invocationInLine(text: string, first: boolean, reading: boolean): Invoc
         .slice(found.index + found[0].length)
         .trim()
         .slice(0, MAX_ARGS),
-      atStart,
     }
   }
   return null

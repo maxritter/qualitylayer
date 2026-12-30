@@ -130,7 +130,7 @@ export function useAskingState(props: FocusQuestionProps & { question: Asked }) 
   const canMore = live && running && !requestOpen && !budget
   const gone: Gone | null =
     requestOpen && (phase.kind === "ended" || phase.kind === "interrupted")
-      ? { at: phase.at, interrupted: phase.kind === "interrupted" }
+      ? { interrupted: phase.kind === "interrupted" }
       : null
   const isMulti = question.multi === true && !review
   const openMembers = batch?.members.filter((m) => m.answer === undefined) ?? []

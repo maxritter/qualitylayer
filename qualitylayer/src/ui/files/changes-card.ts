@@ -18,8 +18,6 @@ export type ChangeSummary = {
   /** Lines added and removed over the files that were counted. */
   added: number
   removed: number
-  /** How many files have no counts. */
-  large: number
 }
 
 /** The files of the checkout's change against its base, committed or not, in the order git lists them. */
@@ -42,7 +40,6 @@ export function summarizeChanges(changes: Changes): ChangeSummary {
     rows,
     added: rows.reduce((sum, row) => sum + (row.added ?? 0), 0),
     removed: rows.reduce((sum, row) => sum + (row.removed ?? 0), 0),
-    large: rows.filter((row) => row.added === null && !row.unmeasured).length,
   }
 }
 

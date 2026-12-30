@@ -188,7 +188,6 @@ export function StagePage(props: StagePageProps): ReactElement {
         task={task}
         view={view}
         document={document}
-        sections={sections}
         api={api}
         reload={reload}
         live={live}

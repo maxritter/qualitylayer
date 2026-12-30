@@ -1,5 +1,4 @@
-// The one live status of a task, in one place: the pill in the task's header, its panel, the
-// sidebar row in miniature, and what notifies. Seven states, from the task and the agent's signs
+// The one live status of a task, in one place: the sidebar row, the board and what notifies. Seven states, from the task and the agent's signs
 // of life (core/live): working, needs you here, your move outside the App, quiet, stopped, an
 // error of QualityLayer's own, and done. Pure: the components draw it, the logic suites test it.
 
@@ -26,11 +25,7 @@ export type StatusState =
   | "error"
   | "done"
 
-/** The pill's look: blue at work, solid amber here, amber outline outside, dashed quiet, red, plain. */
-export type PillKind = "work" | "you" | "move" | "quiet" | "err" | "done"
-export type PillIcon = "spin" | "go" | "term" | "hour" | "unplug" | "alert" | "done" | "quiet"
-
-/** Where a click on a Needs you pill takes the person. */
+/** Where the page of a task that needs the person opens. */
 export type StatusTarget =
   | { kind: "question" }
   | { kind: "need"; for: string }
@@ -47,19 +42,6 @@ export type StatusRow = {
 
 export type Status = {
   state: StatusState
-  kind: PillKind
-  icon: PillIcon
-  /** Working: the agent's name, in bold before the words. */
-  agent: string | null
-  /** The coloured lead: "Your move", "Plan refused", "Claude Code's session ended". */
-  lead: string | null
-  /** The words after the lead (or the whole line without one). */
-  text: string
-  /** The words the narrow header keeps. */
-  short: string
-  /** The quiet words on the right: "2 agents · 14 min", "the build goes on". */
-  meta: string | null
-  shortMeta: string | null
   target: StatusTarget | null
   row: StatusRow
   /** The command that picks the work up again, when the move is the person's outside the App. */
@@ -73,10 +55,7 @@ export type Status = {
 export type StatusInput = TaskSummary &
   Partial<Pick<TaskDetail, "shipped" | "question" | "implementStart">>
 
-type Defaults = Pick<
-  Status,
-  "agent" | "lead" | "meta" | "shortMeta" | "target" | "command" | "liveness"
->
+type Defaults = Pick<Status, "target" | "command" | "liveness">
 export type StatusMaker = (s: Omit<Status, keyof Defaults> & Partial<Defaults>) => Status
 
 const SHORT_NEED = 48
@@ -133,8 +112,8 @@ export function questionOf(task: StatusInput): NonNullable<LiveReport["question"
 
 /**
  * The task's status at `now`. A task whose agent runs in the terminal asks and takes approval
- * there: where its status says the person's move is a question, a gate or an item, the words add
- * " · in your own agent" so the row never offers an answer the App does not take.
+ * there: where its status says the person's move is a question, a gate or an item, the row adds
+ * " · in your own agent" so it never offers an answer the App does not take.
  */
 export function statusOf(current: StatusInput, now = Date.now()): Status {
   const task = beforeCall(current, now)
@@ -151,13 +130,10 @@ export function statusOf(current: StatusInput, now = Date.now()): Status {
     (status.target === null && (task.live?.refusal?.count ?? 0) >= 2)
   )
     return status
-  const outside = (words: string) => `${words} · in your own agent`
   return {
     ...status,
     outside: true,
-    text: outside(status.text),
-    short: outside(status.short),
-    row: { ...status.row, words: outside(status.row.words) },
+    row: { ...status.row, words: `${status.row.words} · in your own agent` },
   }
 }
 
@@ -183,15 +159,7 @@ function livenessForTask(task: StatusInput, now: number): Liveness {
 function liveStatusOf(task: StatusInput, now: number): Status {
   const name = agentName(task.session?.agent ?? task.live?.signals?.agent ?? null)
   const liveness = livenessForTask(task, now)
-  const base: Defaults = {
-    agent: null,
-    lead: null,
-    meta: null,
-    shortMeta: null,
-    target: null,
-    command: null,
-    liveness,
-  }
+  const base: Defaults = { target: null, command: null, liveness }
   const make: StatusMaker = (s) => ({ ...base, ...s })
   const resume = stoppedResume(task)
   return (
@@ -202,7 +170,7 @@ function liveStatusOf(task: StatusInput, now: number): Status {
       : stoppedOrBlockedStatus({ task, name, liveness, resume, now, make })) ??
     needsOrWaitingStatus({ task, name, liveness, now, resume, make }) ??
     quietOrIdleStatus({ task, name, liveness, resume, make }) ??
-    workingStatus(task, name, now, make)
+    workingStatus(task, now, make)
   )
 }
 

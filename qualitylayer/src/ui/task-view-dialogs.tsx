@@ -140,41 +140,6 @@ export function TaskBuildDialog({
   )
 }
 
-export function TaskPlanDiffDialog({
-  open,
-  onOpenChange,
-  planDiff,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  planDiff: string | undefined
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[min(960px,90vw)] max-w-none sm:max-w-none">
-        <DialogHeader>
-          <DialogTitle>What the agent changed in the Plan</DialogTitle>
-          <DialogDescription>
-            Since you last sent changes. Lines the agent added are marked +, lines it removed −.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="q-diff max-h-[60vh] overflow-auto" data-testid="plan-diff">
-          {(planDiff ?? "").split("\n").map((line, index) => (
-            <div
-              // The lines of one diff never reorder.
-              // biome-ignore lint/suspicious/noArrayIndexKey: a diff has no ids
-              key={index}
-              className={`q-ln${line.startsWith("+") ? " add" : line.startsWith("-") ? " del" : ""}`}
-            >
-              {line}
-            </div>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 export function TaskDeleteDialog({
   open,
   onOpenChange,

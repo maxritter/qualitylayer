@@ -8,16 +8,13 @@ import type { Ctx } from "../ctx.ts"
 import type { ShellSnapshot } from "../interaction/contracts.ts"
 import { listAllTasks, type TaskDetail, type TaskSummary, taskSummary } from "./api.ts"
 import type { InteractionRoute } from "./interaction-route.ts"
-import { buildHomeFacts } from "./interaction-shell-home.ts"
 import {
   clearNotifications,
   filterTasksByScope,
   readScopedNotifications,
 } from "./interaction-shell-notifications.ts"
 
-export const shellCapabilities = { status: true, homeFacts: true }
-
-export async function shellSnapshot(
+async function shellSnapshot(
   current: TaskSummary & Partial<Pick<TaskDetail, "question">>,
   ctx: Ctx,
 ): Promise<ShellSnapshot> {
@@ -53,28 +50,12 @@ export async function shellSnapshot(
 const shellReply = (body: object, status = 200) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } })
 
-async function handleGlobalShellGet(
-  ctx: Ctx,
-  route: "home" | "notifications",
-  url: URL,
-): Promise<Response> {
+async function handleNotificationsGet(ctx: Ctx, url: URL): Promise<Response> {
   const project = url.searchParams.get("project") ?? ""
   const agent = url.searchParams.get("agent") ?? ""
   const all = await listAllTasks(ctx)
   const tasks = filterTasksByScope(all, project, agent)
-  if (route === "notifications")
-    return shellReply({ ok: true, notifications: await readScopedNotifications(ctx, all, tasks) })
-  const timezone =
-    url.searchParams.get("timezone") ?? Intl.DateTimeFormat().resolvedOptions().timeZone
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: timezone }).format()
-  } catch {
-    return shellReply({ ok: false, error: { code: "timezone", message: "Unknown time zone" } }, 400)
-  }
-  return shellReply({
-    ok: true,
-    facts: await buildHomeFacts(ctx, tasks, { project, agent, timezone }),
-  })
+  return shellReply({ ok: true, notifications: await readScopedNotifications(ctx, all, tasks) })
 }
 
 async function handleShellGet(
@@ -89,8 +70,8 @@ async function handleShellGet(
       ? shellReply({ ok: true, shell: await shellSnapshot(detail.data, ctx) })
       : shellReply({ ok: false, error: detail.error }, 404)
   }
-  if (id === null && (path[1] === "home" || path[1] === "notifications"))
-    return handleGlobalShellGet(ctx, path[1], new URL(request.url))
+  if (id === null && path[1] === "notifications")
+    return handleNotificationsGet(ctx, new URL(request.url))
   return shellReply({ ok: false, error: { code: "not_found" } }, 404)
 }
 

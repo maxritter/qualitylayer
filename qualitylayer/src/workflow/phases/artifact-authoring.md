@@ -29,7 +29,7 @@ only for an unresolved spatial arrangement, settled into the product artifact. R
 
 ## Design for the work
 
-For alternatives, hold the content and constraints constant. Give each direction a stable ID, explain what it makes easier and recommend one. For a flow, show a start, a forward action, a way back and recovery from failure. Give each reachable state a named target so Screen map can open it directly. For a long page, mark sections at meaningful headings and retain the whole page.
+For a change to something that exists, show it before and after, side by side and drawn the same way: before is what is really there today, a picture of the running product or the structure, interface or numbers as the code has them. For alternatives, hold the content and constraints constant. Give each direction a stable ID, explain what it makes easier and recommend one. For a flow, show a start, a forward action, a way back and recovery from failure. Give each reachable state a named target so Screen map can open it directly. For a long page, mark sections at meaningful headings and retain the whole page.
 
 For a deck, preserve the native slide size, reading order and presenter notes. For data, preserve the units, source and time range. Check a representative large value and the empty case. On a focused revision, preserve the current component, token overrides and unrelated layout.
 

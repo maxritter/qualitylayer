@@ -33,7 +33,7 @@ These live in the Standard factory; **Customize Standard defaults** opens them. 
 
 | Setting | Choices |
 | --- | --- |
-| **Your approval** in Plan and in Verify | **Ask me** (default) or **Skip**. New tasks take them; open tasks keep what they started with. `qualitylayer task start … --gates verify-only` skips the Plan approval for one task |
+| **Your approval** in Plan and in Verify | **Ask me** (default) or **Skip**. New tasks take them; open tasks keep what they started with. For one task, tell your agent: "no approval for the plan", or "switch off the approvals" for both |
 | **Session** | **Same session** (default) builds where the Plan was written. **Fresh session** starts a new one with the Builder’s model and effort; in your own agent you get a prompt to paste there. **Approve Plan ▾** changes it for one task |
 | [Independent review](#independent-review) | **Off**, **Auto** (default) or **Always** |
 | **Design review** | **Off** (default), **Auto** for substantial UI designs, or **Always** for every finished design. Wireframes are never reviewed |
@@ -48,6 +48,9 @@ What each approval asks of you:
 | Both on **Ask me** | You approve it | You approve it |
 | Plan on **Skip** | Approved for you; the build starts | You approve it |
 | Verify on **Skip** | Also approved for you | Your agents work to the end without stopping; you still review it |
+| "Switch off the approvals", for one task | Also approved for you | The task finishes by itself when everything is proven and nothing stays open; anything open still comes to you |
+
+Commits, pushes and pull requests always wait until you ask for them.
 
 The panel names the agent, model and effort of each role; a change there counts for every factory, as in [Models](#models). Auto and Always start extra agent runs.
 

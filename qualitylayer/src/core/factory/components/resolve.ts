@@ -160,7 +160,6 @@ export async function listComponentsForCheckout(
   ctx: Ctx,
   checkoutRoot: string,
   scope: ComponentScope,
-  gitShareByDir?: ReadonlyMap<string, FactoryGitVisibility["overall"]>,
 ): Promise<ComponentDescriptor[]> {
   const descriptors: ComponentDescriptor[] = [...builtinComponentMap().values()].map(
     (entry) => entry.descriptor,
@@ -170,10 +169,7 @@ export async function listComponentsForCheckout(
   for (const name of await repoFolderNames(ctx, place.root, place.dir)) {
     if (COMPONENT_NAME.test(name)) {
       const ref: ComponentRef = `local/${name}`
-      const relDir = `${place.relDir}/${name}`
-      const parsed = await resolveComponent(ctx, checkoutRoot, scope, ref, {
-        gitShareState: gitShareByDir?.get(relDir) ?? "unknown",
-      })
+      const parsed = await resolveComponent(ctx, checkoutRoot, scope, ref)
       if (parsed) descriptors.push(parsed.descriptor)
     }
   }

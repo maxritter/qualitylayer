@@ -106,7 +106,7 @@ async function runLocatedFeedbackRoute(
   const writable = await resolveWritableTask(ctx, address)
   if (!writable.ok) return writable.response
   return dispatchFeedbackPost(
-    { ctx, address, holder, task: writable.task, backstop },
+    { ctx, address, holder, backstop },
     action as "thread" | "resolve" | "reopen" | "helper",
     request,
   )

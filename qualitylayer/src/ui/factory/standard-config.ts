@@ -19,7 +19,6 @@ export type ConfigRow = {
 
 export type ConfigGroup = {
   stageId: string
-  label: string
   rows: readonly ConfigRow[]
 }
 
@@ -114,8 +113,6 @@ export function standardConfigGroups(spec: FactorySpec): ConfigGroup[] {
     if (!rows || rows.length === 0) continue
     groups.push({
       stageId,
-      label:
-        spec.blueprint.stages[stageId]?.displayName ?? (stageId ? humanizeKey(stageId) : "General"),
       rows,
     })
   }

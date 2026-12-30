@@ -40,10 +40,6 @@ function regularRead(parent: number, name: string, maximum: number) {
   }
 }
 
-export function bounded(parent: number, name: string, maximum: number) {
-  return regularRead(parent, name, maximum).bytes
-}
-
 export function snapshot(parent: number, name: string, maximum: number): NativeFileSnapshot {
   const { bytes, info } = regularRead(parent, name, maximum)
   return { bytes, identity: fileObjectIdentity(info), version: fileVersion(info) }

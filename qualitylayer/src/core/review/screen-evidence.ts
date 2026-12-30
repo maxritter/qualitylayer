@@ -5,7 +5,6 @@
  */
 
 import type { ProofKind } from "../docs/proof-kind.ts"
-import type { ReviewSkip } from "../scaling.ts"
 
 /** How a run happened: the project's own scripted test, or an agent driving the real program. */
 export const EVIDENCE_MODES = ["scripted", "real-session"] as const
@@ -298,8 +297,6 @@ export type AcceptanceAsRun = {
   mode: EvidenceMode | null
   /** Every step passed the counted round of the independent review, without an evidence run. */
   judged?: true
-  /** Why no fresh reviewer judged the steps, where none was due: no run is still to come. */
-  unjudged?: ReviewSkip
   /** No fresh reviewer was due, and the code or the Plan moved since the checks passed. */
   moved?: true
   steps: AcceptanceRow[]

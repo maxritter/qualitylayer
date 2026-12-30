@@ -1,7 +1,7 @@
 // Argument parsing and validation for `qualitylayer task start`.
 
 import { isNativeAgent, NATIVE_AGENTS } from "../../core/agents/ids.ts"
-import { GATE_MODES, type GateMode } from "../../core/flow.ts"
+import { type GateMode, TASK_GATES } from "../../core/flow.ts"
 import { type ExtraPlanner, PLANNERS_USAGE, parsePlanners } from "../../core/review/planners.ts"
 import type { OriginalSource } from "../../core/task/adoption.ts"
 import type { TaskType } from "../../core/task/store.ts"
@@ -31,6 +31,8 @@ export type ParsedTaskStart = {
   /** `--param <key>=<value>`, repeatable: this task's own factory parameters. */
   params: string[]
   gateMode: GateMode | undefined
+  /** `--gates none`: the finished change does not wait for the person either. */
+  finalLetGo: boolean
   /** The person's words for an approval or a review this start gives up. */
   asked: string | undefined
   /** The command's other words, to be shown again. */
@@ -140,9 +142,11 @@ function validateTaskStartFlags(
 
 const isFactoryTaskType = (type: string | true | undefined) => type !== "chat" && type !== "review"
 
-function parseFactoryAndGates(
-  flags: Record<string, string | true>,
-): Result<{ factoryId: string | undefined; gateMode: GateMode | undefined }> {
+function parseFactoryAndGates(flags: Record<string, string | true>): Result<{
+  factoryId: string | undefined
+  gateMode: GateMode | undefined
+  finalLetGo: boolean
+}> {
   const factoryId = flags.factory
   const validFactory =
     typeof factoryId === "string" && !!factoryId.trim() && isFactoryTaskType(flags.type)
@@ -153,14 +157,14 @@ function parseFactoryAndGates(
         : "--factory needs a task factory ref and a feature or bug task.",
     )
   const rawGates = flags.gates
-  if (
-    rawGates !== undefined &&
-    (typeof rawGates !== "string" || !GATE_MODES.includes(rawGates as GateMode))
-  ) {
-    return bad(`--gates must be one of ${GATE_MODES.join(", ")}. ${START_USAGE}`)
-  }
-  const gateMode = typeof rawGates === "string" ? (rawGates as GateMode) : undefined
-  return ok({ factoryId: typeof factoryId === "string" ? factoryId : undefined, gateMode })
+  if (rawGates !== undefined && !TASK_GATES.includes(String(rawGates)))
+    return bad(`--gates must be one of ${TASK_GATES.join(", ")}. ${START_USAGE}`)
+  const finalLetGo = rawGates === "none"
+  return ok({
+    factoryId: typeof factoryId === "string" ? factoryId : undefined,
+    gateMode: finalLetGo ? "autonomous" : (rawGates as GateMode | undefined),
+    finalLetGo,
+  })
 }
 
 export async function parseTaskStartArgs(
@@ -184,7 +188,7 @@ export async function parseTaskStartArgs(
   ])
   const chosen = parseFactoryAndGates(flags)
   if (!chosen.ok) return chosen
-  const { factoryId, gateMode } = chosen.data
+  const { factoryId, gateMode, finalLetGo } = chosen.data
   const said = positional.join(" ").trim()
   const checked = validateTaskStartFlags(said, flags)
   if (!checked.ok) return checked
@@ -198,6 +202,7 @@ export async function parseTaskStartArgs(
     title: typeof flags.title === "string" ? flags.title : undefined,
     answers: checked.data.answers,
     gateMode,
+    finalLetGo,
     asked,
     typed,
     ...(factoryId ? { factoryId: factoryId.trim() } : {}),

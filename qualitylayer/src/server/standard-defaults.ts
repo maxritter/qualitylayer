@@ -14,7 +14,6 @@ import {
   type Values,
   validateDefaults,
 } from "../core/factory/overlay-defaults.ts"
-import type { FactoryEnginePort } from "../core/factory/ports.ts"
 import type { Ctx } from "../ctx.ts"
 import type { FactorySpec } from "../factory-contracts.ts"
 import { STANDARD_FACTORY_ID } from "../factory-contracts.ts"
@@ -37,8 +36,8 @@ export class DefaultsError extends Error {
   }
 }
 
-async function standardSpec(ctx: Ctx, target: DefaultsTarget, engine: FactoryEnginePort) {
-  const { spec } = await engine.loadFactory(ctx, {
+async function standardSpec(ctx: Ctx, target: DefaultsTarget) {
+  const { spec } = await factoryEngine.loadFactory(ctx, {
     projectId: target?.projectId ?? "",
     checkoutId: target?.checkoutId ?? "",
     factoryId: STANDARD_FACTORY_ID,
@@ -47,12 +46,8 @@ async function standardSpec(ctx: Ctx, target: DefaultsTarget, engine: FactoryEng
 }
 
 /** Standard's effective parameters for the target, with the target scope's own overrides. */
-export async function readStandardDefaults(
-  ctx: Ctx,
-  target: DefaultsTarget,
-  engine: FactoryEnginePort = factoryEngine,
-) {
-  const spec = await standardSpec(ctx, target, engine)
+export async function readStandardDefaults(ctx: Ctx, target: DefaultsTarget) {
+  const spec = await standardSpec(ctx, target)
   const state = await effectiveStandard(ctx, spec, target?.projectId, target?.root)
   return {
     ...state,
@@ -69,17 +64,16 @@ export async function writeStandardDefaults(
   ctx: Ctx,
   target: DefaultsTarget,
   write: { parameters?: unknown; reset?: boolean; expectedRevision?: string | null },
-  engine: FactoryEnginePort = factoryEngine,
 ) {
   const scoped = target ? projectOverlayContext(ctx, target.projectId, target.root) : ctx
-  const spec = await standardSpec(ctx, target, engine)
+  const spec = await standardSpec(ctx, target)
   return ctx.fs.withLock(join(ctx.home, "standard-defaults.lock"), async () => {
     const current = await readStandardOverlay(scoped)
     const expected = write.expectedRevision
     if (
       expected &&
       expected !== current.revision &&
-      expected !== (await readStandardDefaults(ctx, target, engine)).overlayRevision
+      expected !== (await readStandardDefaults(ctx, target)).overlayRevision
     )
       throw new DefaultsError(409, "conflict", "Reload Standard defaults before saving.", {
         conflict: true,
@@ -89,7 +83,7 @@ export async function writeStandardDefaults(
     else await patchOverlay(scoped, spec, current, overlayPart(target, write.parameters))
     // Standard falls back to the person's Settings, so what is taken back here is taken back there.
     if (!target) await writeSettings(ctx, write)
-    return { ...(await readStandardDefaults(ctx, target, engine)), saved: true as const }
+    return { ...(await readStandardDefaults(ctx, target)), saved: true as const }
   })
 }
 
@@ -203,21 +197,15 @@ export async function standardDefaults(deps: FactoryRouteDeps, req: Request, url
   const requested = await requestedTarget(deps, raw, url)
   if (requested instanceof Response) return requested
   const { target } = requested
-  const engine = deps.engine ?? factoryEngine
-  if (!writing) return okJson(await readStandardDefaults(deps.ctx, target, engine))
+  if (!writing) return okJson(await readStandardDefaults(deps.ctx, target))
   try {
-    const saved = await writeStandardDefaults(
-      deps.ctx,
-      target,
-      {
-        parameters: raw.parameters,
-        reset: req.method === "DELETE",
-        expectedRevision: (raw.expectedRevision ?? url.searchParams.get("expectedRevision")) as
-          | string
-          | null,
-      },
-      engine,
-    )
+    const saved = await writeStandardDefaults(deps.ctx, target, {
+      parameters: raw.parameters,
+      reset: req.method === "DELETE",
+      expectedRevision: (raw.expectedRevision ?? url.searchParams.get("expectedRevision")) as
+        | string
+        | null,
+    })
     deps.onMutated?.()
     return okJson(saved)
   } catch (error) {

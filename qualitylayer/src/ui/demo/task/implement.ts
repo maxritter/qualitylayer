@@ -5,7 +5,7 @@ import type { LiveSignals } from "../../../core/live/liveness.ts"
 import type { Need } from "../../../core/need/need.ts"
 import type { TaskDetail } from "../../api.ts"
 import { helperOf, liveReportOf, todoOf } from "../live-rows.ts"
-import { buildText } from "../step-text.ts"
+import { buildText, type DemoSlices } from "../step-text.ts"
 import type { Area } from "./area.ts"
 import { demoFiles } from "./diffs.ts"
 import { TASK_FILES } from "./documents.ts"
@@ -21,12 +21,52 @@ const buildAt = (moment: Moment): BuildPoint | null => {
   return moment === "impl-first" || moment === "impl-light" ? BUILDS.first : BUILDS.third
 }
 
+const SLICES: DemoSlices = [
+  [
+    "Every request is counted once",
+    [
+      "Count a request at the gateway",
+      "Count a retry once",
+      "Measure what counting costs a request",
+    ],
+  ],
+  [
+    "Invoices from the usage ledger",
+    [
+      "Add up usage every five minutes and keep each total",
+      "Compare October with the real invoices",
+      "Keep every seat invoice the same, byte for byte",
+    ],
+  ],
+  [
+    "Customers see and set their limit",
+    [
+      "Show use and limit on the Plan and limits page",
+      "Save a limit and apply it from the next five-minute total",
+      "Send the emails at 80 % and at the limit",
+    ],
+  ],
+  [
+    "Finance switches an account",
+    [
+      "Show both invoices side by side before the switch",
+      "Let finance switch, and refuse support staff",
+      "Keep who switched and why in the audit log",
+    ],
+  ],
+]
+
 /** `02-implement.md` as far as the build is; whole for null. */
 function implementText(build: BuildPoint | null): string {
   const said =
     build === null ? [...BUILDS.first.said, ...BUILDS.third.said, ...SAID_LAST] : build.said
   const files = demoFiles().map(({ path }) => path)
-  return buildText("Usage-based billing", said, files.slice(0, build?.files))
+  return buildText("Usage-based billing", {
+    slices: SLICES,
+    ticked: build?.ticked,
+    said,
+    files: files.slice(0, build?.files),
+  })
 }
 
 export const IMPLEMENT_CHECKS = `# Checks

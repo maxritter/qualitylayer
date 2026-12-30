@@ -3,7 +3,6 @@
 import { AlertTriangleIcon, BlocksIcon, ShieldCheckIcon, ShieldXIcon } from "lucide-react"
 import { type ReactElement, useState } from "react"
 import type {
-  ComponentDescriptor,
   ComponentKind,
   ComponentScope,
   FactoryBrowserApi,
@@ -74,7 +73,6 @@ type ComponentReceipt = {
   key: string
   valid: boolean
   diagnostics: readonly FactoryDiagnostic[]
-  descriptor?: ComponentDescriptor
 }
 
 /** What the check of the starter file found, for the exact text it read. */

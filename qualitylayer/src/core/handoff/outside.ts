@@ -203,9 +203,8 @@ async function waitsOnPlan(
 export async function plannedPlace(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir" | "slug" | "repoId">,
-  runs?: RunRecord[],
 ): Promise<StepPlace | null> {
-  const app = taskRuns(task, runs ?? listRuns(ctx.home))
+  const app = taskRuns(task, listRuns(ctx.home))
     .filter((run) => planningRun(run) || run.plannedInApp === true)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
   if (app !== undefined)
@@ -235,10 +234,9 @@ export async function plannedPlace(
 export async function builtPlace(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir" | "slug" | "repoId" | "stage" | "repoRoot">,
-  runs?: RunRecord[],
 ): Promise<StepPlace | null> {
   if (!BUILD_STEPS.has(task.stage)) return null
-  const all = runs ?? listRuns(ctx.home)
+  const all = listRuns(ctx.home)
   const outside = await outsideBuild(ctx, task, all)
   if (outside !== null) return { agent: outside.agent, where: "outside", session: outside.session }
   const app = taskRuns(task, all)
@@ -256,5 +254,4 @@ export async function builtPlace(
 export {
   finishPlannerForOutsideBuild,
   foreignBuildLead,
-  wakeOutsideSession,
 } from "./outside-actions.ts"

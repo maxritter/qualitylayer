@@ -59,7 +59,7 @@ test.describe("from a page and back", () => {
   })
 })
 
-test("a changed file in the sidebar opens over an artifact, and a step leads on", async ({
+test("a changed file in the sidebar opens over an artifact, and a step leads on to the slices it built", async ({
   page,
 }) => {
   await openMoment(page, "verify", "artifacts/billing-mode.html")
@@ -71,4 +71,11 @@ test("a changed file in the sidebar opens over an artifact, and a step leads on"
   await page.locator(".tb-steps nav .tb-step[data-step=implement]").click()
   await expectPage(page)
   await expect(tab(page, "Implement")).toBeVisible()
+  // The slices stay after the build, each open down to its tasks, with the files beside them.
+  const slices = page.getByTestId("slice")
+  await expect(slices).toHaveCount(4)
+  await expect(slices.last()).toContainText("Keep who switched and why in the audit log")
+  await expect(page.getByTestId("build-files")).toBeVisible()
+  await slices.last().getByRole("button").click()
+  await expect(slices.last()).not.toContainText("Keep who switched")
 })

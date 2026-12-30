@@ -6,7 +6,6 @@ import { startAnswering } from "../core/review/answers.ts"
 import type { Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
 import { planStopOf, wakePlanner } from "./api-comments-stop.ts"
-import { tellOutsideAgent } from "./comment-wake.ts"
 import { failDocs } from "./interaction-docs-read.ts"
 import {
   type DocumentReadContext,
@@ -71,11 +70,10 @@ async function handleDocsThreadCreate(
     ...(files.length > 0 ? { files } : {}),
   })
   const fresh = added.comments.at(-1)
-  if (fresh !== undefined && stop !== undefined) await wakePlanner(ctx, task, doc, [fresh], [])
+  if (fresh !== undefined && stop !== undefined) await wakePlanner(ctx, task, [fresh], [])
   // The backstop: a comment the agent does not read in time goes to a helper (review/answers.ts).
   else if (fresh !== undefined && added.handling !== undefined) {
     await startAnswering(ctx, task).catch(() => {})
-    await tellOutsideAgent(ctx, task, [fresh.id], doc)
   }
   return Response.json({ ok: true, thread: added })
 }

@@ -1,5 +1,4 @@
-// Immutable content-addressed pinFormat: 2 store (`factory.lock.json`) and append-only execution
-// journal (`factory-journal.ndjson`). Fails closed on older/unknown pin formats or corrupted state.
+// Immutable content-addressed pinFormat: 2 store (`factory.lock.json`). Fails closed on older/unknown pin formats or corrupted state.
 
 import { randomUUID } from "node:crypto"
 import { join } from "node:path"
@@ -15,7 +14,6 @@ import {
   readFactoryPin,
 } from "./pin-record.ts"
 import { writeRunIndexEntry } from "./run-index.ts"
-import { appendFactoryJournal } from "./run-journal.ts"
 
 export {
   FactoryPinError,
@@ -23,13 +21,6 @@ export {
   readFactoryPin,
 } from "./pin-record.ts"
 export { listFactoryRuns, locateFactoryRunDir } from "./run-index.ts"
-export {
-  appendFactoryJournal,
-  appendFactoryOutbox,
-  type FactoryOutboxIntent,
-  readFactoryJournal,
-  readFactoryOutbox,
-} from "./run-journal.ts"
 
 /** Stage an immutable factory pin before task reservation completes (crash-safe launch transaction). */
 export async function stageFactoryPin(
@@ -76,21 +67,6 @@ export async function bindStagedFactoryPin(
 
   await ctx.fs.mkdir(runDir)
   await ctx.fs.atomicWrite(factoryLockPath(runDir), `${JSON.stringify(boundRecord, null, 2)}\n`)
-  await appendFactoryJournal(ctx, runDir, {
-    seq: 1,
-    ts: ctx.clock.now(),
-    runId: boundRun.runId,
-    revision: boundRun.revision,
-    inputId: `pin:${launchId}`,
-    event: "factory_run_pinned",
-    stageId: boundRun.executingStageId,
-    attemptId: boundRun.executingAttemptId,
-    detail: {
-      factoryId: boundRun.factoryId,
-      definitionDigest: boundRun.definitionDigest,
-      pinFormat: PIN_FORMAT_VERSION,
-    },
-  })
   await writeRunIndexEntry(ctx, boundRun, runDir)
   await ctx.fs.remove(sDir).catch(() => {})
   return { runDir, record: boundRecord }

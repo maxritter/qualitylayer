@@ -21,10 +21,11 @@ const REVIEW = ["off", "auto", "always"]
 const OPINION = ["off", "risky", "always"]
 const SCAN = [false, true]
 const PLAN_APPROVAL = "the Plan approval"
+export const FINAL_APPROVAL = "the final approval"
 /** What the person can give up, with its values from the least care to the most. */
 const CARE: Readonly<Record<string, readonly [what: string, levels: readonly unknown[]]>> = {
   planApproval: [PLAN_APPROVAL, ["skip", "ask"]],
-  finalApproval: ["the final approval", ["skip", "ask"]],
+  finalApproval: [FINAL_APPROVAL, ["skip", "ask"]],
   independentReview: ["the independent review", REVIEW],
   designReview: ["the design review", REVIEW],
   secondOpinion: ["the second opinion", REVIEW],
@@ -82,16 +83,35 @@ export function loosenedRun(before: ResolvedFactoryRun, run: ResolvedFactoryRun)
   return [...less, ...skippedBy(run).filter((each) => !skipped.includes(each))]
 }
 
-/** The approvals a factory's own parameters skip, by the stage that asks for each. */
-const skippedBy = ({ pinnedSpec, parameters }: ResolvedFactoryRun): string[] =>
+/** The approvals of a factory, by the stage that asks for each, and whether its parameters skip it. */
+const approvalsIn = ({ pinnedSpec, parameters }: ResolvedFactoryRun) =>
   Object.values(pinnedSpec.blueprint.stages).flatMap(({ displayName, id, gates }) =>
-    Object.values(gates).flatMap(({ skipWhen }) => {
-      if (skipWhen === undefined) return []
-      const value = parameters[skipWhen.param]?.value
-      const skips = "is" in skipWhen ? value === skipWhen.is : skipWhen.in.some((v) => v === value)
-      return skips ? [`the approval in ${displayName || id}`] : []
+    Object.values(gates).flatMap(({ kind, skipWhen }) => {
+      if (kind === "publish") return []
+      const value = skipWhen && parameters[skipWhen.param]?.value
+      const skipped =
+        skipWhen !== undefined &&
+        ("is" in skipWhen ? value === skipWhen.is : skipWhen.in.some((v) => v === value))
+      return [{ name: `the approval in ${displayName || id}`, skipped }]
     }),
   )
+
+const skippedBy = (run: ResolvedFactoryRun): string[] =>
+  approvalsIn(run).flatMap(({ name, skipped }) => (skipped ? [name] : []))
+
+const asks = (run: ResolvedFactoryRun): number =>
+  run.pinnedSpec.background ? 0 : approvalsIn(run).filter(({ skipped }) => !skipped).length
+
+/**
+ * What the person gives up when `run` takes the place of the factory their tasks start with: nothing
+ * while it asks them as often. A factory that is no task changes no code, so nothing waits for them.
+ */
+export function fewerApprovals(usual: ResolvedFactoryRun, run: ResolvedFactoryRun): string[] {
+  const less = asks(usual) - asks(run)
+  if (run.pinnedSpec.kind !== "task" || less <= 0) return []
+  const { name, id } = run.pinnedSpec
+  return [`${less === 1 ? "an approval" : `${less} approvals`} by starting ${name || id}`]
+}
 
 const LONG = 200
 /** The command as it was typed; a long request is only named. */

@@ -73,7 +73,6 @@ export async function assertRetryablePromotion(
 export function recordHandoffStatus(
   req: HandoffRequest,
   status: "pending" | "sent" | "uncertain",
-  message?: string,
 ): RunRecord {
   const run = requireControlledRun(req)
   return updateRun(req.ctx.home, run.id, run.generation, {
@@ -83,7 +82,6 @@ export function recordHandoffStatus(
       generation: req.expected.generation,
       type: req.type,
       status,
-      ...(message ? { message: message.slice(0, 2048) } : {}),
     },
   })
 }

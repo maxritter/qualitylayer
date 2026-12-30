@@ -85,7 +85,6 @@ export function oldestReading(limits: readonly AgentLimits[]): number | null {
 /** An agent with a row but no window to show: it has no plan limits, its read failed, or it was never read. */
 export type UnknownFace = {
   agent: string
-  name: string
   cause: "no-plan" | "failed" | "not-read"
   /** What the strip's tooltip says: "Claude Code · couldn't read limits". */
   title: string
@@ -119,7 +118,6 @@ export function stripCells(limits: readonly AgentLimits[], now: number): StripCe
       {
         unknown: {
           agent: agent.agent,
-          name: agent.name,
           cause: agent.cause,
           title: `${agent.name} · ${why.title}`,
           words: `${agent.name} ${why.words}`,

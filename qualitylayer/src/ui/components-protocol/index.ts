@@ -1,5 +1,5 @@
 // Single shared QL Component Protocol v1.0.0 renderer.
-// Used identically by Factory Studio previews (WS3), live Plan/Stage pages (WS4), and static Share/Export.
+// Used by Factory Studio previews, live Plan and stage pages, and static share and export.
 
 import { createElement, type ReactElement } from "react"
 import type { ComponentIntent, ComponentSectionView } from "../../factory-contracts.ts"
@@ -7,10 +7,7 @@ import { ComponentFrame } from "./ComponentFrame.tsx"
 import { Tier1Block } from "./Tier1Block.tsx"
 import type { ComponentTheme } from "./tokens.ts"
 
-export { ComponentFrame } from "./ComponentFrame.tsx"
-
 export { LiveComponent } from "./LiveComponent.tsx"
-export { Tier1Block } from "./Tier1Block.tsx"
 export type { ComponentTheme } from "./tokens.ts"
 
 export type RenderComponentOptions = {
@@ -73,7 +70,7 @@ export function renderComponent(
   })
 }
 
-/** Preview adapter injected into WS3 Factory Studio (same renderer, identical semantics). */
+/** The preview in Factory Studio: the same renderer. */
 export function renderPreview(
   section: ComponentSectionView,
   options?: RenderComponentOptions,

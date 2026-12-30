@@ -13,11 +13,6 @@ function shippedPullRequestStatus(
   const waits = openWaits(task)
   return make({
     state: "done",
-    kind: "done",
-    icon: "done",
-    text: pullRequest,
-    short: pullRequest,
-    meta: task.pullRequest?.number != null ? `pull request #${task.pullRequest.number}` : null,
     row: {
       mark: waits ? "you" : staysOpen(task) ? "quiet" : "done",
       words: pullRequest,
@@ -37,29 +32,13 @@ function shippedStatus(task: StatusInput, make: StatusMaker): Status {
     const day = new Date(shippedOn).toLocaleDateString([], { day: "numeric", month: "short" })
     return make({
       state: "done",
-      kind: "done",
-      icon: "done",
-      text: `${word} · ${day}`,
-      short: `${word} · ${day}`,
       row: { mark: "done", words: `${word} · ${day}`, tone: null, group: "shipped" },
     })
   }
-  const pr = task.shipped?.pr ?? null
   const when = at != null ? clock(at) : null
-  const text =
-    when === null
-      ? word
-      : word === "Approved"
-        ? `Approved at ${when}`
-        : `${word} · approved at ${when}`
   const label = when !== null ? `${word} · ${when}` : word
   return make({
     state: "done",
-    kind: "done",
-    icon: "done",
-    text,
-    short: label,
-    meta: pr != null && pr.number != null ? `pull request #${pr.number}` : null,
     row: { mark: "done", words: label, tone: null, group: "shipped" },
   })
 }
@@ -69,10 +48,6 @@ function endedStatus(task: StatusInput, make: StatusMaker): Status | null {
   if (task.archived) {
     return make({
       state: "done",
-      kind: "done",
-      icon: "done",
-      text: "Archived",
-      short: "Archived",
       row: { mark: "done", words: "Archived", tone: null, group: "shipped" },
     })
   }
@@ -82,10 +57,6 @@ function endedStatus(task: StatusInput, make: StatusMaker): Status | null {
       task.handedBack !== undefined ? "Handed back · a ready prompt" : "Closed without shipping"
     return make({
       state: "done",
-      kind: "done",
-      icon: "done",
-      text: words,
-      short: task.handedBack !== undefined ? "Handed back" : "Closed",
       row: { mark: "done", words, tone: null, group: "shipped" },
     })
   }
@@ -98,10 +69,6 @@ function stageGateStatus({ factory }: StatusInput, make: StatusMaker): Status | 
   const stage = factory.stageLabel ?? "The stage"
   return make({
     state: "needs-you",
-    kind: "you",
-    icon: "go",
-    text: `Needs you · decide on ${stage}`,
-    short: `Needs you · ${stage}`,
     target: { kind: "view", view: `stage:${factory.stageId ?? ""}` },
     row: { mark: "you", words: `${stage} · your decision`, tone: "amb", group: "you" },
   })
@@ -111,11 +78,6 @@ function buildStartStatus(task: StatusInput, resume: string, make: StatusMaker):
   if (task.action !== "implement") return null
   return make({
     state: "your-move",
-    kind: "move",
-    icon: "term",
-    lead: "Your move",
-    text: "start the build in a new session",
-    short: "start the build",
     command:
       (
         task.implementStart?.agents.find((a) => a.agent === task.session?.agent) ??

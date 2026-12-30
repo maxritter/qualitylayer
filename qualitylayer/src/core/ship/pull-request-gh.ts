@@ -27,8 +27,6 @@ export type GhPull = {
   createdAt?: string
   baseRefName?: string
   reviewDecision?: string | null
-  mergedAt?: string | null
-  closedAt?: string | null
   statusCheckRollup?: GhCheck[]
   /** People (or teams) asked to review who have not reviewed since. */
   reviewRequests?: { login?: string; name?: string; slug?: string }[]

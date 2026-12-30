@@ -21,8 +21,6 @@ export class QualityStoreFullError extends Error {
 
 type QualityPruneResult = {
   removed: number
-  removedGone: number
-  removedInactive: number
   remaining: number
   limit: number
 }
@@ -99,8 +97,6 @@ export async function pruneQualityProjects(
   const remaining = Math.max(0, active.length - removedInactive)
   return {
     removed: removedGone + removedInactive,
-    removedGone,
-    removedInactive,
     remaining,
     limit: QUALITY_PROJECTS_MAX,
   }

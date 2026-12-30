@@ -189,7 +189,7 @@ function useBuildStartSetup(task: string, planned: string, _flow: Flow | null) {
     setStartAgent(inApp ? agent : "other", false, inApp)
     return () => setStartAgent(null)
   }, [agent, inApp])
-  const branch = useStartBranch(detail?.id ?? null, true)
+  const branch = useStartBranch(detail?.id ?? null)
   return {
     services,
     detail,

@@ -17,7 +17,6 @@ import {
   child,
   listing,
   openLock,
-  PosixFile,
   probe,
   snapshot,
   stream,
@@ -231,17 +230,4 @@ class PosixRoot implements AnchoredRoot {
 /** Pin every root component with O_NOFOLLOW; all later operations are descriptor-relative. */
 export function openPosixRoot(root: string): AnchoredRoot {
   return new PosixRoot(openPosixRootHandle(root))
-}
-
-/** Compatibility boundary for a record that holds its final parent across caller work. */
-export function openPosixFile(root: string, path: string, createParents: boolean) {
-  const pinned = new PosixRoot(openPosixRootHandle(root))
-  let parent: ReturnType<PosixRoot["parent"]>
-  try {
-    parent = pinned.parent(path, createParents)
-  } catch (cause) {
-    pinned.close()
-    throw cause
-  }
-  return new PosixFile(parent, () => pinned.close())
 }

@@ -34,7 +34,7 @@ import { TASK_PLAN } from "../helpers/taskDocs.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
 describe("isCleanStopPayload allowlist across agents", () => {
-  test("allows continuation only on clean end-of-turn payloads", () => {
+  test.concurrent("allows continuation only on clean end-of-turn payloads", () => {
     const clean = (raw: unknown, event?: string): boolean => {
       const normalized = normalizeHookPayload(raw, event)
       return normalized !== null && isCleanStopPayload(normalized)
@@ -104,7 +104,7 @@ async function implementing(f: Awaited<ReturnType<typeof tmpRepo>>, env: Record<
   return { ctx, load, slug }
 }
 
-test("an errored stop says what the agent showed; a limit, an interrupt and a clean stop do not", () => {
+test.concurrent("an errored stop says what the agent showed; a limit, an interrupt and a clean stop do not", () => {
   const words = (raw: Record<string, unknown>, event = "Stop") =>
     stopErrorWords(normalizeHookPayload({ session_id: "s", ...raw }, event) ?? {})
   expect(
@@ -123,7 +123,7 @@ test("an errored stop says what the agent showed; a limit, an interrupt and a cl
   expect(helper?.hook_event_name).toBe("SubagentStop")
 })
 
-test("an agent with its own command open is asked once whether it waits, again after it worked, and never called paused", async () => {
+test.concurrent("an agent with its own command open is asked once whether it waits, again after it worked, and never called paused", async () => {
   const f = await tmpRepo()
   try {
     const session = "00000000-0000-4000-8000-0000000000b1"
@@ -220,7 +220,7 @@ test("an agent with its own command open is asked once whether it waits, again a
 })
 
 describe("a stop that is no clean end of turn", () => {
-  test("keeps the App's queued approval or answer for the next clean stop", async () => {
+  test.concurrent("keeps the App's queued approval or answer for the next clean stop", async () => {
     const f = await tmpRepo()
     try {
       const session = "00000000-0000-4000-8000-0000000000e1"
@@ -249,7 +249,7 @@ describe("a stop that is no clean end of turn", () => {
 })
 
 describe("whose words switch the guard off", () => {
-  test("only the person's question or stop does; answers, go-aheads and corrections do not", () => {
+  test.concurrent("only the person's question or stop does; answers, go-aheads and corrections do not", () => {
     const said: Record<TurnWords, string[]> = {
       harness: [
         "<task-notification>\n<status>completed</status>\n<result>stop here?</result>\n</task-notification>",
@@ -306,7 +306,7 @@ describe("whose words switch the guard off", () => {
         expect(`${turnWords(message)}: ${message}`).toBe(`${kind}: ${message}`)
   })
 
-  test("a helper's report, a short reply or QualityLayer's own refusal never lets a build stop silently", async () => {
+  test.concurrent("a helper's report, a short reply or QualityLayer's own refusal never lets a build stop silently", async () => {
     const f = await tmpRepo()
     try {
       const session = "0199aaaa-bbbb-7ccc-8ddd-000000000001"
@@ -419,7 +419,7 @@ describe("a person's stop and the caps hold", () => {
   const report =
     "<task-notification><status>completed</status><result>Done</result></task-notification>"
 
-  test("news waits until the person goes on; their own answer in the App sends the agent on", async () => {
+  test.concurrent("news waits until the person goes on; their own answer in the App sends the agent on", async () => {
     const f = await tmpRepo()
     try {
       const { ctx, load, say, stop, tool } = await codex(f)
@@ -461,7 +461,7 @@ describe("a person's stop and the caps hold", () => {
     }
   })
 
-  test("the same bytes written again are no progress, and a helper's report gives no new budget", async () => {
+  test.concurrent("the same bytes written again are no progress, and a helper's report gives no new budget", async () => {
     const f = await tmpRepo()
     try {
       const { say, stop } = await codex(f)
@@ -492,7 +492,7 @@ describe("a person's stop and the caps hold", () => {
     }
   })
 
-  test("a build that keeps editing goes on after every early stop, far past the cap", async () => {
+  test.concurrent("a build that keeps editing goes on after every early stop, far past the cap", async () => {
     const f = await tmpRepo()
     try {
       const { ctx, load, say, stop } = await codex(f)
@@ -524,7 +524,7 @@ describe("a person's stop and the caps hold", () => {
 })
 
 describe("evaluateStopGuard lifecycle and safety caps", () => {
-  test("continues mid-Implement, respects side questions, tracks source edits as progress, and caps stuck loops", async () => {
+  test.concurrent("continues mid-Implement, respects side questions, tracks source edits as progress, and caps stuck loops", async () => {
     const f = await tmpRepo()
     try {
       const env = {
@@ -730,7 +730,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
     }
   })
 
-  test("until somebody builds, the planner stops only where its approval sends the build elsewhere", async () => {
+  test.concurrent("until somebody builds, the planner stops only where its approval sends the build elsewhere", async () => {
     const f = await tmpRepo()
     try {
       const env = { ...f.env, ANTIGRAVITY_AGENT: "1", ANTIGRAVITY_CONVERSATION_ID: "conv-agy-h" }
@@ -789,7 +789,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
     }
   })
 
-  test("a fresh build session outside the App is guarded from its first command, a session that only looks is not", async () => {
+  test.concurrent("a fresh build session outside the App is guarded from its first command, a session that only looks is not", async () => {
     const f = await tmpRepo()
     try {
       const as = (session: string) => ({ CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: session })
@@ -862,7 +862,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
     }
   })
 
-  test("an open question for the person in Implement is a boundary: the stop is allowed", async () => {
+  test.concurrent("an open question for the person in Implement is a boundary: the stop is allowed", async () => {
     const f = await tmpRepo()
     try {
       const env = { ...f.env, ANTIGRAVITY_AGENT: "1", ANTIGRAVITY_CONVERSATION_ID: "conv-agy-q" }
@@ -914,7 +914,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
     }
   })
 
-  test("Cursor's beforeSubmitPrompt hook starts a new turn: a side question lasts one turn", async () => {
+  test.concurrent("Cursor's beforeSubmitPrompt hook starts a new turn: a side question lasts one turn", async () => {
     const f = await tmpRepo()
     try {
       const session = "00000000-0000-4000-8000-0000000000c1"

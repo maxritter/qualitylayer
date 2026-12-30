@@ -1,11 +1,20 @@
 // The person's pick in the agent's own dialog, as its hooks see it: `hook picker` and the pick's part of
 // `hook activity`.
 
+import { buildStarted, noteBuilder } from "../../core/done/build.ts"
 import { taskConfig } from "../../core/factory/task-settings.ts"
-import { FINAL, type GateFile, openGate, PLAN_TARGET } from "../../core/gate/gate-types.ts"
+import {
+  FINAL,
+  type GateFile,
+  openGate,
+  PLAN_TARGET,
+  readGate,
+} from "../../core/gate/gate-types.ts"
 import { factoryGoesOn } from "../../core/next/after-approval.ts"
 import { approvedHandover } from "../../core/next/implement.ts"
+import { slicesFirst } from "../../core/next/shared.ts"
 import { ownValue } from "../../core/own-value.ts"
+import { keyOf, sessionKey } from "../../core/task/binding.ts"
 import {
   applyPickerProof,
   observePickerCompletion,
@@ -14,7 +23,7 @@ import {
 } from "../../core/task/picker-completion.ts"
 import { readSessionProof } from "../../core/task/session-proof.ts"
 import { inAgent } from "../../core/task/sides.ts"
-import type { Task } from "../../core/task/store.ts"
+import { loadTask, type Task } from "../../core/task/store.ts"
 import type { Ctx } from "../../ctx.ts"
 import {
   contextOutput,
@@ -52,7 +61,7 @@ function shouldDeferPendingNotice(
 const APPROVED: Record<string, (ctx: Ctx, task: Task, gate: GateFile) => Promise<string>> = {
   [PLAN_TARGET]: async (ctx, task, gate) =>
     approvedHandover(gate, await taskConfig(ctx, task)) === "continue"
-      ? "If they approved the Plan, build it here and test it, then run `qualitylayer done`."
+      ? `If they approved the Plan, build it here and test it, then run \`qualitylayer done\`. ${slicesFirst(task)}`
       : "If they approved the Plan, `qualitylayer gate decide approve` says where it is built.",
   [FINAL]: async (ctx, task) =>
     (await factoryGoesOn(ctx, task))
@@ -73,6 +82,15 @@ async function pickedNote(ctx: Ctx, task: Task, gate: GateFile | null): Promise<
   return `QualityLayer records a plain pick itself: run nothing for it and show the picker only once.${words} ${approved ?? "Work each answer in and go on."}`
 }
 
+/** The session whose dialog the Plan was approved in builds it from that moment, where nothing says otherwise. */
+async function buildsHere(at: Ctx, { slug, repoRoot: root, repoId: id }: Task, payload: Prompt) {
+  const own = typeof payload.session_id === "string" && keyOf(payload.session_id)
+  const task = own === sessionKey(at.env) ? await loadTask(at, { root, id }, slug) : null
+  if (task?.stage !== "implement" || (await buildStarted(at, task))) return
+  const gate = await readGate(at, task)
+  if (approvedHandover(gate, await taskConfig(at, task)) === "continue") await noteBuilder(at, task)
+}
+
 /** The part of `hook activity` that follows an answered picker: the pick recorded, and what it settles. */
 export async function handleActivityPicker(
   at: Ctx,
@@ -83,6 +101,7 @@ export async function handleActivityPicker(
   if (inAgent(task) && pickerAgent(payload.tool_name)) {
     const gate = await openGate(at, task)
     const state = await observePickerCompletion(at, task, payload)
+    if (state.recorded > 0) await buildsHere(at, task, payload)
     if (shouldDeferPendingNotice(payload.tool_name, state)) return
     // Not in the record yet is the usual case here; `hook picker` waits for it and says when it never came.
     const usual = state.recorded > 0 || (state.pending > 0 && !state.unavailable && !state.expired)
@@ -119,9 +138,9 @@ export async function pickerHook(ctx: Ctx, argument?: string): Promise<void> {
       typeof payload.session_id === "string" && typeof payload.tool_use_id === "string"
     if (!task || !agent || !validIds || payload.is_error === true) return
     if (inAgent(task)) {
-      const status = pickerStatusText(
-        pickerPending(await observePickerCompletion(at, task, payload, 2000)),
-      )
+      const state = await observePickerCompletion(at, task, payload, 2000)
+      await buildsHere(at, task, payload)
+      const status = pickerStatusText(pickerPending(state))
       if (status !== null) console.log(JSON.stringify(contextOutput("PostToolUse", status)))
       return
     }

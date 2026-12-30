@@ -24,7 +24,7 @@ import type { DerivedTaskViewState } from "./task-view-derived.ts"
 import { FutureStepQuiet } from "./turn/YourTurn.tsx"
 
 type DocContent = Awaited<ReturnType<Api["doc"]>>
-type SteadyStepState = { doc: StepDocument | null; sections: DocSections | null; held: boolean }
+type SteadyStepState = { doc: StepDocument | null; sections: DocSections | null }
 
 function TaskUnopenedBody({
   task,

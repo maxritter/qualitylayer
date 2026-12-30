@@ -7,11 +7,18 @@ import {
   validateLaunchParameters,
 } from "../../core/factory/overlay-defaults.ts"
 import { checkoutIdOf } from "../../core/factory-runtime/paths.ts"
-import { type RepoRef, resolveBoundRepo } from "../../core/paths.ts"
-import { loosenedRun, mayLoosen, typedAs } from "../../core/run/asked-to-loosen.ts"
+import { type RepoRef, resolveBoundRepo, resolveRepo } from "../../core/paths.ts"
+import {
+  FINAL_APPROVAL,
+  fewerApprovals,
+  loosenedRun,
+  mayLoosen,
+  typedAs,
+} from "../../core/run/asked-to-loosen.ts"
 import type { Said } from "../../core/run/person-asked.ts"
 import { resolveTaskLaunch, withTaskLaunch } from "../../core/task/factory-start.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import { defaultFactoryFor } from "../../server/factory-control.ts"
 import type { ParsedTaskStart } from "./task-start-args.ts"
 
@@ -36,18 +43,38 @@ type LaunchChoices = Pick<
   "factoryId" | "gateMode" | "parameters"
 >
 
-/** The approvals and reviews a start gives up that the same factory would have by itself. */
+/** What a start gives up: approvals the person's usual factory asks for, and what the chosen one has by itself. */
 export async function launchLoosens(
   ctx: Ctx,
   repo: RepoRef,
   { factoryId, gateMode, parameters }: LaunchChoices,
 ): Promise<string[]> {
-  if (gateMode === undefined && parameters === undefined) return []
   const factory = factoryId === undefined ? {} : { factoryId }
+  const named = factoryId === undefined ? [] : await namedLoosens(ctx, repo, factoryId)
+  if (gateMode === undefined && parameters === undefined) return named
   const chosen = { ...factory, ...(gateMode && { gateMode }), ...(parameters && { parameters }) }
   const before = await resolveTaskLaunch(ctx, repo, factory)
   const after = await resolveTaskLaunch(ctx, repo, chosen)
-  return loosenedRun(before.factoryRun, after.factoryRun)
+  return [...named, ...loosenedRun(before.factoryRun, after.factoryRun)]
+}
+
+/** The approvals that go when this factory takes the place of the one tasks start with here. */
+async function namedLoosens(ctx: Ctx, repo: RepoRef, factoryId: string): Promise<string[]> {
+  const chosen = await resolveTaskLaunch(ctx, repo, { factoryId })
+  const own = canonicalFactoryId(await defaultFactoryFor(ctx, repo.id))
+  // A default that no longer loads starts nothing: Standard is what the person had before it.
+  const usual = await resolveTaskLaunch(ctx, repo, { factoryId: own }).catch(() =>
+    resolveTaskLaunch(ctx, repo, { factoryId: STANDARD_FACTORY_ID }),
+  )
+  return fewerApprovals(usual.factoryRun, chosen.factoryRun)
+}
+
+/** The approvals another default factory gives up, for the repository this runs in. */
+export async function defaultLoosens(ctx: Ctx, ref: unknown): Promise<string[]> {
+  if (typeof ref !== "string" || ref.trim() === "default") return []
+  const repo = await resolveRepo(ctx)
+  // One that does not load here starts nothing.
+  return repo.ok ? namedLoosens(ctx, repo.data, canonicalFactoryId(ref.trim())).catch(() => []) : []
 }
 
 /**
@@ -67,7 +94,8 @@ export async function launchContext(
         ? await launchParameters(ctx, repo.data, input.factoryId, input.params)
         : undefined
     const options = { ...input, ...(parameters ? { parameters } : {}) }
-    const less = await launchLoosens(ctx, repo.data, options)
+    const given = await launchLoosens(ctx, repo.data, options)
+    const less = input.finalLetGo ? [...new Set([...given, FINAL_APPROVAL])] : given
     const command = typedAs(["task", "start", ...input.typed])
     const agreed = await mayLoosen(ctx, less, {
       asked: input.asked,

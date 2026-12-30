@@ -87,15 +87,6 @@ export type PlanBuiltinSlotId =
   | "first-release"
   | "done-means"
 
-export type PlanOptionalBlockId =
-  | "ql/plan/migration-rollback"
-  | "ql/plan/threat-matrix"
-  | "ql/plan/performance-budget"
-  | "ql/plan/release-notes-preview"
-  | "ql/plan/backward-compat-matrix"
-  | "ql/plan/blast-radius-map"
-  | "ql/plan/observability-plan"
-
 export type CheckBlockId =
   // The checks QualityLayer runs itself, then the blocks with a script of their own.
   | `ql/check/${FactoryBuiltinCheckUse}`
@@ -110,20 +101,6 @@ export type CheckBlockId =
   | "ql/check/i18n-key-parity"
   | "ql/check/license-compliance"
   | "ql/check/openapi-breaking-diff"
-
-export type ReviewBlockId =
-  | "ql/review/plan"
-  | "ql/review/security"
-  | "ql/review/independent"
-  | "ql/review/design"
-  | "ql/review/second-opinion"
-  | "ql/review/api-breaking"
-  | "ql/review/deslop-copy"
-  | "ql/review/performance"
-  | "ql/review/accessibility-audit"
-  | "ql/review/concurrency-and-races"
-  | "ql/review/prompt-injection-audit"
-  | "ql/review/sql-query-plan"
 
 /** Single source of truth shared by validator (WS1) and PlanStepPage renderer (WS4). */
 export const IMMOVABLE_PLAN_SLOTS: readonly PlanBuiltinSlotId[] = [
@@ -1378,17 +1355,6 @@ export type ComponentIntent =
   | { intent: "open-anchor"; anchor: string }
   | { intent: "select-item"; itemId: string }
   | { intent: "stage-feedback-note"; text: string; itemId?: string }
-
-export type ComponentBridgeFromFrame =
-  | {
-      type: typeof QL_COMPONENT_BRIDGE
-      mount: string
-      kind: "ready"
-      protocol: typeof QL_COMPONENT_PROTOCOL
-    }
-  | { type: typeof QL_COMPONENT_BRIDGE; mount: string; kind: "resize"; height: number }
-  | { type: typeof QL_COMPONENT_BRIDGE; mount: string; kind: "runtime-error"; message: string }
-  | ({ type: typeof QL_COMPONENT_BRIDGE; mount: string; kind: "intent" } & ComponentIntent)
 
 export type FindingSeverity = "critical" | "high" | "medium" | "low" | "info"
 export type ComponentResultFormat = typeof QL_CHECK_RESULT_FORMAT | "sarif-2.1.0" | "exit-code"

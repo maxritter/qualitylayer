@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { ArtifactLayout } from "./ArtifactPageFrame.tsx"
 
 export type PreviewScreenEntry = {
-  id: string
   title: string
   file: string
   section?: string
@@ -44,7 +43,6 @@ export function resolvePagerScreens(opts: {
     kind: "sections",
     list: [
       {
-        id: opts.section ?? opts.file ?? opts.name,
         title: opts.name,
         file: opts.file ?? opts.name,
         ...(opts.section ? { section: opts.section } : {}),

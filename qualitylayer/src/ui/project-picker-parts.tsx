@@ -5,7 +5,6 @@ export type PickedFolder = Pick<ProjectFolder, "path" | "checkout" | "canInitial
 
 export type FolderFlowActions = {
   api: ProjectFolderApi | undefined
-  typedOnly: boolean
   sequence: React.RefObject<number>
   controller: React.RefObject<AbortController | null>
   setLoading: (loading: boolean) => void

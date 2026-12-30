@@ -319,17 +319,6 @@ function chosenWaits(item: Item): boolean {
 const waits = (item: Item): boolean =>
   item.uncounted !== true && (item.state === "open" || chosenWaits(item))
 
-/** Where an answer was given, as a row says it: "Answered in the chat" or "Answered in the App". */
-export const answeredWhere = (answer: ItemAnswer): string =>
-  `Answered in the ${answer.via === "chat" ? "chat" : "App"}`
-
-/** Items answered in the chat that no longer wait for you, newest answer first. A new array. */
-export function answeredInChat(items: readonly Item[]): Item[] {
-  return items
-    .filter((item) => item.answer?.via === "chat" && openCount([item]) === 0)
-    .sort((a, b) => (b.answer?.at ?? 0) - (a.answer?.at ?? 0))
-}
-
 /** How many of these answers ask for a change. */
 export function changeCount(answers: readonly Pick<ItemAnswer, "kind">[]): number {
   return answers.filter((answer) => asksForChange(answer.kind)).length

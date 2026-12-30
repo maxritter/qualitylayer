@@ -5,18 +5,12 @@ import { readCheckRecords } from "./checks.ts"
 import { projectChecks } from "./docs/commands.ts"
 import { buildRevision } from "./gate/revision.ts"
 import { untrackedFiles } from "./git/repo.ts"
-import type { PullRequestView } from "./review/summary.ts"
 import { pullRequestOf } from "./ship/pull-request.ts"
 import { planDetailsText, type Task } from "./task/store.ts"
 
-export async function ciParityWarning(
-  ctx: Ctx,
-  task: Task,
-  known?: PullRequestView | null,
-  fresh = false,
-): Promise<string | null> {
+export async function ciParityWarning(ctx: Ctx, task: Task): Promise<string | null> {
   try {
-    return await compareChecks(ctx, task, known, fresh)
+    return await compareChecks(ctx, task)
   } catch (cause) {
     const reason = cause instanceof Error ? cause.message.slice(0, 512) : "local inspection failed"
     return `CI comparison is unavailable: ${reason}. No local/CI equivalence was established. Retry the command after the local inspection is restored; the completed workflow transition remains recorded.`
@@ -61,15 +55,10 @@ async function localChecksGreenAtHead(ctx: Ctx, task: Task): Promise<string | nu
   return allPassed ? head : null
 }
 
-async function compareChecks(
-  ctx: Ctx,
-  task: Task,
-  known: PullRequestView | null | undefined,
-  fresh: boolean,
-): Promise<string | null> {
+async function compareChecks(ctx: Ctx, task: Task): Promise<string | null> {
   const head = await localChecksGreenAtHead(ctx, task)
   if (head === null || !(await isCodeTreeClean(ctx, task.repoRoot))) return null
-  const pr = known === undefined ? await pullRequestOf(ctx, task, fresh) : known
+  const pr = await pullRequestOf(ctx, task)
   if (pr?.head !== head || (pr.failingChecks?.length ?? 0) === 0) return null
   return `check all passed at ${head}, but PR #${pr.number} CI failed: ${pr.failingChecks?.join("; ")}. Read the workflow and add the missing CI checks to the Plan. ${pr.url}`
 }

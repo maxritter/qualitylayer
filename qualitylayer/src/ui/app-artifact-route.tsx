@@ -1,6 +1,5 @@
 // One artifact's page as the shell opens it, with the agent that works on it.
 
-import { AGENT_NAMES, isNativeAgent } from "../core/agents/ids.ts"
 import { artifactDefault } from "../core/artifact/recipient.ts"
 import { ArtifactAgentBinding } from "./ArtifactAgentBinding.tsx"
 import type { AppRoutesProps } from "./app-route-props.ts"
@@ -36,7 +35,6 @@ export function ArtifactPageRoute({
           looks={p.looks}
           version={p.artifactsVersion}
           go={p.go}
-          width={p.width}
           compact={p.width <= 820}
           railSize={p.railFit}
           resizing={p.resizing}
@@ -44,12 +42,7 @@ export function ArtifactPageRoute({
           fullScreen={p.fullScreen}
           onFullScreen={p.askFullScreen}
           menu={p.artifactMenu}
-          artifactAgentName={isNativeAgent(artifactAgent) ? AGENT_NAMES[artifactAgent] : undefined}
           artifactAgentId={artifactAgent}
-          artifactAgentRunning={
-            p.artifactRun !== null &&
-            ["starting", "running", "stopping"].includes(p.artifactRun.status)
-          }
           artifactAgent={({ address, title }) => (
             <ArtifactAgentBinding
               key={`${address.scope}:${address.id}:${address.file}`}

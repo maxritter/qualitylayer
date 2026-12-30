@@ -21,12 +21,12 @@ const latestRead = new Map<string, number>()
 
 export async function refreshTurn(id: string) {
   const sequence = ++readSequence
-  const snapshot = await interactionApi.task(id)
+  const turn = await interactionApi.task(id)
   if (sequence >= (latestRead.get(id) ?? 0)) {
     latestRead.set(id, sequence)
-    publishServerTurn(id, snapshot.turn)
+    publishServerTurn(id, turn)
   }
-  return snapshot.turn
+  return turn
 }
 
 export function useTurnData(task: TaskDetail, api: Api, version: number) {

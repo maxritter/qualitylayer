@@ -132,8 +132,7 @@ function buildFileInBar(opts: BuildDocReadersOpts): ReactNode {
         onCopy={onCopy}
       />
     )
-  if (derived.unopened !== undefined || !readsFile || (readsPlanReview && derived.showStepActions))
-    return null
+  if (derived.unopened !== undefined || !readsFile) return null
   return (
     <FileInBar
       detail={task}

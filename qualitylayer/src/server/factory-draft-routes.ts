@@ -89,8 +89,7 @@ export async function handleCommitDraft(
   if (factory instanceof Response) return factory
   const { ref } = factory
 
-  const engine = deps.engine ?? factoryEngine
-  const validated = await engine.validateFactoryDraft(deps.ctx, { ...draft, ref })
+  const validated = await factoryEngine.validateFactoryDraft(deps.ctx, { ...draft, ref })
   if (!validated.valid || !validated.spec) {
     return errJson(422, "validation_failed", "Factory draft failed validation.", {
       diagnostics: validated.diagnostics,
@@ -116,7 +115,7 @@ export async function handleCommitDraft(
   if (ref.projectId !== "")
     await followLiveFactory(deps.ctx, { ...ref, root: factory.root }, factoryName)
 
-  const reloaded = await engine.loadFactory(deps.ctx, ref)
+  const reloaded = await factoryEngine.loadFactory(deps.ctx, ref)
   const relPaths = resolvedTargets.map((t) => `${folder.relDir}/${t.relPath}`)
   const gitVisibility =
     personalDir(folder.relDir) === undefined

@@ -54,9 +54,8 @@ export function makeStageTab(opts: {
   tone: TabTone
   enabled: boolean
   title: string
-  added?: number
 }): StageTab {
-  const { step, key, label, state, tone, enabled, title, added = 0 } = opts
+  const { step, key, label, state, tone, enabled, title } = opts
   const caption = FLOW_STEPS[stepIndex(step)]?.caption ?? ""
   return {
     key,
@@ -65,7 +64,6 @@ export function makeStageTab(opts: {
     state,
     tone,
     enabled,
-    added,
     sentence: enabled
       ? ""
       : tone === "live"

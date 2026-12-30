@@ -32,11 +32,9 @@ function applyItemAnswers(
 export function itemPreview(
   task: TaskDetail,
   answers: Readonly<Record<string, ItemAnswer>>,
-  countLeaves = false,
 ): TaskDetail {
   const items = applyItemAnswers(task.items ?? [], answers)
-  const counted = countLeaves ? flattenItems(items).filter((i) => !i.children) : items
-  const openItems = openCount(counted)
+  const openItems = openCount(flattenItems(items).filter((i) => !i.children))
   return { ...task, items, openItems, ...(openItems === 0 ? { needs: [] } : {}) }
 }
 

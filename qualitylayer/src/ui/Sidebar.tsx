@@ -8,7 +8,7 @@
 import { FolderPlusIcon } from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
 import { type LookPatch, NO_LOOKS, type ProjectLooks } from "../core/project-look.ts"
-import type { HomeQuestion, Identity, Licence, Project, TaskSummary } from "./api.ts"
+import type { Identity, Licence, Project, TaskSummary } from "./api.ts"
 import { type Route, useNow } from "./hooks.ts"
 import { NavLoading } from "./kit/LoadingState.tsx"
 import { useSwitchView } from "./machines/MachineSwitch.tsx"
@@ -74,8 +74,6 @@ type Props = {
   newTaskOpen?: boolean
   /** The first read of the tasks and projects has not landed: the list waits as an outline and says nothing is missing. */
   reading?: boolean
-  /** Taskless questions remain on Home; they are not local tasks. */
-  homeQuestions?: HomeQuestion[]
   /** A right-click on a task row: its own menu (open, archive, delete). */
   onTaskMenu?: (task: TaskSummary, event: React.MouseEvent) => void
   /** How the person shows their projects: order, color, name, hidden. Absent: every project as it is. */

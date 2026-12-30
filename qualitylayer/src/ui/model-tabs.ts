@@ -1,6 +1,6 @@
 import type { FlowStepId } from "../core/flow.ts"
 import { shellStatus } from "../core/interaction-shell/status.ts"
-import { STANDARD_FACTORY_ID, type StageSurface } from "../factory-contracts.ts"
+import { STANDARD_FACTORY_ID } from "../factory-contracts.ts"
 import type { TurnSnapshot } from "../interaction/contracts.ts"
 import type { TaskDetail } from "./api.ts"
 import {
@@ -38,15 +38,12 @@ export type StageTab = {
   tone: TabTone
   enabled: boolean
   title: string
-  added: number
   sentence?: string
   note?: string
   /** A review task's one tab wears the review's icon instead of a step's ring. */
   review?: true
   /** v16 factory stage identity and runtime markers (absent on v15 tasks). */
   stageId?: string
-  surface?: StageSurface
-  attemptId?: string
   round?: number
   executing?: boolean
   /** The person approves on this step. */
@@ -114,7 +111,6 @@ function buildPlanTab(
     tone,
     enabled: exists,
     title: `Open docs/plans/${task.slug}/${name}`,
-    added: additionsOf(task)?.docs.find((d) => d.name === name)?.count ?? 0,
   })
 }
 

@@ -208,8 +208,10 @@ export function memCtx(options: MemCtxOptions = {}): MemCtx {
   fs.dirs.add(normalize(repoRoot))
   const gitCalls: string[][] = []
   const envMap: Record<string, string> = {
-    // Searches for an agent's command look under no system folder of the machine running the test.
+    // Searches for an agent's command look under no system folder of the machine running the test, and
+    // ask no login shell of it.
     QUALITYLAYER_SYSTEM_ROOT: "/nonexistent",
+    SHELL: "/usr/bin/false",
     ...(options.env ?? {}),
   }
   const git: Git = {

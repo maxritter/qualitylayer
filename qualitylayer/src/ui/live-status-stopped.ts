@@ -8,27 +8,9 @@ function stoppedLivenessStatus(
   resume: string,
   make: StatusMaker,
 ): Status {
-  const lead =
-    why === "ended"
-      ? `${name}'s session ended`
-      : why === "interrupted"
-        ? `You stopped ${name}`
-        : `${name} quit unexpectedly`
-  const rest =
-    why === "interrupted" ? "type anything there to go on" : "continue using QualityLayer"
-  const short =
-    why === "ended"
-      ? "Session ended"
-      : why === "interrupted"
-        ? `You stopped ${name}`
-        : `${name} quit`
+  const short = why === "ended" ? "Session ended" : `${name} quit`
   return make({
     state: "stopped",
-    kind: "move",
-    icon: "unplug",
-    lead,
-    text: rest,
-    short: why === "interrupted" ? short : `${short} · continue with QL`,
     command: why === "interrupted" ? null : resume,
     row: {
       mark: "stop",
@@ -54,11 +36,6 @@ export function stoppedOrBlockedStatus(opts: {
     const words = limitWords(limit, now)
     return make({
       state: "your-move",
-      kind: "move",
-      icon: "hour",
-      lead: `${name} hit its usage limit`,
-      text: words.line.replace(/:$/, ""),
-      short: words.row,
       command: limit.resumeAt != null ? null : resume,
       row: { mark: "you", words: words.row, tone: "amb", group: "you" },
     })
@@ -66,11 +43,6 @@ export function stoppedOrBlockedStatus(opts: {
   if (liveness.state === "permission") {
     return make({
       state: "your-move",
-      kind: "move",
-      icon: "term",
-      lead: "Your move",
-      text: `${name} asks for permission in its window`,
-      short: `allow it in ${name}`,
       row: { mark: "you", words: `Allow it in ${name}`, tone: "amb", group: "you" },
     })
   }

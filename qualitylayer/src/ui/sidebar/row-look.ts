@@ -31,7 +31,7 @@ import {
   takesBuild,
   waitingRunLook,
 } from "./row-look-runs.ts"
-import { type RowContext, subWords, titleWords } from "./row-look-words.ts"
+import { type RowContext, subWords } from "./row-look-words.ts"
 
 /** `open`: an empty ring, a Chat you stopped. */
 export type RowMark = StatusRow["mark"] | "open"
@@ -52,8 +52,6 @@ const LIVE_MARK: Partial<Record<AgentState, "agent" | "quiet">> = {
 export type RowLook = {
   build: RunWindow | undefined
   mark: RowMark
-  /** The words in the row's tooltip. */
-  title: string
   /** The line under the task's name. */
   sub: string
   /** What the row's `data-state` says. */
@@ -157,13 +155,11 @@ export function rowLook(input: {
     atWork: interaction && group === "running" && (!!build || agentAtWork(task, now)),
     prWords,
     managed: runWords,
-    session,
     questions,
   }
   return {
     build,
     mark: build && prWords === null ? runMark(group, build) : pillMark(context),
-    title: titleWords(context),
     sub: subWords(context),
     state: stateOf(context, build),
     tone: questions !== null ? "amb" : status.row.tone,

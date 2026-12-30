@@ -5,7 +5,6 @@
 import { copyFactory } from "../core/factory/eject.ts"
 import { factoryEngine } from "../core/factory/index.ts"
 import { effectiveStandard } from "../core/factory/overlay-defaults.ts"
-import type { FactoryEnginePort } from "../core/factory/ports.ts"
 import { ownValue } from "../core/own-value.ts"
 import type { Ctx } from "../ctx.ts"
 import {
@@ -51,17 +50,15 @@ export type FactoryRouteDeps = {
   mayChange: boolean
   /** The person's own App session; null for a caller with this computer's key, as agents have. */
   humanSessionId: string | null
-  engine?: FactoryEnginePort
   onMutated?: () => void
 }
 
 async function handleList(deps: FactoryRouteDeps, url: URL): Promise<Response> {
   const scope = url.searchParams.get("scope")
-  const engine = deps.engine ?? factoryEngine
   const projectId = scope ?? url.searchParams.get("projectId") ?? "all"
   if (projectId === "all" || projectId === "builtin") {
-    const factories: ScopedFactoryEntry[] = await factoriesEverywhere(deps.ctx, engine)
-    if (projectId === "all") factories.push(...(await projectFactories(deps.ctx, deps.engine)))
+    const factories: ScopedFactoryEntry[] = await factoriesEverywhere(deps.ctx)
+    if (projectId === "all") factories.push(...(await projectFactories(deps.ctx)))
     return okJson({ checkoutId: "", factories, defaultFactory: await defaultFactoryFor(deps.ctx) })
   }
   const checkout = await resolveCheckout(
@@ -70,7 +67,11 @@ async function handleList(deps: FactoryRouteDeps, url: URL): Promise<Response> {
     scope ? null : url.searchParams.get("checkoutId"),
   )
   if (!checkout) return errJson(404, "not_found", "Project or checkout not found.")
-  const discovered = await engine.discoverFactories(deps.ctx, checkout.root, checkout.projectId)
+  const discovered = await factoryEngine.discoverFactories(
+    deps.ctx,
+    checkout.root,
+    checkout.projectId,
+  )
   return okJson({
     checkoutId: checkout.checkoutId,
     factories: discovered.entries,
@@ -90,14 +91,13 @@ async function handleGet(deps: FactoryRouteDeps, url: URL): Promise<Response> {
     checkoutId: checkout.checkoutId,
     factoryId: rawRef.factoryId,
   }
-  const engine = deps.engine ?? factoryEngine
-  const loaded = await engine.loadFactory(deps.ctx, ref)
+  const loaded = await factoryEngine.loadFactory(deps.ctx, ref)
   const state =
     ref.factoryId === STANDARD_FACTORY_ID
       ? await effectiveStandard(deps.ctx, loaded.spec, checkout.projectId, checkout.root)
       : null
   const revision = state?.revision ?? ""
-  const readiness = await engine.resolveReadiness(deps.ctx, {
+  const readiness = await factoryEngine.resolveReadiness(deps.ctx, {
     ref,
     definitionDigest: loaded.treeDigest,
     overlayRevision: revision,
@@ -124,8 +124,7 @@ async function handleValidate(deps: FactoryRouteDeps, request: Request): Promise
   if (!draft?.ref || !Array.isArray(draft.files)) {
     return errJson(400, "bad_args", "Expected a FactoryDraftPayload with ref and files.")
   }
-  const engine = deps.engine ?? factoryEngine
-  const res = await engine.validateFactoryDraft(deps.ctx, draft)
+  const res = await factoryEngine.validateFactoryDraft(deps.ctx, draft)
   return okJson({
     valid: res.valid,
     diagnostics: res.diagnostics,
@@ -145,13 +144,12 @@ async function handleReadiness(deps: FactoryRouteDeps, url: URL): Promise<Respon
     checkoutId: checkout.checkoutId,
     factoryId: rawRef.factoryId,
   }
-  const engine = deps.engine ?? factoryEngine
-  const loaded = await engine.loadFactory(deps.ctx, ref)
+  const loaded = await factoryEngine.loadFactory(deps.ctx, ref)
   const revision =
     ref.factoryId === STANDARD_FACTORY_ID
       ? (await effectiveStandard(deps.ctx, loaded.spec, checkout.projectId, checkout.root)).revision
       : ""
-  const readiness = await engine.resolveReadiness(deps.ctx, {
+  const readiness = await factoryEngine.resolveReadiness(deps.ctx, {
     ref,
     definitionDigest: loaded.treeDigest,
     overlayRevision: revision,
@@ -174,8 +172,7 @@ async function handleReadFile(deps: FactoryRouteDeps, url: URL): Promise<Respons
     checkoutId: checkout.checkoutId,
     factoryId: rawRef.factoryId,
   }
-  const engine = deps.engine ?? factoryEngine
-  const loaded = await engine.loadFactory(deps.ctx, ref)
+  const loaded = await factoryEngine.loadFactory(deps.ctx, ref)
   const files = Object.keys(loaded.rawFiles).sort((a, b) => a.localeCompare(b))
   const direct = ownValue(loaded.rawFiles, relPath)
   if (direct) {
@@ -249,12 +246,7 @@ async function handleCopyOrEject(deps: FactoryRouteDeps, request: Request): Prom
 async function handleRuns(deps: FactoryRouteDeps, url: URL): Promise<Response> {
   // Runs are history across every registered repository; omit factoryId for every factory.
   const factoryId = url.searchParams.get("factoryId") ?? undefined
-  return okJson(
-    await factoryRunsAcrossRepos(deps.ctx, {
-      ...(factoryId ? { factoryId } : {}),
-      engine: deps.engine ?? factoryEngine,
-    }),
-  )
+  return okJson(await factoryRunsAcrossRepos(deps.ctx, factoryId ? { factoryId } : {}))
 }
 
 const FACTORY_ROUTES: Readonly<

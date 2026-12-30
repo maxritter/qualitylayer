@@ -9,6 +9,7 @@ import { personAsked } from "../../core/run/person-asked.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { putConfig } from "../../server/api-projects.ts"
 import { wishFor } from "./settings-asked.ts"
+import { defaultLoosens } from "./task-start-factory.ts"
 
 const usage =
   'usage: qualitylayer settings get [<key>] | settings set <key> <value> [--asked "<the person\'s words>"]'
@@ -106,7 +107,10 @@ async function applySetting(
     if (!allowed.ok) return allowed
   }
   const before = await readConfig(ctx)
-  const less = loosened(careOfSettings(before), careOfSettings(settleConfig(before, patch)))
+  const less = [
+    ...loosened(careOfSettings(before), careOfSettings(settleConfig(before, patch))),
+    ...(key.startsWith("defaultFactory") ? await defaultLoosens(ctx, value) : []),
+  ]
   const command = typedAs(["settings", "set", key, text ?? ""])
   const agreed = await mayLoosen(ctx, less, { asked, command })
   if (!agreed.ok) return agreed

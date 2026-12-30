@@ -1,9 +1,10 @@
-// The page of a stage that builds, of any factory: what the agent does now, between the steps of
-// its own list, with its helpers and what it last said, the files it changed so far and the page the person approved.
-// The agent reports nothing for it: everything is read from its session and from the code.
+// The page of a stage that builds, of any factory: the slices the agent keeps in 02-implement.md, with what it does
+// now at the task it is at; else what it does now, between the steps of its own list. Beside them the files it
+// changed so far and the page the person approved. The agent reports nothing for it.
 
 import { BotIcon, CheckIcon, CircleIcon } from "lucide-react"
 import { useState } from "react"
+import type { Slice } from "../../../core/docs/slices.ts"
 import type { TaskDetail } from "../../api.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { useOptionalRuns } from "../../run-context.tsx"
@@ -16,6 +17,7 @@ import { StopDocument } from "../stop/StopDocument.tsx"
 import { ApprovedPage } from "./ApprovedPage.tsx"
 import { type BuildNow, buildNow, helpersNow } from "./build-now.ts"
 import { ChangedFiles } from "./ChangedFiles.tsx"
+import { openTask, Slices } from "./Slices.tsx"
 import { WorkNow } from "./WorkNow.tsx"
 
 type Step = { key: string; text: string; state: "done" | "now" | "next" }
@@ -68,30 +70,69 @@ function Helpers({ task, now }: { task: TaskDetail; now: number }) {
   )
 }
 
+type WorkProps = { task: TaskDetail; at: BuildNow; now: number }
+
+/** What goes on now. It stands beside other steps, or by itself. */
+function Now({ task, at, now }: WorkProps) {
+  return (
+    <div className="bp-now" data-state={at.state} data-testid="build-now" aria-current="step">
+      <WorkNow task={task} at={at} now={now}>
+        <Helpers task={task} now={now} />
+      </WorkNow>
+    </div>
+  )
+}
+
+/** The slices, with what goes on now at the task it is for, or below them once every task is ticked. */
+function SlicedWork({
+  slices,
+  at,
+  ...rest
+}: Omit<WorkProps, "at"> & { slices: readonly Slice[]; at: BuildNow | null }) {
+  const open = openTask(slices)
+  return (
+    <div className="bp-main" data-testid="build-steps">
+      <Slices
+        slices={slices}
+        working={at?.state === "working"}
+        now={at && open ? <Now {...rest} at={{ ...at, title: open.title }} /> : null}
+      />
+      {at && !open ? <Now {...rest} at={at} /> : null}
+    </div>
+  )
+}
+
 /** What the agent is at, between the steps of its own list where it keeps one. */
-function Work({ task, at, now }: { task: TaskDetail; at: BuildNow; now: number }) {
+function Work({ task, at, now }: WorkProps) {
   const steps = (task.live?.signals?.todo?.items ?? []).map(
     (item, index): Step => ({ ...item, key: `${index}:${item.text}` }),
   )
   return (
     <ol className="bp-steps" data-testid="build-steps">
       <StepRows steps={steps} state="done" />
-      <li className="bp-now" data-state={at.state} data-testid="build-now" aria-current="step">
-        <WorkNow task={task} at={at} now={now}>
-          <Helpers task={task} now={now} />
-        </WorkNow>
+      <li>
+        <Now task={task} at={at} now={now} />
       </li>
       <StepRows steps={steps} state="next" />
     </ol>
   )
 }
 
-/** Until version 17: a 16.0 build wrote its own record, with its steps and what it decided. */
-function OldRecord({ document, live }: { document: StepDocument; live: StepLive | undefined }) {
+/** Until version 17: a 16.0 build wrote its own record, with what it decided and could not solve. */
+function OldRecord({
+  document,
+  live,
+  sliced,
+}: {
+  document: StepDocument
+  live: StepLive | undefined
+  /** Its slices stand above, with their tasks. */
+  sliced: boolean
+}) {
   return (
     <StopDocument
       markdown={document.markdown}
-      leaveOut={["Summary"]}
+      leaveOut={sliced ? ["Summary", "Slices"] : ["Summary"]}
       proof={[]}
       onProof={() => undefined}
       live={live}
@@ -114,15 +155,20 @@ export function BuildPage({
 }) {
   const starting = startingRun(task, useOptionalRuns()?.runs ?? []) !== undefined
   const at = buildNow(task, place, now, starting)
+  const slices = task.pages?.find(({ step }) => step === "implement")?.slices ?? []
+  const sliced = slices.length > 0
+  const beside = sliced || at !== null
   const old = document?.markers.some(({ name }) => name === "slices") ? document : null
   return (
     <div className="bp" data-testid="build-page">
       <div className="bp-main">
-        {at ? <Work task={task} at={at} now={now} /> : <ChangedFiles task={task} first={14} />}
-        {old ? <OldRecord document={old} live={live} /> : null}
+        {sliced ? <SlicedWork task={task} slices={slices} at={at} now={now} /> : null}
+        {!sliced && at ? <Work task={task} at={at} now={now} /> : null}
+        {beside ? null : <ChangedFiles task={task} first={14} />}
+        {old ? <OldRecord document={old} live={live} sliced={sliced} /> : null}
       </div>
       <aside className="bp-side">
-        {at ? <ChangedFiles task={task} first={8} /> : null}
+        {beside ? <ChangedFiles task={task} first={8} /> : null}
         <ApprovedPage task={task} />
       </aside>
     </div>

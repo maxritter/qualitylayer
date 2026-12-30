@@ -1,19 +1,11 @@
 import { afterEach, expect, test } from "bun:test"
 import { mkdir, readdir, readFile, rename, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
-import { openPosixFile } from "../../src/core/filesystem/anchored-posix.ts"
-import { openRegisteredRoot } from "../../src/core/filesystem/anchored-root.ts"
-import { openWindowsFile } from "../../src/core/filesystem/anchored-windows.ts"
-import { archivePath, type RecordOwner } from "../../src/core/records/contract.ts"
+import { openRegisteredRoot, pinNativeRoot } from "../../src/core/filesystem/anchored-root.ts"
+import { archivePath } from "../../src/core/records/contract.ts"
 import { writeRecordText } from "../../src/core/records/files.ts"
 import { validateRecordOwner } from "../../src/core/records/owner.ts"
-import { annotationAnswer, annotationHome } from "../helpers/annotation-home.ts"
-
-/** A file held open below a pinned directory, as every record write uses it. */
-const openAnchoredRecord = (owner: RecordOwner, file: string, createParents = true) =>
-  process.platform === "win32"
-    ? openWindowsFile(owner.runtimeDir, file, createParents)
-    : openPosixFile(owner.runtimeDir, file, createParents)
+import { annotationHome } from "../helpers/annotation-home.ts"
 
 let world: Awaited<ReturnType<typeof annotationHome>>
 afterEach(async () => world?.cleanup())
@@ -172,44 +164,40 @@ test("an expected native version refuses late content or inode replacement befor
   }
 })
 
-test.each(["annotation-migration.json", "item-answers.json", archivePath("assets/private-asset")])(
-  "a pinned %s write cannot follow an ancestor swapped outside and back",
-  async (file) => {
-    world = await annotationHome()
-    const w = world
-    const target = join(w.owner.runtimeDir, file)
-    await mkdir(dirname(target), { recursive: true })
-    await writeFile(target, "original owner marker")
-    const outside = join(w.directory, "unrelated")
-    const retained = `${w.owner.runtimeDir}.retained`
-    await mkdir(outside)
-    const anchored = openAnchoredRecord(w.owner, file)
-    let swapped = false
+test("a pinned write cannot follow an ancestor swapped outside and back", async () => {
+  const file = archivePath("assets/private-asset")
+  world = await annotationHome()
+  const w = world
+  const target = join(w.owner.runtimeDir, file)
+  await mkdir(dirname(target), { recursive: true })
+  await writeFile(target, "original owner marker")
+  const outside = join(w.directory, "unrelated")
+  const retained = `${w.owner.runtimeDir}.retained`
+  await mkdir(outside)
+  const anchored = await pinNativeRoot(w.owner.runtimeDir)
+  let swapped = false
+  try {
     try {
-      try {
-        await rename(w.owner.runtimeDir, retained)
-        swapped = true
-      } catch (cause) {
-        // A future qualified Windows adapter may refuse rename; this does not qualify reparse safety.
-        if (process.platform !== "win32") throw cause
-        expect(["EPERM", "EACCES", "EBUSY"]).toContain(
-          String((cause as NodeJS.ErrnoException).code),
-        )
-      }
-      if (swapped) await symlink(outside, w.owner.runtimeDir, "dir")
-      anchored.write(new TextEncoder().encode("PRIVATE NEW MARKER"), true)
-    } finally {
-      if (swapped) {
-        await rm(w.owner.runtimeDir)
-        await rename(retained, w.owner.runtimeDir)
-      }
-      anchored.close()
+      await rename(w.owner.runtimeDir, retained)
+      swapped = true
+    } catch (cause) {
+      // A future qualified Windows adapter may refuse rename; this does not qualify reparse safety.
+      if (process.platform !== "win32") throw cause
+      expect(["EPERM", "EACCES", "EBUSY"]).toContain(String((cause as NodeJS.ErrnoException).code))
     }
-    expect(await readdir(outside)).toEqual([])
-    expect(await readFile(target, "utf8")).toBe("PRIVATE NEW MARKER")
-    if (process.platform !== "win32") expect((await stat(target)).mode & 0o777).toBe(0o600)
-  },
-)
+    if (swapped) await symlink(outside, w.owner.runtimeDir, "dir")
+    anchored.write(file, new TextEncoder().encode("PRIVATE NEW MARKER"), true)
+  } finally {
+    if (swapped) {
+      await rm(w.owner.runtimeDir)
+      await rename(retained, w.owner.runtimeDir)
+    }
+    anchored.close()
+  }
+  expect(await readdir(outside)).toEqual([])
+  expect(await readFile(target, "utf8")).toBe("PRIVATE NEW MARKER")
+  if (process.platform !== "win32") expect((await stat(target)).mode & 0o777).toBe(0o600)
+})
 
 test("a swapped owner refuses a record write outside the owner", async () => {
   world = await annotationHome()
@@ -239,7 +227,7 @@ test("a pinned read never reads an unrelated replacement directory and read-only
   const retained = `${w.owner.runtimeDir}.retained`
   await mkdir(outside)
   await writeFile(join(outside, "source.json"), "UNRELATED HOME CONTENT")
-  const anchored = openAnchoredRecord(w.owner, "source.json", false)
+  const anchored = await pinNativeRoot(w.owner.runtimeDir)
   let swapped = false
   try {
     try {
@@ -250,95 +238,18 @@ test("a pinned read never reads an unrelated replacement directory and read-only
       expect(["EPERM", "EACCES", "EBUSY"]).toContain(String((cause as NodeJS.ErrnoException).code))
     }
     if (swapped) await symlink(outside, w.owner.runtimeDir, "dir")
-    expect(new TextDecoder().decode(anchored.read(100))).toBe("OWNED RECORD")
-    expect(() => anchored.read(1)).toThrow()
+    expect(new TextDecoder().decode(anchored.read("source.json", 100) ?? undefined)).toBe(
+      "OWNED RECORD",
+    )
+    expect(() => anchored.read("source.json", 1)).toThrow()
   } finally {
     if (swapped) {
       await rm(w.owner.runtimeDir)
       await rename(retained, w.owner.runtimeDir)
     }
+    expect(anchored.read("missing/child.json", 100)).toBeNull()
     anchored.close()
   }
   expect(await readFile(join(outside, "source.json"), "utf8")).toBe("UNRELATED HOME CONTENT")
-  expect(() => openAnchoredRecord(w.owner, "missing/child.json", false)).toThrow()
   expect(await readdir(w.owner.runtimeDir)).toEqual(["source.json"])
 })
-
-if (process.platform !== "win32")
-  test("Windows record adapter refuses on other platforms before original, directory, temp or lock mutation", async () => {
-    world = await annotationHome()
-    const w = world
-    await w.legacy(
-      [annotationAnswer()],
-      [{ id: "team-note", doc: "03-plan.md", quote: "", remark: "Historical", created: 1 }],
-    )
-    const before = await Promise.all(
-      ["comments.json", "team-comments.json"].map((file) =>
-        readFile(join(w.owner.runtimeDir, file)),
-      ),
-    )
-    const paths = [
-      "annotation-migration.json",
-      "item-answers.json",
-      archivePath("assets/private"),
-      "record-locks/private.lock",
-      "new/empty/private.json",
-    ]
-    for (const file of paths)
-      for (const create of [false, true]) {
-        expect(() => openWindowsFile(w.owner.runtimeDir, file, create)).toThrow("Windows")
-      }
-    expect(
-      await Promise.all(
-        ["comments.json", "team-comments.json"].map((file) =>
-          readFile(join(w.owner.runtimeDir, file)),
-        ),
-      ),
-    ).toEqual(before)
-    expect((await readdir(w.owner.runtimeDir)).sort()).toEqual([
-      "comments.json",
-      "team-comments.json",
-    ])
-  })
-
-test.skipIf(process.platform !== "win32").each(["task", "artifact"] as const)(
-  "native Windows %s record adapter writes exact bytes, preserves collisions and retains only owned output",
-  async (kind) => {
-    world = await annotationHome(kind)
-    const w = world
-    await w.legacy([annotationAnswer()])
-    const originals = await Promise.all(
-      ["comments.json", "team-comments.json"].map((name) =>
-        readFile(join(w.owner.runtimeDir, name)),
-      ),
-    )
-    expect(() => openWindowsFile(w.owner.runtimeDir, "new/empty/private.bin", false)).toThrow()
-    expect((await readdir(w.owner.runtimeDir)).sort()).toEqual([
-      "comments.json",
-      "team-comments.json",
-    ])
-    const file = openWindowsFile(w.owner.runtimeDir, "new/empty/private.bin", true)
-    const bytes = new Uint8Array([0, 255, 128, 13, 10, 1])
-    try {
-      file.write(bytes, false)
-      expect(file.read(bytes.length)).toEqual(bytes)
-      expect(() => file.read(bytes.length - 1)).toThrow("oversized")
-      expect(() => file.write(new Uint8Array([9]), false)).toThrow()
-      expect(file.read(bytes.length)).toEqual(bytes)
-    } finally {
-      file.close()
-    }
-    expect(() => file.write(new Uint8Array([1]), true)).toThrow("closed")
-    expect((await readdir(join(w.owner.runtimeDir, "new", "empty"))).sort()).toEqual([
-      "private.bin",
-    ])
-    expect(
-      await Promise.all(
-        ["comments.json", "team-comments.json"].map((name) =>
-          readFile(join(w.owner.runtimeDir, name)),
-        ),
-      ),
-    ).toEqual(originals)
-    expect(() => openWindowsFile(w.owner.runtimeDir, "../outside.json", true)).toThrow("relative")
-  },
-)

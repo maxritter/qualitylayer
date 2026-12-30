@@ -105,12 +105,9 @@ export async function foreignEdits(
  * exactly those, with no later edit of this task's own; a record without them (a deleted file, a
  * file too large to witness) keeps its path-and-time claim, unless a session of this task edited
  * the file at that time or later: an older claim never makes this task's newer edit another's.
- * For a standing pass (`lasting`) a claim does not expire with the three days the records are
- * otherwise read for, and `ownAt` adds the task's own edits its pass keeps (they outlive the
- * sessions' records).
  */
 class LooseClaims {
-  private readonly ours: Map<string, number>
+  private readonly ours = new Map<string, number>()
   private readonly theirs = new Map<string, number>()
   private readonly witnessed = new Set<string>()
   private readonly invalid = new Set<string>()
@@ -120,10 +117,7 @@ class LooseClaims {
   constructor(
     private readonly task: string,
     private readonly now: number,
-    ownAt?: Map<string, number>,
-  ) {
-    this.ours = new Map(ownAt ?? [])
-  }
+  ) {}
 
   observe(row: SessionEdits, path: string): void {
     if (!Object.hasOwn(row.files, path)) return
@@ -156,13 +150,12 @@ export async function foreignLooseEdits(
   repo: { id: string; root: string },
   task: string,
   paths: string[],
-  standing: { lasting?: boolean; ownAt?: Map<string, number> } = {},
 ): Promise<string[]> {
   if (paths.length === 0) return []
-  const claimed = await foreignEdits(ctx, repo, task, paths, standing.lasting === true)
+  const claimed = await foreignEdits(ctx, repo, task, paths)
   const candidates = paths.filter((path) => claimed[path] !== undefined)
   if (candidates.length === 0) return []
-  const exact = await exactForeignEdits(ctx, repo, task, candidates, standing.lasting === true)
+  const exact = await exactForeignEdits(ctx, repo, task, candidates)
   let names: string[] = []
   try {
     names = await ctx.fs.readdir(editsDir(ctx, repo.id))
@@ -170,7 +163,7 @@ export async function foreignLooseEdits(
     return []
   }
   // The latest edit of each file by this task's sessions, and by the others'.
-  const claims = new LooseClaims(task, ctx.clock.now(), standing.ownAt)
+  const claims = new LooseClaims(task, ctx.clock.now())
   for (const name of names.filter((n) => n.endsWith(".json"))) {
     const edits = await readEdits(ctx, join(editsDir(ctx, repo.id), name))
     if (edits === null) continue

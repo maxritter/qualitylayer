@@ -14,7 +14,7 @@ import { memCtx } from "../helpers/memCtx.ts"
 const FIXTURES = join(import.meta.dir, "..", "fixtures", "transcripts")
 const read = (path: string) => readFileSync(join(FIXTURES, path), "utf8")
 
-const HOME = "/home/test"
+const HOME = "/nobody/test"
 const RUNTIME = "/fake-home/test/.qualitylayer/projects/p/tasks/t"
 
 function world(env: Record<string, string> = {}) {
@@ -83,7 +83,7 @@ describe("prices", () => {
 
 describe("a task's cost", () => {
   test("Claude task cost honors its configured transcript directory", async () => {
-    const custom = "/home/test/custom-claude"
+    const custom = "/nobody/test/custom-claude"
     const { ctx, task } = world({ CLAUDE_CODE_SESSION_ID: "s1", CLAUDE_CONFIG_DIR: custom })
     await noteCostSession(ctx, task)
     await ctx.fs.writeFile(`${custom}/projects/-repo/s1.jsonl`, read("claude/s1.jsonl"))

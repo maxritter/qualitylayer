@@ -26,7 +26,6 @@ import { resolveContainedPath } from "./paths.ts"
 
 export { buildScrubbedCheckEnv } from "./check-environment.ts"
 
-export const DEFAULT_SLICE_TIMEOUT_SECONDS = 30
 export const DEFAULT_CHECK_TIMEOUT_SECONDS = 300
 /** What a shell answers when it cannot find the command, or may not run it. */
 const NOT_STARTED = new Set([126, 127])
@@ -105,8 +104,6 @@ export async function runScrubbedCheckCommand(
   ctx: Ctx,
   input: RunCheckCommandInput,
 ): Promise<ComponentCheckRecord> {
-  const fallbackSeconds =
-    input.point === "slice" ? DEFAULT_SLICE_TIMEOUT_SECONDS : DEFAULT_CHECK_TIMEOUT_SECONDS
   let cwd = input.repoRoot
   try {
     if (input.cwdRel && !["", ".", "./"].includes(input.cwdRel))
@@ -133,7 +130,7 @@ export async function runScrubbedCheckCommand(
           QL_CANDIDATE_DIGEST: input.candidateDigest,
         },
       }),
-      timeoutMs: Math.max(1, input.timeoutSeconds ?? fallbackSeconds) * 1000,
+      timeoutMs: Math.max(1, input.timeoutSeconds ?? DEFAULT_CHECK_TIMEOUT_SECONDS) * 1000,
       signal: input.signal,
     })
     if (ran.exitCode !== null && NOT_STARTED.has(ran.exitCode))

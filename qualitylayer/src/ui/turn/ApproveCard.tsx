@@ -96,11 +96,7 @@ export function ApproveCard({
   const state = watchOnly
     ? { ...found, disabled: true, waiting: undefined, explanation: WATCH_ONLY }
     : found
-  const { saving, error, decide, defaultRoute } = usePlanDecider(
-    surface,
-    state.here,
-    state.terminal,
-  )
+  const { saving, error, decide, defaultRoute } = usePlanDecider(surface, state.here)
   const explanation = saving ? SAVING_DECISION : state.explanation
   const confirm = useReviewConfirm(state, defaultRoute, decide)
   // Only while the Plan's review runs does the Plan wait for its auto-approval; any other pending
@@ -109,7 +105,6 @@ export function ApproveCard({
 
   const askForPlan = () => void decide("changes", ASK_FOR_PLAN)
   useMainShortcut({
-    label: state.unwritten ? "Ask for the Plan" : state.approveLabel,
     disabled: autonomousWaiting || state.disabled || saving,
     onClick: state.unwritten
       ? askForPlan

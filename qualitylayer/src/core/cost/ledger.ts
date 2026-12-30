@@ -108,36 +108,3 @@ export async function indexSessions(ctx: Ctx): Promise<number> {
   }
   return Math.max(0, (await highestRevision(ctx)) - before)
 }
-
-export type Spent = {
-  usd: number
-  unpriced: { model: string; tokens: number }[]
-  tasks: { id: string; title: string; usd: number; unpricedTokens?: number }[]
-}
-
-export function spentIn(rows: LedgerCall[], from: number, to: number): Spent {
-  const tasks = new Map<string, Spent["tasks"][number]>()
-  const unpriced = new Map<string, number>()
-  let usd = 0
-  for (const row of rows) {
-    if (row.at === null || row.at < from || row.at >= to) continue
-    const task = tasks.get(row.taskId) ?? { id: row.taskId, title: row.title, usd: 0 }
-    if (row.usd === null) {
-      const tokens = row.input + row.output + row.cacheRead + row.cacheWrite
-      task.unpricedTokens = (task.unpricedTokens ?? 0) + tokens
-      unpriced.set(
-        row.model,
-        (unpriced.get(row.model) ?? 0) + row.input + row.output + row.cacheRead + row.cacheWrite,
-      )
-    } else {
-      usd += row.usd
-      task.usd += row.usd
-    }
-    tasks.set(task.id, task)
-  }
-  return {
-    usd,
-    unpriced: [...unpriced].map(([model, tokens]) => ({ model, tokens })),
-    tasks: [...tasks.values()].sort((a, b) => b.usd - a.usd),
-  }
-}

@@ -37,7 +37,7 @@ export {
 export function goneOf(signals: LiveSignals | null | undefined, now: number): Gone | null {
   if (signals == null) return null
   const life = livenessOf(signals, now)
-  return life.state === "stopped" ? { at: life.at, interrupted: life.why === "interrupted" } : null
+  return life.state === "stopped" ? { interrupted: life.why === "interrupted" } : null
 }
 
 function useKeepPickVisible(box: RefObject<HTMLFieldSetElement | null>) {

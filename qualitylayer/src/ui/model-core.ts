@@ -22,7 +22,6 @@ export function agentInfo(id: string | undefined): AgentInfo {
 }
 
 export const WAIT_FRESH_MS = 90_000
-export const QUIET_AFTER_MS = 10 * 60_000
 
 export function resumeCommand(
   task: Pick<TaskSummary, "slug" | "stage" | "session" | "factory"> &
@@ -35,16 +34,6 @@ export function resumeCommand(
 export function agentWaiting(task: TaskSummary, now = Date.now()): boolean {
   const s = task.session
   return s !== null && s.state === "waiting" && now - s.heartbeat < WAIT_FRESH_MS
-}
-
-export function checkoutName(task: TaskSummary): string {
-  return task.session?.checkout.split(/[\\/]/).filter(Boolean).pop() ?? ""
-}
-
-export function taskTag(task: Pick<TaskSummary, "type">): string | null {
-  if (task.type === "chat") return "Chat"
-  if (task.type === "bugfix") return "bug fix"
-  return null
 }
 
 const closedStages: Stage[] = ["shipped", "abandoned"]

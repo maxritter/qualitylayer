@@ -22,7 +22,7 @@ import { resolveComponent } from "../factory/components/resolve.ts"
 import { type DeterministicVerifyReport, runDeterministicVerify } from "../verify-deterministic.ts"
 import { builtinResult, type CheckResult, SCAN_OF } from "./builtin-checks.ts"
 import { candidateState } from "./candidate-digest.ts"
-import { DEFAULT_SLICE_TIMEOUT_SECONDS, runScrubbedCheckCommand } from "./component-commands.ts"
+import { runScrubbedCheckCommand } from "./component-commands.ts"
 import { type ConditionInput, runBoundedParallel, skipReason } from "./conditions.ts"
 import type { SuiteFact } from "./reducer.ts"
 import { regressionTest } from "./regression-test.ts"
@@ -40,7 +40,6 @@ export type SuiteRunInput = {
   params?: ConditionInput["params"]
   /** Where each of those choices was made, for the words of a check that is off. */
   origins?: ChoiceOrigins["parameters"]
-  point?: ComponentCheckRecord["point"]
   factoryId: string
   /** The blocks the task started with: one of the repository's own runs only in that version. */
   pinned?: FactorySpec["components"]
@@ -84,7 +83,7 @@ function recordOf(run: Run, step: FactorySuiteStep, result: CheckResult): Compon
           ? `ql/check/${step.use}`
           : null,
     componentDigest: null,
-    point: run.point ?? "suite",
+    point: "suite",
     resultFormat: step.kind === "component" ? step.resultFormat : "exit-code",
     exitCode: null,
     durationMs: 0,
@@ -151,7 +150,7 @@ function runCustom(
     stepId: step.id,
     component: null,
     componentDigest: null,
-    point: run.point ?? "suite",
+    point: "suite",
     command: command.run,
     cwdRel: command.cwd,
     repoRoot: run.repoRoot,
@@ -229,17 +228,14 @@ async function runComponent(run: Run, step: ComponentStep): Promise<ComponentChe
       stepId: step.id,
       component: step.component,
       componentDigest: descriptor.digest,
-      point: run.point ?? "suite",
+      point: "suite",
       command: command.run,
       componentDir,
       repoRoot: run.repoRoot,
       resultFormat: command.resultFormat,
       failOn: command.failOn,
       defaultClassification: command.defaultClassification,
-      timeoutSeconds:
-        run.point === "slice"
-          ? Math.min(command.timeoutSeconds, DEFAULT_SLICE_TIMEOUT_SECONDS)
-          : Math.max(command.timeoutSeconds, step.timeoutSeconds),
+      timeoutSeconds: Math.max(command.timeoutSeconds, step.timeoutSeconds),
       allowedEnv: command.env,
       since: run.base,
       base: run.base,

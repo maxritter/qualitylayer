@@ -5,7 +5,6 @@
 // documents' shape.
 
 import { parseArtifactReference } from "../../core/artifact/reference.ts"
-import type { DocBlock } from "../../core/docs/markers.ts"
 import { NAMES } from "../../core/docs/names.ts"
 import type { FlowStepId } from "../../core/flow.ts"
 import type { Item } from "../../core/items.ts"
@@ -13,7 +12,7 @@ import type { PageMarker } from "../../core/pages/detail.ts"
 import type { TaskDetail } from "../api.ts"
 
 // The server's shape, as it is sent; the pages and the tests read it through these names.
-export type { DocBlock, PageMarker }
+export type { PageMarker }
 
 /** A step's document as the step page renders it. */
 export type StepDocument = {
@@ -22,7 +21,6 @@ export type StepDocument = {
   file: string
   markdown: string
   markers: PageMarker[]
-  blocks: DocBlock[]
 }
 
 /** One step's document, or null when the step's file is not written yet. */
@@ -37,7 +35,6 @@ export function stepDocumentOf(
     file: page.name,
     markdown: page.body,
     markers: page.markers,
-    blocks: page.blocks,
   }
 }
 
@@ -56,7 +53,7 @@ export function stepDocumentOrPending(
   const here = task.stage === "shipped" ? "verify" : task.stage
   if (here !== step) return null
   const page = (task.pages ?? []).find((p) => p.step === step)
-  return { step, file: page?.name ?? NAMES[step], markdown: "", markers: [], blocks: [] }
+  return { step, file: page?.name ?? NAMES[step], markdown: "", markers: [] }
 }
 
 // ---------------------------------------------------------------- what a marker names

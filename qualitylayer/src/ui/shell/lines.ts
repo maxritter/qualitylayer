@@ -20,7 +20,6 @@ export {
   unlanded,
 } from "./landing-state.ts"
 export {
-  landedWords,
   landingHeader,
   landingLine,
   openLine,
@@ -29,7 +28,6 @@ export {
   pullRequestLine,
   shippedWord,
   sinceWords,
-  standingWords,
 } from "./landing-words.ts"
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`

@@ -55,7 +55,6 @@ export type WakeOutcome =
       wakeId?: string
       handover?: HandoverChoice
       sessionId?: string
-      canTakeOverInApp: boolean
       copyCommand: string
     }
   | { status: "no-wake-needed"; handover?: HandoverChoice }
@@ -122,7 +121,6 @@ async function handleFreshPlanHandover(
     status: "queued-for-external",
     handover: "fresh",
     ...(run?.nativeSession ? { sessionId: run.nativeSession } : {}),
-    canTakeOverInApp: Boolean(run?.nativeSession),
     copyCommand: `qualitylayer task takeover ${task.slug}`,
   }
 }
@@ -272,7 +270,6 @@ async function wakeManagedOrExternal(
     wakeId: wake.id,
     ...tag,
     ...(run?.nativeSession ? { sessionId: run.nativeSession } : {}),
-    canTakeOverInApp: Boolean(run?.nativeSession),
     copyCommand: promoteOnPlan
       ? `qualitylayer task takeover ${task.slug}`
       : `qualitylayer next --task ${task.slug}`,

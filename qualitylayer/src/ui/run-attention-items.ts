@@ -1,6 +1,5 @@
 // What a run that is blocked, stopped or waiting adds to the list of things for the person.
 
-import { flowStepOf } from "../core/flow.ts"
 import {
   intentReasonText,
   STOPPED_LABEL,
@@ -31,10 +30,7 @@ export const buildStopAsked = (run: RunWindow): boolean =>
 export function blockedRecoveryItem(task: TaskSummary, run: RunWindow): ForYouItem {
   return {
     key: `task:${task.id}`,
-    kind: "task",
-    task: task.id,
     title: task.title,
-    step: flowStepOf(task.stage) ?? "implement",
     since: Date.parse(run.intent?.armedAt ?? "") || task.waitingSince || task.created,
     action: { label: "Open agent", route: { view: "task", id: task.id, doc: null } },
     own: { task, group: undefined },
@@ -54,7 +50,6 @@ export function waitingAgentItem(task: TaskSummary, run: RunWindow): ForYouItem 
   const item = blockedRecoveryItem(task, run)
   return {
     ...item,
-    step: flowStepOf(task.stage) ?? "plan",
     since: Date.parse(run.waitSince ?? run.updatedAt) || item.since,
     agentIssue: { run: run.id, generation: run.generation, reason: runStatusText(run) },
   }

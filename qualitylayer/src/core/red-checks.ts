@@ -119,7 +119,6 @@ export async function excusedChecks(
   task: Task,
   records: readonly CheckRecord[],
   revision: string | null,
-  asRecorded = false,
 ): Promise<Excusal> {
   const standing = new Map<CheckRecord, RedStanding>()
   const current = latestRuns(records.filter((r) => r.scope === "all"))
@@ -132,8 +131,7 @@ export async function excusedChecks(
   const unfair = base !== null && baseOf.size > 0 ? await changedDependencies(ctx, task, base) : []
   const left = await leftRed(ctx, task)
   for (const result of current) {
-    // A run that stands as recorded counts like one on this revision.
-    if (greenRun(result) || (!asRecorded && result.revision !== revision)) continue
+    if (greenRun(result) || result.revision !== revision) continue
     const found = await standingForCheck(ctx, task, result, baseOf.get(result.command), {
       unfair: unfair.length > 0,
       reason: await reasonFor(ctx, task, result, { left, records, revision }),
@@ -154,15 +152,12 @@ function isUnexcusedRed(
   last: CheckRecord | undefined,
   skipped: readonly string[],
   command: string,
-  currentRevision: { asRecorded: boolean; revision: string | null },
+  revision: string | null,
   excused: Excusal,
 ): last is CheckRecord {
   if (!last?.ran || (last.exit === 0 && !last.timedOut)) return false
   if (skipped.includes(command)) return false
-  const matchesRevision =
-    currentRevision.asRecorded ||
-    currentRevision.revision === null ||
-    last.revision === currentRevision.revision
+  const matchesRevision = revision === null || last.revision === revision
   const state = excused.standing.get(last)?.state
   return matchesRevision && state !== "on_base" && state !== "kept"
 }
@@ -170,22 +165,18 @@ function isUnexcusedRed(
 export async function projectRedState(
   ctx: Ctx,
   task: Task,
-  known?: readonly CheckRecord[],
-  recorded?: boolean,
 ): Promise<{ red: CheckRecord[]; excused: Excusal }> {
-  const records = known ?? (await readCheckRecords(ctx, task))
+  const records = await readCheckRecords(ctx, task)
   const revision = await buildRevision(ctx, task).catch(() => null)
   const found = await commandsFor(ctx, task)
-  if (!found.ok)
-    return { red: [], excused: await excusedChecks(ctx, task, records, revision, recorded) }
+  const excused = await excusedChecks(ctx, task, records, revision)
+  if (!found.ok) return { red: [], excused }
   const runs = records.filter((r) => r.scope === "all")
-  const asRecorded = recorded ?? false
-  const excused = await excusedChecks(ctx, task, records, revision, asRecorded)
   const skipped = await skippedRequiredRuns(ctx, task)
   const red: CheckRecord[] = []
   for (const command of found.data.now) {
     const last = runs.filter((r) => r.command === command).at(-1)
-    if (isUnexcusedRed(last, skipped, command, { asRecorded, revision }, excused)) red.push(last)
+    if (isUnexcusedRed(last, skipped, command, revision, excused)) red.push(last)
   }
   return { red, excused }
 }

@@ -37,7 +37,7 @@ export type LaunchBranchResolved = {
   /** The worktree's name; "" unless it is a worktree. */
   name: string
   /** A worktree's folder and branch, once there is a checkout and a valid name. */
-  plan: { name: string; folder: string; branch: string } | null
+  plan: { folder: string; branch: string } | null
   /** Why this cannot start, in a sentence for the person, or null. */
   problem: string | null
 }

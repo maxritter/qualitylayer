@@ -12,22 +12,3 @@ export function stripHtmlComments(input: string, stripUnclosed = false): string 
     current = `${current.slice(0, start)}${current.slice(end + 3)}`
   }
 }
-
-/** Remove `<!-- fill: ... -->` placeholder comments using an iterative index-based scan. */
-export function stripFillComments(input: string): string {
-  let current = input
-  let searchFrom = 0
-  for (;;) {
-    const start = current.indexOf("<!--", searchFrom)
-    if (start === -1) return current
-    const end = current.indexOf("-->", start + 4)
-    if (end === -1) return current
-    const inner = current.slice(start + 4, end).trimStart()
-    if (inner.startsWith("fill:")) {
-      current = `${current.slice(0, start)}${current.slice(end + 3)}`
-      searchFrom = Math.max(0, start - 3)
-    } else {
-      searchFrom = end + 3
-    }
-  }
-}

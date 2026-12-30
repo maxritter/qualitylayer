@@ -78,7 +78,6 @@ export function useViewportRoom(viewport: RefObject<HTMLDivElement | null>): num
 export type LoadedHtml = {
   file: string
   identity: string
-  at: number
   text: string
   scope: ((name: string) => Promise<string>) | undefined
 }
@@ -108,20 +107,18 @@ function tryReuseCheckedPage(args: {
   scope: LoadedHtml["scope"]
   signal: string
   listed: boolean
-  updated: number
   cache: PreviewCache | undefined
   checked: RefObject<CheckedState | null>
   setHtml: (next: LoadedHtml) => void
 }): boolean {
-  const { was, held, file, identity, scope, signal, listed, updated, cache, checked, setHtml } =
-    args
+  const { was, held, file, identity, scope, signal, listed, cache, checked, setHtml } = args
   if (!sameTarget(was, file, identity, scope)) return false
   if (was !== null && was.signal !== signal && (was.listed || !listed)) return false
   checked.current = { file, identity, signal, listed, scope }
   if (sameTarget(held, file, identity, scope)) return true
   const page = cache?.read(file)
   if (!page) return false
-  setHtml({ file, identity, at: updated, text: page.text, scope })
+  setHtml({ file, identity, text: page.text, scope })
   return true
 }
 
@@ -152,12 +149,11 @@ function startPreviewFetch(args: {
   scope: LoadedHtml["scope"]
   signal: string
   listed: boolean
-  updated: number
   checked: RefObject<CheckedState | null>
   setHtml: (updater: (cur: LoadedHtml | null) => LoadedHtml | null) => void
   setError: (next: string | null) => void
 }): () => void {
-  const { read, file, identity, scope, signal, listed, updated, checked, setHtml, setError } = args
+  const { read, file, identity, scope, signal, listed, checked, setHtml, setError } = args
   let live = true
   setError(null)
   read(file)
@@ -167,7 +163,7 @@ function startPreviewFetch(args: {
       setHtml((cur) =>
         sameTarget(cur, file, identity, scope) && cur?.text === text
           ? cur
-          : { file, identity, at: updated, text, scope },
+          : { file, identity, text, scope },
       )
     })
     .catch((cause: Error) => {
@@ -231,7 +227,6 @@ export function usePreviewPageLoad(args: {
       scope,
       signal,
       listed,
-      updated,
       cache,
       checked,
       setHtml,
@@ -244,7 +239,6 @@ export function usePreviewPageLoad(args: {
       scope,
       signal,
       listed,
-      updated,
       checked,
       setHtml,
       setError,

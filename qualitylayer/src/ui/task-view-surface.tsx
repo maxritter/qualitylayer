@@ -9,7 +9,7 @@ import type { useTaskArtifacts } from "./artifact/TaskArtifact.tsx"
 import type { ClipboardCopy } from "./clipboard.ts"
 import type { Route } from "./hooks.ts"
 import type { TaskSurfaceProps, TurnFocusRequest } from "./interaction/props.ts"
-import { PULL_REQUEST_VIEW, type StageTab, type stepLineFor } from "./model.ts"
+import { PULL_REQUEST_VIEW, type StageTab } from "./model.ts"
 import { runsInApp } from "./outside.ts"
 import type { ReaderMark } from "./reader/DocReader.tsx"
 import type { useOptionalRuns } from "./run-context.tsx"
@@ -43,7 +43,6 @@ function buildStepLiveMarks(opts: {
 export function buildStepLive(opts: {
   task: TaskDetail
   api: Api
-  reload: () => void
   view: string
   theme: string
   busy: boolean
@@ -171,7 +170,6 @@ export function buildSurfaceProps(opts: {
   slow: number
   theme: string
   stepLive: StepLive
-  step: ReturnType<typeof stepLineFor>
   tabs: StageTab[]
   open: (next: string) => void
   revealQuestion: (origin?: HTMLElement) => boolean
@@ -183,7 +181,6 @@ export function buildSurfaceProps(opts: {
   reload: () => void
   windows: ReturnType<typeof useOptionalRuns>
   go: (route: Route) => void
-  onPlanDiff: () => void
   onStartBuild?: () => void
   decide: ReturnType<typeof useTaskApproval>["decide"]
   takeDecisionFailure: ReturnType<typeof useTaskApproval>["takeDecisionFailure"]
@@ -193,7 +190,6 @@ export function buildSurfaceProps(opts: {
   agentTabVisible?: boolean
   reopenSidebar: () => void
   showConversation?: () => void
-  onFullScreen: (on: boolean) => void
 }): TaskSurfaceProps {
   const {
     task,
@@ -204,7 +200,6 @@ export function buildSurfaceProps(opts: {
     slow,
     theme,
     stepLive,
-    step,
     tabs,
     open,
     revealQuestion,
@@ -216,7 +211,6 @@ export function buildSurfaceProps(opts: {
     reload,
     windows,
     go,
-    onPlanDiff,
     onStartBuild,
     decide,
     takeDecisionFailure,
@@ -226,7 +220,6 @@ export function buildSurfaceProps(opts: {
     agentTabVisible = railOpen,
     reopenSidebar,
     showConversation,
-    onFullScreen,
   } = opts
   const openAgent = showConversation ?? reopenSidebar
   return {
@@ -238,7 +231,6 @@ export function buildSurfaceProps(opts: {
     activity: slow,
     theme,
     live: stepLive,
-    step,
     tabs,
     onOpen: open,
     onRevealTurn: (origin) => {
@@ -257,7 +249,6 @@ export function buildSurfaceProps(opts: {
       void windows?.refresh()
       go({ view: "home" })
     },
-    onPlanDiff,
     ...(onStartBuild ? { onStartBuild } : {}),
     onPlanDecision: decide,
     ...buildSurfaceBuildHere(task, handoff),
@@ -271,6 +262,5 @@ export function buildSurfaceProps(opts: {
     },
     onSidebar: showSidebar,
     ...(railOpen && agentTabVisible ? {} : { onOpenAgent: openAgent }),
-    onFullScreen,
   }
 }

@@ -41,10 +41,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .rvw-shot .visual-bar > .visual-note {
-    display: none;
-  }
-  /* Under a step a recorded check proves: the command and its time, across both columns. */
   .review-header-actions {
     margin-left: auto;
     min-width: 0;

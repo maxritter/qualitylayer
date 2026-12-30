@@ -441,7 +441,6 @@
         "qualitylayer/src/ui/run/AgentTab.tsx",
         "qualitylayer/src/ui/run/OutsideLead.tsx",
         "qualitylayer/src/ui/shell/AgentTurn.tsx",
-        "qualitylayer/src/ui/turn/OutsideBar.tsx",
         "qualitylayer/src/ui/turn/YourTurn.tsx",
         "qualitylayer/src/ui/run/AgentTabMenu.tsx",
         "qualitylayer/src/ui/shell/VerifyActivity.tsx",

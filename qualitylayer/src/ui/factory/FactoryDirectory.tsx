@@ -54,7 +54,6 @@ export function directoryScopeSections(
   projects: readonly DirectoryProject[],
   builtinCount: number,
   defaultFor: (projectId: string) => string,
-  withBuiltin = true,
 ): ScopeSection[] {
   const builtin = {
     value: "builtin",
@@ -65,7 +64,7 @@ export function directoryScopeSections(
   const top: ScopeSection = {
     items: [
       { value: "all", label: "All repositories", sub: "And the built-in", icon: LayoutGridIcon },
-      ...(withBuiltin ? [builtin] : []),
+      builtin,
     ],
   }
   if (projects.length === 0) return [top]

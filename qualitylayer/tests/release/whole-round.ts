@@ -11,7 +11,6 @@ import {
 } from "node:fs"
 import { dirname, join } from "node:path"
 import { scannerPath } from "../../src/core/code-quality/scanners/setup.ts"
-import { factoryEngine } from "../../src/core/factory/index.ts"
 import { setAutomationLocallyEnabled } from "../../src/core/factory-runtime/automation-states.ts"
 import { currentDefinition } from "../../src/core/factory-runtime/enabled-automations.ts"
 import {
@@ -148,7 +147,7 @@ export async function wholeRound(
   writeFileSync(state, JSON.stringify({ schemaVersion: 2, checkouts }))
   const ref = { projectId: repo.data.id, checkoutId, factoryId: "rounds" }
   const place = { ref, checkoutRoot: checkout, automationId: "hourly" }
-  const definition = await currentDefinition(ctx, factoryEngine, place)
+  const definition = await currentDefinition(ctx, place)
   if (!definition) throw new Error("The factory is not valid.")
   const yes = { automationId: "hourly", enabled: true }
   await setAutomationLocallyEnabled(ctx, { ...place, ...definition }, yes)

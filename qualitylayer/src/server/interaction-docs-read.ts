@@ -12,7 +12,6 @@ import type { PublicationReadReason } from "../publication-fs.ts"
 export type DocumentReadFailure = {
   kind: "document_read_refused"
   reason: PublicationReadReason
-  commentSaved: false
   recovery?: {
     kind: "new_general_comment"
     doc: string

@@ -4,7 +4,7 @@
 
 import { NAMES, STEPS, type Step } from "../../core/docs/names.ts"
 import { AUDIT_BUILD, auditRows } from "./older-task.ts"
-import { agreementText, buildText, resultText } from "./step-text.ts"
+import { agreementText, buildText, type DemoSlices, resultText } from "./step-text.ts"
 import { type DemoPoint, proofRow } from "./stops.ts"
 
 /** A changed file: its path, git's letter and its lines added and removed. */
@@ -24,6 +24,9 @@ export type DemoStory = {
   unread?: true
   /** What the agent said while it built, oldest first. */
   said?: string[]
+  /** The slices of its build, and how many tasks are ticked; every one when absent. */
+  slices?: DemoSlices
+  ticked?: number
   files?: StoryFile[]
   /** What shows each result, in the order of `done`: a command QualityLayer ran, or null for a picture. */
   shown?: (string | null)[]
@@ -85,6 +88,26 @@ const STORIES: Record<string, DemoStory> = {
       "A delivery that fails twice now arrives on the third attempt, six minutes later.",
       "A receiver that answered with a redirect was counted as delivered. I am fixing that with the retries.",
     ],
+    slices: [
+      [
+        "A failed delivery is sent again",
+        [
+          "Write the failing retry test",
+          "Send it again after 1, 5 and 30 minutes",
+          "Treat a redirect as a failed delivery",
+          "Keep a 4xx answer final",
+        ],
+      ],
+      [
+        "Customers see every attempt",
+        [
+          "Count the attempts on each delivery",
+          "List each with its time, status and answer in the delivery log",
+          "Try it with a receiver that fails twice",
+        ],
+      ],
+    ],
+    ticked: 2,
     files: [
       ["webhooks/deliver.ts", "M", 31, 9],
       ["webhooks/retry-schedule.ts", "A", 24, 0],
@@ -134,6 +157,20 @@ const STORIES: Record<string, DemoStory> = {
       "One check in front of the export route is enough: every export passes through it.",
       "A wait under a second was rounded down to 0. It is rounded up now, with a test for it.",
     ],
+    slices: [
+      [
+        "The API refuses the 61st export in a minute",
+        ["Count exports for each key", "Answer 429 and say how long to wait"],
+      ],
+      [
+        "A refused customer sees a countdown",
+        ["Show the wait on the export page", "Round a wait under a second up"],
+      ],
+      [
+        "Support raises a limit",
+        ["Add the limit to a key in the admin", "Read it on every export"],
+      ],
+    ],
     files: [
       ["api/ratelimit/budget.ts", "A", 46, 0],
       ["api/export/route.ts", "M", 12, 3],
@@ -164,6 +201,16 @@ const STORIES: Record<string, DemoStory> = {
     said: [
       "The session keeps a person's groups for an hour, so a sync alone would not remove access.",
       "The sync now clears the session of everybody it changed.",
+    ],
+    slices: [
+      [
+        "New groups and members appear",
+        ["Read the groups every ten minutes", "Read them at sign-in"],
+      ],
+      [
+        "Somebody removed loses their access",
+        ["Take the group away with the next sync", "Clear the session of everybody it changed"],
+      ],
     ],
     files: [
       ["auth/sync.ts", "M", 64, 18],
@@ -374,14 +421,10 @@ function plan(story: DemoStory, bug: boolean): string {
   })
 }
 
-const build = (id: string, { title, said = [], files = [] }: DemoStory): string =>
+const build = (id: string, { title, slices, ticked, said = [], files = [] }: DemoStory): string =>
   id === "audit"
     ? AUDIT_BUILD
-    : buildText(
-        title,
-        said,
-        files.map(([path]) => path),
-      )
+    : buildText(title, { slices, ticked, said, files: files.map(([path]) => path) })
 
 const result = (id: string, { title, problem, summary = "", reviewed }: DemoStory): string =>
   resultText(title, {

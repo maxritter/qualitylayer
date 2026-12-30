@@ -4,26 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>While agents work</title>
-<meta name="description" content="What you see while agents work: the build with the step in work, the checks and reviewers, and the lists of every other stage.">
+<meta name="description" content="What you see while agents work: the build in slices with their tasks, the checks and reviewers, and the lists of every other stage.">
 <link rel="stylesheet" href="workflow.css">
 </head>
 <body>
 <main>
 <a class="back" href="index.html">← Workflow</a>
 <header><h1>While agents work</h1>
-<p class="lead">You see what the agent does now. Nothing here waits for you, and the agent reports nothing just for this page: the App reads its session and the code.</p></header>
+<p class="lead">You see what the agent does now. Nothing here waits for you, and the agent reports nothing to QualityLayer for it: the App reads the slices it keeps, its session and the code.</p></header>
 
 <section><h2>Implement</h2>
 <div class="seg" role="group" aria-label="Show"><button type="button" data-show="build:now" aria-pressed="true">Building</button><button type="button" data-show="build:limit" aria-pressed="false">Standing still</button></div>
-<figure class="pic" data-view="build:now"><img class="lt" src="pictures/build-light.webp" alt="The step in work, large, with the running tool, the last lines and a helper; steps before and after it; the changed files."><img class="dk" src="pictures/build-dark.webp" alt="The step in work, large, with the running tool, the last lines and a helper; steps before and after it; the changed files."><figcaption>The step in work stands large between those done and those to come.</figcaption></figure>
+<figure class="pic" data-view="build:now"><img class="lt" src="pictures/build-light.webp" alt="Four slices with their tasks, two of them done. At the open task: the running tool, the agent’s last lines and a helper. Beside them the changed files and the approved page."><img class="dk" src="pictures/build-dark.webp" alt="Four slices with their tasks, two of them done. At the open task: the running tool, the agent’s last lines and a helper. Beside them the changed files and the approved page."><figcaption>What the agent does now stands at the first open task.</figcaption></figure>
 <figure class="pic" data-view="build:limit" hidden><img class="lt" src="pictures/build-limit-light.webp" alt="The build paused at a usage limit, with when it goes on."><img class="dk" src="pictures/build-limit-dark.webp" alt="The build paused at a usage limit, with when it goes on."><figcaption>It says since when, why, and that the work is kept.</figcaption></figure>
 <table style="margin-top:22px"><tbody>
-<tr><td>The step in work</td><td>From the agent’s own to-do list, with the tool that runs. An agent without a list shows its last line there</td></tr>
+<tr><td>The slices</td><td>As the agent split the plan: a title, a mark for each task and the tasks. Finished ones start folded when there are more than 20 tasks. They stay after the build</td></tr>
+<tr><td>What it does now</td><td>At the first open task, with the tool that runs. A build without slices, such as a small fix, shows the agent’s own to-do list or its last line</td></tr>
 <tr><td>What it said</td><td>Its last lines, each with its time</td></tr>
 <tr><td>Its helpers</td><td>What each one does and for how long</td></tr>
 <tr><td>Changed files</td><td>The largest first, with lines added and removed. A click opens the code</td></tr>
 <tr><td>What you approved</td><td>The page, small. A click opens the plan</td></tr></tbody></table>
-<p class="note">How the agent builds is its own: its order, its list, its helpers. It leaves the changes in the working tree and never commits unasked.</p></section>
+<p class="note">How the agent builds is its own: its slices, its order, its helpers. It may change the list at any time, and nothing checks it. It leaves the changes in the working tree and never commits unasked.</p></section>
 
 <section><h2>Verify</h2>
 <div class="seg" role="group" aria-label="Show"><button type="button" data-show="verify:checks" aria-pressed="true">Checks run</button><button type="button" data-show="verify:reviewer" aria-pressed="false">A reviewer reads</button></div>

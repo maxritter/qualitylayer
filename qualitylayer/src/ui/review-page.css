@@ -38,22 +38,7 @@
     background: var(--ql-danger-soft);
   }
 
-  /* ── Evidence ─────────────────────────────────────────── */
-  .q-see .side {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    color: var(--ql-text-muted);
-    font-size: 13px;
-  }
-
   /* ── The screenshot of an item, with its pins ─────────── */
-  .q-see {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 240px;
-    gap: 14px;
-    align-items: start;
-  }
   .rp-shot {
     position: relative;
   }
@@ -80,16 +65,5 @@
     border-radius: 8px;
     object-fit: contain;
     object-position: left top;
-  }
-
-  /* ── Your notes, the shipped card ─────────────────────── */
-  .rp-word {
-    font-size: 12.5px;
-  }
-
-  @media (max-width: 899.98px) {
-    .q-see {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 }

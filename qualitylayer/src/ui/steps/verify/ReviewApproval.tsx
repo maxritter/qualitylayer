@@ -93,7 +93,6 @@ export function ReviewApproval({ surface }: { surface: TaskSurfaceProps }) {
     setSaving(false)
   }
   useMainShortcut({
-    label: "Approve result",
     disabled: disabled || feedback.open,
     onClick: () => void approve(),
   })

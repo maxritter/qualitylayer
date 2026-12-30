@@ -89,6 +89,7 @@ async function taskText(ctx: Ctx, task: Task): Promise<string> {
     ...(drawn(result) ? [] : ["- **The result's page**"]),
   ])
     .replaceAll("{plan_doc}", relative(task.repoRoot, taskDocPath(task, "plan")))
+    .replaceAll("{implement_doc}", relative(task.repoRoot, taskDocPath(task, "implement")))
     .replaceAll("{plan_page_name}", stopPageName(plan?.id ?? "plan"))
     .replaceAll("{result_page_name}", stopPageName(result?.id ?? "verify"))
   const own = (await ownLines(ctx, task)).map((line) => `- ${line}`).join("\n")

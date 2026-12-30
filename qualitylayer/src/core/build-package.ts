@@ -7,22 +7,12 @@ import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { materializeChecksRecord } from "./check-receipts.ts"
 import { agentFileOf, CHECKS_RECORD, type DocRole } from "./docs/names.ts"
-import { artifactPath, extractFences } from "./docs/visuals.ts"
 import { type ReaderPage, readerPages } from "./stop/readers.ts"
 import { type Task, taskDocPath } from "./task/store.ts"
 
 export type ReaderRole =
-  /** The session that writes the Plan, and its helpers. */
-  | "plan"
-  /** The Implement session: it cuts the Plan into task cards and coordinates the build. */
-  | "coordinator"
-  | "fix"
-  | "security"
-  | "judge"
   /** Another agent's second opinion on the Plan. */
   | "secondPlan"
-  /** Another agent's second opinion on the change while it is built. */
-  | "secondBuild"
   /** Another agent's second opinion on the change once Verify has recorded its checks. */
   | "secondVerify"
   /** The final approval's context: the person's review in Verify. */
@@ -46,21 +36,7 @@ const pair = (role: DocRole): Doc[] => [role, `agents:${role}`]
  * step file wins.
  */
 const READING: Record<ReaderRole, { read: Doc[]; onDemand: Doc[] }> = {
-  plan: { read: pair("plan"), onDemand: [] },
-  coordinator: { read: [...pair("plan"), ...pair("implement")], onDemand: [] },
-  fix: {
-    read: ["agents:implement"],
-    onDemand: [...pair("plan"), "implement", "agents:verify"],
-  },
-  security: { read: [], onDemand: [...pair("plan"), "agents:implement"] },
-  // The reviewer's brief pastes the build's *For Verify* and *Environment*, and on a later round
-  // the lines that failed, so the rest of the Implement and Verify files stay on demand.
-  judge: {
-    read: ["plan", "agents:implement"],
-    onDemand: ["agents:plan", "implement", "agents:verify"],
-  },
   secondPlan: { read: pair("plan"), onDemand: [] },
-  secondBuild: { read: [...pair("plan"), ...pair("implement")], onDemand: [] },
   secondVerify: {
     read: [...pair("plan"), "agents:implement"],
     onDemand: ["implement", "agents:verify"],
@@ -73,31 +49,9 @@ const READING: Record<ReaderRole, { read: Doc[]; onDemand: Doc[] }> = {
 
 /** The drawn pages a reader works from: the one the person approved, and the one of the result. */
 const PAGES: Partial<Record<ReaderRole, readonly ReaderPage[]>> = {
-  coordinator: ["plan"],
-  judge: ["plan", "result"],
   secondPlan: ["plan"],
-  secondBuild: ["plan"],
   secondVerify: ["plan", "result"],
   review: ["plan", "result"],
-}
-
-/** The mockups go to whoever compares the screens: the judge of a UI task. */
-const SEES_MOCKUPS: ReadonlySet<ReaderRole> = new Set(["judge"])
-
-/** The artifacts (mockups, diagrams) the given documents embed, as paths in the task folder. */
-async function artifactsOf(ctx: Ctx, task: Task, documents: string[]): Promise<string[]> {
-  const found: string[] = []
-  for (const document of documents) {
-    if (!(await ctx.fs.exists(document))) continue
-    for (const fence of extractFences(await ctx.fs.readFile(document))) {
-      if (fence.kind !== "artifact") continue
-      const artifact = artifactPath(fence)
-      if (!("path" in artifact)) continue
-      const path = join(task.dir, artifact.path)
-      if (!found.includes(path)) found.push(path)
-    }
-  }
-  return found
 }
 
 const pathOf = (task: Task, doc: Doc): string =>
@@ -106,15 +60,12 @@ const pathOf = (task: Task, doc: Doc): string =>
     : taskDocPath(task, doc as DocRole)
 
 /**
- * The documents one reader gets, those not written yet left out. `first` names files read before
- * the table's own (the original of an adopted plan). The build session reads every artifact the
- * Plan embeds; the judge of a UI task gets them too.
+ * The documents one reader gets, those not written yet left out.
  */
 export async function readerPackage(
   ctx: Ctx,
   role: ReaderRole,
   task: Task,
-  first: string[] = [],
 ): Promise<ReaderPackage> {
   if (task.type === "chat" || task.type === "review")
     return { read: [taskDocPath(task, "plan")], onDemand: [] }
@@ -124,12 +75,8 @@ export async function readerPackage(
     return out
   }
   const table = READING[role]
-  const read = [...first, ...table.read.map((doc) => pathOf(task, doc))]
-  const mockups =
-    role === "coordinator" || (SEES_MOCKUPS.has(role) && task.ui)
-      ? await artifactsOf(ctx, task, [pathOf(task, "plan")])
-      : []
-  const chosen = [...read, ...(await readerPages(ctx, task, PAGES[role] ?? [])), ...mockups]
+  const read = table.read.map((doc) => pathOf(task, doc))
+  const chosen = [...read, ...(await readerPages(ctx, task, PAGES[role] ?? []))]
   const optional = table.onDemand.map((doc) => pathOf(task, doc))
   const readsBuild = table.read.includes("agents:implement")
   if (readsBuild || table.onDemand.includes("agents:implement")) {
@@ -143,11 +90,6 @@ export async function readerPackage(
 }
 
 /** The documents in reading order, for a reply's `context`: what the reader takes in first. */
-export async function contextOf(
-  ctx: Ctx,
-  role: ReaderRole,
-  task: Task,
-  first: string[] = [],
-): Promise<string[]> {
-  return (await readerPackage(ctx, role, task, first)).read
+export async function contextOf(ctx: Ctx, role: ReaderRole, task: Task): Promise<string[]> {
+  return (await readerPackage(ctx, role, task)).read
 }

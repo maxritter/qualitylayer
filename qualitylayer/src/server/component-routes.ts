@@ -1,8 +1,11 @@
 // Redacted REST API routes implementing `ComponentBrowserApi` (`/api/components/*`).
 
 import { catalog as openCatalog } from "#factory-components"
-import { componentEngine, validateComponentTree } from "../core/factory/index.ts"
-import type { ComponentEnginePort } from "../core/factory/ports.ts"
+import {
+  componentEngine,
+  validateComponentDraftFiles,
+  validateComponentTree,
+} from "../core/factory/index.ts"
 import { projectComponentSection } from "../core/factory-runtime/component-data.ts"
 import { locateFactoryRunDir, readFactoryPin } from "../core/factory-runtime/pin-store.ts"
 import { componentPreviewService } from "../core/factory-runtime/preview.ts"
@@ -19,7 +22,6 @@ import { body } from "./http-result.ts"
 
 export type ComponentRouteDeps = {
   ctx: Ctx
-  engine?: ComponentEnginePort
   /** Optional provider for bundled `protocol/bridge-client.js` (zero external network fetches). */
   readBridgeClient?: () => Promise<string>
 }
@@ -63,8 +65,7 @@ async function resolveScopeFromQuery(
 async function handleList(deps: ComponentRouteDeps, url: URL): Promise<Response> {
   const resolved = await resolveScopeFromQuery(deps.ctx, url)
   if (!resolved) return errJson(404, "not_found", "Project or checkout not found.")
-  const engine = deps.engine ?? componentEngine
-  const components = await engine.listComponents(deps.ctx, resolved.root, resolved.scope)
+  const components = await componentEngine.listComponents(deps.ctx, resolved.root, resolved.scope)
   return okJson({ components, catalogDigest: defaultCatalogDigest() })
 }
 
@@ -72,8 +73,7 @@ async function handleGet(deps: ComponentRouteDeps, url: URL): Promise<Response> 
   const resolved = await resolveScopeFromQuery(deps.ctx, url)
   const ref = (url.searchParams.get("ref") ?? "") as ComponentRef
   if (!resolved || !ref) return errJson(400, "bad_args", "projectId and ref are required.")
-  const engine = deps.engine ?? componentEngine
-  const loaded = await engine.loadComponent(deps.ctx, resolved.scope, ref)
+  const loaded = await componentEngine.loadComponent(deps.ctx, resolved.scope, ref)
   const files = Object.keys(loaded.rawFiles).sort((a, b) => a.localeCompare(b))
   let example: unknown = null
   const rawExample = loaded.rawFiles["example.json"]?.content
@@ -87,13 +87,12 @@ async function handleGet(deps: ComponentRouteDeps, url: URL): Promise<Response> 
   return okJson({ descriptor: loaded.descriptor, files, example })
 }
 
-async function handleValidateDraft(deps: ComponentRouteDeps, request: Request): Promise<Response> {
+async function handleValidateDraft(_deps: ComponentRouteDeps, request: Request): Promise<Response> {
   const draft = (await body(request)) as unknown as ComponentDraftPayload
   if (!draft?.scope || typeof draft.name !== "string" || !Array.isArray(draft.files)) {
     return errJson(400, "bad_args", "Expected a ComponentDraftPayload.")
   }
-  const engine = deps.engine ?? componentEngine
-  const res = await engine.validateComponentDraft(deps.ctx, draft)
+  const res = await validateComponentDraftFiles(draft)
   return okJson({
     valid: res.valid,
     diagnostics: res.diagnostics,
@@ -138,8 +137,7 @@ async function handleComponentView(deps: ComponentRouteDeps, url: URL): Promise<
       "Pinned component view exceeds 512 KiB limit.",
     )
 
-  const engine = deps.engine ?? componentEngine
-  const loaded = await engine.loadComponent(deps.ctx, resolved.scope, ref)
+  const loaded = await componentEngine.loadComponent(deps.ctx, resolved.scope, ref)
   const viewEntry = loaded.rawFiles["view.html"]
   if (!viewEntry) {
     return errJson(404, "not_found", `Component "${ref}" has no view.html.`)
@@ -168,8 +166,7 @@ async function handlePreview(deps: ComponentRouteDeps, request: Request): Promis
     ...personalOf(raw.personal),
   }
 
-  const engine = deps.engine ?? componentEngine
-  const loaded = await engine.loadComponent(deps.ctx, scope, ref)
+  const loaded = await componentEngine.loadComponent(deps.ctx, scope, ref)
   const desc = loaded.descriptor
   const parsed = loaded.rawFiles["component.yaml"]
     ? validateComponentTree({
@@ -205,7 +202,7 @@ async function handlePreview(deps: ComponentRouteDeps, request: Request): Promis
       explicitData: raw.data !== undefined ? raw.data : (parsed?.example ?? undefined),
       readOnly: true,
     },
-    engine,
+    componentEngine,
   )
 
   const session = componentPreviewService.create({

@@ -4,10 +4,6 @@
   min-width: 0;
   gap: 12px;
 }
-.q-launch-workspace > label {
-  display: grid;
-  gap: 6px;
-}
 .q-agent-launch-fields {
   display: grid;
   grid-template-columns: minmax(140px, 1fr) minmax(140px, 1.25fr) minmax(100px, 0.8fr);
@@ -37,45 +33,11 @@
 .q-agent-launch-fields > .q-model-field:only-child {
   grid-column: 1 / -1;
 }
-.q-launch-workspace {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--ql-text-muted);
-}
-.q-launch-workspace-heading {
-  display: grid;
-  min-width: 0;
-  gap: 3px;
-}
-.q-launch-workspace-heading small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .q-launch-workspace > :not(.q-launch-workspace-heading):not(.q-dpick) {
   grid-column: 1 / -1;
 }
-.q-launch-workspace > .q-dpick {
-  grid-column: 2;
-  grid-row: 1;
-}
-.q-launch-workspace .q-launch-why {
-  display: block;
-  margin-top: 3px;
-  color: var(--ql-text-muted);
-  font-size: 11px;
-  line-height: 1.45;
-}
 .q-launch-workspace[open] > :not(summary) {
   margin-top: 10px;
-}
-.q-launch-workspace .q-dpick,
-.q-launch-workspace input {
-  min-height: 34px;
 }
 /* One agent row wherever an agent starts (Max, 11 November 2026): agent · model · effort as label-free
    picks, each name its tooltip. When no effort is available the

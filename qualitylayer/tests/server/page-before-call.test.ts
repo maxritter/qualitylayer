@@ -1,6 +1,6 @@
 // The person is called to a stop once its page stands. While the agent still draws it, the stop is open
 // and can be decided, and every surface says the agent works. Real gates, hooks, pages and server reads.
-import { afterEach, describe, expect, test } from "bun:test"
+import { afterAll, describe, expect, test } from "bun:test"
 import { rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { waitGateCmd } from "../../src/cli/commands/gate-wait.ts"
@@ -47,7 +47,7 @@ import {
   world,
 } from "../helpers/stopWorld.ts"
 
-afterEach(cleanWorlds)
+afterAll(cleanWorlds)
 
 const SESSION = "drawing-session"
 
@@ -162,7 +162,7 @@ const begin = (task: Task, stop: string) =>
   draw(task, stop, "<!doctype html><html><body><main><h1></h1></main></body></html>")
 
 describe("the last stop", () => {
-  test("while the result page is drawn the review is open and nobody is called; then once", async () => {
+  test.concurrent("while the result page is drawn the review is open and nobody is called; then once", async () => {
     const w = await world()
     const task = await passed(w)
     await begin(task, "verify")
@@ -191,7 +191,7 @@ describe("the last stop", () => {
     expect(liveNoticesFor(first.seen, [after.row], soon()).notices).toEqual([])
   })
 
-  test("while the change is checked again the review stays open and nobody is called", async () => {
+  test.concurrent("while the change is checked again the review stays open and nobody is called", async () => {
     const w = await world()
     const task = await passed(w)
     await draw(task, "verify", HTML("Result"), Date.now() + 5_000)
@@ -210,7 +210,7 @@ describe("the last stop", () => {
     expect(await called(w, task)).toBe(true)
   })
 
-  test("a change that moved after its review calls while nobody works on it", async () => {
+  test.concurrent("a change that moved after its review calls while nobody works on it", async () => {
     const w = await world()
     const task = await passed(w)
     await draw(task, "verify", HTML("Result"), Date.now() + 5_000)
@@ -237,7 +237,7 @@ describe("the last stop", () => {
     expect(shellStatus(left.detail, soon()).state).toBe("stopped")
   })
 
-  test("the Plan's page drawn again says nothing; words changed in the Plan do", async () => {
+  test.concurrent("the Plan's page drawn again says nothing; words changed in the Plan do", async () => {
     const w = await world()
     const task = await passed(w)
     await draw(task, "plan", HTML("Plan, drawn again"))
@@ -256,7 +256,7 @@ describe("the last stop", () => {
     expect(after.words).toContain("the Plan or its review changed since")
   })
 
-  test("Approve is taken while the page is still being drawn", async () => {
+  test.concurrent("Approve is taken while the page is still being drawn", async () => {
     const w = await world()
     const task = await passed(w)
     await begin(task, "verify")
@@ -271,7 +271,7 @@ describe("the last stop", () => {
     expect(sent.ok).toBe(true)
   })
 
-  test("a page older than the code is drawn again before the person is called", async () => {
+  test.concurrent("a page older than the code is drawn again before the person is called", async () => {
     const w = await world()
     const task = await passed(w)
     await draw(task, "verify", HTML("Too early"), Date.now() - 60_000)
@@ -279,7 +279,7 @@ describe("the last stop", () => {
     expect(await called(w, task)).toBe(false)
   })
 
-  test("an agent that ends its turn, dies, or waits for the decision calls them at once", async () => {
+  test.concurrent("an agent that ends its turn, dies, or waits for the decision calls them at once", async () => {
     const w = await world()
     const task = await passed(w)
     await begin(task, "verify")
@@ -308,7 +308,7 @@ describe("the last stop", () => {
     expect((await surfaces(w, task, soon())).says).toEqual(every(true))
   })
 
-  test("an agent that goes on with something else holds them no longer than the limit", async () => {
+  test.concurrent("an agent that goes on with something else holds them no longer than the limit", async () => {
     const w = await world()
     const task = await passed(w)
     await begin(task, "verify")
@@ -323,7 +323,7 @@ describe("the last stop", () => {
     expect(homeNeedsYou(row, limit)).toBe(true)
   })
 
-  test("a permission prompt and a question call at once", async () => {
+  test.concurrent("a permission prompt and a question call at once", async () => {
     const w = await world()
     const task = await passed(w)
     await begin(task, "verify")
@@ -337,7 +337,7 @@ describe("the last stop", () => {
     expect(asked.says).toMatchObject({ home: true, banner: true, cli: true })
   })
 
-  test("a result nobody draws a page for calls at once, also while its agent is at work", async () => {
+  test.concurrent("a result nobody draws a page for calls at once, also while its agent is at work", async () => {
     const w = await world()
     const task = await passed(w)
     await (await agentOf(w, task)).draws()
@@ -348,7 +348,7 @@ describe("the last stop", () => {
 })
 
 describe("the other stops", () => {
-  test("a Plan opened before its page calls once the page stands", async () => {
+  test.concurrent("a Plan opened before its page calls once the page stands", async () => {
     const w = await world()
     const { task } = await planned(w)
     await begin(task, "plan")
@@ -364,7 +364,7 @@ describe("the other stops", () => {
     expect(calls).toMatchObject({ home: true, sidebar: true, board: true, notice: true, cli: true })
   })
 
-  test("a stage of the factory's own calls once its page stands, and its decision is open before", async () => {
+  test.concurrent("a stage of the factory's own calls once its page stands, and its decision is open before", async () => {
     const w = await world()
     const bug = await reproduced(w)
     await begin(bug.task, "reproduce")
@@ -388,7 +388,7 @@ describe("the other stops", () => {
     expect((await bug.decide("approved", null)).status).toBe(200)
   })
 
-  test("a Plan sent back is the agents' work, and no page is due", async () => {
+  test.concurrent("a Plan sent back is the agents' work, and no page is due", async () => {
     const w = await world()
     const { task } = await planned(w)
     const agent = await agentOf(w, task)
@@ -400,7 +400,7 @@ describe("the other stops", () => {
     expect((await surfaces(w, task)).row.pageDue).toBeUndefined()
   })
 
-  test("an auto-approved Plan never waits, so no page is due", async () => {
+  test.concurrent("an auto-approved Plan never waits, so no page is due", async () => {
     const w = await world()
     const { task } = await planned(w)
     const gates = { gate_mode: "autonomous" }
@@ -437,7 +437,7 @@ describe("the browser and the desktop, where no App page is open", () => {
     return { calls, reach, failing }
   }
 
-  test("a gate opened before its page opens nothing; the agent's hand-over does, once", async () => {
+  test.concurrent("a gate opened before its page opens nothing; the agent's hand-over does, once", async () => {
     const w = await world()
     const task = await passed(w)
     await begin(task, "verify")
@@ -453,7 +453,7 @@ describe("the browser and the desktop, where no App page is open", () => {
     expect(calls).toEqual([`${task.title}: review the finished change`])
   })
 
-  test("two hand-overs at the same moment call once", async () => {
+  test.concurrent("two hand-overs at the same moment call once", async () => {
     const w = await world()
     const task = await passed(w)
     await begin(task, "verify")
@@ -464,7 +464,7 @@ describe("the browser and the desktop, where no App page is open", () => {
     expect(calls).toHaveLength(1)
   })
 
-  test("a call that did not arrive is made at the next hand-over, then never again", async () => {
+  test.concurrent("a call that did not arrive is made at the next hand-over, then never again", async () => {
     const w = await world()
     const task = await passed(w)
     await begin(task, "verify")
@@ -481,7 +481,7 @@ describe("the browser and the desktop, where no App page is open", () => {
     }
   })
 
-  test("a page that stands but does not open is called for at the next hand-over", async () => {
+  test.concurrent("a page that stands but does not open is called for at the next hand-over", async () => {
     const w = await world()
     const task = await passed(w)
     await begin(task, "verify")
@@ -493,7 +493,7 @@ describe("the browser and the desktop, where no App page is open", () => {
     expect(calls).toHaveLength(1)
   })
 
-  test("while the call does not arrive, the wait names what the person can open", async () => {
+  test.concurrent("while the call does not arrive, the wait names what the person can open", async () => {
     const w = await world()
     const task = await passed(w)
     await begin(task, "verify")
@@ -507,7 +507,7 @@ describe("the browser and the desktop, where no App page is open", () => {
     expect(reply.then_do).toContain("gate wait --json")
   })
 
-  test("a call that did not arrive is not made for the stop after it", async () => {
+  test.concurrent("a call that did not arrive is not made for the stop after it", async () => {
     const w = await world()
     const { task } = await planned(w)
     await begin(task, "plan")
@@ -521,7 +521,7 @@ describe("the browser and the desktop, where no App page is open", () => {
     expect(calls).toEqual([])
   })
 
-  test("opened again with its page it calls at once, and nothing is left to call for", async () => {
+  test.concurrent("opened again with its page it calls at once, and nothing is left to call for", async () => {
     const w = await world()
     const task = await passed(w)
     await begin(task, "verify")
@@ -536,7 +536,7 @@ describe("the browser and the desktop, where no App page is open", () => {
     expect(calls).toHaveLength(1)
   })
 
-  test("a stop decided meanwhile is not called for any more", async () => {
+  test.concurrent("a stop decided meanwhile is not called for any more", async () => {
     const w = await world()
     const { task } = await planned(w)
     await begin(task, "plan")

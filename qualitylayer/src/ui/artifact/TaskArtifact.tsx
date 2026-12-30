@@ -10,7 +10,6 @@ import { isArtifactDoc } from "../../core/artifact/format.ts"
 import type { TaskCost } from "../../core/cost/labels.ts"
 import { flowStepOf } from "../../core/flow.ts"
 import type { Api, TaskDetail } from "../api.ts"
-import { PLAN_TURN_READY } from "../docs/PlanTurn.tsx"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { sendQuickAsk, sentOrLeft } from "../quick-ask/deliver.ts"
 import { closeQuickAsk, openQuickAsk, type QuickAskMark } from "../quick-ask/store.ts"
@@ -68,7 +67,7 @@ type TaskArtifactViewProps = {
   section?: string
   version: number
   back: { label: string; onClick: () => void }
-  rail: { open: boolean; onToggle: () => void; what?: string }
+  rail: { open: boolean; onToggle: () => void }
   fullScreen: boolean
   onFullScreen: (on: boolean) => void
   menu: { compact: boolean; onOpen: () => void } | null
@@ -213,7 +212,7 @@ export function TaskArtifactView(props: TaskArtifactViewProps) {
     <TaskArtifactTopBar
       surface={shown}
       task={task}
-      planWorkspace={PLAN_TURN_READY && task.stage === "plan"}
+      planWorkspace={task.stage === "plan"}
       cost={props.cost}
       menu={props.menu}
       panel={props.rail}

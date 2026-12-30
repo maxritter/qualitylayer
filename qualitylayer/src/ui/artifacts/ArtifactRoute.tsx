@@ -21,7 +21,6 @@ export type ArtifactRouteProps = {
   looks: ProjectLooks
   version: number
   go: (route: Route) => void
-  width: number
   compact: boolean
   railSize: StoredWidth
   resizing: boolean
@@ -33,9 +32,7 @@ export type ArtifactRouteProps = {
     address: { scope: "project" | "task"; id: string; file: string }
     title: string
   }) => ReactNode
-  artifactAgentName?: string
   artifactAgentId?: string | null
-  artifactAgentRunning?: boolean
 }
 
 export function ArtifactRoute(props: ArtifactRouteProps) {

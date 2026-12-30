@@ -14,6 +14,7 @@ import { useWatchOnly, WatchOnlyHint } from "../../kit/WatchOnly.tsx"
 import { MenuEntry } from "../../shell/bar-menu.tsx"
 import { BarMenu } from "../../shell/bar-slots.tsx"
 import { approvalMessage } from "../../shell/landing-state.ts"
+import { approvedWord } from "../../shell/landing-words.ts"
 import { finalApproved, landingHeader, landingOf, prOpen, sinceWords } from "../../shell/lines.ts"
 import { CreatePrSheet, canCreatePullRequest, factoryApproved } from "./CreatePrSheet.tsx"
 import { LandingDiffDialog } from "./LandingDiffDialog.tsx"
@@ -110,7 +111,7 @@ export function LandingActions({ surface }: SlotProps) {
   // The open request's address stands on its button.
   const link = prOpen(surface.task) ? undefined : href
   // Beside Create pull request the change needs no second sentence.
-  const said = createsRequest(surface.task) ? "Approved" : line
+  const said = createsRequest(surface.task) ? approvedWord(surface.task) : line
   return (
     <fieldset
       className="ir-plan-approval review-header-actions ld-header"

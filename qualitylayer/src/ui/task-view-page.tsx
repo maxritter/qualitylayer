@@ -12,8 +12,8 @@ import { TaskBarProvider, useTaskBar } from "./shell/bar-slots.tsx"
 import { stageOf } from "./steps/stage-view.ts"
 import type { TaskAsides } from "./task-view-asides.tsx"
 import { TaskPrimaryBody } from "./task-view-body.tsx"
-import { TaskStepControls } from "./task-view-controls.tsx"
-import { TaskDeleteDialog, TaskPlanDiffDialog } from "./task-view-dialogs.tsx"
+import { StartupPromptSlot } from "./task-view-controls.tsx"
+import { TaskDeleteDialog } from "./task-view-dialogs.tsx"
 import { TaskBanners, TaskHeaderSection } from "./task-view-header.tsx"
 import type { TaskViewParts } from "./task-view-parts.tsx"
 import { buildTaskDocReaders } from "./task-view-reader.tsx"
@@ -56,37 +56,16 @@ function StepBody({
   parts: TaskViewParts
   readers: ReturnType<typeof readersOf>
 }) {
-  const { c, props, surfaceProps, stepLive, decideStep, renderMedia } = parts
-  const { api, theme, reload, go, onCopy, railOpen } = props
+  const { c, props, surfaceProps, stepLive } = parts
+  const { api, reload, go, onCopy, railOpen } = props
   return (
     <StepWork {...surfaceProps} documentReader={readers.outlinedReader}>
-      <TaskStepControls
-        task={c.task}
-        view={c.view}
-        theme={theme}
-        api={api}
-        compact={c.compact}
-        turnLayoutReady={c.turnLayoutReady}
-        readsPlanReview={c.readsPlanReview}
-        derived={c.derived}
-        answers={c.answers}
-        answer={c.answer}
-        renderMedia={renderMedia}
-        busy={c.approval.busy}
-        decide={decideStep}
-        onDiff={() => c.setDiffOpen(true)}
-        showSidebar={c.sidebarState.showSidebar}
-        open={c.open}
-        openDoc={c.openDoc}
-        onCopy={onCopy}
-        setNeed={c.setNeed}
-        focus={c.focus}
-        card={c.card}
-        questionActions={c.questionActions}
+      <StartupPromptSlot
         startupRun={c.startupRun}
         startupAgent={c.startupAgent}
         railOpen={railOpen}
         terminalLayout={c.terminalLayout}
+        showSidebar={c.sidebarState.showSidebar}
       />
       <PageBoundary
         kind="task"
@@ -149,11 +128,6 @@ function TaskMain({ parts }: { parts: TaskViewParts }) {
         decisionError={c.approval.decisionError}
         onRestore={() => void c.archive(false)}
         onConfirmDelete={() => c.setConfirmDelete(true)}
-      />
-      <TaskPlanDiffDialog
-        open={c.diffOpen}
-        onOpenChange={c.setDiffOpen}
-        planDiff={c.task.planDiff}
       />
       <TaskDeleteDialog
         open={c.confirmDelete}

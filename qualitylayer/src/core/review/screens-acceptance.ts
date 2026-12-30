@@ -116,7 +116,7 @@ function checkedAcceptance(
       ? { step, evidence: [] }
       : { step, evidence: [...picturesOf(step), { file: check.log, kind: "output" }], check }
   })
-  return { run: null, mode: null, unjudged: proof.why, ...projectAcceptance(proof.list, resolved) }
+  return { run: null, mode: null, ...projectAcceptance(proof.list, resolved) }
 }
 
 /** The steps while no run passed and no reviewer ruled. */

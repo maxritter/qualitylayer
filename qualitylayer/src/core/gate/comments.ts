@@ -39,7 +39,6 @@ export {
 export {
   claimForHelper,
   markPullRequestNotes,
-  markTold,
   requestHelperNow,
   settleHelperQuestions,
   takeFresh,

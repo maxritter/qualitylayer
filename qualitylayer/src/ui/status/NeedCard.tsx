@@ -5,11 +5,9 @@
 // need stays open and the build goes on without it. Once the agent found it, a one-line receipt;
 // when it did not, the same card says what it did not find.
 
-import { CheckIcon } from "lucide-react"
 import { useState } from "react"
 import { looksLikeKey } from "../../core/need/key.ts"
 import type { Need } from "../../core/need/need.ts"
-import { withoutNeedScope } from "../live-status.ts"
 import {
   formatNeedClock,
   NeedCardBanner,
@@ -177,24 +175,5 @@ export function NeedCard({
         )}
       </div>
     </section>
-  )
-}
-
-/** A need the agent found: one line, with when the person set it and their note. */
-export function NeedReceipt({ need, agent }: { need: Need; agent: string }) {
-  return (
-    <div className="q-need-receipt" data-testid="need-receipt">
-      <CheckIcon className="q-need-i" aria-hidden="true" />
-      <span>
-        {withoutNeedScope(need.what)}
-        {need.set !== null ? ` · set by you at ${formatNeedClock(need.set.at)}` : ""}
-      </span>
-      <b>
-        {agent} found {need.check ?? "it"}
-      </b>
-      {need.set !== null && need.set.note !== "" ? (
-        <span className="q-dim">“{need.set.note}”</span>
-      ) : null}
-    </div>
   )
 }

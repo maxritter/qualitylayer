@@ -17,22 +17,17 @@ async function readSessionEditFiles(ctx: Ctx, repoId: string): Promise<SessionEd
   return rows
 }
 
-/**
- * The files sessions building `task` edited in this repository, from `since` on (a time, in the
- * clock's milliseconds). A fix helper's changes are the edits since it was handed out.
- */
+/** The files sessions building `task` edited in this repository. */
 export async function ownEdits(
   ctx: Ctx,
   repo: { id: string; root: string },
   task: string,
-  since = 0,
 ): Promise<string[]> {
   const now = ctx.clock.now()
   const own = new Set<string>()
   for (const edits of await readSessionEditFiles(ctx, repo.id)) {
     if (edits.task !== task) continue
-    for (const [path, at] of Object.entries(edits.files))
-      if (now - at < KEEP_MS && at >= since) own.add(path)
+    for (const [path, at] of Object.entries(edits.files)) if (now - at < KEEP_MS) own.add(path)
   }
   return [...own].sort((a, b) => a.localeCompare(b))
 }

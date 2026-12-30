@@ -2,7 +2,7 @@
 import type { ReactNode } from "react"
 import type { FlowStepId } from "../../core/flow.ts"
 import type { Api, TaskDetail } from "../api.ts"
-import type { NextStep, StageTab } from "../model.ts"
+import type { StageTab } from "../model.ts"
 import type { TaskAsks } from "../shell/TaskAsk.tsx"
 import type { StepLive } from "../step-page/live.ts"
 export type TurnFocusRequest = {
@@ -25,7 +25,6 @@ export type TaskSurfaceProps = {
   activity?: number
   theme: string
   live: StepLive
-  step: NextStep
   tabs: StageTab[]
   onOpen: (view: string) => void
   /** What the task asks of the person, and what its one button does. */
@@ -39,7 +38,6 @@ export type TaskSurfaceProps = {
   onCopy: (text: string, note: string) => void
   reload: () => void
   onDeleted?: () => void
-  onPlanDiff?: () => void
   /** TaskView's guarded Plan decision, including feedback and the retryable result. */
   onPlanDecision?: (
     decision: "approved" | "changes",
@@ -78,7 +76,6 @@ export type TaskSurfaceProps = {
   onSidebar: (tab: "comments" | "files" | "artifacts") => void
   /** Opens the Agent sidebar, which owns Continue; given only while that sidebar is closed. */
   onOpenAgent?: () => void
-  onFullScreen: (full: boolean) => void
   children?: ReactNode
   /** TaskView's loaded reader, with its comments, ask, thread and jump context. */
   documentReader?: ReactNode

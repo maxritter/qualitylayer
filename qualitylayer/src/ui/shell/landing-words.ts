@@ -5,7 +5,7 @@ import type { LandingState } from "../../core/ship/landing.ts"
 import { lifeWords, outcomeWords, waitingWords } from "../../core/ship/pr-words.ts"
 import { factoryApproved } from "../../core/ship/publish-choices.ts"
 import type { TaskSummary } from "../api.ts"
-import { hasUnsettledFinalApproval, landingOf, prOpen } from "./landing-state.ts"
+import { hasUnsettledFinalApproval, landingOf, prOpen, withoutThem } from "./landing-state.ts"
 
 /**
  * The chip of the pull request an approval chose: "Opening pull request" from the click until
@@ -31,12 +31,16 @@ export function standingWords(landing: LandingState) {
 export const landedWords = ({ how, branch, base }: LandingState): string =>
   `${how !== "person" && branch !== null && branch === base ? "Committed to" : "Merged into"} ${base ?? "the base branch"}`
 
-type Landing = Parameters<typeof landingOf>[0] & Pick<TaskSummary, "pullRequest">
+type Landing = Parameters<typeof landingOf>[0] & Pick<TaskSummary, "gate" | "pullRequest">
+
+/** Nobody approved a change that went without the person: it is finished. */
+export const approvedWord = (task: Pick<TaskSummary, "gate">): "Approved" | "Finished" =>
+  withoutThem(task) ? "Finished" : "Approved"
 
 /** "Approved · not merged yet"; null once landed. */
 export function landingLine(task: Landing): string | null {
   const landing = landingOf(task)
-  return landing === null ? null : `Approved · ${standingWords(landing)}`
+  return landing === null ? null : `${approvedWord(task)} · ${standingWords(landing)}`
 }
 
 /** What was made after the approval, for the ⋯ menu; null when nothing was. */
@@ -52,11 +56,11 @@ export function sinceWords(task: Landing): string | null {
 export type LandingHeader = { line: string; hint?: string; href?: string }
 
 const HEADER_STANDING: Record<ReturnType<typeof standingWords>, string> = {
-  "its files are gone": "Approved. The approved files are gone.",
-  "not committed yet": "Approved. Ready for a pull request.",
-  "nothing to merge": "Approved. Nothing to merge.",
-  "not pushed yet": "Approved. Not pushed yet.",
-  "not merged yet": "Approved. Not merged yet.",
+  "its files are gone": "Its files are gone.",
+  "not committed yet": "Ready for a pull request.",
+  "nothing to merge": "Nothing to merge.",
+  "not pushed yet": "Not pushed yet.",
+  "not merged yet": "Not merged yet.",
 }
 
 function standingHint({ uncommitted, pushTo, approvedHead, base }: LandingState): string | null {
@@ -93,9 +97,12 @@ function landedHeader(landing: LandingState): LandingHeader | null {
   return { line: landing.how === "person" ? "Marked as merged" : landedWords(landing) }
 }
 
-function standingHeader(landing: LandingState): LandingHeader {
+function standingHeader(landing: LandingState, word: string): LandingHeader {
   const hint = standingHint(landing)
-  return { line: HEADER_STANDING[standingWords(landing)], ...(hint === null ? {} : { hint }) }
+  return {
+    line: `${word}. ${HEADER_STANDING[standingWords(landing)]}`,
+    ...(hint === null ? {} : { hint }),
+  }
 }
 
 /** Saved, and QualityLayer has not applied it yet. */
@@ -103,7 +110,7 @@ function savedApprovalHeader(
   task: Pick<TaskSummary, "stage" | "gate"> & Parameters<typeof factoryApproved>[0],
 ): LandingHeader | null {
   return hasUnsettledFinalApproval(task) || factoryApproved(task)
-    ? { line: "Approved. Ready for a pull request." }
+    ? { line: `${approvedWord(task)}. Ready for a pull request.` }
     : null
 }
 
@@ -123,7 +130,7 @@ export function landingHeader(
   if (pullRequest !== null) return pullRequest
   if (landing?.state === "landed") return landedHeader(landing)
   const live = landingOf(task)
-  return live === null ? savedApprovalHeader(task) : standingHeader(live)
+  return live === null ? savedApprovalHeader(task) : standingHeader(live, approvedWord(task))
 }
 
 /**
@@ -164,9 +171,7 @@ export function pullRequestLine(task: Pick<TaskSummary, "stage" | "pullRequest">
  * The line of an open shipped task: its pull request with what waits on the person there, else that it is
  * approved and not merged yet.
  */
-export function openLine(
-  task: Pick<TaskSummary, "stage" | "pullRequest" | "landing">,
-): string | null {
+export function openLine(task: Landing): string | null {
   return pullRequestLine(task) ?? landingLine(task)
 }
 

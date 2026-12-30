@@ -10,12 +10,9 @@ export function stateName(value: string | undefined): string | undefined {
   return value?.trim().replace(/\s+/g, " ").slice(0, STATE_NAME_MAX) || undefined
 }
 
-/** The state shown when none is asked for: the section's own, else the page's first. */
-export function defaultState(
-  declared: readonly (string | undefined)[],
-  sectionState?: string,
-): string | undefined {
-  return sectionState ?? declared.find((name) => name !== undefined)
+/** The state shown when none is asked for: the page's first. */
+export function defaultState(declared: readonly (string | undefined)[]): string | undefined {
+  return declared.find((name) => name !== undefined)
 }
 
 /** A state's name for a person: one cut at the limit ends at a whole word, with an ellipsis. */

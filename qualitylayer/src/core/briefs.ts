@@ -126,13 +126,13 @@ export const salt = (ctx: Ctx) =>
   `${ctx.clock.now().toString(36).slice(-5)}${randomUUID().slice(0, 8)}`
 
 /** The last line of a helper that reports progress, so the App stops showing it as running. */
-const FINISHED = (id: string, taskSlug?: string) =>
-  `Your last command is \`qualitylayer progress done --agent ${id}${taskSlug ? ` --task ${taskSlug}` : ""}\`.`
+const FINISHED = (id: string) =>
+  `Your last command is \`qualitylayer progress done --agent ${id}\`.`
 
 /** The progress section every helper with an id ends with. */
-export const briefProgressSection = (id: string, what: string, taskSlug?: string) =>
+export const briefProgressSection = (id: string, what: string) =>
   `## Progress\n\nAs you start ${what}, run ` +
-  `\`qualitylayer progress "<what you do now, under 60 characters>" --agent ${id}${taskSlug ? ` --task ${taskSlug}` : ""}\`. ${FINISHED(id, taskSlug)}`
+  `\`qualitylayer progress "<what you do now, under 60 characters>" --agent ${id}\`. ${FINISHED(id)}`
 /** The one rule every helper carries about messages: the session reads only the final report. */
 const MESSAGES =
   "- Messages: none while you work; your last message is your report. What you can neither write nor " +
@@ -151,42 +151,9 @@ export const TEMP_FILES = [
   MESSAGES,
 ].join("\n")
 
-/** For the helpers that change code: an edit the person can review as a diff, never a shell patch. */
-const FILE_TOOLS =
-  "- Editing: only with your agent's file tools (Edit and Write in Claude Code, apply_patch in Codex), " +
-  "never sed, awk, a heredoc or a one-off script; when an edit fails, read the file again and retry."
+/** The `## Rules` section of a brief: temporary files, processes and messages, the same for every helper. */
+export const BRIEF_RULES = `## Rules\n\n${TEMP_FILES}`
 
-/** A helper that records does not move the build: `next` is the session's, and it reads the record. */
-const NEVER_NEXT =
-  "- The session moves the build on, after your report: never run `qualitylayer next`, " +
-  "`qualitylayer gate` or any command that does."
-
-const RESTARTED =
-  "- If an earlier run of this brief stopped before recording anything, run every step " +
-  "yourself: nothing it left counts."
-
-/**
- * The one `## Rules` section of a brief: temporary files, processes and messages for every helper,
- * and, by role, how it edits, that `next` is not its to run, and what a restart means.
- */
-export function briefRules({
-  edit = false,
-  next = false,
-  restart = false,
-}: {
-  edit?: boolean
-  next?: boolean
-  restart?: boolean
-} = {}): string {
-  return [
-    "## Rules",
-    "",
-    TEMP_FILES,
-    ...(edit ? [FILE_TOOLS] : []),
-    ...(next ? [NEVER_NEXT] : []),
-    ...(restart ? [RESTARTED] : []),
-  ].join("\n")
-}
 function fileList(paths: string[]): string {
   return paths.map((p) => `- \`${p}\``).join("\n")
 }

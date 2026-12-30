@@ -86,11 +86,11 @@ describe("the one gate before any code", () => {
     async (type) => {
       const session = "canonical-user-session"
       const { mem, task } = await planTask(
-        memCtx({ env: { HOME: "/home/test", CLAUDE_CODE_SESSION_ID: session } }),
+        memCtx({ env: { HOME: "/nobody/test", CLAUDE_CODE_SESSION_ID: session } }),
       )
       await bindSession(mem.ctx, task)
       expect((await open(mem.ctx, task, DOC)).ok).toBe(true)
-      const path = `/home/test/.claude/projects/-repo/${session}.jsonl`
+      const path = `/nobody/test/.claude/projects/-repo/${session}.jsonl`
       const row = {
         type,
         sessionId: session,
@@ -135,13 +135,13 @@ describe("the one gate before any code", () => {
 
   test("a new Plan revision refuses an approval of the earlier one, typed or pressed", async () => {
     const { mem, task } = await planTask(
-      memCtx({ env: { HOME: "/home/test", CLAUDE_CODE_SESSION_ID: "revision-session" } }),
+      memCtx({ env: { HOME: "/nobody/test", CLAUDE_CODE_SESSION_ID: "revision-session" } }),
     )
     await bindSession(mem.ctx, task)
     const first = await open(mem.ctx, task, DOC)
     if (!first.ok) throw new Error("initial gate missing")
     await mem.fs.writeFile(
-      "/home/test/.claude/projects/-repo/revision-session.jsonl",
+      "/nobody/test/.claude/projects/-repo/revision-session.jsonl",
       JSON.stringify({
         type: "user",
         sessionId: "revision-session",
@@ -173,7 +173,7 @@ describe("the one gate before any code", () => {
       "I think that we can then start actually building it. So please go ahead and build and test the solution as part of qualitylayer"
     const chat = async () => {
       const { mem, task } = await planTask(
-        memCtx({ env: { HOME: "/home/test", CLAUDE_CODE_SESSION_ID: "words-session" } }),
+        memCtx({ env: { HOME: "/nobody/test", CLAUDE_CODE_SESSION_ID: "words-session" } }),
       )
       await bindSession(mem.ctx, task)
       mem.ctx.fs.readRange = async (file, from, length = 0) =>
@@ -182,7 +182,7 @@ describe("the one gate before any code", () => {
           .toString()
       const said = async (content: string, resultsAfter = 0) => {
         mem.clock.set(mem.clock.now() + 5000)
-        const file = "/home/test/.claude/projects/-repo/words-session.jsonl"
+        const file = "/nobody/test/.claude/projects/-repo/words-session.jsonl"
         const row = { type: "user", sessionId: "words-session", timestamp: mem.clock.now() }
         const work = [{ type: "tool_result", content: "x".repeat(1024 * 1024) }]
         const rows = Array.from({ length: resultsAfter }, (_, at) => ({
@@ -304,7 +304,7 @@ describe("the one gate before any code", () => {
         },
       ]
       const text = rows.map((each) => `${JSON.stringify(each)}\n`).join("")
-      await fs.writeFile("/home/test/.claude/projects/-repo/words-session.jsonl", text)
+      await fs.writeFile("/nobody/test/.claude/projects/-repo/words-session.jsonl", text)
       const call = { agent: "claude-code", session: "words-session", callId: "ask" }
       const members = [{ id: "d1", question: "Approve the Plan?" }]
       if (taken)

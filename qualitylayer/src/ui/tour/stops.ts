@@ -140,7 +140,7 @@ export const hold =
   }
 
 const RAIL = "[data-testid=right-sidebar]"
-/** What the agent does now, between the items of its own list. */
+/** The slices of the build, with what the agent does now at the open task. */
 const BUILD_NOW = "[data-testid=build-steps]"
 /** The list of a working stage: Verify's checks and reviewers with where each stands. */
 const PROOF = "[data-testid=stage-list]"
@@ -229,7 +229,7 @@ export const STOPS: TourStop[] = [
     // The agent stays beside its list, and the card on the last rows.
     sel: BUILD_NOW,
     card: "right",
-    text: "See what the agent does now, what it finished and which files it changed, with its conversation and Terminal beside it.",
+    text: "See each slice with its tasks, what the agent does now and which files it changed, with its conversation and Terminal beside it.",
     enter: hold({ nav: false, rail: true, tab: "terminal" }),
   },
   {

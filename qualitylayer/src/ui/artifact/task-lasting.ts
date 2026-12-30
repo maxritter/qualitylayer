@@ -60,10 +60,8 @@ export function useTaskLasting(
  * is not there at all; a missing base never resolves to another artifact.
  */
 export type DraftLine = {
-  artifact: string
   title: string
   pages: string[]
-  known: boolean
   owner: string | null
   state: "ok" | "archived" | "deleted" | "missing"
   /** The base as the overview has it, for opening it in its owner project. */
@@ -87,10 +85,8 @@ export function draftLine(
   const artifact = pool.find((each) => each.name === on.artifact)
   if (artifact === undefined)
     return {
-      artifact: on.artifact,
       title: on.artifact,
       pages: [],
-      known: false,
       owner,
       state: "missing",
     }
@@ -100,10 +96,8 @@ export function draftLine(
   )
   const files = changing?.pages ?? (on.page !== undefined ? [on.page] : [])
   return {
-    artifact: artifact.name,
     title: artifact.title,
     pages: files.map(titleOf),
-    known: true,
     owner,
     state:
       artifact.deletedAt !== undefined

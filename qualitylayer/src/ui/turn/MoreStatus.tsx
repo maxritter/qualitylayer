@@ -11,7 +11,7 @@ export { type MoreUpdate, moreOpen, UpdatedBar, useMoreUpdates }
 /** A request nobody has picked up for this long is called late. */
 export const NOT_PICKED_UP_MS = 20_000
 
-export type Gone = { at: number; interrupted: boolean }
+export type Gone = { interrupted: boolean }
 
 export function reveal(el: Element | null | undefined, block: ScrollLogicalPosition = "nearest") {
   el?.scrollIntoView?.({ block })

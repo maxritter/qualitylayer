@@ -1,4 +1,4 @@
-import type { PilotCandidate, PilotCategory } from "../../../pilot-memory-contracts.ts"
+import type { PilotCandidate } from "../../../pilot-memory-contracts.ts"
 import { hash, safeText } from "../validation.ts"
 import { learning, observation } from "./normalize-records.ts"
 import { budget, emptyCounts, issue, type PilotSourceData } from "./types.ts"
@@ -93,6 +93,6 @@ export function add(data: PilotSourceData, record: PilotCandidate) {
   }
 }
 
-export function excludedCount(data: PilotSourceData, count: number, _category?: PilotCategory) {
+export function excludedCount(data: PilotSourceData, count: number) {
   data.counts.excluded += count
 }

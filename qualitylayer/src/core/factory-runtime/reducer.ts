@@ -16,13 +16,7 @@ import { assertCompletableGraph } from "./completable-graph.ts"
 import { changedFilesSince } from "./conditions.ts"
 import { type Refusal, settleDecision } from "./decisions.ts"
 import { engineOverstep } from "./engine-check.ts"
-import {
-  appendFactoryJournal,
-  appendFactoryOutbox,
-  type PinStoreRecord,
-  readFactoryPin,
-  writeFactoryPin,
-} from "./pin-store.ts"
+import { type PinStoreRecord, readFactoryPin, writeFactoryPin } from "./pin-store.ts"
 import { collectStages } from "./stage-map.ts"
 
 export type {
@@ -54,7 +48,7 @@ function reduceRun(
 ): ReducerResult {
   const { run } = record
   if (record.appliedInputIds.includes(input.inputId))
-    return { ok: true, applied: false, duplicate: true, run, intents: [] }
+    return { ok: true, applied: false, duplicate: true, run }
   const refused = inputRefusal(run, input)
   if (refused !== null) return refused
   const { event } = input
@@ -68,7 +62,7 @@ function reduceRun(
 
 /**
  * Single locked reducer entry point. Acquires `factory-transition.lock` inside `runDir`, validates revision and
- * inputId idempotency, commits updated `factory.lock.json` + journal + outbox atomically, and
+ * inputId idempotency, commits the updated `factory.lock.json` atomically, and
  * releases the lock immediately (NEVER holding `factory-transition.lock` across agents, checks, or forge I/O).
  */
 export async function advanceFactoryRun(
@@ -107,19 +101,6 @@ export async function advanceFactoryRun(
       run: outcome.run,
       appliedInputIds: nextApplied,
     })
-    await appendFactoryJournal(ctx, runDir, {
-      seq: nextApplied.length + 1,
-      ts: now,
-      runId: outcome.run.runId,
-      revision: outcome.run.revision,
-      inputId: input.inputId,
-      event: input.event.type,
-      stageId: outcome.run.executingStageId,
-      attemptId: outcome.run.executingAttemptId,
-    })
-    for (const intent of outcome.intents) {
-      await appendFactoryOutbox(ctx, runDir, intent)
-    }
     return outcome
   })
 }

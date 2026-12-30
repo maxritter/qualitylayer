@@ -15,6 +15,8 @@ export const LARGE = {
   usageAgents: 8,
   /** Items on the agent's own task list while it builds. */
   todo: 30,
+  slices: 8,
+  sliceTasks: 5,
   doneMeans: 25,
   decisions: 40,
   questions: 8,

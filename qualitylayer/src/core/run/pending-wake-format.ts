@@ -1,5 +1,6 @@
 // Wake prompt formatting and frame-size capping for `pending-wake.json`.
 
+import { folderDoc } from "../docs/names.ts"
 import type { Task } from "../task/store.ts"
 import type { WakeTrigger } from "./pending-wake.ts"
 
@@ -18,7 +19,7 @@ function formatGateApproved(
     return `The final Verify review for task ${task.slug} was approved in the QualityLayer App. Run \`qualitylayer next --json\` if any closing step remains.`
   }
   const note = trigger.remark ? ` Note: ${trigger.remark}` : ""
-  return `The Plan for task ${task.slug} was approved in the QualityLayer App.${note} Build it here${branchNoteOf(task)} and test it, then run \`qualitylayer done --task ${task.slug}\`.`
+  return `The Plan for task ${task.slug} was approved in the QualityLayer App.${note} Unless it is a small fix, first write its slices to \`${folderDoc("implement")}\` beside it. Build it here${branchNoteOf(task)} and test it, then run \`qualitylayer done --task ${task.slug}\`.`
 }
 
 function formatGateChanges(

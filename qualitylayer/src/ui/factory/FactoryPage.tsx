@@ -245,7 +245,6 @@ function FactoryPageInner(props: FactoryPageProps): ReactElement {
           api={api}
           nav={nav}
           navigate={navigate}
-          builtins={builtins}
           projects={projects}
           defaultFor={defaultFor}
           defaultsApi={defaultsApi}

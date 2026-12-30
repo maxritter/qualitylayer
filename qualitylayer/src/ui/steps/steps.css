@@ -23,7 +23,7 @@
   background: transparent;
 }
 /* The first line of a card that waits on the person: the amber ring, "Your turn" and what it waits on,
-   inside the card (TurnLabel), the same on Start the build, the pull request and the step items. */
+   inside the card (TurnLabel), the same on Start the build and the pull request. */
 .ir-step-label {
   display: flex;
   flex-wrap: wrap;
@@ -41,8 +41,7 @@
   color: var(--ql-text-dim);
 }
 .ir-step-turn > header,
-.ir-steps-agent > header,
-.ir-step-item {
+.ir-steps-agent > header {
   padding: 18px;
 }
 .ir-step-turn > header {
@@ -81,145 +80,15 @@
 .ir-step-turn > :where(footer) .q-body {
   padding: 0;
 }
-.ir-step-turn > :is(.ir-step-label, header, footer, .ir-step-item, .pr-turn-b) {
+.ir-step-turn > :is(.ir-step-label, header, footer, .pr-turn-b) {
   padding-inline: 0;
-}
-.ir-step-turn .q-acts {
-  flex-wrap: wrap;
-}
-.ir-step-kind {
-  color: var(--ql-text-muted);
-  font-size: 12px;
-}
-.ir-step-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.ir-step-item + .ir-step-item {
-  border-top: 1px solid var(--ql-line);
-}
-.ir-step-tag {
-  display: inline-block;
-  margin-inline-start: 8px;
-  padding: 0 6px;
-  border: 1px solid var(--ql-border);
-  border-radius: 4px;
-  color: var(--ql-text-muted);
-  font-size: 12px;
-  font-weight: 400;
-  vertical-align: 1px;
-  white-space: nowrap;
-}
-.ir-step-details {
-  margin: 0 0 12px;
 }
 .ir-step-receipts p {
   width: 100%;
   margin: 0;
 }
-.ir-step-details > p,
-.ir-step-notes li > details > p {
-  margin: 8px 0 0;
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--ql-bg-sunken);
-  color: var(--ql-text-muted);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.ir-step-notes {
-  padding: 4px 18px 10px;
-  border-top: 1px solid var(--ql-line);
-}
-.ir-step-notes > summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: baseline;
-  padding: 10px 0;
-  font-size: 13px;
-  cursor: pointer;
-}
-.ir-step-details > summary,
-.ir-step-notes li > details > summary {
-  cursor: pointer;
-  color: var(--ql-text-muted);
-  font-size: 13px;
-}
 .ir-steps-agent :where(li) > span {
   flex: 1;
-}
-.ir-step-notes ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ir-step-notes li {
-  padding: 7px 0;
-  border-bottom: 1px solid var(--ql-line);
-}
-.ir-step-notes li:last-child {
-  border-bottom: 0;
-}
-.ir-step-notes li > details > summary {
-  display: flex;
-  gap: 12px;
-  justify-content: space-between;
-  align-items: baseline;
-  list-style: none;
-}
-.ir-step-notes li > details > summary::-webkit-details-marker {
-  display: none;
-}
-.ir-step-note-what {
-  min-width: 0;
-  color: var(--ql-text);
-}
-.ir-step-notes .ir-step-tag {
-  margin: 0;
-  flex: none;
-}
-@media (max-width: 480px) {
-  .ir-step-notes li > details > summary {
-    flex-direction: column;
-    gap: 4px;
-  }
-}
-.ir-step-item form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-top: 12px;
-}
-.ir-step-item form label {
-  display: grid;
-  flex-basis: 100%;
-  gap: 6px;
-  color: var(--ql-text-muted);
-  font-size: 13px;
-}
-.ir-step-item textarea {
-  display: block;
-  width: 100%;
-  min-height: 72px;
-  margin-block: 8px;
-  padding: 8px;
-  color: var(--ql-text);
-  background: var(--ql-surface);
-  border: 1px solid var(--ql-line);
-  border-radius: 6px;
-}
-.ir-step-item form textarea {
-  margin-block: 0;
-}
-.ir-step-doc {
-  margin: 0 18px 16px;
-}
-.ir-step-receipt {
-  padding: 12px 18px;
 }
 .ir-step-agent-label {
   color: var(--ql-accent);
@@ -262,9 +131,6 @@
 }
 .ir-steps-agent :where(footer) > span {
   flex: none;
-  color: var(--ql-text-muted);
-}
-.ir-step-notes > summary span {
   color: var(--ql-text-muted);
 }
 .ir-agent-stopped {
@@ -355,9 +221,6 @@
   }
 }
 @media (max-width: 640px) {
-  .ir-step-buttons .q-btn {
-    min-height: 40px;
-  }
   .ir-steps-work > .q-body {
     padding-inline: 16px;
   }

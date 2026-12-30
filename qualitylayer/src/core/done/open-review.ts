@@ -6,6 +6,7 @@ import { redactTaskRecords } from "../code-quality/scanners/redact.ts"
 import { backgroundEnd } from "../factory-runtime/background.ts"
 import { chatRequestMove } from "../factory-runtime/person-request.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
+import { finalLetGo } from "../gate/final-approval.ts"
 import { ensureFinalReview, FINAL, finalChatReview, record } from "../gate/gate.ts"
 import { approvalAsk } from "../gate/gate-open-format.ts"
 import { GATE_WAIT, personWait, waitsOutside } from "../gate/outside-wait.ts"
@@ -18,10 +19,12 @@ import { alsoSaid, openThings } from "../stop/facts-words.ts"
 import { proofBehind } from "../stop/point-words.ts"
 import { stopProof } from "../stop/proof.ts"
 import { notedPage } from "../stop/reply.ts"
-import { finalStop, type Stop } from "../stop/stops.ts"
+import { finalStop } from "../stop/stops.ts"
+import type { StopFacts } from "../stop/types.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { receiptPath, recordProven } from "../verification.ts"
+import { overWithoutThem } from "./over-without-them.ts"
 import { pointStates } from "./points.ts"
 import { BUILT_HERE } from "./reviews.ts"
 import { ownRounds } from "./rounds.ts"
@@ -60,13 +63,7 @@ async function recordPass(ctx: Ctx, task: Task): Promise<boolean> {
 }
 
 /** What the person decides on although it is open or was not shown, for the agent to say in the chat. */
-async function staysOpen(
-  ctx: Ctx,
-  task: Task,
-  stop: Stop | null,
-  opened: boolean,
-): Promise<string> {
-  const facts = stop === null ? null : (await stopProof(ctx, task, stop)).facts
+function staysOpen(facts: StopFacts | null, opened: boolean): string {
   if (facts === null) return ""
   const left = openThings(facts)
   const said = alsoSaid(facts)
@@ -110,11 +107,18 @@ export async function openReview(
   // The version of the page they read now is on record.
   const stop = await finalStop(ctx, task)
   await notedPage(ctx, task, stop)
+  const facts = stop === null ? null : (await stopProof(ctx, task, stop)).facts
+  const more = opened ? [...(await agedPictures(ctx, task)), ...(await newFiles(ctx, task))] : []
+  const letGo = await finalLetGo(ctx, task)
+  const over = letGo && (await overWithoutThem(ctx, task, { letGo, facts, unchecked, more }))
+  if (over) return over
   const chat = await finalChatReview(ctx, task)
   const change = chatRequestMove(await pinnedRunOf(ctx, task))
   const outside = waitsOutside(ctx, task)
   const words = [
-    "The person's review is open.",
+    letGo === null
+      ? "The person's review is open."
+      : "The person switched this task's approvals off, but something stays open, so their review is open after all.",
     unchecked.length === 0
       ? "First tell them in one line what they can do now."
       : `First tell them in one line what they can do now, and that this did not run: ${unchecked.join(", ")}.`,
@@ -128,12 +132,12 @@ export async function openReview(
         ]),
     'Once they approve, nothing is left to run. Only when they want the pull request: `qualitylayer ship create --asked "<their exact words>"`.',
     ...(change === null ? [] : [change.words]),
-    ...(opened ? [...(await agedPictures(ctx, task)), ...(await newFiles(ctx, task))] : []),
+    ...more,
   ]
   return ok({
     task: task.slug,
     kind: "ready",
-    say: `${words.join(" ")}${await staysOpen(ctx, task, stop, opened)}`,
+    say: `${words.join(" ")}${staysOpen(facts, opened)}`,
     ...(outside ? { wait: GATE_WAIT } : {}),
     ...(chat?.chat_questions ? { chat_questions: chat.chat_questions } : {}),
   })

@@ -154,8 +154,6 @@ export type ProjectGroup = ProjectFacts & {
   foldParts: FoldPart[]
   foldOpen: boolean
   sign: FoldedSign
-  /** Every open task of the project, whatever the filter (the header's count). */
-  openCount: number
   /** "Nothing open", "No tasks yet" or null when rows (or a filter) say enough. */
   empty: "Nothing open" | "No tasks yet" | null
   /** Nothing open: the name reads quieter. */
@@ -166,11 +164,8 @@ export type ProjectView = {
   groups: ProjectGroup[]
   /** Hidden projects, in order, for the "Hidden projects" fold. */
   hidden: ProjectFacts[]
-  /** How many projects the filter left out because nothing in them matches. */
-  quietCount: number
   /** "2 projects have nothing that needs you."; null without a filter or a quiet project. */
   quietNote: string | null
-  filtering: boolean
   /** No project at all: the first-run card. */
   empty: boolean
 }

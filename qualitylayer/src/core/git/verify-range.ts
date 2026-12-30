@@ -61,7 +61,6 @@ export async function verifyRange(
   ctx: Ctx,
   task: Task,
   head: string | undefined,
-  _explicitlySelected = false,
 ): Promise<VerifyRange | null> {
   if (!head || !commitId.test(head)) return null
   const base = await resolveVerifyBase(ctx, task, head)

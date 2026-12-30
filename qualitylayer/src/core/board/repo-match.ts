@@ -15,7 +15,6 @@ export type LocalBranchSync = {
   currentBranch: string | null
   onTargetBranch: boolean
   aheadOfOrigin: number
-  originExists: boolean
 }
 
 const VALID_MACHINE_ID = /^[A-Za-z0-9._~-]{1,60}$/
@@ -89,7 +88,6 @@ export async function localBranchSyncStatus(
       currentBranch: current,
       onTargetBranch: false,
       aheadOfOrigin: 0,
-      originExists,
     }
   }
   if (!originExists) {
@@ -100,7 +98,6 @@ export async function localBranchSyncStatus(
       currentBranch: current,
       onTargetBranch: true,
       aheadOfOrigin: Number.isFinite(count) && count > 0 ? count : 1,
-      originExists: false,
     }
   }
   const aheadRes = await ctx.git.run(cwd, ["rev-list", "--count", `${originRef}..HEAD`])
@@ -110,7 +107,6 @@ export async function localBranchSyncStatus(
     currentBranch: current,
     onTargetBranch: true,
     aheadOfOrigin: Number.isFinite(ahead) && ahead > 0 ? ahead : 0,
-    originExists: true,
   }
 }
 

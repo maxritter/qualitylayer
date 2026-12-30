@@ -582,7 +582,7 @@ test.concurrent("real attach enforces current capability, one controller, phone 
     other.send({ type: "control", action: "take-control", generation: run.generation })
     await until(() => other.states.at(-1)?.canType === true)
     updateRun(home, run.id, run.generation, {
-      settings: { perm: "own", typeFrom: "anyPaired", onQuit: "keep", windowMode: "fold" },
+      settings: { perm: "own", typeFrom: "anyPaired", onQuit: "keep" },
     })
     await server.api("/api/config", {
       method: "PUT",

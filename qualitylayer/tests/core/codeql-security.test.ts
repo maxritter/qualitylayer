@@ -12,7 +12,7 @@ import { probe, probeSync } from "../../src/core/probe.ts"
 import { parseNotes, stripHtmlComments as stripNotesComments } from "../../src/core/update/notes.ts"
 import { refusedExportSvg } from "../../src/ui/demo/pictures.ts"
 import { bodyOf } from "../../src/ui/step-page/sections.ts"
-import { stripFillComments, stripHtmlComments } from "../../src/ui/step-page/strip-comments.ts"
+import { stripHtmlComments } from "../../src/ui/step-page/strip-comments.ts"
 
 describe("CodeQL #64: probe and probeSync execute directly without shell interpretation", () => {
   test("shell metacharacters in arguments are never executed by a shell", async () => {
@@ -70,13 +70,6 @@ describe("CodeQL #74/#69/#58/#57: UI iterative HTML and fill comment stripping",
     expect(stripHtmlComments("keep <!<!-- a -->-- b --> end")).toBe("keep  end")
     expect(stripHtmlComments("keep <!-- unclosed", true)).toBe("keep ")
     expect(stripHtmlComments("keep <!-- unclosed", false)).toBe("keep <!-- unclosed")
-  })
-
-  test("stripFillComments removes nested reconstructed fill comments while preserving normal comments", () => {
-    expect(stripFillComments("a <!<!-- fill: inner -->-- fill: outer --> b")).toBe("a  b")
-    expect(stripFillComments("a <!-- keep me --> <!-- fill: drop --> b")).toBe(
-      "a <!-- keep me -->  b",
-    )
   })
 
   test("bodyOf resists crafted nested comments", () => {

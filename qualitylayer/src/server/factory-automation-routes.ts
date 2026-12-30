@@ -53,8 +53,7 @@ export async function handleAutomationsList(deps: FactoryRouteDeps, url: URL): P
     checkoutId: checkout.checkoutId,
     factoryId: rawRef.factoryId,
   }
-  const engine = deps.engine ?? factoryEngine
-  const loaded = await engine.loadFactory(deps.ctx, ref)
+  const loaded = await factoryEngine.loadFactory(deps.ctx, ref)
   const items = await listAutomationRuntimeStates(deps.ctx, {
     ref,
     checkoutRoot: checkout.root,
@@ -111,8 +110,7 @@ async function applyToggle(deps: FactoryRouteDeps, toggle: Toggle): Promise<Resp
     checkoutId: checkout.checkoutId,
     factoryId: toggle.factoryId,
   }
-  const engine = deps.engine ?? factoryEngine
-  const loaded = await engine.loadFactory(deps.ctx, ref)
+  const loaded = await factoryEngine.loadFactory(deps.ctx, ref)
   if (enabled && definitionDigest !== loaded.treeDigest)
     return errJson(
       409,
@@ -170,8 +168,7 @@ export async function handleAutomationTest(
     ? await resolveCheckout(deps.ctx, projectId, checkoutId)
     : { projectId: "", checkoutId: "", root: deps.ctx.home }
   if (!checkout) return errJson(404, "not_found", "Project or checkout not found.")
-  const engine = deps.engine ?? factoryEngine
-  const loaded = await engine.loadFactory(deps.ctx, {
+  const loaded = await factoryEngine.loadFactory(deps.ctx, {
     projectId: checkout.projectId,
     checkoutId: checkout.checkoutId,
     factoryId,

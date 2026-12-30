@@ -59,11 +59,10 @@ export async function tickAllEnabledInboundAutomations(
   const total = { ticked: 0, dispatched: 0 }
   const projectIds = await knownProjectIds(ctx)
   if (projectIds.length === 0) return total
-  const { factoryEngine } = await import("../factory/index.ts")
   for (const projectId of projectIds) {
     try {
       for await (const enabled of enabledAutomations(ctx, projectId)) {
-        const definition = await currentDefinition(ctx, factoryEngine, enabled)
+        const definition = await currentDefinition(ctx, enabled)
         if (definition === null) continue
         const { ref, checkoutRoot } = enabled
         const res = await tickAutomationOnce(ctx, { ref, checkoutRoot, ...definition, onDispatch })

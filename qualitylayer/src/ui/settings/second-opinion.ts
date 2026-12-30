@@ -18,8 +18,6 @@ export type SecondOpinionOf = {
   model: string
   /** The model as a person names it. */
   label: string
-  /** The automatic pick for `of`: what Reset to recommended gives back. */
-  auto: NativeAgent | null
   /** The person named this agent or a model other than its own second-opinion model. */
   changed: boolean
 }
@@ -64,7 +62,6 @@ export function secondOpinionOf(
     agent,
     model,
     label: modelSummary(agent, model),
-    auto,
     changed: named !== null && (named !== auto || model !== own),
   }
 }

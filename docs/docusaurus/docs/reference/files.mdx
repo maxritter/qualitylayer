@@ -31,13 +31,13 @@ Each task gets a folder in `docs/plans/`. Uninstalling never touches it.
 
 ## Pages and documents {#documents}
 
-You read and approve the page of a stop. Beside it, each step has one Markdown document with the exact content. One approval covers the page and `01-plan.md`. Edit the Plan as you like: QualityLayer reads what is on disk. It writes the other two itself, from its records.
+You read and approve the page of a stop. Beside it, each step has one Markdown document with the exact content. One approval covers the page and `01-plan.md`. Edit the Plan as you like: QualityLayer reads what is on disk. It writes `03-verify.md` and the second part of `02-implement.md` itself, from its records.
 
 | File | What it holds |
 | --- | --- |
 | `artifacts/page-<stop>.html` | The page of a stop, such as `page-plan.html` or `page-verify.html`. Each round draws over it; QualityLayer keeps the version you last saw and the one you approved |
 | `01-plan.md` | The exact agreement: **Done means**, what is left out, how it works, your decisions and the project's checks |
-| `02-implement.md` | What your agent did while it built, and the changed files |
+| `02-implement.md` | Your agent's list of slices, each with tasks it ticks off. Below it, what the agent did and the changed files. A small fix may have no slices |
 | `03-verify.md` | The result in words, the check results and how each result was proven |
 
 Without a page, you read `01-plan.md` and `03-verify.md` in its place.

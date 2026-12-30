@@ -35,13 +35,6 @@ export function docWords(name: string): string | undefined {
   return role !== null ? DOC_WORDS[role] : undefined
 }
 
-export { commentTarget } from "./model-comment-place.ts"
-
-export function firstName(name: string): string {
-  const flat = name.trim()
-  return (flat.includes("@") ? flat.split("@")[0] : flat.split(/\s+/)[0]) ?? flat
-}
-
 export function initialsOf(name: string): string {
   const flat = name.trim()
   if (flat === "") return "?"

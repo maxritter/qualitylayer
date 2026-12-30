@@ -1,28 +1,26 @@
-// Node/CLI Factory & Component Engine entry point implementing frozen `FactoryEnginePort`
-// and `ComponentEnginePort` (WS1 engine-core).
+// Factories and components for the CLI and the server: reads, checks and pins them for the checkout they belong to.
 import { realpathSync } from "node:fs"
 import { join, resolve } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import type {
+  ComponentRef,
+  ComponentScope,
+  FactoryDraftPayload,
+  FactoryLaunchSelection,
+  FactoryRef,
+  ResolvedFactoryRun,
+} from "../../factory-contracts.ts"
 import { checkoutIdOf } from "../factory-runtime/paths.ts"
 import { resolveRepo } from "../paths.ts"
-import { scaffoldComponentDraft, scaffoldFactoryDraft, useComponentInFactory } from "./authoring.ts"
 import { resolveSectionData } from "./component-render.ts"
-import {
-  listComponentsForCheckout,
-  resolveComponent,
-  validateComponentDraftFiles,
-} from "./components/resolve.ts"
-import { readCheckOutput } from "./components/result.ts"
+import { listComponentsForCheckout, resolveComponent } from "./components/resolve.ts"
 import {
   discoverFactoriesForCheckout,
   enrichComponentDescriptor,
   enrichComponentDescriptors,
   loadFactoryForCheckout,
 } from "./discovery.ts"
-import { migrateLegacyConfig } from "./migration.ts"
 import { pinFactoryClosureForCheckout } from "./pin.ts"
-import { resolvePlanLayout } from "./plan-sections.ts"
-import type { ComponentEnginePort, FactoryEnginePort } from "./ports.ts"
 import { resolveTeammateReadiness } from "./roles.ts"
 import { validateFactoryDraftPayload } from "./validator.ts"
 
@@ -64,7 +62,6 @@ export {
   verifyMigrationEquivalence,
 } from "./migration.ts"
 
-export type { ComponentEnginePort, FactoryEnginePort } from "./ports.ts"
 export { resolveTeammateReadiness } from "./roles.ts"
 export {
   getSchemaText,
@@ -132,56 +129,45 @@ async function checkoutRootOf(ctx: Ctx, projectId?: string, checkoutId?: string)
   return repo.ok ? repo.data.root : ctx.env.cwd()
 }
 
-export const factoryEngine: FactoryEnginePort = {
-  discoverFactories: (ctx, checkoutRoot, repoId) =>
+export const factoryEngine = {
+  discoverFactories: (ctx: Ctx, checkoutRoot: string, repoId: string) =>
     discoverFactoriesForCheckout(ctx, checkoutRoot, repoId),
 
-  loadFactory: async (ctx, ref) => {
+  loadFactory: async (ctx: Ctx, ref: FactoryRef) => {
     const checkoutRoot = await checkoutRootOf(ctx, ref.projectId, ref.checkoutId)
     return loadFactoryForCheckout(ctx, checkoutRoot, ref)
   },
 
-  validateFactoryDraft: async (ctx, draft) => {
+  validateFactoryDraft: async (ctx: Ctx, draft: FactoryDraftPayload) => {
     const checkoutRoot = await checkoutRootOf(ctx, draft.ref.projectId, draft.ref.checkoutId)
     return validateFactoryDraftPayload(ctx, checkoutRoot, draft)
   },
 
-  resolveReadiness: async (ctx, selection) => {
-    const checkoutRoot = await checkoutRootOf(
-      ctx,
-      selection.ref.projectId,
-      selection.ref.checkoutId,
-    )
+  resolveReadiness: async (ctx: Ctx, selection: FactoryLaunchSelection) => {
+    const { projectId, checkoutId } = selection.ref
+    const checkoutRoot = await checkoutRootOf(ctx, projectId, checkoutId)
     const loaded = await loadFactoryForCheckout(ctx, checkoutRoot, selection.ref)
     return resolveTeammateReadiness(ctx, checkoutRoot, loaded.spec, loaded.rawFiles, selection)
   },
 
-  resolvePlanLayout,
-
-  pinFactoryClosure: async (ctx, selection, trigger) => {
-    const checkoutRoot = await checkoutRootOf(
-      ctx,
-      selection.ref.projectId,
-      selection.ref.checkoutId,
-    )
+  pinFactoryClosure: async (
+    ctx: Ctx,
+    selection: FactoryLaunchSelection,
+    trigger: ResolvedFactoryRun["trigger"],
+  ) => {
+    const { projectId, checkoutId } = selection.ref
+    const checkoutRoot = await checkoutRootOf(ctx, projectId, checkoutId)
     return pinFactoryClosureForCheckout(ctx, checkoutRoot, selection, trigger)
-  },
-
-  migrateLegacyConfig,
-
-  scaffoldFactory: async (ctx, input) => {
-    const checkoutRoot = await checkoutRootOf(ctx, input.ref.projectId, input.ref.checkoutId)
-    return scaffoldFactoryDraft(ctx, checkoutRoot, input)
   },
 }
 
-export const componentEngine: ComponentEnginePort = {
-  listComponents: async (ctx, checkoutRoot, scope) => {
+export const componentEngine = {
+  listComponents: async (ctx: Ctx, checkoutRoot: string, scope: ComponentScope) => {
     const raw = await listComponentsForCheckout(ctx, checkoutRoot, scope)
     return enrichComponentDescriptors(ctx, checkoutRoot, raw)
   },
 
-  loadComponent: async (ctx, scope, ref) => {
+  loadComponent: async (ctx: Ctx, scope: ComponentScope, ref: ComponentRef) => {
     const checkoutRoot = await checkoutRootOf(ctx, scope.projectId, scope.checkoutId)
     const loaded = await resolveComponent(ctx, checkoutRoot, scope, ref)
     if (!loaded) throw new Error(`Component "${ref}" not found`)
@@ -191,26 +177,8 @@ export const componentEngine: ComponentEnginePort = {
       loaded.descriptor,
       loaded.rawFiles,
     )
-    return {
-      descriptor,
-      treeDigest: descriptor.digest,
-      rawFiles: loaded.rawFiles,
-    }
+    return { descriptor, rawFiles: loaded.rawFiles }
   },
-
-  validateComponentDraft: async (_ctx, draft) => validateComponentDraftFiles(draft),
-
-  scaffoldComponent: async (ctx, input) => {
-    const checkoutRoot = await checkoutRootOf(ctx, input.scope.projectId, input.scope.checkoutId)
-    return scaffoldComponentDraft(ctx, checkoutRoot, input)
-  },
-
-  useComponent: async (ctx, input) => {
-    const checkoutRoot = await checkoutRootOf(ctx, input.ref.projectId, input.ref.checkoutId)
-    return useComponentInFactory(ctx, checkoutRoot, input)
-  },
-
-  readCheckOutput,
 
   resolveSectionData,
 }

@@ -1,8 +1,6 @@
 // Everything one task's page is drawn from: its controller, the decisions made on it, and what its
 // steps, its header and its sidebar share.
 
-import type { Item } from "../core/items.ts"
-import { ItemMedia } from "./ItemMedia.tsx"
 import type { TaskSurfaceProps } from "./interaction/props.ts"
 import { forAgentOf } from "./step-page/StepTools.tsx"
 import { useRecommendationReview } from "./steps/plan/RecommendationReview.tsx"
@@ -13,16 +11,6 @@ import { useTaskFocusSurface } from "./task-view-focus.ts"
 import { buildStepLive, buildSurfaceProps } from "./task-view-surface.tsx"
 import { RAIL_FALLBACK, type TaskViewProps } from "./task-view-types.ts"
 import { useHeaderStartBuild } from "./use-header-start-build.ts"
-
-function renderTaskItemMedia(
-  item: Item,
-  loadEvidence: ReturnType<typeof useTaskViewController>["loadEvidence"],
-) {
-  if (item.media === undefined || (item.step === "verify" && item.state === "settled")) {
-    return undefined
-  }
-  return <ItemMedia media={item.media} loadEvidence={loadEvidence} />
-}
 
 const nothing = () => {}
 
@@ -39,7 +27,7 @@ const withDefaults = (props: TaskViewProps) => ({
 
 export function useTaskViewParts(given: TaskViewProps) {
   const props = withDefaults(given)
-  const { version, theme, api, go, reload, onCopy, railOpen, onRail, onFullScreen } = props
+  const { version, theme, api, go, reload, onCopy, railOpen, onRail } = props
   const c = useTaskViewController(given)
   const recommendations = useRecommendationReview(c.task, api, reload)
   // The step action bar and review queue can also approve without going through the header.
@@ -69,7 +57,6 @@ export function useTaskViewParts(given: TaskViewProps) {
   const stepLive = buildStepLive({
     task: c.task,
     api,
-    reload,
     view: c.view,
     theme,
     busy: c.approval.busy,
@@ -90,7 +77,6 @@ export function useTaskViewParts(given: TaskViewProps) {
     loadEvidence: c.loadEvidence,
     ...(agentTabVisible ? {} : { onOpenAgent: c.sidebarState.showConversation }),
   })
-  const renderMedia = (item: Item) => renderTaskItemMedia(item, c.loadEvidence)
   const surfaceProps: TaskSurfaceProps = {
     asks: attention,
     ...buildSurfaceProps({
@@ -102,7 +88,6 @@ export function useTaskViewParts(given: TaskViewProps) {
       slow: c.slow,
       theme,
       stepLive,
-      step: c.derived.step,
       tabs: c.derived.tabs,
       open: c.open,
       revealQuestion: c.turnFocusState.revealQuestion,
@@ -117,7 +102,6 @@ export function useTaskViewParts(given: TaskViewProps) {
       reload,
       windows: c.windows,
       go,
-      onPlanDiff: () => c.setDiffOpen(true),
       onStartBuild: startBuild,
       decide: c.approval.decide,
       takeDecisionFailure: c.approval.takeDecisionFailure,
@@ -127,7 +111,6 @@ export function useTaskViewParts(given: TaskViewProps) {
       agentTabVisible,
       reopenSidebar: c.sidebarState.reopenSidebar,
       showConversation: c.sidebarState.showConversation,
-      onFullScreen,
     }),
   }
   return {
@@ -135,11 +118,9 @@ export function useTaskViewParts(given: TaskViewProps) {
     c,
     recommendations,
     stepFeedback,
-    decideStep,
     attention,
     forAgent,
     stepLive,
-    renderMedia,
     surfaceProps,
   }
 }

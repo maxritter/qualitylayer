@@ -1,6 +1,6 @@
 import { type FlowStepId, flowStepOf } from "../core/flow.ts"
 import { questionsBeforeApproval } from "../core/interaction-shell/attention.ts"
-import { agentIdOf, asksInChat, liveRow, shellStatus } from "../core/interaction-shell/status.ts"
+import { asksInChat, liveRow } from "../core/interaction-shell/status.ts"
 import { livenessOf } from "../core/live/liveness.ts"
 import type { TaskSummary } from "./api.ts"
 import type { Route } from "./hooks.ts"
@@ -12,10 +12,7 @@ import { type ShellGroups, shellGroups } from "./shell/model.ts"
 
 export type ForYouItem = {
   key: string
-  kind: "turn" | "task"
-  task: string
   title: string
-  step: FlowStepId
   since: number
   action: { label: string; route: Route }
   own: { task: TaskSummary; group: NeedsGroup | undefined }
@@ -75,20 +72,15 @@ export function forYouItems(input: {
   const candidates = [
     ...new Map([...shell.you, ...called, ...listed].map((task) => [task.id, task])).values(),
   ].sort((a, b) => (a.waitingSince ?? a.created) - (b.waitingSince ?? b.created))
-  const needs = homeNeeds(candidates, now)
+  const groups = homeNeeds(candidates, now)
 
   const own = candidates.map((task): ForYouItem => {
-    const group = needs.groups.find((g) => g.task.id === task.id)
+    const group = groups.find((g) => g.task.id === task.id)
     const step = attentionStep(task, group)
-    const state = shellStatus(task, now).state
-    const stuck = agentIdOf(task) === null || state === "stopped" || state === "waits-for-you"
     const first = group?.items[0]
     return {
       key: `task:${task.id}`,
-      kind: stuck ? "task" : "turn",
-      task: task.id,
       title: task.title,
-      step,
       since: task.waitingSince ?? task.created,
       action: { label: attentionLabel(task, now), route: attentionTarget(task, step) },
       own: { task, group },

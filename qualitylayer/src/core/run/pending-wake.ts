@@ -29,7 +29,7 @@ export type WakeTrigger =
   | { kind: "jira-sync"; ticketKey: string; ticketUrl: string; summary: string }
   | {
       kind: "review-done"
-      point: "plan" | "verify" | "build"
+      point: "plan" | "verify"
       reviewer: string
       file: string
       findings: number

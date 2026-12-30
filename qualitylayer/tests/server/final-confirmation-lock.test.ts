@@ -70,12 +70,12 @@ async function reviewing(twoConfirmations = false) {
       ship: "only",
       ...displayedGate(await detail()),
     })
-  const save = async (kind: "confirm" | "record", remark = "") => {
+  const save = async (kind: "confirm") => {
     const item = flattenItems((await detail()).items ?? []).find((item) => item.id === CONFIRM)
     if (!item) throw new Error("missing confirmation")
     return call(`${route}/comments`, "PUT", {
       doc: "final",
-      comments: [{ item: CONFIRM, kind, remark, seen: item.digest }],
+      comments: [{ item: CONFIRM, kind, remark: "", seen: item.digest }],
     })
   }
   return { ...f, task, opened: opened.data, call, route, detail, approve, save }
@@ -96,44 +96,15 @@ test("human-only evidence is unverified support for one final approval, never a 
   expect((await f.reload()).stage).toBe("shipped")
 })
 
-for (const seen of ["current", "stale", "absent"] as const)
-  test(`a saved ${seen} confirmation draft is a note, never a manufactured attestation`, async () => {
-    const f = await reviewing()
-    const item = flattenItems((await f.detail()).items ?? []).find((row) => row.id === CONFIRM)
-    expect(item).toBeDefined()
-    expect(
-      (
-        await f.call(`${f.route}/comments`, "PUT", {
-          doc: "final",
-          comments: [
-            {
-              item: CONFIRM,
-              kind: "confirm",
-              remark: "A saved legacy draft",
-              ...(seen === "absent"
-                ? {}
-                : { seen: seen === "stale" ? "older-item" : item?.digest }),
-            },
-          ],
-        })
-      ).status,
-    ).toBe(200)
-    expect((await f.detail()).gate?.locked).toBeNull()
-    expect((await f.approve()).status).toBe(200)
-    expect(await readAttestations(f.ctx, f.task)).toEqual([])
-    expect(
-      flattenItems((await f.detail()).items ?? []).find((row) => row.id === CONFIRM)?.state,
-    ).toBe("open")
-  })
-
-test("answer-in-words remains feedback when the owner explicitly approves", async () => {
+test("a saved confirmation draft is a note, never a manufactured attestation", async () => {
   const f = await reviewing()
-  expect((await f.save("record", "I called it, 7 days left")).status).toBe(200)
-  const sent = await f.approve()
-  expect(sent.status, await sent.clone().text()).toBe(200)
-  expect(((await sent.json()) as { decision: string }).decision).toBe("approved")
+  expect((await f.save("confirm")).status).toBe(200)
+  expect((await f.detail()).gate?.locked).toBeNull()
+  expect((await f.approve()).status).toBe(200)
   expect(await readAttestations(f.ctx, f.task)).toEqual([])
-  expect((await f.reload()).stage).toBe("shipped")
+  expect(
+    flattenItems((await f.detail()).items ?? []).find((row) => row.id === CONFIRM)?.state,
+  ).toBe("open")
 })
 
 test("after the approved basis changed, the approval saves and the old confirmation is not recorded as proof", async () => {
@@ -153,20 +124,8 @@ test("after the approved basis changed, the approval saves and the old confirmat
   expect(await readAttestations(f.ctx, f.task)).toEqual([])
 })
 
-test("a stopped review pointer is not a prerequisite for final approval", async () => {
-  const f = await reviewing()
-  await f.ctx.fs.atomicWrite(
-    join(f.task.runtimeDir, "gate.json"),
-    JSON.stringify({ ...(await readGate(f.ctx, f.task)), waitsFor: "verify" }),
-  )
-  expect((await f.detail()).gate?.locked).toBeNull()
-  expect((await f.approve()).status).toBe(200)
-  expect(await readAttestations(f.ctx, f.task)).toEqual([])
-})
-
-// The approval always saves and closes (Max, 10 November 2026). This test asserted that the
-// pull-request choice was refused with the gate left pending; the open thread holds the pull
-// request only, which is recorded as not opened with its reason.
+// The approval always saves and closes (Max, 10 November 2026); an open thread holds the pull request
+// only, which is recorded as not opened with its reason.
 test("a team thread remains support for approval, but still holds an explicit pull-request action", async () => {
   for (const ship of ["only", "pull-request"] as const) {
     const f = await reviewing()

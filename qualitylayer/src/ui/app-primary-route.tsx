@@ -97,8 +97,6 @@ const HomeRoute: RoutePage<"home"> = ({ p }) => {
       <Home
         api={p.api}
         tasks={p.allTasks}
-        homeQuestions={p.homeQuestions}
-        onReloadQuestions={p.reloadHomeQuestions}
         project={p.project}
         agent={p.agent}
         need={p.need}
@@ -110,7 +108,6 @@ const HomeRoute: RoutePage<"home"> = ({ p }) => {
         onDiscardUnfinished={p.discardUnfinished}
         card={p.newTaskCard}
         cardOpen={p.newTask}
-        onCopy={p.onCopy}
         reload={p.reloadTasks}
       />
     </>

@@ -21,11 +21,11 @@ import {
 } from "./idle.ts"
 import { releaseRunLeases } from "./lease.ts"
 import { listedRun } from "./listed-run.ts"
-import { MemoryTable, processMemory, treeBytes } from "./process-memory.ts"
+import { processMemory, treeBytes } from "./process-memory.ts"
 import { type connectHost, listRuns, readHost, readRun } from "./registry.ts"
 import { connectOrRevive } from "./settle.ts"
 
-export { MemoryTable, processMemory, treeBytes }
+export { processMemory, treeBytes }
 
 export type SessionState = "working" | "needs-you" | "idle"
 const STATE_WORDS: Record<SessionState, string> = {
@@ -101,47 +101,24 @@ export async function sessionVerdict(ctx: Ctx, run: RunRecord): Promise<Verdict>
   return settledVerdict(ctx, run).catch(() => ({ state: "working", idle: false }))
 }
 
-/** Where a build stands: the slice it is on (1-based) of how many. */
-export type SliceProgress = { at: number; of: number }
-
-export type SessionDescriber = (run: RunRecord) => Promise<
-  Pick<SessionRow, "task" | "taskId" | "project" | "step"> & {
-    /** Read only for a working session: the progress costs a look at the task's Plan and reports. */
-    slice?: () => Promise<SliceProgress | null>
-  }
->
-
-/** "Working · step 6 of 11" when the build's place is known; a progress that cannot be read says only the state. */
-async function workingWords(
-  words: string,
-  slice: (() => Promise<SliceProgress | null>) | undefined,
-) {
-  const at = await slice?.().catch(() => null)
-  return at === null || at === undefined ? words : `${words} · step ${at.at} of ${at.of}`
-}
+export type SessionDescriber = (
+  run: RunRecord,
+) => Promise<Pick<SessionRow, "task" | "taskId" | "project" | "step">>
 
 /** The running sessions, newest activity first, with their memory read now (or a few seconds ago). */
-export async function sessionsView(
-  ctx: Ctx,
-  describe: SessionDescriber,
-  memory: MemoryTable = processMemory,
-): Promise<SessionsView> {
+export async function sessionsView(ctx: Ctx, describe: SessionDescriber): Promise<SessionsView> {
   const running = listRuns(ctx.home).filter(listedRun)
-  const table = running.length > 0 ? memory.rows(ctx.clock.now()) : null
+  const table = running.length > 0 ? processMemory.rows(ctx.clock.now()) : null
   const sessions = await Promise.all(
     running.map(async (run): Promise<SessionRow> => {
-      const [verdict, { slice, ...what }] = await Promise.all([
-        sessionVerdict(ctx, run),
-        describe(run),
-      ])
-      const words = verdict.keptOpen === undefined ? STATE_WORDS[verdict.state] : "Idle · kept open"
+      const [verdict, what] = await Promise.all([sessionVerdict(ctx, run), describe(run)])
       return {
         run: run.id,
         generation: run.generation,
         agent: run.agent,
         ...what,
         state: verdict.state,
-        words: verdict.state === "working" ? await workingWords(words, slice) : words,
+        words: verdict.keptOpen === undefined ? STATE_WORDS[verdict.state] : "Idle · kept open",
         idle: verdict.idle,
         keptOpen: verdict.keptOpen ?? null,
         lastTurnAt: lastTurnAt(run),

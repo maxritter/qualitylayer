@@ -5,7 +5,6 @@ export type QuestionDraft = {
   words: string
   files: File[]
   writing: boolean
-  more: boolean
   error: string | null
   answerKind?: AnswerKind | null
   /** The choices ticked so far on a question that takes several. */
@@ -19,7 +18,6 @@ const empty: QuestionDraft = {
   words: "",
   files: [],
   writing: false,
-  more: false,
   error: null,
   picks: [],
 }

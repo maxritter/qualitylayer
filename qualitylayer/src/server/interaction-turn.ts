@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { flattenItems } from "../core/items.ts"
 import { projectRuntimeDir } from "../core/paths.ts"
 import { answeredQuestions, openQuestion, projectedQuestion } from "../core/task/question.ts"
 import { homeQuestionDir } from "../core/task/question-app.ts"
@@ -23,8 +22,6 @@ import {
   handleTurnItemsAgreePost,
 } from "./interaction-turn-items.ts"
 import { answerFileResponse, readAnswerRequest } from "./question-files.ts"
-
-export const turnCapabilities = { batches: true }
 
 async function snapshot(
   ctx: Ctx,
@@ -54,18 +51,6 @@ async function snapshot(
     answered: (await answeredQuestions(ctx, host)).filter((a) => !a.reopened),
     links: batch?.links ?? [],
     items,
-    agreements: flattenItems(items)
-      .filter((i) => i.kind === "done" && !i.children)
-      .map((i) => ({
-        item: i.id,
-        point: Number(i.id.split(":").at(-1)),
-        text: i.what,
-        hash: i.digest ?? i.what,
-        agreedText: i.answer?.kind === "agree" ? i.what : (i.changedFrom ?? null),
-        agreedHash: i.answer?.kind === "agree" ? (i.digest ?? i.what) : null,
-        at: i.answer?.at ?? null,
-        state: i.changedFrom ? "changed" : i.answer?.kind === "agree" ? "agreed" : "open",
-      })),
     receipts: [...(await batchReceipts(ctx, host)), ...(await commentReceipts(ctx, host))],
   }
 }
@@ -80,7 +65,6 @@ export async function turnSnapshot(task: TaskDetail, ctx: Ctx): Promise<TurnSnap
         answered: task.answeredQuestions ?? [],
         links: [],
         items: task.items ?? [],
-        agreements: [],
         receipts: [],
       }
 }

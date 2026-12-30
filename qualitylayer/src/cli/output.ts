@@ -7,7 +7,7 @@ import type { Result, ValidationError } from "../ctx.ts"
 
 function actionFirst(data: Record<string, unknown>): Record<string, unknown> {
   if (data === null || typeof data !== "object") return data
-  const actions = ["helper", "helpers", "wait", "slices_running"]
+  const actions = ["helper", "helpers", "wait"]
   if (!actions.some((key) => Object.hasOwn(data, key))) return data
   return Object.fromEntries([
     ...actions.filter((key) => Object.hasOwn(data, key)).map((key) => [key, data[key]]),

@@ -57,10 +57,9 @@ async function resolveSessionOwner(
   fromFile: boolean,
   payload: { agent_pid?: unknown },
   caller: number,
-  agentPid?: () => number | null,
 ): Promise<ProcessIdentity | null> {
   const parent = fromFile
-    ? (agentPid ?? (await import("../live/record.ts")).ownAgentProcess)()
+    ? (await import("../live/record.ts")).ownAgentProcess()
     : payload.agent_pid === undefined
       ? immediateNativeParent(caller)
       : verifiedNativeParent(payload.agent_pid, caller)
@@ -101,7 +100,6 @@ export async function recordNativeSession(
   payload: { session_id?: unknown; hook_event_name?: unknown; agent_pid?: unknown },
   fallback: string,
   caller: number,
-  agentPid?: () => number | null,
 ): Promise<void> {
   const agent = ctx.env.get("QUALITYLAYER_AGENT")
   const session = payload.session_id
@@ -112,7 +110,7 @@ export async function recordNativeSession(
   const supportedAgent = agent === "pi" || agent === "opencode" || fromFile
   const validSession = typeof session === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(session)
   if (!supportedAgent || !validSession || !SESSION_EVENTS.has(event)) return
-  const own = await resolveSessionOwner(fromFile, payload, caller, agentPid)
+  const own = await resolveSessionOwner(fromFile, payload, caller)
   // A hook file's agent that cannot be found leaves no mark; the hook never fails the agent.
   if (!own && fromFile) return
   if (!own) throw new Error("Cannot verify the native session's process")

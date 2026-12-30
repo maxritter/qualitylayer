@@ -131,7 +131,10 @@ export async function pointStates(ctx: Ctx, task: Task): Promise<PointState[]> {
         ...(last ? [commandProof(last, now)] : await stepProof(ctx, task, point)),
         ...files,
       ]
-      const why = left.get(point.outcome)?.why
+      const open = left.get(point.outcome)
+      // A command that shows the point after it was left closes it.
+      const closed = open !== undefined && last?.exit === 0 && last.at > open.at
+      const why = closed ? undefined : open?.why
       return { point, state: stateOf(proof), proof, ...(why ? { left: why } : {}) }
     }),
   )

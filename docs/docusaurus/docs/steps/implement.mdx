@@ -7,9 +7,9 @@ mdx:
 
 import { Card, CardGroup, Tabs, Tab, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
-Your agent builds the approved Plan the way it works best: its own order, task list, helpers and tools. You do nothing here. Look in when you like, comment on the code, and choose yourself when to commit.
+Your agent splits the approved Plan into slices that can be tried on their own, then builds and tests them with its own helpers and tools. You do nothing here. Look in when you like, comment on the code, and choose yourself when to commit.
 
-<Screenshot name="implement" alt="Implement in the App: what the agent is doing now within its own list, the files it changed and the page you approved, beside the conversation" caption="An example task in a fictional project." />
+<Screenshot name="implement" alt="Implement in the App: the slices with their tasks, what the agent is doing now, the files it changed and the page you approved, beside the conversation" caption="An example task in a fictional project." />
 
 ## Start the build {#start-implement}
 
@@ -61,7 +61,7 @@ A new branch or worktree starts at this checkout's HEAD; a worktree's name sets 
 />
 
 <CardGroup cols={3}>
-  <Card title="What it does now" icon="list-todo">The agent's own list with the step it is at, its helpers and what it last said. An agent that keeps no list shows its last action.</Card>
+  <Card title="Slices and tasks" icon="list-todo">Each slice with its tasks, ticked off as they are done. At the open task: what the agent does now, its helpers and what it last said. A small fix may have no slices.</Card>
   <Card title="What changed" icon="code-xml">The files so far. **Code** opens them as soon as the first one changed; comment on a line, and your agent takes it in as it goes on.</Card>
   <Card title="Your part" icon="message-square">Usually nothing. A matter only you can settle comes as one question, and the build goes on while you answer.</Card>
 </CardGroup>

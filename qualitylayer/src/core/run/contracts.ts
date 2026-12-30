@@ -129,8 +129,6 @@ export type RunSettings = {
   permMode?: string
   typeFrom: "keyPaired" | "anyPaired"
   onQuit: "keep" | "stop"
-  /** Legacy records and clients may carry this field; nothing reads it. */
-  windowMode?: "fold" | "open"
   model?: string
   effort?: string
   /** Server-derived native subagent default, retained for this run's later generations. */

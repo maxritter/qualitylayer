@@ -16,9 +16,8 @@ export const isNeedAvailabilityAnswer = (answer: AnsweredQuestion, needs: readon
 export async function planningQuestionAnswers(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
-  answers?: AnsweredQuestion[],
 ): Promise<AnsweredQuestion[]> {
-  const history = answers ?? (await answeredQuestions(ctx, task))
+  const history = await answeredQuestions(ctx, task)
   const [events, needs] = await Promise.all([readEvents(ctx, task), readNeeds(ctx, task)])
   const approved = events.find(
     (event) => event.event === "gate_approved" && event.from === "plan",

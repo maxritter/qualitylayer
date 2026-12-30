@@ -59,7 +59,6 @@ export async function changesRequested(
   ctx: Ctx,
   task: Task,
   _gate: GateFile | null,
-  comments?: Comment[],
 ): Promise<ChangesRequested | null> {
   // The factory may take the request up in its build stage.
   if (task.stage !== "verify" && task.stage !== "implement") return null
@@ -70,7 +69,7 @@ export async function changesRequested(
   if (last === undefined || last.decision !== "changes") return null
   const at = last.ts as number
   const before = decisions.length > 1 ? (decisions[decisions.length - 2]?.ts as number) : 0
-  const all = comments ?? (await readComments(ctx, task))
+  const all = await readComments(ctx, task)
   const notes = all.filter((c) => isRequestedChangeComment(c, before, at)).map(toChangeNote)
   return notes.length > 0 ? { at, notes } : null
 }

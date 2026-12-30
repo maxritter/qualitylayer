@@ -114,11 +114,12 @@ function filesAt(moment: Moment): Record<string, string> {
   const files = invoiceDatesWalkthrough().files.map(({ path }) => path)
   return {
     [TASK_FILES.plan]: PLAN,
-    [TASK_FILES.implement]: buildText(
-      TITLE,
-      SAID,
-      moment === "impl-light" ? files.slice(0, 2) : files,
-    ),
+    [TASK_FILES.implement]: buildText(TITLE, {
+      slices: [["The date where the customer is", TODO]],
+      ticked: moment === "impl-light" ? 2 : undefined,
+      said: SAID,
+      files: moment === "impl-light" ? files.slice(0, 2) : files,
+    }),
     [TASK_FILES.verify]: resultText(TITLE, {
       why: WHY,
       changed: "The page, the PDF and the email ask one function for the date.",

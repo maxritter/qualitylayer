@@ -22,15 +22,13 @@ export function taskDocPath(task: Pick<Task, "dir">, role: DocRole): string {
 }
 
 /**
- * The text the build and its checks read the plan from, or null before it exists: the Plan, its
- * agents' file (patterns and project checks) and the build's cards together. A reader of the slices
- * and cards takes the cards' own reader, not this text.
+ * The text the project's checks are read from, or null before it exists: the Plan and, for a task of 16.0,
+ * its agents' files. What the agent notes in the build's file never counts.
  */
 export async function planDetailsText(ctx: Ctx, task: Pick<Task, "dir">): Promise<string | null> {
   const paths = [
     taskDocPath(task, "plan"),
     join(task.dir, agentFileOf("plan")),
-    taskDocPath(task, "implement"),
     join(task.dir, agentFileOf("implement")),
   ]
   const texts: string[] = []

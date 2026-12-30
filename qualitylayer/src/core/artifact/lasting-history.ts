@@ -1,8 +1,7 @@
 // A lasting artifact's history is git's: `git log` of the folder its files are in. It is kept in memory
 // per artifact while HEAD and the folder stay as they were, so reading it again, and an open App that
 // asks again on every file event, run no git at all. HEAD is read from `.git` without a process.
-// A commit that a QualityLayer task recorded (`slice-commits.json`, written by `commit slice` and by
-// a fold) carries the task's id and title.
+// A commit that a QualityLayer task recorded (`slice-commits.json`, git/own-commits.ts) carries the task's id and title.
 
 import { join, resolve } from "node:path"
 import type { Ctx } from "../../ctx.ts"
@@ -161,7 +160,7 @@ async function recordedShas(ctx: Ctx, runtimeDir: string): Promise<string[]> {
   return shas
 }
 
-/** Who made which commit: the tasks' own records of the commits `commit slice` and a fold made. */
+/** Who made which commit: the tasks' own records of their commits. */
 export async function commitOwners(
   ctx: Ctx,
   tasks: { id: string; title: string; runtimeDir: string }[],

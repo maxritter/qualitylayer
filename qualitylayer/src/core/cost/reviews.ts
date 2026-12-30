@@ -16,6 +16,7 @@ export type ReviewCost = {
    * `question`: a fresh helper answered questions on lines of the change (review/answers.ts);
    * `another`: a reviewer asked from the Review workspace (review/another.ts);
    * `stage`: a review of a factory's own stage by another agent.
+   * Until version 17: `build`, the review 16.0 asked for while the build ran.
    */
   point: "plan" | "build" | "verify" | "question" | "another" | "stage"
   by: NativeAgent

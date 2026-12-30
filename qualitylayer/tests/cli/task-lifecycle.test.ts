@@ -266,7 +266,7 @@ test("words that take the approvals off one task count for that task alone, and 
   const past = "No approvals for Refund letters any more."
   const ctx = await chat(one, all, past)
   const off = (task: Task, words: string) =>
-    message(ctx, ["set", "--task", task.slug, "gates=autonomous", "--asked", words])
+    message(ctx, ["set", "--task", task.slug, "gates=none", "--asked", words])
   const setting = async (words: string) => {
     const set = await settingsCmd(ctx, ["set", "gateMode", "autonomous", "--asked", words])
     return set.ok ? "" : set.error.message

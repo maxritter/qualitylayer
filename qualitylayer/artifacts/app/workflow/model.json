@@ -1,5 +1,5 @@
 {
-  "$comment": "The Workflow model's data, checked by `bun run check:models` against core/flow.ts (steps), core/task/stages.ts (exits) and core/docs/names.ts (files). A step the person approves can have a drawn page (`page`: a task artifact with that name, core/stop/names.ts). `sections` are the headings of its Markdown file with their writer: 01-plan.md starts from core/docs/plan-file.ts, the other two are written by core/stop/step-files.ts. `proposed` lists each difference the model is ahead of the code with; the check reports it as planned, and an entry goes when its difference is gone.",
+  "$comment": "The Workflow model's data, checked by `bun run check:models` against core/flow.ts (steps), core/task/stages.ts (exits) and core/docs/names.ts (files). A step the person approves can have a drawn page (`page`: a task artifact with that name, core/stop/names.ts). `sections` are the headings of its Markdown file with their writer: 01-plan.md starts from core/docs/plan-file.ts, 02-implement.md is the agent's slices with QualityLayer's part below them (core/stop/build-file.ts), and core/stop/step-files.ts writes 03-verify.md. `proposed` lists each difference the model is ahead of the code with; the check reports it as planned, and an entry goes when its difference is gone.",
   "steps": [
     {
       "id": "plan",
@@ -35,6 +35,7 @@
         "to": "Verify"
       },
       "sections": [
+        { "h": "The slices, one heading each", "w": "agent" },
         { "h": "What was done", "w": "ql" },
         { "h": "Changed files", "w": "ql" }
       ]

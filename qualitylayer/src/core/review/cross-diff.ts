@@ -1,4 +1,4 @@
-// Computing build scopes and writing change diffs for build and verification review briefs.
+// Writes the change a reviewer reads to a file.
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
@@ -7,33 +7,10 @@ import { codeDiff } from "../git/code-specs.ts"
 import { taskChange } from "../git/task-change.ts"
 import { type TaskCommitDiff, taskCommitDiff, taskDiffArgs } from "../git/task-diff.ts"
 import { verifyPatchArgs, verifyTrackedPaths, verifyUntrackedPaths } from "../git/verify-range.ts"
-import { shellQuote } from "../shell.ts"
 import type { Task } from "../task/store.ts"
 
 /** Paths handed to one git call, so a huge change stays under the command line's limit. */
 const PATHS_PER_CALL = 200
-
-/** The finished slices a build review reads, and the files their cards name. */
-export type BuildScope = { slices: number[]; files: string[] }
-
-const buildScopePath = (task: Pick<Task, "runtimeDir">) =>
-  join(task.runtimeDir, "review-build-scope.json")
-
-export async function readBuildScope(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-): Promise<BuildScope | null> {
-  try {
-    const parsed = JSON.parse(await ctx.fs.readFile(buildScopePath(task))) as Partial<BuildScope>
-    if (!Array.isArray(parsed.files) || !Array.isArray(parsed.slices)) return null
-    return {
-      slices: parsed.slices.filter((n): n is number => typeof n === "number"),
-      files: parsed.files.filter((f): f is string => typeof f === "string"),
-    }
-  } catch {
-    return null
-  }
-}
 
 type Patch = { paths: string[]; text: string }
 
@@ -67,25 +44,6 @@ async function diffOf(
   return { paths, text }
 }
 
-async function buildPatch(
-  ctx: Ctx,
-  repo: string,
-  range: string,
-  files: string[],
-): Promise<Patch | null> {
-  const changed = new Set<string>()
-  const untracked = new Set<string>()
-  for (let i = 0; i < files.length; i += PATHS_PER_CALL) {
-    const slice = files.slice(i, i + PATHS_PER_CALL)
-    const tracked = await verifyTrackedPaths(ctx, repo, range, slice)
-    const fresh = await verifyUntrackedPaths(ctx, repo, slice)
-    if (!tracked || !fresh) return null
-    for (const path of tracked) changed.add(path)
-    for (const path of fresh) untracked.add(path)
-  }
-  return diffOf(ctx, repo, range, { tracked: [...changed], untracked })
-}
-
 /** A path may have both a committed patch and a local delta. Count it once, but keep both. */
 async function verifyPatch(
   ctx: Ctx,
@@ -114,32 +72,20 @@ async function verifyPatch(
   }
 }
 
-export async function changeSection(
-  ctx: Ctx,
-  task: Task,
-  range: string,
-  { scope }: { scope?: BuildScope } = {},
-): Promise<string> {
-  const name = scope !== undefined ? "build" : "verify"
-  const owned = scope === undefined ? await taskCommitDiff(ctx, task) : null
-  const patch = scope
-    ? await buildPatch(ctx, task.repoRoot, range, scope.files)
-    : await verifyPatch(ctx, task, range, owned)
+export async function changeSection(ctx: Ctx, task: Task, range: string): Promise<string> {
+  const owned = await taskCommitDiff(ctx, task)
+  const patch = await verifyPatch(ctx, task, range, owned)
   if (!patch) {
-    const command = scope
-      ? `git diff ${range} -- ${scope.files.map(shellQuote).join(" ")}`
-      : (owned?.command ?? codeDiff(range))
-    const local = scope
-      ? ""
-      : ` Also check \`${codeDiff("HEAD")}\` and untracked files with \`git ls-files --others --exclude-standard -- . ':(exclude)docs/plans/**'\`.`
-    return `## The change\n\nRun \`${command}\` in \`${task.repoRoot}\` to see it.${local}`
+    const command = owned?.command ?? codeDiff(range)
+    return (
+      `## The change\n\nRun \`${command}\` in \`${task.repoRoot}\` to see it.` +
+      ` Also check \`${codeDiff("HEAD")}\` and untracked files with \`git ls-files --others --exclude-standard -- . ':(exclude)docs/plans/**'\`.`
+    )
   }
   const { paths, text } = patch
-  if (scope !== undefined && paths.length === 0)
-    return "## The change\n\nThe files of the finished slices show no change against the build's base."
   const folder = join(task.dir, REVIEWS_DIR)
   await ctx.fs.mkdir(folder)
-  const file = join(folder, `${name}-change.diff`)
+  const file = join(folder, "verify-change.diff")
   await ctx.fs.writeFile(file, text)
   return `## The change\n\nThe change is written to \`${file}\` (${paths.length} file${paths.length === 1 ? "" : "s"}).`
 }

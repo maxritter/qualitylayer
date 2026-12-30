@@ -44,10 +44,6 @@ export type CommentHandling = {
   agent: string
   /** What the agent is at, while it is busy ("Research"). */
   busyWith?: string
-  /** When a helper steps in if the session has not read the comment (ms epoch); only while unread. */
-  helperDueAt?: number
-  /** The agent runs outside the App and was told of the comment in its own window. */
-  told?: true
   /** A helper gave the answer, not the working agent. */
   by?: "helper"
   /** The helper answering now: who, and its latest step. */
@@ -99,8 +95,6 @@ function pendingCommentHandling(
     phase: ctx.reach === "waiting" ? "sent" : "queued",
     since: c.created,
     ...(ctx.busyWith !== undefined && ctx.reach === "busy" ? { busyWith: ctx.busyWith } : {}),
-    helperDueAt: c.created + (ctx.deadline ?? pickDeadline(ctx.reach)),
-    ...(c.told !== undefined ? { told: true as const } : {}),
   }
 }
 

@@ -95,7 +95,6 @@ function buildProjectGroup(args: {
       : [],
     foldOpen: showFold && foldOpen,
     sign: foldedSignOf(allOpen, input.managed, now),
-    openCount: allOpen.length,
     empty,
     quiet: allOpen.length === 0,
   }
@@ -153,9 +152,7 @@ export function projectView(input: ProjectViewInput): ProjectView {
   return {
     groups,
     hidden: ordered.filter((p) => hiddenIds.has(p.id)).map((p) => projectFacts(p, looks)),
-    quietCount,
     quietNote: filtering && filter.project === "" ? quietNote(quietCount, filter.need) : null,
-    filtering,
     empty: known.length === 0,
   }
 }

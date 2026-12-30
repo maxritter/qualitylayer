@@ -21,6 +21,7 @@ import {
 import { bad, badCause, flagValue, positionalArgs } from "./factory-cli-shared.ts"
 import { groupsText, stageGroups } from "./factory-parameters.ts"
 import { splitAsked, withWords } from "./shared.ts"
+import { defaultLoosens } from "./task-start-factory.ts"
 
 /** The repository at `path` (default: here), as a defaults target. */
 export async function repoAt(ctx: Ctx, path?: string) {
@@ -146,31 +147,42 @@ function defaultsReply(
   }
 }
 
-/** `factory default-for <global|project> <ref|default> [--project <path>]`. */
-export async function handleDefaultFor(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+/** `factory default-for <global|project> <ref|default> [--project <path>] [--asked "<their words>"]`. */
+export async function handleDefaultFor(ctx: Ctx, words: string[]): Promise<Result<unknown>> {
+  const { asked, rest: args } = splitAsked(words)
   const [scope, ref] = positionalArgs(args, ["--project"])
   if ((scope !== "global" && scope !== "project") || !ref)
     return bad(
       "usage: qualitylayer factory default-for <global|project> <ref|default> [--project <path>]",
     )
-  let projectId: string | undefined
-  if (scope === "project") {
-    const path = flagValue(args, "--project")
-    const repo = await resolveRepo(path ? { ...ctx, env: { ...ctx.env, cwd: () => path } } : ctx)
-    if (!repo.ok) return repo
-    // As `task start` does: the checkout this runs in becomes a known project.
-    await registerProject(ctx, repo.data)
-    projectId = repo.data.id
-  }
-  const saved = await setDefaultFactory(ctx, scope, ref, projectId)
+  const path = flagValue(args, "--project")
+  const place = path ? { ...ctx, env: { ...ctx.env, cwd: () => path } } : ctx
+  const command = typedAs(["factory", "default-for", ...args])
+  const agreed = await mayLoosen(ctx, await defaultLoosens(place, ref), { asked, command })
+  return agreed.ok ? saveDefault(ctx, place, scope, ref) : agreed
+}
+
+async function saveDefault(
+  ctx: Ctx,
+  place: Ctx,
+  scope: "global" | "project",
+  ref: string,
+): Promise<Result<unknown>> {
+  const repo = scope === "project" ? await resolveRepo(place) : null
+  if (repo?.ok === false) return repo
+  // As `task start` does: the checkout this runs in becomes a known project.
+  if (repo !== null) await registerProject(ctx, repo.data)
+  const saved = await setDefaultFactory(ctx, scope, ref, repo?.data.id)
   if (!saved.ok) return saved
-  if (saved.data.cleared)
-    return {
-      ...saved,
-      terminalText: `${scope === "project" ? "This project follows the default again" : "The default is the built-in one again"}: ${saved.data.factoryId} starts new tasks`,
-    }
+  const { cleared, factoryId } = saved.data
+  const back =
+    scope === "project"
+      ? "This project follows the default again"
+      : "The default is the built-in one again"
   return {
     ...saved,
-    terminalText: `${saved.data.factoryId} is now the ${scope === "global" ? "global" : "project"} default for new tasks`,
+    terminalText: cleared
+      ? `${back}: ${factoryId} starts new tasks`
+      : `${factoryId} is now the ${scope} default for new tasks`,
   }
 }

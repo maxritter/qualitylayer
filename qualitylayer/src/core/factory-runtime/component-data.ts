@@ -11,7 +11,7 @@ import type {
   FactoryDiagnostic,
 } from "../../factory-contracts.ts"
 import { renderFallbackMarkdown } from "../factory/component-render.ts"
-import type { ComponentEnginePort } from "../factory/ports.ts"
+import type { componentEngine } from "../factory/index.ts"
 import { resolveContainedPath } from "./paths.ts"
 import { extractQlDataFences } from "./ql-data-fences.ts"
 
@@ -66,7 +66,7 @@ function explicitSectionData(input: SectionInput): SectionData {
 /** The data as the component engine reads it; null when it cannot. */
 function engineSectionData(
   input: SectionInput,
-  port: Pick<ComponentEnginePort, "resolveSectionData">,
+  port: Pick<typeof componentEngine, "resolveSectionData">,
 ): SectionData | null {
   try {
     const res = port.resolveSectionData({
@@ -128,7 +128,7 @@ function parsedSectionData(input: SectionInput): SectionData {
  */
 export function projectComponentSection(
   input: SectionInput,
-  port?: Pick<ComponentEnginePort, "resolveSectionData">,
+  port?: Pick<typeof componentEngine, "resolveSectionData">,
 ): { view: ComponentSectionView; diagnostics: FactoryDiagnostic[] } {
   const { data, fallbackMarkdown, diagnostics } =
     input.explicitData !== undefined

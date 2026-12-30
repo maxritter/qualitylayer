@@ -27,10 +27,7 @@ export type BuiltinBlueprintName = (typeof BUILTIN_BLUEPRINT_NAMES)[number]
 export const STANDARD_BLUEPRINT_VERSION = "1.0.0"
 
 /** Extracts all files of one built-in blueprint from `#factory-components`, excluding `component.yaml`. */
-export function readBuiltinBlueprintFiles(
-  name: BuiltinBlueprintName = "standard",
-  options?: { includeComponentManifest?: boolean },
-): {
+export function readBuiltinBlueprintFiles(name: BuiltinBlueprintName = "standard"): {
   files: Record<string, RawTreeFile>
   treeDigest: string
 } {
@@ -39,7 +36,7 @@ export function readBuiltinBlueprintFiles(
   for (const entry of catalog.files) {
     if (!entry.path.startsWith(prefix)) continue
     const relPath = entry.path.slice(prefix.length)
-    if (!options?.includeComponentManifest && relPath === "component.yaml") continue
+    if (relPath === "component.yaml") continue
     files[relPath] = { content: entry.text, sha256: entry.sha256 }
   }
   if (!files["factory.yaml"]) {

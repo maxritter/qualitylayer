@@ -43,7 +43,7 @@ async function seats(changed: string[], given: Given = {}) {
   return (await reviewersDue(w.ctx, await w.load(task.slug))).seats
 }
 
-test("a small change has no reviewer; a sensitive place, a trust boundary, many files or many lines bring one", async () => {
+test.concurrent("a small change has no reviewer; a sensitive place, a trust boundary, many files or many lines bring one", async () => {
   expect(await seats(["src/main.ts"])).toEqual([])
   expect(await seats(files(8))).toEqual([])
   expect(await seats(files(9))).toEqual(["independent"])
@@ -63,7 +63,7 @@ test("a small change has no reviewer; a sensitive place, a trust boundary, many 
   expect(await seats(["src/main.ts"], { plan })).toEqual(both)
 })
 
-test("the person's setting and words count over the size of a change", async () => {
+test.concurrent("the person's setting and words count over the size of a change", async () => {
   const sensitive = ["src/auth/session.ts"]
   expect(await seats(sensitive, { mode: "off" })).toEqual(["security"])
   expect(await seats(sensitive, { mode: "off", words: ["-security"] })).toEqual([])
@@ -100,7 +100,7 @@ async function built(config: Parameters<typeof writeConfig>[1], file?: string) {
   return { ...w, slug: task.slug, chat, done, answer, page }
 }
 
-test("with helpers set to this session its own reading proves nothing and is never called fresh", async () => {
+test.concurrent("with helpers set to this session its own reading proves nothing and is never called fresh", async () => {
   const w = await built(
     {
       independentReview: { enabled: true, mode: "always" },
@@ -145,7 +145,7 @@ test("with helpers set to this session its own reading proves nothing and is nev
   })
 })
 
-test("a review of an empty change says that nothing was changed", async () => {
+test.concurrent("a review of an empty change says that nothing was changed", async () => {
   const w = await built({ independentReview: { enabled: false, mode: "off" } })
   for (const point of ["1", "2"])
     unwrap(await evidenceCmd(w.chat, ["add", "--point", point, "--", "true"]))
@@ -154,7 +154,7 @@ test("a review of an empty change says that nothing was changed", async () => {
   for (const text of [opened.say, await w.page()]) expect(text).toContain("Nothing was changed")
 })
 
-test("a finding left open and a reviewer that never answers reach the person with their reasons", async () => {
+test.concurrent("a finding left open and a reviewer that never answers reach the person with their reasons", async () => {
   const w = await built({ independentReview: { enabled: true, mode: "auto" } }, "src/auth/login.ts")
   const { start = [] } = await w.done()
   const [first, second] = start

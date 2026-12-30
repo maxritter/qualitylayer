@@ -27,7 +27,6 @@ export type Block = (
       slug?: string | undefined
       level?: number
       table?: true
-      paragraph?: true
       rows?: Row[]
       ordered?: boolean
       qa?: QaRow[]

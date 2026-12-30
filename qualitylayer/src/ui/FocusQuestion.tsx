@@ -12,17 +12,12 @@
 // "Approve the Plan?".
 
 import { Asking } from "./focus-question-asking.tsx"
-import {
-  type FocusQuestionProps,
-  type QuestionActions,
-  useFocus,
-  useQuestionCard,
-} from "./focus-question-model.ts"
+import { type FocusQuestionProps, type QuestionActions, useFocus } from "./focus-question-model.ts"
 import { Answered, Approved, ChangeCard } from "./focus-question-receipts.tsx"
 import "./turn/question-batch.css"
 import "./turn/question-focus.css"
 
-export { ChangeCard, type QuestionActions, useFocus, useQuestionCard }
+export { ChangeCard, type QuestionActions, useFocus }
 
 export function FocusQuestion(props: FocusQuestionProps) {
   const { focus } = props

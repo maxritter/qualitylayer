@@ -121,18 +121,14 @@ export const memoryApi: MemoryApi = {
     call("/api/memory/import/pilot", { method: "POST", body: JSON.stringify(input) }),
 }
 
-/** Additive build API. Kept separate so demo and test implementations of Api remain valid. */
+/** The turn, the shell and the documents of a task, kept apart from `Api`: the demo has its own. */
 export const interactionApi = {
   task: (id: string) =>
-    call<{ interaction: import("../interaction/contracts.ts").InteractionSnapshot }>(
+    call<{ turn: import("../interaction/contracts.ts").TurnSnapshot }>(
       `/api/tasks/${enc(id)}/interaction`,
-    ).then((r) => r.interaction),
-  taskRoute: <T>(
-    id: string,
-    lane: "turn" | "shell" | "docs" | "steps",
-    action: string,
-    init?: RequestInit,
-  ) => call<T>(`/api/tasks/${enc(id)}/interaction/${lane}/${action}`, init),
+    ).then((r) => r.turn),
+  taskRoute: <T>(id: string, lane: "turn" | "shell" | "docs", action: string, init?: RequestInit) =>
+    call<T>(`/api/tasks/${enc(id)}/interaction/${lane}/${action}`, init),
   shell: <T>(action: string, init?: RequestInit) =>
     call<T>(`/api/interaction/shell/${action}`, init),
 }

@@ -4,7 +4,6 @@ import { isTaskDraftTarget, type MessageDraft } from "./agent-window/conversatio
 import type { TaskDetail } from "./api.ts"
 import { artifactFileOfView } from "./artifact/TaskArtifact.tsx"
 import { setDocumentFullSize, setDocumentRecord, setDocumentReturn } from "./docs/mode.ts"
-import { useFocus, useQuestionCard } from "./FocusQuestion.tsx"
 import { useFollowOpenedGate } from "./gate-follow.ts"
 import type { Route } from "./hooks-route.ts"
 import { defaultDoc, pendingGate } from "./model.ts"
@@ -184,7 +183,6 @@ const leaveOnDocument =
 export function useTaskViewController(props: TaskViewProps) {
   const { contextTarget, api, go, reload } = props
   const m = useTaskViewModeAndData(props)
-  const [diffOpen, setDiffOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const docState = useTaskDocReaderState({
     task: m.task,
@@ -208,12 +206,8 @@ export function useTaskViewController(props: TaskViewProps) {
     view: m.view,
     isDoc: m.isDoc,
     stepDoc: m.stepDoc,
-    readsFile: m.readsFile,
-    turnLayoutReady: m.turnLayoutReady,
     contentData: m.content.data,
-    answers: m.answers,
     tabTurn,
-    statusNow: Date.now(),
   })
   const docMenu = useTaskDocMenu({
     closed: derived.closed,
@@ -231,8 +225,6 @@ export function useTaskViewController(props: TaskViewProps) {
     go,
     setConfirmDelete,
   })
-  const focus = useFocus(m.task, m.view)
-  const card = useQuestionCard()
   const goToStatus = () =>
     goToTaskStatus({
       task: m.task,
@@ -253,8 +245,6 @@ export function useTaskViewController(props: TaskViewProps) {
     : undefined
   return {
     ...m,
-    diffOpen,
-    setDiffOpen,
     confirmDelete,
     setConfirmDelete,
     docState,
@@ -270,8 +260,6 @@ export function useTaskViewController(props: TaskViewProps) {
     handoff,
     openDoc,
     ...actions,
-    focus,
-    card,
     goToStatus,
     activeTurnFocus,
   }

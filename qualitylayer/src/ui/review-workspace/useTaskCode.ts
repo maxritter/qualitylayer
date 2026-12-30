@@ -9,8 +9,6 @@ import { useQuery } from "../hooks.ts"
 import { WALKTHROUGH_READ_MS } from "../steps/verify/use-walkthrough.ts"
 import { loadWalkthrough, type WalkthroughApi } from "../timeline/walkthrough-api.ts"
 import { type CodeChange, codeChange, filesInChange } from "./code-change.ts"
-import { lineComments } from "./line-drafts.ts"
-import { viewedCount } from "./workspace-model.ts"
 
 export type TaskCode = {
   taskId: string
@@ -18,10 +16,6 @@ export type TaskCode = {
   change: CodeChange | null
   /** How many files the Code side lists. */
   files: number
-  /** How many of them this person marked viewed, unchanged since. */
-  read: number
-  /** Their own line comments that wait for the decision. */
-  comments: number
 }
 
 let shared: TaskCode | null = null
@@ -55,13 +49,10 @@ export function useTaskCodeRead({
   api,
   task,
   activity,
-  marked,
 }: {
   api: WalkthroughApi
   task: TaskDetail
   activity: number
-  /** Moves when the workspace closes: Viewed marks were set in it. */
-  marked: number
 }) {
   const query = useQuery(
     () => loadWalkthrough(api, task.id),
@@ -81,16 +72,13 @@ export function useTaskCodeRead({
     last.current = { read: query.data, change: same ? before : now }
   }
   const { change } = last.current
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `marked` counts the Viewed marks again
   useEffect(() => {
     share({
       taskId: task.id,
       change,
       files: change === null ? 0 : filesInChange(change),
-      read: change === null ? 0 : viewedCount(task.id, change),
-      comments: lineComments(task).length,
     })
-  }, [task, change, marked])
+  }, [task, change])
   useEffect(() => () => share(null), [])
   return { change, error: query.error, loading: query.loading, reload: query.reload }
 }

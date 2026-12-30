@@ -3,7 +3,7 @@
 // stage out of rounds.
 
 import type { ReactElement } from "react"
-import type { Api, DocSections, TaskDetail } from "../../api.ts"
+import type { Api, TaskDetail } from "../../api.ts"
 import { useNow } from "../../hooks.ts"
 import { AgentTurn } from "../../shell/AgentTurn.tsx"
 import type { StepDocument } from "../../step-page/document.ts"
@@ -26,7 +26,6 @@ export type StageProgressProps = {
   view: StagePlace
   /** The step's own file and its sections, as last seen whole. */
   document: StepDocument | null
-  sections: DocSections | null
   /** What its page puts into the task's two rows. */
   frame: Omit<StageFrameProps, "children">
   api?: Api | undefined

@@ -29,7 +29,6 @@ import { launchModelOptions } from "./settings/Defaults.tsx"
 import type { StartServices } from "./start-context.ts"
 
 export type BuildLaunchSelection = {
-  answers?: "app" | "terminal"
   agent: StartAgent
   model: string
   effort: StartEffort
@@ -177,7 +176,6 @@ export function buildSelectionFor(opts: {
 }): BuildLaunchSelection {
   if (!opts.inApp) {
     return {
-      answers: opts.answers,
       agent: "other",
       model: "",
       effort: "high",
@@ -187,7 +185,6 @@ export function buildSelectionFor(opts: {
     }
   }
   return {
-    answers: opts.answers,
     agent: opts.agent,
     model: opts.choice.model,
     effort: opts.choice.effort,

@@ -1,14 +1,6 @@
 /* Request review (App Model: get-approval-final, plan-pr-draft-preview): its button before Approve and
    the draft for another host. */
 @layer components {
-  .q-ga {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-}
-@layer components {
   .q-portable-pr {
     width: min(760px, calc(100vw - 24px));
     max-width: none;

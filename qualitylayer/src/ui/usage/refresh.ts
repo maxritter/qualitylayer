@@ -32,16 +32,11 @@ async function refreshVisibleUsage(claude: boolean): Promise<void> {
 }
 
 /** The existing visible App clock checks; the shared source owns the five-minute provider cadence. */
-export function useVisibleUsageRefresh(
-  now: number,
-  enabled: boolean,
-  claude = true,
-  refresh = refreshVisibleUsage,
-): void {
+export function useVisibleUsageRefresh(now: number, enabled: boolean, claude: boolean): void {
   const checked = useRef(Number.NEGATIVE_INFINITY)
   useEffect(() => {
     if (!enabled || document.visibilityState === "hidden" || now - checked.current < 60_000) return
     checked.current = now
-    void refresh(claude).catch(() => {})
-  }, [now, enabled, claude, refresh])
+    void refreshVisibleUsage(claude).catch(() => {})
+  }, [now, enabled, claude])
 }

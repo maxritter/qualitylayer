@@ -207,7 +207,7 @@ function DesignWorkspace({
         title={title}
         model={model}
         screens={screens}
-        shown={active ? { screen: active, variantId, playHotspots } : undefined}
+        shown={active ? { screen: active } : undefined}
         zoom={onScreen && active ? zoom : undefined}
         feedback={onPlaces ? { on: selecting, onToggle: toggleFeedback } : undefined}
         frame={frame}

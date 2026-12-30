@@ -120,7 +120,6 @@ export type BoardTargetMachine = {
     currentBranch: string | null
     onTargetBranch: boolean
     aheadOfOrigin: number
-    originExists: boolean
   }
 }
 

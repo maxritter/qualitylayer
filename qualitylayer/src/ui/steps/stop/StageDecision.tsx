@@ -92,11 +92,7 @@ export function StageDecision({
         ...(decision === "changes-requested" && note !== "" ? { remark: note } : {}),
       }),
     )
-  useMainShortcut(
-    publish
-      ? undefined
-      : { label: "Approve", disabled: off, onClick: () => void decide("approved") },
-  )
+  useMainShortcut(publish ? undefined : { disabled: off, onClick: () => void decide("approved") })
   const asks = def?.prompt ?? `Review ${stage.displayName}`
 
   return (

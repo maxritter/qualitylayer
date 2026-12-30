@@ -12,6 +12,8 @@ Fill in `{plan_doc}`: what will be different and for whom; **Done means**, numbe
 
 ## Build
 
+Unless it is a small fix, cut the plan into slices before you write code: each something that can be tried on its own, with a few tasks below, as a checklist in `{implement_doc}` (`## 1. <slice>`, below it `- [ ] <task>`). The person follows the build there, so tick each task off as soon as it is done. Change the slices whenever you like; nothing checks them.
+
 Build it and test it as you would for yourself, in the running product where there is one, and leave the changes in the working tree. Fix what stands in the way, also a check that was red before. What you decided yourself you may change: say so with `qualitylayer plan amend --by agent --note "<what and why>"`. What they approved changes only with them: ask, then `--by user --asked "<their words>"`. If only the person can help (a login, a right, a contradiction in the request), ask and go on with the rest.
 
 ## Show
@@ -22,7 +24,7 @@ While you test, keep what proves each point of Done means: `qualitylayer evidenc
 
 They are what the person reads; everything else is reference. Draw them in the project's own look, as any artifact they would ask for, so that a colleague gets it in a minute: led by screens, real examples and before beside after, with a simple diagram where it explains more than a sentence, and few words between.
 
-- **The plan's page** (`qualitylayer artifact new {plan_page_name}`) shows everything people will see, do or get differently, and nothing about how you will prove it.
+- **The plan's page** (`qualitylayer artifact new {plan_page_name}`) shows everything people will see, do or get differently, and nothing about how you will prove it. Where the change touches something that exists, show it before and after, side by side: people see a difference faster than they read it. Before is what is really there today, a picture of the running product (`qualitylayer evidence shot <name> --url <local address>`) or the structure, interface or numbers as the code has them; after is the same view with the change. Something new has no before.
 - **The result's page** (`qualitylayer artifact new {result_page_name}`) opens with what people can do now, then the moments of the running product that show it, cut to the part that matters. After that, short: what was checked and what did not run, what the reader has to decide or merge first, the few files worth reading. How a problem was found belongs on no page. Its words become the pull request's.
 
 The App shows the whole page, light and dark, 650 to 1200 px wide: no viewport heights, nothing fixed. Others may read it, so no local paths or notes to yourself. These marks work: `<img data-ql-evidence="evidence/<file>">` for a recorded screenshot, `<pre class="mermaid">` for a diagram (no colours of your own), `data-ql-view="<caption>"` on each view of a switch, `data-ql-code="<changed file>"` on a part that opens its code. `qualitylayer artifact check <name> --render` draws it whole in both themes: look at the pictures.

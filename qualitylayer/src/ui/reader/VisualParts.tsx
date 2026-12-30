@@ -70,14 +70,12 @@ export function embeddedDialogStyle(
   open: boolean,
   returnFocus: RefObject<HTMLElement | null> | undefined,
   base: CSSProperties | undefined,
-  env?: { embedded: boolean; innerHeight: number },
 ): CSSProperties | undefined {
   if (!open) return base
   const frame =
-    env ??
-    (typeof window === "undefined"
+    typeof window === "undefined"
       ? { embedded: false, innerHeight: 0 }
-      : { embedded: window.self !== window.top, innerHeight: window.innerHeight })
+      : { embedded: window.self !== window.top, innerHeight: window.innerHeight }
   if (!frame.embedded || frame.innerHeight <= TALL_IFRAME_MIN) return base
   const triggerTop = returnFocus?.current?.getBoundingClientRect().top ?? 80
   const maxTop = Math.max(24, frame.innerHeight - EMBEDDED_DIALOG_HEIGHT - 40)

@@ -9,8 +9,6 @@ export type DiagramItem = {
   kind: DiagramKind
   /** The Mermaid source. */
   code: string
-  /** The one caption line under it; empty when none was written. */
-  caption: string
 }
 
 const diagramKind = (code: string, title: string): DiagramKind => {
@@ -120,7 +118,6 @@ export function diagramsOf(markdown: string): DiagramItem[] {
       title: distinctTitle(title || `${KIND_WORDS[kind]} ${ordinal}`, used),
       kind,
       code,
-      caption: item.caption,
     })
   }
   return out

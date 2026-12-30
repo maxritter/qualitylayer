@@ -65,12 +65,10 @@ export function mergeEvents(
 
 /** What the view holds of one session between polls. */
 export type Loaded = {
-  agent: ConversationSnapshot["agent"]
   source: ConversationSnapshot["source"]
   events: ConversationEvent[]
   usage?: ConversationUsage
   state?: ConversationSnapshot["state"]
-  cursor: string
   truncated: boolean
   /** Older turns the server still has before the first event held; "Show earlier" reads them. */
   earlier?: EarlierTurns
@@ -107,11 +105,9 @@ export function applySnapshot(before: Loaded | undefined, snapshot: Conversation
     workers: snapshot.workers ?? [],
     workersIncomplete: snapshot.workersIncomplete === true,
     hasMore: snapshot.hasMore === true,
-    agent: snapshot.agent,
     source: snapshot.source,
     usage: snapshot.usage,
     state: snapshot.state ?? before?.state,
-    cursor: snapshot.cursor,
     truncated: snapshot.truncated || (before?.truncated ?? false) || dropped,
     ...held,
   }

@@ -1,6 +1,6 @@
-// The words of a task row: what titles it and the line under its name, from the status the row was given.
+// The words of a task row: the line under its name, from the status the row was given.
 
-import { doingWords, type LiveRow } from "../../core/interaction-shell/status.ts"
+import { doingWords } from "../../core/interaction-shell/status.ts"
 import { agentName, agoShort } from "../../core/live/liveness.ts"
 import type { AgentStatus } from "../../interaction/contracts.ts"
 import type { TaskSummary } from "../api.ts"
@@ -23,7 +23,6 @@ export type RowContext = {
   atWork: boolean
   prWords: string | null
   managed: string | undefined
-  session: LiveRow | null
   /** "2 questions" while the Plan's questions are open: they come before the agent's own state. */
   questions: string | null
 }
@@ -46,14 +45,6 @@ function fixedWords(context: RowContext): string | undefined {
   if (context.task.earlier === true) return EARLIER_WORDS
   if (context.task.archived) return ARCHIVED_WORDS
   return context.prWords ?? context.managed
-}
-
-export function titleWords(context: RowContext): string {
-  const fixed = fixedWords(context)
-  if (fixed !== undefined) return fixed
-  const { task, now, atWork, shell, interaction, status } = context
-  if (atWork && shell.state !== "quiet") return doingWords(task, now)
-  return interaction ? inTerminal(statusWords(task, shell), context) : status.row.words
 }
 
 /** An agent that went quiet, or stopped, on the task. */

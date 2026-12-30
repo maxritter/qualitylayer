@@ -9,7 +9,6 @@ import type {
   ResolvedFactoryRun,
   StageAttemptRecord,
 } from "../../factory-contracts.ts"
-import type { FactoryOutboxIntent } from "../factory-runtime/pin-store.ts"
 import type { GateMode } from "../flow.ts"
 import type { Move, MoveState } from "../next/moves.ts"
 import type { NextPayload } from "../next/shared.ts"
@@ -109,7 +108,6 @@ export type ReducerResult =
       applied: boolean
       duplicate: boolean
       run: ResolvedFactoryRun
-      intents: FactoryOutboxIntent[]
     }
   | {
       ok: false

@@ -131,10 +131,7 @@ export interface RunAdapter {
 type RunContextValue = {
   loaded: boolean
   runs: RunWindow[]
-  openRuns: RunWindow[]
-  selected: RunWindow | undefined
   select(id: string): void
-  close(id: string): void
   refresh(): Promise<void>
   start(request: RunStart, files?: readonly File[]): Promise<RunWindow>
   control(id: string, request: RunControlRequest): Promise<RunWindow | undefined>

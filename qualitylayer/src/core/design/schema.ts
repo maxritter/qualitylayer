@@ -120,7 +120,6 @@ export type DesignFlow = {
   status?: "draft" | "confirmed"
   locked?: boolean
   parentFlowId?: string
-  branchFrom?: string
   steps: FlowStep[]
 }
 

@@ -12,11 +12,10 @@ import {
   openLock,
   tryNativeLock,
 } from "./posix-ffi.ts"
-import { bounded, fileVersion, probe, snapshot, stream } from "./posix-read.ts"
+import { fileVersion, probe, snapshot, stream } from "./posix-read.ts"
 
 export {
   api,
-  bounded,
   child,
   closeOnExec,
   cString,
@@ -96,46 +95,5 @@ export function listing(fd: number, maximum: number): AnchoredEntry[] {
     }
   } finally {
     api().closedir(dirStream)
-  }
-}
-
-type HeldParent = { fd: number; name: string; close(): void }
-
-/** One regular file retains its parent and optional lock until its caller closes it. */
-export class PosixFile {
-  private closed = false
-  private lock: number | undefined
-
-  constructor(
-    private readonly parent: HeldParent,
-    private readonly closeRoot: () => void,
-  ) {}
-
-  private alive() {
-    if (this.closed) throw new Error("Native file is closed")
-  }
-
-  read(maximum: number) {
-    this.alive()
-    return bounded(this.parent.fd, this.parent.name, maximum)
-  }
-
-  write(bytes: Uint8Array, replace: boolean) {
-    this.alive()
-    atomic(this.parent.fd, this.parent.name, bytes, replace)
-  }
-
-  tryLock() {
-    this.alive()
-    this.lock ??= openLock(this.parent.fd, this.parent.name)
-    return tryNativeLock(this.lock)
-  }
-
-  close() {
-    if (this.closed) return
-    this.closed = true
-    if (this.lock !== undefined) api().close(this.lock)
-    this.parent.close()
-    this.closeRoot()
   }
 }

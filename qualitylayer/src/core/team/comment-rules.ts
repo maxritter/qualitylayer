@@ -23,8 +23,6 @@ export const PERSON_NOTE_EXPLANATION =
   "This note is for a person. Quote it to the agent to ask for a change."
 
 export type TeamComment = {
-  /** Only the artifact adapter uses this event cursor; native/local state is kept on repeated reads. */
-  artifactStateVersion?: string
   artifactRevision?: string
   spot?: ArtifactAnchor
   for?: "agent" | "person"

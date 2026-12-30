@@ -11,7 +11,6 @@ export type PreviewCache = {
   layout(file: string, text: string, layout: ArtifactLayout): void
   /** The page's last known geometry, kept after its text is evicted: it reserves an embed's height. */
   shape(file: string): ArtifactLayout | undefined
-  remove(file: string): void
 }
 const LIMIT = 8 * 1024 * 1024
 /**
@@ -135,10 +134,6 @@ export function previewCache(owner: object, identity: string): PreviewCache {
     },
     shape(file) {
       return shapes.get(keyOf(file))
-    },
-    remove(file) {
-      pages.delete(keyOf(file))
-      shapes.delete(keyOf(file))
     },
   }
 }

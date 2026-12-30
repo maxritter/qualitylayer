@@ -170,23 +170,6 @@ export async function settleHelperQuestions(
   })
 }
 
-/** The outside agent was told of these comments in its own window: the card says so. */
-export async function markTold(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  ids: readonly string[],
-): Promise<void> {
-  await ctx.fs.withLock(join(task.runtimeDir, "comments.lock"), async () => {
-    const current = await readComments(ctx, task)
-    const at = ctx.clock.now()
-    await writeComments(
-      ctx,
-      task,
-      current.map((c) => (ids.includes(c.id) ? { ...c, told: at } : c)),
-    )
-  })
-}
-
 function canMarkHelperNow(c: Comment, thread: string): boolean {
   if ((c.thread?.id ?? c.id) !== thread || !helperDoc(c.doc)) return false
   if (c.answer !== undefined || c.resolved !== undefined) return false

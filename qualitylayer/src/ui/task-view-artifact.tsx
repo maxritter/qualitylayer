@@ -128,7 +128,6 @@ export function TaskArtifactFrame(opts: {
           }}
           rail={{
             open: railOpen,
-            what: "Conversation and Files",
             onToggle: () => (railOpen ? closeSidebar() : reopenSidebar()),
           }}
           fullScreen={fullScreen}

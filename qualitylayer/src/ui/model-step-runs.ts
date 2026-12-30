@@ -1,35 +1,8 @@
-import { HELPER_FRESH_MS, leftWords, timeLeft } from "../core/estimate.ts"
-import type { TaskDetail, TaskSummary } from "./api.ts"
-import { ago } from "./hooks.ts"
-import { gateDocs, pendingGate } from "./model-core.ts"
-import { firstName } from "./model-views.ts"
-
-export type Advice = { who: string; text: string; when: string }
-
-export type RunningRow = {
-  key: string
-  label: string
-  kind: "helper" | "review"
-  started: number | null
-  typical: number | null
-  line: string | null
-  seen: number | null
-  over: number | null
-}
-
-export type RunView =
-  | { state: "running"; clock: string | null; left: string | null }
-  | { state: "done"; clock: string | null }
-  | { state: "quiet"; since: string }
+import type { TaskSummary } from "./api.ts"
 
 type Row = NonNullable<TaskSummary["helpers"]>[number]
 
-export function clock(from: number, now: number): string {
-  const seconds = Math.max(0, Math.floor((now - from) / 1000))
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
-}
-
-export function reviewRows(task: TaskSummary): Row[] {
+function reviewRows(task: TaskSummary): Row[] {
   return (task.helpers ?? []).filter((r) => {
     if (r.kind !== "review") return false
     if (r.state === "running") return true
@@ -49,94 +22,4 @@ export function approvalLockReason(task: TaskSummary): string | null {
   const finished = reviewRows(task).find((row) => row.id === "review-plan")
   if (finished?.state === "done") return "Review findings need an update"
   return finished ? "Review needs attention" : "Approval pending"
-}
-
-export function leftOf(
-  started: number | null | undefined,
-  typical: number | null | undefined,
-  now: number,
-): string | null {
-  if (started === null || started === undefined) return null
-  const left = timeLeft(typical, now - started)
-  return left.state === "unknown" ? null : leftWords(left)
-}
-
-export function runningRow(row: Row, label: string, line = row.line ?? null): RunningRow {
-  return {
-    key: row.id,
-    label,
-    kind: row.kind === "review" ? "review" : "helper",
-    started: row.started ?? null,
-    typical: row.typical ?? null,
-    line,
-    seen: row.at ?? null,
-    over: row.state === "done" ? (row.at ?? null) : null,
-  }
-}
-
-export function runView(run: RunningRow, now: number): RunView {
-  if (run.over !== null) {
-    return { state: "done", clock: run.started === null ? null : clock(run.started, run.over) }
-  }
-  const last = run.seen ?? run.started
-  if (run.kind === "helper" && last !== null && now - last >= HELPER_FRESH_MS) {
-    const since = new Date(last).toLocaleTimeString(undefined, {
-      hour: "2-digit",
-      minute: "2-digit",
-    })
-    return { state: "quiet", since }
-  }
-  return {
-    state: "running",
-    clock: run.started === null ? null : clock(run.started, now),
-    left: leftOf(run.started, run.typical, now),
-  }
-}
-
-function reviewStateText(row: Row, now: number): string {
-  if (row.state === "running") return `running ${clock(row.started ?? now, now)}`
-  if (row.state === "timed_out") return "timed out"
-  if (row.state === "failed") return "failed"
-  const findings =
-    row.findings !== null && row.findings !== undefined
-      ? ` · ${row.findings} ${row.findings === 1 ? "finding" : "findings"}`
-      : ""
-  return `done${findings}`
-}
-
-export function reviewLine(row: Row, now: number): string {
-  const who = row.label ?? "Review"
-  const line = row.state === "running" && row.line ? ` · ${row.line}` : ""
-  return `${who} · ${reviewStateText(row, now)}${line}`
-}
-
-function formatVerdictAdvice(
-  verdict: TaskDetail["comments"][number],
-  onGate: TaskDetail["comments"],
-  now: number,
-): Advice {
-  const author = verdict.author ?? ""
-  const said = onGate.filter((c) => c.author === author && c.remark.trim() !== "").length
-  const suffix = said > 0 ? ` · ${said} ${said === 1 ? "comment" : "comments"}` : ""
-  const text =
-    verdict.verdict === "approve"
-      ? `${firstName(author)} approved`
-      : `${firstName(author)} asked for changes${suffix}`
-  const since = ago(verdict.created, now)
-  return { who: author, text, when: since === "just now" ? since : `${since} ago` }
-}
-
-export function adviceOf(task: TaskDetail, now: number): Advice[] {
-  if (pendingGate(task) === null) return []
-  const docs = gateDocs(task)
-  const onGate = task.comments.filter((c) => c.source !== undefined && docs.includes(c.doc))
-  const latest = new Map<string, TaskDetail["comments"][number]>()
-  for (const c of onGate) {
-    if (c.verdict === undefined || c.author === undefined) continue
-    const held = latest.get(c.author)
-    if (held === undefined || c.created >= held.created) latest.set(c.author, c)
-  }
-  return [...latest.values()]
-    .sort((a, b) => a.created - b.created)
-    .map((verdict) => formatVerdictAdvice(verdict, onGate, now))
 }

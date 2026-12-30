@@ -88,7 +88,6 @@ export function buildFactoryStageTabs(task: TaskDetail, run: ResolvedFactoryRun)
           title: stage.description ?? stage.displayName,
         }),
         stageId,
-        surface: stage.surface,
         ...(latest ? { attemptId: latest.attemptId } : {}),
         ...(round !== undefined && round > 1 ? { round } : {}),
         ...(executing ? { executing: true } : {}),

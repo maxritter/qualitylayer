@@ -13,7 +13,7 @@ import { resolveTask } from "../../src/core/task/store-resolve.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { runInAgent } from "../helpers/agentProcess.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
-import { writePlanBody } from "../helpers/scriptedAgent.ts"
+import { BUILT, BUILT_TEST, writePlanBody } from "../helpers/scriptedAgent.ts"
 import { TASK_PLAN } from "../helpers/taskDocs.ts"
 import { terminalSession } from "../helpers/terminal-session.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
@@ -359,7 +359,10 @@ describe("Workflow settings real E2E matrix", () => {
         ["factory", "defaults", "set", "planApproval=skip"],
         ["factory", "defaults", "set", "scanSecrets=false"],
         ["task", "start", "Show the version", "--param", "independentReview=off"],
-        ["task", "start", "Show the version", "--gates", "autonomous"],
+        ["task", "start", "Show the version", "--gates", "none"],
+        // This one asks nobody at all.
+        ["task", "start", "Show the version", "--factory", "ql/quick-change"],
+        ["factory", "default-for", "global", "ql/quick-change"],
       ]
       for (const args of loosening) {
         const silent = await run(...args)
@@ -389,11 +392,43 @@ describe("Workflow settings real E2E matrix", () => {
       await writeFile(plan, text.replace("gate_mode: two-gates", "gate_mode: autonomous"))
       expect((await opened(strict.task)).autoApproved).toBeUndefined()
 
-      // The words of the request itself count.
-      const start = ["task", "start", "Show the version again", "--gates", "autonomous"]
+      // A factory that asks as often is the agent's to choose. The words of the request itself count.
+      expect((await run("task", "start", "Fix the version", "--factory", "ql/hotfix")).ok).toBe(
+        true,
+      )
+      const start = [
+        ...["task", "start", "Show the version again"],
+        ...["--gates", "none", "--param", "independentReview=off"],
+      ]
       const free = await run(...start, "--asked", "Mach das ohne mich zu fragen")
       expect(free, JSON.stringify(free)).toMatchObject({ ok: true, asked: request })
       expect((await opened(free.task)).autoApproved).toBe(true)
+
+      // With both approvals off the task ends by itself, but never over something that stays open.
+      const at = ["--task", free.task]
+      await mkdir(join(f.repo, "tests"), { recursive: true })
+      await writeFile(join(f.repo, BUILT), "export const version = 1\n")
+      await writeFile(
+        join(f.repo, BUILT_TEST),
+        'import { test } from "bun:test"\n\ntest("built", () => {})\n',
+      )
+      const done = async (...args: string[]) =>
+        (await run("done", ...args, ...at)) as unknown as { kind: string; say: string }
+      expect((await done()).kind).toBe("missing")
+      expect(
+        (await run("evidence", "add", "--point", "1", ...at, "--", "bun", "--version")).ok,
+      ).toBe(true)
+      const left = await done("--leave", "point:2", "--why", "no flags yet")
+      expect(left).toMatchObject({ kind: "ready", say: expect.stringContaining("open after all") })
+      expect(
+        (await run("evidence", "add", "--point", "2", ...at, "--", "bun", "--version")).ok,
+      ).toBe(true)
+      expect(await done()).toMatchObject({
+        kind: "ready",
+        say: expect.stringContaining("The task is finished"),
+      })
+      const finished = await readFile(join(f.repo, "docs/plans", free.task, "01-plan.md"), "utf8")
+      expect(finished).toContain("stage: shipped")
     } finally {
       await f.cleanup()
     }

@@ -1,7 +1,7 @@
 // Home lists this person's task decisions and running agent sessions.
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { MemoryOverview } from "../memory-contracts.ts"
-import type { Api, HomeQuestion, TaskSummary } from "./api.ts"
+import type { Api, TaskSummary } from "./api.ts"
 import { PickUp, readyToMerge } from "./home/PickUp.tsx"
 import { AllClear, UnfinishedRequest } from "./home/QuietParts.tsx"
 import { useHomeCard } from "./home/use-home-card.tsx"
@@ -31,11 +31,8 @@ type Props = {
   need: Need
   onNeed: (need: Need) => void
   go: (route: Route) => void
-  onCopy: (text: string, note: string) => void
   reload: () => void
   now?: number
-  homeQuestions?: HomeQuestion[]
-  onReloadQuestions?: () => void
   /** Opens New task under the pressed button (the header's). */
   onNewTask?: (button: HTMLElement) => void
   /** What was typed into New task and left there; Continue reopens the card, Discard clears it. */

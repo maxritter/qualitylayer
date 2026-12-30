@@ -167,7 +167,6 @@ export async function retryPendingWakes(ctx: Ctx, task: Task): Promise<WakeOutco
     status: "queued-for-external",
     ...(wakes[0] ? { wakeId: wakes[0].id } : {}),
     ...(run?.nativeSession ? { sessionId: run.nativeSession } : {}),
-    canTakeOverInApp: Boolean(run?.nativeSession),
     copyCommand,
   }
 }

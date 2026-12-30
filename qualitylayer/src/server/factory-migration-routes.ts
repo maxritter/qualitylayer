@@ -1,7 +1,7 @@
 // `/api/factories/migration*`: the settings migration's banner, its dismissal and its retry.
 
 import { join } from "node:path"
-import { factoryEngine } from "../core/factory/index.ts"
+import { migrateLegacyConfig } from "../core/factory/index.ts"
 import { forbiddenWatchOnly, okJson } from "./factory-helpers.ts"
 import {
   readMigrationReceipt,
@@ -25,7 +25,6 @@ export async function handleMigrationDismiss(deps: FactoryRouteDeps): Promise<Re
 
 export async function handleMigrationRetry(deps: FactoryRouteDeps): Promise<Response> {
   if (!deps.mayChange) return forbiddenWatchOnly()
-  const engine = deps.engine ?? factoryEngine
   const configPath = join(deps.ctx.home, "config.json")
   let rawBytes: Uint8Array | null = null
   if (await deps.ctx.fs.exists(configPath)) {
@@ -34,7 +33,7 @@ export async function handleMigrationRetry(deps: FactoryRouteDeps): Promise<Resp
       : new TextEncoder().encode(await deps.ctx.fs.readFile(configPath))
     rawBytes = read
   }
-  const result = await engine.migrateLegacyConfig({
+  const result = await migrateLegacyConfig({
     rawBytes,
     home: deps.ctx.home,
     now: deps.ctx.clock.now(),

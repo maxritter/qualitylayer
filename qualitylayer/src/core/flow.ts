@@ -45,6 +45,9 @@ export const FLOW_STEPS: readonly FlowStep[] = [
 export type GateMode = "two-gates" | "verify-only" | "autonomous"
 export const GATE_MODES: readonly GateMode[] = ["two-gates", "verify-only", "autonomous"]
 
+/** What a command may set for one task: `none` also lets the finished change go without the person. */
+export const TASK_GATES: readonly string[] = [...GATE_MODES, "none"]
+
 export function gateModeOf(value: unknown): GateMode {
   return value === "verify-only" || value === "autonomous" ? value : "two-gates"
 }

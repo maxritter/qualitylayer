@@ -83,3 +83,12 @@ test("the open gate waits with gate wait outside the App and with next in an App
   const inApp = await repo.run(["next", "--task", task.slug], { env: { QUALITYLAYER_RUN: "r1" } })
   expect(commands(inApp.json)[0]).toBe("qualitylayer next")
 })
+
+test("a wait that wakes before the approval has moved the task starts the build all the same", async () => {
+  writeGate({ decision: "approved", decided: 2, settled: true, settledAt: 2, by: "cockpit" })
+  const env = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "builder" }
+  const heard = await repo.run(["gate", "wait", "--task", task.slug], { env })
+  expect(heard.json).toMatchObject({ decision: "approved", then_do: "qualitylayer done" })
+  const events = readFileSync(join(task.runtimeDir, "events.ndjson"), "utf8")
+  expect(events).toContain("implement_started")
+})

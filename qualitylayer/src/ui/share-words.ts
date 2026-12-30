@@ -21,8 +21,8 @@ function pagesWords({ kind, contents: { pages, files } }: Held, unit: string): s
   return [pages.length > 1 ? `All ${pages.length} ${unit}s` : `The ${unit}`]
 }
 
-/** `The Plan page, its text and 2 designs`; the comments are told apart, as the sender chooses them. */
-export const holdsWords = (held: Held, unit = "page", comments = 0): string =>
+/** `The Plan page, its text and 2 designs`. */
+export const holdsWords = (held: Held, unit = "page"): string =>
   listed([
     ...pagesWords(held, unit),
     ...(
@@ -30,7 +30,6 @@ export const holdsWords = (held: Held, unit = "page", comments = 0): string =>
         [held.contents.designs.length, "design"],
         [held.contents.variations, "variation"],
         [held.contents.notes, "note"],
-        [comments, "open comment"],
       ] as const
     ).map(([n, one]) => (n > 0 ? several(n, one) : "")),
   ])

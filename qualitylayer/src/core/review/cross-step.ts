@@ -20,11 +20,8 @@ import { installedAgents, type SelectedReviewer, selectedReviewer } from "./vend
 
 const NAMES = AGENT_NAMES
 
-/**
- * What a review reads: the Plan (`plan`), the built change at the final gate (`verify`), or the
- * Outline and the first finished slices while the rest is still being built (`build`).
- */
-export type ReviewPoint = CrossReviewPoint | "build" | StageReviewPoint
+/** What a review reads: the Plan (`plan`), the built change (`verify`) or a factory's own stage. */
+export type ReviewPoint = CrossReviewPoint | StageReviewPoint
 
 /** One review of a factory's own stage, by its assignment (factory-runtime/stage-review-outside.ts). */
 export type StageReviewPoint = `stage-${string}`

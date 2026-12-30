@@ -1,6 +1,7 @@
 import { beforeAll, expect, test } from "bun:test"
 import { watch } from "node:fs/promises"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
+import { buildStarted } from "../../src/core/done/build.ts"
 import { type ChatQuestion, readGate } from "../../src/core/gate/gate.ts"
 import { chatReview } from "../../src/core/gate/gate-chat.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
@@ -150,6 +151,12 @@ for (const agent of ["claude-code", "codex"] as const) {
               // The click recorded itself; its agent often records it once more.
               const again = await original(["gate", "decide", "approve", "--asked", "Approve"])
               expect(again.json, again.stdout).toMatchObject({ ok: true, already: true })
+            } else if (q.gate === "01-plan.md" && agent === "claude-code") {
+              await ask("Approve Plan (Recommended)", call)
+              // The App shows the build from the click on, long before the first edit.
+              const ref = await resolveRepo(f.ctx)
+              const task = ref.ok ? await loadTask(f.ctx, ref.data, slug) : null
+              expect(task && (await buildStarted(f.ctx, task))).toBe(true)
             } else {
               await ask("Looks good to me. No pull request yet.", call)
               const said = async (words: string) =>

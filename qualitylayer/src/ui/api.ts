@@ -87,7 +87,6 @@ export type GateResult = {
     wakeId?: string
     handover?: "continue" | "fresh" | "manual"
     sessionId?: string
-    canTakeOverInApp?: boolean
     copyCommand?: string
   }
 }

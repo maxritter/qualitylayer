@@ -162,7 +162,6 @@ function buildSidebarNode(opts: {
       onNewTaskIn={nt.openNewTaskIn}
       onAddProject={nt.openAddProject}
       tasks={q.allTasks}
-      homeQuestions={q.homeQuestions.data ?? []}
       reading={q.firstRead}
       projects={q.projects.data ?? []}
       filter={filter}
@@ -212,7 +211,7 @@ function AppPage({
   onTour?: (at: number) => void
   artifactFeedbackApi?: ArtifactFeedbackApi
 }) {
-  const c = useAppPageController({ api, look, events, onTour })
+  const c = useAppPageController({ api, look, events })
   const { runs, terminalLayout, route, go, restored, streamed, filter, setFilter, q, layout, nt } =
     c
   const session = useAppTaskSessionBindings(route, q.openId)
@@ -392,7 +391,6 @@ function AppPage({
                 p={{
                   api,
                   productionApi: q.productionApi,
-                  setup,
                   route,
                   go,
                   restored,
@@ -409,8 +407,6 @@ function AppPage({
                   looks: q.looks,
                   changeLook: q.changeLook,
                   changeOrder: q.changeOrder,
-                  homeQuestions: q.homeQuestions.data ?? [],
-                  reloadHomeQuestions: q.homeQuestions.reload,
                   reloadTasks: q.tasks.reload,
                   project: c.project,
                   agent: c.agent,
@@ -430,7 +426,6 @@ function AppPage({
                     nt.setNewTaskLaunchDraft(null)
                   },
                   onTour,
-                  persistSetting: q.persistSetting,
                   saveSetting: c.saveSetting,
                   changeConfig: c.changeConfig,
                   onCopy,

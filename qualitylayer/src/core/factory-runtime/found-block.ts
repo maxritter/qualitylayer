@@ -3,14 +3,16 @@
 
 import type { ComponentCheckRecord } from "../../factory-contracts.ts"
 import { quotedBlock } from "../quoted.ts"
+import { LEAVE_FINDING, stageFindingId } from "./stage-findings.ts"
 
 /** At most this many findings of one record are written out; the rest is counted. */
 const MAX_FINDINGS = 50
 
-function findingLines({ findings, findingsDropped }: ComponentCheckRecord): string {
+function findingLines({ stepId, point, findings, findingsDropped }: ComponentCheckRecord): string {
   const lines = findings.slice(0, MAX_FINDINGS).map((f) => {
     const at = f.file ? `${f.file}${f.startLine ? `:${f.startLine}` : ""} ` : ""
-    return `\n  - ${f.severity} · ${at}${f.message}`
+    const id = point === "review" ? ` (${stageFindingId(stepId, f)})` : ""
+    return `\n  - ${f.severity} · ${at}${f.message}${id}`
   })
   const more = findings.length + findingsDropped - lines.length
   return `${lines.join("")}${more > 0 ? `\n  - ${more} more, not listed here` : ""}`
@@ -41,3 +43,12 @@ export const recordLines = (records: readonly ComponentCheckRecord[]): string =>
 /** The records as quoted data, for an agent. */
 export const foundBlock = (records: readonly ComponentCheckRecord[]): string =>
   quotedBlock(recordLines(records))
+
+/** The same where they hold the work up: with the way to settle a reviewer's finding without a fix. */
+export function holdingBlock(records: readonly ComponentCheckRecord[]): string {
+  const read = records.some(
+    ({ point, outcome, findings }) =>
+      point === "review" && outcome === "failed" && findings.length > 0,
+  )
+  return [foundBlock(records), read ? LEAVE_FINDING : ""].filter(Boolean).join("\n")
+}

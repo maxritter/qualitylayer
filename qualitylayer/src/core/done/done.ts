@@ -3,8 +3,10 @@
 // repeats only what is older than the code.
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import { didNotRun, shortReason } from "../code-quality/scanners/not-run.ts"
 import { doneOwnStage } from "../factory-runtime/stage-done.ts"
+import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { reopenVerify } from "../gate/gate.ts"
 import { FILE_LEFT } from "../git/left-out.ts"
 import { taskFiles } from "../git/task-change.ts"
@@ -21,6 +23,7 @@ import {
 } from "./at-hand.ts"
 import { ledElsewhere } from "./change-place.ts"
 import { leaveOpen, takeBackUsed } from "./leave.ts"
+import { leaveStageFinding } from "./leave-stage-finding.ts"
 import { findingsNow } from "./missing.ts"
 import { openReview } from "./open-review.ts"
 import { type Proven, prove } from "./proof.ts"
@@ -35,9 +38,17 @@ const prepares =
     return done === null || done.ok ? null : done
   }
 
+/** What `--leave` names in a factory's stages is settled here: once Verify is at work, it takes the rest. */
 const leavesInStage: Step = async (ctx, at) => {
   const { leave, ...rest } = at.options
-  const left = await leaveInStage(ctx, at.task, leave)
+  if (leave === undefined) return null
+  const run = await pinnedRunOf(ctx, at.task)
+  const settled = await leaveStageFinding(ctx, at.task, run, leave)
+  if (settled !== null) return settled
+  const ahead = run !== null && run.factoryId !== STANDARD_FACTORY_ID && at.task.stage !== "verify"
+  const left =
+    (await leaveInStage(ctx, at.task, leave)) ??
+    (ahead ? await leaveOpen(ctx, at.task, leave, []) : null)
   if (left?.ok) at.options = rest
   return left === null || left.ok ? null : left
 }

@@ -17,6 +17,7 @@ import type {
 import { AGENT_NAMES, type NativeAgent } from "../agents/ids.ts"
 import { briefDocuments, briefText, type Helper, salt } from "../briefs.ts"
 import { readerPackage } from "../build-package.ts"
+import { leftNow } from "../done/left-open.ts"
 import { answerSection, REVIEW_RULES } from "../done/review-briefs.ts"
 import { type Files, movedFiles } from "../done/reviews.ts"
 import { fileRevision } from "../git/entry-revision.ts"
@@ -94,7 +95,7 @@ async function outsideBrief(
     await ticketSection(ctx, task),
     await changeSection(ctx, task, `${change.base}...HEAD`),
     liveSection(live),
-    earlierFindings(run, review.id),
+    earlierFindings(run, review.id, await leftNow(ctx, task)),
     ANSWER_SECTION,
     `The repository is \`${task.repoRoot}\`. Change no file.`,
   ]
@@ -121,7 +122,7 @@ async function reviewerBrief(
     await ticketSection(ctx, task),
     `## Your change\n\nThe repository is \`${task.repoRoot}\`. The change is \`${diff}\`. It touches ${change.files.length} ${change.files.length === 1 ? "file" : "files"}.`,
     liveSection(live),
-    earlierFindings(run, review.id),
+    earlierFindings(run, review.id, await leftNow(ctx, task)),
     `## Rules\n\n${REVIEW_RULES}`,
     await answerSection(ctx, task, id, { points: false, rated: true }),
   ]

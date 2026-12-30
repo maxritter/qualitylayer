@@ -3,7 +3,7 @@
 
 import type { FactoryStageDef, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import type { Move } from "../next/moves.ts"
-import { foundBlock } from "./found-block.ts"
+import { holdingBlock } from "./found-block.ts"
 import { reviewLabel } from "./stage-reviews.ts"
 
 /** What QualityLayer does itself in this stage, so the agent supplies no results. */
@@ -48,7 +48,7 @@ export function foundBefore(run: ResolvedFactoryRun, stage: FactoryStageDef): st
   const before = run.attempts.filter((attempt) => attempt.stageId !== stage.id)
   const own = before.findLastIndex(({ surface }) => surface !== "checks" && surface !== "reviews")
   const records = before.slice(own + 1).flatMap((attempt) => attempt.checkRecords ?? [])
-  return foundBlock(
+  return holdingBlock(
     records.filter(
       ({ outcome, findings }) =>
         findings.length > 0 || (outcome !== "passed" && outcome !== "not-needed"),

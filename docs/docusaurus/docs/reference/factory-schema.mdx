@@ -99,6 +99,7 @@ The schema needs `as`; it no longer changes how the page looks. Words for a form
 
 - **Gates** stand under `blueprint.stages.<id>.gates.<gate>`. The `prompt` says what the person reviews there, and the agent draws [the page of that stop](../factories/authoring.mdx#pages) for it.
 - **`taskTypes`** with one entry decides the kind of task.
+- **A reviewer's finding that blocks** sends the change back. Your agent fixes it, or leaves it open with a reason (`done --leave`), and you read both in your final review.
 - **What the agent reads** in a stage is the text of that stage and its worker, with the Plan sections and blocks, from the version pinned to the task.
 
 <details>

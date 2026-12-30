@@ -9,6 +9,7 @@ import { doneCmd } from "../../src/cli/commands/done.ts"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { verdictCmd } from "../../src/cli/commands/verdict.ts"
+import { leftOpen } from "../../src/core/done/left-open.ts"
 import { loadFactoryForCheckout } from "../../src/core/factory/discovery.ts"
 import { copyFactory } from "../../src/core/factory/eject.ts"
 import { factoryEngine } from "../../src/core/factory/index.ts"
@@ -422,8 +423,17 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   // A commit written again with the same files is the same code: nobody reads it twice.
   Bun.spawnSync(["git", "commit", "-q", "--amend", "-m", "Said better"], { cwd: w.cwd })
   expect(await done()).toMatchObject({ kind: "review", start: [], atWork: [expect.any(String)] })
-  await Bun.write(answer, "bugs: none\nnote Read greet.ts.\n")
+  // What it asks for holds the change, until the agent settles it with a reason the person reads.
+  await Bun.write(answer, "bug high greet.ts:1 still names nobody\n")
   unwrap(await handIn(reread))
+  const back = await done()
+  expect(back).toMatchObject({ kind: "stage", stage: "Build" })
+  const id = /still names nobody \((finding:\w+)\)/.exec(back.say)?.[1] ?? ""
+  const leave = (what: string) => doneCmd(w.ctx, ["--leave", what, "--why", "Names are private."])
+  expect(await leave("tone")).toMatchObject({ error: { message: expect.stringContaining(id) } })
+  expect(await leave("nobody")).toMatchObject({ ok: false, error: { code: "bad_args" } })
+  expect(unwrap(await leave(id))).toMatchObject({ kind: "stage", then_do: "qualitylayer done" })
+  await tried("approved")
 
   // The next stage is the agent's work: a bare `done`, or the reply said twice, ends nothing.
   const sign = await done()
@@ -445,6 +455,9 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   expect(decided).toMatchObject({ ok: true, data: { step: "verify" } })
   // Verify is Standard's: what is missing there is said as in every task.
   expect(await done()).toMatchObject({ kind: "missing", missing: [{ id: "point:1" }] })
+  expect(await leftOpen(w.ctx, await w.load(slug))).toEqual([
+    { what: "Tone review: greet.ts:1 still names nobody", why: "Names are private." },
+  ])
   expect(JSON.stringify([text, sign, decided])).not.toContain("qualitylayer verify")
 }, 60_000)
 

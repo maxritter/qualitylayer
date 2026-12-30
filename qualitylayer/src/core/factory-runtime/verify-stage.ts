@@ -12,6 +12,7 @@ import {
   type StageAttemptRecord,
 } from "../../factory-contracts.ts"
 import type { Helper } from "../briefs.ts"
+import { leftNow } from "../done/left-open.ts"
 import { readEnvironment } from "../environment/state.ts"
 import { withoutSection } from "../environment/words.ts"
 import type { OpenItem } from "../open-items.ts"
@@ -21,6 +22,7 @@ import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
 import { computeCandidateProofDigest } from "./candidate-digest.ts"
 import { changedLine, foundBlock, recordLines } from "./found-block.ts"
 import { environmentForReviews, whatFailed } from "./stage-environment.ts"
+import { holdsStage } from "./stage-findings.ts"
 import { needsEnvironment } from "./stage-map.ts"
 import { handOutReviews } from "./stage-review-handout.ts"
 import { modeOf, reviewLabel, stageChange, stageReviews } from "./stage-reviews.ts"
@@ -236,13 +238,14 @@ export async function openFactoryItems(
   if (typeof digest !== "string") return [item("code", "check", digest.message)]
   const { files } = await stageChange(ctx, task)
   const wanted = added(at.run, securityRuns)
+  const left = await leftNow(ctx, task)
   const reviews = stageReviews(at.run, at.stage, at.attempt, { files, digest })
     .filter(({ review }) => review.required && wanted(review))
     .flatMap(({ review, state, record }): OpenItem[] => {
       const label = reviewLabel(review)
       if (state !== "settled")
         return [item(review.id, "judge", `${label} has no verdict on this code yet`)]
-      return record?.outcome === "failed"
+      return record && holdsStage(review, record, left)
         ? [item(review.id, "judge", `${label} asks for a fix`, recordLines([record]))]
         : []
     })

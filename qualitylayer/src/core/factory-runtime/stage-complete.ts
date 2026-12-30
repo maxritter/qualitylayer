@@ -8,6 +8,7 @@ import type {
   FactoryStageDef,
   ResolvedFactoryRun,
 } from "../../factory-contracts.ts"
+import { leftNow } from "../done/left-open.ts"
 import { refused } from "../next/refusal.ts"
 import { consumePendingWakes, readPendingWakes } from "../run/pending-wake.ts"
 import { notedPage } from "../stop/reply.ts"
@@ -16,6 +17,7 @@ import { advance } from "../task/machine.ts"
 import type { Task } from "../task/store.ts"
 import { computeCandidateProofDigest } from "./candidate-digest.ts"
 import type { ReducerEvent } from "./reducer.ts"
+import { holdsStage } from "./stage-findings.ts"
 import { stageGateHold, standardSurface } from "./stage-hold.ts"
 import { outsideOpen } from "./stage-review-outside.ts"
 import {
@@ -96,19 +98,29 @@ function reviewRecords(reviews: readonly ReviewStanding[], digest: string): Comp
   )
 }
 
-function eventOf(attemptId: string, suite: StageResult, reviews: ReviewStanding[]) {
+function eventOf(
+  attemptId: string,
+  suite: StageResult,
+  reviews: ReviewStanding[],
+  left: ReadonlyMap<unknown, unknown> = new Map(),
+) {
   const { candidate, fact } = suite
   const read = reviewRecords(reviews, candidate.combinedDigest)
   const records = [...suite.records, ...read]
   if (reviews.length === 0)
     return { type: "suite.completed" as const, attemptId, candidate, records, fact }
-  const required = new Set(reviews.filter((r) => r.review.required).map((r) => r.review.id))
+  const required = new Map(
+    reviews.flatMap(({ review }) => (review.required ? [[review.id, review] as const] : [])),
+  )
   return {
     type: "reviews.completed" as const,
     attemptId,
     candidate,
     records,
-    blocking: read.some((record) => record.outcome === "failed" && required.has(record.stepId)),
+    blocking: read.some((record) => {
+      const review = required.get(record.stepId)
+      return review !== undefined && holdsStage(review, record, left)
+    }),
     unambiguousFindings: read.reduce((sum, record) => sum + record.findings.length, 0),
     ambiguousFindings: 0,
   }
@@ -164,7 +176,12 @@ async function resultEvent(
     await keepSuite(ctx, task, attempt.attemptId, suite.data)
     return reviews
   }
-  return behindGate(ctx, task, at, eventOf(attempt.attemptId, suite.data, reviews.data))
+  return behindGate(
+    ctx,
+    task,
+    at,
+    eventOf(attempt.attemptId, suite.data, reviews.data, await leftNow(ctx, task)),
+  )
 }
 
 /** The person's last decision on this run has reached the agent once a stage ends after it. */

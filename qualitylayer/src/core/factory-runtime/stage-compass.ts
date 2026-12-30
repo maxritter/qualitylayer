@@ -14,7 +14,7 @@ import { titleForAgent } from "../task/adoption-context.ts"
 import { APPROVE_BY_WORDS, CHANGES_BY_WORDS, GO_AHEAD } from "../task/prompt-words.ts"
 import type { Task } from "../task/store.ts"
 import { blockedAlone } from "./background.ts"
-import { foundBlock } from "./found-block.ts"
+import { holdingBlock } from "./found-block.ts"
 import { chatRequestMove, personRequest } from "./person-request.ts"
 import {
   ownStageRunning,
@@ -103,7 +103,7 @@ export function sentBack(run: ResolvedFactoryRun): string | null {
   if (!from || from.transitionTaken?.to !== run.executingStageId) return null
   if (fact !== "suite.failed" && fact !== "reviews.blocking") return null
   const failed = (from.checkRecords ?? []).filter((record) => record.outcome === "failed")
-  return `${from.stageLabel} sent the change back.\n${foundBlock(failed)}`
+  return `${from.stageLabel} sent the change back.\n${holdingBlock(failed)}`
 }
 
 /** `stageCompassOf` for a task's own pinned run. */

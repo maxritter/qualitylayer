@@ -12,9 +12,9 @@ import type {
 } from "../../factory-contracts.ts"
 import { entriesOf, readAnswer } from "../done/answer.ts"
 import { keepLines } from "../done/reviews-record.ts"
-import { severityMeetsThreshold } from "../factory/components/result.ts"
 import type { Task } from "../task/store.ts"
 import type { VerdictEntry } from "../verdicts.ts"
+import { blockingFindings } from "./stage-findings.ts"
 import { keepOnAttempt, reviewLabel, reviewRecord } from "./stage-reviews.ts"
 import { pinnedRunOf } from "./stage-text.ts"
 
@@ -80,10 +80,6 @@ function findingOf(entry: VerdictEntry, index: number): QlCheckFinding {
   }
 }
 
-const lowest = (severities: readonly FindingSeverity[]): FindingSeverity =>
-  (["info", "low", "medium", "high", "critical"] as const).find((s) => severities.includes(s)) ??
-  "high"
-
 /** The review's record from its reviewer's lines: only a blocking finding fails it. */
 function recordFrom(
   { review, assignment }: Assigned,
@@ -94,8 +90,7 @@ function recordFrom(
   const findings = entries
     .filter((entry) => entry.verdict === "fail")
     .map((entry, index) => findingOf(entry, index))
-  const threshold = lowest(review.blockingSeverities ?? ["high"])
-  const blocking = findings.filter((f) => severityMeetsThreshold(f.severity, threshold)).length
+  const blocking = blockingFindings(review, findings).length
   const said = entries.filter((entry) => entry.verdict !== "fail").map((entry) => entry.text)
   const sameFamily = !assignment.by && review.familyConstraint === "different-family"
   const reason = [

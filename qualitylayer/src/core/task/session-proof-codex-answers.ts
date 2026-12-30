@@ -17,24 +17,32 @@ const ASKS = /request_user_input\s*\(/
 const NOTE = "user_note: "
 const NO_CHOICE = "None of the above"
 
-type Running = Map<string, { at: number; asks: boolean }>
+type Running = Map<string, { at: number; asks: boolean; alone: boolean }>
 
-/** Keeps the agent's calls that still run. A script that let go of its turn runs on behind its output. */
+/** A script often opens the review and asks in one go: its dialog came after the command that did so. */
+function noteCommand(row: Row, running: Running): void {
+  const item = asObject(asObject(row.payload)?.item)
+  const at = parseStamp(row.timestamp)
+  if (item?.type !== "CommandExecution" || at === null) return
+  if (!JSON.stringify(item.command ?? "").includes("qualitylayer")) return
+  // Once a script let go of its turn, a command can be from a later one, with its dialog still open.
+  for (const call of running.values()) if (call.alone) call.at = Math.max(call.at, at)
+}
+
+/** Keeps the agent's calls that still run, and when each can have opened a dialog at the earliest. */
 function follow(row: Row, running: Running): void {
   const call = row.type === "response_item" ? asObject(row.payload) : null
+  if (call === null) noteCommand(row, running)
   if (typeof call?.call_id !== "string") return
   if (call.type === "custom_tool_call" || call.type === "function_call") {
     const at = parseStamp(row.timestamp)
     const asks =
       /request_user_input$/.test(String(call.name)) ||
       ASKS.test(String(call.input ?? call.arguments))
-    if (at !== null) running.set(call.call_id, { at, asks })
-  } else if (
-    call.type === "function_call_output" ||
-    (call.type === "custom_tool_call_output" &&
-      !/^Script (?:is )?(?:still )?running\b/.test(contentText(call.output)))
-  )
-    running.delete(call.call_id)
+    if (at !== null) running.set(call.call_id, { at, asks, alone: true })
+  } else if (/^Script running\b/.test(contentText(call.output))) {
+    for (const open of running.values()) open.alone = false
+  } else if (/_call_output$/.test(String(call.type))) running.delete(call.call_id)
 }
 
 /** When the dialog was opened at the earliest: by the calls that name it, else by any that waited then. */

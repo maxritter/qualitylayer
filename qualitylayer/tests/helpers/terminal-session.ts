@@ -147,10 +147,19 @@ export async function terminalSession(
         rows = [
           {
             type: "response_item",
-            timestamp: new Date(at).toISOString(),
+            // The script began before the review stood: it opens the review itself, then asks.
+            timestamp: new Date(at - 60_000).toISOString(),
             payload: {
               ...{ type: "custom_tool_call", name: "exec", call_id: `call-${id}` },
               input: `await eval(load("ask"))(${JSON.stringify(question.id ?? "")})`,
+            },
+          },
+          {
+            type: "event_msg",
+            timestamp: new Date(at).toISOString(),
+            payload: {
+              type: "item_completed",
+              item: { type: "CommandExecution", command: ["zsh", "-lc", "qualitylayer gate open"] },
             },
           },
           {

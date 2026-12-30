@@ -176,7 +176,7 @@ async function compareFolderVisits(page: Page) {
   const head = '<link rel="stylesheet" href="style.css">'
   await Bun.write(
     join(folder, "index.html"),
-    `<!doctype html><title>Review checkout</title>${head}<h1>Checkout</h1>`,
+    `<!doctype html><title>Review checkout</title>${head}<h1>Checkout</h1><p>Cart</p><p>Address</p><p>Payment</p>`,
   )
   await Bun.write(
     join(folder, "details.html"),
@@ -228,6 +228,43 @@ async function compareFolderVisits(page: Page) {
   await page.waitFor(
     `document.querySelector(${inCode(compare)})?.getAttribute('aria-label')?.includes('v2–3')`,
   )
+
+  // Another width gives every line another size; only what the agent rewrote is a change.
+  await page.evaluate(
+    "addEventListener('message',({data})=>{if(data?.kind==='snapshot')window.cart=data.items.find(({text})=>text==='Cart')?.width})",
+  )
+  await page.click("[data-testid=artifact-width]")
+  await page.click(".ar-width button[aria-pressed]:nth-of-type(2)")
+  await page.waitFor(`${current}?.style.width==='768px' && window.cart<768`)
+  const index = join(folder, "index.html")
+  const html = await Bun.file(index).text()
+  await Bun.write(index, html.replace("<h1>Checkout<", "<h1>Pay for your order<"))
+  await page.waitFor(`${current}?.srcdoc.includes('<h1>Pay for your order</h1>')`)
+  const chip = "document.querySelector('[data-testid=artifact-change-chip] b')?.textContent"
+  await page.waitFor(chip)
+  expect(await page.evaluate<string>(chip)).toBe("1 change")
+  // The agent's change note is a version of its own that looks the same: no visit to compare with.
+  const note = ["--changed", "Clearer heading", "--task", id.split("~")[1] ?? ""]
+  expect((await repo.run(["artifact", "show", "review-checkout", ...note])).json.ok).toBe(true)
+  await page.waitFor(`${current}?.srcdoc.includes('Clearer heading')`)
+  const label = `document.querySelector(${inCode(compare)})?.getAttribute('aria-label')`
+  await page.waitFor(`${label}?.includes('–')`)
+  expect(await page.evaluate<string>(label)).toContain("v3–4")
+  await page.click(compare)
+  await page.waitFor(`${earlier}?.srcdoc.includes('<h1>Checkout</h1>')`)
+  await bothThemes(page, "compare-after-change-note")
+}
+
+/** The view in the App's dark theme and then its light one: every page in it follows. */
+async function bothThemes(page: Page, name: string) {
+  const shots = process.env.QUALITYLAYER_DOCS_SHOTS
+  for (const theme of ["dark", "light"]) {
+    await cockpit.json("/api/config", { method: "PUT", body: inCode({ theme }) })
+    await page.waitFor(
+      `[...document.querySelectorAll('iframe.dg-frame')].every(({dataset})=>dataset.theme===${inCode(theme)})`,
+    )
+    if (shots) await Bun.write(`${shots}/${name}-${theme}.png`, await page.screenshot())
+  }
 }
 
 test.concurrent.skipIf(skip)(

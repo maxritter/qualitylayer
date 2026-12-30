@@ -301,6 +301,9 @@ ${PAGE_HEIGHT}${PAGE_HEADINGS}${PAGE_WINDOWS}  let last = "";
     post({ kind: "snapshot", items, document: documentId });
   };
   addEventListener("load", snapSoon);
+  // At another width every line has another size: the next revision is compared with this one.
+  let snapWidth = innerWidth;
+  addEventListener("resize", () => { if (innerWidth === snapWidth) return; snapWidth = innerWidth; if (snapped) snapSoon(); });
 ${PAGE_PLACES}${PAGE_EDIT}  const describe = (raw) => {
     const el = pickTarget(raw);
     if (!el || !el.tagName) return null;

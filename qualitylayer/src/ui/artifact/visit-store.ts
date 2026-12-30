@@ -1,4 +1,5 @@
 import { type LastingArtifact, lastingDoc } from "../../core/artifact/format.ts"
+import { withoutDetails } from "../../core/artifact/format-head.ts"
 import { shownArtifactRevision } from "../../core/artifact/review-revision.ts"
 import { withoutBridge } from "../../server/artifact-bridge.ts"
 import type { ArtifactWhere } from "../api.ts"
@@ -94,7 +95,9 @@ function memoryVisit(key: string, seen: VisitSnapshot, at: number): VisitRecord 
 }
 
 export const packedVisit = (html: string): string => withoutBridge(html)
-export const visitIdentity = (packed: string): Promise<string> => sourceRevision(packed)
+/** Two versions that look the same are one visit: a change note or a rename is no new one. */
+export const visitIdentity = (packed: string): Promise<string> =>
+  sourceRevision(withoutDetails(packed))
 
 /** A single transaction replaces the previous observation when the content changes. */
 export function rememberVisit(key: string, html: string): Promise<VisitRecord | undefined> {

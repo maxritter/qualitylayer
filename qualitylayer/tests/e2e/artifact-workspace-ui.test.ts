@@ -218,6 +218,23 @@ caseTest.skipIf(skip)(
       )
       await page.evaluate(SHOW("History"))
       await page.waitFor("document.querySelector('[data-testid=artifact-restore]')")
+      // An earlier version beside the page of now, both in the App's theme.
+      await page.evaluate(
+        "[...document.querySelectorAll('.dm-history button')].find((each) => each.textContent.trim() === 'Open and compare').click()",
+      )
+      for (const theme of ["light", "dark"]) {
+        await cockpit.json("/api/config", { method: "PUT", body: JSON.stringify({ theme }) })
+        await page.waitFor(
+          `[...document.querySelectorAll('[data-testid=compare-dialog] iframe')].filter(({dataset})=>dataset.theme===${inCode(theme)}).length===2`,
+        )
+        if (process.env.QUALITYLAYER_DOCS_SHOTS)
+          await Bun.write(
+            `${process.env.QUALITYLAYER_DOCS_SHOTS}/history-compare-${theme}.png`,
+            await page.screenshot(),
+          )
+      }
+      await page.press("Escape")
+      await page.waitFor("document.querySelector('[data-testid=compare-dialog]')===null")
       await page.click("[data-testid=artifact-restore]")
       await page.waitFor(
         `document.querySelector('[data-testid=task-head] h1').textContent.includes(${inCode("Welcome renamed")})`,

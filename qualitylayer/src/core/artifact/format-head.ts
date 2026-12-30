@@ -1,6 +1,6 @@
 // Writing into the head of an artifact's page: its title and the lines it says about itself.
 
-import { firstTag, type Span, spansOf, tagsOf } from "../spans.ts"
+import { firstTag, type Span, spansOf, tagsOf, withoutSpans } from "../spans.ts"
 import { attr, escapeAttr, escapeText, headOf, metaContent } from "./format-html.ts"
 
 /** Put `tag` into the head: after `<title>…</title>`, else after `<head>`, else at the top. */
@@ -47,6 +47,28 @@ function titleElement(head: string): { open: Span; to: number } | null {
   const to = from === -1 ? -1 : tagEnd(head, from)
   const close = to === -1 ? null : /<\/title\s*>/i.exec(head.slice(to))
   return close === null ? null : { open: { from, to }, to: to + close.index + close[0].length }
+}
+
+/**
+ * What the page shows: without its title, description and `ql:` lines. A change note or a rename
+ * alone leaves this as it was.
+ */
+export function withoutDetails(html: string): string {
+  const head = headOf(html)
+  const metas = spansOf(head, /<meta\b/i, ">").filter(({ from, to }) => {
+    const name = (attr(head.slice(from, to), "name") ?? "").toLowerCase()
+    return name === "description" || name.startsWith("ql:")
+  })
+  const title = titleElement(head)
+  const gone = metas.map(({ from }) => ({ from, to: tagEnd(head, from) }))
+  if (title !== null) gone.push({ from: title.open.from, to: title.to })
+  gone.sort((a, b) => a.from - b.from)
+  // `withMeta` and `withTitle` put a line break beside the tag they add.
+  const lines = gone.map(({ from, to }) => {
+    if (html[from - 1] === "\n") return { from: from - 1, to }
+    return { from, to: html[to] === "\n" ? to + 1 : to }
+  })
+  return withoutSpans(html, lines)
 }
 
 /** The page with this `<title>`, its words replaced (what else the tag says stays) or added. */

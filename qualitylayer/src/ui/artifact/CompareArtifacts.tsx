@@ -12,6 +12,7 @@ import {
 import type { Api } from "../api.ts"
 import { DEFAULT_WIDTH } from "./ArtifactPage.tsx"
 import { type ArtifactLayout, ArtifactPageFrame } from "./ArtifactPageFrame.tsx"
+import { useArtifactTheme } from "./artifact-page-hooks.ts"
 import {
   type CompareMode,
   type ComparePin,
@@ -97,6 +98,7 @@ function Side({
   onDropPin: (x: number, y: number) => void
 }) {
   const { html, error } = useSideHtml(load)
+  const [theme] = useArtifactTheme()
   const [layout, setLayout] = useState<ArtifactLayout | null>(null)
   const box = useRef<HTMLDivElement | null>(null)
   const room = useElementWidth(box)
@@ -123,6 +125,7 @@ function Side({
             width={width}
             height={Math.ceil(HEIGHT / scale)}
             scale={scale}
+            theme={theme}
             onLayout={setLayout}
             onPage={onPage}
             className="cmp-frame"
@@ -155,6 +158,7 @@ function SplitStage({
 }) {
   const before = useSideHtml(beforeLoad)
   const after = useSideHtml(afterLoad)
+  const [theme] = useArtifactTheme()
   const [split, setSplit] = useState(50)
   const [layout, setLayout] = useState<ArtifactLayout | null>(null)
   const box = useRef<HTMLDivElement | null>(null)
@@ -177,6 +181,7 @@ function SplitStage({
             width={width}
             height={frameHeight}
             scale={scale}
+            theme={theme}
             onLayout={setLayout}
             onPage={onPage}
             className="cmp-frame"
@@ -192,6 +197,7 @@ function SplitStage({
               width={width}
               height={frameHeight}
               scale={scale}
+              theme={theme}
               onPage={onPage}
               className="cmp-frame"
             />

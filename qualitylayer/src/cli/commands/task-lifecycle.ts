@@ -1,18 +1,12 @@
-// Task lifecycle commands (`task archive|restore`) with human-authority guard inside agent
-// sessions, plus non-blocking `task friction` reporting for unattended/scheduled runs.
+// Task lifecycle commands (`task archive|restore`) with human-authority guard inside agent sessions.
 
-import { join } from "node:path"
-import { detectAgent } from "../../core/agents/detect.ts"
 import { resolveBoundRepo } from "../../core/paths.ts"
 import { aboutTask } from "../../core/run/asked-about.ts"
 import { personAsked } from "../../core/run/person-asked.ts"
-import { appendEvent, listTasks, type Task } from "../../core/task/store.ts"
+import { listTasks, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { putArchived } from "../../server/api.ts"
-import { extractTaskFlag, parseArgs, requireOwnTask, requireTask, withTask } from "./shared.ts"
-
-const FRICTION_USAGE =
-  'usage: qualitylayer task friction "<what happened>" [--kind environment|harness] [--task <slug>]'
+import { parseArgs, requireOwnTask } from "./shared.ts"
 
 /** The current or named task, once the person's words for `what` are proven to be about it. */
 export async function decidedTask(
@@ -88,42 +82,5 @@ export async function lifecycleCmd(
     then_do: archived
       ? `qualitylayer task restore ${task.slug}`
       : `qualitylayer status --json --task ${task.slug}`,
-  })
-}
-
-export async function frictionCmd(ctx: Ctx, rawArgs: string[]): Promise<Result<unknown>> {
-  const extracted = extractTaskFlag(rawArgs)
-  if (extracted.bad) return err({ code: "bad_args", message: "--task needs a task slug" })
-  const { positional, flags } = parseArgs(extracted.args, ["kind"])
-  const note = positional.join(" ").trim()
-  const rawKind = typeof flags.kind === "string" ? flags.kind.trim() : "environment"
-  if (!note || flags.kind === true || (rawKind !== "environment" && rawKind !== "harness")) {
-    return err({ code: "bad_args", message: FRICTION_USAGE })
-  }
-  const scoped =
-    extracted.slug !== undefined
-      ? { ...withTask(ctx, extracted.slug), invocationTask: extracted.slug }
-      : ctx
-  const task = await requireTask(scoped)
-  if (!task.ok) return task
-  const recordsDir = join(task.data.runtimeDir, "records")
-  const file = join(recordsDir, "friction.jsonl")
-  const entry = {
-    at: new Date(scoped.clock.now()).toISOString(),
-    kind: rawKind,
-    agent: detectAgent(scoped.env),
-    note,
-  }
-  await scoped.fs.mkdir(recordsDir)
-  const existing = (await scoped.fs.exists(file)) ? await scoped.fs.readFile(file) : ""
-  await scoped.fs.atomicWrite(file, `${existing}${JSON.stringify(entry)}\n`)
-  await appendEvent(scoped, task.data, { event: "friction_reported", kind: rawKind, note })
-  return ok({
-    task: task.data.slug,
-    recorded: true,
-    kind: rawKind,
-    note,
-    file,
-    message: "Friction recorded without stopping the task; continue your work.",
   })
 }

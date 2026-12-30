@@ -62,7 +62,7 @@ async function reviewResults(
 ): Promise<Result<ReviewStanding[]>> {
   const { run, stage, attempt } = at
   const { files } = await stageChange(ctx, task)
-  const reviews = stageReviews(run, task, stage, attempt, { files, digest })
+  const reviews = stageReviews(run, stage, attempt, { files, digest })
   // Another agent's review was started, so it is waited for even where the factory does not need it.
   const waiting = reviews.filter(
     (each) => each.state !== "settled" && (each.review.required || each.assignment?.by),

@@ -1,3 +1,6 @@
+// Until version 17: the rounds a task of 16.0 has in the Markdown of its reviewers. Its types stay: later
+// rounds are read into them from the reviewers' own lines (core/done/rounds.ts).
+
 import { addStepLine, mergeParts, stepOf } from "./build-log-parts.ts"
 import { proseLines, sectionRanges } from "./rules/types.ts"
 import { OPTIONAL_SLOT_LINE } from "./section-text.ts"

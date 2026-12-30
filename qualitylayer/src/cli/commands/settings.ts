@@ -1,7 +1,9 @@
 import { isNativeAgent } from "../../core/agents/ids.ts"
 import { type Config, readConfig } from "../../core/config.ts"
+import { settleConfig } from "../../core/config-settle.ts"
 import { applyHerdrSetting } from "../../core/install/herdr-panel.ts"
 import { applyPermissionChoice } from "../../core/install/permission-choice.ts"
+import { careOfSettings, loosened, mayLoosen, typedAs } from "../../core/run/asked-to-loosen.ts"
 import { needsTheirWords } from "../../core/run/contracts.ts"
 import { personAsked } from "../../core/run/person-asked.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -104,6 +106,10 @@ async function applySetting(
     if (!allowed.ok) return allowed
   }
   const before = await readConfig(ctx)
+  const less = loosened(careOfSettings(before), careOfSettings(settleConfig(before, patch)))
+  const command = typedAs(["settings", "set", key, text ?? ""])
+  const agreed = await mayLoosen(ctx, less, { asked, command })
+  if (!agreed.ok) return agreed
   // Setup still asks the person after an agent made their agents stricter.
   const written = await putConfig(
     ctx,

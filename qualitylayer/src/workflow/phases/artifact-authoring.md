@@ -94,6 +94,6 @@ and get a light/dark switch when the page has both looks; add `data-ql-theme-tog
 
 Draw each reachable state at both supported widths in each theme and record any width, theme or
 path you did not check. Open every picture; fix concrete visual defects directly. Inside a workflow task,
-`plan draft` hands out the design check when one is due. Outside one, run `qualitylayer artifact review <name>`:
+`gate open plan` hands out the design check when one is due. Outside one, run `qualitylayer artifact review <name>`:
 its reply says when no review is due, and `--done --report <file>` records one. Answer findings
 `Answer: Taken · <what changed>` or `Answer: Kept · <why>`, then present the checked screenshots to the person.

@@ -1,4 +1,4 @@
-// `qualitylayer gate open plan | final` · `gate open final --via github [--asked "<their words>"]`.
+// `qualitylayer gate open plan` · `gate open final --via github [--asked "<their words>"]`.
 
 import { folderDoc } from "../../core/docs/names.ts"
 import { skipsPlanGate } from "../../core/flow.ts"
@@ -24,7 +24,7 @@ import { designChecks, preparePlan } from "./gate-open-plan.ts"
 import { showStop } from "./stop-shown.ts"
 
 const OPEN_USAGE =
-  'usage: qualitylayer gate open plan | final · gate open final --via github [--asked "<the person\'s words>"]'
+  'usage: qualitylayer gate open plan · gate open final --via github [--asked "<the person\'s words>"]'
 
 type ParsedOpen = {
   target: string

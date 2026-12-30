@@ -195,7 +195,7 @@ export async function openFactoryItems(
   if (typeof digest !== "string") return [item("code", "check", digest.message)]
   const { files } = await stageChange(ctx, task)
   const wanted = added(at.run, securityRuns)
-  const reviews = stageReviews(at.run, task, at.stage, at.attempt, { files, digest })
+  const reviews = stageReviews(at.run, at.stage, at.attempt, { files, digest })
     .filter(({ review }) => review.required && wanted(review))
     .flatMap(({ review, state, record }): OpenItem[] => {
       const label = reviewLabel(review)

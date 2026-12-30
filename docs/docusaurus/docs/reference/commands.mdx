@@ -135,6 +135,8 @@ Prefix each with `qualitylayer`, for example `qualitylayer board list`. When an 
 | Who may type in a session | `typeFrom` |
 | The programs QualityLayer starts | `agents.<agent>.command` · `agents.<agent>.args` · `otherAgent.program` · `customEditor.program` · `terminal.shell.program` |
 
+An approval, a review or a scan is yours too: your agent switches one off only when you asked for it, in any words and language. What you wrote in the request counts, for example *"do it without asking me"*. This holds for `settings set`, `factory defaults set` and `reset`, `task start --gates` and `--param`, `task set gates=…`, `task override` and `board … --param`. Switching one on needs no words.
+
 The colour theme, task rows and the agent terminal's look change only in the App: each window keeps its own.
 
 <details>
@@ -143,7 +145,7 @@ The colour theme, task rows and the agent terminal's look change only in the App
 | Group | Commands |
 | --- | --- |
 | Any time | `next` shows where the task is and what can be done now · `task takeover [<task>]` goes on with a task in this session |
-| Planning | `task start` · `plan draft` · `gate open plan` · `gate wait` · `plan amend` · `plan export` |
+| Planning | `task start` · `gate open plan` · `gate wait` · `plan amend` · `plan export` |
 | Questions | `question ask` · `question poll` · `question show` · `question answered` · `inbox` |
 | Building | `progress "<line>"` says what is being done · `evidence add --point <n> -- <command>` runs a command and keeps its result as the proof of that Done means sentence · `evidence shot` takes a picture |
 | Finishing | `done` runs the project checks, scans and reviews the change needs, then says what is missing or opens your review · `done --leave "<id>" --why "<why>"` leaves one open, and your review says so |

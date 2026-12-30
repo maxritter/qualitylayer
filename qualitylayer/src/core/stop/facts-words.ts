@@ -12,6 +12,13 @@ const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one
 export const redBefore = ({ why }: { why?: string }): boolean =>
   why?.startsWith(RED_ON_BASE) === true
 
+const CHANGED = "Check changed by the agent"
+/** An approved check that the agent's amendment replaced or took out: it was due and did not run. */
+export const checkChanged = ({ approved, now }: { approved: string; now?: string }) => ({
+  name: CHANGED,
+  why: `\`${approved}\` → ${now ? `\`${now}\`` : "nothing"}`,
+})
+
 /** What stands behind a check the review opens with although it is red: since when, and why it stays. */
 export function redWhy(found: Extract<RedStanding, { state: "on_base" | "kept" }>): string {
   if (found.state === "on_base") return [RED_ON_BASE, found.reason].filter(Boolean).join(": ")
@@ -59,7 +66,10 @@ export function factsWords(
     ...openChecks(facts),
     ...(moved ? [movedWords(judged)] : []),
   ]
-  if (open.length > 0) return [...lead, ...open].join(", ")
+  const changed = facts.notRun
+    .filter(({ name }) => name === CHANGED)
+    .map(({ name, why }) => `. ${name}: ${why}`)
+  if (open.length > 0) return `${[...lead, ...open].join(", ")}${changed.join("")}`
   return [...lead, ...(checks !== null && checks.passed > 0 ? ["all checks passed"] : [])].join(
     " · ",
   )

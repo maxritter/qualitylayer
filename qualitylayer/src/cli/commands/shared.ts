@@ -85,6 +85,14 @@ export function extractTaskFlag(args: string[]): {
   return { args }
 }
 
+/** Takes `--asked "<the person's words>"` out of the words, for a command that reads the rest itself. */
+export function splitAsked(args: readonly string[]): { asked: string | undefined; rest: string[] } {
+  const at = args.indexOf("--asked")
+  return at === -1
+    ? { asked: undefined, rest: [...args] }
+    : { asked: args[at + 1], rest: args.filter((_, index) => index !== at && index !== at + 1) }
+}
+
 /** Split `--flag value` / `--flag=value` / `--flag` options from positional arguments. */
 export function parseArgs(
   args: string[],

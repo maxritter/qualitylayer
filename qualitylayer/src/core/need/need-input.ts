@@ -59,7 +59,8 @@ function split(words: string): { what: string; why: string } {
 }
 
 export type ValidatedNeedInput = {
-  id: string
+  /** The number it was given; null takes the next one. */
+  id: string | null
   kind: NeedKind
   what: string
   why: string
@@ -72,18 +73,18 @@ function needInputProblem(
   what: string,
   input: NeedInput,
 ): string | null {
-  if (id === null) return `--for names the task that waits for it, like T14 (not "${input.for}")`
+  if (input.for !== undefined && id === null) return `--for is a need's number (not "${input.for}")`
   if (!NEED_KINDS.includes(kind)) return `--kind is one of ${NEED_KINDS.join(", ")}`
-  if (what === "") return 'say what is needed and why: need "<what>. <why>" --for T14'
+  if (what === "") return 'say what is needed and why: need "<what>. <why>"'
   if (looksLikeKey(input.words)) return "a need never carries a key: name it, never paste it"
   return kind === "permission" && OWN_JOB.test(input.words) ? OWN_JOB_MESSAGE : null
 }
 
 export function validateNeedInput(input: NeedInput): Result<ValidatedNeedInput> {
-  const id = parseNeedTaskId(input.for)
+  const id = input.for === undefined ? null : parseNeedTaskId(input.for)
   const kind = (input.kind ?? "secret") as NeedKind
   const { what, why } = split(input.words)
   const problem = needInputProblem(id, kind, what, input)
   if (problem !== null) return err({ code: "bad_args", message: problem })
-  return ok({ id: id as string, kind, what, why, check: input.check?.trim() || null })
+  return ok({ id, kind, what, why, check: input.check?.trim() || null })
 }

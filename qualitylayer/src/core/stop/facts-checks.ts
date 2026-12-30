@@ -5,10 +5,11 @@ import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { type CheckRecord, latestRuns } from "../checks.ts"
 import { BLOCK_NAMES, blockId } from "../factory/block-names.ts"
 import { recordedChecks } from "../factory-runtime/recorded-checks.ts"
+import { changedChecks } from "../gate/baseline.ts"
 import { buildRevision } from "../gate/revision.ts"
 import { excusedChecks, type RedStanding } from "../red-checks.ts"
 import type { Task } from "../task/store.ts"
-import { redWhy } from "./facts-words.ts"
+import { checkChanged, redWhy } from "./facts-words.ts"
 import type { Stop } from "./stops.ts"
 import type { StopFacts } from "./types.ts"
 
@@ -48,6 +49,7 @@ export async function projectChecks(
       found.red.push({ name, why: redWhy(red) })
     else found.failed++
   }
+  if (latest.length > 0) found.notRun.push(...(await changedChecks(ctx, task)).map(checkChanged))
   return found
 }
 

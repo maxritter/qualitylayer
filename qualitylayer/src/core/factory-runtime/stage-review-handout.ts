@@ -282,7 +282,7 @@ export async function handOutReviews(
   const { run, stage, attempt } = at
   const change = await stageChange(ctx, task)
   const digest = (await computeCandidateProofDigest(ctx, task.repoRoot)).combinedDigest
-  const standing = stageReviews(run, task, stage, attempt, { files: change.files, digest }).filter(
+  const standing = stageReviews(run, stage, attempt, { files: change.files, digest }).filter(
     (each) => wanted(each.review),
   )
   const handed: Handed = { fresh: [], starts: [], records: [], helpers: [] }

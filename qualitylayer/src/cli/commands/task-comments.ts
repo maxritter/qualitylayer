@@ -11,7 +11,6 @@ import {
   takeFresh,
 } from "../../core/gate/comments.ts"
 import { readGate } from "../../core/gate/gate.ts"
-import { buildLine } from "../../core/helpers.ts"
 import { attachmentHint } from "../../core/interaction-docs/attachments.ts"
 import { dropCommentWakes } from "../../core/run/pending-wake.ts"
 import type { Task } from "../../core/task/store.ts"
@@ -50,7 +49,7 @@ async function takeCommentsCmd(ctx: Ctx, task: Task): Promise<Result<unknown>> {
   const gateOpen = gate !== null && gate.decision === "pending" && gate.settled !== true
   const team = (await takeTeam(ctx, task)).map(asComment)
   if (gateOpen) return takeOpenGateComments(ctx, task, gate.target, team)
-  const taken = await take(ctx, task, (await buildLine(ctx, task))?.task ?? undefined)
+  const taken = await take(ctx, task)
   await dropCommentWakes(
     ctx,
     task,

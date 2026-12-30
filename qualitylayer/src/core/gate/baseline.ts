@@ -31,7 +31,11 @@ export type Baseline = {
   answers: [string, string][]
   /** The project checks the approval covers: `done` runs these and no others. */
   commands?: { all: string[] }
+  /** The checks as the person approved them, once an amendment of the agent's changed them. */
+  approvedChecks?: string[]
 }
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
  * The person's parts of a Plan's body: its Done means, what stays out and the repositories it names.
@@ -104,12 +108,21 @@ async function saveBaseline(ctx: Ctx, task: Task, baseline: Baseline): Promise<v
   await ctx.fs.atomicWrite(baselinePath(task), `${JSON.stringify(baseline)}\n`)
 }
 
-/** Remember what the person decided, and the commands they approved with the Plan. */
-export async function writeBaseline(ctx: Ctx, task: Task): Promise<void> {
+/**
+ * Remember what the person decided, and the commands they approved with the Plan. `amended` is the
+ * baseline before a change they asked for: checks the agent had changed stay named unless it was those.
+ */
+export async function writeBaseline(
+  ctx: Ctx,
+  task: Task,
+  amended: Baseline | null = null,
+): Promise<void> {
   const commands = await planCommands(ctx, task)
+  const approvedChecks = same(amended?.commands, commands) ? amended?.approvedChecks : undefined
   await saveBaseline(ctx, task, {
     ...(await userDecisions(ctx, task)),
     ...(commands !== undefined ? { commands } : {}),
+    ...(approvedChecks !== undefined ? { approvedChecks } : {}),
   })
   await keepApprovedPlan(ctx, task)
   await keepApprovedPage(ctx, task)
@@ -122,7 +135,12 @@ export async function rebaseCommands(ctx: Ctx, task: Task): Promise<void> {
   const before = await readBaseline(ctx, task)
   if (before === null) return writeBaseline(ctx, task)
   const commands = await planCommands(ctx, task)
-  await saveBaseline(ctx, task, { ...before, ...(commands !== undefined ? { commands } : {}) })
+  const approvedChecks = before.approvedChecks ?? before.commands?.all
+  await saveBaseline(ctx, task, {
+    ...before,
+    ...(commands !== undefined ? { commands } : {}),
+    ...(approvedChecks !== undefined ? { approvedChecks } : {}),
+  })
   // The amendment is accepted: the copy a later refusal diffs against is the Plan as it stands.
   await keepApprovedPlan(ctx, task)
 }
@@ -135,7 +153,20 @@ export async function checksMoved(
 ): Promise<boolean> {
   const before = baseline?.commands?.all
   const now = (await planCommands(ctx, task))?.all
-  return before !== undefined && now !== undefined && JSON.stringify(before) !== JSON.stringify(now)
+  return before !== undefined && now !== undefined && !same(before, now)
+}
+
+/** The approved checks an amendment of the agent's took out, each with what stands in its place. */
+export async function changedChecks(
+  ctx: Ctx,
+  task: Task,
+): Promise<{ approved: string; now?: string }[]> {
+  const { approvedChecks: approved = [], commands } = (await readBaseline(ctx, task)) ?? {}
+  const now = commands?.all ?? []
+  const instead = now.filter((command) => !approved.includes(command))
+  return approved
+    .filter((command) => !now.includes(command))
+    .map((command, at) => ({ approved: command, ...(instead[at] ? { now: instead[at] } : {}) }))
 }
 
 export async function readBaseline(

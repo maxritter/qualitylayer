@@ -4,6 +4,7 @@ import { artifactCmd } from "../../src/cli/commands/artifact.ts"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { questionCmd } from "../../src/cli/commands/question.ts"
 import { readAttestations } from "../../src/core/attestations.ts"
+import type { CheckRecord } from "../../src/core/checks.ts"
 import { parseDoc, patchFrontmatter } from "../../src/core/docs/frontmatter.ts"
 import { NAMES } from "../../src/core/docs/names.ts"
 import { amendPlan } from "../../src/core/gate/amend.ts"
@@ -31,6 +32,8 @@ import { readRefusal } from "../../src/core/live/read.ts"
 import { recordCall } from "../../src/core/live/record.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { planReviewDigest } from "../../src/core/review/plan-input.ts"
+import { projectChecks } from "../../src/core/stop/facts-checks.ts"
+import { factsWords } from "../../src/core/stop/facts-words.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
 import { placeQuestion } from "../../src/core/task/place.ts"
 import { recordPrompt } from "../../src/core/task/prompts.ts"
@@ -773,6 +776,19 @@ describe("the one gate before any code", () => {
     expect(await approvalCurrent(mem.ctx, building, DOC)).toBe(false)
     expect((await amend()).ok).toBe(true)
     expect(await approvalCurrent(mem.ctx, building, DOC)).toBe(true)
+
+    // A check it exchanges is named beside the result, until the person asks for the exchange.
+    await writePlan(mem, task, plan.replace("`bun test`", "`true`"))
+    expect((await amend()).ok).toBe(true)
+    const ran = [{ command: "true", scope: "all", ran: true, exit: 0 }] as unknown as CheckRecord[]
+    const { notRun } = await projectChecks(mem.ctx, building, ran)
+    const facts = { points: null, checks: { passed: 1, failed: 0 }, notRun, red: [], moved: false }
+    expect(factsWords(facts)).toBe(
+      "1 check not run. Check changed by the agent: `bun test` → `true`",
+    )
+    await writePlan(mem, task, plan.replace("`bun test`", "`bun run test`"))
+    expect((await amendPlan(mem.ctx, building, { by: "user", note: "theirs" })).ok).toBe(true)
+    expect((await projectChecks(mem.ctx, building, ran)).notRun).toEqual([])
   })
 
   test("an approval given under 16.0 covers the agents' file and stands; one given now leaves that file free", async () => {

@@ -128,7 +128,6 @@ import {
 } from "./factory-run.ts"
 import {
   answerAll,
-  buildProgressProblems,
   type FinalRefusal,
   finalGateTurn,
   LockWatch,
@@ -3464,15 +3463,9 @@ async function main(): Promise<void> {
     if (problems.length > 0)
       result = { ok: false, reason: `${result.reason}; ${problems.join("; ")}` }
   }
-  // How the build went, not only where it ended: ticks as it went, and a final review with files.
-  const progress = buildProgressProblems({
-    sessionLogs: [...new Bun.Glob("*.jsonl").scanSync(logs)].map((name) =>
-      readFileSync(join(logs, name), "utf8"),
-    ),
-    finalReviewFiles: finalStage === "shipped" ? finalReviewFiles : null,
-  })
-  if (result.ok && reachedEnd && progress.length > 0)
-    result = { ok: false, reason: `${result.reason}; ${progress.join("; ")}` }
+  // The final review must show the change it asks about.
+  if (result.ok && reachedEnd && finalStage === "shipped" && finalReviewFiles === 0)
+    result = { ok: false, reason: `${result.reason}; the final review listed no changed files` }
   const plannerEarlyEnds = sessionEnds.filter(
     (end) => plannerStopProblem({ stage: end.stage }) !== null,
   )

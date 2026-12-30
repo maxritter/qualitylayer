@@ -22,7 +22,7 @@ import { DRAWING_MAX_MS } from "../../src/core/stop/drawing.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { showQuestion } from "../../src/core/task/question.ts"
-import { patchReadme, type Task } from "../../src/core/task/store.ts"
+import { appendEvent, patchReadme, type Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { type TaskDetail, taskSummary } from "../../src/server/api.ts"
 import { taskDetail } from "../../src/server/api-detail.ts"
@@ -400,7 +400,9 @@ describe("the other stops", () => {
   test("an auto-approved Plan never waits, so no page is due", async () => {
     const w = await world()
     const { task } = await planned(w)
-    await patchReadme(w.ctx, task, { gate_mode: "autonomous" })
+    const gates = { gate_mode: "autonomous" }
+    await patchReadme(w.ctx, task, gates)
+    await appendEvent(w.ctx, task, { event: "task_classified", ...gates })
     await (await agentOf(w, task)).draws()
     unwrap(await open(w.ctx, await w.load(task.slug), "01-plan.md"))
     const { row } = await surfaces(w, task)

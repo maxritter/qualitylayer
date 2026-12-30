@@ -51,6 +51,7 @@ export async function ownRounds(ctx: Ctx, task: RoundTask): Promise<Iteration[]>
 
 /** Every round the independent reviewers recorded, oldest first. */
 export async function readRounds(ctx: Ctx, task: RoundTask): Promise<Iteration[]> {
+  // Until version 17: 16.0 kept its rounds in the Markdown.
   const text = await ctx.fs.readFile(`${task.dir}/${LOGS.verify}`).catch(() => "")
   const earlier = parseIterations(text)
   const last = earlier.at(-1)?.n ?? 0

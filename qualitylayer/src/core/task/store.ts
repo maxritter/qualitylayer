@@ -39,9 +39,6 @@ export {
 } from "./store-session.ts"
 export { slugify, taskTitle, titleInFull } from "./store-title.ts"
 
-/** How the task runs: a small change (one page, one build step, one review) or the full workflow. */
-export type Profile = "small" | "full"
-
 export type { TaskType }
 
 export type Task = {
@@ -55,8 +52,6 @@ export type Task = {
   ui: boolean
   /** The task's approval cadence, Settings › Workflow › gateMode when it started; tasks older than that follow Settings. */
   gateMode?: GateMode
-  /** The way the task runs, proposed from the Plan's first look; QualityLayer measures the bounds (`small-change.ts`). Absent means full. */
-  profile?: Profile
   /** The user's words recorded as switches of the scaling rules, e.g. `+security`, `-checkpoint`. */
   overrides: string[]
   stage: Stage

@@ -2,7 +2,7 @@ import { getCard } from "../../core/board/actions.ts"
 import { boardSources } from "../../core/board/sources.ts"
 import { readLedger } from "../../core/board/store.ts"
 import { type RepoRef, resolveBoundRepo } from "../../core/paths.ts"
-import { shellQuote } from "../../core/shell.ts"
+import { typedAs } from "../../core/run/asked-to-loosen.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { boardsLines } from "../plain-lines.ts"
 import { appCmd } from "./app.ts"
@@ -22,7 +22,7 @@ Capture: capture --text <feedback> --source <name>, dismiss R-1
 Edit: create --title <outcome> [--machine <id|this>] [--branch <name>] [--allow-origin-behind] [--factory <ref|default>] [--param <key>=<value>]..., edit B-1, group [B-1] --reports R-1,R-2 [--title <outcome>], archive B-1, restore B-1
 Context: link B-1 --kind note --text <text>, link B-1 --ref <source ref>, unlink B-1 --index 0
 Order: assign B-1 [--agent <id>] [--machine <id|this>] [--branch <name|default>] [--folder <path on that machine, for every card of this project>] [--factory <ref|default>] [--param <key>=<value>]..., depend B-1 --depends-on <B-2|none>, reorder B-1 --index 0
-Workflow: archive-task B-1, restore-task B-1, delete-task B-1 --confirm B-1. Missing link: recover B-1 or archive-missing B-1. Delete an archived idea with delete-idea B-1 --confirm B-1. Agents need --asked "<their exact words>" to archive a task or delete a task or idea.
+Workflow: archive-task B-1, restore-task B-1, delete-task B-1 --confirm B-1. Missing link: recover B-1 or archive-missing B-1. Delete an archived idea with delete-idea B-1 --confirm B-1. Agents need --asked "<their exact words>" to archive a task, delete a task or idea, or switch a review off with --param.
 Planning: start B-1 [--factory <ref|default>] [--param <key>=<value>]..., withdraw B-1, pause, resume, retry B-1
 Use --priority high|normal|low, --if-match <revision>, --request-id <unique-id>. Starting work uses agent time. Only the person approves.`
 const fields = [
@@ -149,8 +149,7 @@ export async function boardCmd(ctx: Ctx, args: string[]): Promise<Result<unknown
   } = parseArgs(rest, fields)
   if (!op || op === "help" || flags.help || flags.h) return ok({ usage: help })
   try {
-    const typed = args.map((arg) => (/^[\w@%+=:,./~-]+$/.test(arg) ? arg : shellQuote(arg)))
-    return await runOp(ctx, { op, id, flags, params, typed: `board ${typed.join(" ")}` })
+    return await runOp(ctx, { op, id, flags, params, typed: typedAs(["board", ...args]) })
   } catch (e) {
     return err({ code: "bad_args", message: e instanceof Error ? e.message : help })
   }

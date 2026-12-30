@@ -165,7 +165,6 @@ function standingOf(
 /** Every review the stage names, with where it stands on the code `digest` names. */
 export function stageReviews(
   run: ResolvedFactoryRun,
-  _task: Pick<Task, "profile">,
   stage: FactoryStageDef,
   attempt: StageAttemptRecord,
   change: { files: readonly string[]; digest: string },

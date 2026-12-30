@@ -1,5 +1,5 @@
-// need "<what and why>" --for T<n> [--kind …] [--check <ENV_VAR or file>] [--step "<text>"]…
-// need resolved T<n> · need reopen T<n> "<why>" · need list
+// need "<what and why>" [--kind …] [--check <ENV_VAR or file>] [--step "<text>"]…
+// need resolved <n> · need reopen <n> "<why>" · need list
 // Thin parsing over core/need: a need of the build, recorded without stopping anything.
 
 import {
@@ -14,7 +14,7 @@ import { autonomousNow } from "../../core/review/in-review.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { requireTask } from "./shared.ts"
 
-const USAGE = `usage: qualitylayer need "<what is needed. Why the agent cannot do it>" --for T<n> [--kind ${NEED_KINDS.join("|")} (default secret)] [--check <ENV_VAR or file>] [--step "<one step for the person>"] · need resolved T<n> (after verifying the prerequisite) · need reopen T<n> "<what you did not find>" · need list`
+const USAGE = `usage: qualitylayer need "<what is needed. Why the agent cannot do it>" [--kind ${NEED_KINDS.join("|")} (default secret)] [--check <ENV_VAR or file>] [--step "<one step for the person>"] · need resolved <n> (after verifying the prerequisite) · need reopen <n> "<what you did not find>" · need list`
 
 /** `--name value`, repeatable for `--step`; the rest are the words. */
 function parse(args: string[]): { words: string[]; flags: Record<string, string[]> } {
@@ -70,7 +70,7 @@ async function needRecord(ctx: Ctx, task: LoadedTask, args: string[]): Promise<R
   const { words, flags } = parse(args)
   const recorded = await recordNeed(ctx, task, {
     words: words.join(" "),
-    for: flags.for?.[0] ?? "",
+    ...(flags.for?.[0] !== undefined ? { for: flags.for[0] } : {}),
     ...(flags.kind?.[0] !== undefined ? { kind: flags.kind[0] } : {}),
     ...(flags.check?.[0] !== undefined ? { check: flags.check[0] } : {}),
     ...(flags.step !== undefined ? { steps: flags.step } : {}),

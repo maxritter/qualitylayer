@@ -43,7 +43,7 @@ const SUB_USAGES: Readonly<Record<string, string>> = {
   list: "qualitylayer factory list [--scope all|builtin|repo] [--json]",
   show: "qualitylayer factory show [ref] [--json]",
   defaults:
-    "qualitylayer factory defaults get | set <key>=<value>... | reset [--project <path>] [--json]",
+    'qualitylayer factory defaults get | set <key>=<value>... | reset [--project <path>] [--asked "<the person\'s words>"] [--json]',
   "default-for":
     "qualitylayer factory default-for <global|project> <ref|default> [--project <path>] [--json]   (default takes the choice back)",
   runs: "qualitylayer factory runs [ref] [--all-repos] [--json]",

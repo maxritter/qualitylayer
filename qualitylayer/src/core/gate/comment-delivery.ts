@@ -21,13 +21,8 @@ function isWaitingToTake(c: Comment): boolean {
  * Hand over fresh comments, plus unanswered decision and planning comments included in a reply.
  * Automatic delivery can be truncated before the words are read; an explicit take recovers them
  * until the agent answers or resolves the thread. Build and immediate answers remain one-shot.
- * `pickedAfter` is the task the build had just reported on.
  */
-export async function take(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  pickedAfter?: string,
-): Promise<Comment[]> {
+export async function take(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<Comment[]> {
   return ctx.fs.withLock(join(task.runtimeDir, "comments.lock"), async () => {
     const current = await readComments(ctx, task)
     const fresh = current.filter(isWaitingToTake)
@@ -36,7 +31,7 @@ export async function take(
       ...c,
       delivered: true,
       ...(c.pickedAt === undefined && (c.build !== undefined || c.immediate)
-        ? { pickedAt: at, ...(pickedAfter !== undefined ? { pickedAfter } : {}) }
+        ? { pickedAt: at }
         : {}),
     })
     if (fresh.some((c) => !c.delivered || (c.build && c.pickedAt === undefined))) {

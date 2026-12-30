@@ -4,16 +4,18 @@
 // fence capture + reviewer shot discovery.
 
 import { describe, expect, test } from "bun:test"
-import { mkdir, writeFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { writeRun } from "../../src/core/review/cross-runs.ts"
 import { mockupShots } from "../../src/core/review/mockup-shots.ts"
 import { resolveTask } from "../../src/core/task/store-resolve.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { runInAgent } from "../helpers/agentProcess.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { writePlanBody } from "../helpers/scriptedAgent.ts"
 import { TASK_PLAN } from "../helpers/taskDocs.ts"
+import { terminalSession } from "../helpers/terminal-session.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
 async function writeConfig(
@@ -341,35 +343,55 @@ describe("Workflow settings real E2E matrix", () => {
     }
   })
 
-  test("per-task --gates override takes precedence over global Settings gateMode", async () => {
-    const f = await tmpRepo()
+  test("an agent takes an approval or a review away only with the person's own words, in any language", async () => {
+    const { repo: f, user } = await terminalSession("claude-code")
     try {
-      await writeConfig(f.home, {
-        gateMode: "two-gates",
-        answers: "terminal",
-        approvals: "terminal",
-        secondOpinion: false,
-      })
-      const started = await f.run([
-        "task",
-        "start",
-        "Override autonomous task",
-        "--gates",
-        "autonomous",
-        "--json",
-      ])
-      expect(started.code).toBe(0)
-      const slug = (started.json as { task: string }).task
-      await writePlanBody(f.repo, slug, TASK_PLAN)
+      const run = async (...args: string[]) => {
+        const [ran] = await runInAgent(f, [{ args }])
+        return ran?.json as { ok: boolean; task: string; error?: { message: string } }
+      }
+      await user("Bau eine Versionsanzeige ein. Mach das, ohne mich zu fragen.")
+      const loosening = [
+        ["settings", "set", "gateMode", "autonomous"],
+        ["settings", "set", "independentReview", '{"enabled":false}'],
+        ["settings", "set", "securityScans.mode", "off"],
+        ["factory", "defaults", "set", "planApproval=skip"],
+        ["factory", "defaults", "set", "scanSecrets=false"],
+        ["task", "start", "Show the version", "--param", "independentReview=off"],
+        ["task", "start", "Show the version", "--gates", "autonomous"],
+      ]
+      for (const args of loosening) {
+        const silent = await run(...args)
+        expect(silent.ok, args.join(" ")).toBe(false)
+        expect(silent.error?.message).toContain(`qualitylayer ${args.slice(0, 2).join(" ")}`)
+        expect(silent.error?.message).toContain('--asked "<their exact words>"')
+        expect((await run(...args, "--asked", "Never ask me")).ok, args.join(" ")).toBe(false)
+      }
+      // Asking for more needs no words, and a task set stricter goes back only with them.
+      expect((await run("settings", "set", "independentReview.mode", "always")).ok).toBe(true)
+      const strict = await run("task", "start", "Show the version")
+      expect(strict.ok).toBe(true)
+      const name = ["--task", strict.task]
+      expect((await run("task", "set", "gates=verify-only", ...name)).ok).toBe(false)
+      expect((await run("task", "override", "+security", ...name)).ok).toBe(true)
+      expect((await run("task", "override", "-security", ...name)).ok).toBe(false)
+      const opened = async (slug: string) => {
+        await writePlanBody(f.repo, slug, TASK_PLAN)
+        return (await run("gate", "open", "plan", "--task", slug)) as { autoApproved?: boolean }
+      }
+      // The Plan's file is the agent's to write: what it says there skips no approval.
+      const plan = join(f.repo, "docs/plans", strict.task, "01-plan.md")
+      const text = await readFile(plan, "utf8")
+      await writeFile(plan, text.replace("gate_mode: two-gates", "gate_mode: autonomous"))
+      expect((await opened(strict.task)).autoApproved).toBeUndefined()
 
-      const opened = await f.run(["gate", "open", "plan", "--json"])
-      expect(opened.code).toBe(0)
-      const payload = opened.json as Record<string, unknown>
-      expect(payload.autoApproved).toBe(true)
-      expect(payload.then_do).toBe("qualitylayer done")
-      expect(payload.presentation).toBeUndefined()
+      // The words of the request itself count.
+      const start = ["task", "start", "Show the version again", "--gates", "autonomous"]
+      const free = await run(...start, "--asked", "ohne mich zu fragen")
+      expect(free.ok, JSON.stringify(free)).toBe(true)
+      expect((await opened(free.task)).autoApproved).toBe(true)
     } finally {
       await f.cleanup()
     }
-  })
+  }, 120_000)
 })

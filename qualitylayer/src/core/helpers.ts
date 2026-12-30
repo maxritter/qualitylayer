@@ -6,7 +6,7 @@
 import type { Ctx } from "../ctx.ts"
 import { type FiledHelper, type Helper, helperMinutes } from "./briefs.ts"
 import { type BuildPlace, buildPlace } from "./git/build-place.ts"
-import { type Activity, activity, buildLine, reportBuild, runningNow } from "./helpers-activity.ts"
+import { type Activity, activity, reportBuild, runningNow } from "./helpers-activity.ts"
 import { reportProgress } from "./helpers-progress.ts"
 import {
   helperResultFile,
@@ -32,7 +32,6 @@ import { loadTask, type Task } from "./task/store.ts"
 export {
   type Activity,
   activity,
-  buildLine,
   endSliceHelpers,
   helperLines,
   helperResultFile,

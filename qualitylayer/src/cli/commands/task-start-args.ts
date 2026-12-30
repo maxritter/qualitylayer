@@ -7,7 +7,7 @@ import type { OriginalSource } from "../../core/task/adoption.ts"
 import type { TaskType } from "../../core/task/store.ts"
 import { ok, type Result } from "../../ctx.ts"
 import type { LaunchOptions } from "./launch-options.ts"
-import { parseArgs } from "./shared.ts"
+import { parseArgs, splitAsked } from "./shared.ts"
 import {
   type DesignFlag,
   designFlag,
@@ -31,6 +31,10 @@ export type ParsedTaskStart = {
   /** `--param <key>=<value>`, repeatable: this task's own factory parameters. */
   params: string[]
   gateMode: GateMode | undefined
+  /** The person's words for an approval or a review this start gives up. */
+  asked: string | undefined
+  /** The command's other words, to be shown again. */
+  typed: readonly string[]
   planners: ExtraPlanner[]
   plan: boolean
   agent: string | undefined
@@ -163,7 +167,8 @@ export async function parseTaskStartArgs(
   words: string[],
   readStdin: () => Promise<Uint8Array>,
 ): Promise<Result<ParsedTaskStart>> {
-  const split = splitWords(words, START_USAGE)
+  const { asked, rest: typed } = splitAsked(words)
+  const split = splitWords(typed, START_USAGE)
   if (!split.ok) return split
   const { launch, params, rest } = split.data
   const { positional, flags } = parseArgs(rest, [
@@ -193,6 +198,8 @@ export async function parseTaskStartArgs(
     title: typeof flags.title === "string" ? flags.title : undefined,
     answers: checked.data.answers,
     gateMode,
+    asked,
+    typed,
     ...(factoryId ? { factoryId: factoryId.trim() } : {}),
     params,
     planners: checked.data.planners,

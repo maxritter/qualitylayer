@@ -24,7 +24,7 @@ export type FolderEntry = { name: string; dir: boolean; recordedOutput?: boolean
 /** How many of the three files exist once a task has reached a stage. */
 const FILES_AT: Record<string, number> = {
   plan: 1,
-  // The build session writes 02-implement.md and 03-verify.md as it goes; the stop before the build has only the Plan.
+  // QualityLayer writes 02-implement.md and 03-verify.md from its records; before the build there is only the Plan.
   implement: 1,
   verify: 2,
   shipped: 3,
@@ -182,36 +182,6 @@ export function taskVerdict(input: {
     stages,
     problems,
   }
-}
-
-/** The words of `build done`'s refusal while a card is open or a Done means step never ran green. */
-export const BUILD_NOT_READY = "The build is not ready for Verify"
-
-/**
- * How the build went, beyond where it ended: the person's checklist moves only on the agent's ticks,
- * so a `build done` refused for open cards means the build did not tick and record as it went
- * (15.0–15.1.0 shipped green that way). Refused with every card ticked, for a step that still needs its
- * check, the gate did its work: the agent runs that check. And the final review must show the change it
- * asks about.
- */
-export function buildProgressProblems(input: {
-  sessionLogs: readonly string[]
-  finalReviewFiles: number | null
-}): string[] {
-  // Keep the counts from a refusal after the disposable transcript is gone.
-  const refused = input.sessionLogs.find(
-    (text) =>
-      text.includes(BUILD_NOT_READY) && !text.includes(`${BUILD_NOT_READY}: 0 card(s) open`),
-  )
-  const counts = refused?.match(
-    /The build is not ready for Verify: \d+ card\(s\) open, \d+ Done means step\(s\) never ran green\./,
-  )?.[0]
-  return [
-    ...(refused ? [counts ?? "`build done` was refused for open cards or unproven steps"] : []),
-    ...(input.finalReviewFiles === 0
-      ? ["the final review's Code view listed no changed files"]
-      : []),
-  ]
 }
 
 // ---------------------------------------------------------------------------- the Plan's gate

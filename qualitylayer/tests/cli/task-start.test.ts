@@ -512,7 +512,7 @@ describe("task start --plan", () => {
     const server = await startCockpit(world)
     try {
       const apart = await world.run([
-        ...["task", "start", "Rename the export", "--type", "bug", "--gates", "verify-only"],
+        ...["task", "start", "Rename the export", "--type", "bug", "--gates", "two-gates"],
         ...["--plan", "--worktree", "--json"],
       ])
       expect(apart.json, apart.stdout).toMatchObject({

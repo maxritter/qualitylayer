@@ -11,7 +11,6 @@ export function base(task: Task, extra: Record<string, unknown>): NextPayload {
     task: task.slug,
     type: task.type,
     answers: task.answers,
-    pace: task.profile === "small" ? "fast" : "thorough",
     ...extra,
   }
 }

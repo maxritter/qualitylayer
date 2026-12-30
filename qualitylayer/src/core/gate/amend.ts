@@ -172,7 +172,7 @@ export async function amendWithin(
   if (by === "agent" && theirs) return userDecisionGuardError(ctx, task, plan)
 
   const rebound = await rebindAmendedDocs(ctx, task, stale, by)
-  if (by === "user") await writeBaseline(ctx, task)
+  if (by === "user") await writeBaseline(ctx, task, baseline)
   else await rebaseCommands(ctx, task)
   if (decided.length > 0) await recordAgreedAdditions(ctx, task, decided)
   const changed = [...new Set([...rebound, ...decided.map((each) => each.doc), plan])]

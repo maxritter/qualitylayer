@@ -31,9 +31,9 @@ export type NeedState =
   | "resolved"
 
 export type Need = {
-  /** The task that waits for it: `T14`. */
+  /** Its number: `T1`. */
   for: string
-  /** What is needed, one sentence: the card's title. */
+  /** What is needed, one sentence. */
   what: string
   /** Why, in the agent's words: what the task does with it and why the agent cannot get it. */
   why: string
@@ -107,11 +107,15 @@ export const parseNeedTaskId = (word: string): string | null => {
 
 export type NeedInput = {
   words: string
-  for: string
+  /** Its number, when an earlier one is meant; without it the need takes the next. */
+  for?: string
   kind?: string
   check?: string
   steps?: string[]
 }
+
+const nextId = (needs: readonly Need[]): string =>
+  `T${1 + Math.max(0, ...needs.map((need) => Number(need.for.slice(1))))}`
 
 /** Record a need, or update the same active need. The build goes on. */
 export async function recordNeed(
@@ -121,7 +125,7 @@ export async function recordNeed(
 ): Promise<Result<Need>> {
   const validated = validateNeedInput(input)
   if (!validated.ok) return validated
-  const { id, kind, what, why, check } = validated.data
+  const { kind, what, why, check } = validated.data
   const { place, ignored } =
     kind === "secret" ? await secretPlace(ctx, task.repoRoot) : { place: null, ignored: false }
   const steps = (input.steps ?? []).map((s) => s.trim()).filter((s) => s !== "")
@@ -131,6 +135,8 @@ export async function recordNeed(
   ]
   const needs = await readNeeds(ctx, task)
   const now = ctx.clock.now()
+  const same = needs.find((n) => n.state !== "resolved" && n.kind === kind && n.what === what)
+  const id = validated.data.id ?? same?.for ?? nextId(needs)
   const before = needs.find((n) => n.for === id && n.state !== "resolved")
   if (
     before !== undefined &&
@@ -138,7 +144,7 @@ export async function recordNeed(
   )
     return err({
       code: "bad_args",
-      message: `${id} already has an active ${before.kind} need: "${before.what}". It was kept unchanged. Only one active need per card is supported; keep the same title, kind and check to update its explanation or steps. Resolve it with \`qualitylayer need resolved ${id}\` only after checking it is satisfied, then record the next need, or use another actual card that waits for the new need.`,
+      message: `${id} already has an active ${before.kind} need: "${before.what}". It was kept unchanged. Leave out --for to record another need; keep the same title, kind and check to update this one.`,
     })
   const need: Need = {
     for: id,
@@ -173,7 +179,7 @@ export async function updateNeed(
 ): Promise<Result<Need>> {
   const id = parseNeedTaskId(word)
   if (id === null)
-    return err({ code: "bad_args", message: `name the task, like T14 (not "${word}")` })
+    return err({ code: "bad_args", message: `name the need, like T1 (not "${word}")` })
   const needs = await readNeeds(ctx, task)
   const at = needs.findLastIndex((n) => n.for === id)
   const found = needs[at]
@@ -213,7 +219,7 @@ export const markResolved = (ctx: Ctx, task: Pick<Task, "runtimeDir">, word: str
 export const markReopened = (ctx: Ctx, task: Pick<Task, "runtimeDir">, word: string, why: string) =>
   updateNeed(ctx, task, word, (need) => {
     const said = why.replace(/\s+/g, " ").trim()
-    if (said === "") return 'say why: need reopen T14 "<what you did not find>"'
+    if (said === "") return 'say why: need reopen T1 "<what you did not find>"'
     if (looksLikeKey(said)) return "a need never carries a key: name it, never paste it"
     return {
       ...need,

@@ -61,7 +61,6 @@ export function buildTaskFromFrontmatter(params: {
     title: typeof frontmatter.title === "string" ? frontmatter.title : slug,
     type: taskTypeOf(frontmatter.type),
     ui: frontmatter.ui === true,
-    ...(frontmatter.profile === "small" ? { profile: "small" as const } : {}),
     overrides: storedOverrides(frontmatter.overrides),
     stage,
     iterations: typeof frontmatter.iterations === "number" ? frontmatter.iterations : 0,

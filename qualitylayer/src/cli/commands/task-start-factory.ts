@@ -8,7 +8,8 @@ import {
 } from "../../core/factory/overlay-defaults.ts"
 import { checkoutIdOf } from "../../core/factory-runtime/paths.ts"
 import { type RepoRef, resolveBoundRepo } from "../../core/paths.ts"
-import { withTaskLaunch } from "../../core/task/factory-start.ts"
+import { loosenedRun, mayLoosen, typedAs } from "../../core/run/asked-to-loosen.ts"
+import { resolveTaskLaunch, withTaskLaunch } from "../../core/task/factory-start.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { defaultFactoryFor } from "../../server/factory-control.ts"
 import type { ParsedTaskStart } from "./task-start-args.ts"
@@ -29,6 +30,25 @@ export async function launchParameters(
   return validateLaunchParameters(spec, normalizeControls(parseAssignments(spec, pairs)))
 }
 
+type LaunchChoices = Pick<
+  Parameters<typeof resolveTaskLaunch>[2],
+  "factoryId" | "gateMode" | "parameters"
+>
+
+/** The approvals and reviews a start gives up that the same factory would have by itself. */
+export async function launchLoosens(
+  ctx: Ctx,
+  repo: RepoRef,
+  { factoryId, gateMode, parameters }: LaunchChoices,
+): Promise<string[]> {
+  if (gateMode === undefined && parameters === undefined) return []
+  const factory = factoryId === undefined ? {} : { factoryId }
+  const chosen = { ...factory, ...(gateMode && { gateMode }), ...(parameters && { parameters }) }
+  const before = await resolveTaskLaunch(ctx, repo, factory)
+  const after = await resolveTaskLaunch(ctx, repo, chosen)
+  return loosenedRun(before.factoryRun, after.factoryRun)
+}
+
 /** The context carrying the chosen factory, gate mode and parameters; as given when none is chosen. */
 export async function launchContext(ctx: Ctx, input: ParsedTaskStart): Promise<Result<Ctx>> {
   if (!input.factoryId && !input.gateMode && input.params.length === 0) return ok(ctx)
@@ -39,9 +59,11 @@ export async function launchContext(ctx: Ctx, input: ParsedTaskStart): Promise<R
       input.params.length > 0
         ? await launchParameters(ctx, repo.data, input.factoryId, input.params)
         : undefined
-    return ok(
-      await withTaskLaunch(ctx, repo.data, { ...input, ...(parameters ? { parameters } : {}) }),
-    )
+    const options = { ...input, ...(parameters ? { parameters } : {}) }
+    const less = await launchLoosens(ctx, repo.data, options)
+    const command = typedAs(["task", "start", ...input.typed])
+    const agreed = await mayLoosen(ctx, less, { asked: input.asked, command })
+    return agreed.ok ? ok(await withTaskLaunch(ctx, repo.data, options)) : agreed
   } catch (cause) {
     return err({
       code: "bad_args",

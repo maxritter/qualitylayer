@@ -4,9 +4,10 @@
 
 import { folderDoc } from "../../core/docs/names.ts"
 import { gateModeOf, skipsPlanGate } from "../../core/flow.ts"
-import { isTheirPlan } from "../../core/gate/plan-approval.ts"
+import { approvalsOf, isTheirPlan } from "../../core/gate/plan-approval.ts"
 import { taskAbandon, taskHandback } from "../../core/next.ts"
 import { ownValue } from "../../core/own-value.ts"
+import { careOfCadence, loosened, mayLoosen, typedAs } from "../../core/run/asked-to-loosen.ts"
 import { applyOverrides } from "../../core/scaling.ts"
 import {
   appendEvent,
@@ -17,9 +18,10 @@ import {
   taskTitle,
 } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { extractTaskFlag, parseArgs, requireTask, withTask } from "./shared.ts"
+import { oldCommand } from "./old-commands.ts"
+import { extractTaskFlag, parseArgs, requireTask, splitAsked, withTask } from "./shared.ts"
 import { commentsCmd } from "./task-comments.ts"
-import { frictionCmd, lifecycleCmd } from "./task-lifecycle.ts"
+import { lifecycleCmd } from "./task-lifecycle.ts"
 import {
   DELETE_USAGE,
   deleteCmd,
@@ -35,7 +37,7 @@ import { WAKE_USAGE, wakeCmd } from "./task-wake.ts"
 
 export { commentsCmd }
 
-const TASK_USAGE = `${START_USAGE} · task handback "<reason>" --prompt "<prompt>" · task abandon · task set gates=two-gates|verify-only|autonomous answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false profile=small|full title=<short name> [--task <slug>] · task override <+name|-name>… · task archive <task> [--asked "<their words>"] · task restore <task> · ${DELETE_USAGE} · ${RENAME_USAGE} · ${JIRA_USAGE} · ${WAKE_USAGE} · task takeover [<task>] [--force] · task friction "<what happened>" [--kind environment|harness]`
+const TASK_USAGE = `${START_USAGE} · task handback "<reason>" --prompt "<prompt>" · task abandon · task set gates=two-gates|verify-only|autonomous answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false title=<short name> [--task <slug>] · task override <+name|-name>… [--asked "<their words>"] · task archive <task> [--asked "<their words>"] · task restore <task> · ${DELETE_USAGE} · ${RENAME_USAGE} · ${JIRA_USAGE} · ${WAKE_USAGE} · task takeover [<task>] [--force]`
 
 /** `task handback "<reason>" --prompt "<prompt>"`: close the Plan task and keep the plain prompt. */
 async function handbackCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> {
@@ -58,8 +60,15 @@ async function overrideCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> 
   if (isTerminal(task.data.stage)) {
     return err({ code: "bad_args", message: `${task.data.slug} is ${task.data.stage}` })
   }
-  const applied = applyOverrides(task.data.overrides, words)
+  const { asked, rest } = splitAsked(words)
+  const applied = applyOverrides(task.data.overrides, rest)
   if (!applied.ok) return applied
+  const less = rest.some((word) => word.startsWith("-")) ? ["a review"] : []
+  const agreed = await mayLoosen(ctx, less, {
+    asked,
+    command: typedAs(["task", "override", ...rest]),
+  })
+  if (!agreed.ok) return agreed
   await patchReadme(ctx, task.data, { overrides: applied.data })
   await appendEvent(ctx, task.data, { event: "task_overridden", overrides: applied.data })
   return ok({ task: task.data.slug, overrides: applied.data })
@@ -73,7 +82,6 @@ const TYPE_ALIASES: Record<string, "feature" | "bugfix"> = {
 
 const ENUM_SETTERS: Record<string, readonly string[]> = {
   gates: ["two-gates", "verify-only", "autonomous"],
-  profile: ["small", "full"],
   answers: ["app", "terminal"],
   approvals: ["app", "terminal"],
 }
@@ -98,7 +106,7 @@ function parseSetPairs(pairs: string[]): Result<Record<string, string | boolean>
     else
       return err({
         code: "bad_args",
-        message: `cannot set "${pair}"; use gates=two-gates|verify-only|autonomous, answers=app|terminal, approvals=app|terminal, type=feature|bug|bugfix, ui=true|false, profile=small|full or title=<short name>`,
+        message: `cannot set "${pair}"; use gates=two-gates|verify-only|autonomous, answers=app|terminal, approvals=app|terminal, type=feature|bug|bugfix, ui=true|false or title=<short name>`,
       })
   }
   return ok(patch)
@@ -116,7 +124,7 @@ function setRefusal(task: Pick<Task, "stage" | "type">, pairs: string[]): string
   // A task is classified while it is planned; once the Plan is approved, its kind is part of what
   // the user approved.
   if (task.stage !== "chat" && task.stage !== "plan" && !only(/^(answers|approvals)=/))
-    return "the task's type, ui flag, profile and title are set in the Plan, before it is approved"
+    return "the task's type, ui flag and title are set in the Plan, before it is approved"
   return null
 }
 
@@ -139,26 +147,44 @@ async function allowedPatch(
     : parsed
 }
 
-function scopeSetTask(ctx: Ctx, rawPairs: string[]): Result<{ ctx: Ctx; pairs: string[] }> {
+function scopeSetTask(
+  ctx: Ctx,
+  rawPairs: string[],
+): Result<{ ctx: Ctx; pairs: string[]; asked: string | undefined }> {
   const extracted = extractTaskFlag(rawPairs)
   if (extracted.bad) return err({ code: "bad_args", message: "--task needs a task slug" })
-  if (extracted.args.length === 0) return err({ code: "bad_args", message: TASK_USAGE })
+  const { asked, rest } = splitAsked(extracted.args)
+  // Until version 17: a session started with 16.0 also names a size, which nothing reads any more.
+  const pairs = rest.filter((pair) => !pair.startsWith("profile="))
+  if (pairs.length === 0) return err({ code: "bad_args", message: TASK_USAGE })
   const scoped =
     extracted.slug !== undefined
       ? { ...withTask(ctx, extracted.slug), invocationTask: extracted.slug }
       : ctx
-  return ok({ ctx: scoped, pairs: extracted.args })
+  return ok({ ctx: scoped, pairs, asked })
 }
 
 async function setTaskCmd(ctx: Ctx, rawPairs: string[]): Promise<Result<unknown>> {
   const extracted = scopeSetTask(ctx, rawPairs)
   if (!extracted.ok) return extracted
-  const { ctx: scoped, pairs } = extracted.data
+  const { ctx: scoped, pairs, asked } = extracted.data
   const task = await requireTask(scoped)
   if (!task.ok) return task
   const allowed = await allowedPatch(scoped, task.data, pairs)
   if (!allowed.ok) return allowed
   const patch = allowed.data
+  const less =
+    patch.gate_mode === undefined
+      ? []
+      : loosened(
+          careOfCadence(await approvalsOf(scoped, task.data)),
+          careOfCadence(gateModeOf(patch.gate_mode)),
+        )
+  const agreed = await mayLoosen(scoped, less, {
+    asked,
+    command: typedAs(["task", "set", ...pairs]),
+  })
+  if (!agreed.ok) return agreed
   await patchReadme(scoped, task.data, patch, "task_set")
   // The document's heading is the title the App shows above it.
   if (typeof patch.title === "string") {
@@ -190,7 +216,8 @@ const TASK_SUBS: Record<string, (ctx: Ctx, pairs: string[]) => Promise<Result<un
   "jira-sync": jiraSyncCmd,
   wake: wakeCmd,
   takeover: takeoverCmd,
-  friction: frictionCmd,
+  // Until version 17: sessions started with 16.0 still report a snag with it.
+  friction: oldCommand("friction"),
   override: overrideCmd,
 }
 

@@ -2,8 +2,7 @@
 
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { type CheckRecord, readCheckRecords } from "./checks.ts"
-import type { Limit } from "./limits-text.ts"
-import { type RequiredState, readStoredRequiredLines, requiredView } from "./required-lines.ts"
+import { type RequiredState, requiredView } from "./required-lines.ts"
 import { isProjectCheck, stepLabel } from "./required-parse.ts"
 import { requiredLinesPath } from "./required-skips.ts"
 import type { Task } from "./task/store.ts"
@@ -55,10 +54,9 @@ export async function checkStatesOf(
  * What the final approval's *Known limits* adds for the lines: each one skipped, not done or
  * failed, and in Verify each line still open, so the person sees it before approving.
  */
-export async function requiredLimits(ctx: Ctx, task: Task): Promise<Limit[]> {
+export async function requiredLimits(ctx: Ctx, task: Task): Promise<{ text: string }[]> {
   if (!(await ctx.fs.exists(requiredLinesPath(task)))) return []
   const view = await requiredView(ctx, task)
-  const at = (await readStoredRequiredLines(ctx, task))?.taken ?? 0
   const atReview = task.stage === "verify" || task.stage === "shipped"
   const word: Partial<Record<RequiredState, string>> = {
     skipped: "skipped",
@@ -71,12 +69,6 @@ export async function requiredLimits(ctx: Ctx, task: Task): Promise<Limit[]> {
     if (how === undefined) return []
     const what = line.run !== undefined && isProjectCheck(line) ? `\`${line.run}\`` : line.text
     const why = line.note !== undefined ? `: ${line.note}` : ""
-    return [
-      {
-        for: null,
-        text: `Step check ${how} (${stepLabel(line.step)}): ${what}${why}`,
-        at,
-      },
-    ]
+    return [{ text: `Step check ${how} (${stepLabel(line.step)}): ${what}${why}` }]
   })
 }

@@ -17,18 +17,10 @@ import { reviewRuns } from "./review/cross.ts"
 import { helperRoleName } from "./scaling.ts"
 import type { Task } from "./task/store.ts"
 
-/** What the build says it is doing: the task it works on, in one line. */
-export type BuildLine = { task: string | null; line: string; at: number; step?: Task["stage"] }
-
-/**
- * The latest report on one task, and when its first one came: slices built side by side each have
- * their own. A report means the task is being built; a passing `check task` makes it verified, a
- * ticked box done.
- */
-export type BuildReport = { line: string; at: number; started: number }
+/** What the agent says it is doing, in one line. */
+export type BuildLine = { line: string; at: number; step?: Task["stage"] }
 
 type BuildFile = BuildLine & {
-  reports?: Record<string, BuildReport>
   /** The newest lines, oldest first. */
   lines?: { line: string; at: number }[]
 }
@@ -37,34 +29,12 @@ const KEPT_LINES = 5
 
 const buildPath = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "build-progress.json")
 
-export async function reportBuild(
-  ctx: Ctx,
-  task: Task,
-  report: { task?: string; line: string },
-): Promise<BuildLine> {
-  const id = report.task?.toUpperCase() ?? null
-  let line = report.line.replace(/\s+/g, " ").trim()
-  // The task is shown beside the line; an agent that repeats it would show it twice.
-  if (id !== null && line.toUpperCase().startsWith(`${id} `)) line = line.slice(id.length + 1)
-  const entry: BuildLine = {
-    task: id,
-    line: line.slice(0, 120),
-    at: ctx.clock.now(),
-    step: task.stage,
-  }
+export async function reportBuild(ctx: Ctx, task: Task, words: string): Promise<BuildLine> {
+  const line = words.replace(/\s+/g, " ").trim().slice(0, 120)
+  const entry: BuildLine = { line, at: ctx.clock.now(), step: task.stage }
   await ctx.fs.mkdir(task.runtimeDir)
-  const reports = await buildReports(ctx, task)
-  if (entry.task !== null) {
-    reports[entry.task] = {
-      line: entry.line,
-      at: entry.at,
-      started: reports[entry.task]?.started ?? entry.at,
-    }
-  }
-  const lines = [...(await buildLines(ctx, task)), { line: entry.line, at: entry.at }].slice(
-    -KEPT_LINES,
-  )
-  await ctx.fs.atomicWrite(buildPath(task), `${JSON.stringify({ ...entry, reports, lines })}\n`)
+  const lines = [...(await buildLines(ctx, task)), { line, at: entry.at }].slice(-KEPT_LINES)
+  await ctx.fs.atomicWrite(buildPath(task), `${JSON.stringify({ ...entry, lines })}\n`)
   return entry
 }
 
@@ -85,29 +55,6 @@ async function readBuild(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<Buil
   } catch {
     return null
   }
-}
-
-export async function buildLine(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-): Promise<BuildLine | null> {
-  const file = await readBuild(ctx, task)
-  return file === null
-    ? null
-    : {
-        task: file.task,
-        line: file.line,
-        at: file.at,
-        ...(file.step ? { step: file.step } : {}),
-      }
-}
-
-/** Every task the build has reported on, by task id. */
-export async function buildReports(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-): Promise<Record<string, BuildReport>> {
-  return (await readBuild(ctx, task))?.reports ?? {}
 }
 
 /** One row of the Cockpit's status box: a helper or the other agent's review. */

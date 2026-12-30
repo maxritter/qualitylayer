@@ -7,6 +7,7 @@ import { boardSources } from "../../core/board/sources.ts"
 import { readLedger, snapshot } from "../../core/board/store.ts"
 import type { BoardAction, BoardCard, BoardContext } from "../../core/board/types.ts"
 import type { RepoRef } from "../../core/paths.ts"
+import { mayLoosen } from "../../core/run/asked-to-loosen.ts"
 import { type PersonAsked, personAsked } from "../../core/run/person-asked.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { manageTask } from "../../server/board-tasks.ts"
@@ -82,11 +83,14 @@ async function nameTask({ ctx, repo, op, id }: CardCall, action: BoardAction): P
 }
 
 /** Where and how the card starts: its machine, that machine's folder, and its factory. */
-async function applyTarget({ ctx, repo, id, flags, params }: CardCall, action: BoardAction) {
+async function applyTarget({ ctx, repo, id, flags, params, typed }: CardCall, action: BoardAction) {
   const f = flags as Record<string, string>
   if (f.machine) action.machine = await machineId(ctx, f.machine)
   const card = id ? getCard(await readLedger(ctx, repo), id) : undefined
-  const factory = await cardFactory(ctx, repo, f.factory, params, card)
+  const factory = await cardFactory(ctx, repo, { named: f.factory, params, card }, async (less) => {
+    const agreed = await mayLoosen(ctx, less, { asked: f.asked, command: typed })
+    if (!agreed.ok) throw Error(agreed.error.message)
+  })
   if (factory !== undefined) action.factory = factory
   if (!f.folder) return
   const machine = action.machine === undefined ? card?.machine : action.machine

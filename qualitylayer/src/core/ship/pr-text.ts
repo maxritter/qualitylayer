@@ -10,8 +10,13 @@ import { forReaders } from "../integrations/for-readers.ts"
 import { type ReadStep, readProof } from "../proof-words.ts"
 import { forGitHub } from "./pr-markdown.ts"
 
-/** Sections that report QualityLayer's own work, not the change. */
-const INTERNAL: ReadonlySet<string> = new Set(["Code", "Checks", "Changed from the Plan"])
+/** Sections that report QualityLayer's own work, not the change; what is left open is told for others. */
+const INTERNAL: ReadonlySet<string> = new Set([
+  "Code",
+  "Checks",
+  "Changed from the Plan",
+  "Left open",
+])
 
 /** An evidence file at the end of a proven step, with the run it came from. */
 const CITED = /(?: · (?:`(?:evidence|records|artifacts|assets)\/[^`]+`(?:, )?)+)(?: · run \d+)?$/

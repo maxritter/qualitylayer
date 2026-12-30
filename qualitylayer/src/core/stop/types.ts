@@ -60,7 +60,7 @@ export type StopFacts = {
   /** Red, and no agent could fix it: `why` says since when and the reason. */
   red: { name: string; why: string }[]
   /** What a reviewer or a scan found and the agent left, a point left without proof, a review nobody did. */
-  left?: { what: string; why: string }[]
+  left?: { what: string; why: string; security?: true }[]
   /** The code, the Plan or its review changed since the pass these facts come from; `words` says which. */
   moved: boolean
   words: string

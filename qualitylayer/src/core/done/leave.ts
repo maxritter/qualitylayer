@@ -16,7 +16,7 @@ const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim()
 const bad = (message: string) => err({ code: "bad_args", message })
 
 /** What a tool, a reviewer or the second opinion found, by the id `done` names it with. */
-export type Finding = { id: string; what: string; scanned?: true }
+export type Finding = { id: string; what: string; scanned?: true; security?: true }
 
 /** Records the reason; `name` is what the id says behind its kind. */
 type Leave = (ctx: Ctx, task: Task, name: string, why: string) => Promise<Result<unknown>>

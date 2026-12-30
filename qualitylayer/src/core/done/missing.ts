@@ -61,15 +61,18 @@ async function redChecks(ctx: Ctx, task: Task, { checks }: Proven): Promise<Miss
     }))
 }
 
-/** What the scans, code health and the models found new in this change. */
-function newFindings({ report }: Proven): MissingItem[] {
-  const scans = report.security.flatMap(({ kind, findings }) =>
+/** What the security scans found new in this change. */
+const scanFindings = ({ report }: Proven): MissingItem[] =>
+  report.security.flatMap(({ kind, findings }) =>
     findings.map(({ rule, path, line, message }) => ({
       id: findingId(kind, rule, path, message),
       what: `${kind} · ${path}:${line} · ${said(message)}`,
       leave: true,
     })),
   )
+
+/** What code health and the models found new in it. */
+function qualityFindings({ report }: Proven): MissingItem[] {
   const health = report.qlty.introduced.map(({ id, path, line, message, change }) => ({
     id: `finding:${id}`,
     what: `code health · ${path}:${line} · ${change} · ${said(message)}`,
@@ -78,8 +81,13 @@ function newFindings({ report }: Proven): MissingItem[] {
   const models = report.formal.models
     .filter(({ passed }) => !passed)
     .map(({ model }) => ({ id: `check:${model}`, what: `the model ${model} fails`, leave: true }))
-  return [...scans, ...health, ...models]
+  return [...health, ...models]
 }
+
+const newFindings = (proven: Proven): MissingItem[] => [
+  ...scanFindings(proven),
+  ...qualityFindings(proven),
+]
 
 function openPoint({ point, state, proof, left }: PointState): MissingItem[] {
   const open = state === "failed" || state === "not-shown"
@@ -135,17 +143,25 @@ async function openComments(ctx: Ctx, task: Task): Promise<MissingItem[]> {
   }))
 }
 
+const SECURITY = { security: true } as const
+
 /** Every finding that can be left with a reason, in the words the person reads then. */
 export async function findingsNow(ctx: Ctx, task: Task, proven: Proven): Promise<Finding[]> {
   const read = await Promise.all(
     (await readReviews(ctx, task)).map(async ({ id, seat }) =>
       findingsOf(seat, await readAllVerdictEntries(ctx, task, id))
         .filter(({ point }) => point === undefined)
-        .map((found) => ({ id: found.id, what: `${SEAT_NAMES[seat]}: ${said(found.text)}` })),
+        .map((found) => ({
+          id: found.id,
+          what: `${SEAT_NAMES[seat]}: ${said(found.text)}`,
+          ...(seat === "security" ? SECURITY : {}),
+        })),
     ),
   )
+  const scanned = ({ id, what }: MissingItem) => ({ id, what, scanned: true as const })
   return [
-    ...newFindings(proven).map(({ id, what }) => ({ id, what, scanned: true as const })),
+    ...scanFindings(proven).map((found) => ({ ...scanned(found), ...SECURITY })),
+    ...qualityFindings(proven).map(scanned),
     ...read.flat(),
     ...(await unanswered(ctx, task)).map(({ id, text }) => ({ id, what: text })),
   ]

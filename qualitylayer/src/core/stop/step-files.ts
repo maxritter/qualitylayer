@@ -132,8 +132,8 @@ async function checkLines(ctx: Ctx, task: Task, facts: StopFacts | null): Promis
   return [...checks, ...scans, ...missed, ...(await reviewLine(ctx, task)), ...asked, ...beside]
 }
 
-/** What the review opens with although it is open; the pull request lists it too. */
-export const leftLines = (facts: StopFacts | null): string[] =>
+/** What the review opens with although it is open. */
+const leftLines = (facts: StopFacts | null): string[] =>
   facts === null ? [] : openThings(facts).map((each) => `- ${line(each)}`)
 
 async function resultText(ctx: Ctx, task: Task): Promise<string | null> {

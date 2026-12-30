@@ -51,6 +51,21 @@ export const openThings = ({ left = [], red }: Pick<Counted, "left" | "red">): s
   ...red.map(({ name, why }) => `\`${name}\` is red. ${why}`),
 ]
 
+/** The same for a pull request, which others may read before the fix: a security finding is only counted. */
+export function publicThings({ left = [], red }: Pick<Counted, "left" | "red">): string[] {
+  const reasons = Map.groupBy(
+    left.filter(({ security }) => security),
+    ({ why }) => why.replace(/\.$/, ""),
+  )
+  return [
+    ...[...reasons].map(
+      ([why, found]) =>
+        `${many(found.length, "security finding")} left open: ${why}, described in the task's review`,
+    ),
+    ...openThings({ left: left.filter(({ security }) => !security), red }),
+  ]
+}
+
 /** The same in the one line above a page: the first ones, cut to a line's length. */
 function namedOpen(facts: Counted): string {
   const all = openThings(facts)

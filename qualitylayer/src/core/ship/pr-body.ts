@@ -14,14 +14,14 @@ import {
   placedInFile,
   placedPictures,
 } from "../stop/evidence-pictures.ts"
-import { countedWords } from "../stop/facts-words.ts"
+import { countedWords, publicThings } from "../stop/facts-words.ts"
 import { recordedPictures } from "../stop/fill.ts"
 import { toldPage } from "../stop/lead.ts"
 import { pageMarkdown, pageStory } from "../stop/markdown.ts"
 import { stopProof } from "../stop/proof.ts"
 import { fillProofSection } from "../stop/proof-section.ts"
-import { leftLines } from "../stop/step-files.ts"
 import { finalStop, type Stop } from "../stop/stops.ts"
+import type { StopFacts } from "../stop/types.ts"
 import { readmePath, type Task } from "../task/store.ts"
 import { type ClosingPass, descriptionPath } from "./closing-pass.ts"
 import { picturesIn } from "./pr-picture-names.ts"
@@ -40,6 +40,17 @@ async function drawnDescription(
   return pageStory(page) === "" ? "" : pageAsText(ctx, task, stop, page, closing)
 }
 
+/** What stays open, as others may read it. */
+const leftOpen = (facts: StopFacts | null): string =>
+  facts === null
+    ? ""
+    : section(
+        "Left open",
+        publicThings(facts)
+          .map((each) => `- ${each.replace(/\s+/g, " ").trim()}`)
+          .join("\n"),
+      )
+
 async function pageAsText(
   ctx: Ctx,
   task: Task,
@@ -49,8 +60,7 @@ async function pageAsText(
 ): Promise<string> {
   const { rows, facts } = await stopProof(ctx, task, stop, { closing })
   const story = pageMarkdown(fillProofSection(page, rows, countedWords(facts)), { title: false })
-  const left = section("Left open", leftLines(facts).join("\n"))
-  return pageBody([story.trimEnd(), left].filter(Boolean).join("\n\n"))
+  return pageBody([story.trimEnd(), leftOpen(facts)].filter(Boolean).join("\n\n"))
 }
 
 export type PicturedText = { body: string; pictures: PlacedPicture[] }
@@ -112,12 +122,14 @@ async function fileAsText(
   closing?: ClosingPass,
 ): Promise<string> {
   const proof = stop === null ? null : await stopProof(ctx, task, stop, { closing })
-  const body = file === "" ? "" : pullRequestBody(file, countedWords(proof?.facts ?? null))
-  if (sectionRanges(body).some(({ heading }) => heading === "Why")) return body
+  const facts = proof?.facts ?? null
+  const told = file === "" ? "" : pullRequestBody(file, countedWords(facts)).trim()
+  const body = [told, told && pageBody(leftOpen(facts))].filter(Boolean).join("\n\n")
+  if (sectionRanges(body).some(({ heading }) => heading === "Why")) return `${body}\n`
   const plan = await documentsFs(ctx, task)
     .readFile(readmePath(task))
     .catch(() => "")
-  const parts = [section("Why", planSummary(plan)), body.trim()].filter(Boolean)
+  const parts = [section("Why", planSummary(plan)), body].filter(Boolean)
   return parts.length === 0 ? "" : `${parts.join("\n\n")}\n`
 }
 

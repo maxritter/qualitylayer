@@ -173,4 +173,13 @@ test("a finding left open and a reviewer that never answers reach the person wit
     ["security", "done", true],
     ["judge", "fail", false],
   ])
+
+  // It answers after all. The person reads its finding whole; a request others may read only counts it.
+  await w.answer(second?.brief_file ?? "", "bug critical src/auth/login.ts:9 prints the token\n")
+  const [late = ""] = ((await w.done()).missing ?? []).map(({ id: open }) => open)
+  expect((await w.done("--leave", late, "--why", "Fixed next week.")).say).toContain("the token")
+  expect(await w.page()).toContain("prints the token")
+  const told = await describeChange(w.ctx, await w.load(w.slug))
+  expect(told).toContain("- 1 security finding left open: Fixed next week, described in the task")
+  expect(told).not.toMatch(/token|did not run/)
 })

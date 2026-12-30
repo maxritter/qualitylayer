@@ -27,6 +27,8 @@ export type Left = {
   what?: string
   /** Found by a tool that looks again on each change, so it is over once the tool finds it no more. */
   scanned?: true
+  /** Of the security review or a security scan. */
+  security?: true
 }
 
 /** What was left and still is; a point by the words it had then, anything else by its id. */
@@ -40,6 +42,7 @@ export async function leftNow(ctx: Ctx, task: Records): Promise<Map<unknown, Lef
       why: String(event.why),
       ...(typeof event.what === "string" ? { what: event.what } : {}),
       ...(event.scanned === true ? { scanned: true } : {}),
+      ...(event.security === true ? { security: true } : {}),
     })
   }
   return left
@@ -51,7 +54,7 @@ export async function dropGone(ctx: Ctx, task: Task, found: ReadonlySet<string>)
     if (scanned && !found.has(id)) await appendEvent(ctx, task, { event: "left_over", id })
 }
 
-export type OpenThing = { what: string; why: string }
+export type OpenThing = { what: string; why: string; security?: true }
 
 /** A seat's latest review that was left: nobody answered it, or its answer could not be sorted. */
 async function leftReview(
@@ -78,8 +81,8 @@ export async function leftOpen(ctx: Ctx, task: Records): Promise<OpenThing[]> {
     (seat) => reviews.findLast((review) => review.seat === seat) ?? [],
   )
   const unanswered = await Promise.all(latest.map((each) => leftReview(ctx, task, each, left)))
-  const findings = [...left.values()].flatMap(({ what, why }) =>
-    what === undefined ? [] : [{ what, why }],
+  const findings = [...left.values()].flatMap(({ what, why, security }) =>
+    what === undefined ? [] : [{ what, why, ...(security ? { security } : {}) }],
   )
   return [...unanswered.flat(), ...findings]
 }

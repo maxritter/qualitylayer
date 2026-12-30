@@ -85,7 +85,7 @@ async function stageReply(
     stage: stage.displayName,
     say: said(...lead, await personRequest(ctx, task, run), stageCompassOf(run)?.message),
     instructions: wordsAhead(run),
-    then: doneCommand(stage, attempt.attemptId),
+    then_do: doneCommand(stage, attempt.attemptId),
   })
 }
 
@@ -124,7 +124,7 @@ function compassReply(
     kind: "stage",
     stage: run.pinnedSpec.blueprint.stages[run.executingStageId ?? ""]?.displayName ?? "",
     instructions: own.moves.map(({ command, does }) => `- \`${command}\`: ${does}`).join("\n"),
-    then: own.moves[0]?.command ?? "qualitylayer next",
+    then_do: own.moves[0]?.command ?? "qualitylayer next",
   }
 }
 
@@ -143,7 +143,7 @@ async function stepReply(
     stage: stage.displayName,
     say: said(...lead, (await personRequest(ctx, task, run)) ?? sentBack(run)),
     instructions: wordsAhead(run),
-    then: stage.surface === "plan" ? "qualitylayer gate open plan" : DONE,
+    then_do: stage.surface === "plan" ? "qualitylayer gate open plan" : DONE,
   }
 }
 
@@ -194,7 +194,7 @@ async function reviewsReply(
     ),
     start: filed.start,
     atWork: [...known, ...running],
-    then: DONE,
+    then_do: DONE,
   })
 }
 

@@ -33,6 +33,7 @@ test("an answer with anything else in it is never clean, and every word of it is
     "Passed input is concatenated into the SQL at src/db.ts:4",
     `${passed}The admin route has no check.\nNo other bugs.`,
     `${passed}bugs: none\nOnly the admin route has no check.`,
+    `${passed}bugs: none\u2028Only the admin route has no check.`,
     `${passed}   except that two writes at once lose a row\nbugs: none`,
     `${passed}bugs: none that block, but src/a.ts loses rows`,
     `${passed}No bugs found, except that src/a.ts loses rows.`,

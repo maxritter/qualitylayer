@@ -6,6 +6,7 @@ import type { Ctx } from "../../ctx.ts"
 import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { type CheckRecord, latestRuns, readCheckRecords } from "../checks.ts"
 import { readCodeHealth } from "../code-health-record.ts"
+import { byCode } from "../code-order.ts"
 import { didNotRun, shortReason } from "../code-quality/scanners/not-run.ts"
 import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
 import { leftOpen } from "../done/left-open.ts"
@@ -91,7 +92,9 @@ const leftPoints = (proof: readonly ProofRow[]): NonNullable<StopFacts["left"]> 
 async function ranBeside(ctx: Ctx, task: Task, records: readonly CheckRecord[]): Promise<string[]> {
   const checks = latestRuns(records.filter((record) => record.scope === "all"))
   const points = new Map((await readPointRuns(ctx, task)).map((run) => [run.point, run]))
-  return [...new Set([...checks, ...points.values()].flatMap(({ beside = [] }) => beside))].sort()
+  return [...new Set([...checks, ...points.values()].flatMap(({ beside = [] }) => beside))].sort(
+    byCode,
+  )
 }
 
 /** The facts of a stop; null while the records say nothing about it. */

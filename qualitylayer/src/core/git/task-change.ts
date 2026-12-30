@@ -5,6 +5,7 @@
 import { stat } from "node:fs/promises"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import { windows } from "../platform.ts"
 import { shellQuote } from "../shell.ts"
 import { dirtyPaths, gitRows, SOURCE } from "../ship/change-paths.ts"
@@ -128,14 +129,14 @@ export async function secretsCommitted(ctx: Ctx, task: Task): Promise<string[]> 
   const added = ["log", "--first-parent", "--diff-filter=A", "--no-renames", "--name-only"]
   const range = [...added, "-z", "--format=", `${base}..HEAD`, "--", ...SOURCE]
   const paths = (await gitRows(ctx, task.repoRoot, range, KEPT)) ?? []
-  return [...new Set(paths.map((path) => path.trim()).filter(secretName))].sort()
+  return [...new Set(paths.map((path) => path.trim()).filter(secretName))].sort(byCode)
 }
 
 /** The files that lie in the checkout and stay out of the change: whatever runs there runs with them. */
 export async function besideChange(ctx: Ctx, task: Task): Promise<string[]> {
   const { out } = await taskFiles(ctx, task)
   const there = await Promise.all(out.map(({ path }) => ctx.fs.exists(join(task.repoRoot, path))))
-  return out.flatMap(({ path }, at) => (there[at] ? [path] : [])).sort()
+  return out.flatMap(({ path }, at) => (there[at] ? [path] : [])).sort(byCode)
 }
 
 /**

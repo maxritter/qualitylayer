@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import { agentControlPaths } from "../code-quality/scanners/agent-controls.ts"
 import { type DonePoint, doneMeansOf } from "../docs/done-means.ts"
 import { fileRevision } from "../git/entry-revision.ts"
@@ -87,7 +88,8 @@ export const keepEnded = (ctx: Ctx, task: Task, id: string, ended: Ended): Promi
 export async function filesNow(ctx: Ctx, task: Task): Promise<Files> {
   const own = (await buildOwnPaths(ctx, task)) ?? (await taskFiles(ctx, task)).own
   const files: Files = {}
-  for (const path of own.sort()) files[path] = await fileRevision(ctx, join(task.repoRoot, path))
+  for (const path of own.sort(byCode))
+    files[path] = await fileRevision(ctx, join(task.repoRoot, path))
   return { ...files, ...(await secondCode(ctx, task)) }
 }
 
@@ -95,11 +97,11 @@ export async function filesNow(ctx: Ctx, task: Task): Promise<Files> {
 export const movedFiles = (then: Files, now: Files): string[] =>
   [...new Set([...Object.keys(then), ...Object.keys(now)])]
     .filter((path) => then[path] !== now[path])
-    .sort()
+    .sort(byCode)
 
 const TESTS = /(^|\/)(tests?|__tests__|specs?)\/|[._](test|spec)s?\.[^/]+$|(^|\/)test_[^/]+$/i
 /** .NET and JVM projects name tests `FooTests.cs` in `Foo.Tests/`; case kept, so `contests/` is not one. */
-const TESTS_CASED = /Tests\/|Tests?\.[^/]+$/
+const TESTS_CASED = /Tests\/|(?:Tests?\.[^/]+$)/
 /** Text and pictures: what else stands under `docs/` (a site, its functions) runs. */
 const DOCS =
   /\.(md|mdx|rst|adoc)$|(^|\/)docs\/.*\.(txt|png|jpe?g|gif|webp|avif|svg|pdf)$|(^|\/)(readme|changelog|changes|licen[cs]e|notice|authors)[^/]*\.txt$/i

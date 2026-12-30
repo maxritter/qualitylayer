@@ -29,7 +29,7 @@ export function missingReply(task: Task, missing: MissingItem[]): DoneReply {
         ]
       : []),
   ]
-  return { task: task.slug, kind: "missing", say: words.join(" "), missing, then: DONE }
+  return { task: task.slug, kind: "missing", say: words.join(" "), missing, then_do: DONE }
 }
 
 /** The reviewers to start and those at work; null once everybody has answered. */
@@ -48,7 +48,7 @@ export function reviewReply(
     ...page.map(({ what }) => what),
     `Once they have ended, run \`${DONE}\` again.`,
   ]
-  return { task: task.slug, kind: "review", say: words.join(" "), start, atWork, then: DONE }
+  return { task: task.slug, kind: "review", say: words.join(" "), start, atWork, then_do: DONE }
 }
 
 /** What only the person can go on with, once everything else is done; null when nothing waits. */

@@ -9,6 +9,10 @@ type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChan
   fieldRef?: Ref<HTMLTextAreaElement>
 }
 
+/** Each line break, with the spaces around it, as one space. */
+const inOneLine = (text: string): string =>
+  text.replace(/\s+/g, (space) => (space.includes("\n") ? " " : space))
+
 /** A text field as tall as its words: the same words, unseen in the same cell, give it its height. */
 export function GrowField({
   value,
@@ -29,9 +33,7 @@ export function GrowField({
         rows={1}
         value={value}
         onKeyDown={oneLine ? keepOneLine : undefined}
-        onChange={({ target }) =>
-          onValue(oneLine ? target.value.replace(/\s*\n\s*/g, " ") : target.value)
-        }
+        onChange={({ target }) => onValue(oneLine ? inOneLine(target.value) : target.value)}
       />
     </div>
   )

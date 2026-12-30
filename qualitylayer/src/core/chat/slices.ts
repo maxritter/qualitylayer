@@ -28,12 +28,16 @@ export type ChatSlices = {
 const SLICE = /^#{2,3} Slice (\d+): (.+)$/
 const CARD = /^- \[( |x|X)\] (T\d+)\b/
 const BOXISH = /^\s*[-*]\s*\[[^\]]*\]\s*T\d+/
+/** A line that opens with a label of its own (`**Verify:**`). */
+const LABEL = /^\s*(?:[-*] )?\*\*[^*:]+:\*\*/
 const VALIDATION = /^\*\*Validation:\*\*\s*/
 
 /** What a card says under a label (`**Files:** …`), with what is nested below it; empty without it. */
 export function labelled(card: Pick<ChatCard, "text">, label: string): string {
   const after = card.text.split(new RegExp(`\\*\\*${label}:\\*\\*`, "i"))[1] ?? ""
-  return (after.split(/\n\s*(?:[-*] )?\*\*[^*:]+:\*\*/)[0] ?? "").trim()
+  const lines = after.split("\n")
+  const next = lines.findIndex((line, at) => at > 0 && LABEL.test(line))
+  return (next === -1 ? lines : lines.slice(0, next)).join("\n").trim()
 }
 
 /** The commands a card is done with: its `verify:` lines. */

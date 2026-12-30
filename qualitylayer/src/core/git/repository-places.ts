@@ -42,7 +42,7 @@ function agreedLines(plan: string): string[] {
   const old = parts.headed ? parts.in.split("\n") : scope
   let out = false
   const rest = prose(plan).filter((line) => {
-    const heading = /^##\s+(.*)$/.exec(line)?.[1]
+    const heading = /^##\s(.*)$/.exec(line)?.[1]?.trimStart()
     if (heading !== undefined) out = /^(?:out\b|scope\b|what stays out)/i.test(heading)
     return !out
   })

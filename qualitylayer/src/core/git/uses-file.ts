@@ -9,7 +9,7 @@ const LINE =
   /^\s*(?:import|from|export|(?:pub(?:\([^)]*\))?\s+)?(?:use|mod)|#\s*include|include|require\w*|source|\.|load|@import|@use|@forward)\b|^\s*\.\s|\}\s*from\s|\b(?:import|require\w*|include\w*)\s*\(/
 /** A line of a Go import block. */
 const GO_LINE = /^\s*(?:[\w.]+\s+)?"[^"\s]+"\s*$/
-const NAME = /[\w@~.$/\\:-]*\w/g
+const NAME = /[\w@~.$/\\:-]+/g
 const SCRIPT = new Set(["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"])
 const READ_MAX = 1_000_000
 
@@ -34,6 +34,14 @@ function pathsOf(name: string, from: string): string[] {
   if (path.includes("/")) return [path.replace(/^(?:[@~]\/|\/)/, ""), path.replace(/^@[^/]+\//, "")]
   return [path, path.replaceAll(".", "/")]
 }
+
+/** The names in a line, each up to its last letter or digit. */
+const namesIn = (line: string): string[] =>
+  (line.match(NAME) ?? []).flatMap((run) => {
+    let end = run.length
+    while (end > 0 && !/\w/.test(run.charAt(end - 1))) end--
+    return end === 0 ? [] : [run.slice(0, end)]
+  })
 
 /** The same path, or the end of it from a folder on. */
 const endsAs = (whole: string, found: string): boolean =>
@@ -60,9 +68,7 @@ function named(line: string, from: string, path: string): boolean {
   const single =
     extOf(from) === extOf(path) && (extOf(path) === "py" || /^\s*(?:pub\S*\s+)?mod\s/.test(line))
   const stands = standsFor(path)
-  return (line.match(NAME) ?? []).some((name) =>
-    pathsOf(name, from).some((found) => stands(found, single)),
-  )
+  return namesIn(line).some((name) => pathsOf(name, from).some((found) => stands(found, single)))
 }
 
 /** The first of `files` that names `path`; null where none plainly does. */

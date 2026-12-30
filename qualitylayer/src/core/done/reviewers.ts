@@ -5,6 +5,7 @@
 import { randomUUID } from "node:crypto"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { salt } from "../briefs.ts"
+import { byCode } from "../code-order.ts"
 import { independentReviewModeOf, securityScansModeOf } from "../config.ts"
 import { type DonePoint, doneMeansOf } from "../docs/done-means.ts"
 import { taskConfig } from "../factory/task-settings.ts"
@@ -70,7 +71,7 @@ function movedSince(review: Review, ended: Ended, now: Files): string[] {
   const code = movedFiles(review.files, now).filter((path) => !besideCode(path))
   // A test or a text in a sensitive place counts too, once it moved after the reviewer's own additions.
   const sensitive = movedFiles(ended.files, now).filter(sensitivePath)
-  const moved = [...new Set([...code, ...sensitive])].sort()
+  const moved = [...new Set([...code, ...sensitive])].sort(byCode)
   if (review.seat === "independent" || ended.result === "fail") return moved
   // The security reviewer reads again what is sensitive; the rest is the independent reviewer's.
   return moved.filter(sensitivePath)

@@ -35,6 +35,20 @@ export async function keepLines(
   await ctx.fs.atomicWrite(verdictsPath(task, id), lines)
 }
 
+/** The first `src/a.ts:12` in a text. */
+function placeIn(text: string): string | undefined {
+  for (const [run] of text.matchAll(/[\w@./:-]+/g)) {
+    const parts = run.split(":")
+    for (const [at, path] of parts.entries()) {
+      const line = /^\d+/.exec(parts[at + 1] ?? "")?.[0]
+      const dot = path.lastIndexOf(".")
+      if (line !== undefined && dot > 0 && /^\w+$/.test(path.slice(dot + 1)))
+        return `${path}:${line}`
+    }
+  }
+  return undefined
+}
+
 /** Long enough to be a secret, or a part of one. */
 const TOKEN = /\S{8,}/g
 
@@ -51,7 +65,7 @@ function withoutSecrets(
   const tokens = removed.flatMap((line) => line.match(TOKEN) ?? [])
   return (entry) => {
     if (!tokens.some((token) => entry.text.includes(token))) return entry
-    const place = /[\w@./-]+\.\w+:\d+/.exec(entry.text)?.[0]
+    const place = placeIn(entry.text)
     return {
       ...entry,
       text: [place, "The reviewer quoted a secret here, so its words were removed."]

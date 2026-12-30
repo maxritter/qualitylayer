@@ -116,8 +116,8 @@ export function Description({
         ) : null}
         {edit && !both ? null : (
           // biome-ignore lint/a11y/noStaticElementInteractions: a shortcut for the pointer; Edit is the control.
-          // biome-ignore lint/a11y/useKeyWithClickEvents: the same.
           <div
+            role="presentation"
             className="cpr-read"
             data-testid="cpr-read"
             onClick={(event) => {

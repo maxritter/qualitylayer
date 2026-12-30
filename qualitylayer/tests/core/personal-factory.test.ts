@@ -276,7 +276,7 @@ test("a factory's own checks, review and approval run on `done`, and Standard's 
     replaceBody(await Bun.file(join(dir, "01-plan.md")).text(), LANE_PLAN),
   )
   await approve(w, slug)
-  type Said = Record<"kind" | "say" | "stage" | "instructions" | "then", string> & {
+  type Said = Record<"kind" | "say" | "stage" | "instructions" | "then_do", string> & {
     start: { name: string; brief_file: string }[]
   }
   const done = async (...args: string[]) => unwrap(await doneCmd(w.ctx, args)) as Said
@@ -284,7 +284,7 @@ test("a factory's own checks, review and approval run on `done`, and Standard's 
   // The check fails: the change is back in the build with the reason, and nothing else ran.
   await Bun.write(join(w.cwd, "greet.ts"), "export const greet = () => 'Hello'\n")
   const red = await done()
-  expect(red).toMatchObject({ kind: "stage", stage: "Build", then: "qualitylayer done" })
+  expect(red).toMatchObject({ kind: "stage", stage: "Build", then_do: "qualitylayer done" })
   expect(red.say).toContain("Our checks: 1 failed")
   expect(red.instructions).toContain("Build it our way.")
   await Bun.write(join(w.cwd, "fixed.txt"), "yes\n")
@@ -302,10 +302,10 @@ test("a factory's own checks, review and approval run on `done`, and Standard's 
   const sign = await done()
   expect(sign).toMatchObject({ kind: "stage", stage: "Release notes" })
   expect(sign.instructions).toContain("Write the release notes.")
-  expect((await done()).then).toBe(sign.then)
+  expect((await done()).then_do).toBe(sign.then_do)
   const notes = join(w.root, "notes.md")
   await Bun.write(notes, "We greet people now.\n")
-  const attempt = /--attempt (\S+)/.exec(sign.then)?.[1] ?? ""
+  const attempt = /--attempt (\S+)/.exec(sign.then_do)?.[1] ?? ""
   const waits = await done("--attempt", attempt, "--output", notes)
   expect(waits).toMatchObject({ kind: "waiting", for: [expect.stringContaining("Release notes")] })
   expect((await done("--attempt", attempt)).kind).toBe("waiting")

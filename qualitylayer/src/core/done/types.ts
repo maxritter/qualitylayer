@@ -24,10 +24,10 @@ export type Handout = {
 }
 
 export type DoneReply = { task: string; say: string } & (
-  | { kind: "missing"; missing: MissingItem[]; then: string }
-  | { kind: "review"; start: Handout[]; atWork: string[]; then: string }
+  | { kind: "missing"; missing: MissingItem[]; then_do: string }
+  | { kind: "review"; start: Handout[]; atWork: string[]; then_do: string }
   | { kind: "waiting"; for: string[]; wait?: string }
-  | { kind: "stage"; stage: string; instructions: string; then: string }
+  | { kind: "stage"; stage: string; instructions: string; then_do: string }
   | { kind: "ready"; wait?: string; chat_questions?: ChatQuestions }
 )
 

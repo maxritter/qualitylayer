@@ -2,6 +2,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { withoutRecommendationMarker } from "../../interaction/question-recommendations.ts"
 import type { NativeAgent } from "../agents/ids.ts"
+import { byCode } from "../code-order.ts"
 import { resolveRepo } from "../paths.ts"
 import { keyOf } from "./binding.ts"
 import { observedTarget } from "./bound-target.ts"
@@ -121,7 +122,7 @@ export function offersOwnChoices(
     labels
       .map(withoutRecommendationMarker)
       .filter((label) => answers.length === 1 || !ESCAPES.has(label))
-      .sort()
+      .sort(byCode)
       .join("\n")
   return (["current", "v7"] as const).some(
     (format) => read(offeredLabels(q, agent, format)) === read(offered),

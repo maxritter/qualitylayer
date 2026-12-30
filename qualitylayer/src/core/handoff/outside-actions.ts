@@ -2,7 +2,7 @@ import { join } from "node:path"
 import { type Ctx, err, type HarnessError, type Result } from "../../ctx.ts"
 import { AGENT_NAMES, isNativeAgent } from "../agents/ids.ts"
 import { liveDir, type ProcessRow } from "../live/record.ts"
-import { readBuildLead } from "../next/build-lead.ts"
+import { otherBuildLead } from "../next/build-lead.ts"
 import type { Missing } from "../next/refusal.ts"
 import type { RunRecord } from "../run/contracts.ts"
 import { idleRunBoundary } from "../run/idle.ts"
@@ -122,8 +122,7 @@ export async function foreignBuildLead(
   key: string | null = sessionKey(ctx.env),
 ): Promise<ForeignLead | null> {
   if (key === null || !BUILD_STEPS.has(task.stage)) return null
-  const writer = await readBuildLead(ctx, task)
-  if (writer === null || writer.session === null || writer.session === key) return null
+  if ((await otherBuildLead(ctx, task, key)) === null) return null
   const place = await builtPlace(ctx, task).catch(() => null)
   const agent = place?.agent ?? null
   const who = agent !== null && isNativeAgent(agent) ? ` (${AGENT_NAMES[agent]})` : ""

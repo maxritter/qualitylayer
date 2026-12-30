@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { realpathSync, rmSync } from "node:fs"
 import { chmod, rm } from "node:fs/promises"
 import { join } from "node:path"
+import { keyOf } from "../../src/core/task/binding.ts"
 import { readme, runtimeDir } from "../helpers/buildSuite.ts"
 import { approveInCockpit, startCockpit } from "../helpers/cockpit.ts"
 import { type AgentTrace, runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
@@ -171,6 +172,18 @@ describe("build: Implement to shipped", () => {
     await Bun.write(checks, 'import { test } from "bun:test"\ntest("built", () => {})\n')
     const finished = await repo.run(["done"], { cwd: worktree })
     expect(finished.json, finished.stdout).toMatchObject({ kind: "ready" })
+    // Another session decides nothing while this one may still run, and goes on once its agent has ended.
+    const decide = async () =>
+      (
+        await repo.run(["gate", "decide", "approve", "--task", slug, "--asked", "yes"], {
+          cwd: worktree,
+          env: stranger,
+        })
+      ).json as { error: { code: string; message: string } }
+    expect((await decide()).error.message).toContain("build runs in")
+    const lead = join(await runtimeDir(repo, slug), "live", keyOf("moves-the-build"))
+    await Bun.write(join(lead, "process.json"), JSON.stringify({ pid: 2 ** 22 + 1 }))
+    expect((await decide()).error.message).not.toContain("build runs in")
     const app = await startCockpit(repo)
     repo.onCleanup(() => app.killSync())
     const listed = (await app.json("/api/tasks")).tasks as { id: string; slug: string }[]

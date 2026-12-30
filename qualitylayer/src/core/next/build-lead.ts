@@ -4,6 +4,9 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { readJson } from "../live/read-files.ts"
+import { liveDir, type ProcessRow } from "../live/record.ts"
+import { pidAlive } from "../self.ts"
 import { sessionKey } from "../task/binding.ts"
 import type { Task } from "../task/store.ts"
 
@@ -44,16 +47,25 @@ export async function readBuildLead(
   }
 }
 
+/** Whether the agent of this session is known to have ended: what it led is then anybody's to go on with. */
+async function hasEnded(ctx: Ctx, task: Pick<Task, "runtimeDir">, session: string) {
+  const row = await readJson<ProcessRow>(
+    ctx,
+    join(liveDir(task.runtimeDir), session, "process.json"),
+  )
+  return typeof row?.pid === "number" && !pidAlive(row.pid)
+}
+
 /**
- * The lead, when it is another session; null when the build is free or this session's own. No clock
- * decides it: a session that should take the build over says so (`task takeover`).
+ * The lead, when it is another session that still runs; null when the build is free or this session's
+ * own. No clock decides it: a session that should take a running one's build says so (`task takeover`).
  */
 export async function otherBuildLead(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
+  mine: string | null = sessionKey(ctx.env),
 ): Promise<BuildLead | null> {
   const lead = await readBuildLead(ctx, task)
-  const mine = sessionKey(ctx.env)
   if (lead === null || lead.session === null || mine === null || lead.session === mine) return null
-  return lead
+  return (await hasEnded(ctx, task, lead.session)) ? null : lead
 }

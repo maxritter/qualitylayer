@@ -29,7 +29,6 @@ jobs:
     name: Native memory payload (${{ matrix.target }})
     needs:
     - validate-inputs
-    - private-command-preflight
     permissions:
       contents: read
       id-token: write
@@ -82,6 +81,24 @@ jobs:
           qualitylayer/src/core
           qualitylayer/src/memory-engine
           qualitylayer/tests/helpers
+    # Every later job needs this one, so no private file is readable on a system before its canary passed.
+    - name: Qualify actual POSIX private command channels and cleanup
+      if: runner.os != 'Windows'
+      shell: bash
+      run: python3 "$GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
+      env:
+        QL_CANARY_ONLY: ''
+        PYTHONPATH: ''
+        QL_CANARY_TRACE_PATH: ''
+    - name: Qualify actual Windows PowerShell channels and owned cleanup
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py"
+        "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
+      env:
+        QL_CANARY_ONLY: ''
+        PYTHONPATH: ''
+        QL_CANARY_TRACE_PATH: ''
     - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
         bun-version: 1.4.5
@@ -164,11 +181,9 @@ jobs:
         name: memory-payload-${{ matrix.target }}-${{ github.run_attempt }}
         path: "${{ runner.temp }}/ql-public-upload-qualitylayer-candidate-memory-payload-13"
         retention-days: 7
-    if: "${{ needs.private-command-preflight.result == 'success' }}"
   payload-readiness:
     needs:
     - memory-payload
-    - private-command-preflight
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -218,12 +233,10 @@ jobs:
         path: "${{ runner.temp }}/ql-public-upload-qualitylayer-candidate-payload-readiness-7"
         retention-days: 7
       if: success()
-    if: "${{ needs.private-command-preflight.result == 'success' }}"
   payload-authorization:
     name: Authorize the qualified payload bytes
     needs:
     - payload-readiness
-    - private-command-preflight
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: "${{ inputs.authorization_environment }}"
@@ -278,7 +291,6 @@ jobs:
         path: "${{ runner.temp }}/ql-public-upload-qualitylayer-candidate-payload-authorization-3"
         retention-days: 7
       if: success()
-    if: "${{ needs.private-command-preflight.result == 'success' }}"
   build:
     name: Build QualityLayer (6 targets)
     permissions:
@@ -290,9 +302,6 @@ jobs:
     needs:
     - payload-readiness
     - payload-authorization
-    - private-command-preflight
-    if: "${{ (needs.payload-authorization.result == 'success') && needs.private-command-preflight.result
-      == 'success' }}"
     steps:
     - name: Checkout
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -383,9 +392,6 @@ jobs:
     environment: "${{ inputs.authorization_environment }}"
     needs:
     - build
-    - private-command-preflight
-    if: "${{ (needs.build.result == 'success') && needs.private-command-preflight.result
-      == 'success' }}"
     strategy:
       fail-fast: false
       matrix:
@@ -575,9 +581,6 @@ jobs:
     needs:
     - build
     - app
-    - private-command-preflight
-    if: "${{ (needs.build.result == 'success' && needs.app.result == 'success') &&
-      needs.private-command-preflight.result == 'success' }}"
     steps:
     - name: Checkout
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -663,9 +666,6 @@ jobs:
     needs:
     - build
     - app
-    - private-command-preflight
-    if: "${{ (needs.build.result == 'success' && needs.app.result == 'success') &&
-      needs.private-command-preflight.result == 'success' }}"
     strategy:
       fail-fast: false
       matrix:
@@ -728,7 +728,6 @@ jobs:
     name: Sign the fixed candidate catalog
     needs:
     - assemble-release
-    - private-command-preflight
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: "${{ inputs.authorization_environment }}"
@@ -802,7 +801,6 @@ jobs:
         path: "${{ runner.temp }}/ql-public-upload-qualitylayer-candidate-catalog-signing-3"
         retention-days: 7
       if: success()
-    if: "${{ needs.private-command-preflight.result == 'success' }}"
   memory-distribution:
     name: Final native memory distribution (${{ matrix.target }})
     needs:
@@ -810,7 +808,6 @@ jobs:
     - payload-readiness
     - catalog-signing
     - payload-authorization
-    - private-command-preflight
     runs-on: "${{ matrix.os }}"
     timeout-minutes: 30
     strategy:
@@ -916,7 +913,6 @@ jobs:
         name: memory-distribution-${{ matrix.target }}-${{ github.run_attempt }}
         path: "${{ runner.temp }}/ql-public-upload-qualitylayer-candidate-memory-distribution-13"
         retention-days: 7
-    if: "${{ needs.private-command-preflight.result == 'success' }}"
   distribution-readiness:
     name: Freeze the successful candidate identity
     needs:
@@ -927,7 +923,6 @@ jobs:
     - assemble-release
     - catalog-signing
     - build
-    - private-command-preflight
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -1031,57 +1026,6 @@ jobs:
         path: "${{ runner.temp }}/ql-public-upload-qualitylayer-candidate-distribution-readiness-13"
         retention-days: 7
       if: success()
-    if: "${{ needs.private-command-preflight.result == 'success' }}"
-  private-command-preflight:
-    name: Private command channel preflight (${{ matrix.target }})
-    needs: validate-inputs
-    permissions:
-      contents: read
-    runs-on: "${{ matrix.os }}"
-    timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-        - target: darwin-arm64
-          os: macos-26
-          arch: arm64
-        - target: darwin-x64
-          os: macos-15-intel
-          arch: x64
-        - target: linux-x64
-          os: ubuntu-22.04
-          arch: x64
-        - target: linux-arm64
-          os: ubuntu-24.04-arm
-          arch: arm64
-        - target: win32-x64
-          os: windows-2025
-          arch: x64
-    steps:
-    - name: Checkout only public control scripts
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      with:
-        ref: "${{ github.sha }}"
-        persist-credentials: false
-        sparse-checkout: ".github/scripts"
-    - name: Qualify actual POSIX private command channels and cleanup
-      if: runner.os != 'Windows'
-      shell: bash
-      run: python3 "$GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      env:
-        QL_CANARY_ONLY: ''
-        PYTHONPATH: ''
-        QL_CANARY_TRACE_PATH: ''
-    - name: Qualify actual Windows PowerShell channels and owned cleanup
-      if: runner.os == 'Windows'
-      shell: pwsh
-      run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py"
-        "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      env:
-        QL_CANARY_ONLY: ''
-        PYTHONPATH: ''
-        QL_CANARY_TRACE_PATH: ''
 'on':
   workflow_call:
     inputs:

@@ -63,7 +63,7 @@ jobs:
             core.setOutput('reuse', passed ? 'true' : 'false');
             core.info(passed ? `Reusing passing Source UI browser checks for ${context.sha}.` : `No prior passing Source UI browser checks for ${context.sha}; running full matrix.`);
   frontend:
-    name: Source UI browser checks (shard ${{ matrix.shard }}/2)
+    name: Source UI browser checks (shard ${{ matrix.shard }})
     needs: [reuse-check]
     if: (github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) && needs.reuse-check.outputs.reuse != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
@@ -71,9 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard:
-          - 1
-          - 2
+        shard: [1/3, 2/3, 3/3]
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/qualitylayer/dist/.ui-browsers
     steps:
@@ -108,7 +106,7 @@ jobs:
           key: ${{ secrets.GIT_CRYPT_KEY }}
       - name: Source UI interactions, geometry and accessibility
         working-directory: qualitylayer
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/282b2085fadfb0427be65ab378ad9d5a1b62e38a79a0848db7e5c256b05b3873.sh"
+        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/47ccefe12d83e713dc54bb7a6ab6f7d9540ad33a331e0d75d6f386cc2dbd426e.sh"
         env:
           QL_RELEASE_EXPORTS: "{}"
           QL_CI_INPUT_1: ${{ matrix.shard }}

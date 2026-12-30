@@ -65,16 +65,17 @@ jobs:
       - name: The private command runner keeps its output private
         run: python3 .github/scripts/canary-private-command.py .github/scripts/release-private-command.py
   # What somebody without the key can run, on every pull request and on every push, so that it keeps
-  # working. The checkout stays encrypted and the job knows no secret.
+  # working. The checkout stays encrypted and the job knows no secret. A pull request skips reuse-check.
   public-checks:
     name: Public checks (${{ matrix.part }})
-    needs: plaintext-guard
+    needs: [plaintext-guard, reuse-check]
+    if: ${{ !cancelled() && needs.plaintext-guard.result == 'success' && needs.reuse-check.outputs.reuse != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        part: [source, website, tests]
+        part: [source, website]
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -89,7 +90,7 @@ jobs:
         with:
           node-version: 24.20.0
       - name: Install dependencies
-        if: matrix.part != 'website'
+        if: matrix.part == 'source'
         working-directory: qualitylayer
         run: bun install --frozen-lockfile
       - name: Typecheck and lint
@@ -105,12 +106,12 @@ jobs:
           (cd qualitylayer && bun run check:components)
           for test in factory/checks/*/test_*.py; do python3 "$test"; done
       - name: Install what the tests start
-        if: matrix.part == 'tests'
+        if: matrix.part == 'source'
         run: |
           (cd docs/site && npm ci --ignore-scripts)
           command -v pdftotext || bash .github/workflows/scripts/install-ubuntu-packages.sh poppler-utils
       - name: Tests that need no complete binary
-        if: matrix.part == 'tests'
+        if: matrix.part == 'source'
         working-directory: qualitylayer
         env:
           QUALITYLAYER_NO_BROWSER: "1"
@@ -148,13 +149,16 @@ jobs:
               return;
             }
             const required = [
+              'Public checks (source)',
+              'Public checks (website)',
               'Site API and pages',
               'Tests (ubuntu-latest, 1/3)',
               'Tests (ubuntu-latest, 2/3)',
               'Tests (ubuntu-latest, 3/3)',
-              'Tests (macos-26, 1/3)',
-              'Tests (macos-26, 2/3)',
-              'Tests (macos-26, 3/3)',
+              'Tests (macos-26, 1/4)',
+              'Tests (macos-26, 2/4)',
+              'Tests (macos-26, 3/4)',
+              'Tests (macos-26, 4/4)',
               'Native Windows runtime (windows-2025, shard 1/3)',
               'Native Windows runtime (windows-2025, shard 2/3)',
               'Native Windows runtime (windows-2025, shard 3/3)',
@@ -186,7 +190,7 @@ jobs:
                 : `Running main push CI for ${context.sha}; missing or non-passing checks: ${missing.join(', ')}`,
             );
   test:
-    name: Tests (${{ matrix.os }}, ${{ matrix.shard }}/3)
+    name: Tests (${{ matrix.os }}, ${{ matrix.shard }})
     if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && needs.reuse-check.outputs.reuse != 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -194,8 +198,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-26]
-        shard: [1, 2, 3]
+        # A Mac runner has three slower cores: four parts there end with Linux's three.
+        include:
+          - { os: ubuntu-latest, shard: 1/3 }
+          - { os: ubuntu-latest, shard: 2/3 }
+          - { os: ubuntu-latest, shard: 3/3 }
+          - { os: macos-26, shard: 1/4 }
+          - { os: macos-26, shard: 2/4 }
+          - { os: macos-26, shard: 3/4 }
+          - { os: macos-26, shard: 4/4 }
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -242,7 +253,7 @@ jobs:
         with:
           key: ${{ secrets.GIT_CRYPT_KEY }}
       - name: Typecheck, lint and dead code
-        if: matrix.shard == 1 && runner.os == 'Linux'
+        if: matrix.shard == '1/3'
         working-directory: qualitylayer
         env:
           QL_RELEASE_EXPORTS: "{}"
@@ -256,7 +267,7 @@ jobs:
           QUALITYLAYER_TEST_WORKERS: "3"
           QL_RELEASE_EXPORTS: "{}"
           QL_CI_INPUT_1: ${{ matrix.shard }}
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/0a983930080b801b145b6fa7172b96df48d01bf4f5515e216a652eb8e017131e.sh"
+        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/8d76d45e2a4f1eed4d5992dbfbd320be087636520ac251f1324bfc6d9c92940c.sh"
         shell: bash
   site:
     name: Site API and pages

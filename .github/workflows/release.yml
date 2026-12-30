@@ -82,7 +82,7 @@ jobs:
       with:
         script: |
           const expected = 'Source UI browser checks';
-          // The sharded browser suite takes about seven minutes; each shard stops at 15.
+          // The sharded browser suite takes about six minutes; each shard stops at 15.
           const deadline = Date.now() + 20 * 60 * 1000;
           let latest = null;
           while (Date.now() < deadline) {
@@ -195,9 +195,10 @@ jobs:
         Tests (ubuntu-latest, 1/3)
         Tests (ubuntu-latest, 2/3)
         Tests (ubuntu-latest, 3/3)
-        Tests (macos-26, 1/3)
-        Tests (macos-26, 2/3)
-        Tests (macos-26, 3/3)
+        Tests (macos-26, 1/4)
+        Tests (macos-26, 2/4)
+        Tests (macos-26, 3/4)
+        Tests (macos-26, 4/4)
         Native Windows runtime (windows-2025, shard 1/3)
         Native Windows runtime (windows-2025, shard 2/3)
         Native Windows runtime (windows-2025, shard 3/3)
@@ -733,10 +734,11 @@ jobs:
     needs:
     - check-trigger
     - prepare-release
+    - ci-reuse
     - candidate
     if: "${{ always() && inputs.operation != 'promote' && github.ref_name == 'main'
       && !contains(needs.prepare-release.outputs.version, '-') && needs.candidate.result
-      == 'success' && needs.prepare-release.result == 'success' }}"
+      == 'success' && needs.prepare-release.result == 'success' && needs.ci-reuse.result == 'success' }}"
     environment: production
     env:
       VERSION: "${{ needs.prepare-release.outputs.version }}"
@@ -809,7 +811,7 @@ jobs:
     - name: Stage the selected website without moving domains
       shell: bash
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/3a25414d9513295c70208cdddb33d92d0dbb083222fd9f41dcc8afbb2ff8cb0d.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/e98bbb9d7a4e50617692395a12728e7a124cb030e567276cd28833b26eaf1807.sh"
       env:
         QL_RELEASE_EXPORTS: '{"GITHUB_ENV":{"SITE_RECEIPT":"temp-path"}}'
     - name: Qualify the actual staged site and export only immutable public identity

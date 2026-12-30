@@ -1,10 +1,8 @@
 // The test runner: every test file in its own process.
 //
-// `bun test` runs all files in one process. The validator registers a DOM for
-// Mermaid and the component suites register one on purpose; a registered
-// happy-dom replaces Request, Response and fetch for whatever file runs next,
-// and a DOM library bound to one file's window breaks in the next. Separate
-// processes make each file's result independent of the order.
+// `bun test` runs all files in one process, where a mocked module, a replaced global or a changed
+// environment of one file reaches the next. Separate processes make each file's result independent of
+// the order.
 
 import { cpus } from "node:os"
 import { join } from "node:path"
@@ -28,10 +26,16 @@ const ci = !!process.env.CI && process.env.CI.trim().toLowerCase() !== "false"
 const timingsPath = join(import.meta.dir, "test-timings.json")
 const parsed = parseTestCli(root, process.argv.slice(2))
 const timings = knownTimings(timingsPath)
-/** A fresh Mac runner compiles the whole App for this one, about eight minutes; here it takes one. */
-const COLD_ON_MAC = "tests/private/app/update.test.ts"
+/** The App's own suites need the Tauri command line, which no CI computer has: there they skip at once. */
+const APP_SUITES = new Set([
+  "tests/private/app/update.test.ts",
+  "tests/private/app/self-test.test.ts",
+])
+/** An exclusive file runs alone after the others, so it costs its part every worker's time. */
 const expected = (file: string) =>
-  ci && process.platform === "darwin" && file === COLD_ON_MAC ? 480 : (timings[file] ?? 10)
+  ci && APP_SUITES.has(file)
+    ? 1
+    : (timings[file] ?? 10) * (EXCLUSIVE_FILES.has(file) ? (parsed.explicitWorkers ?? 1) : 1)
 
 const matching = await discoverTestFiles(root, parsed.wanted)
 if (matching.length === 0) {

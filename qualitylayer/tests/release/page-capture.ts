@@ -63,6 +63,9 @@ async function observeFrame(page: Page, view: StopView, theme: string, result: S
         }
       })
   }
+  // The results that hold are folded behind their count.
+  const folded = page.locator('[data-testid="stop-proof"] button[aria-expanded="false"]:enabled')
+  if (await folded.count()) await folded.first().click()
   const states = await page
     .locator('[data-testid="proof-rows"] .stop-proof-row')
     .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-state")))

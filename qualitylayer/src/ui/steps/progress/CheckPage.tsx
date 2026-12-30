@@ -3,6 +3,7 @@
 
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 import { useState } from "react"
+import { holds } from "../../../core/proof-words.ts"
 import type { ProofRow } from "../../../core/stop/types.ts"
 import type { TaskDetail } from "../../api.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
@@ -13,8 +14,6 @@ import { WorkNow } from "../implement/WorkNow.tsx"
 import type { StageItem, StageItemState, StageItems } from "./items.ts"
 import type { StagePlace } from "./place.ts"
 import { StageList } from "./StageList.tsx"
-
-const holds = ({ state }: ProofRow) => state === "proven" || state === "confirmed"
 
 /** One result in a line; a click reads the whole sentence. */
 function Result({ row }: { row: ProofRow }) {

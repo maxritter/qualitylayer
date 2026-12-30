@@ -195,7 +195,8 @@ function UnderPage({ props, stop }: Part) {
     >
       <StopDocument
         markdown={props.markdown}
-        leaveOut={IN_LINES}
+        // The checks stand under the result, in Behind this page.
+        leaveOut={view.surface === "verify" ? [...IN_LINES, "Checks"] : IN_LINES}
         proof={proof}
         onProof={stop.setPoint}
         live={props.live}

@@ -1,5 +1,5 @@
-// What the person should know before they read a stop's page: how old it is, that it did not open, that
-// a newer version waits, or that it is the page they approved.
+// What the person should know before they read a stop's page: how old it is, that it did not open, or
+// that a newer version waits.
 
 import type { StopPage as StopPageRecord } from "../../../core/stop/types.ts"
 import { ageWords, QuietLine } from "./StopLines.tsx"
@@ -45,9 +45,6 @@ export function PageNotes({
     <>
       {page !== null && age !== null ? (
         <QuietLine words={age} action={changeOf(page, change)} />
-      ) : null}
-      {page?.standsIn && retry === null ? (
-        <QuietLine words="This is the page you approved. Under it is what came of it." />
       ) : null}
       {retry !== null ? (
         <QuietLine

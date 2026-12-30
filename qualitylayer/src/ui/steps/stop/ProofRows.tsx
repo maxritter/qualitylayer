@@ -3,8 +3,8 @@
 // One opens what proves it. Before the build there are none.
 
 import { ChevronRightIcon, LockIcon } from "lucide-react"
-import type { ReactElement } from "react"
-import { PROOF_HEADING } from "../../../core/proof-words.ts"
+import { type ReactElement, useState } from "react"
+import { holds, PROOF_HEADING } from "../../../core/proof-words.ts"
 import type { ProofRow } from "../../../core/stop/types.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { AGREED_HEADING } from "../../section-words.ts"
@@ -23,7 +23,7 @@ function sameBehind(rows: readonly ProofRow[]): string | null {
   return rows.every(({ otherwise }) => otherwise === first.otherwise) ? first.otherwise : null
 }
 
-export function ProofRows({
+function ProofRows({
   rows,
   onOpen,
 }: {
@@ -57,7 +57,10 @@ export function ProofRows({
   )
 }
 
-/** The rows with their heading; `column` sets them in the drawn page's own column. */
+/**
+ * How much was proven, and the results that are still open; a click on the count shows those that hold
+ * too: the person agreed to them before. `column` sets it in the drawn page's own column.
+ */
 export function ProofSection({
   rows,
   locked = false,
@@ -70,7 +73,11 @@ export function ProofSection({
   onOpen: (point: number) => void
   column?: { left: number; width: number } | null
 }): ReactElement | null {
+  const [all, setAll] = useState(false)
   if (rows.length === 0) return null
+  const open = rows.filter((row) => !holds(row))
+  const held = rows.length - open.length
+  const shown = all ? rows : open
   return (
     <section
       className="stop-proof-section"
@@ -79,7 +86,19 @@ export function ProofSection({
       style={column === null ? undefined : { marginLeft: column.left, maxWidth: column.width }}
     >
       <h2 id={PROOF_ID}>
-        {PROOF_HEADING}
+        <button
+          type="button"
+          className="bp-count"
+          aria-expanded={all}
+          disabled={held === 0}
+          onClick={() => setAll(!all)}
+        >
+          {PROOF_HEADING}
+          <span className="stop-proof-n">
+            {held} of {rows.length}
+          </span>
+          {held > 0 ? <ChevronRightIcon aria-hidden="true" /> : null}
+        </button>
         {locked ? (
           <span className="stop-proof-lock" data-testid="proof-lock">
             <LockIcon aria-hidden="true" />
@@ -87,7 +106,7 @@ export function ProofSection({
           </span>
         ) : null}
       </h2>
-      <ProofRows rows={rows} onOpen={onOpen} />
+      {shown.length > 0 ? <ProofRows rows={shown} onOpen={onOpen} /> : null}
     </section>
   )
 }

@@ -35,5 +35,5 @@ Approve in the App is one button without a menu and never pushes, wherever it is
 - The line of facts tells a check red before this change from one that is still red. A click shows why the agents could not fix it. On a review, the counts of points and checks open their lists.
 - Comments on a review of its own are "Sent to the agent"; at other stops they go with the decision.
 - Screens side by side stands there for every recorded screen, also one that no row of the proof names.
-- Where the agent drew no page for the result, the approved page stands in (demo moment `verify-plain`). A result that could not be shown and a check left red each carry the agent's reason (`verify-left`).
-- **How it was proven:** one row a result. What proves every row alike is said once, above them. A click opens what proves it, with the reviewer's own words.
+- Where the agent drew no page for the result, it reads as a pull request in plain text: why, what changed, what stays open (demo moment `verify-plain`). The approved plan never stands there again. A result that could not be shown and a check left red each carry the agent's reason (`verify-left`).
+- **How it was proven:** a count. Below it one row for each result that is still open; a click on the count shows those that hold. What proves every row alike is said once, above them. A click opens what proves it, with the reviewer's own words.

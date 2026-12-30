@@ -64,6 +64,7 @@ const PICTURES = {
   "proof-open": {
     url: at("verify"),
     act: async (page) => {
+      await page.getByTestId("stop-proof").getByRole("button").first().click()
       await page.getByTestId("proof-rows").getByRole("button").last().click()
       await page.getByTestId("proof-dialog").waitFor()
       await page.waitForTimeout(800)

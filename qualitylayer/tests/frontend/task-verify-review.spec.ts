@@ -18,9 +18,12 @@ test("verify: the fact leads to the rows, and the checks open under them", async
   const review = page.locator(REVIEW)
   const facts = page.getByTestId("task-facts")
   await facts.getByRole("button", { name: /6 of 6/ }).click()
-  await expect(
-    review.getByRole("heading", { name: "How it was proven", exact: true }),
-  ).toBeInViewport()
+  const proven = review.getByRole("button", { name: "How it was proven 6 of 6" })
+  await expect(proven).toBeInViewport()
+  // What holds was agreed before: it stands behind its count.
+  await expect(review.getByTestId("proof-rows")).toHaveCount(0)
+  await proven.click()
+  await expect(review.getByTestId("proof-rows").getByRole("listitem")).toHaveCount(6)
   await expect(facts.getByRole("button")).toHaveCount(1)
   const checks = await openFact(page, "stop-checks")
   await expect(checks.getByTestId("stage-list")).toBeVisible()

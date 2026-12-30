@@ -111,6 +111,6 @@ export const resultText = (
     OURS,
     section("Why", result.why),
     section("What changed", result.changed),
-    section("Done means", result.proof.map(pointLine).join("\n")),
     section("Checks", bullets(result.checks)),
+    section("Done means", result.proof.map(pointLine).join("\n")),
   ])

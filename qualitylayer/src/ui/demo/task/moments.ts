@@ -69,7 +69,7 @@ export const MOMENT_IDS = [
   "verify",
   /** The same review with one result not shown and one check left red, each with the agent's reason. */
   "verify-left",
-  /** The same review where the agent drew no page for the result: the approved Plan's page stands in. */
+  /** The same review where the agent drew no page for the result: it reads as a pull request in plain text. */
   "verify-plain",
   /** Your comment reopened a standing pass: the fix is rechecked, Approve stays (`review.ts`). */
   "verify-rechecking",

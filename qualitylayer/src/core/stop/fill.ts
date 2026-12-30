@@ -7,7 +7,6 @@ import { withPageFont } from "../../server/page-font.ts"
 import { screenRows } from "../review/screens-store.ts"
 import type { Task } from "../task/store.ts"
 import { evidenceNamed, fillEvidencePictures } from "./evidence-pictures.ts"
-import { resultFallback } from "./fallback.ts"
 import { packed, readStopPage } from "./page.ts"
 import { stopProof } from "./proof.ts"
 import { fillProofSection, withoutProofGap } from "./proof-section.ts"
@@ -77,15 +76,9 @@ export async function fillArtifactPage(
   return stop === null ? html : filled(ctx, task, stop, html)
 }
 
-/**
- * The stop's page, packed and filled in; for a result without one the approved page with the pictures of
- * the running product. Null while there is none that can be shown: the plain document stands for it.
- */
+/** The stop's page, packed and filled in; null while none can be shown: the plain document stands for it. */
 export async function filledStopPage(ctx: Ctx, task: Task, stop: Stop): Promise<string | null> {
   const page = await readStopPage(ctx, task, stop.id)
-  const html =
-    page === null
-      ? ((await resultFallback(ctx, task, stop))?.html ?? null)
-      : await packed(ctx, page).catch(() => null)
+  const html = page === null ? null : await packed(ctx, page).catch(() => null)
   return html === null ? null : filled(ctx, task, stop, html)
 }

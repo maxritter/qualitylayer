@@ -596,7 +596,8 @@ describe("the browser and the desktop, where no App page is open", () => {
     const reply = unwrap(await waitGateCmd(w.ctx, task, ["--wait-seconds", "1"])) as {
       then_do: string
     }
-    expect(reply.then_do).toContain("page-verify.html")
+    // Its page is still being drawn: the result in plain text, never the approved plan in its place.
+    expect(reply.then_do).toContain("03-verify.md")
     expect(reply.then_do).toContain("gate wait --json")
   })
 

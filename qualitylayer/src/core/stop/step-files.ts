@@ -10,6 +10,7 @@ import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
 import { includingAdded } from "../docs/added.ts"
 import { lastIteration, readBuildRecord } from "../docs/build-log.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
+import { slicesOf } from "../docs/slices.ts"
 import { BUILT_HERE } from "../done/reviews.ts"
 import { leftOutReason } from "../git/left-out.ts"
 import { taskFiles } from "../git/task-change.ts"
@@ -35,7 +36,7 @@ const OURS = "<!-- QualityLayer writes this file from its records. -->"
 const written = (title: string, parts: readonly string[]): string =>
   `${[`# ${title}`, "", OURS, "", ...parts].join("\n").trimEnd()}\n`
 
-/** One result with what came of it; a proven one ends as `readProof` reads it for the pull request. */
+/** One result with what came of it. */
 function pointLine({ point, title, state, words, otherwise, proof }: ProofRow): string {
   const old = proof?.old ? TAKEN_BEFORE : ""
   const mark = proof === undefined ? "" : `${PROOF_MARKS[proof.by](proof.command)}${old}`
@@ -53,6 +54,16 @@ const pictureLines = async (ctx: Ctx, task: Task): Promise<string[]> =>
     const name = line(label).replace(/[[\]*\\]/g, "")
     return [`![${name}](${file})\\`, `*${name}*`, ""]
   })
+
+/** What changed where no page tells it: the slices as they were built, then the pictures of the product. */
+async function plainStory(ctx: Ctx, task: Task): Promise<string[]> {
+  const build = await ctx.fs.readFile(taskDocPath(task, "implement")).catch(() => "")
+  const slices = slicesOf(build).flatMap(({ title }) => (title === "" ? [] : [`- ${line(title)}`]))
+  const pictures = await pictureLines(ctx, task)
+  return slices.length > 0 && pictures.length > 0
+    ? [...slices, "", ...pictures]
+    : [...slices, ...pictures]
+}
 
 /** The project's checks, each as it last ran. */
 async function checksRun(ctx: Ctx, task: Task, facts: StopFacts | null): Promise<string[]> {
@@ -120,12 +131,13 @@ async function resultText(ctx: Ctx, task: Task): Promise<string | null> {
   const story = pageStory((await toldPage(ctx, task, stop)) ?? "", { under: 2 }).trim()
   const points = rows.map(pointLine)
   const why = planSummary(includingAdded(parseDoc(plan).body))
+  // In the order of a pull request: what somebody wants to know first stands first.
   return written(task.title, [
     ...section("Why", why === "" ? [] : [why]),
-    ...section("What changed", story === "" ? await pictureLines(ctx, task) : [story]),
-    ...section("Done means", points),
+    ...section("What changed", story === "" ? await plainStory(ctx, task) : [story]),
     ...section("Left open", leftLines(facts)),
     ...section("Checks", await checkLines(ctx, task, facts)),
+    ...section("Done means", points),
   ])
 }
 

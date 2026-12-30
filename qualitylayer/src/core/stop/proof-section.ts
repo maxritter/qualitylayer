@@ -4,7 +4,7 @@
 // page's own script could still repaint the rows, so in the App they and the facts line stand outside
 // the page, and an approval rests on those.
 
-import { PROOF_HEADING } from "../proof-words.ts"
+import { holds, PROOF_HEADING } from "../proof-words.ts"
 import { attrOf, type Element, elementsOf, escapeHtml, splice } from "./splice.ts"
 import type { ProofRow } from "./types.ts"
 
@@ -24,7 +24,7 @@ export const withoutProof = (html: string): string =>
  * column widths do not: they are made for its own tables. The colours mix with
  * the page's text colour, so they read on a light and on a dark page alike.
  */
-const STYLE = `<style>:where(.ql-proof){width:100%;border-collapse:collapse}:where(.ql-proof td){padding:10px 0;text-align:left;vertical-align:top;border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent)}:where(.ql-proof tr){break-inside:avoid}:where(.ql-proof small){display:block;margin-top:2px;font-weight:400;opacity:.72}:where(.ql-proof td:last-child){padding-left:24px;white-space:nowrap;text-align:right}.ql-proof td{width:auto!important}.ql-proof [data-ql-proof-state=proven] td:last-child,.ql-proof [data-ql-proof-state=confirmed] td:last-child{color:color-mix(in oklab,#2b9a66 65%,currentColor)}.ql-proof [data-ql-proof-state=failed] td:last-child,.ql-proof [data-ql-proof-state=not-run] td:last-child{color:color-mix(in oklab,#d13438 70%,currentColor)}</style>`
+const STYLE = `<style>:where([data-ql-proof] summary){cursor:pointer}:where(.ql-proof){width:100%;border-collapse:collapse}:where(.ql-proof td){padding:10px 0;text-align:left;vertical-align:top;border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent)}:where(.ql-proof tr){break-inside:avoid}:where(.ql-proof small){display:block;margin-top:2px;font-weight:400;opacity:.72}:where(.ql-proof td:last-child){padding-left:24px;white-space:nowrap;text-align:right}.ql-proof td{width:auto!important}.ql-proof [data-ql-proof-state=proven] td:last-child,.ql-proof [data-ql-proof-state=confirmed] td:last-child{color:color-mix(in oklab,#2b9a66 65%,currentColor)}.ql-proof [data-ql-proof-state=failed] td:last-child,.ql-proof [data-ql-proof-state=not-run] td:last-child{color:color-mix(in oklab,#d13438 70%,currentColor)}</style>`
 
 const MARK: Partial<Record<ProofRow["state"], string>> = {
   proven: "✓ ",
@@ -39,13 +39,23 @@ function rowHtml(row: ProofRow): string {
   return `<tr data-ql-proof="${row.point}" data-ql-proof-state="${row.state}"><td>${escapeHtml(row.title)}${otherwise}</td><td>${escapeHtml(result)}</td></tr>`
 }
 
-/** The facts over the rows say what the ticks alone would hide. */
-const body = (rows: readonly ProofRow[], facts: string): string =>
-  rows.length === 0
-    ? ""
-    : `${STYLE}<h2>${PROOF_HEADING}</h2>${facts === "" ? "" : `<p>${escapeHtml(facts)}</p>`}<table class="ql-proof"><tbody>${rows
-        .map(rowHtml)
-        .join("")}</tbody></table>`
+const table = (rows: readonly ProofRow[]): string =>
+  `<table class="ql-proof"><tbody>${rows.map(rowHtml).join("")}</tbody></table>`
+
+/** The facts, then the results that are open; those that hold are folded, the reader agreed to them before. */
+function body(rows: readonly ProofRow[], facts: string): string {
+  if (rows.length === 0 && facts === "") return ""
+  const [held, open] = [rows.filter(holds), rows.filter((row) => !holds(row))]
+  return [
+    rows.length === 0 ? "" : STYLE,
+    `<h2>${PROOF_HEADING}</h2>`,
+    facts === "" ? "" : `<p>${escapeHtml(facts)}</p>`,
+    open.length === 0 ? "" : table(open),
+    held.length === 0
+      ? ""
+      : `<details><summary>What was proven (${held.length})</summary>${table(held)}</details>`,
+  ].join("")
+}
 
 /** An id and a label let the App jump to the section and keep a comment on it; the agent's own win. */
 const namesOf = (section: Element): string =>

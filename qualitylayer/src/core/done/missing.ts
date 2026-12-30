@@ -167,7 +167,10 @@ export async function findingsNow(ctx: Ctx, task: Task, proven: Proven): Promise
   )
   const scanned = ({ id, what }: MissingItem) => ({ id, what, scanned: true as const })
   return [
-    ...scanFindings(proven).map((found) => ({ ...scanned(found), ...SECURITY })),
+    // Those behind the list have to be seen before anybody can leave them.
+    ...scanFindings(proven)
+      .filter(({ leave }) => leave)
+      .map((found) => ({ ...scanned(found), ...SECURITY })),
     ...qualityFindings(proven).map(scanned),
     ...read.flat(),
     ...(await unanswered(ctx, task)).map(({ id, text }) => ({

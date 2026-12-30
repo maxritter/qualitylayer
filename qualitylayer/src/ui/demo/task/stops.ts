@@ -62,9 +62,7 @@ function resultDrawing(moment: Moment): DemoPageKey {
 
 function resultPage(moment: Moment, closed: boolean): StopPage | null {
   if (moment === "verify-light-ready") return demoStopPage("verify", LIGHT_PAGES.verify)
-  if (!closed && !atReview(moment)) return null
-  const plan = moment === "verify-plain" ? planPage(moment) : null
-  if (plan !== null) return { ...plan, compare: false, standsIn: true }
+  if (moment === "verify-plain" || (!closed && !atReview(moment))) return null
   return demoStopPage(
     "verify",
     resultDrawing(moment),

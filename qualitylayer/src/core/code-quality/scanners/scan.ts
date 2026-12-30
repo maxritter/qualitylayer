@@ -76,7 +76,7 @@ export type ScanOptions = {
 
 const MAX_FILES = 2000
 const CHUNK = 200
-const MAX_FINDINGS = 200
+const MAX_FINDINGS = 2000
 const BUDGET_MS: Readonly<Record<ScanKind, number>> = {
   secrets: 30_000,
   dependencies: 60_000,

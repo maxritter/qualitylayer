@@ -10,16 +10,28 @@ import { stageFindingId } from "./stage-findings.ts"
 /** At most this much of the agent's answer to a round goes into the next brief. */
 const MAX_ANSWER = 8000
 
-/** What the last round of this review found and what the agent says it did with it, for the next reviewer. */
+/** Whether the record is an answer of this review. */
+const answerOf =
+  (reviewId: string) =>
+  ({ point, stepId, outcome }: ComponentCheckRecord): boolean =>
+    point === "review" && stepId === reviewId && (outcome === "passed" || outcome === "failed")
+
+/** How often this review was answered so far. */
+export const answersOf = (run: ResolvedFactoryRun, reviewId: string): number =>
+  run.attempts.flatMap(({ checkRecords }) => checkRecords ?? []).filter(answerOf(reviewId)).length
+
+/**
+ * What the last round of this review found and what the agent says it did with it, for the next reviewer.
+ * `moved`: the files that changed since that round was read; null where that is not known.
+ */
 export function earlierFindings(
   run: ResolvedFactoryRun,
   reviewId: string,
   left: ReadonlyMap<unknown, { why: string }>,
-  moved: readonly string[] = [],
+  moved: readonly string[] | null,
 ): string {
   // The last time it was read counts: what an earlier round found and a later one cleared is over.
-  const read = ({ point, stepId, outcome }: ComponentCheckRecord) =>
-    point === "review" && stepId === reviewId && (outcome === "passed" || outcome === "failed")
+  const read = answerOf(reviewId)
   const at = run.attempts.findLastIndex(({ checkRecords }) => checkRecords?.some(read))
   const rounds = at === -1 ? [] : run.attempts.slice(at)
   const last = rounds[0]?.checkRecords?.findLast(read)
@@ -31,9 +43,11 @@ export function earlierFindings(
   const answer = [...settled, ...rounds.flatMap(({ output }) => output?.trim() || [])].join("\n\n")
   return [
     "## This is a second look",
-    "The whole change was read before, and the agent worked through what was found. Check each fix, and what was changed since. Everything else stands: report something new there only where it breaks the change in normal use or lets somebody in.",
+    moved === null
+      ? "The change was read before, and the agent worked through what was found. Check each fix. What else was changed since is not known, so read the whole change."
+      : "The whole change was read before, and the agent worked through what was found. Check each fix, and what was changed since. Everything else stands: report something new there only where it breaks the change in normal use, loses data or lets somebody in.",
     foundBlock([last]),
-    ...(moved.length > 0 ? [quotedBlock(changedLine(moved, "since the last round"))] : []),
+    ...(moved?.length ? [quotedBlock(changedLine(moved, "since the last round"))] : []),
     ...(answer === ""
       ? []
       : [

@@ -75,7 +75,8 @@ async function pageAsText(
   closing?: ClosingPass,
 ): Promise<string> {
   const { rows, facts } = await stopProof(ctx, task, stop, { closing })
-  const story = pageMarkdown(fillProofSection(page, rows, countedWords(facts, rows)), {
+  // The agreed points are no news to a reviewer: the count says them, and what is open stands below.
+  const story = pageMarkdown(fillProofSection(page, [], countedWords(facts, rows)), {
     title: false,
   })
   return pageBody([story.trimEnd(), leftOpen(facts)].filter(Boolean).join("\n\n"))

@@ -1,8 +1,0 @@
-#reporting-outcome .ql .rp-sheet {
-  min-height: 0;
-  max-height: calc(100% - 48px);
-}
-
-#reporting-outcome .ql .rp-head {
-  flex: none;
-}

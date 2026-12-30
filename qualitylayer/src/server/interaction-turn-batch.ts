@@ -17,14 +17,11 @@ export const turnResponse = (result: Result<unknown>) =>
 
 export const turnBad = (message: string) => err({ code: "bad_args", message })
 
-export type TurnHost = Pick<Task, "runtimeDir" | "stage">
-
 const ANSWER_KEYS = ["choice", "choices", "text", "unsure", "more"] as const
 
 async function handleTurnAnswer(
   ctx: Ctx,
-  host: TurnHost,
-  task: Task | undefined,
+  task: Task,
   body: Record<string, unknown>,
   files: Incoming[],
 ): Promise<Response> {
@@ -32,11 +29,11 @@ async function handleTurnAnswer(
   const keyCount = ANSWER_KEYS.filter((key) => body[key] !== undefined).length
   if (!answer || typeof body.batch !== "string" || keyCount !== 1)
     return turnResponse(turnBad("expected {batch, id, choice | choices | text | unsure | more}"))
-  const elsewhere = task ? await refuseAskedThere(ctx, task, answer.id) : null
-  if (elsewhere && !elsewhere.ok) return turnResponse(elsewhere)
+  const elsewhere = await refuseAskedThere(ctx, task, answer.id)
+  if (!elsewhere.ok) return turnResponse(elsewhere)
   const answered = await answerBatch(
     ctx,
-    host,
+    task,
     {
       ...answer,
       batch: body.batch,
@@ -44,7 +41,7 @@ async function handleTurnAnswer(
     },
     { files },
   )
-  if (!task || !answered.ok) return turnResponse(answered)
+  if (!answered.ok) return turnResponse(answered)
   const saved = answered.data
   if ("answer" in saved && saved.reused) return turnResponse(answered)
   if ("answer" in saved) await continueAnsweredBatch(ctx, task, answer.id)
@@ -59,7 +56,7 @@ async function handleTurnAnswer(
 
 async function handleTurnUndo(
   ctx: Ctx,
-  host: TurnHost,
+  task: Task,
   body: Record<string, unknown>,
 ): Promise<Response> {
   if (
@@ -68,7 +65,7 @@ async function handleTurnUndo(
     typeof body.answerAt !== "number"
   )
     return turnResponse(turnBad("expected {batch,id,answerAt}"))
-  const batch = await undoBatch(ctx, host, {
+  const batch = await undoBatch(ctx, task, {
     batch: body.batch,
     id: body.id,
     answerAt: body.answerAt,
@@ -78,28 +75,27 @@ async function handleTurnUndo(
 
 async function handleCancelMore(
   ctx: Ctx,
-  host: TurnHost,
+  task: Task,
   body: Record<string, unknown>,
 ): Promise<Response> {
   if (typeof body.batch !== "string" || typeof body.id !== "string")
     return turnResponse(turnBad("expected {batch,id}"))
-  const cancelled = await cancelBatchMore(ctx, host, { batch: body.batch, id: body.id })
+  const cancelled = await cancelBatchMore(ctx, task, { batch: body.batch, id: body.id })
   return turnResponse(cancelled.ok ? ok({ question: cancelled.data }) : cancelled)
 }
 
 export async function handleBatchPostAction(
   ctx: Ctx,
-  host: TurnHost,
-  task: Task | undefined,
+  task: Task,
   action: string | undefined,
   input: { body: Record<string, unknown>; files: Incoming[] },
 ): Promise<Response | null> {
   if (action === "batch") {
-    const batch = await askBatch(ctx, host, input.body)
+    const batch = await askBatch(ctx, task, input.body)
     return turnResponse(batch.ok ? ok({ batch: batch.data }) : batch)
   }
-  if (action === "answer") return handleTurnAnswer(ctx, host, task, input.body, input.files)
-  if (action === "cancel-more") return handleCancelMore(ctx, host, input.body)
-  if (action === "undo") return handleTurnUndo(ctx, host, input.body)
+  if (action === "answer") return handleTurnAnswer(ctx, task, input.body, input.files)
+  if (action === "cancel-more") return handleCancelMore(ctx, task, input.body)
+  if (action === "undo") return handleTurnUndo(ctx, task, input.body)
   return null
 }

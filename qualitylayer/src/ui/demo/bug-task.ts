@@ -138,7 +138,6 @@ const onBugfix = (state: BugState): Partial<TaskDetail> => ({
   displayName: "Bugfix",
   source: "builtin",
   stageCount: 4,
-  isDefaultStandard: false,
   factory: {
     id: "ql/bugfix",
     name: "Bugfix",

@@ -5,14 +5,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { realpathSync } from "node:fs"
 import { join } from "node:path"
-import { projectRuntimeDir, resolveRepo } from "../../src/core/paths.ts"
+import { resolveRepo } from "../../src/core/paths.ts"
 import { askQuestion, openQuestion, showQuestion } from "../../src/core/task/question.ts"
-import { homeQuestionDir } from "../../src/core/task/question-app.ts"
 import { loadTask, type Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { taskSummary } from "../../src/server/api.ts"
 import { admitted } from "../helpers/admission.ts"
-import { seedLegacyHomeBatch } from "../helpers/legacyHomeBatch.ts"
 import { signedIn } from "../helpers/signedIn.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -244,64 +242,6 @@ describe("POST …/question/cancel", () => {
     await post(`/api/tasks/${taskId}/question/answer`, { id: "q3", more: { request: "" } })
     expect((await post(`/api/tasks/${taskId}/question/cancel`, {})).ok).toBe(true)
     expect((await openQuestion(ctx, await task()))?.more?.cancelled).toBeNumber()
-  })
-})
-
-describe("retained Home questions", () => {
-  test("a legacy singleton is listed and answered through its project's route without creating Home intake", async () => {
-    await seedLegacyHomeBatch(repo, {
-      id: "retained-home-batch",
-      questions: [
-        {
-          id: "retained-setting",
-          question: "Keep the old setting?",
-          choices: ["Yes", "No"],
-          points: [],
-        },
-      ],
-    })
-    const found = await resolveRepo(ctx)
-    if (!found.ok) throw new Error("fixture repository missing")
-    expect(
-      (
-        await showQuestion(
-          ctx,
-          { runtimeDir: homeQuestionDir(projectRuntimeDir(ctx, found.data.id)) },
-          { id: "intake-1", question: "Is this a task?", choices: ["Yes", "No"] },
-        )
-      ).ok,
-    ).toBe(true)
-    const get = async () =>
-      (
-        (await (
-          await handle(
-            new Request(`${BASE}/api/home-questions`, {
-              headers: { host: `127.0.0.1:${PORT}`, origin: BASE, "x-qualitylayer-token": TOKEN },
-            }),
-          )
-        ).json()) as { questions: { project: { id: string }; question: { id: string } | null }[] }
-      ).questions
-    let listed = await get()
-    for (let i = 0; i < 100 && listed[0]?.question?.id !== "intake-1"; i++) {
-      await Bun.sleep(50)
-      listed = await get()
-    }
-    const project = listed[0]?.project.id ?? ""
-    expect(listed[0]?.question?.id).toBe("intake-1")
-    const wrong = await post(`/api/projects/${project}/question/answer`, { id: "x", choice: 0 })
-    expect(wrong.ok).toBe(false)
-    const answered = await post(`/api/projects/${project}/question/answer`, {
-      id: "intake-1",
-      choice: 0,
-    })
-    expect(answered.ok).toBe(true)
-    const polled = await repo.run(["question", "poll", "--home"])
-    expect(polled.json).toMatchObject({
-      ok: true,
-      answered_meanwhile: [{ id: "intake-1", choice: "Yes" }],
-    })
-    // The task's own card never shows it.
-    expect((await openQuestion(ctx, await task()))?.id).not.toBe("intake-1")
   })
 })
 

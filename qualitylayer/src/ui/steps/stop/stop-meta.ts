@@ -6,6 +6,7 @@ import { drawsPage } from "../../../core/stop/drawing.ts"
 import type { TaskDetail } from "../../api.ts"
 import { pendingGate, personVerify } from "../../model.ts"
 import { approvesOutside } from "../../outside.ts"
+import { withoutThem } from "../../shell/landing-state.ts"
 import { landingHeader } from "../../shell/landing-words.ts"
 import { finalApproved } from "../../shell/lines.ts"
 import { decisionWords, settledGates, statusWords } from "../factory/stage-words.ts"
@@ -71,6 +72,7 @@ export function standsWords(task: TaskDetail, view: StageView, idle: boolean): s
 }
 
 function resultLine(task: TaskDetail): string {
+  if (withoutThem(task)) return "finished without your approval, as you asked"
   if (finalApproved(task)) return recheckLine(task.closing?.pass) ?? APPROVED
   if (reviewRechecking(task)) return movedOnWords(task, Date.now())
   return TO_REVIEW

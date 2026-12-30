@@ -3,7 +3,6 @@
 
 import type { Ctx } from "../../ctx.ts"
 import { type Comment, readComments } from "../gate/comments.ts"
-import type { GateFile } from "../gate/gate.ts"
 import { ANSWER_LABEL, asksForChange } from "../items.ts"
 import { readEvents, type Task } from "../task/store.ts"
 
@@ -55,11 +54,7 @@ function toChangeNote(c: Comment): ChangeNote {
 /**
  * What the person asked for on the last final review. Null when they asked for nothing.
  */
-export async function changesRequested(
-  ctx: Ctx,
-  task: Task,
-  _gate: GateFile | null,
-): Promise<ChangesRequested | null> {
+export async function changesRequested(ctx: Ctx, task: Task): Promise<ChangesRequested | null> {
   // The factory may take the request up in its build stage.
   if (task.stage !== "verify" && task.stage !== "implement") return null
   const decisions = (await readEvents(ctx, task)).filter(

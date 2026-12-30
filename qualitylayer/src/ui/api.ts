@@ -39,13 +39,11 @@ import type { ToolsStatus } from "../core/tools-status.ts"
 import type { Release } from "../core/update/notes.ts"
 import type { UpdateInfo } from "../core/update/state.ts"
 import type { Viewing } from "../core/viewing.ts"
-import type { HomeFacts } from "../interaction/contracts.ts"
 import type { MemoryApi } from "../memory-contracts.ts"
 import type {
   TaskChanges as Changes,
   DocEntry,
   Evidence,
-  HomeQuestion,
   Project,
   TaskDetail,
   TaskSummary,
@@ -97,7 +95,6 @@ export type {
   Config,
   Diagnostics,
   Evidence,
-  HomeQuestion,
   Project,
   Release,
   SetupState,
@@ -369,10 +366,6 @@ export const api = {
       (r) => r.evidence,
     ),
   cost: (id: string) => call<{ cost: TaskCost }>(`/api/tasks/${enc(id)}/cost`).then((r) => r.cost),
-  homeFacts: (scope: { project: string; agent: string; timezone: string }) =>
-    call<{ facts: HomeFacts }>(`/api/interaction/shell/home?${new URLSearchParams(scope)}`).then(
-      (r) => r.facts,
-    ),
   changes: (id: string, options: { preview?: boolean; signal?: AbortSignal } = {}) =>
     call<{ changes: Changes }>(
       `/api/tasks/${enc(id)}/changes${options.preview === false ? "?preview=0" : ""}`,
@@ -512,15 +505,6 @@ export const api = {
     call<{ answered?: unknown; more?: unknown }>(`/api/tasks/${enc(id)}/question/answer`, {
       method: "POST",
       body: answerBody(body, files),
-    }),
-  /** The questions asked on the home page: a taskless Home or team ask. */
-  homeQuestions: () =>
-    call<{ questions: HomeQuestion[] }>("/api/home-questions").then((r) => r.questions),
-  /** Answer, cancel or change the home page's question of a project. */
-  homeQuestion: (project: string, action: "answer" | "cancel" | "change", body: unknown) =>
-    call<{ answered?: unknown }>(`/api/projects/${enc(project)}/question/${action}`, {
-      method: "POST",
-      body: JSON.stringify(body ?? {}),
     }),
   /** Cancel on Tell me more. */
   cancelMore: (id: string) =>
@@ -799,8 +783,6 @@ type OptionalApiMethods = OptionalProjectMethods & OptionalArtifactMethods & Opt
 
 export type Api = Omit<typeof api, "memory" | keyof OptionalApiMethods | keyof CandidateMethods> &
   Partial<OptionalApiMethods & CandidateMethods> & {
-    /** A source demo adapter that implements the current task-turn controls. */
-    currentTurnLayout?: true
     /** A source demo's batch lets the person jump to another open member from the strip. */
     focusQuestion?: (id: string, question: string) => Promise<void>
     /** Where a machine's page is served: the demo's own page in another world; absent, this computer's port. */

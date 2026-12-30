@@ -204,15 +204,6 @@
   font-size: 12px;
   max-width: 42ch;
 }
-.ir-plan-approval-outside > svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  color: var(--ql-text-dim);
-}
-.ir-plan-approval-outside > span {
-  max-width: none;
-}
 .ir-plan-approval > .ir-plan-approve-group {
   display: inline-flex;
   align-items: center;

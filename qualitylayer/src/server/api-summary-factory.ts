@@ -18,7 +18,6 @@ export function factoryIdentityOf(task: Task, run: FactoryRun) {
     runId: run?.runId ?? task.factory?.runId ?? null,
     pinDigest: run?.definitionDigest ?? task.factory?.definitionDigest ?? null,
     isClassic: task.layout === "three",
-    isDefaultStandard: factoryId === "ql/standard",
   } as const
 }
 

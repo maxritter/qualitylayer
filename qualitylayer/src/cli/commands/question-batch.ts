@@ -5,7 +5,6 @@ import { ANSWER_WAIT, outsideApp, waitWords } from "../../core/gate/outside-wait
 import type { AskReply } from "../../core/task/question.ts"
 import { askBatch, readBatch } from "../../core/task/question-batch.ts"
 import { askedInAgent } from "../../core/task/sides.ts"
-import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import {
   askWaits,
@@ -56,11 +55,8 @@ export function thenDoOf(
 const buildBatchAsked = (batch: string) =>
   `The App shows the questions. Go on with everything that does not depend on an answer; do not wait for them and do not end your turn on them. The answers come with a later reply: as answered_meanwhile in the reply of a later QualityLayer command, or sooner with \`qualitylayer question poll --batch ${batch}\`.`
 
-/** Whether QualityLayer wakes this session with the answers; a Home question has no task to wake. */
-function wokenWithAnswers(ctx: Ctx, task: Host): boolean {
-  const { slug, repoRoot } = task as Partial<Task>
-  return slug && repoRoot ? !outsideApp(ctx, { repoId: task.repoId, slug, repoRoot }) : false
-}
+/** Whether QualityLayer wakes this session with the answers. */
+const wokenWithAnswers = (ctx: Ctx, task: Host): boolean => !outsideApp(ctx, task)
 
 /** How the agent waits for the answer; without `wait`, the App wakes it. */
 type WaitReply = { then_do: string; wait?: string }

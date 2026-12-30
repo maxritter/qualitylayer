@@ -2,78 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Settings · Memory</title>
-  <meta name="ql:group" content="Settings">
-  <meta name="ql:changed" content="Project Git controls with example lesson counts. Enable export for a project, restore tracked lessons explicitly, and compare both versions when a lesson conflicts."/>
-  <meta name="ql:runtime-contract" content="Cold initialization checks the embedded model before creating the WASM session. Once the session owns its copy, release the original ONNX input buffer. Non-task lesson records retain the native agent and session when the existing process identity supplies both; unknown identity stays absent. Native session attribution stays local when an eligible lesson is shared through Git; personal lessons remain private. Vectors, controls, sharing consent and the 30-second loaded-worker idle expiry remain unchanged.">
-  <meta name="description" content="Memory in Settings: local memory, project sharing, What travels in Git (factories, project lessons and yours, each with its own sharing boundary), Lessons from removed projects (each project whose folder is gone, its lesson count and Move to a project…, which picks a current project and confirms; hidden when there is none; ?memory=move opens the dialog, ?removed=0 hides the section), and the saved memories with a search, a project button that opens Choose project, a source filter, a Lesson state filter for lessons whose sources changed, and one line per lesson that opens the lesson's dialog with its scope, what it rests on, its files, the commit it was checked at, Since it was checked with Still true, pinning and Use in future tasks (retire and restore). A lesson that retired itself (its files changed and no agent used it for 90 days, or its files are gone) or was retired at Verify says so. Git source checks stop at their time or output limit; a timeout reads as unchecked even when a descendant holds the output pipe. Illustrative.">
-  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <link rel="stylesheet" href="model.css">
-  <link rel="stylesheet" href="local-first.css">
-  <link rel="stylesheet" href="machines.css">
-  <link rel="stylesheet" href="onboarding.css">
-  <link rel="stylesheet" href="attention.css">
-  <link rel="stylesheet" href="agent.css">
-  <link rel="stylesheet" href="agent-conversation.css">
-  <link rel="stylesheet" href="artifact-agent.css">
-  <link rel="stylesheet" href="page-frame.css">
-  <link rel="stylesheet" href="question-choices.css">
-  <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="marks.css">
-  <link rel="stylesheet" href="settings-review.css">
-  <link rel="stylesheet" href="usage.css">
-  <link rel="stylesheet" href="memory-records.css">
+  <meta name="ql:group" content="Settings">
+  <title>Settings · Memory</title>
+  <meta name="description" content="Saved lessons and where they are kept.">
+  <link rel="stylesheet" href="current-demo.css">
   <style>
-    .pstrip { display: none; }
-    .lf-memory-dialog p[role="alert"], .lf-memory-dialog p[role="status"] { margin: 12px 0; }
-    .ql .settings-page[data-settings-tab="memory"] .sx-body > .st { gap: 24px; }
-    .ql .settings-page[data-settings-tab="memory"] .sx-body > .st > .st-g > h2 {
-      min-height: 44px;
-      padding: 8px 16px;
-    }
-    .ql #memory-git-storage > .st-foot {
-      padding: 12px 16px;
-      font-size: 13px;
-      line-height: 1.5;
-      color: var(--muted);
-    }
-    .ql #memory-repository-restore > .st-more > summary { min-height: 40px; }
-    @media (max-width: 600px) {
-      .ql .settings-page[data-settings-tab="memory"] .sx-body > .st > .st-g > h2 {
-        flex-wrap: wrap;
-      }
-      .ql .settings-page[data-settings-tab="memory"] .sx-body > .st > .st-g > h2 > .st-rec {
-        width: 100%;
-        margin-left: 0;
-      }
-      .ql #memory-git-storage > .st-r > .btn,
-      .ql #memory-repository-restore > .st-r > .btn { min-height: 44px; }
-    }
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
   </style>
 </head>
-<body style="margin:0">
-  <div id="root"></div>
-  <script>window.QL_PAGE_PRESET={route:{view:'settings',tab:'memory'}};window.module={exports:{}};</script>
-  <script type="text/babel" src="icons.jsx"></script>
-  <script type="text/babel" src="data.jsx"></script>
-  <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="parts.jsx"></script>
-  <script type="text/babel" src="marks.jsx"></script>
-  <script type="text/babel" src="usage.jsx"></script>
-  <script type="text/babel" src="local-first.jsx"></script>
-  <script type="text/babel" src="settings.jsx"></script>
-  <script type="text/babel" src="machines.jsx"></script>
-  <script type="text/babel" src="shell.jsx"></script>
-  <script type="text/babel" src="task.jsx"></script>
-  <script type="text/babel" src="page-frame.jsx"></script>
-  <script type="text/babel" src="pages.jsx"></script>
-  <script type="text/babel" src="onboarding.jsx"></script>
-  <script type="text/babel" src="attention.jsx"></script>
-  <script type="text/babel" src="agent.jsx"></script>
-  <script src="current-agent.js"></script>
-  <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="App.jsx"></script>
-  <script type="text/babel">ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QLApp));</script>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Settings · Memory"
+    data-moment="now"
+    data-route="#/settings/memory">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

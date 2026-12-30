@@ -5,7 +5,7 @@ import { terminalTaskFor } from "./chat-questions.ts"
 import { currentOwnerRequest } from "./owner-request.ts"
 import { answerQuestion, openQuestion, type Question, questionRevision } from "./question.ts"
 import { applyGateChoice, applyNeedChoice } from "./question-app-effects.ts"
-import type { AppAnswer, AppAnswered, HomeHost } from "./question-app-parse.ts"
+import type { AppAnswer, AppAnswered } from "./question-app-parse.ts"
 import { askedInAgent } from "./sides.ts"
 import type { Task } from "./store.ts"
 
@@ -28,11 +28,11 @@ function matchesOpenSnapshot(current: Question, open: Question, expected?: Quest
 
 async function checkChatSessionBound(
   ctx: Ctx,
-  task: Task | HomeHost,
+  task: Task,
   open: Question,
   options: AnswerUpload & { expected?: Question },
 ): Promise<boolean> {
-  if (options.via !== "chat" || !("answers" in task) || !askedInAgent(task, [open])) return true
+  if (options.via !== "chat" || !askedInAgent(task, [open])) return true
   const session = options.expected?.session
   if (!session) return true
   return (await terminalTaskFor(ctx, session))?.runtimeDir === task.runtimeDir
@@ -40,12 +40,12 @@ async function checkChatSessionBound(
 
 async function validateCurrentOwnerRequest(
   ctx: Ctx,
-  task: Task | HomeHost,
+  task: Task,
   current: Question,
   answer: Exclude<AppAnswer, { more: { request: string } }>,
 ): Promise<Result<void>> {
   if (!current.ownerRequest) return ok(undefined)
-  if (!("stage" in task) || !(await currentOwnerRequest(ctx, task, current.ownerRequest)))
+  if (!(await currentOwnerRequest(ctx, task, current.ownerRequest)))
     return err({
       code: "bad_args",
       message: "That owner request changed. Read the current Verify request.",
@@ -57,7 +57,7 @@ async function validateCurrentOwnerRequest(
 
 async function recordClosedAppAnswer(
   ctx: Ctx,
-  task: Task | HomeHost,
+  task: Task,
   params: {
     open: Question
     answer: Exclude<AppAnswer, { more: { request: string } }>
@@ -102,7 +102,7 @@ async function recordClosedAppAnswer(
 
 export async function applyLockedAppAnswer(
   ctx: Ctx,
-  task: Task | HomeHost,
+  task: Task,
   params: {
     open: Question
     answer: Exclude<AppAnswer, { more: { request: string } }>

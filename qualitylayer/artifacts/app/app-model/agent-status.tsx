@@ -231,9 +231,6 @@ function scenario(state: string) {
             { id: "helper-active", parent: null, role: "research", subject: "Reading the plan", state: "running", started: now - 60_000, ended: null, doing: "Reading the plan" },
             { id: "helper-finished", parent: null, role: "research", subject: "Native answer routes and existing conversation hooks", state: "done", started: now - 600_000, ended: now - 300_000, doing: null },
           ],
-    signals,
-    steps: [],
-    nextForYou: null,
   } as unknown as ShellSnapshot
 
   window.QL_STATUS_RUNS = (

@@ -6,14 +6,9 @@ import { answerSingleMore, openQuestion, showQuestion } from "../../core/task/qu
 import { answerMore, readBatch, showBatch } from "../../core/task/question-batch.ts"
 import { askedInAgent } from "../../core/task/sides.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { taskCockpitUrl } from "./cockpit.ts"
 import { appWaitReply } from "./question-batch.ts"
-import {
-  chatAsk,
-  type Host,
-  parsedQuestionJson,
-  questionUrl,
-  terminalQuestions,
-} from "./question-shared.ts"
+import { chatAsk, type Host, parsedQuestionJson, terminalQuestions } from "./question-shared.ts"
 
 /** `question show <id>` for the open question that is no batch's: the stored card, null for another id. */
 async function readOpenQuestion(
@@ -74,7 +69,7 @@ export async function showQuestionCmd(ctx: Ctx, task: Host, raw: string): Promis
       ...(await terminalQuestions(ctx, mine, chatAsk(task, mine))),
     })
   }
-  const app = await questionUrl(ctx, task)
+  const app = await taskCockpitUrl(ctx, task.slug)
   const waits = appWaitReply(ctx, task)
   return ok({
     ...shown.data,

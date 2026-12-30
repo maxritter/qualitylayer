@@ -183,7 +183,6 @@ export function createDemoApi(...args: DemoApiArgs) {
   showTasksInRuns(() => tasks)
 
   const demoSessions = createDemoSessions()
-  const branch = demoBranch(moment, DEMO_TASK_ID, storyDemo)
   const runs =
     sharedRuns ??
     createDemoRunAdapter(
@@ -192,7 +191,7 @@ export function createDemoApi(...args: DemoApiArgs) {
       DEMO_TASK_ID,
       startTask,
     )
-  setBranchApi(branch.api)
+  setBranchApi(demoBranch(moment, DEMO_TASK_ID, storyDemo))
 
   const board = createDemoBoard({
     projects: () => folderProjects,
@@ -266,7 +265,6 @@ export function createDemoApi(...args: DemoApiArgs) {
     Pick<DemoPages, "planEdited"> & { docsRoute: typeof interactionApi.taskRoute } = {
     planEdited: demoPlanner(get, onChange),
     wakeTask: async () => ({ wake: { status: "delivered", mode: "injected" } }),
-    currentTurnLayout: true,
     docsRoute: <T>(id: string, lane: string, action: string, init?: RequestInit) =>
       handleDocsRoute<T>(get(id), lane, action, init, onChange),
     memory: createDemoMemory(onChange),
@@ -302,8 +300,6 @@ export function createDemoApi(...args: DemoApiArgs) {
       onChange()
     },
     cancelMore: async (id) => cancelMore(get(id), onChange),
-    homeQuestions: async () => [],
-    homeQuestion: async () => ({}),
     changeAnswer: async (id, body) => handleChangeAnswer(get(id), body, onChange),
     ...buildLifecycleRoutes({
       get,
@@ -344,7 +340,6 @@ export function createDemoApi(...args: DemoApiArgs) {
       artifactsDemo.reset()
       runs.reset()
       demoSessions.reset()
-      branch.reset()
       stories.open()
       tasks = buildDemoTasks(moment, askedMoment, taskVariant)
       addDemoBoardPlans(tasks, folderProjects)

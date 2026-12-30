@@ -20,30 +20,10 @@ async function shellSnapshot(
 ): Promise<ShellSnapshot> {
   const task = beforeCall(current, ctx.clock.now())
   const batch = await readBatch(ctx, { runtimeDir: taskRuntimeDir(ctx, task.project, task.slug) })
-  const status = shellStatus(
-    { ...task, openItems: batch?.questions.length || task.openItems },
-    ctx.clock.now(),
-  )
+  const openItems = batch?.questions.length || task.openItems
   return {
-    status,
-    signals: task.live?.signals ?? null,
+    status: shellStatus({ ...task, openItems }, ctx.clock.now()),
     agents: backgroundAgents(task),
-    steps: task.helpers
-      .filter((h): h is typeof h & { line: string } => h.line !== null)
-      .map((h) => ({
-        id: h.id,
-        text: h.line,
-        state: h.state === "done" ? "done" : "now",
-        at: h.at,
-      })),
-    nextForYou:
-      task.action === "implement"
-        ? "Start the build"
-        : task.action === "final"
-          ? "Approve the change"
-          : task.action === "review"
-            ? "Approve the Plan"
-            : null,
   }
 }
 

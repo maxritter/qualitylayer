@@ -14,7 +14,6 @@ import { useOptionalRuns } from "./run-context.tsx"
 import { preferredBuildRun } from "./runs-api.ts"
 import { Queue, QueueRow, SHOW_MORE } from "./shell/HomeQueue.tsx"
 import { NeedsYouBeacon } from "./shell/NeedsYouBeacon.tsx"
-import { useNeedsYouInbox } from "./shell/needs-you-count.tsx"
 import { Hint } from "./sidebar/Hint.tsx"
 import { useProjectLooks } from "./sidebar/look-context.tsx"
 import { projectLabel } from "./sidebar/project-model.ts"
@@ -119,10 +118,8 @@ export function HomeHeader({
   /** Nothing waits and nothing runs, said beside the title where the card takes the page. */
   clear?: boolean
 }) {
-  // The Needs you list says it all where it shows; the pill stands in for it on the other views, and
-  // for a question that belongs to no task.
+  // The Needs you list says it all where it shows; the pill stands in for it on the other views.
   const listsNeeds = need === "" || need === "you"
-  const asksElsewhere = useNeedsYouInbox().questions.some((entry) => entry.question !== null)
   const looks = useProjectLooks()
   const known = tasks.find((task) => task.project === project)?.projectName
   const name = project && projectLabel({ id: project, name: known ?? project }, looks)
@@ -150,7 +147,7 @@ export function HomeHeader({
       }
       actions={
         <>
-          {listsNeeds && !asksElsewhere ? null : <NeedsYouBeacon />}
+          {listsNeeds ? null : <NeedsYouBeacon />}
           <SavedLessons memories={memories} project={project} go={go} />
           {onNewTask ? (
             <button

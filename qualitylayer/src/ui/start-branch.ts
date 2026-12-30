@@ -1,5 +1,5 @@
-// The branch the start card's checkout is on, read from git through the App. The read goes through
-// `branchApi`, which the website's demonstration replaces.
+// The branch the start card's checkout is on, read from git through the App. The website's
+// demonstration puts its own read in place (`setBranchApi`).
 
 import { useEffect, useState } from "react"
 import type { BranchState } from "../core/git/branch.ts"
@@ -8,15 +8,10 @@ export type { BranchState }
 
 export type BranchApi = {
   read: (task: string) => Promise<BranchState>
-  /** Create the branch (the suggested name without one), switch to it and record it; the row's new state comes back. */
-  create: (task: string, name?: string) => Promise<BranchState>
 }
 
-async function call(path: string, init?: RequestInit): Promise<BranchState> {
-  const response = await fetch(path, {
-    ...init,
-    headers: { "content-type": "application/json", ...init?.headers },
-  })
+async function readBranch(task: string): Promise<BranchState> {
+  const response = await fetch(`/api/tasks/${encodeURIComponent(task)}/branch`)
   const payload = (await response.json().catch(() => null)) as
     | (BranchState & { ok?: boolean; error?: { message?: string } })
     | null
@@ -27,24 +22,13 @@ async function call(path: string, init?: RequestInit): Promise<BranchState> {
   return { branch, base, onBase, suggested }
 }
 
-const path = (task: string) => `/api/tasks/${encodeURIComponent(task)}/branch`
-
-const fetched: BranchApi = {
-  read: (task) => call(path(task)),
-  create: (task, name) =>
-    call(path(task), { method: "POST", body: JSON.stringify(name === undefined ? {} : { name }) }),
-}
+const fetched: BranchApi = { read: readBranch }
 
 let current: BranchApi = fetched
 
-/** The demonstration answers from its own data; null puts the App's own routes back. */
+/** The demonstration answers from its own data; null puts the App's own route back. */
 export function setBranchApi(api: BranchApi | null): void {
   current = api ?? fetched
-}
-
-export const branchApi: BranchApi = {
-  read: (task) => current.read(task),
-  create: (task, name) => current.create(task, name),
 }
 
 export type StartBranchView = {
@@ -71,7 +55,7 @@ export function useStartBranch(task: string | null): StartBranchView {
         setAnswered(task)
         setState(next)
       }
-      branchApi.read(task).then(settle, () => settle(null))
+      current.read(task).then(settle, () => settle(null))
     }
     read()
     // A branch switched in the terminal is read again when the window comes back.

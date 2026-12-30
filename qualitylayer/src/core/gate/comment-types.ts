@@ -86,8 +86,6 @@ export type Comment = {
   helperNow?: number
   /** The agent changed the document for this comment. */
   changed?: true
-  /** The agent runs outside the App and was told of this comment in its own window (when). */
-  told?: number
   /** The pull request a comment left open at the approval went to as a note (ship/pr-notes.ts). */
   prNote?: string
   /** A comment on an item of the build view: what it is about. */

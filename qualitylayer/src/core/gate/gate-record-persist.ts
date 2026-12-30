@@ -18,7 +18,6 @@ import {
   type RecordOptions,
   sourceOf,
 } from "./gate-types.ts"
-import { snapshotPlan } from "./plan-diff.ts"
 import { gateRevision } from "./revision.ts"
 
 function buildRequestChanges(
@@ -63,7 +62,6 @@ async function writeDecisionSideRecords(input: {
     covered,
     requestChanges,
   } = input
-  if (decision === "changes" && gate.target === PLAN_TARGET) await snapshotPlan(ctx, task)
   if (covered !== null || requestChanges) {
     const rev = approvedRevision ?? gate.revision
     await writeDecided(ctx, task, {

@@ -7,13 +7,7 @@ export const REPORT_RUN = "demo-run-report"
 
 type Factory = Pick<
   TaskSummary,
-  | "factoryId"
-  | "displayName"
-  | "source"
-  | "stageCount"
-  | "isClassic"
-  | "isDefaultStandard"
-  | "factory"
+  "factoryId" | "displayName" | "source" | "stageCount" | "isClassic" | "factory"
 >
 
 /** The demo's tasks run on Standard, as the server says it of a new task (`server/api-summary.ts`). */
@@ -23,7 +17,6 @@ export const ON_STANDARD: Factory = {
   source: "builtin",
   stageCount: 3,
   isClassic: false,
-  isDefaultStandard: true,
   factory: { id: STANDARD_FACTORY_ID, name: "Standard", runId: "demo-run-standard" },
 }
 
@@ -33,7 +26,6 @@ export const NO_FACTORY: Factory = {
   displayName: "Classic",
   source: null,
   isClassic: true,
-  isDefaultStandard: false,
   factory: undefined,
 }
 

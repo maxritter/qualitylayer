@@ -180,7 +180,7 @@ function useOpenCount(task: TaskDetail, api: Api, openNeeds: number): number | u
         : Promise.resolve(null),
     [api, task.id, task.openItems, openNeeds, task.live?.question?.number ?? 0, files],
   )
-  return observed.data?.taskId === task.id ? observed.data.shell.status?.openItems : undefined
+  return observed.data?.taskId === task.id ? observed.data.shell.status.openItems : undefined
 }
 
 /** The agent's state as its button shows it. */
@@ -230,10 +230,7 @@ export function useAgentStatus(
   const words = nobody ? NO_AGENT_WORDS : chipAriaWords(status, now)
   const shell: ShellSnapshot = {
     status: nobody ? { ...status, doing: words } : status,
-    signals: status.signals,
     agents: backgroundAgents(task, now),
-    steps: [],
-    nextForYou: null,
   }
   return {
     now,

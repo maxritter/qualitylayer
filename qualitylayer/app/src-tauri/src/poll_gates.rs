@@ -196,12 +196,9 @@ pub fn shipped(tasks: &Value) -> (HashSet<String>, Vec<(String, Notice)>) {
         if task["archived"] == true {
             continue;
         }
-        let slices = task["closing"]["slices"].as_u64().unwrap_or(0);
-        let body = match (task["closing"]["pr"]["number"].as_u64(), slices) {
-            (Some(number), _) => format!("Pull request #{number}."),
-            (None, 0) => "The change is done.".to_string(),
-            (None, 1) => "The change is done. 1 slice was built.".to_string(),
-            (None, many) => format!("The change is done. {many} slices were built."),
+        let body = match task["pullRequest"]["number"].as_u64() {
+            Some(number) => format!("Pull request #{number}."),
+            None => "The change is done.".to_string(),
         };
         events.push((
             id.clone(),

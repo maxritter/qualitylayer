@@ -29,7 +29,6 @@ export function prRules(run: ResolvedFactoryRun | null) {
     ...(maxWords !== undefined ? { maxWords } : {}),
     ...(firstPerson !== undefined ? { firstPerson } : {}),
     ...(pr.writing?.noEmDash !== undefined ? { noEmDash: pr.writing.noEmDash } : {}),
-    ...(pr.reviewers ? { requireReviewers: pr.reviewers.min > 0 } : {}),
   }
 }
 

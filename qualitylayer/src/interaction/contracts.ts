@@ -158,12 +158,6 @@ export type BackgroundAgent = {
   ended: number | null
   doing: string | null
 }
-export type AgentTurnStep = {
-  id: string
-  text: string
-  state: "done" | "now" | "next"
-  at: number | null
-}
 export type TurnSnapshot = {
   batch: QuestionBatch | null
   questions: Question[]
@@ -179,11 +173,8 @@ export type TurnSnapshot = {
   receipts: DeliveryReceipt[]
 }
 export type ShellSnapshot = {
-  status: AgentStatus | null
-  signals: LiveSignals | null
+  status: AgentStatus
   agents: BackgroundAgent[]
-  steps: AgentTurnStep[]
-  nextForYou: string | null
 }
 export type Notification = {
   id: string
@@ -194,28 +185,6 @@ export type Notification = {
   state: "open" | "settled"
   settledAt: number | null
   batch: string | null
-}
-export type HomePeriod = "today" | "week" | "month"
-export type HomeFacts = {
-  timezone: string
-  periods: Record<
-    HomePeriod,
-    {
-      from: number
-      to: number
-      shipped: { taskId: string; at: number; costUsd: number | null; durationMs: number | null }[]
-      shippedCostUsd: number | null
-      spentUsd: number | null
-      spending?: {
-        usd: number
-        unpriced: { model: string; tokens: number }[]
-        tasks: { id: string; title: string; usd: number; unpricedTokens?: number }[]
-      }
-      typicalDurationMs: number | null
-      fastestDurationMs: number | null
-    }
-  >
-  steps: Record<FlowStepId, string[]>
 }
 export type CommentThread = {
   id: string

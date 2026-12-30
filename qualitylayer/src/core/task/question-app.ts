@@ -18,12 +18,7 @@ import {
   withQuestionLock,
 } from "./question.ts"
 import { applyLockedAppAnswer } from "./question-app-apply.ts"
-import {
-  type AppAnswer,
-  type AppAnswered,
-  type HomeHost,
-  resolveAppAnswerWords,
-} from "./question-app-parse.ts"
+import { type AppAnswer, type AppAnswered, resolveAppAnswerWords } from "./question-app-parse.ts"
 import { pickedBatchAnswer, readBatch } from "./question-batch.ts"
 import type { SessionProof } from "./session-proof.ts"
 import { askedInAgent } from "./sides.ts"
@@ -33,8 +28,6 @@ export {
   type AppAnswer,
   type AppAnswered,
   appAnswerOf,
-  type HomeHost,
-  homeQuestionDir,
 } from "./question-app-parse.ts"
 
 /** Open the place question for a task started in `agent` with nothing chosen yet. */
@@ -43,7 +36,7 @@ export const askPlace = (ctx: Ctx, task: Task, agent: string): Promise<Result<Qu
 
 async function lookupRecordedAnswer(
   ctx: Ctx,
-  task: Task | HomeHost,
+  task: Task,
   answer: AppAnswer,
 ): Promise<Result<AppAnswered>> {
   const saved =
@@ -65,7 +58,7 @@ async function lookupRecordedAnswer(
 
 async function handleMoreAnswer(
   ctx: Ctx,
-  task: Task | HomeHost,
+  task: Task,
   answer: Extract<AppAnswer, { more: { request: string } }>,
   options: AnswerUpload & { expected?: Question },
 ): Promise<Result<AppAnswered>> {
@@ -81,7 +74,7 @@ async function handleMoreAnswer(
 /** Take the person's answer from the App: refused unless `id` is the question that waits. */
 export async function answerFromApp(
   ctx: Ctx,
-  task: Task | HomeHost,
+  task: Task,
   answer: AppAnswer,
   options: AnswerUpload & { expected?: Question; note?: string } = {},
 ): Promise<Result<AppAnswered>> {

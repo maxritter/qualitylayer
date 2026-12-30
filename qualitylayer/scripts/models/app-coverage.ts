@@ -1,6 +1,6 @@
 // The coverage manifests of the two models that draw App screens: the App Model
 // (artifacts/app/app-model/coverage.json) and the Workflow model (artifacts/app/workflow/coverage.json,
-// the seven step pages). Each lists every preview page with its status, the App source that draws it and
+// the pages of the stages). Each lists every preview page with its status, the App source that draws it and
 // a demo URL where the App shows that state. Both have the same format and the same check.
 //
 //   built        the App matches the page; `files` names the source that renders it

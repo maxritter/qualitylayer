@@ -78,8 +78,6 @@ export type BindServerDeps = {
   sessions: Sessions
   pace: Pace
   handler: ReturnType<typeof createHandler>
-  streamOnlyNoTimeout: boolean
-  holdsOpen: (method: string, path: string) => boolean
   requestFailed: (ctx: Ctx, error: unknown) => Response
 }
 
@@ -111,8 +109,6 @@ function createWebsocketHandlers(
 
 function createServerFetch(deps: BindServerDeps) {
   return async (request: Request, bun: Bun.Server<AppSocketData>) => {
-    if (deps.streamOnlyNoTimeout && deps.holdsOpen(request.method, new URL(request.url).pathname))
-      bun.timeout(request, 0)
     const response = await deps.handler(request)
     return handleUpgradeResponse(
       { ctx: deps.ctx, guard: deps.guard, pace: deps.pace, runs: deps.handler.runs },
@@ -138,7 +134,7 @@ export function bindBunServer(
       const server = Bun.serve<AppSocketData>({
         hostname: "127.0.0.1",
         port,
-        idleTimeout: deps.streamOnlyNoTimeout ? undefined : 0,
+        idleTimeout: 0,
         fetch,
         websocket,
         error: (error) => deps.requestFailed(deps.ctx, error),
@@ -169,14 +165,9 @@ export function startBackgroundServices(deps: {
   pace: Pace
   handler: ReturnType<typeof createHandler>
   machines: Machines
-  dropOnMemoryPressure: boolean
 }): () => void {
   const stoppers = [
-    attempt(() =>
-      startResourceGuard(deps.ctx, deps.git, deps.pace, {
-        dropOnMemoryPressure: deps.dropOnMemoryPressure,
-      }),
-    ),
+    attempt(() => startResourceGuard(deps.ctx, deps.git, deps.pace)),
     attempt(() =>
       startPullRequestPoll(
         deps.ctx,

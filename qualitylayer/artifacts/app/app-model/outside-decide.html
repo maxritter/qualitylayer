@@ -3,29 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Decide in your own agent</title>
   <meta name="ql:group" content="Plan and questions">
-  <meta name="description" content="One place asks. While the task's agent asks in its own window, the App shows the question or the approval to read, and says where to answer.">
-  <meta name="ql:ready-selector" content=".sf-page">
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="model.css">
-  <link rel="stylesheet" href="attention.css">
-  <link rel="stylesheet" href="agent.css">
-  <link rel="stylesheet" href="page-frame.css">
-  <link rel="stylesheet" href="marks.css">
-  <link rel="stylesheet" href="surface-pages.css">
+  <title>One place asks</title>
+  <meta name="description" content="Verify while the approval is asked in the agent&#x27;s own chat: the App shows the result and says where to answer. State by ?state=: plan.">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
 </head>
-<body style="margin:0">
-  <div id="root"></div>
-  <script>window.module={exports:{}};</script>
-  <script type="text/babel" src="icons.jsx"></script>
-  <script type="text/babel" src="data.jsx"></script>
-  <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="parts.jsx"></script>
-  <script type="text/babel" src="marks.jsx"></script>
-  <script type="text/babel" src="surface-pages.jsx"></script>
-  <script type="text/babel">
-    ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(window.QL.OutsideModel));
-  </script>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="One place asks"
+    data-moment="verify-outside"
+    data-route="#/task/demo"
+    data-states="plan=plan-outside">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

@@ -44,8 +44,6 @@ function shipped(call: DemoGateCall): PullRequestView | null {
   task.live = undefined
   task.closing = {
     shipped: "just now",
-    slices: 0,
-    firstPass: !tellsBilling(task.id),
     touched: changesOf(walk).files.map((file) => file.path),
   }
   decideStop(task)

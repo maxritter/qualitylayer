@@ -11,7 +11,7 @@ import type { OutsideLead, StepPlace } from "../core/handoff/outside.ts"
 import type { StartRecord } from "../core/handoff/start-values.ts"
 import type { Activity } from "../core/helpers.ts"
 import type { LinkKind } from "../core/integrations/links.ts"
-import type { DecidedElsewhere, Item, StepParts } from "../core/items.ts"
+import type { Item, StepParts } from "../core/items.ts"
 import type { LiveSignals } from "../core/live/liveness.ts"
 import type { SaidLine } from "../core/live/said.ts"
 import type { Need } from "../core/need/need.ts"
@@ -20,7 +20,7 @@ import type { StepPage } from "../core/pages/detail.ts"
 import type { LaneRow } from "../core/pages/lanes.ts"
 import type { RequiredView } from "../core/required-lines.ts"
 import type { AnswerRun } from "../core/review/answers.ts"
-import type { AnotherRun, LineFinding } from "../core/review/findings.ts"
+import type { LineFinding } from "../core/review/findings.ts"
 import type { ChangesRequested } from "../core/review/notes.ts"
 import type { ReviewOnlyRecord, ReviewStart } from "../core/review/review-only.ts"
 import type { ReviewProgress } from "../core/review/review-only-progress.ts"
@@ -66,7 +66,6 @@ export type TaskFactoryIdentity = {
   runId?: string | null
   pinDigest?: string | null
   isClassic?: boolean
-  isDefaultStandard?: boolean
 }
 export type TaskSummary = TaskFactoryIdentity & {
   /** The App's own: why the build's agent stopped early, while its session still takes a message. */
@@ -76,7 +75,6 @@ export type TaskSummary = TaskFactoryIdentity & {
     maxWords?: number
     firstPerson?: boolean
     noEmDash?: boolean
-    requireReviewers?: boolean
   }
   start?: {
     where: StartRecord["where"]
@@ -133,7 +131,6 @@ export type TaskSummary = TaskFactoryIdentity & {
   session: Session | null
   checkout?: string
   helpers: (Pick<Activity, "id" | "line" | "at"> & Partial<Activity>)[]
-  reviewFix?: "fix" | "judge"
   archived: boolean
   archivedAt?: number
   branch: string | null
@@ -154,8 +151,6 @@ export type TaskSummary = TaskFactoryIdentity & {
   }
   closing: {
     shipped: string | null
-    slices: number
-    firstPass: boolean
     touched: string[]
     how?: string
     pass?: ClosedPass
@@ -209,7 +204,6 @@ export type DocEntry = {
   exists: boolean
   status: string
   approved: boolean
-  runtimeRecord?: { id: "annotations-v1"; scope: "task" | "artifact"; file?: string }
   added?: { stage: string; reason: string }[]
 }
 
@@ -254,7 +248,6 @@ export type TaskDetail = TaskSummary & {
   required?: RequiredView
   changedFiles?: string[] | null
   findings?: LineFinding[]
-  anotherReviews?: Omit<AnotherRun, "findings" | "pid">[]
   flow: Flow | null
   implementStart: ImplementStart | null
   checkoutBusy?: CheckoutBusy | null
@@ -282,8 +275,6 @@ export type TaskDetail = TaskSummary & {
   batch?: BatchStrip | null
   answeredQuestions?: AnsweredQuestion[]
   questionWait?: Heartbeat | null
-  planDiff?: string
-  decidedElsewhere?: DecidedElsewhere
   pages?: StepPage[]
   /** Each stage that ends in the person's decision, by stage id (or step without a factory). */
   stops?: Record<string, StopView>
@@ -307,10 +298,3 @@ export type TaskChanges = Omit<Changes, "files"> & {
 }
 
 export type CommentsBody = { doc?: unknown; comments?: unknown }
-
-export type HomeQuestion = {
-  project: { id: string; name: string }
-  question: Question | null
-  questionWait: Heartbeat | null
-  answeredQuestions: AnsweredQuestion[]
-}

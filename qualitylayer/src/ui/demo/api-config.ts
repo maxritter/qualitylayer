@@ -75,15 +75,6 @@ export function demoAgentHealth(): AgentHealth[] {
   )
 }
 
-const CODEX_FAST_MODELS = [
-  "gpt-6.2-sol",
-  "gpt-6.3-astra",
-  "gpt-6.1-sol",
-  "gpt-6-astra",
-  "gpt-6.1-terra",
-  "gpt-6-luna",
-]
-
 export function demoSubagents(): SubagentModels[] {
   return NATIVE_AGENTS.map((id) => {
     const entry = agents[id]
@@ -98,8 +89,6 @@ export function demoSubagents(): SubagentModels[] {
       effort: null,
       efforts: ["low", "medium", "high", "xhigh"],
       runnable: true,
-      fastModeModels:
-        id === "claude-code" ? ["claude-opus-5-5"] : id === "codex" ? CODEX_FAST_MODELS : [],
     }
   })
 }

@@ -402,6 +402,8 @@ describe("Workflow settings real E2E matrix", () => {
       ]
       const free = await run(...start, "--asked", "Mach das ohne mich zu fragen")
       expect(free, JSON.stringify(free)).toMatchObject({ ok: true, asked: request })
+      // Where they want to approve is no question then.
+      expect(free).not.toHaveProperty("chat_questions")
       expect((await opened(free.task)).autoApproved).toBe(true)
 
       // With both approvals off the task ends by itself, but never over something that stays open.

@@ -38,7 +38,6 @@ import { projectFolderRoute } from "./projects.ts"
 import { EXPORT_BYTES, readArtifactBody } from "./request-body.ts"
 import type { RunAttachments } from "./runs.ts"
 import { artifactRoute } from "./serve-artifacts.ts"
-import { homeQuestionRoute } from "./serve-home-question.ts"
 import { handleSettingsApiRoute } from "./serve-settings-routes.ts"
 import { eventStreamResponse } from "./serve-stream.ts"
 import { type ServerLifecycle, serverPortRoute } from "./server-port.ts"
@@ -187,7 +186,7 @@ async function handleProjectApiRoute(
   }
   return parts.length <= 2 && method === "GET"
     ? json(ok({ projects: await api.listProjects(deps.ctx) }))
-    : homeQuestionRoute(deps.ctx, parts, request)
+    : null
 }
 
 /** Tells open pages when a POST changed the project's artifacts. */
@@ -258,10 +257,6 @@ const GLOBAL_SECTION_HANDLERS: Record<
     return json(ok({ ...collection, ...planners }))
   },
   projects: handleProjectApiRoute,
-  "home-questions": async (deps, parts, request) =>
-    parts.length === 2 && request.method === "GET"
-      ? json(ok({ questions: await api.homeQuestions(deps.ctx) }))
-      : null,
   find: async (deps, _parts, request, url) =>
     request.method === "GET"
       ? json(ok({ results: await api.findAll(deps.ctx, url.searchParams.get("q") ?? "") }))

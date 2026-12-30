@@ -28,6 +28,8 @@ export type StartOptions = {
   answers?: Answers
   /** A start by a script: no agent session takes the task; it waits on Home. */
   script?: boolean
+  /** The person switched the task's approvals off: nobody asks where they want to approve. */
+  noApprovals?: boolean
   /** The person's own plan, kept as given; the Plan maps it. */
   fromPlan?: OriginalSource
   /** The page someone shared that the task builds from, and the person's words beside it. */
@@ -66,6 +68,7 @@ function startTaskOptions(options: StartOptions) {
   return {
     ...(options.answers !== undefined ? { answers: options.answers } : {}),
     ...(options.script === true ? { script: true as const } : {}),
+    ...(options.noApprovals === true ? { noApprovals: true as const } : {}),
   }
 }
 

@@ -2,7 +2,7 @@ import { XIcon } from "lucide-react"
 import { ownStageName } from "../../core/factory-runtime/stage-hold.ts"
 import { agentName, agoShort, livenessOf } from "../../core/live/liveness.ts"
 import { runPermissionWaiting } from "../../core/run/contracts.ts"
-import type { AgentStatus, ShellSnapshot } from "../../interaction/contracts.ts"
+import type { ShellSnapshot } from "../../interaction/contracts.ts"
 import { chooseWindowView } from "../agent-window/conversation/view-choice.ts"
 import { useTerminalLayout } from "../agent-window/layout.tsx"
 import type { TaskDetail } from "../api.ts"
@@ -101,7 +101,7 @@ function deriveStatusState({
   terminals: RunWindow[]
   observedRun?: Pick<RunWindow, "id" | "generation" | "nativeSession">
 }) {
-  const s = shell.status as AgentStatus
+  const s = shell.status
   const leadTerminal = findLeadTerminal(terminals, s, observedRun)
   const otherTerminals = terminals.filter((run) => run !== leadTerminal)
   const name = agentName(s.agent)

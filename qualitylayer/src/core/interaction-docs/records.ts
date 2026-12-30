@@ -66,7 +66,6 @@ export async function recordIndex(ctx: Ctx, task: Holder): Promise<DocEntry[]> {
       exists: true,
       status: "record",
       approved: false,
-      runtimeRecord: { id: "annotations-v1", scope: "task" },
     })
   }
   if (task.repoId && task.slug) {

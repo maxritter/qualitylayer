@@ -68,9 +68,10 @@ function singleView(view: "appearance" | "board" | "canvas" | "factory" | "home"
 
 /**
  * One moment of the demo, for the pages that show one part of the App: `data-moment` names it, `data-run`
- * another state of its session than ready, `data-route` another place than the demo's task, `data-open` what is clicked open first (the demo's `?open=` steps).
+ * another state of its session than ready (empty: none), `data-route` another place than the demo's task, `data-chat` the demo's
+ * Chat instead of its task, `data-open` what is clicked open first (the demo's `?open=` steps).
  * `?state=<name>` shows another state of the page: its moment from `data-states` (`name=moment` pairs), its
- * place from `data-route-<name>`, its steps from `data-open-<name>`, a state of the demo's bug from
+ * session from `data-run-<name>`, its place from `data-route-<name>`, its steps from `data-open-<name>`, a state of the demo's bug from
  * `data-bug-<name>`, what no moment shows from `data-with-<name>` (stop-states.ts), and what the server
  * would answer from `data-answers-<name>` (the demo's own query, such as `?sharing=key-3`).
  */
@@ -92,7 +93,9 @@ function taskView(page: HTMLElement) {
     "plan",
     { ...calmFrom(`?moment=${moment}`), ...(bug ? { state: bug } : {}) },
     moment,
-    (page.dataset.run ?? "plan-ready") as Parameters<typeof createDemoApi>[4],
+    ((own("run") ?? page.dataset.run ?? "plan-ready") || undefined) as Parameters<typeof createDemoApi>[4],
+    undefined,
+    page.dataset.chat === undefined ? undefined : "chat",
   )
   answer = demoAnswers(own("answers") ?? "", demo.board, { base: fixtureBase, pages: demo.api })
   const theme = document.documentElement.dataset.theme

@@ -16,12 +16,8 @@ The App's Artifacts library reads the lasting registrations in
 | Website | `qualitylayer/artifacts/site/website-model/`, built into its `current/` |
 | Backend | `qualitylayer/artifacts/collaboration-data-model/` |
 
-Those source paths are live dependencies of the viewer and checks, and the App
-and Website models are being edited during the current qualification. Keep
-their registrations and sources together when moving them. Those directories
-hold executable model code, assets and checks.
-
-The four lasting artifacts are App Model, Backend, Website and Workflow.
+Those source paths are live dependencies of the viewer and checks: keep their
+registrations and sources together when moving them. Backend is archived.
 Documentation belongs to Website. `bun run site:model` (from `qualitylayer/`) builds it: the guides from
 `docs/docusaurus/docs` and `README.md`, the pages from `docs/site`. The result in `current/`, with the guides as
 `docs--*.html`, is ignored by git.

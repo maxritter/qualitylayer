@@ -2,18 +2,14 @@
 
 import { isAutonomousBuildStage } from "../../core/flow.ts"
 import { readGate } from "../../core/gate/gate.ts"
-import { projectRuntimeDir, resolveBoundRepo, resolveRepo } from "../../core/paths.ts"
+import { resolveBoundRepo } from "../../core/paths.ts"
 import { type ChatQuestions, chatQuestions } from "../../core/task/chat-questions.ts"
 import { type Question, reviewedTask } from "../../core/task/question.ts"
-import { homeQuestionDir } from "../../core/task/question-app.ts"
 import { parsePoints, pointsProblem } from "../../core/task/question-batch.ts"
 import type { VerifyMode } from "../../core/task/stages.ts"
-import { registerProject, type Task } from "../../core/task/store.ts"
+import type { Task } from "../../core/task/store.ts"
 import { readVerifyMode } from "../../core/task/verify-mode.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { cockpitUrl, ensureCockpit } from "../../server/lock.ts"
-import { appLinkOpensHere } from "../../server/machines/served.ts"
-import { taskCockpitUrl } from "./cockpit.ts"
 import { alreadyDecided } from "./gate-decided.ts"
 import { requireTask } from "./shared.ts"
 
@@ -32,14 +28,9 @@ export const BUILD_ALREADY_ASKED =
 /** The gate a single question's JSON names (a review question), or undefined. */
 export type Review = { gate: string; gateId?: string }
 
-/** A task, or the App's home page of this repository (no slug). */
-export type Host = Pick<Task, "runtimeDir" | "stage" | "repoId"> & {
+export type Host = Task & {
   /** Verify's mode while the task is in Verify: whether the person or the agents have it. */
   verifyMode?: VerifyMode | null
-  answers?: Task["answers"]
-  approvals?: Task["approvals"]
-  slug?: string
-  dir?: string
 }
 
 /** How a question asked in the agent's chat is handed over: the person is waited for, or the build goes on. */
@@ -118,20 +109,7 @@ export function chatAsk(task: Host, questions: readonly unknown[], again = false
   return again ? "build-again" : "build"
 }
 
-/** The App's home page, starting the server when autostart allows it. Never fails the command. */
-async function homeUrl(ctx: Ctx): Promise<string | undefined> {
-  try {
-    const lock = await ensureCockpit(ctx, { explicit: false })
-    return lock !== null && appLinkOpensHere(ctx.home) ? cockpitUrl(lock) : undefined
-  } catch {
-    return undefined
-  }
-}
-
-export const questionUrl = (ctx: Ctx, task: Host) =>
-  task.slug !== undefined ? taskCockpitUrl(ctx, task.slug) : homeUrl(ctx)
-
-const hostFor = async (ctx: Ctx, task: Task): Promise<Host & Task> => ({
+const hostFor = async (ctx: Ctx, task: Task): Promise<Host> => ({
   ...task,
   verifyMode: await readVerifyMode(ctx, task),
 })
@@ -147,26 +125,12 @@ async function reviewHost(ctx: Ctx, review: Review, current: Task | null): Promi
   })
 }
 
-/**
- * Where the question is asked: on the task's page, or on the App's home page when there is no task
- * selected or the question is about no task of this repository (`--home`, an ask to answer).
- */
-export async function hostOf(ctx: Ctx, home: boolean, review?: Review): Promise<Result<Host>> {
-  if (!home) {
-    const task = await requireTask(ctx)
-    if (review !== undefined && (task.ok || task.error.code === "no_task"))
-      return reviewHost(ctx, review, task.ok ? task.data : null)
-    if (task.ok) return ok(await hostFor(ctx, task.data))
-    if (task.error.code !== "no_task") return task
-  }
-  const repo = await resolveRepo(ctx)
-  if (!repo.ok) return repo
-  await registerProject(ctx, repo.data)
-  return ok({
-    runtimeDir: homeQuestionDir(projectRuntimeDir(ctx, repo.data.id)),
-    stage: "plan",
-    repoId: repo.data.id,
-  })
+/** The task the question is asked on: the selected one, or the one whose review it names. */
+export async function hostOf(ctx: Ctx, review?: Review): Promise<Result<Host>> {
+  const task = await requireTask(ctx)
+  if (review !== undefined && (task.ok || task.error.code === "no_task"))
+    return reviewHost(ctx, review, task.ok ? task.data : null)
+  return task.ok ? ok(await hostFor(ctx, task.data)) : task
 }
 
 /** `--points 1,3` checked against the task's Done means; null when the flag is not given. */
@@ -178,13 +142,9 @@ export async function pointsFlag(
   if (flag === undefined) return ok(null)
   const points = parsePoints(flag === true ? "" : flag)
   if (!points.ok) return points
-  if (task.dir === undefined)
-    return err({ code: "bad_args", message: "points belong to a task's Done means: name a task" })
-  const problem = await pointsProblem(ctx, { dir: task.dir }, points.data)
+  const problem = await pointsProblem(ctx, task, points.data)
   return problem ? err({ code: "bad_args", message: problem }) : points
 }
-
-export const withDir = (task: Host): Host & { dir: string } => ({ ...task, dir: task.dir ?? "" })
 
 /** The person's decision on the task's gate where nobody applied it yet, and what follows from it. */
 export async function decidedGateForPoll(
@@ -192,5 +152,5 @@ export async function decidedGateForPoll(
   task: Host,
 ): Promise<Record<string, unknown> | null> {
   const gate = await readGate(ctx, task)
-  return gate && !gate.settled ? alreadyDecided(ctx, task as Task, gate) : null
+  return gate && !gate.settled ? alreadyDecided(ctx, task, gate) : null
 }

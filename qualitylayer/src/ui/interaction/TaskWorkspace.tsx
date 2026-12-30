@@ -1,6 +1,5 @@
 import { isValidElement, type ReactNode, useLayoutEffect, useRef } from "react"
 import { askedThere } from "../../core/task/asked-there.ts"
-import { api as liveApi } from "../api.ts"
 import {
   setDocumentFullSize,
   setDocumentRecord,
@@ -199,8 +198,6 @@ export function TaskWorkspace({ now, children }: { now: ReactNode; children: Rea
   const readingRecord = record?.taskId === surface?.task.id
   const returnTo = useDocumentReturn()
   const step = surface ? standingStep(surface.task, surface.view) : null
-  const native =
-    (surface?.api === liveApi || surface?.api.currentTurnLayout === true) && step !== null
   const phase = surface ? stepPhase(surface.task, surface.view) : "now"
   // The person's own review is not the agents': Verify turned to them, or the task shipped.
   const reviewing = surface !== null && step === "verify" && inReview(surface.task)
@@ -227,11 +224,11 @@ export function TaskWorkspace({ now, children }: { now: ReactNode; children: Rea
     decision.current = element
   }
   const body =
-    surface && native && phase === "future" ? (
+    surface && step !== null && phase === "future" ? (
       <div className="ir-stage" data-step={step} data-testid="interaction-workspace">
         {now}
       </div>
-    ) : surface && native ? (
+    ) : surface && step !== null ? (
       <NativeStage
         surface={surface}
         step={step}

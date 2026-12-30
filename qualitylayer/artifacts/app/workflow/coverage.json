@@ -289,12 +289,6 @@
       ],
       "demo": null,
       "note": "Which file holds what, who writes it and how it is copied or exported. The Files tab itself is the App Model's files-tab.html."
-    },
-    "local-assets.html": {
-      "status": "planned",
-      "files": [],
-      "demo": null,
-      "gap": "Local asset/runtime contract is implemented provisionally; compiled final-brief parity, independent review and displayed model integration remain pending."
     }
   }
 }

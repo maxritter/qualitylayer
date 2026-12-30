@@ -1,6 +1,5 @@
 import { FLOW_STEPS, flowStepOf } from "../../core/flow.ts"
 import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
-import { type Api, api as liveApi } from "../api.ts"
 import { useAskedThere } from "../asked-there.ts"
 import { setDocumentFullSize, setDocumentReturn } from "../docs/mode.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
@@ -25,15 +24,8 @@ import { HandedBack } from "./HandedBack.tsx"
 import { foldingTurn } from "./projection.ts"
 import { QuestionBatch } from "./QuestionBatch.tsx"
 
-function turnLayoutFor(view: string, api: Api): boolean {
-  if (api !== liveApi && api.currentTurnLayout !== true) return false
-  const step = viewedStep(view)
-  // A factory's own stage asks like every other one: a question can come anywhere.
-  return step !== null || view.startsWith("stage:")
-}
-export function YourTurn(props: TaskSurfaceProps) {
-  return <CurrentTurn {...props} />
-}
+/** A factory's own stage asks like every other one: a question can come anywhere. */
+const asksHere = (view: string): boolean => viewedStep(view) !== null || view.startsWith("stage:")
 
 /** The page of a step, or a custom factory's stage, the task has not reached. */
 export function FutureStepQuiet({
@@ -175,11 +167,11 @@ function StepFallbackTurn({
   return <AgentTurn {...props} />
 }
 
-function CurrentTurn(props: TaskSurfaceProps) {
+export function YourTurn(props: TaskSurfaceProps) {
   const turn = useTurnData(props.task, props.api, props.version + (props.activity ?? 0))
   const send = useBatchActions(props.task, props.reload)
   const future = stepPhase(props.task, props.view) === "future"
-  if (!future && !turnLayoutFor(props.view, props.api)) return null
+  if (!future && !asksHere(props.view)) return null
   const readDocument = () => {
     setDocumentReturn({ taskId: props.task.id, view: props.view })
     setDocumentFullSize(true)

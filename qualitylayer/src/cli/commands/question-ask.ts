@@ -19,6 +19,7 @@ import { askedInAgent } from "../../core/task/sides.ts"
 import { appendEvent } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { needsYou } from "../browser.ts"
+import { taskCockpitUrl } from "./cockpit.ts"
 import { appWaitReply, thenDoOf } from "./question-batch.ts"
 import {
   askWaits,
@@ -28,7 +29,6 @@ import {
   type Host,
   msOf,
   parsedQuestionJson,
-  questionUrl,
   terminalQuestions,
 } from "./question-shared.ts"
 
@@ -153,7 +153,7 @@ async function askInApp(
   seconds: number | undefined,
 ): Promise<Result<unknown>> {
   const { question } = asked
-  const app = await questionUrl(ctx, task)
+  const app = await taskCockpitUrl(ctx, task.slug)
   if (asked.answered !== null)
     return formatAppReply(ctx, task, question, replyOf(asked.answered, question.choices), app)
   if (asked.decided !== undefined && question.gate !== undefined)

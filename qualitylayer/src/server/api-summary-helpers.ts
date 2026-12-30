@@ -1,11 +1,7 @@
 import { folderDoc } from "../core/docs/names.ts"
 import { buildStarted } from "../core/done/build.ts"
-import { readComments } from "../core/gate/comments.ts"
 import { FINAL, type GateFile, lateAnswerAt, lateAnswerLock, readGate } from "../core/gate/gate.ts"
-import { reviewTargets } from "../core/gate/revision.ts"
-import { agentEntry } from "../core/handoff/prompt.ts"
 import type { readStart } from "../core/handoff/start.ts"
-import type { DecidedElsewhere } from "../core/items.ts"
 import { readBackground, readLive, readRefusal } from "../core/live/read.ts"
 import { readNeeds } from "../core/need/need.ts"
 import { planUnwritten } from "../core/plan-proof.ts"
@@ -13,7 +9,7 @@ import { lockReason, readRun } from "../core/review/cross.ts"
 import { type CheckoutBusy, checkoutBusy } from "../core/run/checkout-busy.ts"
 import { listRuns } from "../core/run/registry.ts"
 import { openQuestion, type Question, questionsAhead } from "../core/task/question.ts"
-import { isCurrentLayout, readSession, type Task } from "../core/task/store.ts"
+import { isCurrentLayout, type Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
 import type { LiveReport, TaskSummary } from "./api-types.ts"
 
@@ -121,32 +117,6 @@ export async function liveReport(ctx: Ctx, task: Task): Promise<LiveReport> {
             looking: lookingInto(question),
           }
         : null,
-  }
-}
-
-export async function decidedElsewhereOf(
-  ctx: Ctx,
-  task: Task,
-  gate: GateFile | null,
-): Promise<DecidedElsewhere | undefined> {
-  if (gate === null || gate.decision === "pending" || gate.by === "cockpit") return undefined
-  const decision = gate.decision === "approved" ? "approved" : "changes"
-  const targets = reviewTargets(gate.target, task)
-  const kept = (await readComments(ctx, task)).filter(
-    (c) =>
-      c.delivered !== true &&
-      c.build === undefined &&
-      c.source === undefined &&
-      targets.includes(c.doc),
-  )
-  if (kept.length === 0 && decision === "approved") return undefined
-  const session = await readSession(ctx, task)
-  return {
-    decision,
-    by: gate.by ?? "chat",
-    where: session !== null ? agentEntry(session.agent).name : "your agent",
-    at: gate.decided ?? gate.opened,
-    drafts: kept.length,
   }
 }
 

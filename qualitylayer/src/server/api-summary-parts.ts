@@ -142,8 +142,6 @@ export async function buildClosingSummary(ctx: Ctx, task: Task): Promise<TaskSum
   const fm = (await cachedDoc(ctx, readmePath(task)))?.frontmatter ?? {}
   const closing: NonNullable<TaskSummary["closing"]> = {
     shipped: fm.shipped != null ? String(fm.shipped) : null,
-    slices: typeof fm.slices === "number" ? fm.slices : 0,
-    firstPass: task.iterations <= 1,
     touched: Array.isArray(fm.touched) ? fm.touched.map(String) : [],
     how: await closedHow(ctx, task),
   }

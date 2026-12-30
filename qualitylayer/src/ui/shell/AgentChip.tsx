@@ -36,7 +36,7 @@ export function AgentChip({
             type="button"
             className="tb-agent-status"
             data-testid="interaction-agent-chip"
-            data-state={nobody ? "nobody" : shell.status?.state}
+            data-state={nobody ? "nobody" : shell.status.state}
             aria-label={`Agent status · ${said}`}
             title={`${said}. What it does now`}
           />

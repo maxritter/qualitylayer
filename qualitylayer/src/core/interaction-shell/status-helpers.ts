@@ -55,10 +55,8 @@ export const autonomousTask = (task: Pick<StatusInput, "stage" | "verifyMode">):
   isAutonomousBuildStage(task.stage, task.verifyMode ?? undefined)
 
 /** The finished change moved on since its review: the Verify header and Home say so by this one rule. */
-export const reviewRechecking = (
-  task: Pick<StatusInput, "stage" | "verifyMode" | "reviewFix">,
-): boolean =>
-  task.stage === "verify" && (task.verifyMode === "rechecking" || task.reviewFix !== undefined)
+export const reviewRechecking = (task: Pick<StatusInput, "stage" | "verifyMode">): boolean =>
+  task.stage === "verify" && task.verifyMode === "rechecking"
 
 /** What is said of a change that moved on: it is checked again only while an agent is at work on it. */
 export const movedOnWords = (

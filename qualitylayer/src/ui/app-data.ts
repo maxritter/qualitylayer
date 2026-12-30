@@ -14,7 +14,6 @@ import {
 import { useAppLooks } from "./app-looks.ts"
 import { useArtifactsOverview } from "./artifacts/useArtifacts.ts"
 import { BoundedCache } from "./bounded-cache.ts"
-import { useHomeQuestions } from "./HomeQuestion.tsx"
 import { type Route, useNow, useQuery } from "./hooks.ts"
 import { questionPreview } from "./question-preview.ts"
 import type { LookApi } from "./sidebar/look-api.ts"
@@ -189,7 +188,6 @@ export function useAppQueries(opts: {
     () => api.tasks(),
     [streamed.files, streamed.live, buildVersion, streamed.noticeVersion],
   )
-  const homeQuestions = useHomeQuestions(api, streamed.slow)
   const artifactsVersion = streamed.artifacts + streamed.slow
   const artifactsOverview = useArtifactsOverview(
     api,
@@ -267,7 +265,6 @@ export function useAppQueries(opts: {
   return {
     productionApi,
     tasks,
-    homeQuestions,
     artifactsVersion,
     artifactsOverview,
     showVisibleTask,

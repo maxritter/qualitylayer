@@ -1,6 +1,6 @@
 # Share and Open shared
 
-Approved by Max on 26 December 2026 (`docs/artifacts/share-and-open`). It replaces the retired `artifact-public-sharing-contract.md` and amends the export contracts ("no uploads"): a link is made only when the person creates it.
+Approved by Max on 26 December 2026 (`docs/artifacts/share-and-open`). It amends the export contracts ("no uploads"): a link is made only when the person creates it.
 
 - **One button.** Share takes the place of Export on artifacts, designs, drawn pages and plain documents. It offers Link and File. File is the export as it was, all formats and scopes.
 - **Link.** Open for anyone with it, or with a password. The password is ShipStatic's own (6 to 128 characters); QualityLayer suggests a long one, the person can type another. The card says in one line where the page is stored and for how long. There is no encryption of our own.

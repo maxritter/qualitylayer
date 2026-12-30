@@ -110,7 +110,6 @@ describe("without a licence", () => {
       "/api/components",
       "/api/machines",
       "/api/automations",
-      "/api/home-questions",
       "/api/tasks/none/anything",
     ])
       expect([path, (await call("GET", path)).status]).not.toEqual([path, 402])

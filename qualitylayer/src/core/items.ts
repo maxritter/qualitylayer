@@ -163,19 +163,6 @@ export function answerDoc(step: FlowStepId): string {
   return targetOf(step)
 }
 
-/** The gate was decided in the agent's window while answers were still unsent here (rule 3). */
-export type DecidedElsewhere = {
-  /** What was decided there: the Plan approved, or changes sent. */
-  decision: "approved" | "changes"
-  /** Who decided: "chat" (typed in the agent's window), or "policy" (approved automatically). */
-  by: string
-  /** The agent it was decided in: "Claude Code", "Codex". */
-  where: string
-  at: number
-  /** How many unsent answers stay as comments. */
-  drafts: number
-}
-
 const KIND_META: Record<ItemKind, [string, ItemFamily]> = {
   question: ["Question for you", "answer"],
   confirm: ["Only you can confirm", "confirm"],

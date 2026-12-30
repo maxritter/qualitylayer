@@ -59,7 +59,6 @@ function ShellContexts({
   looks,
   needsYou,
   needsYouItems,
-  homeQuestions,
   onJumpNeedsYou,
   onOpenHome,
   machines,
@@ -75,7 +74,6 @@ function ShellContexts({
   looks: ContextType<typeof ProjectLooksContext>
   needsYou: number
   needsYouItems: readonly ForYouItem[]
-  homeQuestions: Parameters<typeof NeedsYouCountProvider>[0]["questions"]
   onJumpNeedsYou: (item: ForYouItem) => void
   onOpenHome: () => void
   children: ReactNode
@@ -85,7 +83,6 @@ function ShellContexts({
       <NeedsYouCountProvider
         count={needsYou}
         items={needsYouItems}
-        questions={homeQuestions}
         onJump={onJumpNeedsYou}
         onOpenHome={onOpenHome}
       >
@@ -309,7 +306,6 @@ function AppPage({
     draftTarget,
     gridTemplateColumns,
     attentionItems,
-    attentionCount,
   } = deriveAppShellState(c, artifactAddress)
   const card = newTaskCard({
     api,
@@ -345,9 +341,8 @@ function AppPage({
       <TooltipProvider>
         <ShellContexts
           looks={q.looks}
-          needsYou={attentionCount}
+          needsYou={attentionItems.length}
           needsYouItems={attentionItems}
-          homeQuestions={q.homeQuestions.data ?? []}
           onJumpNeedsYou={jumpNeedsYou}
           onOpenHome={() => go({ view: "home" })}
           machines={api.machines ?? null}

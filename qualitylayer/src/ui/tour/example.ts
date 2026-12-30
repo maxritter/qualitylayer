@@ -14,8 +14,6 @@ export function connectedTourCatalog(source: Api): Api {
       (await source.projects()).filter(
         (project) => project.id === "platform" || project.id === "web",
       ),
-    homeFacts: (request) =>
-      source.homeFacts({ ...request, project: request.project || "platform" }),
   }
 }
 

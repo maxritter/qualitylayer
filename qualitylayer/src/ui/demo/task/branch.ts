@@ -1,42 +1,23 @@
-// The demo's checkout, for the start card's *Lands on* row: the demo task is on `dev` at
-// `impl-start` and on `main` at `impl-start-main`. The click makes the new branch in this memory
-// only; no git and no network.
+// The demo's checkout, for the start card's *Lands on* row: the demo task is on `dev` at `impl-start`
+// and on `main` at `impl-start-main`. The story (`?story`) made `feat/usage-billing` when the task was
+// created, so the task is already on it.
 
-import type { BranchApi, BranchState } from "../../start-branch.ts"
+import type { BranchApi } from "../../start-branch.ts"
 import type { Moment } from "./moments.ts"
 
-const SLUG = "usage-based-billing"
-const SUGGESTED = `ql/${SLUG}`
-
-/**
- * The checkout before anything was picked: on the main line only at `impl-start-main`. The story
- * (`?story`) made `feat/usage-billing` when the task was created, so the task is already on it.
- */
-const startState = (moment: Moment | undefined, story: boolean): BranchState => ({
-  branch: moment === "impl-start-main" ? "main" : story ? "feat/usage-billing" : "dev",
-  base: "main",
-  onBase: moment === "impl-start-main",
-  suggested: SUGGESTED,
+export const demoBranch = (
+  moment: Moment | undefined,
+  task: string,
+  story: boolean,
+): BranchApi => ({
+  read: async (id) => {
+    if (id !== task) throw new Error("The demo has a checkout only for its demo task.")
+    const onBase = moment === "impl-start-main"
+    return {
+      branch: onBase ? "main" : story ? "feat/usage-billing" : "dev",
+      base: "main",
+      onBase,
+      suggested: "ql/usage-based-billing",
+    }
+  },
 })
-
-export function demoBranch(moment: Moment | undefined, task: string, story = false) {
-  let state = startState(moment, story)
-  const api: BranchApi = {
-    // The other demo tasks have no checkout of their own to read.
-    read: async (id) => {
-      if (id !== task) throw new Error("The demo has a checkout only for its demo task.")
-      return { ...state }
-    },
-    create: async (id, name) => {
-      if (id !== task) throw new Error("The demo has a checkout only for its demo task.")
-      state = { ...state, branch: name ?? SUGGESTED, onBase: false }
-      return { ...state }
-    },
-  }
-  return {
-    api,
-    reset: () => {
-      state = startState(moment, story)
-    },
-  }
-}

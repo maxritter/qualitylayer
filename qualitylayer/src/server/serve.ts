@@ -64,19 +64,12 @@ import {
 } from "./serve-runtime.ts"
 import { serveStaticShell } from "./serve-stream.ts"
 import { handleTasksApiRoute, type TaskRouteDeps } from "./serve-task-writes.ts"
-import { tuningFor } from "./serve-tuning.ts"
 import { type ServerLifecycle, wantedPort } from "./server-port.ts"
 import { loadSessions, Sessions } from "./sessions.ts"
 import type { SetupEvent } from "./setup.ts"
 import { Thumbs } from "./thumbs.ts"
 import { Hub, watchRuntime } from "./watch.ts"
 import { refuseWatcher } from "./watch-gate.ts"
-
-export function holdsOpen(method: string, path: string): boolean {
-  if (path === "/stream" || path === "/api/setup/events" || path === "/api/agents/sign-in")
-    return true
-  return path.startsWith("/api/") && method !== "GET" && method !== "HEAD"
-}
 
 export function requestFailed(ctx: Ctx, error: unknown): Response {
   crashLine(ctx.home, "request", error)
@@ -382,7 +375,6 @@ export async function serve(
   ctx.admission ??= createAdmission(ctx)
   // A version 15 that ran here in between drops the hint the desktop updater reads.
   await restoreUpdatesHint(ctx).catch((cause) => crashLine(ctx.home, "licence", cause))
-  const tuning = tuningFor(ctx)
   const detachCrashHandlers = registerProcessCrashHandlers(ctx.home)
   const building = buildId(ctx.env)
   const config = await readConfig(ctx)
@@ -442,8 +434,6 @@ export async function serve(
       sessions,
       pace,
       handler,
-      streamOnlyNoTimeout: tuning.streamOnlyNoTimeout,
-      holdsOpen,
       requestFailed,
     },
     first,
@@ -474,7 +464,6 @@ export async function serve(
     pace,
     handler,
     machines,
-    dropOnMemoryPressure: tuning.dropOnMemoryPressure,
   })
   // Plan handovers queued while the server was down run at the boundary they missed.
   for (const path of queuedHandoverPaths(ctx.home))

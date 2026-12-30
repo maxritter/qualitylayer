@@ -1,8 +1,6 @@
-import { join } from "node:path"
 import { err, ok, type Result } from "../../ctx.ts"
 import { recommendedLabel } from "../../interaction/question-recommendations.ts"
 import { type AnsweredQuestion, picksProblem, type Question } from "./question.ts"
-import type { Task } from "./store.ts"
 
 export type AppAnswer = { revision?: string } & (
   | { id: string; choice: number }
@@ -13,12 +11,6 @@ export type AppAnswer = { revision?: string } & (
 )
 
 export type AppAnswered = { answered: AnsweredQuestion } | { more: Question }
-
-/** Where a question lives without a task: the project's own folder, asked from the App's home page. */
-export type HomeHost = Pick<Task, "runtimeDir">
-
-/** The runtime folder of a project's home-page question (a taskless Home or team ask). */
-export const homeQuestionDir = (projectDir: string) => join(projectDir, "home-question")
 
 function parseMoreField(
   more: unknown,

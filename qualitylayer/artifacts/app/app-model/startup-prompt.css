@@ -1,9 +1,0 @@
-/* The start-up question card: an agent waiting on its own first question in its terminal. No amber frame
-   (6 November 2026 proposal): a neutral surface and hairline; amber only on the leading icon. */
-.ql .sup{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
-.ql .sup .sup-text{min-width:0;flex:1 1 0;font-size:13px;font-weight:600;line-height:1.4;color:var(--text)}
-.ql .sup>svg{flex:none;color:var(--amber-ink)}
-.ql .sup .btn{flex:none}
-.ql .sup.compact{padding:10px 12px}
-.ql .stage-in>.sup{margin:0 0 16px}
-.ql .agent-session .sup,.ql .cv>.sup{margin:12px 12px 0}

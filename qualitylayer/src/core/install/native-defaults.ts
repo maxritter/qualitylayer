@@ -39,7 +39,7 @@ export function claudeNativeDefaults(file: string, text: string): Plan[] {
       agent: "claude-code",
       label,
       file,
-      why: "Claude Code can show and update its own task list while QualityLayer keeps the task cards.",
+      why: "Claude Code can show and update its own task list while QualityLayer keeps the task’s record.",
       change: `env.${key} = "1"`,
       state:
         now === "1" || now === "true"

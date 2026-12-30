@@ -89,10 +89,8 @@ const asks = (sub: string): boolean => sub === "ask" || sub === "show"
 /** What is wrong with the command as typed; null when it can run. */
 function misused(sub: string | undefined, flags: Flags): string | null {
   if (!sub || !QUESTION_SUBS.has(sub)) return questionUsage()
-  if (flags.id !== undefined && typeof flags.id !== "string")
-    return "--id needs the exact question id"
-  return flags.home === true && asks(sub)
-    ? "new intake questions belong to a task's Plan; start the task, then ask there. Legacy Home questions remain available through poll, answered and cancel."
+  return flags.id !== undefined && typeof flags.id !== "string"
+    ? "--id needs the exact question id"
     : null
 }
 
@@ -102,7 +100,7 @@ async function askPlain(
   plain: NonNullable<ReturnType<typeof plainQuestions>>,
   flags: Flags,
 ): Promise<Result<unknown>> {
-  const host = await hostOf(ctx, false)
+  const host = await hostOf(ctx)
   if (!host.ok) return host
   return "single" in plain
     ? askSingleCmd(ctx, host.data, plain.single, flags)
@@ -117,6 +115,6 @@ async function runQuestionCmd(ctx: Ctx, [sub = "", ...rest]: string[]): Promise<
   if (plain !== null) return askPlain(ctx, plain, flags)
   const raw = positional.join(" ").trim()
   const single = asks(sub) && !isBatch(flags)
-  const task = await hostOf(ctx, flags.home === true, single ? reviewOf(raw) : undefined)
+  const task = await hostOf(ctx, single ? reviewOf(raw) : undefined)
   return task.ok ? dispatchQuestionSub(ctx, sub, task.data, raw, flags) : task
 }

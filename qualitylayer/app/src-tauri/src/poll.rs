@@ -601,8 +601,7 @@ mod tests {
         let mut seen = Seen::default();
         seen.compare(Some(&tasks_of(vec![at("p~old", "shipped", json!(null))])));
         let mut shipped = at("p~a", "shipped", json!(null));
-        shipped["closing"] =
-            json!({ "shipped": "2026-10-04", "slices": 5, "firstPass": true, "touched": [] });
+        shipped["closing"] = json!({ "shipped": "2026-10-04", "touched": [] });
         let mut archived = at("p~z", "shipped", json!(null));
         archived["archived"] = json!(true);
         let list = tasks_of(vec![at("p~old", "shipped", json!(null)), shipped, archived]);
@@ -612,7 +611,7 @@ mod tests {
             vec![Notice {
                 key: "p~a|shipped".into(),
                 title: "Settings cleanup shipped".into(),
-                body: "The change is done. 5 slices were built.".into(),
+                body: "The change is done.".into(),
                 route: "#/task/p~a".into(),
                 switch: Switch::Finished,
             }]
@@ -628,7 +627,6 @@ mod tests {
             let mut running = at("p~a", stage, json!(null));
             running["helpers"] =
                 json!([{ "id": "h1", "line": "writing a test", "state": "running" }]);
-            running["progress"] = json!({ "total": 6, "checked": 3, "slices": 2 });
             assert!(
                 seen.compare(Some(&tasks_of(vec![running]))).0.is_empty(),
                 "{stage}"
@@ -724,7 +722,7 @@ mod tests {
         let mut seen = Seen::default();
         seen.compare(Some(&tasks_of(vec![])));
         let mut shipped = at("p~a", "shipped", json!(null));
-        shipped["closing"] = json!({ "slices": 5, "pr": { "number": 412 } });
+        shipped["pullRequest"] = json!({ "number": 412 });
         let (news, _) = seen.compare(Some(&tasks_of(vec![shipped])));
         assert_eq!(news[0].body, "Pull request #412.");
     }

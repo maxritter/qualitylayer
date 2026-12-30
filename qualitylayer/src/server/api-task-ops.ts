@@ -1,4 +1,4 @@
-import { type BranchState, branchState, createBranch } from "../core/git/branch.ts"
+import { type BranchState, branchState } from "../core/git/branch.ts"
 import { startScriptTask } from "../core/integrations/start.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { listProjects, locate } from "./api-projects.ts"
@@ -49,18 +49,4 @@ export async function postTask(ctx: Ctx, body: Record<string, unknown>) {
 export async function taskBranch(ctx: Ctx, id: string): Promise<Result<BranchState>> {
   const found = await locate(ctx, id)
   return found.ok ? ok(await branchState(ctx, found.data.task)) : found
-}
-
-export async function postBranch(
-  ctx: Ctx,
-  id: string,
-  body: { name?: unknown },
-): Promise<Result<BranchState>> {
-  if (body.name !== undefined && typeof body.name !== "string")
-    return err({ code: "bad_args", message: "expected { name?: string }" })
-  const found = await locate(ctx, id)
-  if (!found.ok) return found
-  const { task } = found.data
-  const made = await createBranch(ctx, task, body.name?.trim() || undefined)
-  return made.ok ? ok(await branchState(ctx, task)) : made
 }

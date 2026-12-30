@@ -2,55 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>New artifact</title>
-  <meta name="ql:group" content="Artifacts and library">
-  <meta name="ql:changed" content="Compact Artifacts header and New artifact with native or external agent launch">
-  <meta name="description" content="A failed copy keeps the prompt selectable. Copy clears the error on success. Creation, agent launch and copying use illustrative in-memory records; no real agent starts or artifact files are created. Query state=library shows the compact header; where=terminal shows the external path; long=1 exercises a long project path.">
-  <meta name="ql:ready-selector" content="#artifacts-page">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="ql:group" content="Artifacts and library">
+  <title>New artifact</title>
+  <meta name="description" content="The card that starts a new artifact.">
   <meta name="ql:contract" content="artifact-draft-copy-contract.md">
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="model.css">
-  <link rel="stylesheet" href="onboarding.css">
-  <link rel="stylesheet" href="attention.css">
-  <link rel="stylesheet" href="agent.css">
-  <link rel="stylesheet" href="agent-conversation.css">
-  <link rel="stylesheet" href="artifact-agent.css">
-  <link rel="stylesheet" href="page-frame.css">
-  <link rel="stylesheet" href="question-choices.css">
-  <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="marks.css">
-  <link rel="stylesheet" href="usage.css">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
 </head>
-<body style="margin:0">
-  <div id="root"></div>
-  <script>window.module={exports:{}};window.QL_RUNTIME_EXAMPLE=true;</script>
-  <script type="text/babel" src="icons.jsx"></script>
-  <script type="text/babel" src="data.jsx"></script>
-  <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="parts.jsx"></script>
-  <script type="text/babel" src="marks.jsx"></script>
-  <script type="text/babel" src="usage.jsx"></script>
-  <script type="text/babel" src="settings.jsx"></script>
-  <script type="text/babel" src="shell.jsx"></script>
-  <script type="text/babel" src="task.jsx"></script>
-  <script type="text/babel" src="page-frame.jsx"></script>
-  <script type="text/babel" src="pages.jsx"></script>
-  <script type="text/babel" src="onboarding.jsx"></script>
-  <script type="text/babel" src="attention.jsx"></script>
-  <script type="text/babel" src="agent.jsx"></script>
-  <script src="current-agent.js"></script>
-  <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="App.jsx"></script>
-  <script type="text/babel">
-    function ArtifactCreatePreview() {
-      React.useEffect(() => {
-        const query = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search);
-        window.__qlApp.set(s => ({route: {...s.route, view:"artifacts"}, libLayout:"list", libView:"active", dialog:query.get("state") === "library" ? null : "lib-new", libTarget:{project:query.get("project") || ""}, libCreateWhere:query.get("where") === "terminal" ? "terminal" : "app", libCreateLongPath:query.get("long") === "1", libCreateTitle:query.get("example") === "1" ? "Checkout and subscription experience" : "", libCreateRequest:query.get("example") === "1" ? "Create an interactive checkout flow showing monthly and annual plans, the team seat selector, and the confirmation screen. Include the empty and declined-payment states." : ""}));
-      }, []);
-      return React.createElement(module.exports.QLApp);
-    }
-    ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(ArtifactCreatePreview));
-  </script>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="New artifact"
+    data-moment="now"
+    data-route="#/artifacts"
+    data-open="text:New artifact">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

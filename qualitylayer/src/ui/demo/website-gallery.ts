@@ -38,13 +38,13 @@ function rehomeRow<T extends { id: string; project: string; projectName: string 
 }
 
 function installGalleryBranch(slug: string): void {
-  let branch = { branch: `feat/${slug}`, base: "main", onBase: false, suggested: `ql/${slug}` }
   setBranchApi({
-    read: async () => ({ ...branch }),
-    create: async (_id, name) => {
-      branch = { ...branch, branch: name ?? branch.suggested }
-      return { ...branch }
-    },
+    read: async () => ({
+      branch: `feat/${slug}`,
+      base: "main",
+      onBase: false,
+      suggested: `ql/${slug}`,
+    }),
   })
 }
 
@@ -86,10 +86,6 @@ export function websiteGalleryApi(
         ? { name, markdown: documents[name], validation: { valid: true, errors: [] } }
         : api.doc(id, name),
     sections: (id, name) => gallerySections(api, documents, id, name),
-    homeFacts: async (scope) => {
-      const facts = await api.homeFacts(scope)
-      return JSON.parse(JSON.stringify(facts).replaceAll("Usage-based billing", task.title))
-    },
     ...buildArtifactOverrides(api, scene, task),
   }
   return wrapGalleryProxy(gallery, task)

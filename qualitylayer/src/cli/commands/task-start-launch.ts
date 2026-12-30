@@ -74,6 +74,7 @@ export function buildLaunch(
       ...(input.source !== undefined ? { fromPlan: input.source } : {}),
       ...(input.shared ? { design: { words: input.said, start: input.shared.start } } : {}),
       script,
+      noApprovals: input.finalLetGo,
     },
     replyExtras: { ...linkReply, ...plannersReply },
   }

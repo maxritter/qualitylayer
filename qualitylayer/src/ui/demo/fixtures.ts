@@ -427,8 +427,6 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
       ...resultOf("audit", "decided"),
       closing: {
         shipped: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10),
-        slices: 3,
-        firstPass: true,
         touched: ["audit/filters.ts", "tests/audit/filters.test.ts"],
         how: "PR #411",
       },
@@ -440,8 +438,6 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
       stage: "shipped",
       closing: {
         shipped: new Date().toISOString().slice(0, 10),
-        slices: 0,
-        firstPass: true,
         touched: ["invoices/preview-cache.ts", "tests/invoices/preview-cache.test.ts"],
         how: "PR #419",
       },
@@ -454,8 +450,6 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
       stage: "shipped",
       closing: {
         shipped: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
-        slices: 0,
-        firstPass: true,
         touched: ["api/ratelimit/refuse.ts", "tests/api/refuse.test.ts"],
         how: "PR #428",
       },

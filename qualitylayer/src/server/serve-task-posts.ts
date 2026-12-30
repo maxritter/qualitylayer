@@ -99,8 +99,6 @@ export const TASK_POST_HANDLERS: Record<string, TaskPostHandler> = {
       return json(await api.postApproveChange(ctx, id, await body(request)))
     return null
   },
-  branch: async (ctx, id, _parts, request) =>
-    json(await api.postBranch(ctx, id, await body(request))),
   "verify-feedback": async (ctx, id, parts, request) =>
     parts.length === 4 ? json(await postVerifyFeedback(ctx, id, await body(request))) : null,
   "jira-sync": async (ctx, id, parts, request) => {

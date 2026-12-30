@@ -1,6 +1,7 @@
 // The page the person approved, small, beside what is being built from it; it opens the Plan.
 
 import { useContext, useEffect, useRef, useState } from "react"
+import { skipsPlanGate } from "../../../core/flow.ts"
 import type { TaskDetail } from "../../api.ts"
 import { ArtifactPageFrame } from "../../artifact/ArtifactPageFrame.tsx"
 import { ArtifactHost } from "../../artifact/artifact-host.tsx"
@@ -52,9 +53,11 @@ export function ApprovedPage({ task }: { task: TaskDetail }) {
     watch.observe(link)
     return () => watch.disconnect()
   }, [])
+  // Approved by nobody where the person let the plan pass: then it is just the plan.
+  const title = skipsPlanGate(task.gateMode ?? "two-gates") ? "The plan" : "What you approved"
   return (
-    <section className="bp-part" aria-label="What you approved">
-      <h3>What you approved</h3>
+    <section className="bp-part" aria-label={title}>
+      <h3>{title}</h3>
       <a
         ref={box}
         className="bp-plan"

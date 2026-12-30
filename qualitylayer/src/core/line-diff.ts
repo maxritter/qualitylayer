@@ -1,4 +1,4 @@
-// A line diff with nothing but the lines: the Plan's "what changed" and a factory draft's changes.
+// A line diff with nothing but the lines: what came back in a shared copy and a factory draft's changes.
 
 export type LineOp = { op: " " | "+" | "-"; line: string }
 
@@ -64,4 +64,26 @@ export function lineOps(before: string[], after: string[]): LineOp[] {
   }
   ops.push(...after.slice(after.length - tail).map((line): LineOp => ({ op: " ", line })))
   return ops
+}
+
+/** The changed lines with `context` lines around each change, `…` between the groups. */
+export function showDiff(ops: LineOp[], context = 2): string {
+  const near = ops.map(() => false)
+  ops.forEach((o, at) => {
+    if (o.op === " ") return
+    for (let k = Math.max(0, at - context); k <= Math.min(ops.length - 1, at + context); k++)
+      near[k] = true
+  })
+  const out: string[] = []
+  let gap = false
+  ops.forEach((o, index) => {
+    if (!near[index]) {
+      gap = out.length > 0
+      return
+    }
+    if (gap) out.push("…")
+    gap = false
+    out.push(`${o.op}${o.line}`)
+  })
+  return out.join("\n")
 }

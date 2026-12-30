@@ -37,9 +37,6 @@ export function deriveAppShellState(
     { tasks: q.allTasks, project: c.project, agent: c.agent, now: Date.now() },
     runs?.runs ?? [],
   ).items
-  const openHomeQuestionCount =
-    q.homeQuestions.data?.filter((entry) => entry.question !== null).length ?? 0
-  const attentionCount = attentionItems.length + openHomeQuestionCount
   return {
     allProjects,
     opening,
@@ -48,7 +45,6 @@ export function deriveAppShellState(
     draftTarget,
     gridTemplateColumns,
     attentionItems,
-    attentionCount,
   }
 }
 

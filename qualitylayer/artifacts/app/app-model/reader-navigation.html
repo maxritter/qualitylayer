@@ -3,180 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <meta name="ql:contract" content="reader-diagrams-contract.md">
-  <title>Document navigation</title>
   <meta name="ql:group" content="Plan and questions">
-  <meta name="description" content="Moving through a step's document in the Reader: On this page, More in this document and the Your turn card. Illustrative; nothing is sent.">
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="model.css">
+  <title>A step&#x27;s Markdown</title>
+  <meta name="description" content="The Reader with a step&#x27;s file: the three files by name, For you or For agents, and On this page.">
+  <meta name="ql:contract" content="reader-diagrams-contract.md">
+  <link rel="stylesheet" href="current-demo.css">
   <style>
-    body{margin:0}.ql.reader-proposal{display:flex;flex-direction:column;min-height:100svh;height:100svh;overflow:hidden}
-    .reader-proposal .proposal-head{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line)}
-    .reader-proposal .proposal-title{font-weight:600}.reader-proposal .proposal-head .dim{font-size:12px}
-    .reader-proposal .agent-state{display:inline-flex;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
-    .reader-proposal .proposal-stage{display:flex;flex-direction:column;min-height:0;flex:1;container-type:inline-size}
-    .reader-proposal .workspace-track{padding:12px 24px}.reader-proposal .turn-pill{color:var(--amber-ink);border-color:var(--amber-line);background:var(--amber-soft)}
-    .reader-proposal .rs-crumb{display:flex;flex:none;align-items:center;gap:10px;min-width:0;padding:8px 32px;border-bottom:1px solid var(--line);color:var(--dim);font-size:12.5px}
-    .reader-proposal .rs-crumb .back{display:inline-flex;flex:none;align-items:center;gap:6px;padding:2px 6px 2px 2px;border:0;border-radius:6px;background:none;color:var(--muted);font:inherit;white-space:nowrap;cursor:pointer}
-    .reader-proposal .rs-crumb .back:hover{color:var(--text)}.reader-proposal .rs-crumb .back svg{width:14px;height:14px}
-    .reader-proposal .rs-crumb .fname{min-width:0;overflow:hidden;color:var(--text);font-family:var(--mono,ui-monospace,monospace);text-overflow:ellipsis;white-space:nowrap}
-    .reader-proposal .rs-crumb .acts{display:flex;flex:none;align-items:center;gap:2px;margin-left:auto}
-    .reader-proposal .rs-ib{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;border-radius:6px;background:none;color:var(--dim);cursor:pointer}
-    .reader-proposal .rs-ib:hover{background:var(--s2);color:var(--text)}.reader-proposal .rs-ib svg{width:13px;height:13px}
-    .reader-proposal .rs-ib:focus-visible,.reader-proposal .rs-crumb .back:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-    .reader-proposal .rdr-wrap{container-type:inline-size;padding:20px 32px 64px 32px}
-    .reader-proposal .doc-with-outline{display:flex;align-items:flex-start}.reader-proposal .doc-main{flex:0 1 1080px;min-width:0}
-    .reader-proposal .rdr-page{max-width:980px}.reader-proposal .rdr-page .rdr{max-width:none;margin:0}
-    .reader-proposal .rs-tools{display:flex;flex:1 1 auto;align-items:center;justify-content:center;gap:6px;min-width:0}
-    .reader-proposal .rs-tools .btn{height:28px;padding:0 9px;font-size:12.5px;border-radius:6px;gap:6px}
-    .reader-proposal .rs-tools .btn svg{width:14px;height:14px}.reader-proposal .rs-tools .btn svg.s12{width:12px;height:12px}.reader-proposal #copy-button{color:var(--muted)}
-    .reader-proposal .doc-outline{display:none;position:sticky;top:0;flex:none;width:240px;max-height:calc(100svh - 120px);overflow-y:auto;padding:8px 16px 24px 0}
-    .reader-proposal .doc-outline .otl-title{margin:0 0 6px;padding:0 8px;font-size:11.5px;font-weight:500;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
-    .reader-proposal .otl-list{display:grid;gap:1px;margin:0;padding:0;list-style:none;min-width:0}
-    .reader-proposal .otl-list button{display:block;width:100%;padding:4px 8px;border:0;border-radius:6px;background:none;color:var(--muted);font:inherit;font-size:13px;line-height:1.35;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .reader-proposal .otl-list button:hover{background:var(--s2);color:var(--text)}.reader-proposal .otl-list button.sub{padding-left:20px;font-size:12.5px}
-    .reader-proposal .otl-list button[aria-current="location"]{background:var(--s2);color:var(--text);font-weight:500}
-    @container (min-width:1180px){.reader-proposal .doc-outline{display:block}.reader-proposal #sections-anchor{display:none}}
-    .reader-proposal .sections-pop{width:min(320px,calc(100vw - 16px));max-height:min(70svh,640px);padding:8px;z-index:40;display:flex;flex-direction:column}
-    .reader-proposal .sections-pop[hidden]{display:none}.reader-proposal .sections-path{margin:0 0 6px;padding:0 8px;font:11.5px var(--mono,ui-monospace,monospace);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .reader-proposal .sections-pop .otl-list{overflow-y:auto;min-height:0}
-    .reader-proposal .menu-pop{padding:4px;z-index:40;border-radius:10px}
-    .reader-proposal .copy-item{display:flex;align-items:flex-start;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:var(--text);text-align:left;line-height:1.4;font-size:13px;cursor:pointer}
-    .reader-proposal .copy-item:hover,.reader-proposal .copy-item:focus-visible{background:var(--s2);outline:none}
-    .reader-proposal .copy-item small{font-size:12px;color:var(--muted)}
-    .reader-proposal .copy-item{flex-direction:column;gap:2px}.reader-proposal .copy-item b{font-weight:500}.reader-proposal .copy-pop{width:max-content;max-width:calc(100vw - 16px)}
-    .reader-proposal .doc-section{scroll-margin-top:24px;margin-bottom:32px}.reader-proposal .doc-section:focus{outline:none}
-    .reader-proposal .doc-section:focus-visible{outline:2px solid var(--accent);outline-offset:8px;border-radius:3px}
-    .reader-proposal .doc-section h2{display:flex;align-items:center;gap:8px;font-size:20px;line-height:1.4;font-weight:600;margin:0 0 12px}
-    .reader-proposal .doc-section p{color:var(--muted);line-height:1.75;margin-top:10px}.reader-proposal .doc-section h2 svg{color:var(--amber-ink)}
-    .reader-proposal .doc-sub{scroll-margin-top:24px;margin:20px 0 0;font-size:16px;line-height:1.4;font-weight:600}.reader-proposal .doc-sub:focus{outline:none}.reader-proposal .doc-sub:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:3px}
-    .reader-proposal .doc-agents{scroll-margin-top:24px;margin-top:48px;padding-top:20px;border-top:1px solid var(--line)}.reader-proposal .doc-agents:focus{outline:none}
-    .reader-proposal .doc-agents-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.reader-proposal .doc-agents h2{display:flex;align-items:center;gap:8px;margin:0;font-size:17px}.reader-proposal .doc-agents h2 svg{color:var(--dim)}
-    .reader-proposal .doc-agents-chip{border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:11.5px;line-height:20px;color:var(--muted)}.reader-proposal .doc-agents-h .btn{margin-left:auto}
-    .reader-proposal .doc-agents-path{margin:6px 0 0;font:12px var(--mono,monospace);color:var(--muted)}.reader-proposal .doc-agents-note{margin-top:8px;font-size:13px;color:var(--muted)}
-    .reader-proposal .otl-list button svg{display:inline;vertical-align:-2px;margin-right:6px;width:14px;height:14px}.reader-proposal .otl-tag{margin-left:6px;font-size:11px;font-weight:400;color:var(--dim)}
-    .reader-proposal .rdr h1{font-size:28px;line-height:1.25;font-weight:600;margin:4px 0 12px}
-    .reader-proposal .rdr .meta{color:var(--dim);font-size:13px;margin-bottom:32px}.reader-proposal .rdr-wrap{padding-bottom:64px}
-    .reader-proposal .question-stage{overflow:auto;flex:1;padding:28px 32px}.reader-proposal .question-stage .yt{max-width:900px;margin:auto;padding:22px 24px}
-    .reader-proposal .question-stage .yt-tag{padding:0;margin-bottom:16px}.reader-proposal .question-stage h1{font-size:25px;line-height:1.4;margin:16px 0 8px}
-    .reader-proposal .question-stage p{color:var(--muted);max-width:65ch;line-height:1.65}.reader-proposal .choices{display:grid;gap:8px;margin:24px 0}
-    .reader-proposal .choice{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:8px;padding:14px;cursor:pointer}
-    .reader-proposal .choice:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}.reader-proposal .choice input{accent-color:var(--accent);margin:4px 0 0}
-    .reader-proposal .choice span{display:flex;flex-direction:column;gap:3px}.reader-proposal .choice small{font-size:12px;color:var(--muted)}
-    .reader-proposal .question-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.reader-proposal .question-foot .dim{font-size:12px}
-    .reader-proposal .proposal-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 24px;border-top:1px solid var(--line);background:var(--sunk);font-size:12px;color:var(--muted)}
-    .reader-proposal .proposal-controls label{display:flex;align-items:center;gap:6px}.reader-proposal .proposal-controls select{background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:5px 8px;max-width:100%}
-    .reader-proposal [hidden]{display:none!important}.reader-proposal .prototype-note{margin-left:auto}.reader-proposal .live-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-    @media(max-width:700px){.reader-proposal .proposal-head{padding:12px 16px;flex-wrap:wrap;gap:5px 12px}.reader-proposal .proposal-title{flex-basis:100%;font-size:14px}.reader-proposal .proposal-head .sp{display:none}.reader-proposal .workspace-track{padding:8px 16px}.reader-proposal .rs-crumb{padding:8px 20px}.reader-proposal .reader{grid-template-columns:minmax(0,1fr)}.reader-proposal .rdr-wrap{padding:20px 20px 48px}.reader-proposal .rdr h1{font-size:24px}.reader-proposal .question-stage{padding:20px 16px}.reader-proposal .question-stage .yt{padding:18px}.reader-proposal .question-stage h1{font-size:21px}.reader-proposal .proposal-controls{padding:10px 16px;gap:8px 12px}.reader-proposal .prototype-note{margin:0;flex-basis:100%}.reader-proposal .doc-tools .btn{min-height:40px}}
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
   </style>
 </head>
-<body>
-<main class="ql reader-proposal" data-theme="dark">
-  <header class="proposal-head"><span class="proposal-title">Usage-based billing</span><span class="sp"></span><span class="agent-state"><i class="mk work" aria-hidden="true"></i>Claude Code <span id="agent-words">is writing the Plan</span></span></header>
-  <div class="workspace-track"><nav class="connected-steps" aria-label="Task steps"></nav><button class="turn-pill" id="turn-link" hidden>Your turn · 2</button></div>
-  <div class="proposal-stage" id="document-stage">
-    <div class="rs-crumb" data-testid="reader-bar">
-      <button type="button" class="back" id="back-button" aria-label="Back to Plan"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><span id="back-label">Plan</span></button>
-      <span class="fname" id="document-path" title="01-plan.md">01-plan.md</span>
-      <span class="rs-tools" id="document-tools">
-        <span class="ranchor" id="sections-anchor"><button class="btn sm" id="sections-button" aria-expanded="false" aria-controls="sections-list" aria-haspopup="dialog" title="On this page: the sections of this document" aria-label="On this page"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="M3 10a2 2 0 0 0 2 2h3"/><path d="M3 5v12a2 2 0 0 0 2 2h3"/></svg></button><div class="pop sections-pop" id="sections-list" role="dialog" aria-label="Sections of this document" hidden><p class="sections-path" id="sections-path" title="docs/plans/usage-based-billing/01-plan.md">docs/plans/usage-based-billing/01-plan.md</p><ol class="otl-list" id="sections-items"></ol></div></span>
-        
-        <span class="ranchor"><button class="btn sm" id="copy-button" aria-haspopup="menu" aria-expanded="false" aria-controls="copy-list" aria-label="Copy document" title="Copy the document"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ic s12" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop menu-pop copy-pop" id="copy-list" role="menu" aria-label="Copy document" hidden><button class="copy-item" role="menuitem" data-copy="formatted"><b>Copy formatted</b><small>Confluence, Docs, Notion, Word · pictures included</small></button><button class="copy-item" role="menuitem" data-copy="markdown"><b>Copy as Markdown</b><small>Jira, GitHub, Linear</small></button><button class="copy-item" role="menuitem" data-copy="agent"><b>Copy for an agent</b><small>The step file, then its agents’ file</small></button><button class="copy-item" role="menuitem" data-copy="path"><b>Copy path</b><small>The file’s full path on this computer</small></button></div></span>
-      </span>
-      <span class="acts"><button type="button" class="rs-ib" data-file-action="Opened the file" title="Open the file on this computer" aria-label="Open file"><svg class="ic s13" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></button><button type="button" class="rs-ib" data-file-action="Showed the file in Finder" title="Show in Finder" aria-label="Show in Finder"><svg class="ic s13" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg></button></span>
-    </div>
-    <div class="reader noline"><div class="rdr-wrap" id="document-scroll"><div class="doc-with-outline"><div class="doc-main"><div class="rdr-page">
-      <article class="rdr" id="document"></article>
-    </div></div>
-    <nav class="doc-outline" aria-label="Sections of this document" data-testid="doc-outline"><p class="otl-title">On this page</p><ol class="otl-list" id="outline-items"></ol></nav>
-    </div></div></div>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="A step&#x27;s Markdown"
+    data-moment="plan-approve"
+    data-route="#/task/demo/01-plan.md/summary">
+    <div id="current-demo-root"></div>
   </div>
-  <div class="question-stage" id="question-stage" hidden>
-    <section class="yt" aria-labelledby="question-heading"><div class="yt-tag"><i class="mk you" aria-hidden="true"></i><span id="question-turn">Your turn · 2 questions</span></div><p id="question-progress">Question 1 of 2 · 0 answered</p><h1 id="question-heading">When should late usage appear on an invoice?</h1><p>A usage event can arrive after its billing window closes. This choice determines whether a closed invoice ever changes.</p><form id="answer-form"><div class="choices"><label class="choice"><input type="radio" name="answer" value="next"><span>On the next invoice<small>Recommended · closed invoices keep their original totals.</small></span></label><label class="choice"><input type="radio" name="answer" value="closed"><span>Reissue the closed invoice<small>Customers receive a corrected invoice for the earlier period.</small></span></label></div><div class="question-foot"><button class="btn pri" id="send-answer" disabled>Send answer</button><span class="dim">Claude Code continues researching the other questions.</span></div></form><p id="answers-sent" hidden>Both answers sent. Claude Code is applying them to the Research.</p></section>
-  </div>
-  <footer class="proposal-controls"><label>View <select id="scenario"><option value="document">Document navigation</option><option value="questions">The Plan needs you</option></select></label><label>Theme <select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select></label><a href="index.html">Full App Model</a><span class="prototype-note">App Model · illustrative content and simulated answers</span></footer>
-  <p class="live-status" role="status" id="announcement"></p>
-</main>
-<script>
-  const get = id => document.getElementById(id);
-
-  const steps = ['Plan','Implement','Verify'];
-  const paths = ['01-plan.md','02-implement.md','03-verify.md'];
-  const sections = [
-    {id:'summary',title:'Summary',body:'Count every API request once and show usage within five minutes. Existing seat-based subscriptions keep their current prices and invoices.'},
-    {id:'meter',title:'Count usage at the gateway',body:'Use the request ID already carried through retries. Store one event for each request.',subs:[{id:'windows',title:'Five-minute windows',body:'Aggregate the stored events into five-minute windows.'}]},
-    {id:'signature',title:'Verify webhook signatures',body:'Verify the original request bytes before reading the event. Reject an invalid signature without changing the customer’s billing state.'},
-    {id:'retry',title:'Handle retries and late events',body:'A repeated event must leave the same invoice total.',subs:[{id:'late',title:'Late events',body:'Events received after a window closes appear as a traceable correction on the next invoice.'}]},
-    {id:'checks',title:'How we will check it',body:'Send the same event twice, send an event with an invalid signature, and replay events out of order. Check the resulting ledger and invoice against fixed expected totals.'}
-  ];
-  let selectedStep = 0, answered = 0, current = null;
-  const menus = ['sections','copy'];
-  function closeMenus(restore) {
-    menus.forEach(name=>{get(name+'-list').hidden=true;get(name+'-button').setAttribute('aria-expanded','false');});
-    if(restore) get(restore+'-button').focus();
-  }
-  // A step file is read with its agents' file under For agents: listed last, marked not approved, read when opened.
-  const bot = '<svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>';
-  const chevron = open => '<svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="'+(open?'m6 9 6 6 6-6':'m9 18 6-6-6-6')+'"/></svg>';
-  const agentsBody = '<p class="doc-agents-note">Changes nothing agreed; where it differs from the step file above, the step file wins.</p><h3 class="doc-sub" data-target="for-agents">Read first</h3><ul><li>Research: request IDs survive retries; the ledger writes once per key.</li></ul><h3 class="doc-sub" data-target="for-agents">Code to imitate</h3><ul><li><code>services/ledger/src/write-once.ts:30</code> keys every entry.</li></ul>';
-  const allEntries = () => sections.flatMap(section=>[{id:section.id,title:section.title,level:2}].concat((section.subs||[]).map(sub=>({id:sub.id,title:sub.title,level:3})))).concat([{id:'for-agents',title:'For agents',level:2,agents:true}]);
-  function showAgents(open) {
-    const body=get('agents-body'),toggle=get('agents-toggle');
-    body.hidden=!open;body.innerHTML=open?agentsBody:'';toggle.setAttribute('aria-expanded',String(open));toggle.innerHTML=chevron(open)+(open?'Hide':'Show');
-  }
-  function setActive(id) {
-    document.querySelectorAll('#outline-items button').forEach(button=>{if(button.dataset.target===id)button.setAttribute('aria-current','location');else button.removeAttribute('aria-current');});
-  }
-  function jump(id) {
-    closeMenus();current=id;
-    if(id==='for-agents'&&get('agents-body').hidden)showAgents(true);
-    const target=get(id);target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});target.focus({preventScroll:true});
-    setActive(id);
-    get('announcement').textContent='Jumped to '+allEntries().find(entry=>entry.id===id).title;
-  }
-  // The section in view: the last heading at or above the top of the scroll area, as the App's useActiveSection does.
-  function trackActive() {
-    const root=get('document-scroll'),line=root.getBoundingClientRect().top+96;let found=null;
-    for(const heading of root.querySelectorAll('#document h2,#document h3')){if(heading.getBoundingClientRect().top>line)break;found=heading.dataset.target;}
-    setActive(found||(allEntries()[0]||{}).id);
-  }
-  function draw() {
-
-    get('copy-list').querySelector('[data-copy="markdown"] small')&&(get('copy-list').querySelector('[data-copy="markdown"] small').textContent=selectedStep===0?'Jira, GitHub, Linear · names only; plan export writes picture files':'Jira, GitHub, Linear');
-    closeMenus();const questions=get('scenario').value==='questions';if(questions)selectedStep=0;
-    document.querySelector('.connected-steps').replaceChildren(...steps.map((name,index)=>{const button=document.createElement('button');button.type='button';button.innerHTML='<i class="mk sm '+(index<selectedStep?'done':index===selectedStep?(questions&&answered<2?'you':'work'):'open')+'" aria-hidden="true"></i><span>'+name+'</span>';if(index===selectedStep)button.setAttribute('aria-current','step');button.setAttribute('aria-label',name+(index===selectedStep&&questions&&answered<2?' · Your turn':''));button.onclick=()=>{selectedStep=index;get('scenario').value='document';draw();};return button;}));
-    get('document-stage').hidden=questions;get('question-stage').hidden=!questions;
-    get('turn-link').hidden=!questions||answered===2;get('turn-link').textContent='Your turn · '+(2-answered);
-    get('agent-words').textContent=questions?'is researching in the background':'is '+(['writing the Plan','implementing','verifying'][selectedStep]);
-    if(questions)return;
-    get('document-path').textContent=paths[selectedStep];
-    get('sections-path').textContent='docs/plans/usage-based-billing/'+paths[selectedStep];get('sections-path').title=get('sections-path').textContent;
-    const block=section=>'<section class="doc-section" id="'+section.id+'" tabindex="-1"><h2 data-target="'+section.id+'">'+section.title+'</h2><p>'+section.body+'</p>'+(section.subs||[]).map(sub=>'<h3 class="doc-sub" id="'+sub.id+'" tabindex="-1" data-target="'+sub.id+'">'+sub.title+'</h3><p>'+sub.body+'</p>').join('')+'</section>';
-    get('document').innerHTML='<h1>'+steps[selectedStep]+' · Usage-based billing</h1><div class="meta">'+(selectedStep===0?'The decided design and what done means. Product depth belongs in this document, not in the step name.':'The full document, in file order.')+'</div>'+sections.map(block).join('')+'<section class="doc-agents" id="for-agents" tabindex="-1"><div class="doc-agents-h"><h2 data-target="for-agents">'+bot+'For agents</h2><span class="doc-agents-chip">not approved</span><button type="button" class="btn sm" id="agents-toggle" aria-expanded="false" aria-controls="agents-body">'+chevron(false)+'Show</button></div><p class="doc-agents-path">agents/'+paths[selectedStep]+'</p><div id="agents-body" hidden></div></section>';
-    get('agents-toggle').onclick=()=>showAgents(get('agents-body').hidden);
-    get('back-label').textContent=steps[selectedStep];get('back-button').setAttribute('aria-label','Back to '+steps[selectedStep]);get('document-path').title=paths[selectedStep];
-    const entryButton=entry=>{const li=document.createElement('li'),button=document.createElement('button');button.type='button';if(entry.agents)button.innerHTML=bot+'For agents<span class="otl-tag">not approved</span>';else button.textContent=entry.title;button.title=entry.agents?'For agents · not approved':entry.title;button.dataset.target=entry.id;if(entry.level===3)button.className='sub';button.onclick=()=>jump(entry.id);li.append(button);return li;};
-    get('sections-items').replaceChildren(...allEntries().map(entryButton));get('outline-items').replaceChildren(...allEntries().map(entryButton));
-    get('document-scroll').scrollTop=0;trackActive();
-  }
-  menus.forEach(name=>{get(name+'-button').onclick=()=>{const open=get(name+'-list').hidden;closeMenus();const menu=get(name+'-list'),button=get(name+'-button');menu.hidden=!open;button.setAttribute('aria-expanded',String(open));if(open){const rect=button.getBoundingClientRect();menu.style.position='fixed';menu.style.top=(rect.bottom+6)+'px';menu.style.right='auto';menu.style.left=Math.max(8,Math.min(rect.right-menu.getBoundingClientRect().width,innerWidth-menu.getBoundingClientRect().width-8))+'px';menu.querySelector('button')?.focus();}};get(name+'-list').onkeydown=event=>{const items=[...get(name+'-list').querySelectorAll('button')];const index=items.indexOf(document.activeElement);if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();items[(index+(event.key==='ArrowDown'?1:items.length-1)+(index<0&&event.key==='ArrowUp'?1:0))%items.length].focus();}if(event.key==='Home'||event.key==='End'){event.preventDefault();items[event.key==='Home'?0:items.length-1].focus();}if(event.key==='Escape'){event.preventDefault();closeMenus(name);}};});
-  document.addEventListener('click',event=>{if(!event.target.closest('.ranchor'))closeMenus();});
-  get('document-scroll').addEventListener('scroll',trackActive,{passive:true});
-  get('back-button').onclick=()=>{get('announcement').textContent='Prototype: back to '+steps[selectedStep]+'. Nothing changes here.';};
-  document.querySelectorAll('[data-file-action]').forEach(button=>button.onclick=()=>{get('announcement').textContent='Prototype: '+button.dataset.fileAction+'. Nothing on this computer changed.';});
-  window.addEventListener('resize',()=>closeMenus());
-  get('scenario').onchange=draw;get('theme').onchange=()=>document.querySelector('main').dataset.theme=get('theme').value;
-  get('turn-link').onclick=()=>{get('question-heading').tabIndex=-1;get('question-heading').focus();};
-  get('answer-form').onchange=()=>get('send-answer').disabled=false;
-  get('answer-form').onsubmit=event=>{event.preventDefault();answered++;get('question-progress').textContent='Question '+Math.min(2,answered+1)+' of 2 · '+answered+' answered';get('question-turn').textContent=answered===2?'Answers sent':'Your turn · 1 question';get('answer-form').reset();get('send-answer').disabled=true;if(answered===2){get('answer-form').hidden=true;get('answers-sent').hidden=false;}else{get('question-heading').textContent='Should Finance review each late correction?';get('question-heading').nextElementSibling.textContent='The correction can reach the next invoice automatically, or wait for Finance to check it first.';const labels=document.querySelectorAll('.choice span');labels[0].innerHTML='Apply the correction automatically<small>Recommended · keep the original event ID on the invoice line.</small>';labels[1].innerHTML='Send it to Finance for review<small>A reviewer must approve the correction before it reaches an invoice.</small>';}draw();};
-  get('copy-list').querySelectorAll('button').forEach(button=>button.onclick=()=>{closeMenus('copy');get('announcement').textContent='Prototype: '+button.querySelector('b').textContent+'. No clipboard content changed.';});
-  draw();
-  // Review captures (12.9): ?theme=light|dark sets the page theme; ?copy=open holds the Plan's Copy
-  // menu open, again after the resize a capture makes (every menu closes on resize).
-  const query=new URLSearchParams(location.search);
-  if(['light','dark'].includes(query.get('theme'))){document.querySelector('main').dataset.theme=query.get('theme');get('theme').value=query.get('theme');}
-  if(query.get('copy')==='open'){const holdOpen=()=>{const menu=get('copy-list');if(menu.hidden)get('copy-button').click();menu.getAnimations().forEach(animation=>animation.finish());};setTimeout(holdOpen,0);window.addEventListener('resize',()=>setTimeout(holdOpen,0));}
-</script>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

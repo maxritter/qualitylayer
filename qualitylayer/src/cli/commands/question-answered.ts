@@ -22,7 +22,6 @@ import {
 } from "../../core/task/question-batch.ts"
 import { userMessages } from "../../core/task/session-proof.ts"
 import { askedInAgent } from "../../core/task/sides.ts"
-import type { Task } from "../../core/task/store.ts"
 import { requiresChoice, typedAnswer, typedChoiceRefusal } from "../../core/task/typed-choice.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { pickedAnswer } from "./question-picked.ts"
@@ -82,14 +81,12 @@ async function resolvePendingAnswerTarget(
       : await openQuestion(ctx, task)
   // Once another session leads the build, a question of the build is its to answer: a planner whose
   // build was handed off keeps only the questions it asked itself.
-  if ("repoRoot" in task && task.slug !== undefined) {
-    const foreign = await foreignBuildLead(ctx, task as Task)
-    if (foreign !== null) {
-      const asked = await findPending()
-      const mine = [agentSession(ctx.env), sessionIdentity(ctx.env)?.id]
-      if (!asked?.session || !mine.includes(asked.session))
-        return foreignLeadRefusal(foreign.message, task.slug, "the person's answer in the App")
-    }
+  const foreign = await foreignBuildLead(ctx, task)
+  if (foreign !== null) {
+    const asked = await findPending()
+    const mine = [agentSession(ctx.env), sessionIdentity(ctx.env)?.id]
+    if (!asked?.session || !mine.includes(asked.session))
+      return foreignLeadRefusal(foreign.message, task.slug, "the person's answer in the App")
   }
   const pending = await findPending()
   if (pending && (!id || pending.id === id)) return ok(pending)

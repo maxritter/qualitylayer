@@ -2,45 +2,27 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Question choices</title>
-  <meta name="ql:group" content="Plan and questions">
-  <meta name="description" content="Integrated QualityLayer App Model: Home, Team, Library, three task steps, Files / Feedback / Agent, New task, Settings and onboarding. Artifacts fill the current window by temporarily hiding the sidebars and fitting the width, then restore their previous layout. Source edits refresh the open page while preserving its location and viewer controls. All actions and people are illustrative.">
-  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="ql:group" content="Plan and questions">
+  <title>Questions in the Plan</title>
+  <meta name="description" content="A batch of questions with their choices, facts and pictures. States by ?state=: scope (the first batch), files (an answer with files).">
   <meta name="ql:contract" content="question-fact-contract.md">
-  <link rel="stylesheet" href="model.css">
-  <link rel="stylesheet" href="onboarding.css">
-  <link rel="stylesheet" href="attention.css">
-  <link rel="stylesheet" href="agent.css">
-  <link rel="stylesheet" href="agent-conversation.css">
-  <link rel="stylesheet" href="artifact-agent.css">
-  <link rel="stylesheet" href="page-frame.css">
-  <link rel="stylesheet" href="question-choices.css">
-  <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="marks.css">
-  <link rel="stylesheet" href="usage.css">
+  <meta name="ql:contract" content="question-screen-contract.md">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
 </head>
-<body style="margin:0">
-  <div id="root"></div>
-  <script>window.QL_LAUNCH_PREVIEW="task";window.QL_MOMENT_PREVIEW="research-q";</script>
-  <script>window.module={exports:{}};</script>
-  <script type="text/babel" src="icons.jsx"></script>
-  <script type="text/babel" src="data.jsx"></script>
-  <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="parts.jsx"></script>
-  <script type="text/babel" src="marks.jsx"></script>
-  <script type="text/babel" src="usage.jsx"></script>
-  <script type="text/babel" src="settings.jsx"></script>
-  <script type="text/babel" src="shell.jsx"></script>
-  <script type="text/babel" src="task.jsx"></script>
-  <script type="text/babel" src="page-frame.jsx"></script>
-  <script type="text/babel" src="pages.jsx"></script>
-  <script type="text/babel" src="onboarding.jsx"></script>
-  <script type="text/babel" src="attention.jsx"></script>
-  <script type="text/babel" src="agent.jsx"></script>
-  <script src="current-agent.js"></script>
-  <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="App.jsx"></script>
-  <script type="text/babel">ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QLApp));</script>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Questions in the Plan"
+    data-moment="plan-choices"
+    data-route="#/task/demo"
+    data-states="scope=plan-q files=plan-q"
+    data-open-files="attach:Attach files to your answer=server-error.log|expected-behaviour.pdf">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

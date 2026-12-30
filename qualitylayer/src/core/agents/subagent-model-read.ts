@@ -6,7 +6,6 @@ import { configPath, readConfig } from "../config.ts"
 import { EFFORT_OPUS_PATH, jsonGet, roots, tomlGet } from "../install/agent-settings.ts"
 import { AGENT_CAPABILITIES } from "../run/launch-spec.ts"
 import { installedBinary } from "./binary.ts"
-import { fastModeModels } from "./fast-mode.ts"
 import { AGENT_NAMES, type NativeAgent } from "./ids.ts"
 import { MODEL_LIST_WAIT_MS, readModelListWithin } from "./model-list.ts"
 import { knownFrom, type StoredModelList } from "./model-list-store.ts"
@@ -40,8 +39,6 @@ export type SubagentModels = {
   efforts: string[]
   /** Its command is on PATH, so QualityLayer can start it for a review. */
   runnable: boolean
-  /** Models with native Fast support; this does not report the inherited setting. */
-  fastModeModels?: string[]
 }
 
 export const CLAUDE_KEY = ["env", "CLAUDE_CODE_SUBAGENT_MODEL"]
@@ -121,7 +118,6 @@ async function readClaudeSubagent(
   const models = withAdded(stepModels("claude-code"), added)
   return {
     agent: "claude-code",
-    fastModeModels: await fastModeModels(ctx, "claude-code"),
     label: "Claude Code",
     file,
     models,
@@ -145,7 +141,6 @@ async function readCodexSubagent(
   const models = withAdded(stepModels("codex"), added)
   return {
     agent: "codex",
-    fastModeModels: await fastModeModels(ctx, "codex"),
     label: "Codex",
     file,
     models,

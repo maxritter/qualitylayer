@@ -143,7 +143,6 @@ export function createGuard(deps: GuardDeps, pace: Pace, budget: Budget = BUDGET
   let cpu = deps.cpuMicros()
   let git = deps.gitSpawns()
   let lastLogAt: number | null = null
-  let lastPressureAt: number | null = null
   let announced = false
   return {
     get state() {
@@ -180,29 +179,11 @@ export function createGuard(deps: GuardDeps, pace: Pace, budget: Budget = BUDGET
       }
       return verdict
     },
-    /** The runtime reports memory pressure: drop the caches at once, and say so in the log, at most once per gap. */
-    pressure(level: string): void {
-      deps.dropCaches()
-      const now = deps.now()
-      if (!mayLog(now, lastPressureAt)) return
-      lastPressureAt = now
-      deps.log(`resource guard: memory pressure (${level}), caches dropped`)
-    },
   }
 }
 
-export type GuardOptions = {
-  /** Drop the caches when the runtime reports memory pressure (Bun's `memoryPressure` event). */
-  dropOnMemoryPressure: boolean
-}
-
 /** Start the guard on the real process; returns the stop function. */
-export function startResourceGuard(
-  ctx: Ctx,
-  git: CachedGit,
-  pace: Pace,
-  options: GuardOptions,
-): () => void {
+export function startResourceGuard(ctx: Ctx, git: CachedGit, pace: Pace): () => void {
   const guard = createGuard(
     {
       now: () => Date.now(),
@@ -243,16 +224,5 @@ export function startResourceGuard(
     }
   }, SAMPLE_MS)
   timer.unref()
-  const onPressure = (level: string) => {
-    try {
-      guard.pressure(level)
-    } catch {
-      // Dropping caches must never be what brings the server down.
-    }
-  }
-  if (options.dropOnMemoryPressure) process.on("memoryPressure", onPressure)
-  return () => {
-    clearInterval(timer)
-    process.off("memoryPressure", onPressure)
-  }
+  return () => clearInterval(timer)
 }

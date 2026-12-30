@@ -3,7 +3,7 @@
 
 import { linkPoints, replyBatch } from "../../core/task/question-batch.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { type Host, pointsFlag, withDir } from "./question-shared.ts"
+import { type Host, pointsFlag } from "./question-shared.ts"
 
 type Flags = Record<string, string | true>
 
@@ -35,7 +35,7 @@ export async function replyQuestionCmd(
   const result = await replyBatch(ctx, task, raw, parsed.data.text, parsed.data.at)
   if (!result.ok) return result
   if (linked.data !== null) {
-    const set = await linkPoints(ctx, withDir(task), raw, linked.data)
+    const set = await linkPoints(ctx, task, raw, linked.data)
     if (!set.ok) return set
   }
   return ok({ replied: raw, ...(linked.data !== null ? { points: linked.data } : {}) })
@@ -54,5 +54,5 @@ export async function linkQuestionCmd(
     })
   const linked = await pointsFlag(ctx, task, points)
   if (!linked.ok) return linked
-  return linkPoints(ctx, withDir(task), raw, linked.data ?? [])
+  return linkPoints(ctx, task, raw, linked.data ?? [])
 }

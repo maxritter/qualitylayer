@@ -28,7 +28,6 @@ export const review: Area = {
       return { ...task, comments: [...task.comments, LINE_THREAD] }
     return {
       ...task,
-      reviewFix: "judge",
       session: task.session ? { ...task.session, state: "busy" } : null,
       comments: [...task.comments, LINE_THREAD],
       changesRequested: {

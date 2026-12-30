@@ -6,7 +6,6 @@ import { AGENTS_DIR, folderDoc, RECORDS_DIR } from "../core/docs/names.ts"
 import { prDescription as defaultPrDescription } from "../core/factory-runtime/pull-request.ts"
 import { type Comment, helperOpen, readComments } from "../core/gate/comments.ts"
 import { FINAL, type GateFile } from "../core/gate/gate.ts"
-import { planChanges } from "../core/gate/plan-diff.ts"
 import { buildBase } from "../core/git/base.ts"
 import { changedPaths } from "../core/git/changes.ts"
 import { currentBranch } from "../core/git/repo.ts"
@@ -16,7 +15,7 @@ import { profileOf } from "../core/profile/name.ts"
 import { liveAnswerRun, startAnswering } from "../core/review/answers.ts"
 import { approveChoices } from "../core/review/approve-choices.ts"
 import { reviewComments } from "../core/review/comments.ts"
-import { lineFindings, readAnotherRuns } from "../core/review/findings.ts"
+import { lineFindings } from "../core/review/findings.ts"
 import { inPersonReview } from "../core/review/in-review.ts"
 import { REVIEW_FILE } from "../core/review/review-only.ts"
 import { readReviewProgress } from "../core/review/review-only-progress.ts"
@@ -32,7 +31,7 @@ import type { Ctx } from "../ctx.ts"
 import { filesIn } from "../files.ts"
 import { buildBegan } from "./api-changes.ts"
 import { summarise } from "./api-summary.ts"
-import { decidedElsewhereOf, planSupport } from "./api-summary-helpers.ts"
+import { planSupport } from "./api-summary-helpers.ts"
 import type { DocEntry, ImplementOption, ImplementStart, Project, TaskDetail } from "./api-types.ts"
 import { cachedPullRequest } from "./pull-request-poll.ts"
 
@@ -191,39 +190,25 @@ export async function readDetailCollections(input: {
 }) {
   const { ctx, project, task, gateFile } = input
 
-  const [page, comments, events, prDescription, pr, decidedElsewhere, planDiff, changedFiles] =
-    await Promise.all([
-      taskPage(ctx, task, gateFile).then(async (found) => ({
-        items: found.items,
-        parts: found.parts,
-        summary: await summarise(ctx, project, task, found.items),
-      })),
-      Promise.all([
-        readComments(ctx, task),
-        readTeamComments(ctx, task),
-        readReview(ctx, task),
-      ]).then(([own, team, rev]) => [
+  const [page, comments, events, prDescription, pr, changedFiles] = await Promise.all([
+    taskPage(ctx, task, gateFile).then(async (found) => ({
+      items: found.items,
+      parts: found.parts,
+      summary: await summarise(ctx, project, task, found.items),
+    })),
+    Promise.all([readComments(ctx, task), readTeamComments(ctx, task), readReview(ctx, task)]).then(
+      ([own, team, rev]) => [
         ...own,
         ...team.filter((c) => !isStructured(c)).map(asComment),
         ...reviewComments(rev),
-      ]),
-      readEvents(ctx, task).then((all) => all.slice(-200)),
-      defaultPrDescription(ctx, task),
-      cachedPullRequest(ctx, task),
-      decidedElsewhereOf(ctx, task, gateFile),
-      planChanges(ctx, task),
-      readTaskChangedFiles(ctx, task, input.proofFiles),
-    ])
-  return {
-    ...page,
-    comments,
-    events,
-    prDescription,
-    pr,
-    decidedElsewhere,
-    planDiff,
-    changedFiles,
-  }
+      ],
+    ),
+    readEvents(ctx, task).then((all) => all.slice(-200)),
+    defaultPrDescription(ctx, task),
+    cachedPullRequest(ctx, task),
+    readTaskChangedFiles(ctx, task, input.proofFiles),
+  ])
+  return { ...page, comments, events, prDescription, pr, changedFiles }
 }
 
 export async function readReviewSection(input: {
@@ -236,12 +221,7 @@ export async function readReviewSection(input: {
   const { ctx, task, reviewing, gateFile, changedFiles } = input
   const findingsSection =
     reviewing || task.stage === "shipped"
-      ? {
-          findings: await lineFindings(ctx, task, changedFiles ?? []),
-          anotherReviews: (await readAnotherRuns(ctx, task)).map(
-            ({ findings: _f, pid: _p, ...run }) => run,
-          ),
-        }
+      ? { findings: await lineFindings(ctx, task, changedFiles ?? []) }
       : {}
   const needsApproval = reviewing && gateFile?.target === FINAL && gateFile.decision === "pending"
   const reviewApproval = needsApproval

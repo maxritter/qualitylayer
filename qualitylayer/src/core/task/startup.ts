@@ -228,6 +228,7 @@ type StartOptions = {
   origin?: "existing-plan"
   /** A start by script (`task start`): no agent session takes the task, so it waits on Home. */
   script?: true
+  noApprovals?: true
 }
 
 /** The options with the factory the task starts on; a one-step task has none. */
@@ -272,7 +273,10 @@ export async function startTask(
       ...origin,
     })
   // With nothing chosen, a workflow task started in an agent first asks where to answer from now on.
-  const ask = !isOneStepType(type) && placeFor(await readConfig(ctx), ctx.env, options.answers).ask
+  const ask =
+    !isOneStepType(type) &&
+    !options.noApprovals &&
+    placeFor(await readConfig(ctx), ctx.env, options.answers).ask
   const finish = async (task: Task, created: boolean) => {
     if (ask && created && !task.factory?.background) await askPlace(ctx, task, detectAgent(ctx.env))
     return ok({ task, created })

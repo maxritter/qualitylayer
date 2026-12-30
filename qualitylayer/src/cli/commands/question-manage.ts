@@ -40,7 +40,7 @@ export async function cancelQuestionCmd(
   if (!id && !batch)
     return err({
       code: "bad_args",
-      message: "usage: question cancel --id <question-id> | --batch <batch-id> [--home]",
+      message: "usage: question cancel --id <question-id> | --batch <batch-id>",
     })
   if (batch || (id && (await readBatch(ctx, task))?.questions.some((q) => q.id === id)))
     return cancelBatch(ctx, task, { batch, id })

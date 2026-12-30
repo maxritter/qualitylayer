@@ -1,5 +1,5 @@
-// Top-bar amber beacon with a click-to-jump popover listing every waiting task and question.
-// Quiet when nothing waits; unmistakable when any task or question needs the person.
+// Top-bar amber beacon with a click-to-jump popover listing every waiting task.
+// Quiet when nothing waits; unmistakable when any task needs the person.
 
 import {
   ArrowUpRightIcon,
@@ -27,13 +27,9 @@ function itemMeta(item: ForYouItem) {
 }
 
 export function NeedsYouBeacon() {
-  const { count, items, questions, onJump, onOpenHome } = useNeedsYouInbox()
+  const { count, items, onJump, onOpenHome } = useNeedsYouInbox()
   const [open, setOpen] = useState(false)
-  const openQuestions = questions.filter(
-    (entry): entry is typeof entry & { question: NonNullable<typeof entry.question> } =>
-      entry.question !== null,
-  )
-  const total = Math.max(count, items.length + openQuestions.length)
+  const total = Math.max(count, items.length)
   if (total === 0) return null
   const now = Date.now()
 
@@ -110,29 +106,6 @@ export function NeedsYouBeacon() {
               </li>
             )
           })}
-          {openQuestions.map((entry) => (
-            <li key={`${entry.project.id}:${entry.question.number}`} className="ql-beacon-item">
-              <button
-                type="button"
-                className="ql-beacon-row"
-                data-testid="needs-you-beacon-question"
-                onClick={() => {
-                  setOpen(false)
-                  onOpenHome?.()
-                }}
-              >
-                <MessageSquareIcon className="ql-beacon-row-ic" size={14} aria-hidden="true" />
-                <span className="ql-beacon-row-body">
-                  <span className="ql-beacon-row-title">{entry.question.question}</span>
-                  <span className="ql-beacon-row-meta">
-                    <span className="ql-beacon-row-reason">Question {entry.question.number}</span>
-                    <span>{entry.project.name}</span>
-                  </span>
-                </span>
-                <ArrowUpRightIcon className="ql-beacon-row-go" size={13} aria-hidden="true" />
-              </button>
-            </li>
-          ))}
         </ul>
       </PopoverContent>
     </Popover>

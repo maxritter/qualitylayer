@@ -2,47 +2,33 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Agent conversation</title>
-  <meta name="ql:group" content="Agent and conversation">
-  <meta name="description" content="The Agent sidebar drawn as a conversation: the same native session as the terminal, read from the agent's own session record, with messages, thinking, tool calls, task files, usage and context. The switch beside the session menu changes Conversation and Terminal. When your turn starts (a gate opens, an approval is asked) the log moves to the latest message, unless you scrolled it in the last few seconds. Prototype controls show every agent and state; all output is illustrative.">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="model.css">
-  <link rel="stylesheet" href="local-first.css">
-  <link rel="stylesheet" href="machines.css">
-  <link rel="stylesheet" href="onboarding.css">
-  <link rel="stylesheet" href="attention.css">
-  <link rel="stylesheet" href="agent.css">
-  <link rel="stylesheet" href="agent-conversation.css">
-  <link rel="stylesheet" href="artifact-agent.css">
-  <link rel="stylesheet" href="page-frame.css">
-  <link rel="stylesheet" href="question-choices.css">
-  <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="marks.css">
-  <link rel="stylesheet" href="usage.css">
+  <meta name="ql:group" content="Agent and conversation">
+  <title>The agent beside a task</title>
+  <meta name="description" content="The agent panel of a task: its conversation, the permission it asks for, its menu, commands, context and Terminal. States by ?state=: approval, usage, commands, menu, startup (the agent&#x27;s own first question), terminal, stopped, outside (an agent outside the App), handed-back.">
+  <meta name="ql:contract" content="chat-controls-contract.md">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
 </head>
-<body style="margin:0">
-  <div id="root"></div>
-  <script>window.QL_CONVERSATION_PREVIEW={view:"conversation",agent:"claude",state:"ready"};window.QL_MOMENT_PREVIEW="plan-approve"; window.QL_CAPTURE_PREVIEW=true;window.QL_TERMINAL_PREVIEW=true;window.module={exports:{}};</script>
-  <script type="text/babel" src="icons.jsx"></script>
-  <script type="text/babel" src="data.jsx"></script>
-  <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="parts.jsx"></script>
-  <script type="text/babel" src="marks.jsx"></script>
-  <script type="text/babel" src="usage.jsx"></script>
-  <script type="text/babel" src="local-first.jsx"></script>
-  <script type="text/babel" src="settings.jsx"></script>
-  <script type="text/babel" src="machines.jsx"></script>
-  <script type="text/babel" src="shell.jsx"></script>
-  <script type="text/babel" src="task.jsx"></script>
-  <script type="text/babel" src="page-frame.jsx"></script>
-  <script type="text/babel" src="pages.jsx"></script>
-  <script type="text/babel" src="onboarding.jsx"></script>
-  <script type="text/babel" src="attention.jsx"></script>
-  <script type="text/babel" src="agent.jsx"></script>
-  <script src="current-agent.js"></script>
-  <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="App.jsx"></script>
-  <script type="text/babel">ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QLApp));</script>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="The agent beside a task"
+    data-moment="plan-approve"
+    data-route="#/task/demo"
+    data-run="plan-ready"
+    data-states="approval=plan-approve usage=plan-approve commands=plan-approve menu=plan-approve startup=plan-approve terminal=plan-approve stopped=plan-q outside=impl-outside handed-back=plan-handed-back"
+    data-run-approval="waiting"
+    data-open-usage="label*:Context 18 percent"
+    data-open-commands="fill:Message=/"
+    data-open-menu="label:Agent controls"
+    data-run-startup="asking"
+    data-open-terminal="text:Terminal"
+    data-run-stopped="stopped">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

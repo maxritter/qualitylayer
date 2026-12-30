@@ -40,8 +40,6 @@ export {
   shippedWithOpenPullRequest,
 } from "./api-projects.ts"
 export {
-  homeQuestions,
-  postHomeQuestion,
   postQuestionAnswer,
   postQuestionCancel,
   postQuestionChange,
@@ -64,11 +62,10 @@ export {
 } from "./api-ship.ts"
 export { postBuildHere, postStart } from "./api-start.ts"
 export { anyOpenGate, listAllTasks, taskSummary } from "./api-summary.ts"
-export { postBranch, postTask, taskBranch } from "./api-task-ops.ts"
+export { postTask, taskBranch } from "./api-task-ops.ts"
 export type {
   DocEntry,
   Evidence,
-  HomeQuestion,
   LiveReport,
   Project,
   TaskChanges,

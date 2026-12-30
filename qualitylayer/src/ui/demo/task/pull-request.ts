@@ -191,8 +191,6 @@ function approvedAt(task: TaskDetail, moment: Moment, now: number): TaskDetail |
     iterations: 1,
     closing: {
       shipped: new Date(now).toISOString().slice(0, 10),
-      slices: 0,
-      firstPass: false,
       touched: [],
       how: "approved",
       pass:
@@ -258,8 +256,6 @@ export const pullRequest: Area = {
       iterations: 1,
       closing: {
         shipped: new Date(now).toISOString().slice(0, 10),
-        slices: 0,
-        firstPass: false,
         touched: [],
         how: howOf(life),
       },

@@ -4,13 +4,12 @@ import { markSet, needQuestionText, readNeeds } from "../need/need.ts"
 import type { AnswerUpload } from "./answer-files.ts"
 import { IN_OWN_WORDS } from "./prompt-words.ts"
 import type { Question } from "./question.ts"
-import type { HomeHost } from "./question-app-parse.ts"
 import { readBatch } from "./question-batch.ts"
 import type { Task } from "./store.ts"
 
 export async function applyNeedChoice(
   ctx: Ctx,
-  task: Task | HomeHost,
+  task: Task,
   open: Question,
   words: string,
 ): Promise<Result<void>> {
@@ -29,12 +28,10 @@ export async function applyNeedChoice(
   return set.ok ? ok(undefined) : set
 }
 
-async function resolveOpenGate(ctx: Ctx, task: Task | HomeHost, open: Question) {
+async function resolveOpenGate(ctx: Ctx, task: Task, open: Question) {
   const batch = await readBatch(ctx, task)
   if (open.item === undefined && batch?.questions.some((question) => question.id !== open.id))
     return err({ code: "bad_args", message: "answer the remaining questions before approval" })
-  if (!("stage" in task))
-    return err({ code: "bad_args", message: "a review question belongs to its task" })
   // The approval question of a Review sent back for a recheck still takes the person's Approve.
   const gate = await answerableGate(ctx, task, open)
   // So does one asked on an earlier opening of the Review that is open now (questionIsOf).
@@ -45,7 +42,7 @@ async function resolveOpenGate(ctx: Ctx, task: Task | HomeHost, open: Question) 
 
 export async function applyGateChoice(
   ctx: Ctx,
-  task: Task | HomeHost,
+  task: Task,
   params: {
     open: Question
     words: string

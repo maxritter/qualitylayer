@@ -4,12 +4,8 @@ import type { Status, StatusInput, StatusMaker } from "./live-status.ts"
 import { agentsAtWork } from "./live-status.ts"
 import { notesWorking, personVerify } from "./model.ts"
 
-function personVerifyWorkWords(task: StatusInput): string {
-  if (notesWorking(task)) return "Making your changes"
-  if (task.reviewFix === "fix") return "Fixing open items"
-  if (task.reviewFix === "judge") return "Checking the fix"
-  return "Preparing your review"
-}
+const personVerifyWorkWords = (task: StatusInput): string =>
+  notesWorking(task) ? "Making your changes" : "Preparing your review"
 
 function planOrDefaultWorkWords(task: StatusInput): string {
   const reading = (task.helpers ?? []).some((h) => h.kind !== "review" && h.state !== "done")

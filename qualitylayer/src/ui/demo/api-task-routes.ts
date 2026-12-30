@@ -1,8 +1,7 @@
-// Task read, diff, and homeFacts routes for the demo API (api.ts).
+// Task read and diff routes for the demo API (api.ts).
 
 import { CHECKS_RECORD } from "../../core/docs/names.ts"
-import { calendarPeriods, homeFacts } from "../../core/interaction-shell/home.ts"
-import { agentIdOf, shellStatus } from "../../core/interaction-shell/status.ts"
+import { shellStatus } from "../../core/interaction-shell/status.ts"
 import { openCount } from "../../core/items.ts"
 import { needsOf } from "../../core/needs.ts"
 import type { Api, TaskDetail } from "../api.ts"
@@ -65,40 +64,6 @@ function summarizeTask(t: TaskDetail, chatRunning: boolean): TaskDetail {
   return atWork(t)
 }
 
-function computeHomeFacts(
-  all: TaskDetail[],
-  { project, agent, timezone }: Parameters<Api["homeFacts"]>[0],
-) {
-  const now = Date.now()
-  const scoped = all.filter(
-    (t) => (!project || t.project === project) && (!agent || agentIdOf(t) === agent),
-  )
-  const ids = new Set(scoped.map((t) => t.id))
-  const costs = Object.fromEntries(all.map((t) => [t.id, demoCost(t.id, t.stage).total.usd]))
-  const calls = all.map((t, index) => ({
-    at: now - index * 18 * 3_600_000,
-    taskId: t.id,
-    title: t.title,
-    usd: costs[t.id] ?? 0,
-  }))
-  const periods = calendarPeriods(now, timezone)
-  const spending = Object.fromEntries(
-    Object.entries(periods).map(([period, range]) => {
-      const rows = calls
-        .filter(
-          (call) =>
-            ids.has(call.taskId) && call.at >= range.from && call.at < Math.min(now + 1, range.to),
-        )
-        .map((call) => ({ id: call.taskId, title: call.title, usd: call.usd }))
-      const unpriced = rows.some((row) => row.id === all[0]?.id)
-        ? [{ model: "illustrative-unpriced-model", tokens: 349_000_000 }]
-        : []
-      return [period, { usd: rows.reduce((sum, row) => sum + row.usd, 0), tasks: rows, unpriced }]
-    }),
-  )
-  return homeFacts(scoped, now, timezone, costs, {}, spending)
-}
-
 /** The recorded runs, where the story is now: a decision may have moved it on since the page opened. */
 function runsOf(id: string, opened: Moment) {
   if (!tellsBilling(id)) return []
@@ -159,8 +124,6 @@ export function buildTaskReadRoutes(deps: DemoTaskReadDeps) {
         : [],
     record: async (id: string, path: string) => readRecord(get(id), path),
     cost: async (id: string) => demoCost(id, get(id).stage),
-    homeFacts: async (scope: Parameters<Api["homeFacts"]>[0]) =>
-      computeHomeFacts(await listTasks(), scope),
     changes: async (id: string) => {
       const task = get(id)
       if (chatFixture && id === DEMO_TASK_ID) return chatChanges()

@@ -3,8 +3,7 @@
 
 import { withoutPageFont } from "../../server/page-font.ts"
 import { listed, pageChanges } from "../artifact/page-changes.ts"
-import { showDiff } from "../gate/plan-diff.ts"
-import { lineOps } from "../line-diff.ts"
+import { lineOps, showDiff } from "../line-diff.ts"
 import { quotedBlock } from "../quoted.ts"
 import { withoutProof } from "../stop/proof-section.ts"
 import { type Bundle, PLAN_TEXT, type SharedFile, textOf } from "./bundle.ts"

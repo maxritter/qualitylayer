@@ -8,16 +8,9 @@ import { type FiledHelper, type Helper, helperMinutes } from "./briefs.ts"
 import { type BuildPlace, buildPlace } from "./git/build-place.ts"
 import { type Activity, activity, reportBuild, runningNow } from "./helpers-activity.ts"
 import { reportProgress } from "./helpers-progress.ts"
-import {
-  helperResultFile,
-  helperResults,
-  pendingHelperOffers,
-  rememberHelperOffers,
-  saveHelperResult,
-} from "./helpers-results.ts"
+import { helperResultFile, rememberHelperOffers, saveHelperResult } from "./helpers-results.ts"
 import {
   archiveSet,
-  endSliceHelpers,
   type HelperFile,
   type HelperLine,
   helperLines,
@@ -32,11 +25,8 @@ import { loadTask, type Task } from "./task/store.ts"
 export {
   type Activity,
   activity,
-  endSliceHelpers,
   helperLines,
   helperResultFile,
-  helperResults,
-  pendingHelperOffers,
   rememberHelperOffers,
   reportBuild,
   reportProgress,
@@ -44,23 +34,16 @@ export {
   saveHelperResult,
 }
 
-/** Slice owners remain registered until their commit or explicit restart releases them. */
-const unfinishedSlices = (file: HelperFile) =>
-  file.ids.filter((id) => file.slices?.[id] !== undefined && file.slices[id]?.released !== true)
-
-function carriedHelperIds(previous: HelperFile | null, task: Task): string[] {
-  if (previous === null || previous.stage !== task.stage) return []
-  const chatOpen = isOneStepType(task.type)
-    ? previous.ids.filter((id) => previous.lines[id]?.done !== true)
-    : []
-  return [...chatOpen, ...unfinishedSlices(previous)]
-}
+/** A Chat's or review's set with a helper that has not ended: a new helper joins it. */
+const stillRunsInChat = (previous: HelperFile, task: Task): boolean =>
+  isOneStepType(task.type) &&
+  previous.stage === task.stage &&
+  previous.ids.some((id) => previous.lines[id]?.done !== true)
 
 function mergeHelperRoles(
   kept: readonly string[],
   previous: HelperFile | null,
   helpers: readonly (Helper | FiledHelper)[],
-  slices: NonNullable<HelperFile["slices"]>,
 ): NonNullable<HelperFile["roles"]> {
   const roles: NonNullable<HelperFile["roles"]> = {}
   for (const id of kept) {
@@ -68,7 +51,7 @@ function mergeHelperRoles(
     if (before !== undefined) roles[id] = before
   }
   for (const helper of helpers) {
-    if (helper.id !== undefined && slices[helper.id] === undefined) roles[helper.id] = helper.role
+    if (helper.id !== undefined) roles[helper.id] = helper.role
   }
   return roles
 }
@@ -90,15 +73,13 @@ function mergeHelperOffers(
 }
 
 /**
- * A new set replaces the last one, except unfinished slices and the fix helper of the same
- * stage: they keep their ids and lines, so `progress <id> done` is still accepted.
- * `sliceOf` names the slice each new slice helper builds.
+ * A new set replaces the last one, except in a Chat or review whose helpers still run: they keep
+ * their ids and lines, so `progress done --agent <id>` is still accepted.
  */
 export async function startHelpers(
   ctx: Ctx,
   task: Task,
   helpers: (Helper | FiledHelper)[],
-  sliceOf: Record<string, number> = {},
 ): Promise<void> {
   if (helpers.every((helper) => helper.id === undefined)) return
   await ctx.fs.mkdir(task.runtimeDir)
@@ -112,7 +93,7 @@ export async function startHelpers(
       if (current?.type !== task.type || current.stage !== "chat")
         throw new Error("This task left Chat before its helpers could start")
     }
-    await startHelpersWithin(ctx, task, helpers, sliceOf)
+    await startHelpersWithin(ctx, task, helpers)
   })
 }
 
@@ -130,20 +111,16 @@ function buildHelperFile(input: {
   kept: readonly string[]
   ids: readonly string[]
   helpers: readonly (Helper | FiledHelper)[]
-  sliceOf: Record<string, number>
   place: BuildPlace | null
 }): HelperFile {
-  const { task, previous, joins, now, kept, ids, helpers, sliceOf, place } = input
-  const slices: NonNullable<HelperFile["slices"]> = {}
+  const { task, previous, joins, now, kept, ids, helpers, place } = input
   const lines: Record<string, HelperLine> = {}
   for (const id of kept) {
-    if (previous?.slices?.[id] !== undefined) slices[id] = previous.slices[id]
     if (previous?.lines[id] !== undefined) lines[id] = previous.lines[id]
   }
-  for (const [id, n] of Object.entries(sliceOf)) slices[id] = { n, at: now }
   const current = new Set([...kept, ...ids])
   const retired = collectRetired(previous, current)
-  const roles = mergeHelperRoles(kept, previous, helpers, slices)
+  const roles = mergeHelperRoles(kept, previous, helpers)
   const offers = mergeHelperOffers(previous, current, helpers)
   const role = helpers[0]?.role
   const minutes = Math.max(
@@ -160,7 +137,6 @@ function buildHelperFile(input: {
     lines,
     ...(place !== null ? { place } : {}),
     ...(Object.keys(offers).length > 0 ? { offers } : {}),
-    ...(Object.keys(slices).length > 0 ? { slices } : {}),
     ...(retired.length > 0 ? { retired } : {}),
   }
 }
@@ -169,14 +145,11 @@ async function startHelpersWithin(
   ctx: Ctx,
   task: Task,
   helpers: (Helper | FiledHelper)[],
-  sliceOf: Record<string, number>,
 ): Promise<void> {
   const ids = helpers.map((h) => h.id).filter((id): id is string => id !== undefined)
   if (ids.length === 0) return
   const previous = await readHelperFile(ctx, task)
-  const carried = carriedHelperIds(previous, task)
-  // More slices of the same build join the running set; it goes on from where it started.
-  const joins = previous !== null && carried.length > 0
+  const joins = previous !== null && stillRunsInChat(previous, task)
   if (previous !== null && !joins) {
     await rememberSet(ctx, previous)
     await archiveSet(ctx, task, previous)
@@ -186,10 +159,9 @@ async function startHelpersWithin(
     previous,
     joins,
     now: ctx.clock.now(),
-    kept: joins ? previous.ids : carried,
+    kept: joins ? previous.ids : [],
     ids,
     helpers,
-    sliceOf,
     place: task.stage === "verify" ? await buildPlace(ctx, task) : null,
   })
   await ctx.fs.atomicWrite(helpersPath(task), `${JSON.stringify(file, null, 2)}\n`)

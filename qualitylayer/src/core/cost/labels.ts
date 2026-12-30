@@ -26,6 +26,7 @@ export const isKeyed = (agent: {
 
 export type HelperKind =
   | "research"
+  // Until version 17: the helpers of a Chat build of 16.0.
   | "slice"
   | "security"
   | "judge"

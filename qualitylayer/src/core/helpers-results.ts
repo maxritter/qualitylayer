@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import type { FiledHelper } from "./briefs.ts"
 import { RESEARCH_DIR } from "./docs/names.ts"
-import { type HelperFile, helpersLockPath, helpersPath, readHelperFile } from "./helpers-store.ts"
+import { helpersLockPath, helpersPath, readHelperFile } from "./helpers-store.ts"
 import type { Task } from "./task/store.ts"
 
 /** Where a helper's report is kept, as written: `research/<id>.md` of the task's folder. */
@@ -26,7 +26,7 @@ function mergeOffer(
   return offer
 }
 
-/** Retain effective dispatch metadata so a compacted caller can recover an offered brief. */
+/** Keep the model and effort each helper was really handed out with: the App shows its model. */
 export async function rememberHelperOffers(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
@@ -49,34 +49,6 @@ export async function rememberHelperOffers(
     file.offers = offers
     await ctx.fs.atomicWrite(helpersPath(task), `${JSON.stringify(file, null, 2)}\n`)
   })
-}
-
-async function pendingOfferFor(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir" | "dir">,
-  file: HelperFile,
-  id: string,
-) {
-  const line = file.lines[id]
-  if (line?.started !== undefined || line?.done === true) return null
-  if (await ctx.fs.exists(join(task.dir, helperResultFile(id)))) return null
-  const offer = file.offers?.[id]
-  const brief = offer?.brief_file ?? join(task.runtimeDir, "briefs", `${id}.md`)
-  if (!(await ctx.fs.exists(brief))) return null
-  return {
-    ...offer,
-    id,
-    brief_file: brief,
-    ...(offer ? {} : { metadata: "legacy brief; effective model was not retained" }),
-  }
-}
-
-/** No progress/report is a recovery hint, not proof that a native process was never launched. */
-export async function pendingHelperOffers(ctx: Ctx, task: Pick<Task, "runtimeDir" | "dir">) {
-  const file = await readHelperFile(ctx, task)
-  if (file === null) return []
-  const items = await Promise.all(file.ids.map((id) => pendingOfferFor(ctx, task, file, id)))
-  return items.filter((item): item is NonNullable<typeof item> => item !== null)
 }
 
 /** Whether this task handed out helper `id`: in its current set, a replaced one, or a brief file. */
@@ -110,20 +82,4 @@ export async function saveHelperResult(
     // Absolute, as the briefs name their files, so the agent can open it from any directory.
     return ok({ id, file: join(task.dir, file), bytes })
   })
-}
-
-/** Research and Chat helpers of this task, and whether each report is saved. */
-export async function helperResults(
-  ctx: Ctx,
-  task: Pick<Task, "dir" | "runtimeDir">,
-): Promise<{ id: string; file: string; saved: boolean }[]> {
-  const file = await readHelperFile(ctx, task)
-  const ids = (file?.ids ?? []).filter((id) => /^r\d+-/.test(id) || file?.stage === "chat")
-  return Promise.all(
-    ids.map(async (id) => ({
-      id,
-      file: helperResultFile(id),
-      saved: await ctx.fs.exists(join(task.dir, helperResultFile(id))),
-    })),
-  )
 }

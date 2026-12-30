@@ -38,6 +38,7 @@ const stepLabel = (id: string) => FLOW_STEPS.find((s) => s.id === id)?.label ?? 
 const named = (h: CostHelper) => `${h.label} · ${h.modelLabel}`
 
 const GROUPS: { name: string; kinds: CostHelper["kind"][] }[] = [
+  // Until version 17: the helpers of a Chat build of 16.0.
   { name: "Steps", kinds: ["slice"] },
   { name: "Checks", kinds: ["judge"] },
   { name: "Fixes", kinds: ["fix"] },

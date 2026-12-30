@@ -40,7 +40,7 @@ export type Helper = {
   model?: string
   /** The reasoning effort, where the agent takes one per helper: medium to build, high to judge. */
   effort?: string
-  /** The minutes its brief gives when the work sets them (a slice's cards, a fix's gaps). */
+  /** The minutes its brief gives when the review sets them (a first one, a recheck). */
   minutes?: number
   /** The phase instructions perform prerequisite work before this point. */
   when: "start" | "after-draft" | "after-checks"
@@ -111,8 +111,6 @@ export const BUDGET_MINUTES = {
   research: 8,
   "plan-review": 10,
   "artifact-check": 8,
-  slice: 45,
-  fix: 30,
   judge: 10,
   security: 10,
   "stage-review": 10,
@@ -122,11 +120,6 @@ export const BUDGET_MINUTES = {
 export function helperMinutes(role: HelperRole, minutes?: number): number {
   return minutes ?? BUDGET_MINUTES[role]
 }
-
-export const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n))
-
-/** A Chat slice has 12 minutes a card, never under 45 and never over 150: a large slice is not cut short. */
-export const sliceMinutes = (cards: number) => clamp(12 * cards, BUDGET_MINUTES.slice, 150)
 
 /** A short random id for a helper's progress lines. */
 export const salt = (ctx: Ctx) =>
@@ -209,36 +202,4 @@ export function briefDocuments(pkg: ReaderPackage): string[] {
     ...(pkg.onDemand.length > 0 ? [`## Read on demand\n\n${fileList(pkg.onDemand)}`] : []),
     ...(forAgents ? [FOR_AGENTS] : []),
   ]
-}
-const documents = briefDocuments
-
-/** The house style a blind helper writes in: the document rules, without how a step asks the person. */
-
-const CARD_BREAK = "\n\n---\n\n"
-
-/** What a Chat slice helper is given: its slice, the text of its cards and its validation. */
-export type ChatSlice = { slice: number; title: string; cards: string[]; validation: string }
-
-/** A Chat slice is built by a helper that reads its own cards; Chat has no workflow approval gates. */
-export function chatSliceHelper(
-  task: Task,
-  slice: ChatSlice,
-  pkg: ReaderPackage,
-  id: string,
-): Helper {
-  return {
-    role: "slice",
-    id,
-    when: "start",
-    minutes: sliceMinutes(slice.cards.length),
-    brief: [
-      `Build Chat slice ${slice.slice}: ${slice.title} in ${task.repoRoot}.`,
-      "Read the repository rules before editing. Preserve other slices' files and the shared index. Use your file tools for edits. Do not commit or push. This Chat has no workflow approval gates.",
-      `The plain plan is ${join(task.dir, "chat-plan.md")}; the slice list is ${join(task.dir, "chat-slices.md")}.`,
-      slice.cards.join(CARD_BREAK),
-      `Validation: ${slice.validation}. Run these checks in your own session permissions. Tick only your completed cards in chat-slices.md after their checks pass, preserving every other slice's boxes. Then save your report with qualitylayer helper result ${id} --file <report> --task ${task.slug} and finish with qualitylayer progress done --agent ${id} --task ${task.slug}. Report failures and stopped or incomplete work explicitly.`,
-      ...documents(pkg),
-    ].join("\n\n"),
-    fallback: `Build Chat slice ${slice.slice} yourself and retain its report.`,
-  }
 }

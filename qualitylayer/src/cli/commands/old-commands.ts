@@ -60,6 +60,13 @@ const OLD: Record<string, Handler> = { brief: gone, card: gone, validate: gone, 
 
 export const oldCommand = (name: string): Handler => ownValue(OLD, name) ?? gone
 
+/** `chat build`, its `--file` and its `--stop`. */
+export const chatBuild = async (): Promise<Result<unknown>> =>
+  ok({
+    message:
+      "Nothing to do: this command is gone. Build the change as you normally do, with your own helpers. A helper it started ends with `qualitylayer progress done --agent <id>`.",
+  })
+
 /** `build start` and `build done` without options. */
 export const buildStart: Handler = (ctx) => takeoverCmd(ctx, [])
 export const buildDone: Handler = done

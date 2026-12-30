@@ -74,7 +74,7 @@ export type Activity = {
   findings: number | null
   /** How long earlier runs of this kind took on this machine (median, ms); null on a first run. */
   typical: number | null
-  /** A helper: the minutes it was told it has, when it began (a Chat slice's own hand-out) and what to call it. */
+  /** A helper: the minutes it was told it has, when it began and what to call it. */
   budget?: { ms: number; began: number; name: string }
 }
 
@@ -99,14 +99,13 @@ function buildHelperActivityRow(
   role: Helper["role"] | undefined,
   typical: number | null,
 ): Activity {
-  const slice = file.slices?.[line.id]
   const model = file.offers?.[line.id]?.model
   const budget =
     role !== undefined && file.minutes !== undefined
       ? {
           ms: file.minutes * 60_000,
-          began: slice?.at ?? file.started,
-          name: `The ${helperRoleName(role)} helper${slice !== undefined ? ` for step ${slice.n}` : ""}`,
+          began: file.started,
+          name: `The ${helperRoleName(role)} helper`,
         }
       : undefined
   return {
@@ -138,8 +137,7 @@ async function helperActivityRows(
   }
   const rows: Activity[] = []
   for (const line of await helperLines(ctx, task)) {
-    const role =
-      file.slices?.[line.id] !== undefined ? "slice" : (file.roles?.[line.id] ?? file.role)
+    const role = file.roles?.[line.id] ?? file.role
     rows.push(buildHelperActivityRow(line, file, role, await typicalOf(role)))
   }
   return rows

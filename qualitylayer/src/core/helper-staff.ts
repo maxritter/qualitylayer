@@ -79,13 +79,12 @@ export async function staff(
           on.some((h) => h.model !== undefined),
         )
       : ""
-  const asked = off.filter((h) => h.role !== "slice")
-  if (asked.length === 0) return { on, off: start, start, own: "" }
+  if (off.length === 0) return { on, off: start, start, own: "" }
   // Each brief once, then each distinct fallback once.
   const own = [
-    `No ${helperRoleName(asked[0]?.role ?? "research")} subagent runs (helpers are set to This session): follow the brief yourself.`,
-    ...asked.map((h) => h.brief.replace(/(?:^|\n)## Progress\n[\s\S]*?(?=\n## |$)/g, "")),
-    ...new Set(asked.map((h) => h.fallback).filter((fallback) => fallback !== "")),
+    `No ${helperRoleName(off[0]?.role ?? "research")} subagent runs (helpers are set to This session): follow the brief yourself.`,
+    ...off.map((h) => h.brief.replace(/(?:^|\n)## Progress\n[\s\S]*?(?=\n## |$)/g, "")),
+    ...new Set(off.map((h) => h.fallback).filter((fallback) => fallback !== "")),
   ]
   return {
     on,

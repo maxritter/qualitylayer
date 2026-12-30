@@ -127,10 +127,10 @@ export function readTaskDoc(
 ) {
   const plan = name === "chat-plan.md" ? boardPlan(id) : undefined
   if (plan) return { name, markdown: plan.markdown, validation: { valid: true, errors: [] } }
-  if (chatFixture && id === DEMO_TASK_ID && ["chat-plan.md", "chat-slices.md"].includes(name)) {
+  if (chatFixture && id === DEMO_TASK_ID && name === "chat-plan.md") {
     return {
       name,
-      markdown: `# ${name === "chat-plan.md" ? "Usage export plan" : "Chat notes"}\n\nInclude accounts archived during the reporting period.\n\n1. Reproduce the missing accounts.\n2. Preserve period boundaries.\n3. Verify the exported rows.`,
+      markdown: `# Usage export plan\n\nInclude accounts archived during the reporting period.\n\n1. Reproduce the missing accounts.\n2. Preserve period boundaries.\n3. Verify the exported rows.`,
       validation: { valid: true, errors: [] },
     }
   }

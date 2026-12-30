@@ -79,8 +79,6 @@ export const HELPER_ROLES = {
   research: "research",
   "plan-review": "Plan review",
   "artifact-check": "artifact check",
-  /** A Chat build's slice (`chat build`); a workflow build's session builds its own slices. */
-  slice: "slice build",
   security: "security review",
   judge: "verify judge",
   /** A review a factory's own stage or Verify asks for. */

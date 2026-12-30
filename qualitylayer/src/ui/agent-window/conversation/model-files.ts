@@ -24,9 +24,12 @@ export type TaskFileRef = {
   document: boolean
 }
 
+// Until version 17: `chat-slices.md` is the outline a Chat build of 16.0 worked from.
+const isChatDocument = (name: string) => name === "chat-plan.md" || name === "chat-slices.md"
+
 function isNamedTaskDocument(role: ReturnType<typeof roleOf>, name: string): boolean {
   const isStepDoc = role !== null && NAMES[role] === name
-  return isStepDoc || name === "chat-plan.md" || name === "chat-slices.md"
+  return isStepDoc || isChatDocument(name)
 }
 
 /** A Markdown file in a task's folder, as a task file. */
@@ -52,7 +55,7 @@ export function taskDocumentOf(path: string, task: string): string | undefined {
     const slug = task.includes("~") ? task.slice(task.indexOf("~") + 1) : task
     return file.document && file.task === slug ? file.name : undefined
   }
-  if (path === "chat-plan.md" || path === "chat-slices.md") return path
+  if (isChatDocument(path)) return path
   const role = /[\\/]/.test(path) ? null : roleOf(path)
   return role !== null && NAMES[role] === path ? path : undefined
 }

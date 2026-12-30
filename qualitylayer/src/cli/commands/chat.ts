@@ -1,5 +1,4 @@
 import { resolve } from "node:path"
-import { buildChat, stopChatSlice } from "../../core/chat/build.ts"
 import { chatChecks } from "../../core/chat/checks.ts"
 import { saveChatPlan } from "../../core/chat/documents.ts"
 import { promoteChat } from "../../core/chat/promote.ts"
@@ -7,6 +6,7 @@ import { reviewChat, saveChatReview } from "../../core/chat/review.ts"
 import { renameTask } from "../../core/task/rename.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { chatBuild } from "./old-commands.ts"
 import { requireTask } from "./shared.ts"
 
 const usage = (command: string) =>
@@ -22,12 +22,12 @@ export async function chatCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
   const handlers: Record<
     string,
     (ctx: Ctx, task: Task, args: string[]) => Promise<Result<unknown>>
-  > = { plan, build, check, review, promote, rename }
+  > = { plan, build: chatBuild, check, review, promote, rename }
   const handler =
     command !== undefined && Object.hasOwn(handlers, command) ? handlers[command] : undefined
   return handler
     ? handler(ctx, task, input)
-    : usage("plan save | build | check | review | promote | rename")
+    : usage("plan save | check | review | promote | rename")
 }
 
 /** `rename "<title>"`: the Chat's short title, written by the agent after its first reply. */
@@ -38,10 +38,7 @@ async function rename(ctx: Ctx, task: Task, args: string[]) {
 }
 
 async function check(ctx: Ctx, task: Task, args: string[]) {
-  if (!args.length) return chatChecks(ctx, task)
-  if (args.length === 2 && args[0] === "--slice" && /^[1-9]\d*$/.test(args[1] ?? ""))
-    return chatChecks(ctx, task, Number(args[1]))
-  return usage("check [--slice <n>]")
+  return args.length ? usage("check") : chatChecks(ctx, task)
 }
 
 /** `promote --type feature|bugfix [--from-saved-plan]`: Convert to task, at the Plan, or from chat-plan.md. */
@@ -68,17 +65,6 @@ async function plan(ctx: Ctx, task: Task, args: string[]): Promise<Result<unknow
   if (option === "--text") return saveChatPlan(ctx, task, value)
   const input = await readInput(ctx, value)
   return input.ok ? saveChatPlan(ctx, task, input.data) : input
-}
-
-async function build(ctx: Ctx, task: Task, args: string[]): Promise<Result<unknown>> {
-  if (!args.length) return buildChat(ctx, task)
-  const [option, value] = args
-  if (args.length === 2 && option === "--stop" && /^[1-9]\d*$/.test(value ?? ""))
-    return stopChatSlice(ctx, task, Number(value))
-  if (args.length !== 2 || option !== "--file" || value === undefined)
-    return usage("build [--file <outline-markdown> | --stop <slice>]")
-  const input = await readInput(ctx, value)
-  return input.ok ? buildChat(ctx, task, input.data) : input
 }
 
 async function review(ctx: Ctx, task: Task, args: string[]): Promise<Result<unknown>> {

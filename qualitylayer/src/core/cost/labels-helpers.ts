@@ -2,6 +2,7 @@ import type { HelperKind } from "./labels.ts"
 
 const KIND_BY_PREFIX: [RegExp, HelperKind][] = [
   [/^r\d+-/, "research"],
+  // Until version 17: helpers a Chat build of 16.0 started.
   [/^cs\d+-/, "slice"],
   [/^fx-/, "fix"],
   [/^q-security-/, "security"],
@@ -18,25 +19,20 @@ const KIND_BY_TEXT: [RegExp, HelperKind][] = [
   [/\bjudge\b/, "judge"],
   [/\bfix\b/, "fix"],
   [/research/, "research"],
-  [/\bslice\b/, "slice"],
 ]
 
-/** What a helper was, from what it was told and what its starter called it, when it carries no id. */
-export function kindOfText(prompt: string | null, description: string | null): HelperKind {
+/** What a helper was, from what it was told, when it carries no id. */
+export function kindOfText(prompt: string | null): HelperKind {
   const assignment = (prompt ?? "").slice(0, 400).toLowerCase()
-  // A Chat slice helper's subagent name (`HELPER_ROLES.slice`) says what it was without a role line.
-  const sliceBuild = /\bslice build\b/i.test(description ?? "")
   const assignedRole = /you are (?:a |the )?(?:reviewing: the|security|judge|fix|research)/.test(
     assignment,
   )
-  if (!assignedRole && !sliceBuild) return "own-helper"
-  const head = `${assignment}\n${sliceBuild ? "slice" : ""}`
-  return KIND_BY_TEXT.find(([re]) => re.test(head))?.[1] ?? "own-helper"
+  if (!assignedRole) return "own-helper"
+  return KIND_BY_TEXT.find(([re]) => re.test(assignment))?.[1] ?? "own-helper"
 }
 
 /** Words of the machinery that never show on screen: an agent's own wording falls back to the kind's label. */
-const BANNED =
-  /\b(helpers?|judges?|verdicts?|gates?|probes?|rounds?|iterations?|cockpit|slice build)\b/i
+const BANNED = /\b(helpers?|judges?|verdicts?|gates?|probes?|rounds?|iterations?|cockpit)\b/i
 
 /** An agent's own words for its task, when plain; else the fallback. */
 const plainLabel = (text: string | null, fallback: string): string =>
@@ -72,17 +68,13 @@ function researchLabel(h: LabelInput): string {
   return topic !== null ? `Research · ${topic}` : n !== undefined ? `Research ${n}` : "Research"
 }
 
-function sliceLabel(h: LabelInput): string {
-  const n = Number(h.id.match(/^cs(\d+)-/)?.[1] ?? h.description?.match(/slice (\d+)/i)?.[1])
-  return Number.isFinite(n) ? `Step ${n}` : "Step"
-}
-
 const LABELS: Partial<Record<HelperKind, (h: LabelInput) => string>> = {
   security: () => "Security check",
   judge: () => "Checking",
   "cross-review": reviewLabel,
   research: researchLabel,
-  slice: sliceLabel,
+  // Until version 17: `cs2-…` was the second part of a Chat build of 16.0.
+  slice: (h) => `Step ${Number.parseInt(h.id.slice(2), 10)}`,
   fix: (h) => plainLabel(h.description, "Fix"),
 }
 
@@ -139,11 +131,6 @@ export function labelHelpers<H extends LabelInput & { first: number | null }>(
   for (const h of order) {
     labels.set(h, h.kind === "judge" ? judgeLabel(h, runs, runKeys) : helperLabel(h))
   }
-  const unnumbered = order.filter((h) => h.kind === "slice" && labels.get(h) === "Step")
-  if (unnumbered.length > 1)
-    unnumbered.forEach((h, i) => {
-      labels.set(h, `Step · part ${i + 1} of ${unnumbered.length}`)
-    })
   numberDuplicateLabels(order, labels)
   return helpers.map((h) => ({ ...h, label: labels.get(h) ?? helperLabel(h) }))
 }

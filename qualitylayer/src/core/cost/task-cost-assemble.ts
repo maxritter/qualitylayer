@@ -119,7 +119,7 @@ export async function assembleTaskCost(
     [...helpers.entries()].map(([id, row]) => ({
       id,
       row,
-      kind: row.kind ?? kindOfId(id) ?? kindOfText(row.prompt, row.description),
+      kind: row.kind ?? kindOfId(id) ?? kindOfText(row.prompt),
       description: row.description,
       ...(row.agent !== undefined ? { reviewer: AGENT_NAMES[row.agent] } : {}),
       first: row.first,

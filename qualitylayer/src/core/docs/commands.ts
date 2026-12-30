@@ -2,7 +2,7 @@
 // (tests, lint, types, build). Nothing else is ever run by the CLI.
 
 /** Every backticked span of a text, trimmed, in order. */
-export function backticked(text: string): string[] {
+function backticked(text: string): string[] {
   return [...text.matchAll(/`([^`]+)`/g)].map((m) => (m[1] ?? "").trim()).filter((c) => c !== "")
 }
 

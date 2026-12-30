@@ -153,7 +153,7 @@ export function activeMs(times: number[]): number {
 
 function roleForHelper(helper: HelperRow | null): LedgerCall["role"] {
   if (helper === null) return "session"
-  const byText = kindOfText(helper.prompt, helper.description)
+  const byText = kindOfText(helper.prompt)
   if (byText === "cross-review") return "review"
   return kindOfId(helper.fallback) ?? byText
 }

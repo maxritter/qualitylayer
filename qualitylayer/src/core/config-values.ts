@@ -361,7 +361,7 @@ export type Config = {
   /** QualityLayer's panel in Herdr Desktop: placed by install and update where Herdr is installed. */
   herdr: HerdrPanel
   /**
-   * The models an agent's helpers run on: `helpers` for research, Chat slices and fixes, `judge`
+   * The models an agent's helpers run on: `helpers` for research, `judge`
    * for the fresh judge (Settings › Models › Independent review) and security reviews, `design` for
    * the fresh look at each finished design (Design review). `session` as the helpers' model: no
    * subagents, the session does every step itself.

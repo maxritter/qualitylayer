@@ -1,8 +1,7 @@
 import { join } from "node:path"
 import { SHOW_ME_PAGES } from "../core/artifact/format.ts"
-import { activeChatHelpers } from "../core/chat/build.ts"
-import { currentChat } from "../core/chat/documents.ts"
-import { promoteChat } from "../core/chat/promote.ts"
+import { currentChat, isChatDocument } from "../core/chat/documents.ts"
+import { activeChatHelpers, promoteChat } from "../core/chat/promote.ts"
 import { readConfig } from "../core/config.ts"
 import { artifactPath } from "../core/docs/visuals.ts"
 import { ownValue } from "../core/own-value.ts"
@@ -127,7 +126,7 @@ async function readDocument(ctx: Ctx, task: Task, name: string) {
     return err({ code: "no_task", message: "This task has no original plan." })
   const archivedDoc =
     !isCurrentLayout(task) && (NUMBERED_DOC_NAME.test(name) || EARLIER_AGENT_NAME.test(name))
-  if (archivedDoc || name === "chat-plan.md" || name === "chat-slices.md" || original) {
+  if (archivedDoc || isChatDocument(name) || original) {
     ctx = publicationContext(ctx, task)
   }
   const regular = archivedDoc || original || AGENT_NAME.test(name) || PLAIN_WORKSPACE_DOC.test(name)

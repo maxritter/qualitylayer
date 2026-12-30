@@ -123,8 +123,7 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer task abandon
   qualitylayer show <topic>   (a page drawn for the person about a topic, at any stage)${isDevBuild ? "\n  qualitylayer show <phase>   (a development build prints a phase's text)" : ""}
   qualitylayer chat plan save --file <markdown> | --text <markdown>
-  qualitylayer chat build [--file <outline-markdown> | --stop <slice>]
-  qualitylayer chat check [--slice <n>] | review [--done --id <id> --report <file>] | promote --type feature|bugfix [--from-saved-plan]
+  qualitylayer chat check | review [--done --id <id> --report <file>] | promote --type feature|bugfix [--from-saved-plan]
   qualitylayer chat rename "<title>"   (gives the Chat a short title after the first reply)
   qualitylayer branch new [name]   (start the build on a new branch: creates it and switches to it, ql/<the task's name> or the name you give; only when you run it)
   qualitylayer pr watch [--wait <seconds>] [--limit <seconds>] [--again]   (after the pull request is open: wait for its checks and answer green, failing with the failed logs, conflict, no-checks, pending or gave-up after three fix attempts)

@@ -76,7 +76,7 @@ export async function readChatTaskDetail(
 ): Promise<TaskDetail> {
   const outside = isTerminal(task.stage) ? null : await outsideLead(ctx, task)
   const review = task.type === "review"
-  const chatDocs = review ? [] : Object.values(await chatDocuments(ctx, task))
+  const chatDocs = review ? [] : await chatDocuments(ctx, task)
   const reviewed = review ? await readReviewRecord(ctx, task) : null
   return {
     ...(await summarise(ctx, project, task)),
@@ -113,9 +113,7 @@ export async function readChatTaskDetail(
             },
           ]),
       ...chatDocs.map((doc) => ({
-        name: doc.name,
-        label: doc.name === "chat-plan.md" ? "Chat plan" : "Chat slices",
-        exists: doc.exists,
+        ...doc,
         status: "",
         approved: false,
       })),

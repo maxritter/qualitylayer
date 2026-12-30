@@ -29,17 +29,9 @@ Use these only when the person requests the corresponding work:
 - **Save the plan:** `{{QUALITYLAYER_BIN}} chat plan save --file <local-markdown> --json`.
   Alternatively use `--text <markdown>`, exactly one input. Save ordinary Markdown;
   retain its wording and line endings. The result names `chat-plan.md` for the Reader.
-- **Build in slices:** derive complete vertical slices from that saved plan in the
-  same slices-and-cards grammar a task's build uses, with the complete slice file example below.
-  Save this local Markdown file, then run `{{QUALITYLAYER_BIN}} chat build --file <cards-markdown> --json`.
-  Start each returned helper as a fresh agent with only its `brief_file` path and
-  "Read it in full and follow it". Respect file ownership and preserve other helpers'
-  edits. Save every result with `helper result <id> --file <report>` and finish with
-  `progress done --agent <id>`. Resume with `chat build`; check existing helpers before
-  launching returned offers, inspect saved reports and tick only verified completed
-  cards in `chat-slices.md`. With no helper running, it resumes unchecked slices.
-  Completed and stopped reports remain on disk.
-- **Checks:** `{{QUALITYLAYER_BIN}} chat check [--slice <n>] --json` prints the actual
+- **Build:** build the change as you normally do, with your own helpers, or convert the Chat to
+  a task when the person asks for that.
+- **Checks:** `{{QUALITYLAYER_BIN}} chat check --json` prints the actual
   validation commands. Run those commands yourself under the session's existing
   permissions and retain each exit status. Printing a command does not prove it passed.
 - **Independent review:** `{{QUALITYLAYER_BIN}} chat review --json` returns a fresh
@@ -48,36 +40,11 @@ Use these only when the person requests the corresponding work:
   If no fresh reviewer is available, state that limitation. Address concrete findings.
 - **Artifacts:** use the `ql-artifact` skill for creating, changing and opening artifacts.
 
-### Slice file example
-
-Use this complete shape in the local file passed to `chat build --file`. Replace
-the task, paths and commands to match the saved plan; retain the labels and nesting.
-This example is for a Bun CLI project.
-
-```markdown
-## Slice 1: Add a version flag
-
-- [ ] T1 Print the version
-  - **Objective:** Print the current version when --version is passed.
-  - **Files:** `src/cli.ts`, `tests/cli.test.ts`
-  - **Test first:** Add a failing CLI test for --version.
-  - **Done when:**
-    - --version prints the current version and exits successfully.
-    - verify: `bun test tests/cli.test.ts`
-
-**Validation:** automated: `bun test tests/cli.test.ts` · manual: none
-```
-
-For more slices, repeat the block with card IDs T1, T2, … unique across the whole
-file. Give every card its own backticked Files paths and `verify:` command, and
-every slice its own Validation command.
-
 ## Convert to task
 
 Only when the person requests it (the App's Convert to task), run
 `{{QUALITYLAYER_BIN}} chat promote --type feature|bugfix --json`, choosing the kind
-they asked for. Running slice helpers must finish or be explicitly stopped first;
-stop the native helper through the agent's own controls, then record it with
-`{{QUALITYLAYER_BIN}} chat build --stop <slice> --json`. Promotion keeps this task and
-conversation and is allowed once. Then run the command in its `then_do`: it gives you the
-task's text, to be carried on with `ql-workflow`. The Plan's approval governs subsequent work.
+they asked for. A running reviewer must finish first, or be stopped through the agent's own
+controls and recorded with `{{QUALITYLAYER_BIN}} progress done --agent <id>`. Promotion keeps
+this task and conversation and is allowed once. Then run the command in its `then_do`: it gives
+you the task's text, to be carried on with `ql-workflow`. The Plan's approval governs subsequent work.

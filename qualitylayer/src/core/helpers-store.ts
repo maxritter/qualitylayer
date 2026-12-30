@@ -1,4 +1,4 @@
-// Helper-set persistence, duration recording and slice-helper lifecycle.
+// Helper-set persistence and duration recording.
 
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
@@ -15,13 +15,6 @@ export type HelperLine = {
   /** First reported work, never the allocation time. Absent until a line reports work. */
   started?: number
   done?: true
-}
-
-/** One Chat slice helper's hand-out: its slice and when; a stop releases it. */
-export type SliceEntry = {
-  n: number
-  at: number
-  released?: true
 }
 
 export type HelperFile = {
@@ -41,8 +34,6 @@ export type HelperFile = {
   offers?: Record<string, FiledHelper>
   /** In Verify, where the change stood that the briefs name. */
   place?: BuildPlace
-  /** The slice each Chat slice helper builds, and when it was handed out. */
-  slices?: Record<string, SliceEntry>
   /**
    * Helpers of a replaced set that had not said `done` (a quality pass still running when an
    * amendment sends the build back to Implement): their progress is accepted until they do.
@@ -65,7 +56,13 @@ export async function readHelperFile(
   const path = helpersPath(task)
   if (!(await ctx.fs.exists(path))) return null
   try {
-    return JSON.parse(await ctx.fs.readFile(path)) as HelperFile
+    const file = JSON.parse(await ctx.fs.readFile(path)) as HelperFile & { slices?: unknown }
+    // Until version 17: `slices` of a Chat build 16.0 started, whose role is gone; its helpers stay.
+    if (file.slices !== undefined) {
+      delete file.slices
+      delete file.role
+    }
+    return file
   } catch {
     return null
   }
@@ -93,7 +90,7 @@ export function reportedSpan(
 
 /** The role a helper of the set was handed out for. */
 const roleOfHelper = (file: HelperFile, id: string): Helper["role"] | undefined =>
-  file.roles?.[id] ?? (file.slices?.[id] !== undefined ? "slice" : file.role)
+  file.roles?.[id] ?? file.role
 
 export async function rememberSet(ctx: Ctx, file: HelperFile): Promise<boolean> {
   if (file.recorded === true || file.role === undefined) return false
@@ -150,42 +147,4 @@ export async function helperLines(
     at: file.lines[id]?.at ?? null,
     done: file.lines[id]?.done === true,
   }))
-}
-
-/**
- * End the Chat helpers handed slice `n` that have not said `done`, as their own `progress <id>
- * done` would, with `line` as their last word. The ids it ended; none when no helper held the slice.
- */
-export async function endSliceHelpers(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  n: number,
-  line: string,
-): Promise<string[]> {
-  return ctx.fs.withLock(helpersLockPath(task), async () => {
-    const file = await readHelperFile(ctx, task)
-    if (file === null) return []
-    const owners = file.ids.filter(
-      (id) =>
-        file.slices?.[id]?.n === n &&
-        file.slices[id]?.released !== true &&
-        file.lines[id]?.done !== true,
-    )
-    if (owners.length === 0) return []
-    const at = ctx.clock.now()
-    for (const id of owners) {
-      const entry = file.slices?.[id]
-      if (entry !== undefined) entry.released = true
-      const previous = file.lines[id]
-      file.lines[id] = {
-        id,
-        line,
-        at,
-        ...(previous?.started !== undefined ? { started: previous.started } : {}),
-        done: true,
-      }
-    }
-    await ctx.fs.atomicWrite(helpersPath(task), `${JSON.stringify(file, null, 2)}\n`)
-    return owners
-  })
 }

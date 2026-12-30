@@ -207,11 +207,15 @@ async function setTaskCmd(ctx: Ctx, rawPairs: string[]): Promise<Result<unknown>
     ...(agreed.data === null ? {} : { asked: agreed.data.message }),
   })
   // The document was rewritten under the agent that read it; its next whole-file Write would fail.
+  const rewritten = `${folderDoc("plan")} was rewritten: read it again before you edit or write it.`
+  const planOnly = patch.gate_mode !== undefined && skipsPlanGate(gateModeOf(patch.gate_mode))
   const reply = {
     task: task.data.slug,
     ...patch,
     document: readmePath(task.data),
-    note: `${folderDoc("plan")} was rewritten: read it again before you edit or write it.`,
+    note: planOnly
+      ? `${rewritten} Only the Plan goes on without the person: the finished change still waits for their approval.`
+      : rewritten,
   }
   return withWords(ok(reply), agreed.data)
 }

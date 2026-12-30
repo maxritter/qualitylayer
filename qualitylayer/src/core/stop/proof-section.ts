@@ -33,7 +33,8 @@ const MARK: Partial<Record<ProofRow["state"], string>> = {
 }
 
 function rowHtml(row: ProofRow): string {
-  const otherwise = row.otherwise === undefined ? "" : `<small>${escapeHtml(row.otherwise)}</small>`
+  const otherwise =
+    row.otherwise === undefined ? "" : ` <small>${escapeHtml(row.otherwise)}</small>`
   const result = `${MARK[row.state] ?? ""}${row.words}`
   return `<tr data-ql-proof="${row.point}" data-ql-proof-state="${row.state}"><td>${escapeHtml(row.title)}${otherwise}</td><td>${escapeHtml(result)}</td></tr>`
 }

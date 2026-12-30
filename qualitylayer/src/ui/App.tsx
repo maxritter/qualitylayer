@@ -209,7 +209,7 @@ function AppPage({
   events?: boolean
   setup?: SetupPageApi
   onTour?: (at: number) => void
-  artifactFeedbackApi?: ArtifactFeedbackApi
+  artifactFeedbackApi?: Pick<ArtifactFeedbackApi, "context">
 }) {
   const c = useAppPageController({ api, look, events })
   const { runs, terminalLayout, route, go, restored, streamed, filter, setFilter, q, layout, nt } =

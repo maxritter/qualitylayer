@@ -3,6 +3,7 @@
 import {
   ARTIFACT_PAGE_NAME,
   type ArtifactAnchor,
+  type ArtifactDiagramNode,
   type ArtifactElementRef,
   type ArtifactRect,
 } from "../core/artifact/format.ts"
@@ -15,10 +16,21 @@ const boundedStr = (v: unknown, max: number): string | undefined =>
 const finiteInRange = (v: unknown, max: number): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max
 
+function diagramNodeOf(value: unknown): ArtifactDiagramNode | undefined {
+  if (typeof value !== "object" || value === null) return undefined
+  const { diagram, node } = value as Record<string, unknown>
+  const identity = (part: unknown): part is string =>
+    typeof part === "string" && part.length > 0 && part.length <= 200 && part === part.trim()
+  if (!identity(diagram) || !identity(node)) return undefined
+  return { diagram, node }
+}
+
 export function sanitizeElementRef(value: unknown): ArtifactElementRef | undefined {
   if (typeof value !== "object" || value === null) return undefined
   const raw = value as Record<string, unknown>
+  const diagramNode = diagramNodeOf(raw.diagramNode)
   const ref: ArtifactElementRef = {
+    ...(diagramNode ? { diagramNode } : {}),
     ...(boundedStr(raw.id, 160) ? { id: boundedStr(raw.id, 160) } : {}),
     ...(boundedStr(raw.testId, 160) ? { testId: boundedStr(raw.testId, 160) } : {}),
     ...(boundedStr(raw.tag, 32) ? { tag: boundedStr(raw.tag, 32) } : {}),
@@ -28,7 +40,8 @@ export function sanitizeElementRef(value: unknown): ArtifactElementRef | undefin
     ...(boundedStr(raw.screen, 160) ? { screen: boundedStr(raw.screen, 160) } : {}),
     ...(boundedStr(raw.file, 200) ? { file: boundedStr(raw.file, 200) } : {}),
   }
-  return ref.id || ref.testId || ref.tag || ref.selector ? ref : undefined
+  const identifiable = [diagramNode, ref.id, ref.testId, ref.tag, ref.selector].some(Boolean)
+  return identifiable ? ref : undefined
 }
 
 export function sanitizeElementRefList(value: unknown): ArtifactElementRef[] | undefined {

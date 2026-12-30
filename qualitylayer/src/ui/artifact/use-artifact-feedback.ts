@@ -4,6 +4,7 @@
 // words in an open comment are kept as one first.
 
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
+import { shownArtifactRevision } from "../../core/artifact/review-revision.ts"
 import { dropDraft } from "../quick-ask/store.ts"
 import type { ArtifactMark } from "./ArtifactPageFrame.tsx"
 import type { FolderPageState } from "./artifact-folder-page.ts"
@@ -146,6 +147,7 @@ export function useArtifactFeedback(options: Options) {
     page: folder.shownFile,
     onArmed: stays,
   })
+  const revision = shownArtifactRevision(html)
   const mark = useMark(options)
   const marks = mark !== undefined
   const withControls = controlsOf(selection, mark, unmark, showVariations)
@@ -160,14 +162,19 @@ export function useArtifactFeedback(options: Options) {
     return editing ? comments.controls(places, base) : base
   }
   useDropOnLeave(selection, unmark, comments.settle)
-  useCleared({ editing, drawn }, selection, unmark, comments.settle)
+  useCleared(
+    { editing, drawn: editing ? `${drawn}\n${revision ?? ""}` : drawn },
+    selection,
+    unmark,
+    comments.settle,
+  )
   // biome-ignore lint/correctness/useExhaustiveDependencies: these changes are what reset it
   useEffect(() => setWords(null), [folder.shownFile, reload, marks])
   useShowAdding(selection, mark, controlsFor)
 
   const choose = (said: ArtifactMark) => {
     options.onChoose()
-    comments.choose(said)
+    comments.choose(revision ? { ...said, reviewRevision: revision } : said)
   }
   /** The field about the page as a whole: no part to widen to and no place to add. */
   const askAbout = (said: ArtifactMark, prefill?: string) => {

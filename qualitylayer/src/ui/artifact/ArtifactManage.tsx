@@ -17,6 +17,9 @@ export type ArtifactManager = {
   readOnly: boolean
   /** A lasting artifact that is archived or whose pages are the project's own source: nothing here writes it. */
   fixed?: boolean
+  archived?: boolean
+  /** The old path can disappear from the live list before Rename returns its new path. */
+  onRenaming?: (pending: boolean) => void
   onChanged: (file: string, deleted?: boolean) => void
   onOpenTask?: (id: string) => void
 }

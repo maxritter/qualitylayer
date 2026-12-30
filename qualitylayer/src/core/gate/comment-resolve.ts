@@ -24,6 +24,12 @@ type LocalResolveInput = {
   at: number
 }
 
+function keepsLocalComment(c: Comment, hit: boolean, answer: string) {
+  const alreadyAnswered = (isArtifactDoc(c.doc) || c.round !== undefined) && c.answer !== undefined
+  const reviewNeedsAnswer = c.artifactReview === true && answer === ""
+  return !hit || alreadyAnswered || reviewNeedsAnswer
+}
+
 function applyLocalResolution(
   current: Comment[],
   input: LocalResolveInput,
@@ -33,7 +39,7 @@ function applyLocalResolution(
   const next: Comment[] = []
   for (const c of current) {
     const hit = agentActionable(c, "resolve") && (all ? isOpenDelivered(c) : ids.includes(c.id))
-    if (!hit || ((isArtifactDoc(c.doc) || c.round) && c.answer !== undefined)) {
+    if (keepsLocalComment(c, hit, trimmedAnswer)) {
       next.push(c)
       continue
     }

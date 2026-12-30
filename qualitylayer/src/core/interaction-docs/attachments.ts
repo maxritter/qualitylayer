@@ -117,7 +117,7 @@ export async function saveAttachments(
   task: Pick<Task, "runtimeDir">,
   comment: string,
   files: Incoming[],
-  options: LaunchSource = {},
+  options: LaunchSource & { allowAnyType?: boolean } = {},
 ): Promise<Attachment[]> {
   const problem = attachmentProblem(files, options)
   if (problem !== null) throw new Error(problem)
@@ -136,7 +136,9 @@ export async function saveAttachments(
     await writeFile(path, file.bytes, { flag: "wx" })
     saved.push({
       name,
-      type: attachmentType(file.name, file.bytes, options) as AttachmentType,
+      type: options.allowAnyType
+        ? messageAttachmentType(file.name, file.bytes)
+        : (attachmentType(file.name, file.bytes, options) as AttachmentType),
       size: file.bytes.length,
       path,
     })

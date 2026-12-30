@@ -137,12 +137,14 @@ export async function keptPage(
   dir: string,
   page: string,
   pack: () => Promise<Result<Packed>>,
+  revision = "",
 ): Promise<Result<Packed>> {
   const stamp = await stampFolder(dir)
   if (!stamp.ok) return stamp
   const key = `${dir}\0${page}`
+  const source = `${stamp.data.key}\0${revision}`
   const hit = kept.get(key)
-  if (hit !== undefined && hit.stamp === stamp.data.key) {
+  if (hit !== undefined && hit.stamp === source) {
     kept.delete(key)
     kept.set(key, hit)
     return ok(hit.packed)
@@ -155,7 +157,7 @@ export async function keptPage(
     kept.delete(key)
   }
   const bytes = Buffer.byteLength(packed.data.html)
-  kept.set(key, { stamp: stamp.data.key, packed: packed.data, bytes })
+  kept.set(key, { stamp: source, packed: packed.data, bytes })
   keptBytes += bytes
   while (
     kept.size > ARTIFACT_PACK_CACHE_ENTRIES ||

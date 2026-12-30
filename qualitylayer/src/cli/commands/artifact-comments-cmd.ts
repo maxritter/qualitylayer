@@ -8,7 +8,12 @@ import { artifactComments, resolveComments } from "../../core/gate/comments.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { packFolderPage } from "../../server/artifact-pack.ts"
 import { findChrome } from "../../server/render.ts"
-import { resolvedCommentsSub, threadCommentSub } from "./artifact-comment-threads.ts"
+import {
+  addressCommentSub,
+  resolvedCommentsSub,
+  reviewCommentRows,
+  threadCommentSub,
+} from "./artifact-comment-threads.ts"
 import { addTypedArtifactComment } from "./artifact-comments.ts"
 import {
   type ArtifactFlags,
@@ -117,7 +122,13 @@ async function listCommentsSub(
   page: ArtifactFile,
 ): Promise<Result<unknown>> {
   const holder = commentsHolder(ctx, home)
-  const open = await artifactComments(ctx, holder, page.file, { heard: true })
+  const open =
+    home.scope === "task"
+      ? (await artifactComments(ctx, holder, page.file, { heard: true })).filter(
+          (comment) => !comment.artifactReview,
+        )
+      : []
+  const review = await reviewCommentRows(ctx, home, page.file)
   // A reply to `--task <slug>` repeats it, so the next command reaches the same task's comments.
   const taskFlag = ctx.invocationTask === undefined ? "" : ` --task ${ctx.invocationTask}`
   const resolveWith =
@@ -134,7 +145,12 @@ async function listCommentsSub(
     artifact: entry.name,
     file: page.file,
     path: page.path,
-    comments: open.map((c) => commentRow(c, health)),
+    comments: [...open.map((c) => commentRow(c, health)), ...review],
+    ...(review.some((c) => !c.addressed || c.addressed.reopened)
+      ? {
+          review_with: `After saving a revision, run qualitylayer artifact comments ${entry.name} address <id> --revision <saved revision> --note "<what changed>"${taskFlag}. Use --page for a request on a different page. The reviewer resolves the request.`,
+        }
+      : {}),
     ...(open.some((c) => c.answer === undefined)
       ? {
           then_do:
@@ -161,6 +177,7 @@ async function dispatchCommentSub(
   const thread = () => threadCommentSub(ctx, home, entry, page, { rest, flags })
   const actions: Record<string, () => Promise<Result<unknown>>> = {
     list,
+    address: () => addressCommentSub(ctx, home, entry, page, { rest, flags }),
     add: () => addCommentSub(ctx, at, home, page, { name, rest, flags }),
     resolve: () => resolveCommentSub(ctx, home, entry, page, { rest, flags }),
     reopen: thread,
@@ -181,11 +198,10 @@ export async function artifactCommentsCmd(
   const found = await locateArtifact(ctx, at, name, flags.project === true)
   if (!found.ok) return found
   const { home, entry } = found.data
-  if (home.scope === "project")
-    return badArgs(
-      `Standalone artifact feedback is retired; its history is available read-only in Files. Comments belong to a task's artifacts: qualitylayer artifact comments ${name} --task <slug>.`,
-    )
-  const mutating = ["add", "resolve", "reopen", "reply"].includes(rest[0] ?? "")
+  const action = rest[0] ?? "list"
+  if (home.scope === "project" && !["list", "address"].includes(action))
+    return badArgs("Use the artifact's Comments panel to resolve or reopen requests.")
+  const mutating = ["add", "resolve", "reopen", "reply", "address"].includes(action)
   if (home.scope === "task" && at.task !== null && mutating && (await closedTask(ctx, at.task)))
     return badArgs("This task is closed; its artifacts are read-only")
   const selected = pageOf(entry, flags.page)

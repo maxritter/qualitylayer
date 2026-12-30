@@ -95,8 +95,9 @@ async function deliverDraft(
     /** Comments on the place wait for the decision, unless the person asks now. */
     now: boolean
   },
-  { keep, now, send, anchor, leave }: QuickAskMark,
+  { keep, now, send, anchor, leave, prepare }: QuickAskMark,
 ): Promise<QuickAskResult> {
+  await prepare?.(draft)
   const own = via.now ? now : (keep ?? send)
   if (own) return own(draft)
   if (via.start) return via.start.send(draft)
@@ -163,7 +164,12 @@ function useSending(
     // failed send comes back with every place, crumb and + still working.
     setSending((was) => [...was, from])
     from.onSending?.()
-    const result = await deliverDraft(draft, { ...via, now }, from)
+    const result = await deliverDraft(draft, { ...via, now }, from).catch(
+      (cause: unknown): QuickAskResult => ({
+        status: "failed",
+        reason: cause instanceof Error ? cause.message : "The message did not go. Try again.",
+      }),
+    )
     setSending((was) => was.filter((entry) => entry !== from))
     if (result.status === "failed") {
       from.onSettled?.("failed")

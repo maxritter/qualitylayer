@@ -35,7 +35,7 @@ export type QuickAskResult =
   | { status: "staged"; where: "panel" }
   /** Kept as a comment at a stop: it goes back with the person's decision, not now. */
   | { status: "kept"; where: "page" }
-  | { status: "failed"; reason: string }
+  | { status: "failed"; reason: string; unavailable?: true }
 
 /** It waits in the App; words that stay recorded where they were written hear what became of them. */
 export const queuedInApp = ({ id, recorded }: MessageDraft): QuickAskResult => ({
@@ -138,6 +138,7 @@ export async function sendQuickAsk(
     return {
       status: "failed",
       reason: "No session is open for this task. Start or continue it, then send again.",
+      unavailable: true,
     }
   try {
     return await receive(draft)

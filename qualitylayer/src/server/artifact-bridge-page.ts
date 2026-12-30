@@ -84,16 +84,50 @@ export const PAGE_HEADINGS = `
 
 /**
  * Where saved comments stand on the page as it is now. A redraw moves things: a comment is found by its
- * element's id, then by the same words on the same kind of element, then by its section; a place that is
- * gone says so. The answer comes again whenever the page's layout moves one.
+ * element's id, then by the same words on the same kind of element, then by its section. A diagram pin
+ * is found only by its authored scope and source node ID. The answer comes again whenever the page's layout moves one.
  */
 export const PAGE_PLACES = `
   let asked = [], answered = "";
   const every = (selector) => { try { return selector ? Array.from(document.querySelectorAll(selector)).filter((el) => !(el.closest && el.closest("[data-ql-bridge-ui]"))) : []; } catch (_) { return []; } };
   const nearest = (found, y) => found.map((el) => ({ el, far: Math.abs(el.getBoundingClientRect().top + scrollY - y) })).sort((a, b) => a.far - b.far)[0]?.el;
   const words = (text) => flat(text, 120).toLowerCase();
-  const standsAt = (place) => {
+  // Mermaid's SVG ids include a render counter. Read the source ID that the renderer recorded
+  // on the node, within one authored diagram or the unnamed diagram in one authored section.
+  const diagramScope = (diagram) => {
+    if (diagram.id) return "id:" + diagram.id;
+    const owner = diagram.parentElement?.closest("[id]");
+    return owner ? "in:" + owner.id : "page";
+  };
+  const diagramNodeOf = (raw) => {
+    const node = closestDeep(raw, DIAGRAM_NODE);
+    return node && node.closest(DIAGRAM) ? node : null;
+  };
+  const nodeLabel = (el) => {
+    const label = el.querySelector(".label.name, .label-group") || el.querySelector(".label");
+    return flat(label?.querySelector(".row")?.textContent || label?.textContent || el.textContent, 120) || el.getAttribute("data-ql-part");
+  };
+  const diagramTarget = (node) => {
+    const diagram = diagramScope(node.closest(DIAGRAM)), id = node.getAttribute("data-ql-part");
+    return { diagramNode: { diagram, node: id }, tag: "g", text: nodeLabel(node) };
+  };
+  const diagramScopes = () => {
+    const byName = new Map();
+    for (const diagram of every(DIAGRAM)) {
+      const key = diagramScope(diagram);
+      byName.set(key, byName.has(key) ? null : diagram);
+    }
+    return byName;
+  };
+  const findDiagramNode = ({ diagram, node }, byName) => {
+    const scope = byName.get(diagram);
+    if (!scope) return null;
+    const found = Array.from(scope.querySelectorAll(DIAGRAM_NODE)).filter((el) => el.getAttribute("data-ql-part") === node);
+    return found.length === 1 ? { how: "element", el: found[0], scope } : null;
+  };
+  const standsAt = (place, byName) => {
     const target = place.target || {}, y = Number(place.y) || 0;
+    if (target.diagramNode) return findDiagramNode(target.diagramNode, byName);
     const byId = target.id && document.getElementById(target.id);
     if (byId) return { how: "element", el: byId };
     const byTest = target.testId && nearest(every('[data-testid="' + CSS.escape(target.testId) + '"]'), y);
@@ -117,12 +151,20 @@ export const PAGE_PLACES = `
   };
   const answerPlaces = () => {
     if (!asked.length) return;
+    const byName = asked.some((place) => place.target?.diagramNode) ? diagramScopes() : null;
     const places = asked.map((place) => {
-      const found = standsAt(place);
+      const found = standsAt(place, byName);
       if (!found) return { key: place.key, how: "gone" };
       // In a part that is not shown right now: where that part begins.
       let el = found.el, r = el.getBoundingClientRect(), hidden = false;
       while (!r.width && !r.height && el.parentElement) { hidden = true; el = el.parentElement; r = el.getBoundingClientRect(); }
+      // A diagram may scroll within the page. Put the pin on the visible portion of the node.
+      if (found.scope && !hidden) {
+        const clip = found.scope.getBoundingClientRect();
+        const left = Math.max(r.left, clip.left), right = Math.min(r.right, clip.right);
+        hidden = right <= left;
+        if (!hidden) r = { left, top: r.top, width: right - left, height: r.height };
+      }
       return Object.assign({ key: place.key, how: found.how, x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), width: Math.round(r.width), height: Math.round(r.height) }, hidden ? { hidden: true } : {});
     });
     const text = JSON.stringify(places);

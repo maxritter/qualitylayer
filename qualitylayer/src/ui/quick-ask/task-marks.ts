@@ -1,3 +1,4 @@
+import { shownArtifactRevision } from "../../core/artifact/review-revision.ts"
 // What a task's page marks becomes a quick field: Plan or Review text, an artifact's spot, region
 // or words, and code lines in the Review workspace. Each mark knows its place in plain words and,
 // once sent, the full context the agent reads (task, page, revision, section or lines, quote).
@@ -112,7 +113,10 @@ export function artifactMark(
       title: task.title,
       artifact: { scope: "task", id: task.id, file, title },
       page,
-      revision: await sourceRevision(mark.html),
+      revision:
+        mark.reviewRevision ??
+        shownArtifactRevision(mark.html) ??
+        (await sourceRevision(mark.html)),
       section: mark.section ?? `${mark.mark}-${mark.x}-${mark.y}`,
       ...(mark.mark === "spot" ? { spot: { x: mark.x, y: mark.y } } : {}),
       ...(hasSize

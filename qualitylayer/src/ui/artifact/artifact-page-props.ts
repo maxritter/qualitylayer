@@ -11,6 +11,7 @@ import type { ArtifactPanel, Back } from "./ArtifactBar.tsx"
 import type { ArtifactManager } from "./ArtifactManage.tsx"
 import type { ArtifactBarParts } from "./ArtifactPageBar.tsx"
 import type { ArtifactMark, ArtifactPlace, LocatedPlace } from "./ArtifactPageFrame.tsx"
+import type { ReviewRequestDraft } from "./record-artifact-comment.ts"
 import type { ArtifactMarkControls } from "./use-artifact-selection.ts"
 
 /** A mark on the page being shown: its file (a folder artifact's page), its page name and source. */
@@ -31,7 +32,7 @@ export type ArtifactTell = {
   /** It is at work on this artifact, so it also hears of edits nobody commented on. */
   listening: boolean
   request: (mark: ArtifactPageMark) => QuickAskMark
-  send: (draft: MessageDraft) => Promise<QuickAskResult>
+  send: (draft: MessageDraft, requests?: readonly ReviewRequestDraft[]) => Promise<QuickAskResult>
 }
 
 /** Comments that came with a shared page: only shown. */
@@ -63,6 +64,7 @@ export type ArtifactPageProps = {
   onOpenBrowser: (location: { file?: string; section?: string }) => void
   /** The panel on the right and its agent, last in the bar; a task's own row has it instead. */
   panel?: ArtifactPanel
+  taskPanel?: Pick<ArtifactPanel, "open" | "onToggle">
   /** A task draws the bar's parts in its own rows; without it the page has a row of its own. */
   bar?: (parts: ArtifactBarParts) => ReactNode
   fullScreen: boolean

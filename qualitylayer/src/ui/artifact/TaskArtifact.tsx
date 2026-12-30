@@ -11,7 +11,6 @@ import type { TaskCost } from "../../core/cost/labels.ts"
 import { flowStepOf } from "../../core/flow.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
-import { sendQuickAsk, sentOrLeft } from "../quick-ask/deliver.ts"
 import { closeQuickAsk, openQuickAsk, type QuickAskMark } from "../quick-ask/store.ts"
 import { useAgentStatus } from "../shell/use-agent-status.ts"
 import { useTurnData } from "../turn/actions.ts"
@@ -24,6 +23,7 @@ import { DraftChoice, useDraftChoice } from "./DraftChoice.tsx"
 import type { ArtifactFeedbackAddress } from "./feedback-api.ts"
 import { useReceived } from "./ReceivedPins.tsx"
 import { versionOf } from "./received-places.ts"
+import { artifactRequestDraft } from "./record-artifact-comment.ts"
 import {
   draftFact,
   openArtifactInBrowser,
@@ -31,6 +31,7 @@ import {
   TaskArtifactMoreItems,
   TaskArtifactTopBar,
 } from "./TaskArtifactHeader.tsx"
+import { taskArtifactSender } from "./task-artifact-delivery.ts"
 import type { TaskArtifactState } from "./task-artifacts.ts"
 import { useTaskLasting } from "./task-lasting.ts"
 import { useTaskArtifactPageData } from "./use-task-artifact-page.ts"
@@ -67,7 +68,7 @@ type TaskArtifactViewProps = {
   section?: string
   version: number
   back: { label: string; onClick: () => void }
-  rail: { open: boolean; onToggle: () => void }
+  rail: { open: boolean; onToggle: () => void; cover: (hide: boolean) => void }
   fullScreen: boolean
   onFullScreen: (on: boolean) => void
   menu: { compact: boolean; onOpen: () => void } | null
@@ -90,36 +91,42 @@ function useTaskTell(
   const show = () => {
     if (!rail.open) rail.onToggle()
   }
-  const { artifactComment } = api
   const tell: ArtifactTell = {
     // Where nobody works yet, a comment waits for whoever does; edits alone start nobody.
     agentName: works ? name : "The agent",
     listening: works,
     request: (mark) => request(mark, title),
-    send: async (draft) => {
-      const sent = await sendQuickAsk(task.id, draft, { show, wait: 1500 })
-      if (artifactComment === undefined || draft.files.length > 0) return sent
-      return sentOrLeft(sent, async () => {
-        await artifactComment({ scope: "task", id: task.id }, file, draft.text)
-        reload()
-      })
-    },
+    send: taskArtifactSender({ api, id: task.id, file, listening: works, show, reload }),
   }
   return {
     tell,
-    onMark: (mark) => openQuickAsk(request(mark, title)),
+    onMark: (mark) => {
+      const ask = request(mark, title)
+      const review = artifactRequestDraft(mark)
+      openQuickAsk({ ...ask, send: (draft) => tell.send(draft, [review(draft)]) })
+    },
     onUnmark: () => closeQuickAsk(),
   }
 }
 
 /** The viewer's rename, copy and delete on this task's artifact, and what follows each change. */
-function pageManager(props: TaskArtifactViewProps): PageProps["manager"] {
+function usePageManager(props: TaskArtifactViewProps, removed: boolean): PageProps["manager"] {
   const { api, state, file, reload, back, surface } = props
+  const [renaming, setRenaming] = useState<string>()
+  const moving = renaming === file
+  if (renaming && !moving) setRenaming(undefined)
+  // The Files menu or another window can remove the draft while its viewer stays open.
+  const leaveRemoved = useEffectEvent(back.onClick)
+  useLayoutEffect(() => {
+    if (removed && !moving) leaveRemoved()
+  }, [removed, moving])
   return {
     api,
     where: state.where,
     file,
     readOnly: state.readOnly,
+    archived: props.task.archived === true,
+    onRenaming: (pending) => setRenaming(pending ? file : undefined),
     onChanged: (next, deleted) => {
       reload()
       state.list.reload()
@@ -152,11 +159,7 @@ export function TaskArtifactView(props: TaskArtifactViewProps) {
   const { artifact, html, title, selectedFile, setSelectedPage, removed } = useTaskArtifactPageData(
     { api, task, state, file, version, onArtifactContext: props.onArtifactContext },
   )
-  // The Files menu or another window can remove the draft while its viewer stays open.
-  const leaveRemoved = useEffectEvent(back.onClick)
-  useLayoutEffect(() => {
-    if (removed) leaveRemoved()
-  }, [removed])
+  const manager = usePageManager(props, removed)
   const loadBoard = useCallback(
     (name: string) => api.artifactPage({ scope: "task", id: task.id }, name),
     [api, task.id],
@@ -200,10 +203,10 @@ export function TaskArtifactView(props: TaskArtifactViewProps) {
       {menus.viewerItems}
     </>
   )
-  const received = useReceived(
-    { where: state.where, file },
-    { page: openPageOf(artifact?.pages, selectedFile), version: versionOf(artifact) },
-  )
+  const received = useReceived(removed ? null : { where: state.where, file }, {
+    page: openPageOf(artifact?.pages, selectedFile),
+    version: versionOf(artifact),
+  })
   const told = useTaskTell(props, { file: selectedFile, title })
   /** The task's rows stand above the page and its sidebar; the page fills them from where its state is. */
   const rows = (parts: ArtifactBarParts | null) =>
@@ -225,7 +228,8 @@ export function TaskArtifactView(props: TaskArtifactViewProps) {
   const page = () => (
     <ArtifactPage
       section={props.section}
-      manager={pageManager(props)}
+      manager={manager}
+      taskPanel={{ open: props.rail.open, onToggle: () => props.rail.cover(props.rail.open) }}
       collection={{
         artifacts: drafts,
         load: loadBoard,

@@ -55,18 +55,6 @@ export function hasSection(html: string, section: string): boolean {
   return ['"', "'", "`"].some((quote) => html.includes(`${quote}${section}${quote}`))
 }
 
-/**
- * What a comment's anchor looks like on the page now: `missing` when it names a section that is no longer
- * there, else `ok` (also for a comment on the page as a whole). For the routes that list comments.
- */
-export function anchorState(
-  html: string,
-  comment: { spot?: { section?: string } },
-): "missing" | "ok" {
-  const section = comment.spot?.section
-  return section === undefined || hasSection(html, section) ? "ok" : "missing"
-}
-
 /** The revision the App stamps on a comment (the source witness) for the page as it is now; null when unreadable. */
 export async function currentArtifactRevision(
   ctx: Ctx,

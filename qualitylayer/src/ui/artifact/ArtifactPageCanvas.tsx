@@ -141,6 +141,7 @@ type Props = {
   back: { label: string; onClick: () => void }
   onClearRuntimeError: () => void
   onLayout: (next: ArtifactLayout) => void
+  onDrawn?: ((html: string) => void) | undefined
   onRuntimeError: (message: string) => void
   onTheme: (theme: "light" | "dark") => void
   /** Opens the field that asks the page's agent about it. */
@@ -152,6 +153,7 @@ type Props = {
   onLinkedSection: (next: { file: string; section: string }) => void
   onKey: (pressed: string) => void
   pageManager?: ArtifactManager
+  comparing: boolean
   managing: boolean
   onCloseManage: () => void
 }
@@ -247,6 +249,7 @@ function PageFrame(props: Props & { html: string }) {
         onSnapshot={props.onSnapshot}
         {...(shownState !== undefined ? { state: shownState } : {})}
         onLayout={props.onLayout}
+        onDrawn={props.onDrawn}
         onRuntimeError={props.onRuntimeError}
         blank="card"
         onTheme={props.onTheme}
@@ -294,6 +297,7 @@ export function ArtifactPageCanvas(props: Props) {
         onPointerDownCapture={release}
         aria-label={`Artifact preview: ${title}`}
       >
+        {props.comparing ? <div className="ar-caption">Current</div> : null}
         <CanvasStatusBlocks
           pageError={props.pageError}
           runtimeError={props.runtimeError}

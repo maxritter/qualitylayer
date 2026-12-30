@@ -32,6 +32,7 @@ export function TaskArtifactFrame(opts: {
   bindArtifactContext: (address: ArtifactFeedbackAddress, title: string) => void
   version: number
   go: (route: Route) => void
+  cover: (hide: boolean) => void
   railOpen: boolean
   closeSidebar: () => void
   reopenSidebar: () => void
@@ -128,6 +129,7 @@ export function TaskArtifactFrame(opts: {
           }}
           rail={{
             open: railOpen,
+            cover: opts.cover,
             onToggle: () => (railOpen ? closeSidebar() : reopenSidebar()),
           }}
           fullScreen={fullScreen}

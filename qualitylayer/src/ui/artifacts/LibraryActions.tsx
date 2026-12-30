@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { LastingArtifact } from "../../core/artifact/format.ts"
 import type { Api } from "../api.ts"
+import { forgetLibraryVisits } from "../artifact/visit-store.ts"
 import type { Route } from "../hooks.ts"
 import { CopyDialog } from "./LibraryCopyDialog.tsx"
 import { DeleteDialog, libraryErrorMessage, RenameDialog } from "./LibraryDialogs.tsx"
@@ -202,6 +203,7 @@ export async function runFlipAction(params: {
     expected: revision,
     ...(confirmInUse ? { confirmInUse: true } : {}),
   })
+  if (action === "archive") forgetLibraryVisits(owner, artifact)
   reload()
   const message =
     action === "archive"

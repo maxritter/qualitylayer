@@ -4,12 +4,14 @@ import { artifactCmd } from "../../src/cli/commands/artifact.ts"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { planCmd } from "../../src/cli/commands/plan.ts"
 import { questionCmd } from "../../src/cli/commands/question.ts"
+import { commentsCmd } from "../../src/cli/commands/task-comments.ts"
 import { readAttestations } from "../../src/core/attestations.ts"
 import type { CheckRecord } from "../../src/core/checks.ts"
 import { parseDoc, patchFrontmatter } from "../../src/core/docs/frontmatter.ts"
 import { NAMES } from "../../src/core/docs/names.ts"
 import { amendPlan } from "../../src/core/gate/amend.ts"
 import { readBaseline } from "../../src/core/gate/baseline.ts"
+import { writeComments } from "../../src/core/gate/comment-types.ts"
 import { putItemAnswer, readComments, takeImmediate } from "../../src/core/gate/comments.ts"
 import {
   applyGatePick,
@@ -475,6 +477,20 @@ describe("the one gate before any code", () => {
         "not in a message the person typed",
       )
     }
+  })
+
+  test("a request on an artifact reaches the agent that waits for a decision, and only an answer ends it", async () => {
+    const { mem, task } = await planTask(memCtx(), "app")
+    expect((await open(mem.ctx, task, DOC)).ok).toBe(true)
+    const [id, doc] = ["pay-now", "artifacts/checkout.html"]
+    const sent = { id, doc, quote: "Pay", remark: "Say Pay now", artifactReview: true as const }
+    await writeComments(mem.ctx, task, [{ ...sent, created: mem.clock.now(), delivered: false }])
+    const reply = await gateCmd(mem.ctx, ["wait", "--wait-seconds", "1"])
+    expect(reply).toMatchObject({ ok: true, data: { decision: "comments", comments: [{ id }] } })
+    const early = await commentsCmd(mem.ctx, ["resolve", "all"])
+    expect(early.ok ? "resolved" : early.error.message).toContain(`${id} was sent on an artifact`)
+    await commentsCmd(mem.ctx, ["resolve", id, "--answer", "It says Pay now."])
+    expect(await readComments(mem.ctx, task)).toMatchObject([{ id, answer: "It says Pay now." }])
   })
 
   test("a plain human agreement is preserved and handled without blocking the reopened Plan", async () => {

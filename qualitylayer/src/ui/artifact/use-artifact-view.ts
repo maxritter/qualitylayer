@@ -22,7 +22,7 @@ import {
 import { nextZoomStep } from "./artifact-page-keys.ts"
 import { DEFAULT_WIDTH } from "./artifact-width.ts"
 
-type Viewport = "desktop" | "phone"
+type Viewport = "desktop" | number
 type Zoom = "fit" | number
 type Metrics = {
   viewport: Viewport
@@ -36,13 +36,14 @@ type Metrics = {
 function fitScale({ viewport, room }: Metrics, width: number): number {
   if (room <= 0) return 1
   const fit = fitRoom(room) / width
-  return viewport === "phone" ? Math.min(1, fit) : fit
+  return viewport === "desktop" ? fit : Math.min(1, fit)
 }
 
 function canvasMetrics(args: Metrics) {
   const { viewport, declaredWidth, artifactWidth, layout, zoom } = args
-  const base = viewport === "phone" ? 390 : (declaredWidth ?? artifactWidth ?? DEFAULT_WIDTH)
-  const width = viewport === "phone" ? base : Math.max(base, Math.min(layout?.width ?? 0, 8_000))
+  const base = declaredWidth ?? artifactWidth ?? DEFAULT_WIDTH
+  const width =
+    viewport === "desktop" ? Math.max(base, Math.min(layout?.width ?? 0, 8_000)) : viewport
   const scale = zoom === "fit" ? fitScale(args, width) : zoom
   return { width, height: layout?.height ?? 900, scale }
 }
@@ -144,7 +145,7 @@ export function useArtifactView({
     onViewport: (value: Viewport) => {
       setLayout(null)
       setViewport(value)
-      showZoom("fit")
+      fragment.current = null
     },
     shownState,
     setShownState,

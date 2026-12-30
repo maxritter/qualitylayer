@@ -15,7 +15,7 @@ const SCROLL_KEYS = new Set([
   "End",
 ])
 
-const HANDLED_KEYS = new Set(["f", "F", "Escape", "+", "=", "-", "0", ...SCROLL_KEYS])
+const HANDLED_KEYS = new Set(["f", "F", "Escape", "+", "=", "-", "0"])
 
 const OPEN_OVERLAY_SELECTOR =
   '[role="dialog"][data-open], [role="menu"], [data-slot="select-positioner"][data-open]'
@@ -63,6 +63,7 @@ function scrollCanvasForKey(el: HTMLElement, pressed: string) {
 }
 
 type KeyState = {
+  commentKey: (key: string) => boolean
   fullScreen: boolean
   onFullScreen: (on: boolean) => void
   step: (by: 1 | -1) => void
@@ -77,6 +78,7 @@ function dispatchArtifactKey(
   el: HTMLElement | null,
   fragment: RefObject<{ x: number; y: number } | null>,
 ) {
+  if (pressed === "j" || pressed === "k") return at.commentKey(pressed)
   if (el && SCROLL_KEYS.has(pressed)) {
     fragment.current = null
     scrollCanvasForKey(el, pressed)
@@ -96,11 +98,13 @@ function dispatchArtifactKey(
 }
 
 function shouldHandleKeyEvent(event: KeyboardEvent, canvas: HTMLElement | null): boolean {
-  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return false
-  if (typingIn(document.activeElement)) return false
-  if (document.querySelector(OPEN_OVERLAY_SELECTOR) !== null) return false
-  if (!HANDLED_KEYS.has(event.key)) return false
-  return !SCROLL_KEYS.has(event.key) || Boolean(canvas?.contains(document.activeElement))
+  const modified = event.metaKey || event.ctrlKey || event.altKey
+  if (modified || event.defaultPrevented || event.isComposing) return false
+  if (typingIn(document.activeElement) || document.querySelector(OPEN_OVERLAY_SELECTOR))
+    return false
+  if (event.key === "j" || event.key === "k") return !event.shiftKey
+  if (SCROLL_KEYS.has(event.key)) return Boolean(canvas?.contains(document.activeElement))
+  return HANDLED_KEYS.has(event.key)
 }
 
 export function useArtifactPageKeys(
@@ -109,9 +113,9 @@ export function useArtifactPageKeys(
     fragment: RefObject<{ x: number; y: number } | null>
   },
 ) {
-  const { canvas, fragment, fullScreen, onFullScreen, step, onResetZoom, letGo } = args
-  const now = useRef<KeyState>({ fullScreen, onFullScreen, step, onResetZoom, letGo })
-  now.current = { fullScreen, onFullScreen, step, onResetZoom, letGo }
+  const { canvas, fragment } = args
+  const now = useRef<KeyState>(args)
+  now.current = args
 
   const onKeyName = useCallback(
     (pressed: string) => dispatchArtifactKey(pressed, now.current, canvas.current, fragment),
@@ -121,8 +125,7 @@ export function useArtifactPageKeys(
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!shouldHandleKeyEvent(event, canvas.current)) return
-      event.preventDefault()
-      onKeyName(event.key)
+      if (onKeyName(event.key) !== false) event.preventDefault()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)

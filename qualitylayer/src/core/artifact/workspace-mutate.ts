@@ -8,6 +8,7 @@ import { changeDraft, folderRevision } from "./deleted-drafts.ts"
 import { folderArtifactOf, lastingDocOf } from "./format.ts"
 import { LASTING_FIXED } from "./lasting-home.ts"
 import { guardPage } from "./page-lock.ts"
+import { changeLibraryReview } from "./review-deletion.ts"
 import type { ArtifactHome } from "./store.ts"
 import {
   type ArtifactMutation,
@@ -133,6 +134,7 @@ export async function runLockedMutation(
   for (const sibling of siblings) await ctx.fs.atomicWrite(sibling.path, sibling.content)
   if (change.action !== "delete") return commitArtifactWrite(prepared.data)
   await ctx.fs.remove(path)
+  await changeLibraryReview(ctx, home, file, { deleted: "permanent" })
   return ok({ file, revision: "0", deleted: true })
 }
 

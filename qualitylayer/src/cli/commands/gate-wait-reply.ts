@@ -4,6 +4,8 @@
 import { requestWorked, taskRequest } from "../../core/factory-runtime/person-request.ts"
 import { roundFeedback } from "../../core/gate/comment-listing.ts"
 import { recoverRound } from "../../core/gate/comment-round.ts"
+import { ANSWER_EACH } from "../../core/gate/comment-types.ts"
+import { takeArtifactReview } from "../../core/gate/comment-workers.ts"
 import { takeReviewQuestions } from "../../core/gate/comments.ts"
 import * as gate from "../../core/gate/gate.ts"
 import { pollGatePlanState } from "../../core/gate/gate-wait.ts"
@@ -136,6 +138,14 @@ async function decidedReply(ctx: Ctx, task: Task, current: gate.GateFile): Promi
 
 /** Comments the person left while the gate waits, taken so they are handed over once. */
 async function commentsReply(ctx: Ctx, task: Task, current: gate.GateFile): Promise<Reply | null> {
+  const onArtifacts = await takeArtifactReview(ctx, task)
+  if (onArtifacts.length > 0)
+    return {
+      decision: "comments",
+      target: current.target,
+      comments: onArtifacts,
+      then_do: `The person sent this on an artifact. ${ANSWER_EACH} Then run \`qualitylayer gate wait --json\` again.`,
+    }
   const comments =
     current.target === gate.FINAL
       ? await takeReviewQuestions(ctx, task)

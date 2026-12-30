@@ -109,8 +109,8 @@ function openPoint({ point, state, proof, left }: PointState): MissingItem[] {
 const isOpen = ({ answer, resolved, source, remark }: Comment): boolean =>
   [answer, resolved, source].every((each) => each === undefined) && remark.trim() !== ""
 
-const isSent = ({ delivered, build }: Comment, gateOpen: boolean): boolean =>
-  delivered === true || !gateOpen || build !== undefined
+const isSent = ({ delivered, build, artifactReview }: Comment, gateOpen: boolean): boolean =>
+  delivered === true || !gateOpen || build !== undefined || artifactReview === true
 
 /** A comment the person sent that nobody answered. Drafts and answers at an open gate wait for their decision. */
 const waits = (comment: Comment, gateOpen: boolean): boolean =>

@@ -12,8 +12,6 @@ import { createMemoryLookApi } from "../sidebar/look-api.ts"
 import { mount as mountTour } from "../tour/entry.tsx"
 import { tourExampleApi } from "../tour/example.ts"
 import { createDemoApi } from "./api.ts"
-import { createDemoArtifactFeedback } from "./artifact-feedback.ts"
-import { demoArtifactSource } from "./artifact-source.ts"
 import { installDemoFetch } from "./fetch.ts"
 import { homeDayFrom, withHomeDay } from "./home-day.ts"
 import { demoTaskHash } from "./identity.ts"
@@ -122,10 +120,6 @@ const look =
       : demo.look
 
 const screen = screenFrom(window.location.search)
-const artifactFeedback = createDemoArtifactFeedback({
-  localSource: (address) => demoArtifactSource(demo.api, address),
-  agentChanges: (address) => demo.artifactAgentChange(address.file),
-})
 const openTour = (at = 0) => {
   window.location.assign(demoTourLocation(window.location.href, at))
 }
@@ -154,7 +148,7 @@ function Demo() {
       {...(setup !== undefined ? { setup } : {})}
       runAdapter={runAdapter}
       onTour={openTour}
-      artifactFeedbackApi={artifactFeedback}
+      artifactFeedbackApi={demo.artifactFeedback}
     />
   )
   const page = screen === undefined ? undefined : handoverPage(screen)

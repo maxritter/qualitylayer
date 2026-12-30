@@ -1,7 +1,7 @@
 import { ARTIFACT_NAME } from "../core/artifact/format.ts"
 import { type Ctx, ok } from "../ctx.ts"
 import { resolveArtifactAgentContext } from "./artifact-agent.ts"
-import { type ArtifactFeedbackAction, artifactFeedbackRoute } from "./artifact-feedback.ts"
+import { artifactFeedbackRoute } from "./artifact-feedback.ts"
 import * as library from "./artifact-library.ts"
 import { newLasting } from "./artifact-new.ts"
 import * as artifacts from "./artifacts.ts"
@@ -31,8 +31,6 @@ export type ArtifactRouteContext = {
   browser?: artifacts.ArtifactBrowser
   mayChange?: boolean
 }
-
-const FEEDBACK_ACTIONS = new Set(["threads", "thread", "resolve", "reopen", "helper", "attachment"])
 
 async function projectLibraryPost(
   rc: ArtifactRouteContext,
@@ -185,13 +183,8 @@ async function dispatchArtifactItem(
       rc.method,
     )
   }
-  if (action === "feedback" && rc.rest[2] !== undefined && FEEDBACK_ACTIONS.has(rc.rest[2])) {
-    return artifactFeedbackRoute(
-      rc.ctx,
-      { scope: rc.scope, id: rc.id, file },
-      rc.rest[2] as ArtifactFeedbackAction,
-      rc.request,
-    )
+  if (action === "feedback" && rc.rest[2] === "review") {
+    return artifactFeedbackRoute(rc.ctx, { scope: rc.scope, id: rc.id, file }, rc.request)
   }
   const route = ITEM_ROUTES.get(rc.method)
   return route ? route(rc, file, action) : null

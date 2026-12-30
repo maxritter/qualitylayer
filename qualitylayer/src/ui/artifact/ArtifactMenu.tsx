@@ -8,8 +8,6 @@ import {
   ExternalLinkIcon,
   HistoryIcon,
   MaximizeIcon,
-  MonitorIcon,
-  SmartphoneIcon,
 } from "lucide-react"
 import type { ReactNode, Ref } from "react"
 import {
@@ -29,8 +27,6 @@ export type ArtifactMenuActions = {
   onSource?: (() => void) | undefined
   /** "20 min ago", beside Source and history. */
   updated: string
-  phone: boolean
-  onPhone?: (() => void) | undefined
   onFullScreen?: (() => void) | undefined
   onBrowser?: (() => void) | undefined
 }
@@ -43,8 +39,6 @@ export function ArtifactMenuItems({
   onCompare,
   onSource,
   updated,
-  phone,
-  onPhone,
   onFullScreen,
   onBrowser,
 }: ArtifactMenuActions) {
@@ -52,9 +46,6 @@ export function ArtifactMenuItems({
     [<CopyPlusIcon key="vary" aria-hidden="true" />, "Try a variation", onVary],
     [<Columns2Icon key="compare" aria-hidden="true" />, "Compare artboards", onCompare],
     [<HistoryIcon key="source" aria-hidden="true" />, "Source and history", onSource, updated],
-    phone
-      ? [<MonitorIcon key="wide" aria-hidden="true" />, "Show it at desktop width", onPhone]
-      : [<SmartphoneIcon key="phone" aria-hidden="true" />, "Show it at phone width", onPhone],
     [<MaximizeIcon key="full" aria-hidden="true" />, "Full screen", onFullScreen],
     [
       <ExternalLinkIcon key="browser" aria-hidden="true" />,

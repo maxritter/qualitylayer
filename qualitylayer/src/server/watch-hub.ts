@@ -154,6 +154,8 @@ const CLASSIFY_RULES: Array<[RegExp, StreamEvent["type"]]> = [
   [/[\\/]runs[\\/][^\\/]+[\\/](?:host|run|events|request-state)\.(?:json|jsonl)$/, "run-changed"],
   [/[\\/]runs[\\/][^\\/]+[\\/]turn-snapshots\.json$/, "turn-recorded"],
   [/[\\/]\.qualitylayer[\\/]artifacts[\\/]/, "artifact-changed"],
+  [/[\\/]tasks[\\/][^\\/]+[\\/]comments\.json$/, "artifact-changed"],
+  [/[\\/]artifact-review[\\/]comments\.json$/, "artifact-changed"],
   [ARTIFACT_FILES, "artifact-changed"],
   [APPROVAL_FILES, "live-changed"],
   [LIVE_FILES, "live-changed"],

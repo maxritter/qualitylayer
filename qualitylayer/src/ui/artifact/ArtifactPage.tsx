@@ -6,12 +6,14 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from "react"
 import { useCommandKeys } from "../kit/command-keys.ts"
 import { ArtifactCanvas } from "./ArtifactCanvas.tsx"
+import { ArtifactCommentsPanel } from "./ArtifactCommentsPanel.tsx"
 import type { ArtifactManager } from "./ArtifactManage.tsx"
 import { ArtifactPageBar } from "./ArtifactPageBar.tsx"
 import { ArtifactPageCanvas } from "./ArtifactPageCanvas.tsx"
 import { useArtifactPageKeys } from "./artifact-page-keys.ts"
 import type { ArtifactPageProps } from "./artifact-page-props.ts"
 import { type CanvasMode, DesignCanvas } from "./canvas/DesignCanvas.tsx"
+import { LastVisit } from "./LastVisit.tsx"
 import { type ArtifactViewer, useArtifactViewer } from "./use-artifact-viewer.ts"
 
 export type { ArtifactPageMark, ArtifactPageProps } from "./artifact-page-props.ts"
@@ -144,11 +146,17 @@ function PageOnCanvas({
       adding={selection.adding}
       places={viewer.places}
       onLocated={viewer.onLocated}
-      over={props.received?.draw({
-        located: viewer.located,
-        scale: view.scale,
-        file: folder.shownFile,
-      })}
+      comparing={viewer.comparison.open}
+      over={
+        <>
+          {viewer.review.draw(viewer.located, view.scale)}
+          {props.received?.draw({
+            located: viewer.located,
+            scale: view.scale,
+            file: folder.shownFile,
+          })}
+        </>
+      }
       pins={viewer.pins}
       tellRef={viewer.tellRef}
       onEdit={(said) => {
@@ -178,6 +186,7 @@ function PageOnCanvas({
       back={props.back}
       onClearRuntimeError={runtime.again}
       onLayout={viewer.setLayout}
+      onDrawn={viewer.comparison.drawn}
       onRuntimeError={runtime.setError}
       onTheme={view.setTheme}
       onAsk={feedback.askAbout}
@@ -206,6 +215,14 @@ function PageBody(props: {
   return <PageOnCanvas {...props} />
 }
 
+function leaveReview({ feedback, comparison, review }: ArtifactViewer) {
+  if (feedback.letGo()) return true
+  if (comparison.open) comparison.close()
+  else if (review.open) review.close()
+  else return false
+  return true
+}
+
 export function ArtifactPage(props: ArtifactPageProps) {
   const { artifact, collection, fullScreen, onFullScreen, panel } = props
   const viewer = useArtifactViewer(props)
@@ -218,7 +235,8 @@ export function ArtifactPage(props: ArtifactPageProps) {
     onFullScreen,
     step: view.step,
     onResetZoom: view.resetZoom,
-    letGo: viewer.feedback.letGo,
+    commentKey: viewer.review.key,
+    letGo: () => leaveReview(viewer),
   })
   useCommandKeys({ sidebar: fullScreen ? undefined : panel?.onToggle })
 
@@ -246,7 +264,13 @@ export function ArtifactPage(props: ArtifactPageProps) {
           {view.sectionProblem}
         </p>
       ) : null}
-      <PageBody viewer={viewer} props={props} onKey={onKey} />
+      <div className="ar-work">
+        {viewer.comparison.open ? <LastVisit viewer={viewer} /> : null}
+        <PageBody viewer={viewer} props={props} onKey={onKey} />
+        {viewer.review.open ? (
+          <ArtifactCommentsPanel located={viewer.located} review={viewer.review} />
+        ) : null}
+      </div>
     </div>
   )
 }

@@ -59,6 +59,8 @@ function formatDocumentComment(c: Comment): string {
     `Document: ${c.doc}${section}`,
     c.quote !== "" ? `The passage: ${c.quote}` : "",
     `Comment: ${c.remark}`,
+    c.artifactEdits ?? "",
+    ...(c.files ?? []).map((file) => `Attached file: ${JSON.stringify(file.path)}`),
     ...(c.from_someone_else ? [c.from_someone_else] : []),
   ]
     .filter((l) => l !== "")

@@ -74,7 +74,7 @@ export type AppRoutesProps = {
   updates: Updates
   artifactsOverview: ReturnType<typeof useArtifactsOverview>
   artifactsVersion: number
-  artifactFeedback: ArtifactFeedbackApi | undefined
+  artifactFeedback: Pick<ArtifactFeedbackApi, "context"> | undefined
   artifactRun: RunWindow | null
   bindArtifact: (address: ArtifactFeedbackAddress, title: string) => void
   width: number

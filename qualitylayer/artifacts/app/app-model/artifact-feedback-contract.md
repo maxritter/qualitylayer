@@ -1,5 +1,12 @@
 # Approved deliberate feedback on artifacts
 
+## Reviewing requests beside the canvas (30 December 2026)
+
+- **Comments** opens next to the Task or Library artifact. Its count includes open requests and requests the agent has addressed. Pins, the previous and next buttons, and J and K move through outstanding requests. Resolved requests remain in the panel and can be reopened.
+- Edit and selected passages use the existing agent delivery path. Each sent request keeps the exact source revision and places from when it was written, including when another revision lands while the field is open.
+- The agent can attach a note to a request and name the saved revision that addresses it. Resolve and Reopen belong to the reviewer and are independent of workflow decisions.
+- A pin follows its identified target. If a target is missing, the panel keeps its original label and revision, with no pin pointing elsewhere.
+
 ## One Edit (27 December 2026)
 
 Max approved the bars in `docs/artifacts/top-bars`. One **Edit** takes the place of Annotate and Edit, on an artifact and on a stop's page, by the same code. The Plan's screen preview and Verify's screens have their own button, **Comment**. The dated sections below still say Annotate or Feedback: the button is Edit on a page and Comment on those screens.

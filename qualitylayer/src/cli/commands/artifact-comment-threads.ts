@@ -5,6 +5,7 @@ import {
   artifactThreads,
   setArtifactThreadState,
 } from "../../core/artifact/feedback.ts"
+import { addressArtifactRequest, reviewThreads } from "../../core/artifact/review-comments.ts"
 import { type ArtifactFile, type ArtifactHome, commentsHolder } from "../../core/artifact/store.ts"
 import { failure } from "../../core/artifact/workspace.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
@@ -29,9 +30,17 @@ export async function resolvedCommentsSub(
   entry: ArtifactFile,
   page: ArtifactFile,
 ): Promise<Result<unknown>> {
-  const threads = await artifactThreads(ctx, commentsHolder(ctx, home), page.file)
-  const resolved = threads.filter((thread) => thread.state === "resolved")
-  return ok({ artifact: entry.name, file: page.file, resolved: resolved.map(threadRow) })
+  const threads =
+    home.scope === "task" ? await artifactThreads(ctx, commentsHolder(ctx, home), page.file) : []
+  const resolved = threads.filter(
+    (thread) => thread.state === "resolved" && !thread.comments[0]?.artifactReview,
+  )
+  const review = await reviewCommentRows(ctx, home, page.file, true)
+  return ok({
+    artifact: entry.name,
+    file: page.file,
+    resolved: [...resolved.map(threadRow), ...review],
+  })
 }
 
 type Asked = { action: string | undefined; id: string; words: string }
@@ -82,4 +91,57 @@ export async function threadCommentSub(
   } catch (cause) {
     return failure(cause)
   }
+}
+
+export async function addressCommentSub(
+  ctx: Ctx,
+  home: ArtifactHome,
+  entry: ArtifactFile,
+  page: ArtifactFile,
+  { rest, flags }: { rest: string[]; flags: ArtifactFlags },
+): Promise<Result<unknown>> {
+  const [, id, ...more] = rest
+  const { revision, note } = flags
+  if (!id || more.length || typeof revision !== "string")
+    return badArgs(
+      'Use artifact comments <name> address <id> --revision <saved revision> --note "<what changed>" [--page <page>].',
+    )
+  if (typeof note !== "string" || !note.trim() || note.length > 10_000)
+    return badArgs('Use --note "<what changed>" to describe this revision.')
+  try {
+    const addressed = await addressArtifactRequest(ctx, home, page.file, {
+      id,
+      revision,
+      note: note.trim(),
+    })
+    return ok({ artifact: entry.name, id, addressed, state: "open" })
+  } catch (cause) {
+    return failure(cause)
+  }
+}
+
+export async function reviewCommentRows(
+  ctx: Ctx,
+  home: ArtifactHome,
+  file: string,
+  resolved = false,
+) {
+  return (await reviewThreads(ctx, home, file))
+    .filter(
+      (thread) => thread.comments[0]?.artifactReview && (thread.state === "resolved") === resolved,
+    )
+    .map((thread) => {
+      const root = thread.comments[0]
+      return {
+        id: thread.id,
+        state: thread.state,
+        file: thread.doc,
+        remark: root?.remark,
+        ...(root?.artifactEdits ? { edits: root.artifactEdits } : {}),
+        spot: root?.spot,
+        revision: root?.artifactRevision,
+        addressed: root?.artifactResponse,
+        files: root?.files,
+      }
+    })
 }

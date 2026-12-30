@@ -40,6 +40,7 @@ import type { RunAttachments } from "./runs.ts"
 import { artifactRoute } from "./serve-artifacts.ts"
 import { handleSettingsApiRoute } from "./serve-settings-routes.ts"
 import { eventStreamResponse } from "./serve-stream.ts"
+import { commentAuthorRefusal } from "./serve-task-writes.ts"
 import { type ServerLifecycle, serverPortRoute } from "./server-port.ts"
 import { sessionsCommandRoute } from "./sessions-command.ts"
 import { shareRoute } from "./share-routes.ts"
@@ -169,6 +170,10 @@ async function handleProjectApiRoute(
   const projectId = parts[2]
   if (parts[3] === "board") return projectBoardRoute(deps, parts, request, url, mayChange)
   if (projectId !== undefined && parts[3] === "artifacts") {
+    if (parts[5] === "feedback" && parts[6] === "review") {
+      const refused = commentAuthorRefusal(deps.checked, request)
+      if (refused) return refused
+    }
     const answer = await artifactRoute({
       ctx: deps.ctx,
       thumbs: deps.thumbs,

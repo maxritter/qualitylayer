@@ -83,11 +83,15 @@ export async function withinBodyLimit(request: Request, path: string): Promise<R
   }
 }
 
-export async function readArtifactInput(request: Request, field: "comment" | "action") {
+export async function readArtifactInput(
+  request: Request,
+  field: "comment" | "action",
+  textLimit = 24000,
+) {
   const multipart = request.headers.get("content-type")?.startsWith("multipart/form-data")
   const bytes = await readArtifactBody(
     request,
-    multipart ? MAX_ATTACHMENT_BYTES * MAX_ATTACHMENTS + 24000 : 24000 * 4,
+    multipart ? MAX_ATTACHMENT_BYTES * MAX_ATTACHMENTS + textLimit : textLimit * 4,
   )
   const files: Incoming[] = []
   let text: string
@@ -110,7 +114,7 @@ export async function readArtifactInput(request: Request, field: "comment" | "ac
       files.push({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) })
     }
   } else text = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
-  if (text.length > 24000) throw new ArtifactBodyError("The artifact request is too long.")
+  if (text.length > textLimit) throw new ArtifactBodyError("The artifact request is too long.")
   const body = JSON.parse(text) as unknown
   if (!body || typeof body !== "object" || Array.isArray(body))
     throw new ArtifactBodyError("Expected an artifact request object.")

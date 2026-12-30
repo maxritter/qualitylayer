@@ -26,5 +26,9 @@ export async function packPage(dir: string, page: string, html?: string): Promis
   return packed.ok ? packed.data : packed
 }
 
-export const packFolderPage = (dir: string, page: string): Promise<Result<Packed>> =>
-  keptPage(dir, page, () => packPage(dir, page))
+export const packFolderPage = (
+  dir: string,
+  page: string,
+  source?: { html: string; revision: string },
+): Promise<Result<Packed>> =>
+  keptPage(dir, page, () => packPage(dir, page, source?.html), source?.revision)

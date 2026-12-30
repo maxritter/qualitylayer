@@ -30,7 +30,7 @@ export {
   taskHome,
   thumbOf,
 } from "./artifacts-list.ts"
-export { artifactPage, type Located, locateArtifact } from "./artifacts-locate.ts"
+export { artifactPage, locateArtifact } from "./artifacts-locate.ts"
 export {
   artifactRevisionPage,
   artifactThumb,

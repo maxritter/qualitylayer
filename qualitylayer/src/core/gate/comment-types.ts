@@ -122,6 +122,11 @@ export type Comment = {
   spot?: ArtifactAnchor
   /** Exact source the person was viewing; never inferred from a later file timestamp. */
   artifactRevision?: string
+  artifactReview?: true
+  artifactReviewTrash?: string
+  artifactEdits?: string
+  /** The saved source that addresses the request, still awaiting the reviewer. */
+  artifactResponse?: { id: string; revision: string; note: string; reopened?: true }
   /** The person resolved this comment on an artifact: it folds under Resolved. */
   resolved?: number
   /** Files the person attached: images, PDFs and text the agent opens by their path. */
@@ -144,6 +149,11 @@ export type CommentInput = {
   seen?: string
   pin?: string
 }
+
+export const ANSWER =
+  '`qualitylayer comments resolve <id> --answer "<what changed, or why nothing had to>"`'
+/** A request on an artifact ends with an answer the person can read beside it. */
+export const ANSWER_EACH = `Do what it asks, then answer each with ${ANSWER}.`
 
 export const COMMENT_PLACEMENT_THEN_DO =
   "Use spot for a page and anchor or build for code. Apply a document passage comment only where it uniquely matches. If where.section is null for a quoted passage, reply naming where.original and ask the person to point again; change nothing on a guess."

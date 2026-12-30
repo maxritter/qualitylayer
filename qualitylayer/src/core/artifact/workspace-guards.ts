@@ -4,7 +4,8 @@ import { readComments } from "../gate/comments.ts"
 import { ARTIFACT_SOURCE_MAX_BYTES, ARTIFACT_SOURCE_TOO_LARGE } from "../home-caps.ts"
 import { readTeamComments } from "../team/comments.ts"
 import { guardPage } from "./page-lock.ts"
-import { type ArtifactHome, commentsHolder } from "./store.ts"
+import { reviewHolder, sameArtifact } from "./review-holder.ts"
+import type { ArtifactHome } from "./store.ts"
 import {
   type ArtifactMutation,
   artifactAnchor,
@@ -42,10 +43,10 @@ async function checkRenameComments(
   home: ArtifactHome,
   file: string,
 ): Promise<Result<void>> {
-  if (home.scope !== "task") return ok(undefined)
-  const own = await readComments(ctx, commentsHolder(ctx, home))
-  const team = await readTeamComments(ctx, home)
-  return [...own, ...team].some((comment) => comment.doc === file)
+  const own = await readComments(ctx, await reviewHolder(ctx, home))
+  const team = home.scope === "task" ? await readTeamComments(ctx, home) : []
+  return own.some((c) => !c.artifactReviewTrash && sameArtifact(c.doc, file)) ||
+    team.some((c) => sameArtifact(c.doc, file))
     ? bad(
         "Comments refer to this filename. Change the title instead, or duplicate the artifact and keep the original.",
       )

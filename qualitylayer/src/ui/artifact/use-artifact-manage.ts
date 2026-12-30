@@ -10,6 +10,7 @@ import type {
 } from "../../core/artifact/workspace.ts"
 import type { Api, ArtifactWhere } from "../api.ts"
 import type { ArtifactManager } from "./ArtifactManage.tsx"
+import { forgetArtifactVisits } from "./visit-store.ts"
 
 async function fetchProvenance(
   api: Api,
@@ -40,6 +41,22 @@ function offerRestore({ api, where, file, onChanged }: ArtifactManager, revision
   })
 }
 
+async function writeChange(
+  manager: ArtifactManager,
+  mutation: ArtifactMutation,
+  mutate: NonNullable<Api["artifactMutate"]>,
+) {
+  const { where, file } = manager
+  const rename = mutation.action === "rename"
+  if (rename) manager.onRenaming?.(true)
+  const changed = await mutate(where, file, mutation).catch((cause: unknown) => {
+    if (rename) manager.onRenaming?.(false)
+    throw cause
+  })
+  if (rename && changed.file === file) manager.onRenaming?.(false)
+  return changed
+}
+
 async function applyArtifactMutation(args: {
   manager: ArtifactManager
   mutation: ArtifactMutation
@@ -51,7 +68,12 @@ async function applyArtifactMutation(args: {
   const { manager, mutation, onClose, applySource, setProvenance, setNotice } = args
   const { api, where, file, onChanged } = manager
   if (!api.artifactMutate) return
-  const changed = await api.artifactMutate(where, file, mutation)
+  const changed = await writeChange(manager, mutation, api.artifactMutate)
+  if (changed.deleted || changed.file !== file) {
+    const folder = mutation.action === "deleteDraft" ? folderArtifactOf(file) : null
+    if (folder) forgetArtifactVisits(where, `${folder.root}/${folder.name}`, true)
+    else forgetArtifactVisits(where, file)
+  }
   onChanged(changed.file, changed.deleted)
   if (changed.deleted && folderArtifactOf(file)) offerRestore(manager, mutation.expected)
   if (changed.deleted || changed.file !== file) {

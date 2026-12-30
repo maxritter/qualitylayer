@@ -1,5 +1,6 @@
 import { toast } from "sonner"
 import type { ArtifactAnchor } from "../../core/artifact/format.ts"
+import { shownArtifactRevision } from "../../core/artifact/review-revision.ts"
 import type {
   ContextDraftTarget,
   ContextualRequest,
@@ -173,15 +174,17 @@ export function libraryArtifactMark({
     ...(mark.canvas ? { canvas: mark.canvas } : {}),
     context: async (): Promise<ContextualRequest> => {
       const { artifact, read } = projectArtifact(target, api, WORDS_KEPT)
-      // A revision landed under the open field: its places point at the page that was.
-      if (mark.current && !mark.current()) throw new Error("The page changed · Select again")
       const file = mark.file ?? artifact.file
-      const context = await read({ scope: artifact.scope, id: artifact.id }, file)
+      const stamped = mark.reviewRevision ?? shownArtifactRevision(mark.html)
+      if (!stamped && mark.current && !mark.current())
+        throw new Error("The page changed · Select again")
+      // Launch validation uses the whole live artifact witness; the request record keeps the seen page.
+      const { revision } = await read({ scope: artifact.scope, id: artifact.id }, file)
       return {
         target: { ...artifact },
         title,
         page: file,
-        revision: context.revision,
+        revision,
         ...(mark.section ? { section: mark.section } : {}),
         spot: { x: mark.x, y: mark.y },
         ...(sized && mark.mark !== "spot"

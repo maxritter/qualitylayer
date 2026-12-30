@@ -40,14 +40,9 @@ const READY_HANDLERS = {
     await page.getByTestId("library-preview-frame").waitFor({ state: "visible" });
     await page.getByTestId("library-preview-frame").frameLocator("iframe").getByText(/Every switch is audited/).first().waitFor({ state: "visible" });
   },
-  "artifacts-open": async (page, phone) => {
+  "artifacts-open": async (page) => {
     await page.getByTestId("artifact-header").waitFor({ state: "visible" });
     await page.frameLocator('[data-testid="artifact-page-frame"]').getByText("How a request travels", { exact: true }).waitFor({ state: "visible" });
-    if (phone) {
-      await page.getByTestId("artifact-actions").click();
-      await page.getByRole("menuitem", { name: "Show it at phone width", exact: true }).click();
-      await page.getByTestId("artifact-canvas").evaluate((element) => element.scrollTo({ left: 0, top: 0, behavior: "instant" }));
-    }
   },
   board: async (page, phone) => {
     const idea = page.getByText("Export a month of invoices at once", { exact: true });

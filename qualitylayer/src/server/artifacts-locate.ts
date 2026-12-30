@@ -3,7 +3,7 @@ import { folderArtifactOf, LASTING_ARTIFACTS, lastingDocOf } from "../core/artif
 import { readLasting } from "../core/artifact/lasting.ts"
 import { lastingHome } from "../core/artifact/lasting-home.ts"
 import { type ArtifactHome, artifactPath } from "../core/artifact/store.ts"
-import { artifactAnchor, readArtifactSource, safeArtifactPath } from "../core/artifact/workspace.ts"
+import { readArtifactSource } from "../core/artifact/workspace.ts"
 import { isArtifactDoc } from "../core/gate/comments.ts"
 import { showStopPage } from "../core/stop/decision.ts"
 import { pageForFrame } from "../core/stop/fill.ts"
@@ -17,7 +17,7 @@ import { withBridge } from "./artifact-bridge.ts"
 import { packFolderPage } from "./artifact-pack.ts"
 import { findProject, projectHomes, taskHome, taskHomes } from "./artifacts-list.ts"
 
-export type Located = { home: ArtifactHome; path: string; repoId: string; folder: string }
+type Located = { home: ArtifactHome; path: string; repoId: string; folder: string }
 
 async function locateTaskArtifact(ctx: Ctx, id: string, file: string): Promise<Result<Located>> {
   const found = await locate(ctx, id)
@@ -101,29 +101,6 @@ export async function locateArtifact(
 }
 
 /**
- * A page of an artifact that is a folder, packed into one page: its stylesheets, scripts, fonts and
- * pictures inside it, so the frame's sandbox and policy stay as they are. The folder is walked link by
- * link first; an artifact never reads past a symbolic link.
- */
-async function folderPage(
-  ctx: Ctx,
-  found: Located,
-  page: string,
-): Promise<Result<{ html: string }>> {
-  const dir = dirname(found.path)
-  try {
-    await safeArtifactPath(ctx, artifactAnchor(found.home), dir)
-  } catch (cause) {
-    return err({
-      code: "bad_args",
-      message: cause instanceof Error ? cause.message : String(cause),
-    })
-  }
-  const packed = await packFolderPage(dir, page)
-  return packed.ok ? ok({ html: packed.data.html }) : packed
-}
-
-/**
  * The page of one of the task's stops: its recorded pictures filled in, and the version it is, which a
  * decision on it names. Null for any other artifact.
  */
@@ -149,20 +126,13 @@ export async function artifactPage(
   if (!found.ok) return found
   const own = scope === "task" ? await stopPage(ctx, id, file) : null
   if (own !== null) return ok({ html: own })
-  const page = await wholePage(ctx, found.data, file)
-  return page.ok ? ok({ html: withBridge(page.data.html) }) : page
-}
-
-async function wholePage(
-  ctx: Ctx,
-  found: Located,
-  file: string,
-): Promise<Result<{ html: string }>> {
+  const { home, path } = found.data
+  const source = await readArtifactSource(ctx, home, file)
+  if (!source.ok) return source
   const named = folderArtifactOf(file)
-  if (named !== null) return folderPage(ctx, found, named.page)
-  const read = await readArtifactSource(ctx, found.home, file)
-  // Only the known agent instruction preamble is removed; artifact copy stays intact.
-  return read.ok ? ok({ html: withoutNotice(read.data.html) }) : read
+  const page = named ? await packFolderPage(dirname(path), named.page, source.data) : source
+  if (!page.ok) return page
+  return ok({ html: withBridge(withoutNotice(page.data.html), source.data.revision) })
 }
 
 /**

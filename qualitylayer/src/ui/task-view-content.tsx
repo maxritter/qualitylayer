@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { TaskArtifactFrame } from "./task-view-artifact.tsx"
 import { type TaskAsides, taskAsides } from "./task-view-asides.tsx"
 import { TaskPage } from "./task-view-page.tsx"
@@ -9,7 +10,9 @@ function TaskArtifactPage({
   parts,
   asides,
   file,
+  cover,
 }: {
+  cover: (hide: boolean) => void
   parts: TaskViewParts
   asides: TaskAsides
   file: string
@@ -37,6 +40,7 @@ function TaskArtifactPage({
       version={props.version + c.slow + props.artifacts}
       go={go}
       railOpen={railOpen}
+      cover={cover}
       closeSidebar={c.sidebarState.closeSidebar}
       reopenSidebar={c.sidebarState.reopenSidebar}
       fullScreen={fullScreen}
@@ -51,9 +55,24 @@ function TaskArtifactPage({
 }
 
 export function TaskViewContent(props: TaskViewProps) {
-  const parts = useTaskViewParts(props)
+  // Comments can borrow the sidebar's space without changing the saved task layout.
+  const [covered, cover] = useState(false)
+  const parts = useTaskViewParts(
+    covered
+      ? {
+          ...props,
+          railOpen: false,
+          onRail: (open) => {
+            cover(false)
+            props.onRail(open)
+          },
+        }
+      : props,
+  )
   const asides = taskAsides(parts)
   const file = parts.c.artifactFile
-  if (file !== null) return <TaskArtifactPage parts={parts} asides={asides} file={file} />
+  if (covered && file === null) cover(false)
+  if (file !== null)
+    return <TaskArtifactPage cover={cover} parts={parts} asides={asides} file={file} />
   return <TaskPage parts={parts} asides={asides} />
 }

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { type Artifact, folderArtifactOf } from "../../core/artifact/format.ts"
 import type { Api } from "../api.ts"
+import { forgetArtifactVisits } from "../artifact/visit-store.ts"
 import type { Route } from "../hooks.ts"
 import { deleteFavorite, personalFavoriteKey } from "./favorites.ts"
 import { DetailsDialog, LibraryProblem, libraryErrorMessage } from "./LibraryDialogs.tsx"
@@ -83,6 +84,13 @@ function DeleteDraft({ props, onClose }: { props: OpenDraft; onClose: () => void
     setProblem(null)
     try {
       const removed = await draft.remove()
+      const where = { scope: artifact.scope, id: props.owner }
+      const folder = folderArtifactOf(artifact.file)
+      forgetArtifactVisits(
+        where,
+        folder ? `${folder.root}/${folder.name}` : artifact.file,
+        !!folder,
+      )
       props.onDeleted?.()
       reload()
       toast.success(`Deleted “${artifact.title}”.`, {
@@ -156,6 +164,9 @@ function DraftDetails({
   const draft = draftWriter(props)
   const rename = async (title: string, purpose: string) => {
     await draft.rename(title, purpose)
+    const where = { scope: artifact.scope, id: owner }
+    const folder = folderArtifactOf(artifact.file)
+    forgetArtifactVisits(where, folder ? `${folder.root}/${folder.name}` : artifact.file, !!folder)
     onRenamed?.()
     reload()
     toast.success(`Renamed to “${title}”`)

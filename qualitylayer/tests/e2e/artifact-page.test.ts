@@ -2,6 +2,7 @@
 // This catches the old preview dialog accidentally remaining wired into the new step pages.
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
+import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { inCode } from "../../src/core/text-boundaries.ts"
 import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
@@ -168,6 +169,67 @@ test.skipIf(skip || macRunner)(
   },
 )
 
+/** Direct edits may leave no server history. The visited packed copy survives a reload and page switch. */
+async function compareFolderVisits(page: Page) {
+  const folder = join(fixtureDir, "artifacts", "review-checkout")
+  await mkdir(folder, { recursive: true })
+  const head = '<link rel="stylesheet" href="style.css">'
+  await Bun.write(
+    join(folder, "index.html"),
+    `<!doctype html><title>Review checkout</title>${head}<h1>Checkout</h1>`,
+  )
+  await Bun.write(
+    join(folder, "details.html"),
+    `<!doctype html><title>Review details</title>${head}<h1>Checkout details</h1>`,
+  )
+  const css = join(folder, "style.css")
+  await Bun.write(css, "h1{--checkout-color-witness:first;color:rgb(18,30,42)}")
+  const route = (file: string) =>
+    `#/task/${encodeURIComponent(id)}/${encodeURIComponent(`artifacts/review-checkout/${file}.html`)}`
+  const current = "document.querySelector('.dm-workspace iframe.dg-frame')"
+  const move = (file: string) => page.evaluate(`location.hash=${inCode(route(file))}`)
+  await move("index")
+  await page.waitFor(`${current}?.srcdoc.includes('--checkout-color-witness:first')`)
+  await layoutSettled(page)
+
+  await Bun.write(css, "h1{--checkout-color-witness:second;color:rgb(42,30,18)}")
+  await page.reload()
+  await page.waitFor(`${current}?.srcdoc.includes('--checkout-color-witness:second')`)
+  const compare = '[data-testid="artifact-compare"]'
+  const earlier = `document.querySelector('iframe[title="Last seen"]')`
+  const openCompare = async () => {
+    await page.waitFor(
+      `document.querySelector(${inCode(compare)})?.getAttribute('aria-label')?.includes('v1–2')`,
+    )
+    await page.click(compare)
+    await page.waitFor(`${earlier}?.srcdoc.includes('--checkout-color-witness:first')`)
+    expect(
+      await page.evaluate<boolean>(`${earlier}.style.transform === ${current}.style.transform`),
+    ).toBe(true)
+  }
+  await openCompare()
+  await page.click(compare)
+
+  await move("details")
+  await page.waitFor(`${current}?.srcdoc.includes('<h1>Checkout details</h1>')`)
+  await move("index")
+  await page.waitFor(`${current}?.srcdoc.includes('<h1>Checkout</h1>')`)
+  await openCompare()
+  await page.reload()
+  await page.waitFor(`${current}?.srcdoc.includes('--checkout-color-witness:second')`)
+  await openCompare()
+  // The page moves on beside it: the version chosen stays where it is, until the person closes it.
+  await page.evaluate(`${earlier}.dataset.kept = "yes"`)
+  await Bun.write(css, "h1{--checkout-color-witness:third;color:rgb(9,9,9)}")
+  await page.waitFor(`${current}?.srcdoc.includes('--checkout-color-witness:third')`)
+  await layoutSettled(page)
+  expect(await page.evaluate<string>(`${earlier}?.dataset.kept ?? "closed"`)).toBe("yes")
+  await page.click(compare)
+  await page.waitFor(
+    `document.querySelector(${inCode(compare)})?.getAttribute('aria-label')?.includes('v2–3')`,
+  )
+}
+
 test.concurrent.skipIf(skip)(
   "the Plan preview opens the viewer, zooms, enters full screen and returns",
   async () => {
@@ -238,7 +300,7 @@ test.concurrent.skipIf(skip)(
       )
       await page.click('[data-open-full-size="true"]')
       await page.waitFor("document.querySelector('[data-testid=\"artifact-page\"]')")
-      // Zoom, theme and Edit always stand in the bar.
+      // Width reflows the preview independently of magnification.
       await layoutSettled(page)
       expect(
         await page.evaluate<boolean>(
@@ -274,6 +336,15 @@ test.concurrent.skipIf(skip)(
           "document.querySelector('[data-testid=artifact-zoom]').textContent.trim()",
         )
       expect(await readout()).toMatch(/%$/)
+      const zoomed = await readout()
+      await page.click("[data-testid=artifact-width]")
+      await page.click(".ar-width button[aria-pressed]:nth-of-type(2)")
+      await page.waitFor(
+        "document.querySelector('.dm-workspace iframe.dg-frame')?.style.width==='768px'",
+      )
+      expect(await readout()).toBe(zoomed)
+      await page.click("[data-testid=artifact-width]")
+      await page.click(".ar-width button[aria-pressed]:first-of-type")
       await page.click("[data-testid=artifact-zoom]")
       expect(await readout()).toBe("Fit")
       await layoutSettled(page)
@@ -291,6 +362,7 @@ test.concurrent.skipIf(skip)(
       await page.waitFor(
         "document.querySelector('[data-testid=document-workspace] [data-testid=artifact-preview]')",
       )
+      await compareFolderVisits(page)
       expect(page.errors).toEqual([])
     } finally {
       await browser.close()

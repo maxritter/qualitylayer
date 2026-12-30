@@ -4,6 +4,11 @@
 // size, its parts, the words selected and, once the person arms Feedback, the spot or area they marked.
 
 import { SET_PAGE_THEME } from "../core/artifact/page-theme.ts"
+import {
+  ARTIFACT_REVISION_ATTRIBUTE,
+  artifactRevisionMark,
+  withoutArtifactRevision,
+} from "../core/artifact/review-revision.ts"
 import { firstTag } from "../core/spans.ts"
 import { PAGE_EDIT } from "./artifact-bridge-edit.ts"
 import {
@@ -47,6 +52,8 @@ export const BRIDGE = `(() => {
   const failed = (value) => { let message; try { message = String(value && value.message || value || "The artifact's script failed"); } catch (_) { message = "The artifact's script failed"; } post({ kind: "runtime-error", message: message.slice(0, 600) }); };
   addEventListener("error", (event) => { if (event.message) failed(event.message); });
   addEventListener("unhandledrejection", (event) => failed(event.reason));
+  const DIAGRAM = "[data-ql-diagram]";
+  const DIAGRAM_NODE = "g.node[data-ql-part]";
   let panning = false;
   // At the page's first layout and again once it has loaded, so the App has a picture of the
   // revision it shows before the next one lands, however soon that is.
@@ -149,9 +156,9 @@ ${PAGE_HEIGHT}${PAGE_HEADINGS}${PAGE_WINDOWS}  let last = "";
       if (Number.isFinite(bottom) && bottom > 0) size.contentHeight = Math.min(size.height, Math.ceil(bottom + (parseFloat(getComputedStyle(content).paddingBottom) || 0)));
     }
     const text = JSON.stringify(Object.assign({ size, sections: parts() }, declared.length ? { states: declared, state: shownState } : {}, full ? { headings: headings(), code: codePlaces().map(({ path, top }) => ({ path, top })) } : {}));
+    try { answerPlaces(); } catch (_) {}
     if (text === last) return;
     last = text;
-    try { answerPlaces(); } catch (_) {}
     post(Object.assign({ kind: "layout" }, JSON.parse(text)));
     if (!snapped) { snapped = true; try { snapshot(); } catch (_) {} }
     parent.postMessage({ type: "qualitylayer:height", height: size.height }, "*");
@@ -168,14 +175,16 @@ ${PAGE_HEIGHT}${PAGE_HEADINGS}${PAGE_WINDOWS}  let last = "";
     const ro = new ResizeObserver(soon);
     ro.observe(document.documentElement);
     if (document.body) ro.observe(document.body);
-    const PARTS = "[data-screen-label][id],[data-ql-state],[data-ql-code]";
+    const PARTS = "[data-screen-label][id],[data-ql-state],[data-ql-code]," + DIAGRAM + "," + DIAGRAM_NODE;
     const containsPart = (node) => node instanceof Element && (node.matches(PARTS) || node.querySelector(PARTS));
     const mo = new MutationObserver((changes) => {
       if (changes.some((change) => change.type === "attributes"
-        ? change.attributeName === "data-screen-label" || change.attributeName === "data-ql-state" || change.target.hasAttribute("data-screen-label")
+        ? change.attributeName === "data-screen-label" || change.attributeName === "data-ql-state" || change.target.hasAttribute("data-screen-label") || change.target.matches(DIAGRAM_NODE) || change.attributeName === "data-ql-part"
         : [...change.addedNodes, ...change.removedNodes].some(containsPart))) soon();
     });
-    mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["id", "data-screen-label", "data-ql-state"] });
+    mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["id", "data-screen-label", "data-ql-state", "data-ql-part", "transform"] });
+    // The diagram can scroll without moving any of the page's other content.
+    addEventListener("scroll", (event) => { if (event.target.matches?.(DIAGRAM)) soon(); }, true);
     const wo = new MutationObserver(() => lookForWindows());
     watchWindows(wo);
     addEventListener("pagehide", (event) => { if (event.persisted) return; ro.disconnect(); mo.disconnect(); wo.disconnect(); });
@@ -222,7 +231,7 @@ ${PAGE_HEIGHT}${PAGE_HEADINGS}${PAGE_WINDOWS}  let last = "";
   };
   const pickTarget = (el) => {
     if (!el || !el.matches) return el;
-    const found = closestDeep(el, "[id],[data-testid],button,a,input,select,textarea,[role],section,article,header,nav,form,table");
+    const found = diagramNodeOf(el) || closestDeep(el, "[id],[data-testid],button,a,input,select,textarea,[role],section,article,header,nav,form,table");
     return found && found !== document.documentElement && found !== document.body ? found : el;
   };
   // In select mode a click points at the element itself when it shows something (a heading, a line of
@@ -230,7 +239,7 @@ ${PAGE_HEIGHT}${PAGE_HEADINGS}${PAGE_WINDOWS}  let last = "";
   const PLACE = "[data-ql-canvas-key],[data-ql-name],[data-screen-label],[id],[data-testid],[aria-label],button,a,input,select,textarea,[role],label,h1,h2,h3,h4,h5,h6,p,li,td,th,img,svg,section,article,header,nav,footer,main,aside,form,fieldset,table,ul,ol,dialog,figure";
   const placeOf = (el) => {
     if (!el || !el.matches) return el;
-    const found = closestDeep(el, PLACE);
+    const found = diagramNodeOf(el) || closestDeep(el, PLACE);
     return found && found !== document.documentElement && found !== document.body ? found : pickTarget(el);
   };
   const KIND = { button: "Button", a: "Link", input: "Field", select: "Field", textarea: "Field", label: "Label", form: "Form", fieldset: "Group", section: "Section", article: "Card", nav: "Navigation", header: "Header", footer: "Footer", main: "Main", aside: "Aside", table: "Table", tr: "Row", td: "Cell", th: "Cell", li: "Item", ul: "List", ol: "List", img: "Image", svg: "Image", figure: "Figure", dialog: "Dialog", h1: "Heading", h2: "Heading", h3: "Heading", h4: "Heading", h5: "Heading", h6: "Heading", p: "Text" };
@@ -238,6 +247,7 @@ ${PAGE_HEIGHT}${PAGE_HEADINGS}${PAGE_WINDOWS}  let last = "";
   // A place in words: the author's name for it, or its kind and a few of its own words ("Button · Pay €29").
   const nameOf = (el) => {
     if (!el || !el.getAttribute) return "";
+    if (diagramNodeOf(el) === el) return nodeLabel(el);
     const given = el.getAttribute("data-ql-name") || el.getAttribute("data-screen-label");
     if (given) return short(given, 60);
     const role = el.getAttribute("role");
@@ -294,6 +304,7 @@ ${PAGE_HEIGHT}${PAGE_HEADINGS}${PAGE_WINDOWS}  let last = "";
 ${PAGE_PLACES}${PAGE_EDIT}  const describe = (raw) => {
     const el = pickTarget(raw);
     if (!el || !el.tagName) return null;
+    if (diagramNodeOf(el) === el) return diagramTarget(el);
     const id = el.id ? flat(el.id, 160) : "";
     const testId = el.getAttribute ? flat(el.getAttribute("data-testid") || "", 160) : "";
     const tag = String(el.tagName || "").toLowerCase().slice(0, 32);
@@ -391,9 +402,10 @@ ${PAGE_PLACES}${PAGE_EDIT}  const describe = (raw) => {
   const showHoverTag = (el) => {
     dropHoverTag();
     const info = describe(el);
-    if (!info || !info.selector) return;
+    const name = info?.diagramNode ? info.text : info?.selector;
+    if (!name) return;
     const r = el.getBoundingClientRect();
-    const said = selecting ? nameOf(el) || info.selector : info.selector;
+    const said = selecting ? nameOf(el) || name : name;
     hoverTag = document.createElement("div");
     hoverTag.setAttribute("aria-hidden", "true");
     hoverTag.setAttribute("data-ql-bridge-ui", "1");
@@ -717,25 +729,31 @@ ${CODE_LINKS}  const canScroll = (target, x, y) => {
     const offset = offsets[event.key];
     if (panning && !full && offset && !canScroll(t, offset[0], offset[1])) { post({ kind: "key", key: event.key }); event.preventDefault(); return; }
     if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && offset && !canScroll(t, offset[0], offset[1])) { post({ kind: "key", key: event.key }); event.preventDefault(); return; }
+    if (!event.shiftKey && !event.isComposing && ["j", "k"].includes(event.key)) { post({ kind: "key", key: event.key }); return; }
     if (["c", "C", "f", "F", "Escape", "+", "=", "-", "0"].includes(event.key)) { post({ kind: "key", key: event.key }); if (event.key === "Escape") event.preventDefault(); }
   }, true);
 })();`
 
+const bridgeScript = (stamped: boolean): string =>
+  `<script${stamped ? ` ${ARTIFACT_REVISION_ATTRIBUTE}` : ""}>${BRIDGE}</script>`
+
 /** Install diagnostics before authored scripts can throw, with the no-network policy first. */
-export function withBridge(html: string): string {
-  const script = `<script>${BRIDGE}</script>`
+export function withBridge(html: string, revision?: string): string {
+  const script = bridgeScript(revision !== undefined)
   const head = firstTag(html, /<head(?=[\s/>])/i)
   const at = head ? head.to : (html.match(/^\s*<!doctype[^>]*>/i)?.[0].length ?? 0)
   const placed = `${html.slice(0, at)}${script}${html.slice(at)}`
-  return withPolicy(placed)
+  const stamped = revision === undefined ? placed : placed + artifactRevisionMark(revision)
+  return withPolicy(stamped)
 }
 
 /** The page as its file holds it: `withBridge` undone exactly, so writing it back changes nothing else. */
 export function withoutBridge(html: string): string {
-  let out = html
+  const stamped = html.includes(bridgeScript(true))
+  let out = stamped ? withoutArtifactRevision(html) : html
   for (const added of [
     `<meta http-equiv="Content-Security-Policy" content="${ARTIFACT_PAGE_CSP}">`,
-    `<script>${BRIDGE}</script>`,
+    bridgeScript(stamped),
   ]) {
     const at = out.indexOf(added)
     if (at !== -1) out = out.slice(0, at) + out.slice(at + added.length)

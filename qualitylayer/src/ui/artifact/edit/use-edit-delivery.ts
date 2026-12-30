@@ -2,7 +2,7 @@
 // what became of it is said in the bar. What did not arrive stays on the page.
 
 import { useState } from "react"
-import type { PageChange } from "../../../core/artifact/page-changes.ts"
+import { changesMessage, type PageChange } from "../../../core/artifact/page-changes.ts"
 import {
   contextualDraft,
   emptyMessageDraft,
@@ -11,7 +11,8 @@ import {
 import type { QuickAskResult } from "../../quick-ask/deliver.ts"
 import type { ArtifactMark } from "../ArtifactPageFrame.tsx"
 import type { ArtifactPageMark, ArtifactTell } from "../artifact-page-props.ts"
-import { type EditNote, type EditSends, editMessage } from "./edit-notes.ts"
+import type { ReviewRequestDraft } from "../record-artifact-comment.ts"
+import { type EditNote, type EditSends, editMessage, saidWith } from "./edit-notes.ts"
 import { sentNotes } from "./note-store.ts"
 import type { EditSent } from "./use-told.ts"
 
@@ -35,6 +36,37 @@ export async function editDraft(
   const context = await tell.request({ ...last, ...page, controls }).context()
   const files = notes.flatMap(({ files }) => [...files])
   return { ...contextualDraft(context), recorded: true, text, files }
+}
+
+function reviewNotes(
+  notes: readonly EditNote[],
+  changes: readonly PageChange[],
+  page: Pick<ArtifactPageMark, "file" | "html" | "page">,
+): ReviewRequestDraft[] {
+  const edits = changes.length
+    ? changesMessage(changes, { file: page.file ?? "the page" })
+    : undefined
+  return notes.flatMap((note, index) => {
+    const last = note.places.at(-1)
+    if (!last) return []
+    const controls = {
+      id: "edit",
+      places: note.places,
+      remove: nothing,
+      sending: nothing,
+      settled: nothing,
+      closed: nothing,
+    }
+    return [
+      {
+        mark: { ...last, ...page, controls },
+        id: note.id,
+        text: saidWith(note),
+        files: note.files,
+        ...(index === 0 && edits ? { edits } : {}),
+      },
+    ]
+  })
 }
 
 /** Comments always go; edits alone only to an agent that is at work, not to start one for them. */
@@ -102,8 +134,9 @@ export function useEditDelivery({
   ): Promise<EditSent | null> => {
     const waiting = withComments ? notes() : []
     if (tell === undefined || sendsOf(tell, waiting.length) !== "now") return null
-    const draft = await editDraft(waiting, changes, tell, page())
-    const result = await tell.send(draft)
+    const source = page()
+    const draft = await editDraft(waiting, changes, tell, source)
+    const result = await tell.send(draft, reviewNotes(waiting, changes, source))
     if (result.status === "failed") throw new Error(result.reason)
     if (waiting.some(({ variation }) => variation)) onVariation()
     const { agentName: agent } = tell

@@ -1176,6 +1176,23 @@
     </span>;
   }
 
+  function ArtifactWidth({ app }) {
+    const { artifactDevice: width, pop } = app.s;
+    const show = value => app.set({ artifactDevice: value, pop: null });
+    return <span className="dv-menu">
+      <IconBtn icon={width === 390 ? "smartphone" : "monitor"} label={"Preview width: " + (typeof width === "number" ? width + " px" : "Desktop")} aria-expanded={pop === "artifact-width"} onClick={() => app.togglePop("artifact-width")} />
+      {pop === "artifact-width" ? <div className="pop menu">
+        <QL.MenuItem icon="monitor" onClick={() => show("desk")}>Desktop</QL.MenuItem>
+        <QL.MenuItem icon="tablet" onClick={() => show(768)}>Tablet · 768 px</QL.MenuItem>
+        <QL.MenuItem icon="smartphone" onClick={() => show(390)}>Phone · 390 px</QL.MenuItem>
+        <form onSubmit={event => { event.preventDefault(); show(Number(event.currentTarget.elements.width.value)); }}>
+          <label>Custom <input name="width" type="number" min="240" max="3840" required defaultValue={typeof width === "number" ? width : 1280} /> px</label>
+          <button type="submit" className="btn sm">Apply</button>
+        </form>
+      </div> : null}
+    </span>;
+  }
+
   function ArtifactViewer({ app }) {
     const { s } = app;
     const d = D().plan.artifacts.find((x) => x.id === s.route.artifactId) || D().plan.artifacts[0];
@@ -1185,7 +1202,6 @@
     const theme = s.artifactTheme || s.theme;
     const setTheme = (value) => app.set({ artifactTheme: value });
     const device = s.artifactDevice;
-    const setDevice = (value) => app.set({ artifactDevice: value });
     const [canvas, setCanvas] = useState(s.dm === "canvas");
     const [selectedWords, setSelectedWords] = useState(null), [dragMark, setDragMark] = useState(null);
     const feedbackButton = useRef(null);
@@ -1250,7 +1266,7 @@
           <span className="dv-title" title={d.title + (base && base.pages.length ? " · " + base.pages[0] : "")}><b>{d.title}</b></span>
           {relation}
           <span className="sp" />
-          {/* ArtifactBar.tsx, one row (Max, 27 December 2026): zoom, the page's theme, Edit, Share and the menu. */}
+          <ArtifactWidth app={app} />
           <span className="artifact-header-zoom zoom-group" role="group" aria-label="Zoom"><IconBtn icon="zoom-out" label="Zoom out · −" onClick={() => setZoom((z) => Math.max(25, z - 25))} /><button type="button" className="btn sm" aria-label={zoom === 100 ? "Fit the width" : zoom + " %, fit the width"} title="Fit the width · 0" onClick={() => setZoom(100)}>{zoom === 100 ? "Fit" : zoom + "%"}</button><IconBtn icon="zoom-in" label="Zoom in · +" onClick={() => setZoom((z) => Math.min(200, z + 25))} /></span>
           <IconBtn icon={theme === "dark" ? "sun" : "moon"} label={theme === "dark" ? "Show the page in light" : "Show the page in dark"} on={theme !== s.theme} onClick={() => setTheme(theme === "dark" ? "light" : "dark")} />
           <span className="tb-sep dv-vs" aria-hidden="true" />
@@ -1263,7 +1279,6 @@
             {baseRec ? <QL.MenuItem icon={QL.ICON.library} onClick={() => { app.set({ pop: null }); QL.openLibrary(app, baseRec, { page: base.pages[0] || null }); }}>Open {baseRec.title} in the Library</QL.MenuItem> : null}
             <QL.MenuItem icon={QL.ICON["library.save"]} onClick={saveToLibrary}>Save to library…</QL.MenuItem>
             <div className="menu-sep" />
-            <QL.MenuItem icon={device === "phone" ? "monitor" : "smartphone"} onClick={() => { setDevice(device === "phone" ? "desk" : "phone"); app.set({ pop: null }); }}>{device === "phone" ? "Show it at desktop width" : "Show it at phone width"}</QL.MenuItem>
             <QL.MenuItem icon={QL.ICON.history} onClick={() => { setManage(true); app.set({ pop: null }); }}>Source and history</QL.MenuItem>
             <QL.MenuItem icon={QL.ICON.compare} onClick={() => { setCanvas(true); app.set({ pop: null }); }}>Compare artboards</QL.MenuItem>
             <QL.MenuItem icon="external-link" onClick={() => { app.set({ pop: null }); app.toast("Opens " + d.title + " in your browser · simulated"); }}>Open in browser</QL.MenuItem>
@@ -1277,7 +1292,7 @@
         <div className="dv-split">
           <div className="dv-canvas">
             {s.artifactCommenting ? <div className="artifact-feedback-hint" role="status"><Icon name="mouse-pointer-2" size={14}/><span>Click a text to rewrite it, or anything to say what should change</span><button type="button" aria-label="Cancel" onClick={() => { app.set({ artifactCommenting: false }); feedbackButton.current?.focus(); }}>Esc</button></div> : null}
-            <div className={"frame " + device} style={{ transform: "scale(" + zoom / 100 + ")", height: device === "phone" ? 760 : "calc(100vh - 150px)", minHeight: 520 }}>
+            <div className={device === "desk" ? "frame desk" : "frame"} style={{ width: typeof device === "number" ? device : undefined, transform: "scale(" + zoom / 100 + ")", height: device === 390 ? 760 : "calc(100vh - 150px)", minHeight: 520 }}>
               <iframe ref={ref} title={d.title} srcDoc={QL.artifactDocuments[d.id]} />
               {s.artifactCommenting ? <button type="button" className="dv-spot-target" aria-label="Click anything to say what should change" onPointerDown={startMark} onPointerMove={event => { if (dragMark) setDragMark(Object.assign({}, dragMark, { toX: event.clientX, toY: event.clientY })); }} onPointerUp={finishMark} onPointerCancel={() => setDragMark(null)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); const r = event.currentTarget.getBoundingClientRect(); openMark({ quote: d.title, point: { x: r.left + 20, y: r.top + 30 }, pin: { x: r.left + 20, y: r.top + 20 } }); } }}/> : null}
 
@@ -1290,5 +1305,5 @@
   }
 
   // The interaction cards and shared pieces the page frame and the other pages draw with.
-  Object.assign(QL, { FoldedDoc, QxTop, LoadingState, LoadingRail, HomeLoading, NavLoading, Stage, Reader, ArtifactViewer, ArtifactExportModel, ArtifactManage, YourTurn, Choices, OwnWords, ImplementStart, BatchCard, ArtifactInCard, ArtifactFrame, Diagram, Blk });
+  Object.assign(QL, { ArtifactWidth, FoldedDoc, QxTop, LoadingState, LoadingRail, HomeLoading, NavLoading, Stage, Reader, ArtifactViewer, ArtifactExportModel, ArtifactManage, YourTurn, Choices, OwnWords, ImplementStart, BatchCard, ArtifactInCard, ArtifactFrame, Diagram, Blk });
 })();

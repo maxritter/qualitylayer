@@ -2,6 +2,8 @@
 
 import { folderDoc } from "../../core/docs/names.ts"
 import { listedComments } from "../../core/gate/comment-listing.ts"
+import { ANSWER, ANSWER_EACH } from "../../core/gate/comment-types.ts"
+import { takeArtifactReview } from "../../core/gate/comment-workers.ts"
 import {
   COMMENT_PLACEMENT_THEN_DO,
   commentPlaces,
@@ -25,9 +27,10 @@ async function takeOpenGateComments(
   team: ReturnType<typeof asComment>[],
 ): Promise<Result<unknown>> {
   const isFinal = target === "final"
+  const review = await takeArtifactReview(ctx, task)
   const comments = isFinal
-    ? [...(await takeFresh(ctx, task, [folderDoc("verify"), "final"])), ...team]
-    : team
+    ? [...(await takeFresh(ctx, task, [folderDoc("verify"), "final"])), ...review, ...team]
+    : [...review, ...team]
   return ok({
     comments: await commentPlaces(ctx, task, comments),
     ...attachmentHint(comments),
@@ -59,17 +62,33 @@ async function takeCommentsCmd(ctx: Ctx, task: Task): Promise<Result<unknown>> {
   const comments = await commentPlaces(ctx, task, [...taken, ...team])
   // A comment on a build item is answered, one line each, so the Cockpit can show what became of it.
   const onBuild = comments.some((c) => "build" in c && c.build !== undefined)
+  const review = taken.some((c) => c.artifactReview)
   const followUp = taken.some((c) => c.round)
-    ? 'answer each with `qualitylayer comments resolve <id> --answer "<what changed, or why nothing had to>"`. Treat comments sent with approval as notes.'
-    : onBuild
-      ? 'apply each comment like feedback in the chat, test first, then answer each: qualitylayer comments resolve <id> --answer "<one line on what changed>".'
-      : "apply each comment like feedback in the chat, then run: qualitylayer comments resolve all"
+    ? `answer each with ${ANSWER}. Treat comments sent with approval as notes.`
+    : review
+      ? `answer each with ${ANSWER}.`
+      : onBuild
+        ? 'apply each comment like feedback in the chat, test first, then answer each: qualitylayer comments resolve <id> --answer "<one line on what changed>".'
+        : "apply each comment like feedback in the chat, then run: qualitylayer comments resolve all"
   return ok({
     comments,
     ...attachmentHint(comments),
     ...(comments.length > 0 ? { then_do: `${COMMENT_PLACEMENT_THEN_DO} ${followUp}` } : {}),
+    ...(review
+      ? {
+          artifact_review:
+            'Use qualitylayer artifact comments <name> address <id> --revision <source revision> --note "<what changed>" for each request addressed by your edit.',
+        }
+      : {}),
   })
 }
+
+/** The requests on artifacts among these, which only an answer settles. */
+const wantingAnswer = async (ctx: Ctx, task: Task, ids: readonly string[]): Promise<string[]> =>
+  (await readComments(ctx, task))
+    .filter((c) => c.artifactReview && c.answer === undefined && c.resolved === undefined)
+    .filter((c) => (ids.includes("all") ? c.delivered === true : ids.includes(c.id)))
+    .map(({ id }) => id)
 
 async function resolveCommentsCmd(
   ctx: Ctx,
@@ -84,6 +103,12 @@ async function resolveCommentsCmd(
         'usage: qualitylayer comments resolve <id…> | all [--answer "<one line>"] [--changed]',
     })
   }
+  const unanswered = typeof flags.answer === "string" ? [] : await wantingAnswer(ctx, task, ids)
+  if (unanswered.length > 0)
+    return err({
+      code: "bad_args",
+      message: `Nothing was resolved: ${unanswered.join(", ")} was sent on an artifact and needs an answer. ${ANSWER_EACH}`,
+    })
   const done = await resolveComments(
     ctx,
     task,

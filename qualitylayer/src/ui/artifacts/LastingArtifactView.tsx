@@ -172,6 +172,7 @@ function LastingViewer({
     where,
     file: shownFile,
     readOnly: false,
+    archived: entry.archivedAt !== undefined,
     fixed: entry.archivedAt !== undefined || entry.folder !== `${LASTING_ARTIFACTS}/${entry.name}`,
     onOpenTask: (id) => go({ view: "task", id, doc: null }),
     onChanged: () => {

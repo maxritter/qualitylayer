@@ -28,10 +28,23 @@ export {
   TASK_RAIL,
 } from "./app-layout-helpers.ts"
 
+function onArrival(
+  view: Route["view"],
+  file: string | null,
+  rail: Panel,
+  returning: boolean,
+): Panel {
+  if (returning && rail === "open") return "open"
+  return view === "artifact" || file !== null ? "closed" : "auto"
+}
+
 function useRoutePanelSync(
   route: Route,
-  routeScope: string,
-  taskArtifactFile: string | null,
+  {
+    routeScope,
+    taskArtifactFile,
+    rail,
+  }: { routeScope: string; taskArtifactFile: string | null; rail: Panel },
   setNav: (v: Panel) => void,
   setRail: (v: Panel) => void,
 ) {
@@ -40,16 +53,24 @@ function useRoutePanelSync(
     if (previousScope.current === routeScope) return
     const previous = previousScope.current
     previousScope.current = routeScope
-    const sheet = typeof window !== "undefined" && window.innerWidth < NAV_MIN
+    const sheet = window.innerWidth < NAV_MIN
     if (route.view === "task" || route.view === "artifact") {
       if (sheet) setNav("closed")
-      setRail(route.view === "artifact" || taskArtifactFile !== null ? "closed" : "auto")
+      // An agent deliberately opened alongside this task's artifact stays open on return.
+      setRail(
+        onArrival(
+          route.view,
+          taskArtifactFile,
+          rail,
+          previous?.startsWith(`${routeScope}:artifact:`) === true,
+        ),
+      )
     } else {
       setRail("closed")
       if (sheet && [...DETAIL_VIEWS].some((view) => previous?.startsWith(`${view}:`)))
         setNav("auto")
     }
-  }, [routeScope, route.view, setNav, setRail, taskArtifactFile])
+  }, [routeScope, route.view, setNav, setRail, taskArtifactFile, rail])
 }
 
 function useAppQuotaVisibility(opts: {
@@ -95,7 +116,7 @@ export function useAppLayout(opts: {
     route.view === "task" && route.doc !== null ? artifactFileOfView(route.doc) : null
   const artifactDetail = route.view === "artifact" || taskArtifactFile !== null
   const routeScope = routeScopeOf(route, taskArtifactFile)
-  useRoutePanelSync(route, routeScope, taskArtifactFile, setNav, setRail)
+  useRoutePanelSync(route, { routeScope, taskArtifactFile, rail }, setNav, setRail)
   const width = useViewportWidth()
   const compact = width < NAV_MIN
   const navToggle = useRef<HTMLButtonElement | null>(null)

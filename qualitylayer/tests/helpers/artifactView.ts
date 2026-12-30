@@ -1,5 +1,4 @@
-// The artifact bar's view controls, driven the way a person does: zoom and theme always stand in the bar,
-// the phone's width is in its ⋯ menu.
+// The artifact bar keeps width and view settings together when the task needs the room.
 
 import type { Page } from "@playwright/test"
 import { webExpect as expect } from "./webExpect.ts"

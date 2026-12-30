@@ -68,6 +68,15 @@ export async function takeFresh(
   })
 }
 
+/** Artifact requests wait for the next agent even while a workflow decision is open. */
+export function takeArtifactReview(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<Comment[]> {
+  return pickSessionComments(
+    ctx,
+    task,
+    (comment) => comment.artifactReview === true && !comment.stop && agentActionable(comment),
+  )
+}
+
 /**
  * The person's questions on lines of the change, asked while the final review waits: handed over
  * at once, so the waiting agent answers each beside its line before the person decides. A change or

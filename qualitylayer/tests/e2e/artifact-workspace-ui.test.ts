@@ -1,12 +1,27 @@
 import { expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { join } from "node:path"
+import { sourceRevision } from "../../src/core/artifact/workspace.ts"
+import { resolveRepo } from "../../src/core/paths.ts"
+import { loadTask } from "../../src/core/task/store.ts"
 import { inCode } from "../../src/core/text-boundaries.ts"
+import { realCtx } from "../../src/ctx.ts"
+import type { CommentThread } from "../../src/interaction/contracts.ts"
 import { artifactMenu } from "../helpers/artifactMenu.ts"
-import { findChrome, launchChrome } from "../helpers/chrome.ts"
+import { commentHere, startEdit } from "../helpers/artifactView.ts"
+import { findChrome, launchChrome, pairedUrl } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
+import {
+  recordingAgent,
+  startWakeSession,
+  stopWakeSession,
+  typedText,
+  until,
+} from "../helpers/wakeSession.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 const skip = chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1"
@@ -104,7 +119,30 @@ caseTest.skipIf(skip)(
         "gui-renamed",
         { replace: true },
       )
+      // Deliver the real mutation reply only after the viewer saw the new list.
+      await page.evaluate(`(() => {
+        const original = window.fetch
+        let release
+        const seen = new Promise(resolve => { release = resolve })
+        window.fetch = async (...args) => {
+          const reply = await original(...args)
+          const path = new URL(reply.url).pathname
+          if (path.endsWith("/workspace") && reply.ok) {
+            await seen
+            window.beforeRename = location.hash
+            window.fetch = original
+          }
+          if (path.endsWith("/artifacts") && reply.ok) {
+            const files = await reply.clone().json()
+            if (files.task?.some(item => item.file === "artifacts/gui-renamed.html"))
+              requestAnimationFrame(() => requestAnimationFrame(release))
+          }
+          return reply
+        }
+      })()`)
       await page.click(".dm-actions button:last-child")
+      await page.waitFor("window.beforeRename")
+      expect(await page.evaluate<string>("window.beforeRename")).toContain("gui-copy")
       await page.waitFor("location.hash.includes('gui-renamed')")
       await page.waitFor("document.querySelector('[data-testid=artifact-manager]')===null")
       expect(await Bun.file(join(caseDir(), "artifacts/gui-copy.html")).exists()).toBe(false)
@@ -128,7 +166,7 @@ caseTest.skipIf(skip)(
 )
 
 caseTest.skipIf(skip)(
-  "native App artifacts: canvas, details, source edit and revision restoration",
+  "native App artifacts: source restoration and revision-linked requests reach the task agent",
   async () => {
     const browser = await launchChrome(chrome as string, { window: { width: 1440, height: 900 } })
     try {
@@ -196,5 +234,163 @@ caseTest.skipIf(skip)(
     } finally {
       await browser.close()
     }
+    await reviewConcurrentEdit()
+    await keepOfflineReview()
   },
 )
+
+/** The native receiver records what the Real App put in the terminal during Edit and Done. */
+async function reviewConcurrentEdit() {
+  const fixture = running.getStore()
+  if (!fixture) throw new Error("Missing artifact fixture")
+  const { repo, id } = fixture
+  const [, slug] = id.split("~")
+  const ctx = realCtx({ env: repo.env, cwd: repo.repo })
+  const ref = await resolveRepo(ctx)
+  const task = ref.ok && slug ? await loadTask(ctx, ref.data, slug) : null
+  if (!task || !slug) throw new Error("Missing artifact task")
+  const typed = join(repo.root, "artifact-agent-input.txt")
+  const session = await startWakeSession(repo, ctx, recordingAgent(repo.root, typed), {
+    id,
+    runtimeDir: task.runtimeDir,
+  })
+  const file = encodeURIComponent("artifacts/welcome.html")
+  const path = `/api/tasks/${encodeURIComponent(id)}/artifacts/${file}`
+  const browser = await chromium.launch({ executablePath: chrome as string, headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    const source = await cockpit.json(`${path}/source`)
+    const original = String(source.revision)
+    await page.goto(
+      await pairedUrl(
+        `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(id)}/${file}`,
+      ),
+    )
+    const canvas = page.frameLocator("iframe.dg-frame")
+    await webExpect(canvas.getByRole("button", { name: "Choose a project" })).toBeVisible()
+    await startEdit(page)
+    await canvas.getByRole("button", { name: "Choose a project" }).click()
+    await commentHere(page)
+    const request = "Name the selected project after checkout."
+    await page.getByTestId("quick-ask").getByRole("textbox").fill(request)
+    const written = await cockpit.json(`${path}/workspace`, {
+      method: "POST",
+      body: JSON.stringify({ action: "write", expected: original, html: board("The next draft") }),
+    })
+    expect(written.ok).toBe(true)
+    await webExpect(canvas.getByRole("heading", { name: "The next draft" })).toBeVisible()
+    await webExpect(page.getByTestId("edit-count")).toHaveText(/\b1 comment$/)
+    await page.getByTestId("edit-done").click()
+    await until(() => typedText(typed).includes(request))
+    const listed = await cockpit.json(`${path}/feedback/review`)
+    const [thread] = listed.threads as CommentThread[]
+    expect(thread?.comments[0]?.artifactRevision).toBe(original)
+    expect(typedText(typed)).not.toContain("Artifact comment IDs")
+    expect(typedText(typed)).not.toContain(thread?.id ?? "missing-comment-id")
+    const changed = board("The next draft").replace(
+      "Plan your first change",
+      "Review your first change",
+    )
+    await Bun.write(join(fixture.dir, "artifacts/welcome.html"), changed)
+    const revision = sourceRevision(changed)
+    const linked = await repo.run([
+      "artifact",
+      "comments",
+      "welcome",
+      "address",
+      thread?.id ?? "missing-id",
+      "--revision",
+      revision,
+      "--note",
+      "The revision shows the selected project.",
+      "--task",
+      slug,
+    ])
+    expect(linked.json.ok).toBe(true)
+    await page.getByTestId("artifact-comments").click()
+    const panel = page.getByRole("complementary", { name: "Artifact comments" })
+    await webExpect(panel.getByText("The revision shows the selected project.")).toBeVisible()
+    await webExpect(page.getByRole("button", { name: "Comment 1", exact: true })).toBeVisible()
+    await panel.getByRole("button", { name: "Resolve", exact: true }).click()
+    await webExpect(panel.getByText("Resolved", { exact: true })).toBeVisible()
+    await panel.getByRole("button", { name: "Reopen", exact: true }).click()
+    await webExpect(panel.getByText("Reopened", { exact: true })).toBeVisible()
+    expect((await cockpit.json(`${path}/feedback/review`)).threads).toEqual([
+      expect.objectContaining({
+        state: "open",
+        comments: [expect.objectContaining({ artifactRevision: original })],
+      }),
+    ])
+  } finally {
+    await browser.close()
+    await stopWakeSession(ctx, session.id)
+  }
+}
+
+/** A Done message with no listening App session leaves both the manual edit and the pinned request. */
+async function keepOfflineReview() {
+  const fixture = running.getStore()
+  if (!fixture) throw new Error("Missing artifact fixture")
+  const { repo, id } = fixture
+  const [, slug] = id.split("~")
+  if (!slug) throw new Error("Missing task name")
+  const file = encodeURIComponent("artifacts/welcome.html")
+  const browser = await chromium.launch({ executablePath: chrome as string, headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await page.goto(
+      await pairedUrl(
+        `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(id)}/${file}`,
+      ),
+    )
+    await startEdit(page)
+    const frame = page.frameLocator("iframe.dg-frame")
+    await frame.locator("h1").click()
+    await page.keyboard.press("End")
+    await page.keyboard.type(" by hand")
+    await page.keyboard.press("Enter")
+    await webExpect(frame.locator("h1")).toHaveText(/ by hand$/)
+    await frame.getByRole("button", { name: "Choose a project" }).click()
+    await commentHere(page)
+    const field = page.getByTestId("quick-ask")
+    const remark = `Offline pinned request. ${"Additional context. ".repeat(520)}`.trim()
+    await field.getByRole("textbox").fill(remark)
+    await field.locator('input[type="file"]').setInputFiles({
+      name: "example.zip",
+      mimeType: "application/zip",
+      buffer: Buffer.from([80, 75, 5, 6, ...Array(18).fill(0)]),
+    })
+    await page.getByTestId("edit-done").click()
+    await webExpect(page.getByTestId("artifact-edit")).toBeVisible()
+    const list = await repo.run(["comments", "list", "--task", slug])
+    const rows = (list.json.comments ?? []) as CommentThread["comments"]
+    const saved = rows.filter((comment) => comment.remark.startsWith("Offline pinned request."))
+    expect(saved).toHaveLength(1)
+    expect(saved[0]?.remark).toBe(remark)
+    expect(saved[0]?.artifactEdits).toContain("by hand")
+    expect(saved[0]?.files?.[0]?.name).toBe("example.zip")
+    expect(await Bun.file(saved[0]?.files?.[0]?.path ?? "missing.zip").exists()).toBe(true)
+    const take = await repo.run(["comments", "take", "--task", slug])
+    expect(take.json.comments).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: saved[0]?.id, artifactEdits: saved[0]?.artifactEdits }),
+      ]),
+    )
+    const archived = await cockpit.json(`/api/tasks/${encodeURIComponent(id)}/archive`, {
+      method: "PUT",
+      body: JSON.stringify({ archived: true }),
+    })
+    expect(archived, JSON.stringify(archived)).toMatchObject({ ok: true, archived: true })
+    const path = `/api/tasks/${encodeURIComponent(id)}/artifacts/${file}/feedback/review`
+    const refused = await cockpit.json(path, {
+      method: "POST",
+      body: JSON.stringify({ action: "state", id: saved[0]?.id, open: false }),
+    })
+    expect(refused.ok).toBe(false)
+    expect(refused.error).toEqual(
+      expect.objectContaining({ message: expect.stringContaining("Restore or reopen this task") }),
+    )
+  } finally {
+    await browser.close()
+  }
+}

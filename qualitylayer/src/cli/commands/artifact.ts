@@ -93,7 +93,7 @@ const SUB_USAGE = {
     "qualitylayer artifact check <name> [--project] [--task <slug>] [--page <page>] [--render]   (beside a draft of the same name, .qualitylayer/artifacts/<name> is the lasting one)",
   shot: "qualitylayer artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--frame <canvas view> | --revision <history id>] [--views] [--clean] [--out <file>] [--task <slug>] (--views shows every side of a data-ql-view switch in one picture, --clean leaves out data-ql-controls)",
   comments:
-    'qualitylayer artifact comments <name> [--task <slug>] [--page <page>] [resolve <id…|all> [--answer "<one line>"]] · artifact comments add <name> [--task <slug>] [--page <page>] [--section <id>] --asked "<the person\'s words>" · artifact comments <name> --resolved · artifact comments <name> reopen|reply <id> --asked "<the person\'s words>" (a task\'s artifacts only)',
+    'qualitylayer artifact comments <name> [--task <slug>] [--page <page>] [resolve <id…|all> [--answer "<one line>"]] · artifact comments add <name> [--task <slug>] [--page <page>] [--section <id>] --asked "<the person\'s words>" · artifact comments <name> --resolved · artifact comments <name> reopen|reply <id> --asked "<the person\'s words>" · artifact comments <name> address <id> --revision <saved revision> --note "<what changed>"',
   review: `qualitylayer ${REVIEW_USAGE}`,
   tokens: `qualitylayer ${TOKENS_USAGE}`,
   adopt: `qualitylayer ${ADOPTION_USAGE}`,
@@ -163,6 +163,7 @@ function artifactArgs(args: string[]) {
     "frame",
     "out",
     "answer",
+    "note",
     "from",
     "to",
     "if-match",
@@ -211,7 +212,7 @@ export async function artifactWorkflowTask(ctx: Ctx, args: string[]): Promise<Ta
   if (
     sub === "comments" &&
     target !== "add" &&
-    !["resolve", "reopen", "reply"].includes(action ?? "")
+    !["resolve", "reopen", "reply", "address"].includes(action ?? "")
   )
     return null
   if (sub === "canvas" && !flags.operation && !flags["use-in-plan"]) return null

@@ -91,9 +91,17 @@ function speaksForPerson(deps: TaskRouteDeps, parts: string[], request: Request)
   if (request.method === "GET") return false
   const authority = sessionAuthority(request, deps.checked)
   const [, , , part = "", , action = ""] = parts
-  if (SAID_BY_PERSON.has(part === "artifacts" ? action : part)) return authority === null
+  const artifactResolve = part === "artifacts" && action === "resolve"
+  if (artifactResolve || SAID_BY_PERSON.has(part === "artifacts" ? action : part))
+    return authority === null
   const theirs = BY_PERSON.has(part) || (part === "interaction" && parts[4] === "turn")
   return theirs && authority?.keyPaired !== true
+}
+
+export function commentAuthorRefusal(guard: GuardConfig, request: Request): Response | null {
+  return request.method === "GET" || sessionAuthority(request, guard) !== null
+    ? null
+    : json(err({ code: "not_owner", message: ONLY_PERSON }))
 }
 
 export async function handleTasksApiRoute(

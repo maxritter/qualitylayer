@@ -15,6 +15,7 @@ import type {
 } from "../core/artifact/workspace.ts"
 import type { Comment } from "../core/gate/comments.ts"
 import type { ArtifactAnnotationStatus, ArtifactRecordRef } from "../core/records/contract.ts"
+import type { CommentThread } from "../interaction/contracts.ts"
 import type { TaskArtifacts } from "../server/artifacts.ts"
 import type {
   ArtifactWhere,
@@ -31,6 +32,9 @@ const enc = encodeURIComponent
 
 const artifactBase = (where: ArtifactWhere) =>
   `/api/${where.scope === "task" ? "tasks" : "projects"}/${enc(where.id)}/artifacts`
+
+const commentReview = (where: ArtifactWhere, file: string) =>
+  `${artifactBase(where)}/${enc(file)}/feedback/review`
 
 const annotationBase = (project: string, file: string) =>
   `/api/projects/${enc(project)}/artifacts/${enc(file)}/records/annotations-v1`
@@ -138,6 +142,40 @@ export const artifactApi = {
       `${artifactBase(where)}/${enc(file)}/workspace`,
       { method: "POST", body: JSON.stringify(change) },
     ),
+  artifactCommentReview: (where: ArtifactWhere, file: string, signal?: AbortSignal) =>
+    call<{ threads: CommentThread[] }>(
+      commentReview(where, file),
+      signal ? { signal } : undefined,
+    ).then((r) => r.threads),
+  artifactCommentState: (where: ArtifactWhere, file: string, id: string, open: boolean) =>
+    call<{ thread: CommentThread }>(commentReview(where, file), {
+      method: "POST",
+      body: JSON.stringify({ action: "state", id, open }),
+    }).then((r) => r.thread),
+  recordArtifactComment: (
+    where: ArtifactWhere,
+    file: string,
+    input: {
+      id: string
+      remark: string
+      revision: string
+      spot: ArtifactAnchor
+      edits?: string
+      delivered: boolean
+    },
+    files: readonly File[],
+  ) => {
+    const data = JSON.stringify({ ...input, action: "add" })
+    const body = files.length ? new FormData() : data
+    if (body instanceof FormData) {
+      body.set("comment", data)
+      for (const file of files) body.append("file", file, file.name)
+    }
+    return call<{ thread: CommentThread }>(commentReview(where, file), {
+      method: "POST",
+      body,
+    }).then((r) => r.thread)
+  },
   artifactComment: (where: ArtifactWhere, file: string, remark: string, spot?: ArtifactAnchor) =>
     call<{ comment: Comment }>(`${artifactBase(where)}/${enc(file)}/comments`, {
       method: "POST",

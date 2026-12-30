@@ -4,6 +4,11 @@
 import type { MessageDraft } from "../agent-window/conversation/context-draft.ts"
 import type { Api } from "../api.ts"
 import type { ArtifactPageMark, ArtifactTell } from "../artifact/artifact-page-props.ts"
+import {
+  artifactRequestDraft,
+  type ReviewRequestDraft,
+  recordArtifactRequests,
+} from "../artifact/record-artifact-comment.ts"
 import type { useArtifactRecipient } from "../artifact/use-artifact-recipient.ts"
 import { useArtifactStart } from "../quick-ask/agent-start.ts"
 import {
@@ -21,7 +26,7 @@ export function useLibraryTell({
   recipient,
   open,
 }: {
-  api: Pick<Api, "artifactContext">
+  api: Pick<Api, "artifactContext" | "recordArtifactComment">
   target: ReturnType<typeof artifactContextTarget>
   title: string
   file: string
@@ -39,11 +44,24 @@ export function useLibraryTell({
   })
   const start = useArtifactStart(task, deliver, recipient.name)
   const request = (mark: ArtifactPageMark) => libraryArtifactMark({ api, target, title, mark })
+  const record = async (requests: readonly ReviewRequestDraft[]) => {
+    if (target?.kind === "artifact") await recordArtifactRequests(api, target, requests, true)
+  }
   const tell: ArtifactTell = {
     agentName: recipient.name,
     listening: recipient.running,
     request,
-    send: (draft: MessageDraft) => (start ? start.send(draft) : deliver(draft)),
+    send: async (draft: MessageDraft, requests = []) => {
+      await record(requests)
+      return start ? start.send(draft) : deliver(draft)
+    },
   }
-  return { tell, request, ask: { task, agentName: recipient.name, show: open, deliver } }
+  return {
+    tell,
+    request: (mark: ArtifactPageMark) => {
+      const review = artifactRequestDraft(mark)
+      return { ...request(mark), prepare: (draft: MessageDraft) => record([review(draft)]) }
+    },
+    ask: { task, agentName: recipient.name, show: open, deliver },
+  }
 }

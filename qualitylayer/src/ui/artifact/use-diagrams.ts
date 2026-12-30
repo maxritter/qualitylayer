@@ -37,20 +37,21 @@ const keep = (html: string, drawn: string) => {
 }
 
 type Page = { html: string; now?: string | undefined }
+type PreparedPage = Page & { packed: string }
 
 const ready = (html: string): string | undefined => (mayHoldDiagram(html) ? pages.get(html) : html)
 
-function readyPage({ html, now }: Page): Page | null {
+function readyPage({ html, now }: Page): PreparedPage | null {
   const page = ready(html)
   const later = now === undefined ? undefined : ready(now)
   if (page === undefined || (now !== undefined && later === undefined)) return null
-  return { html: page, now: later }
+  return { html: page, now: later, packed: now ?? html }
 }
 
 /** The page to frame; what stood before until the next one is drawn, null before the first. */
-export function useDiagrams(page: Page): Page | null {
+export function useDiagrams(page: Page): PreparedPage | null {
   const [, drawnOne] = useReducer((n: number) => n + 1, 0)
-  const last = useRef<Page | null>(null)
+  const last = useRef<PreparedPage | null>(null)
   const { html, now } = page
   const shown = readyPage(page)
   if (shown !== null) last.current = shown

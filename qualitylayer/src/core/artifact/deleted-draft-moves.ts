@@ -11,6 +11,7 @@ import {
 import { artifactFileSnapshot } from "../records/artifact-identity.ts"
 import { DELETED_STORE, deletedFolder, readReceipt } from "./deleted-draft-receipt.ts"
 import { ARTIFACT_NAME, folderArtifactOf } from "./format.ts"
+import { changeLibraryReview } from "./review-deletion.ts"
 import { type ArtifactHome, artifactFolder } from "./store.ts"
 import { type ArtifactSource, sourceRevision } from "./workspace.ts"
 import { requireUnreferenced } from "./workspace-adopt.ts"
@@ -65,6 +66,7 @@ export async function restoreDraft(place: DraftPlace, expected: string) {
   } else project.moveExclusive(payload, target, artifactFileSnapshot(project, payload).version)
   project.unlinkFile(`${dir}/draft.json`)
   project.removeEmptyDirectory(dir)
+  await changeLibraryReview(ctx, home, file, { restored: expected })
   return { file, revision: expected }
 }
 
@@ -159,5 +161,6 @@ export async function deleteDraft(
     }
     throw cause
   }
+  await changeLibraryReview(ctx, home, file, { deleted: id })
   return { file, revision: id, deleted: true as const, stored: payload }
 }

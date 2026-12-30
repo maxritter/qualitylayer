@@ -10,13 +10,14 @@ import { useLiveLink } from "../export/use-live-link.ts"
 import { agoPhrase } from "../hooks.ts"
 import type { Fact } from "../shell/bar-facts.ts"
 import { ArtifactBar } from "./ArtifactBar.tsx"
-import { Divider, EditDoor, PageTools, ThemeTool, ZoomTools } from "./ArtifactBarTools.tsx"
+import { Divider, EditDoor, PageTools } from "./ArtifactBarTools.tsx"
 import { ArtifactMenu, ArtifactMenuItems } from "./ArtifactMenu.tsx"
 import type { ArtifactPageProps } from "./artifact-page-props.ts"
 import { EditActions } from "./edit/EditActions.tsx"
 import { editCount, editHint } from "./edit/edit-notes.ts"
 import { sendsOf } from "./edit/use-edit-delivery.ts"
 import { PagePicker } from "./PagePicker.tsx"
+import { ReviewTools } from "./ReviewTools.tsx"
 import type { ArtifactViewer } from "./use-artifact-viewer.ts"
 import { ViewSwitch } from "./ViewSwitch.tsx"
 
@@ -158,16 +159,6 @@ function Share({ viewer, props, openShare }: Shared) {
   )
 }
 
-function Look({ viewer: { view, inCanvas } }: Pick<Input, "viewer">) {
-  if (inCanvas) return null
-  return (
-    <>
-      <ZoomTools zoom={view.zoom} scale={view.scale} onStep={view.step} onZoom={view.showZoom} />
-      <ThemeTool theme={view.theme} differs={view.themeDiffers} onTheme={view.setTheme} />
-    </>
-  )
-}
-
 function Tools(input: Shared) {
   const { viewer, props } = input
   const { editor, feedback } = viewer
@@ -190,7 +181,7 @@ function Tools(input: Shared) {
 
 function useParts(input: BarInput): ArtifactBarParts {
   const { viewer, props, requestFullScreen } = input
-  const { folder, view, editor, setManaging, setOverview } = viewer
+  const { folder, editor, setManaging, setOverview } = viewer
   const editing = editor?.on === true
   const openShare = useRef<(() => void) | null>(null)
   const live = useLiveLink(placeOf(input))
@@ -204,14 +195,13 @@ function useParts(input: BarInput): ArtifactBarParts {
       }
     : undefined
   const canVary = viewer.canVary && !viewer.inCanvas && viewer.variations.count === 0
-  const phone = view.viewport === "phone"
   return {
     picker: <Picker viewer={viewer} props={props} />,
     views: <Views viewer={viewer} props={props} />,
     facts: editing ? [] : factsOf(input, onSource, link),
     hint: editing && !viewer.inCanvas ? editHint(editor) : null,
     tools: <Tools viewer={viewer} props={props} openShare={openShare} />,
-    look: <Look viewer={viewer} />,
+    look: viewer.inCanvas ? null : <ReviewTools viewer={viewer} />,
     menu: (
       <>
         <ArtifactMenuItems
@@ -219,13 +209,11 @@ function useParts(input: BarInput): ArtifactBarParts {
           onCompare={props.collection ? () => setOverview(true) : undefined}
           onSource={onSource}
           updated={updatedWords(props)}
-          phone={phone}
-          onPhone={viewer.inCanvas ? undefined : () => view.onViewport(phone ? "desktop" : "phone")}
           onFullScreen={props.fullScreen ? undefined : () => requestFullScreen(true)}
           onBrowser={() =>
             props.onOpenBrowser({
               file: folder.shownFile ?? undefined,
-              section: view.partInView(),
+              section: viewer.view.partInView(),
             })
           }
         />

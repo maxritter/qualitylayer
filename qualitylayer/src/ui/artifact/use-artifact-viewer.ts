@@ -1,7 +1,16 @@
 // One artifact page being looked at: its folder's page, its zoom and states, its marks, Edit on it, and the
 // variations that can stand in its place. ArtifactPage.tsx draws it.
 
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
+import { shownArtifactRevision } from "../../core/artifact/review-revision.ts"
 import { useRoute } from "../hooks.ts"
 import { useArtifactChanges } from "./ArtifactChanges.tsx"
 import type { ArtifactLayout, ArtifactMark, LocatedPlace } from "./ArtifactPageFrame.tsx"
@@ -13,9 +22,11 @@ import { pageKey } from "./edit/note-store.ts"
 import { useArtifactEditor } from "./edit/use-artifact-editor.ts"
 import type { EditComments } from "./edit/use-edit-comments.ts"
 import { useEditDelivery } from "./edit/use-edit-delivery.ts"
+import { useArtifactCommentReview } from "./use-artifact-comment-review.ts"
 import { useArtifactFeedback } from "./use-artifact-feedback.ts"
 import { useArtifactView } from "./use-artifact-view.ts"
 import { useVariationCount } from "./use-variation-count.ts"
+import { useVisitComparison } from "./use-visit-comparison.ts"
 
 /** What the design canvas shows, for Export and Open in browser while it stands in the page's place. */
 type CanvasTarget = { html: string; section?: string; state?: string; width: number }
@@ -112,6 +123,7 @@ function useViewerEdit({
 function usePlacesOnPage(
   { comments, selection }: Feedback,
   changed: ReturnType<typeof useArtifactChanges>["pins"],
+  related: ReturnType<typeof useArtifactCommentReview>["places"],
   received: NonNullable<ArtifactPageProps["received"]>["places"] | undefined,
 ) {
   const { pins: waiting, places: own } = comments
@@ -120,7 +132,7 @@ function usePlacesOnPage(
     [waiting, selection.pins, changed],
   )
   const [located, setLocated] = useState<readonly LocatedPlace[]>([])
-  const places = useMemo(() => [...own, ...(received ?? [])], [own, received])
+  const places = useMemo(() => [...own, ...related, ...(received ?? [])], [own, related, received])
   const onLocated = (found: LocatedPlace[]) => {
     comments.onLocated(found)
     setLocated(found)
@@ -160,6 +172,34 @@ function viewerMoves({
     else setCanvasMode(next === "page" ? null : "design")
   }
   return { startEdit, showView }
+}
+
+/** When the two panels would cover the page, the one just requested takes the other's place. */
+function useReviewPanel(
+  props: ArtifactPageProps,
+  review: ReturnType<typeof useArtifactCommentReview>,
+  canvas: RefObject<HTMLElement | null>,
+) {
+  const panel = props.fullScreen ? undefined : (props.taskPanel ?? props.panel)
+  const restore = useRef(false)
+  const wasOpen = useRef(false)
+  useLayoutEffect(() => {
+    if (!review.open && restore.current) {
+      restore.current = false
+      if (panel && !panel.open) panel.onToggle()
+    }
+    const width = canvas.current?.closest(".ar-work")?.clientWidth
+    if (review.open && panel?.open && width && width < 940) {
+      if (!wasOpen.current) {
+        restore.current = true
+        panel.onToggle()
+      } else {
+        restore.current = false
+        review.close()
+      }
+    }
+    wasOpen.current = review.open
+  })
 }
 
 export function useArtifactViewer(props: ArtifactPageProps) {
@@ -243,7 +283,29 @@ export function useArtifactViewer(props: ArtifactPageProps) {
   })
   comments.current = feedback.comments
   sent.current = feedback.selection.sent
-  const marks = usePlacesOnPage(feedback, changes.pins, props.received?.places)
+  const latest = shownArtifactRevision(page.html)
+  const active = !editing && !inCanvas && !overview && !managing
+  const comparison = useVisitComparison(pageManager, page.html, active && !!latest)
+  const review = useArtifactCommentReview({
+    manager: latest && artifact ? manager : undefined,
+    page: folder.paged ? folder.current?.page : undefined,
+    pages: folder.pages,
+    active,
+    readOnly,
+    latest,
+    onPage: folder.switchPage,
+    onAnchor: (x, y) => {
+      const box = canvas.current
+      if (!box) return
+      view.fragment.current = null
+      box.scrollTo({
+        left: x * view.scale - box.clientWidth / 2,
+        top: y * view.scale - box.clientHeight / 3,
+      })
+    },
+  })
+  useReviewPanel(props, review, canvas)
+  const marks = usePlacesOnPage(feedback, changes.pins, review.places, props.received?.places)
   const moves = viewerMoves({ editor, setCanvasMode, setManaging, changes, delivery, feedback })
   const variations = useVariationCount(canVary ? pageManager : undefined, page.html)
   return {
@@ -258,6 +320,8 @@ export function useArtifactViewer(props: ArtifactPageProps) {
       runtime,
       feedback,
       ...marks,
+      comparison,
+      review,
       variations,
       delivery,
       ...moves,

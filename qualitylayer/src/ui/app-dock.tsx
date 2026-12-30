@@ -32,7 +32,7 @@ export type AppDockProps = {
   artifactAddress: ArtifactFeedbackAddress | null
   standaloneArtifactAddress: ArtifactFeedbackAddress | null
   artifactBinding: { route: string; address: ArtifactFeedbackAddress; title: string } | null
-  artifactFeedback: ArtifactFeedbackApi | undefined
+  artifactFeedback: Pick<ArtifactFeedbackApi, "context"> | undefined
   artifactRun: RunWindow | null
   shellRun: RunWindow | undefined
   shellLive: boolean

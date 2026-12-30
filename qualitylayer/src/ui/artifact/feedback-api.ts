@@ -51,41 +51,6 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return payload as T
 }
 
-export const artifactFeedbackApi: ArtifactFeedbackApi = {
-  read: (address, signal) => call(`${base(address)}/feedback/threads`, { signal }),
+export const artifactFeedbackApi: Pick<ArtifactFeedbackApi, "context"> = {
   context: (address, signal) => call(`${base(address)}/agent-context`, { signal }),
-  post: async (address, input, files = []) => {
-    let body: string | FormData = JSON.stringify(input)
-    if (files.length) {
-      const form = new FormData()
-      form.set("comment", body)
-      for (const file of files) form.append("file", file, file.name)
-      body = form
-    }
-    return (
-      await call<{ thread: CommentThread }>(`${base(address)}/feedback/thread`, {
-        method: "POST",
-        body,
-      })
-    ).thread
-  },
-  state: async (address, thread, open) =>
-    (
-      await call<{ thread: CommentThread }>(
-        `${base(address)}/feedback/${open ? "reopen" : "resolve"}`,
-        {
-          method: "POST",
-          body: JSON.stringify({ thread }),
-        },
-      )
-    ).thread,
-  helper: async (address, thread) =>
-    (
-      await call<{ thread: CommentThread }>(`${base(address)}/feedback/helper`, {
-        method: "POST",
-        body: JSON.stringify({ thread }),
-      })
-    ).thread,
-  attachment: (address, comment, name) =>
-    `${base(address)}/feedback/attachment?${new URLSearchParams({ comment, name })}`,
 }

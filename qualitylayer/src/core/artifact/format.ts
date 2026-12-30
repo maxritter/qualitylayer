@@ -228,10 +228,14 @@ export type ArtifactPageInfo = {
   groupFolded?: true
 }
 
+/** The authored diagram scope and the Mermaid source ID of a node. */
+export type ArtifactDiagramNode = { diagram: string; node: string }
+
 /** Sanitized DOM identity of an element marked inside a planned screen artifact (#268). */
 export type ArtifactElementRef = {
   id?: string
   testId?: string
+  diagramNode?: ArtifactDiagramNode
   tag?: string
   role?: string
   text?: string

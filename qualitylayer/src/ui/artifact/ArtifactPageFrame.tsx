@@ -5,7 +5,7 @@ import type { CanvasRequest } from "../../core/artifact/canvas-assignment-types.
 // and the App's keys pressed inside it, accepted from this frame's own window only. What the App says
 // goes to the page over its own line (`../sandbox-line.ts`).
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { ArtifactElementRef, ArtifactRect } from "../../core/artifact/format.ts"
 import { type BridgeMessage, onScreen, readBridge } from "./artifact-frame-bridge.ts"
 import { buildFrameSource } from "./artifact-frame-source.ts"
@@ -71,6 +71,8 @@ export type ArtifactSnapshotItem = {
 }
 /** What the person marked on the page: a spot, an element, a dragged region or selected words. */
 export type ArtifactMark = {
+  /** The source revision where this place was chosen; used only by the App. */
+  reviewRevision?: string
   canvasElement?: string
   canvas?: CanvasRequest
   mark: "spot" | "element" | "region" | "text"
@@ -120,6 +122,8 @@ type FrameHandlers = {
   onMark?: (mark: ArtifactMark) => void
   onSelection?: (selection: ArtifactMark | null) => void
   onLayout?: (layout: ArtifactLayout) => void
+  /** The packed page that supplied a layout in the current visible frame. */
+  onDrawn?: ((html: string) => void) | undefined
   onKey?: (key: string) => void
   onScroll?: (scroll: ArtifactScroll) => void
   onAnchor?: (position: { x: number; y: number }) => void
@@ -327,14 +331,18 @@ function useFrameLoad(
   build: (page: string) => string,
   { html, now, by }: { html: string; now: string | undefined; by: string },
 ) {
-  const loaded = useRef<{ source: string; again: number } | null>(null)
+  const loaded = useRef<{ source: string; again: number; epoch: number } | null>(null)
   const latest = useRef({ build, now })
   latest.current = { build, now }
   // biome-ignore lint/correctness/useExhaustiveDependencies: these are what loads the frame again
   const load = useMemo(() => {
     const source = latest.current.build(latest.current.now ?? html)
-    const { again = 0 } = loaded.current ?? {}
-    return { source, again: loaded.current?.source === source ? again + 1 : again }
+    const { again = 0, epoch = 0 } = loaded.current ?? {}
+    return {
+      source,
+      again: loaded.current?.source === source ? again + 1 : again,
+      epoch: epoch + 1,
+    }
   }, [html, by])
   useLayoutEffect(() => {
     loaded.current = load
@@ -352,6 +360,7 @@ function DrawnPageFrame({
   query,
   html,
   now,
+  packed,
   title,
   width,
   height,
@@ -366,6 +375,7 @@ function DrawnPageFrame({
   onMark,
   onSelection,
   onLayout,
+  onDrawn,
   onKey,
   onScroll,
   onAnchor,
@@ -388,19 +398,43 @@ function DrawnPageFrame({
   onTrouble,
   onTheme,
   onAsk,
-}: Props) {
+}: Props & { packed: string }) {
   const frame = useRef<HTMLIFrameElement | null>(null)
   const [theme, wear] = useWornTheme(given, html)
   const initialTheme = useRef(theme)
   initialTheme.current = theme
   const [attempt, setAttempt] = useState(0)
   const build = (page: string) => buildFrameSource(page, query, still, initialTheme.current)
-  const { source, again } = useFrameLoad(build, { html, now, by: `${attempt}:${query}:${still}` })
+  const { source, again, epoch } = useFrameLoad(build, {
+    html,
+    now,
+    by: `${attempt}:${query}:${still}`,
+  })
   const tries = [attempt + again, setAttempt] as const
   const { trouble, retry } = usePagePaint({ frame, source, onTrouble, tries })
+  const laidOut = useRef(0)
+  const witnessed = useRef<{ packed: string; callback: typeof onDrawn } | null>(null)
+  const reportDrawn = useCallback(() => {
+    if (!onDrawn || laidOut.current !== epoch || document.visibilityState !== "visible") return
+    const el = frame.current
+    if (!el || el.closest("[hidden],[inert],[aria-hidden=true]") || !el.getClientRects().length)
+      return
+    if (witnessed.current?.packed === packed && witnessed.current.callback === onDrawn) return
+    witnessed.current = { packed, callback: onDrawn }
+    onDrawn(packed)
+  }, [epoch, packed, onDrawn])
+  useLayoutEffect(() => {
+    reportDrawn()
+    document.addEventListener("visibilitychange", reportDrawn)
+    return () => document.removeEventListener("visibilitychange", reportDrawn)
+  }, [reportDrawn])
   const handlers: FrameHandlers = {
     onSnapshot,
-    onLayout,
+    onLayout: (layout) => {
+      onLayout?.(layout)
+      laidOut.current = epoch
+      reportDrawn()
+    },
     onKey,
     onScroll,
     onAnchor,
@@ -457,7 +491,7 @@ function DrawnPageFrame({
   return (
     <>
       <iframe
-        key={attempt + again}
+        key={onDrawn ? epoch : attempt + again}
         ref={frame}
         title={title}
         className={className}

@@ -21,6 +21,8 @@ import { buildSettingsRoutes } from "./api-settings-routes.ts"
 import { Stories } from "./api-story.ts"
 import { buildTaskReadRoutes } from "./api-task-routes.ts"
 import { allocateDemoTask, buildDemoTasks, chatLive, initDemoTasks } from "./api-tasks-init.ts"
+import { createDemoArtifactFeedback } from "./artifact-feedback.ts"
+import { demoArtifactSource } from "./artifact-source.ts"
 import { createDemoArtifacts, type DemoArtifacts } from "./artifacts.ts"
 import { createDemoAutomations } from "./automations.ts"
 import { createDemoBoard } from "./board.ts"
@@ -260,6 +262,10 @@ export function createDemoApi(...args: DemoApiArgs) {
     onChange,
   })
 
+  const artifactFeedback = createDemoArtifactFeedback({
+    localSource: (address) => demoArtifactSource(api, address),
+    agentChanges: (address) => storyAgentChange(storyDemo, artifactsDemo, onChange, address.file),
+  })
   const api: WalkthroughApi &
     ScreenEvidenceApi &
     Pick<DemoPages, "planEdited"> & { docsRoute: typeof interactionApi.taskRoute } = {
@@ -286,6 +292,12 @@ export function createDemoApi(...args: DemoApiArgs) {
       onChange,
       apiRef: () => api,
     }),
+    artifactCommentReview: async (where, file, signal) =>
+      (await artifactFeedback.read({ ...where, file }, signal)).threads,
+    artifactCommentState: (where, file, id, open) =>
+      artifactFeedback.state({ ...where, file }, id, open),
+    recordArtifactComment: (where, file, input, files) =>
+      artifactFeedback.post({ ...where, file }, input, files),
     putComments: async (id, doc, drafts) => savePutComments(get(id), doc, drafts, onChange),
     gate,
     // Confirming the reproduction starts the next stage, as the factory's own edge does.
@@ -330,8 +342,7 @@ export function createDemoApi(...args: DemoApiArgs) {
       onChange,
       onMessage: (id, text) => stories.heard(id, text),
     }),
-    artifactAgentChange: (file: string) =>
-      storyAgentChange(storyDemo, artifactsDemo, onChange, file),
+    artifactFeedback,
     reset: () => {
       board.reset()
       look.reset()

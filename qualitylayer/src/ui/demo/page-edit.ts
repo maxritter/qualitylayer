@@ -7,6 +7,7 @@ import { changePageStyle, changePageText, inlineRuns } from "../../core/artifact
 import { pageUnits } from "../../core/artifact/page-units.ts"
 import type { PageStyle } from "../../core/artifact/source-style.ts"
 import { stopPageName, stopPageOfFile } from "../../core/stop/names.ts"
+import { withBridge, withoutBridge } from "../../server/artifact-bridge.ts"
 import type { TaskDetail } from "../api.ts"
 import type { DemoPages } from "./fetch-artifacts.ts"
 import { DemoRefusal } from "./refusal.ts"
@@ -109,7 +110,7 @@ export async function demoPageEdit(
   const where = { scope: scope as Where["scope"], id: decodeURIComponent(id) }
   const file = decodeURIComponent(encoded)
   const key = keyOf(where, file)
-  const html = edits.has(key) ? "" : await read(where, file)
+  const html = edits.has(key) ? "" : withBridge(withoutBridge(await read(where, file)))
   const page = edits.get(key) ?? { html, past: [], future: [], told: html }
   const asked = await op()
   if (asked.kind === undefined) return stateOf(page)

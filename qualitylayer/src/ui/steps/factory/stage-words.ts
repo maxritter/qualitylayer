@@ -2,6 +2,7 @@
 // result by what it means for the change, a decision by who took it. Never a step id, a component
 // ref or a commit.
 
+import { blockingFindings } from "../../../core/factory-runtime/blocking-findings.ts"
 import type {
   ComponentCheckRecord,
   ResolvedFactoryRun,
@@ -45,11 +46,19 @@ function skippedWords(spec: Spec, why: string): string {
   return switchWords(spec, why) ?? (REPEATS.test(why) ? "" : firstClause(why))
 }
 
+/** `4 serious · 33 smaller`: only the serious ones made the review fail. */
+function foundWords(spec: Spec, { stepId, findings }: ComponentCheckRecord): string {
+  const review = spec.reviews?.[stepId]
+  const serious = review ? blockingFindings(review, findings).length : 0
+  if (serious === 0 || serious === findings.length) return plural(findings.length, "finding")
+  return `${serious} serious · ${findings.length - serious} smaller`
+}
+
 /** One short line on a row: what was found, or why the check did not run. */
 export function gistOf(spec: Spec, record: ComponentCheckRecord): string {
   const { outcome, findings, summary, reason = "" } = record
   if (outcome === "not-needed") return skippedWords(spec, reason || summary)
-  if (outcome === "failed" && findings.length > 0) return plural(findings.length, "finding")
+  if (outcome === "failed" && findings.length > 0) return foundWords(spec, record)
   const didNotRun = outcome === "unavailable" || outcome === "unverified"
   if (didNotRun || (record.point === "review" && reason)) return firstClause(reason)
   return REPEATS.test(summary) ? "" : summary

@@ -64,6 +64,7 @@ const ITEM_MARK: Record<StageItemState, HerdrMark> = {
   // Failed with agents on it: theirs, so it is no alarm.
   fixing: "working",
   failed: "stopped",
+  left: "done",
   "not-needed": "next",
   "not-run": "next",
 }

@@ -6,6 +6,7 @@ import {
   ChevronDownIcon,
   CodeXmlIcon,
   FileDiffIcon,
+  MapPinIcon,
   NetworkIcon,
   RadioIcon,
   ShieldCheckIcon,
@@ -41,7 +42,13 @@ export function StepGlyph({ step, className }: { step: FlowStepId; className?: s
 }
 
 /** The way back to the step that runs, from another one or from an earlier round of it. */
-export type LiveStageJump = { stageLabel: string; round?: number; onJump: () => void }
+export type LiveStageJump = {
+  stageLabel: string
+  round?: number
+  /** Whether an agent works there; without one the task only stands there. */
+  working: boolean
+  onJump: () => void
+}
 
 /** The task's changed files, and whether they are open. */
 export type CodeTab = { files: number; open: boolean; onOpen: () => void }
@@ -133,17 +140,21 @@ export function MarkdownTabButton({
 }
 
 function LiveLink({ live }: { live: LiveStageJump }) {
-  const { stageLabel, round = 1, onJump } = live
+  const { stageLabel, round = 1, working, onJump } = live
   return (
     <button
       type="button"
       className="tb-live"
       data-testid="live-stage-pill"
-      title={`Back to what runs now: ${stageLabel}`}
+      title={`Back to ${working ? "what runs now" : "where the task stands"}: ${stageLabel}`}
       onClick={onJump}
     >
-      <RadioIcon size={13} aria-hidden="true" />
-      Live
+      {working ? (
+        <RadioIcon size={13} aria-hidden="true" />
+      ) : (
+        <MapPinIcon size={13} aria-hidden="true" />
+      )}
+      {working ? "Live" : "Current"}
       {/* Where it leads is a step of this row already: its name goes before any step's. */}
       <span className="tb-w1">
         · {stageLabel}

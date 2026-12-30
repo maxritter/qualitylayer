@@ -3,18 +3,15 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
+import { blockingFindings } from "../factory-runtime/blocking-findings.ts"
 import { stageCompassOf, waitOf } from "../factory-runtime/stage-compass.ts"
-import {
-  blockingFindings,
-  holdsStage,
-  type StageFinding,
-  stageFindings,
-} from "../factory-runtime/stage-findings.ts"
+import { holdsStage, type StageFinding, stageFindings } from "../factory-runtime/stage-findings.ts"
 import { ownStageRunning } from "../factory-runtime/stage-hold.ts"
 import { reviewLabel } from "../factory-runtime/stage-reviews.ts"
 import { doneCommand } from "../factory-runtime/stage-work.ts"
 import { quotedBlock } from "../quoted.ts"
 import { appendEvent, type Task } from "../task/store.ts"
+import { idsIn, unknownIds } from "./leave.ts"
 import { leftNow } from "./left-open.ts"
 import { aboutSecurity } from "./reviews.ts"
 import type { DoneReply } from "./types.ts"
@@ -80,13 +77,13 @@ async function settled(
   ctx: Ctx,
   task: Task,
   run: ResolvedFactoryRun,
-  { id, all }: { id: string; all: readonly StageFinding[] },
+  { ids, all }: { ids: readonly string[]; all: readonly StageFinding[] },
 ): Promise<DoneReply> {
   const left = await leftNow(ctx, task)
   const read = run.pinnedSpec.background
     ? "It stands in the run's record: name it in your report too."
     : "The person reads both before they approve."
-  const say = `${id} stays open with your reason. ${read}`
+  const say = `${ids.join(", ")} ${ids.length === 1 ? "stays" : "stay"} open with your reason. ${read}`
   // Its fix rounds are used up: only the person lets it go on, whatever is settled.
   const at = stageCompassOf(run, left, waitOf(ctx, task))
   if (at?.waiting_for !== undefined)
@@ -122,15 +119,22 @@ export async function leaveStageFinding(
   const open = ["implement", "verify"].includes(task.stage) || ownStageRunning(run) !== null
   if (run === null || !open) return null
   const all = stageFindings(run)
-  const name = what.trim()
-  const finding = all.find(({ id }) => id === name || id === `finding:${name}`)
-  if (finding === undefined) return reviewerNamed(all, name)
+  const names = idsIn(what)
+  const findings = all.filter(({ id }) =>
+    names.some((name) => id === name || id === `finding:${name}`),
+  )
+  if (findings.length === 0) return reviewerNamed(all, what.trim())
+  if (findings.length < names.length)
+    return err({
+      code: "bad_args",
+      message: unknownIds(names.filter((name) => findings.every(({ id }) => id !== name))),
+    })
   const reason = why.replace(/\s+/g, " ").trim()
   if (reason === "")
     return err({
       code: "bad_args",
       message: 'Say why, in one line the person reads: --why "<why>".',
     })
-  await record(ctx, task, finding, reason)
-  return ok(await settled(ctx, task, run, { id: finding.id, all }))
+  for (const finding of findings) await record(ctx, task, finding, reason)
+  return ok(await settled(ctx, task, run, { ids: findings.map(({ id }) => id), all }))
 }

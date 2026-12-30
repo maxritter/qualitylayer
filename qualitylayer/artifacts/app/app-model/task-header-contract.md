@@ -19,7 +19,7 @@ Max approved the bars in `docs/artifacts/top-bars`. Where a dated section below 
 - Every step by its name with its ring, three of them or ten, then **Code** with the number of files and **Markdown**. Finished steps fold into *3 done* and later ones into *2 more*; Code and Markdown keep their words. The step in view and every one that runs, waits or failed keeps its name.
 - **Markdown** opens the file of the step the person came from, or the last one written, in the page's place. Above it stand the three files by their own names (a factory calls its stages what it likes, the files keep these names) and *For you* or *For agents*. A step without its file says so in one short line. It is the Reader that Files opens; Files keeps every file. In a Chat it opens what the Chat saved.
 - At the right end only what moves around in the open page: *0 of 61 viewed*, the previous and next file and **View** with Code open; zoom and theme for an artifact; Conversation and Terminal in a Chat.
-- **Live · Verify** leads back to what runs now, from another step or an earlier round. Where the row is short it says *Live* alone, so Code and Markdown stay in view.
+- **Live · Verify** leads back to what runs now, from another step or an earlier round. Where the row is short it says *Live* alone, so Code and Markdown stay in view. While no agent works on the task it reads **Current · Verify** with a pin: the task stands there, nothing runs.
 
 **On this page** lives with the page: short lines at its right edge, one a heading, the one in view darker. A click lists them by name. Where the window is wide enough a document's sections stand beside it by name. A page with fewer than three headings shows nothing.
 

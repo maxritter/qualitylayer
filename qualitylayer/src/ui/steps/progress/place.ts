@@ -47,11 +47,14 @@ export function agentsOn(task: TaskDetail, place: StagePlace, now: number) {
   const works = stepIsWorking(task, now)
   const at = factoryPlace(place)
   const last = at?.run.attempts.findLast((each) => each.stageId === at.stage.id)
-  // An earlier round's failure is history, and a stage out of rounds waits for the person.
+  // An earlier round's failure is history, as is one the stage went on past; a stage out of rounds waits
+  // for the person.
   const open =
     at === null
       ? isCurrent(task, place)
-      : last?.attemptId === at.attempt?.attemptId && stageBlocked(at.run) === null
+      : last?.attemptId === at.attempt?.attemptId &&
+        last?.status !== "passed" &&
+        stageBlocked(at.run) === null
   const theirs = task.stage !== "shipped" && !personVerify(task)
   return { active: works && isCurrent(task, place), fixing: works && open && theirs }
 }

@@ -133,7 +133,7 @@
         "qualitylayer/src/core/done/risk.ts"
       ],
       "demo": "/app-demo/?moment=now#/task/platform~demo",
-      "note": "The build's page (demo moments now, impl-limit), the checks' page (verify-running, verify-checking) and the one closed list of every other working stage: a Plan being written, a review and an open pull request. Where the factory declares an environment, one line stands above each of them and above a stop (EnvironmentLine.tsx): starting, running with its addresses, or what did not start; the demo starts none."
+      "note": "30 December 2026 (16.1.1): a failed review's row counts what is serious apart (4 serious · 33 smaller); what the agent settled reads Left open with a reason, with the mark of the agent that read it. The build's page (demo moments now, impl-limit), the checks' page (verify-running, verify-checking) and the one closed list of every other working stage: a Plan being written, a review and an open pull request. Where the factory declares an environment, one line stands above each of them and above a stop (EnvironmentLine.tsx): starting, running with its addresses, or what did not start; the demo starts none."
     },
     "verify.html": {
       "status": "built",

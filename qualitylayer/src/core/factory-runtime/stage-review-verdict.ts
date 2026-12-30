@@ -14,7 +14,7 @@ import { entriesOf, readAnswer } from "../done/answer.ts"
 import { keepLines } from "../done/reviews-record.ts"
 import type { Task } from "../task/store.ts"
 import type { VerdictEntry } from "../verdicts.ts"
-import { blockingFindings } from "./stage-findings.ts"
+import { blockingFindings } from "./blocking-findings.ts"
 import { keepOnAttempt, reviewLabel, reviewRecord } from "./stage-reviews.ts"
 import { pinnedRunOf } from "./stage-text.ts"
 

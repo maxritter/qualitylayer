@@ -73,6 +73,31 @@ export function recordItem(spec: Spec, record: ComponentCheckRecord, key: string
   }
 }
 
+type Verdict = {
+  spec: Spec
+  record: ComponentCheckRecord
+  passed: boolean
+  agent: string | undefined
+}
+
+/** A review that answered. Where the stage went on past what it found, that was settled with a reason. */
+function answeredItem({ spec, record, passed, agent }: Verdict, key: string): StageItem {
+  const read = record.outcome === "passed" || record.outcome === "failed"
+  const settled =
+    passed && record.outcome === "failed" && spec.reviews[record.stepId]?.required === true
+  return {
+    ...recordItem(spec, record, key),
+    ...(settled ? { state: "left" } : {}),
+    ...(read && agent ? { agent } : {}),
+  }
+}
+
+/** Who read it: a verdict carried over from an earlier round is still its reader's. */
+const readerOf = (run: FactoryPlace["run"], id: string, record?: ComponentCheckRecord) =>
+  run.attempts
+    .flatMap((each) => each.reviewAssignments ?? [])
+    .findLast((each) => each.reviewId === id && each.candidateDigest === record?.candidateDigest)
+
 /** The reviews the stage asks for, with the verdict each fresh reviewer recorded. */
 export function reviewItems(
   task: TaskDetail,
@@ -88,13 +113,11 @@ export function reviewItems(
     const key = `review-${id}`
     const record = records.findLast((each) => each.stepId === id)
     const handed = attempt?.reviewAssignments?.findLast((each) => each.reviewId === id)
-    const agent = handed?.by ?? working
+    const agent = (handed ?? readerOf(run, id, record))?.by ?? working
     // Handed out again for the corrected code: the verdict on the code before it is history.
     const again = handed !== undefined && record?.candidateDigest !== handed.candidateDigest
-    if (record && !again) {
-      const read = record.outcome === "passed" || record.outcome === "failed"
-      return { ...recordItem(spec, record, key), ...(read && agent ? { agent } : {}) }
-    }
+    if (record && !again)
+      return answeredItem({ spec, record, passed: attempt?.status === "passed", agent }, key)
     return {
       key,
       title: checkName(spec, { stepId: id, component: null }),

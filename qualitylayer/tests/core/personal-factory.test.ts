@@ -21,12 +21,13 @@ import { stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
 import { gateKeyOf } from "../../src/core/task/factory-transition.ts"
 import { takeoverTask } from "../../src/core/task/takeover.ts"
 import { realCtx } from "../../src/ctx.ts"
-import type { FactoryAutomationDef } from "../../src/factory-contracts.ts"
+import type { FactoryAutomationDef, QlCheckFinding } from "../../src/factory-contracts.ts"
 import type { TaskDetail } from "../../src/server/api.ts"
 import { taskDetail } from "../../src/server/api-detail.ts"
 import { readFactoryFields } from "../../src/server/api-detail-components.ts"
 import { taskFactoryProblem } from "../../src/server/api-projects.ts"
 import { decideStageGate } from "../../src/server/stage-decisions.ts"
+import { gistOf } from "../../src/ui/steps/factory/stage-words.ts"
 import { buildNow } from "../../src/ui/steps/implement/build-now.ts"
 import { stageItemsOf } from "../../src/ui/steps/progress/stage-items.ts"
 import { stageFacts } from "../../src/ui/steps/stage-card/stage-facts.ts"
@@ -426,15 +427,26 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   Bun.spawnSync(["git", "commit", "-q", "--amend", "-m", "Said better"], { cwd: w.cwd })
   expect(await done()).toMatchObject({ kind: "review", start: [], atWork: [expect.any(String)] })
   // What it asks for holds the change, until the agent settles it with a reason the person reads.
-  await Bun.write(answer, "bug high greet.ts:1 still names nobody\n")
+  await Bun.write(answer, "bug high greet.ts:1 still names nobody\nbug low greet.ts:1 is short\n")
   unwrap(await handIn(reread))
+  const judged = await readTaskFactoryRun(w.ctx, (await w.load(slug)).runtimeDir)
+  const record = judged?.attempts.flatMap((each) => each.checkRecords ?? []).at(-1)
+  if (!judged || !record) throw new Error("No verdict")
+  // Its row says what holds the change and what does not, so one point never looks like many.
+  expect(gistOf(judged.pinnedSpec, record)).toBe("1 serious · 1 smaller")
   const back = await done()
   expect(back).toMatchObject({ kind: "stage", stage: "Build" })
   const id = /still names nobody \((finding:\w+)\)/.exec(back.say)?.[1] ?? ""
   const leave = (what: string) => doneCmd(w.ctx, ["--leave", what, "--why", "Names are private."])
   expect(await leave("tone")).toMatchObject({ error: { message: expect.stringContaining(id) } })
   expect(await leave("nobody")).toMatchObject({ ok: false, error: { code: "bad_args" } })
-  expect(unwrap(await leave(id))).toMatchObject({ kind: "stage", then_do: "qualitylayer done" })
+  // Several share a call and its reason; one that is none of them, and nothing is recorded.
+  const unknown = await leave(`${id}, finding:0`)
+  expect(unknown).toMatchObject({ error: { message: expect.stringContaining("finding:0 is not") } })
+  expect(await leftOpen(w.ctx, await w.load(slug))).toEqual([])
+  const small = stageFindingId("tone", record.findings[1] as QlCheckFinding)
+  const both = await leave(`${id}, ${small}`)
+  expect(unwrap(both)).toMatchObject({ kind: "stage", then_do: "qualitylayer done" })
   const compass = unwrap(await nextCmd(w.ctx, [])) as { message: string }
   expect(compass.message).toContain("is settled with your reason")
   expect(compass.message).not.toContain("still names nobody")
@@ -449,6 +461,12 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   const sign = await done()
   expect(sign).toMatchObject({ kind: "stage", stage: "Release notes" })
   expect(sign.instructions).toContain("Write the release notes.")
+  // The stage went on past what was settled: its page says that, not that somebody fixes it.
+  const past = unwrap(await taskDetail(w.ctx, `${w.repo.id}~${slug}`))
+  const readPage = stageView(past, "stage:read")
+  expect(readPage && stageItemsOf(past, readPage, Date.now()).items).toMatchObject([
+    { state: "left", gist: "1 serious · 1 smaller" },
+  ])
   expect((await done()).then_do).toBe(sign.then_do)
   const notes = join(w.root, "notes.md")
   await Bun.write(notes, "We greet people now.\n")
@@ -467,6 +485,7 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   expect(await done()).toMatchObject({ kind: "missing", missing: [{ id: "point:1" }] })
   expect(await leftOpen(w.ctx, await w.load(slug))).toEqual([
     { what: "Tone review, high: still names nobody (greet.ts:1)", why: "Names are private." },
+    { what: "Tone review, low: is short (greet.ts:1)", why: "Names are private." },
   ])
   expect(JSON.stringify([text, sign, decided])).not.toContain("qualitylayer verify")
 }, 60_000)

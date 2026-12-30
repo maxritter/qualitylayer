@@ -36,6 +36,7 @@ const MARK: Partial<Record<StageItemState, LucideIcon>> = {
   done: CheckIcon,
   fixing: WrenchIcon,
   failed: XIcon,
+  left: MinusIcon,
   "not-needed": MinusIcon,
   "not-run": CircleDashedIcon,
 }
@@ -46,6 +47,7 @@ const SPOKEN: Record<StageItemState, string> = {
   done: "done",
   fixing: "being fixed",
   failed: "failed",
+  left: "left open with a reason",
   "not-needed": "not needed",
   "not-run": "not run",
 }

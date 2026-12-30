@@ -26,7 +26,7 @@ export function missingReply(task: Task, missing: MissingItem[]): DoneReply {
       : []),
     ...(missing.some(({ leave }) => leave)
       ? [
-          `What truly cannot be fixed: \`${DONE} --leave "<id>" --why "<why>"\`; the person reads it as open, with your reason.`,
+          `What truly cannot be fixed: \`${DONE} --leave "<id>" --why "<why>"\`, several findings with commas between where one reason fits them; the person reads each as open, with your reason.`,
         ]
       : []),
   ]

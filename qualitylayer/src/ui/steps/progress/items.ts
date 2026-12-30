@@ -14,6 +14,8 @@ export type StageItemState =
   | "fixing"
   /** Failed, and nobody works on it. */
   | "failed"
+  /** Failed, and the agent settled what it found with a reason the person reads. */
+  | "left"
   | "not-needed"
   | "not-run"
 
@@ -71,6 +73,7 @@ const WORD: Record<StageItemState, string> = {
   done: "",
   fixing: "being fixed",
   failed: "Failed",
+  left: "Left open with a reason",
   "not-needed": "Not needed",
   "not-run": "Not run",
 }
@@ -86,7 +89,7 @@ export function doneWords(items: readonly StageItem[]): string {
   const needed = items.filter((item) => item.state !== "not-needed")
   return needed.length === 0
     ? ""
-    : `${needed.filter((item) => item.state === "done").length} of ${needed.length}`
+    : `${needed.filter(({ state }) => state === "done" || state === "left").length} of ${needed.length}`
 }
 
 /** An opened row with nothing in it is a plain row. */

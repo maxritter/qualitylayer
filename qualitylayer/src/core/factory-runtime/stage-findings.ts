@@ -5,12 +5,11 @@ import { createHash } from "node:crypto"
 import {
   type ComponentCheckRecord,
   type FactoryReviewDef,
-  type FindingSeverity,
   type QlCheckFinding,
   type ResolvedFactoryRun,
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
-import { severityMeetsThreshold } from "../factory/components/result.ts"
+import { blockingFindings } from "./blocking-findings.ts"
 
 /** One that names another line or is rated otherwise is another finding: a reason covers what was read. */
 export const stageFindingId = (
@@ -24,20 +23,7 @@ export const stageFindingId = (
 
 /** How a finding is settled without a fix, said wherever findings that hold a stage are named. */
 export const leaveFinding = ({ pinnedSpec }: Pick<ResolvedFactoryRun, "pinnedSpec">): string =>
-  `Fix them. One that is wrong or has to wait: \`qualitylayer done --leave "<its finding: id>" --why "<why>"\`. It then holds nothing up, and ${pinnedSpec.background ? "stands in the run's record" : "the person reads it with your reason before they approve"}.`
-
-const lowest = (severities: readonly FindingSeverity[]): FindingSeverity =>
-  (["info", "low", "medium", "high", "critical"] as const).find((s) => severities.includes(s)) ??
-  "high"
-
-/** The findings that make a review fail: those from its own severity up. */
-export function blockingFindings(
-  review: Pick<FactoryReviewDef, "blockingSeverities">,
-  findings: readonly QlCheckFinding[],
-): QlCheckFinding[] {
-  const threshold = lowest(review.blockingSeverities ?? ["high"])
-  return findings.filter((found) => severityMeetsThreshold(found.severity, threshold))
-}
+  `Fix them. One that is wrong or has to wait: \`qualitylayer done --leave "<its finding: id>" --why "<why>"\`, several with commas between where one reason fits them. It then holds nothing up, and ${pinnedSpec.background ? "stands in the run's record" : "the person reads it with your reason before they approve"}.`
 
 /** The findings of a failed review nobody settled; one it could not list stays open with the rest. */
 export function holdsStage(

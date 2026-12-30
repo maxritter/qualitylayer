@@ -2,6 +2,7 @@
 
 import { routeHash } from "../hooks-route-hash.ts"
 import { factoryStageDoc } from "../model-tabs.ts"
+import { stepIsWorking } from "../steps/readiness.ts"
 import type { OwnerBarProps } from "./owner-bar-props.ts"
 import type { LiveStageJump } from "./StepTrack.tsx"
 
@@ -31,6 +32,7 @@ export function resolveLiveStageJump(
   if (!viewingDifferentStage && !viewingDifferentAttempt) return null
   return {
     stageLabel: execStage.displayName,
+    working: stepIsWorking(props.task),
     ...(execAttempt && execAttempt.visit > 1 ? { round: execAttempt.visit } : {}),
     onJump: () => {
       if (props.onJumpToExecutingStage && run.executingStageId) {

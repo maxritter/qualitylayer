@@ -20,6 +20,15 @@ const bad = (message: string) => err({ code: "bad_args", message })
 /** What a tool, a reviewer or the second opinion found, by the id `done` names it with. */
 export type Finding = { id: string; what: string; scanned?: true; security?: true }
 
+/** The ids in one `--leave`: findings may share a call and its reason, everything else comes alone. */
+export function idsIn(what: string): string[] {
+  const parts = what.split(/[\s,]+/).filter(Boolean)
+  return parts.every((part) => /^finding:\w+$/.test(part)) ? [...new Set(parts)] : [what.trim()]
+}
+
+export const unknownIds = (ids: readonly string[]): string =>
+  `Nothing was recorded: ${ids.join(", ")} ${ids.length === 1 ? "is" : "are"} not open here. \`qualitylayer done\` names each open thing with its id.`
+
 /** Records the reason; `name` is what the id says behind its kind. */
 type Leave = (ctx: Ctx, task: Task, name: string, why: string) => Promise<Result<unknown>>
 
@@ -102,8 +111,12 @@ export async function leaveOpen(
     return bad(
       'Name what stays open and why, in one line the person reads: qualitylayer done --leave "<id>" --why "<why>"',
     )
-  const finding = found.find((each) => each.id === id)
-  if (finding !== undefined) return leaveEvent(ctx, task, { ...finding, why })
+  const ids = idsIn(id)
+  const findings = found.filter((each) => ids.includes(each.id))
+  if (ids.length > 1 && findings.length < ids.length)
+    return bad(unknownIds(ids.filter((each) => findings.every((one) => one.id !== each))))
+  for (const finding of findings) await leaveEvent(ctx, task, { ...finding, why })
+  if (findings.length > 0) return ok(findings)
   for (const [form, leave] of KINDS) {
     const name = form.exec(id)?.[1]
     if (name !== undefined) return leave(ctx, task, name, why)

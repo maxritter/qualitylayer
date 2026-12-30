@@ -7,8 +7,6 @@ import { sanitizeDiagnosticText } from "./diagnostic-text.ts"
 import { readQlCheckResult } from "./result-json.ts"
 import { readSarifResult } from "./result-sarif.ts"
 
-export { severityMeetsThreshold } from "./check-record.ts"
-
 export const MAX_CHECK_OUTPUT_BYTES = 4 * 1024 * 1024
 
 function readExitCodeResult(input: ReadCheckOutputInput): ComponentCheckRecord {

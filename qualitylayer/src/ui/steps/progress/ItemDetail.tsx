@@ -13,6 +13,7 @@ const MARK = {
   done: "done",
   fixing: "todo",
   failed: "stop",
+  left: "quiet",
   "not-needed": "quiet",
   "not-run": "quiet",
 } as const satisfies Record<StageItemState, string>
@@ -21,6 +22,7 @@ const MARK = {
 const WORD: Partial<Record<StageItemState, string>> = {
   fixing: "being fixed",
   failed: "failed",
+  left: "left open",
   "not-run": "not run",
 }
 

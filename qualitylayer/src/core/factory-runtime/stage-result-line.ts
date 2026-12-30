@@ -17,7 +17,7 @@ const WORD: Record<ComponentCheckRecord["outcome"], string> = {
 function heldNothing(records: readonly ComponentCheckRecord[], back: boolean): string {
   const count = records
     .filter(({ outcome }) => outcome === "passed" || (outcome === "failed" && !back))
-    .reduce((sum, { findings }) => sum + findings.length, 0)
+    .reduce((sum, { findings, findingsDropped }) => sum + findings.length + findingsDropped, 0)
   if (count === 0) return ""
   return count === 1
     ? "1 finding does not block: fix it or name it in the result."

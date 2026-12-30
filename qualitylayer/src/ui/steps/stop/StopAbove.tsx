@@ -48,16 +48,17 @@ export function StopAbove({
   const { surface } = view
   const { ticket } = task
   const now = useNow(surface === "plan" || surface === "verify", 5000)
+  const approved = finalApproved(task)
   const lead =
     (surface === "plan" && planNow(task, view, now)) ||
-    (surface === "verify" && resultNow(task, view, now))
+    (surface === "verify" && !approved && resultNow(task, view, now))
   return (
     <>
       {lead ? <WorkLead at={lead} now={now} /> : null}
       {surface === "plan" || surface === "verify" ? (
         <SkippedPageNote task={task} surface={surface} />
       ) : null}
-      {finalApproved(task) ? null : <Remarks view={view} />}
+      {approved ? null : <Remarks view={view} />}
       {surface === "verify" ? <PullRequestList task={task} api={api} reload={reload} /> : null}
       {surface === "verify" && ticket?.kind === "jira" && ticket.url ? (
         <JiraSyncCard

@@ -155,11 +155,15 @@ function approveThere(task: TaskDetail, what: "plan" | "result", now: number): B
   }
 }
 
-/** The same over the result, once its approval is asked. */
-export const resultNow = (task: TaskDetail, place: StagePlace, now: number): BuildNow | null =>
-  isCurrent(task, place) && resultPending(task) && approvalAsked(task, now)
-    ? approveThere(task, "result", now)
-    : null
+const NOT_YET = "It can still change. You are asked for your approval when it is ready."
+
+/** The same over the result: where it is approved, or that an agent still works on it. */
+export function resultNow(task: TaskDetail, place: StagePlace, now: number): BuildNow | null {
+  const at = buildNow(task, place, now, false)
+  if (at === null) return null
+  if (resultPending(task) && approvalAsked(task, now)) return approveThere(task, "result", now)
+  return at.state === "working" ? { ...at, words: NOT_YET } : null
+}
 
 /** The same over a plan that can be read already: that it can still change, or where it is approved. */
 export function planNow(task: TaskDetail, place: StagePlace, now: number): BuildNow | null {
@@ -169,13 +173,12 @@ export function planNow(task: TaskDetail, place: StagePlace, now: number): Build
     return approveThere(task, "plan", now)
   if (at.state !== "working") return null
   const readers = [...new Set(readersOf(task))]
-  const words = "It can still change. You are asked for your approval when it is ready."
-  if (readers.length === 0) return { ...at, words }
+  if (readers.length === 0) return { ...at, words: NOT_YET }
   const who = readers.join(" and ")
   return {
     ...at,
     title: `${who.charAt(0).toUpperCase()}${who.slice(1)} ${readers.length > 1 ? "check" : "checks"} this plan`,
-    words,
+    words: NOT_YET,
   }
 }
 

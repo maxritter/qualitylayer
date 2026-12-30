@@ -200,8 +200,8 @@ describe("the last stop", () => {
     const after = await surfaces(w, task, soon())
     expect(after.says).toEqual(every(true))
     expect(headerLine(after.detail)).toStartWith("ready for your review")
-    // Its page names the agent that asks, once it is asked; in the App the header asks.
-    expect(resultLead(inOwnAgent(before.detail))).toBeNull()
+    // Its page leads with the agent while it works, then with where to approve; in the App the header asks.
+    expect(resultLead(inOwnAgent(before.detail))?.words).toStartWith("It can still change.")
     expect(resultLead(inOwnAgent(after.detail))).toMatchObject({
       title: "The result is ready for your approval",
       words: expect.stringContaining("Approve it or ask for changes in "),

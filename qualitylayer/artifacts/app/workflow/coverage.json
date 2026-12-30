@@ -165,7 +165,7 @@
         "qualitylayer/src/ui/section-words.ts"
       ],
       "demo": "/app-demo/?moment=verify#/task/platform~demo",
-      "note": "30 December 2026: the result leads with 'The result is ready for your approval' and the agent's name where that agent asks (verify-outside), as the Plan does; in the App the header asks. What the person sent back leaves the page once the result is approved. 'changed since this was checked' names the files in its tooltip, and which of them another task changed. The stop after a build: the result page or the approved page standing in (verify-plain), how each point was proven (verify-left has one left open), the facts and the decision. The frame, the lines and the tools are those of plan.html."
+      "note": "30 December 2026: the result leads with 'The result is ready for your approval' and the agent's name where that agent asks (verify-outside), as the Plan does; in the App the header asks. While an agent still works on an open result, the page leads with the agent's words and says that it can still change. What the person sent back leaves the page once the result is approved. 'changed since this was checked' names the files in its tooltip, and which of them another task changed. The stop after a build: the result page or the approved page standing in (verify-plain), how each point was proven (verify-left has one left open), the facts and the decision. The frame, the lines and the tools are those of plan.html."
     },
     "code.html": {
       "status": "built",

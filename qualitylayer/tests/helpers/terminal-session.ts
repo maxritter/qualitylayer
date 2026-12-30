@@ -151,7 +151,7 @@ export async function terminalSession(
             timestamp: new Date(at - 60_000).toISOString(),
             payload: {
               ...{ type: "custom_tool_call", name: "exec", call_id: `call-${id}` },
-              input: `await eval(load("ask"))(${JSON.stringify(question.id ?? "")})`,
+              input: 'await eval(load("ask"))("review")',
             },
           },
           {

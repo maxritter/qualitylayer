@@ -8,16 +8,21 @@ import { openFactoryItems } from "../factory-runtime/verify-stage.ts"
 import { lineOf } from "../gate/comment-listing.ts"
 import { type Comment, readComments, take } from "../gate/comments.ts"
 import { FINAL, readGate } from "../gate/gate.ts"
-import { untakenRequest } from "../gate/untaken-request.ts"
+import { closeWorkedWishes, untakenRequest } from "../gate/untaken-request.ts"
 import type { OpenItem } from "../open-items.ts"
 import { quotedBlock } from "../quoted.ts"
 import { projectRedState } from "../red-checks.ts"
 import { dropCommentWakes } from "../run/pending-wake.ts"
-import { readEvents, type Task } from "../task/store.ts"
+import type { Task } from "../task/store.ts"
 import { agentActionable } from "../team/comments.ts"
+import { readAllVerdictEntries } from "../verdicts-read.ts"
+import type { Finding } from "./leave.ts"
+import { dropGone, leftNow, SEAT_NAMES } from "./left-open.ts"
 import { type PointState, pointStates } from "./points.ts"
-import type { Proven } from "./proof.ts"
+import { conclusive, type Proven } from "./proof.ts"
 import { factoryReviews } from "./reviewers.ts"
+import { findingsOf, readReviews } from "./reviews.ts"
+import { unanswered } from "./second-opinion.ts"
 import type { MissingItem } from "./types.ts"
 
 const SHOWN = 20
@@ -77,7 +82,8 @@ function newFindings({ report }: Proven): MissingItem[] {
 }
 
 function openPoint({ point, state, proof, left }: PointState): MissingItem[] {
-  if (left !== undefined || (state !== "failed" && state !== "not-shown")) return []
+  const open = state === "failed" || state === "not-shown"
+  if (left !== undefined || !open) return []
   const id = `point:${point.n}`
   const ran = proof.find((each) => each.by === "command")
   if (state === "failed" && ran?.exit !== 0 && ran !== undefined)
@@ -92,18 +98,20 @@ function openPoint({ point, state, proof, left }: PointState): MissingItem[] {
   return [{ id, what, leave: true }]
 }
 
+const isOpen = ({ answer, resolved, source, remark }: Comment): boolean =>
+  [answer, resolved, source].every((each) => each === undefined) && remark.trim() !== ""
+
+const isSent = ({ delivered, build }: Comment, gateOpen: boolean): boolean =>
+  delivered === true || !gateOpen || build !== undefined
+
 /** A comment the person sent that nobody answered. Drafts and answers at an open gate wait for their decision. */
 const waits = (comment: Comment, gateOpen: boolean): boolean =>
   agentActionable(comment, "resolve") &&
-  comment.answer === undefined &&
-  comment.resolved === undefined &&
-  comment.source === undefined &&
-  comment.remark.trim() !== "" &&
-  (comment.round !== undefined ||
-    (comment.stop === undefined &&
-      (comment.delivered === true || !gateOpen || comment.build !== undefined)))
+  isOpen(comment) &&
+  (comment.round !== undefined || (comment.stop === undefined && isSent(comment, gateOpen)))
 
 async function openComments(ctx: Ctx, task: Task): Promise<MissingItem[]> {
+  await closeWorkedWishes(ctx, task)
   const gate = await readGate(ctx, task)
   const gateOpen = gate?.decision === "pending" && gate.settled !== true
   const open = (await readComments(ctx, task)).filter((comment) => waits(comment, gateOpen))
@@ -127,14 +135,27 @@ async function openComments(ctx: Ctx, task: Task): Promise<MissingItem[]> {
   }))
 }
 
-/** Findings and points the agent left with a reason. */
-async function leftIds(ctx: Ctx, task: Task): Promise<Set<unknown>> {
-  const events = await readEvents(ctx, task)
-  return new Set(events.flatMap((e) => (e.event === "point_left" && !e.asked ? [e.id] : [])))
+/** Every finding that can be left with a reason, in the words the person reads then. */
+export async function findingsNow(ctx: Ctx, task: Task, proven: Proven): Promise<Finding[]> {
+  const read = await Promise.all(
+    (await readReviews(ctx, task)).map(async ({ id, seat }) =>
+      findingsOf(seat, await readAllVerdictEntries(ctx, task, id))
+        .filter(({ point }) => point === undefined)
+        .map((found) => ({ id: found.id, what: `${SEAT_NAMES[seat]}: ${said(found.text)}` })),
+    ),
+  )
+  return [
+    ...newFindings(proven).map(({ id, what }) => ({ id, what, scanned: true as const })),
+    ...read.flat(),
+    ...(await unanswered(ctx, task)).map(({ id, text }) => ({ id, what: text })),
+  ]
 }
 
 export async function missingItems(ctx: Ctx, task: Task, proven: Proven): Promise<MissingItem[]> {
-  const left = await leftIds(ctx, task)
+  const scanned = newFindings(proven)
+  // A scan that did not run finds nothing out, so nothing is over by it.
+  if (conclusive(proven.report)) await dropGone(ctx, task, new Set(scanned.map(({ id }) => id)))
+  const left = await leftNow(ctx, task)
   const suite = (await openFactoryItems(ctx, task, false)).filter(
     ({ source }) => source === "check",
   )
@@ -142,7 +163,7 @@ export async function missingItems(ctx: Ctx, task: Task, proven: Proven): Promis
     ...(await openComments(ctx, task)),
     ...(await redChecks(ctx, task, proven)),
     ...suite.map(factoryItem),
-    ...newFindings(proven).filter(({ id }) => !left.has(id)),
+    ...scanned.filter(({ id }) => !left.has(id)),
   ].slice(0, SHOWN)
 }
 

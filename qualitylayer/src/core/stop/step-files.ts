@@ -21,6 +21,7 @@ import { requiredLimits } from "../required-lines.ts"
 import { planSummary } from "../ship/pr-text.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
 import { nameOf } from "./facts-checks.ts"
+import { openThings } from "./facts-words.ts"
 import { toldPage } from "./lead.ts"
 import { pageStory } from "./markdown.ts"
 import { picturesOf } from "./named-pictures.ts"
@@ -131,6 +132,10 @@ async function checkLines(ctx: Ctx, task: Task, facts: StopFacts | null): Promis
   return [...checks, ...scans, ...missed, ...(await reviewLine(ctx, task)), ...asked, ...beside]
 }
 
+/** What the review opens with although it is open; the pull request lists it too. */
+export const leftLines = (facts: StopFacts | null): string[] =>
+  facts === null ? [] : openThings(facts).map((each) => `- ${line(each)}`)
+
 async function resultText(ctx: Ctx, task: Task): Promise<string | null> {
   const stop = await finalStop(ctx, task)
   if (stop === null) return null
@@ -143,6 +148,7 @@ async function resultText(ctx: Ctx, task: Task): Promise<string | null> {
     ...section("Why", why === "" ? [] : [why]),
     ...section("What changed", story === "" ? await pictureLines(ctx, task) : [story]),
     ...section("Done means", points),
+    ...section("Left open", leftLines(facts)),
     ...section("Checks", await checkLines(ctx, task, facts)),
   ])
 }

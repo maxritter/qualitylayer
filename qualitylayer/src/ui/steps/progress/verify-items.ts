@@ -114,7 +114,11 @@ const OWN_REVIEWS = new Set<FactoryReviewDef["kind"]>(["code", "independent", "s
 type NotRun = StopFacts["notRun"]
 
 /** Verify's work that can be due without a lane that says it did not run. */
-const WITHOUT_LANE = new Set<string | undefined>([BLOCK_NAMES.qlty, TITLE.second])
+const WITHOUT_LANE = new Set<string | undefined>([
+  BLOCK_NAMES.qlty,
+  TITLE.second,
+  "Check changed by the agent",
+])
 
 /** What the facts count as not run and no row names yet: a project command too, which no pass covers. */
 const missedItems = (

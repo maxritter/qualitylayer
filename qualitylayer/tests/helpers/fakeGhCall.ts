@@ -36,6 +36,8 @@ export function fakeGhCall(
       return { code: 1, out: url, err: `pull request create failed: ${odd.why}` }
     return { code: 0, out: url }
   }
+  // The person is signed in.
+  if (args[0] === "api" && args[1] === "user") return { code: 0, out: "max-r" }
   if (args[0] === "pr" && args[1] === "edit") return { code: 0, out: "" }
   if (
     args[0] === "pr" &&

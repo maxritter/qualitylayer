@@ -11,7 +11,7 @@ import type { TaskDetail } from "./api.ts"
 import type { ArtifactPreviewProps } from "./artifact/ArtifactPreview.tsx"
 import { aheadWords, ordered, useQuestionCard } from "./focus-question-hooks.ts"
 import { useNow } from "./hooks.ts"
-import { agentInfo, fileOf, viewedStep } from "./model.ts"
+import { agentInfo, fileOf, pendingGate, viewedStep } from "./model.ts"
 import { sectionWords } from "./section-words.ts"
 import { stripAnswered } from "./turn/members.ts"
 
@@ -148,9 +148,9 @@ export function useFocus(task: TaskDetail, view: string): Focus | null {
   const approved = view === fileOf(task, "plan") ? approvedPlan(task) : null
   if (approved !== null) return approved
   if (last === undefined || stripAnswered(task)) return null
-  return now - last.at < ANSWERED_STAYS_MS || unread(last, task, now)
-    ? { kind: "answered", last, answered }
-    : null
+  // Beside an open approval only an answer nobody has read yet is worth a word.
+  const recent = pendingGate(task) === null && now - last.at < ANSWERED_STAYS_MS
+  return recent || unread(last, task, now) ? { kind: "answered", last, answered } : null
 }
 
 export function settlesWords(task: TaskDetail, about: QuestionAbout | undefined, item?: string) {

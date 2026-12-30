@@ -9,7 +9,7 @@ const RECENT_MS = 30 * 60_000
 
 function implementRunningStep(task: TaskDetail, now: number, base: NextStep): NextStep {
   const picked = (task.comments ?? []).some(
-    (c) => c.pickedAfter !== undefined && now - (c.pickedAt ?? c.created) < RECENT_MS,
+    (c) => c.pickedAt !== undefined && now - c.pickedAt < RECENT_MS,
   )
   return {
     ...base,

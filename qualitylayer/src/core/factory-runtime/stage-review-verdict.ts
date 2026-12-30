@@ -38,6 +38,28 @@ export async function assignedReview(ctx: Ctx, task: Task, id: string): Promise<
   return null
 }
 
+/** The review whose helper `name` never answered is on record as not run, on this code, with the reason. */
+export async function leaveStageReview(
+  ctx: Ctx,
+  task: Task,
+  name: string,
+  why: string,
+): Promise<Result<unknown>> {
+  const run = await pinnedRunOf(ctx, task)
+  const attempt = run?.attempts.find((each) => each.attemptId === run.executingAttemptId)
+  const assignment = attempt?.reviewAssignments?.find(
+    ({ briefFile, by }) => !by && briefFile.replaceAll("\\", "/").endsWith(`/${name}.md`),
+  )
+  const review = assignment && run?.pinnedSpec.reviews[assignment.reviewId]
+  if (!attempt || !assignment || !review)
+    return err({
+      code: "bad_args",
+      message: `No review here is called ${JSON.stringify(name)}. \`qualitylayer done\` names who still reads, each with its id.`,
+    })
+  const record = { ...reviewRecord(review, assignment.candidateDigest), reason: why }
+  return keepOnAttempt(ctx, task, attempt.attemptId, { records: [record] })
+}
+
 const SEVERITY = /^(critical|high|medium|low|info)\b[\s:·-]*/i
 const PLACE = /^`?([^\s:`]+):(\d+)`?[\s:·-]*/
 

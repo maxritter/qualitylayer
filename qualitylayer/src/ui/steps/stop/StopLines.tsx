@@ -177,7 +177,7 @@ export function AmendsLine({ amends }: { amends: readonly PlanAmend[] }) {
   return (
     <StopLine
       icon={PenLineIcon}
-      words="changed after your approval"
+      words="changed after the review"
       count={amends.length}
       title={amends.at(-1)?.note}
       testId="changed-after-approval"

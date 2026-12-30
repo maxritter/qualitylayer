@@ -24,6 +24,7 @@ import { taskDesignView } from "../core/share/task-design.ts"
 import { stopViews } from "../core/stop/views.ts"
 import { isArchived } from "../core/task/archive.ts"
 import { claimedByOthers } from "../core/task/binding.ts"
+import { isPlaceQuestion } from "../core/task/place-question.ts"
 import {
   answeredQuestions,
   openQuestion,
@@ -96,7 +97,10 @@ async function readTaskPlacesAndState(
     checkProgress: await readCheckProgress(ctx, task),
     ...(required === null ? {} : { required }),
     question,
-    answeredQuestions: await answeredQuestions(ctx, task),
+    // Where to answer is QualityLayer's own question: it decided nothing about the change.
+    answeredQuestions: (await answeredQuestions(ctx, task)).filter(
+      (each) => !isPlaceQuestion(each),
+    ),
     questionWait: await readHeartbeat(ctx, task),
   }
 }

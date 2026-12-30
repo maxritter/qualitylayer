@@ -16,7 +16,7 @@ import { basename, join } from "node:path"
 import { taskCmd } from "../../src/cli/commands/task.ts"
 import { projectRuntimeDir, resolveRepo } from "../../src/core/paths.ts"
 import { listRuns } from "../../src/core/run/registry.ts"
-import { loadTask, readEvents, readmePath } from "../../src/core/task/store.ts"
+import { loadTask, planDetailsText, readEvents, readmePath } from "../../src/core/task/store.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
@@ -77,6 +77,9 @@ async function repoOf() {
 describe("task start", () => {
   test("creates the task at Plan and returns its id; it waits with no agent", async () => {
     const repo = await repoOf()
+    // A Bun project without a lockfile: only its scripts say so.
+    const scripts = { lint: "biome check .", test: "bun test" }
+    await mem.ctx.fs.writeFile(`${mem.repoRoot}/package.json`, JSON.stringify({ scripts }))
 
     const { code, reply } = await cli.json(["task", "start", "Add CSV export"])
 
@@ -94,6 +97,7 @@ describe("task start", () => {
     if (task === null) throw new Error("the task was not created")
     // The Plan file holds the request; the log holds one created event.
     expect(await mem.ctx.fs.readFile(readmePath(task))).toContain("Add CSV export")
+    expect(await planDetailsText(mem.ctx, task)).toContain("`bun run lint` · `bun run test`")
     const records = await readEvents(mem.ctx, task)
     expect(records.filter((r) => r.event === "task_created")).toHaveLength(1)
     // No agent was attached and nothing was started.

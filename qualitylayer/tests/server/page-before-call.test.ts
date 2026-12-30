@@ -296,6 +296,9 @@ describe("the last stop", () => {
     await agent.ends()
     await agent.runs("qualitylayer gate wait --json")
     expect(await called(w, task)).toBe(true)
+    // The App never tells the wait as what the agent did.
+    const { live } = (await surfaces(w, task)).row
+    expect(JSON.stringify([live?.signals?.tool, live?.signals?.hook])).not.toContain("gate wait")
 
     await agent.ends()
     await agent.draws()

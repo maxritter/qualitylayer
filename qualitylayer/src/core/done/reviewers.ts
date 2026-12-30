@@ -3,7 +3,6 @@
 // changed since is looked at again.
 
 import { randomUUID } from "node:crypto"
-import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { salt } from "../briefs.ts"
 import { independentReviewModeOf, securityScansModeOf } from "../config.ts"
@@ -11,13 +10,16 @@ import { type DonePoint, doneMeansOf } from "../docs/done-means.ts"
 import { taskConfig } from "../factory/task-settings.ts"
 import { addedReviewers, openFactoryItems } from "../factory-runtime/verify-stage.ts"
 import { helperLines, startHelpers } from "../helpers.ts"
-import { patchReadme, readEvents, type Task } from "../task/store.ts"
+import { patchReadme, type Task } from "../task/store.ts"
 import { readAllVerdictEntries } from "../verdicts-read.ts"
-import { briefOf, fileBriefs, type OwnBrief } from "./review-briefs.ts"
+import { briefPath, fileBriefs, stageAtWork } from "./handout.ts"
+import { type Left, leftNow, reviewRef, SEAT_NAMES } from "./left-open.ts"
+import { briefOf, type OwnBrief } from "./review-briefs.ts"
 import {
   besideCode,
   type Ended,
   type Files,
+  type Finding,
   filesNow,
   findingsOf,
   keepReviews,
@@ -63,17 +65,6 @@ type SeatState =
   | { state: "open"; open: MissingItem[] }
   | { state: "settled" }
 
-const NAMES: Record<OwnSeat, string> = {
-  independent: "Independent review",
-  security: "Security review",
-}
-
-/** What failed and was left with a reason; for a point, in the words it had then. */
-export async function leftOf(ctx: Ctx, task: Task): Promise<Set<unknown>> {
-  const left = (await readEvents(ctx, task)).filter((event) => event.event === "point_left")
-  return new Set(left.map((event) => event.asked ?? event.id))
-}
-
 /** What of the change moved so that a pass has to be looked at again. */
 function movedSince(review: Review, ended: Ended, now: Files): string[] {
   const code = movedFiles(review.files, now).filter((path) => !besideCode(path))
@@ -85,58 +76,69 @@ function movedSince(review: Review, ended: Ended, now: Files): string[] {
   return moved.filter(sensitivePath)
 }
 
+/** An answer that holds more than the lines it was asked for: the session reads all of it, once. */
+const toRead = (seat: OwnSeat, id: string, { answer }: Ended): MissingItem => ({
+  id,
+  what: `${SEAT_NAMES[seat]}: its answer says more than QualityLayer can sort. Read all of it and fix what it finds`,
+  ...(answer === undefined ? {} : { log: answer }),
+  leave: true,
+})
+
+/** What an answered review wants looked at again, once something moved after it. */
+async function lookAgain(
+  ctx: Ctx,
+  task: Task,
+  {
+    review,
+    ended,
+    found,
+    unread,
+  }: { review: Review; ended: Ended; found: Finding[]; unread: boolean },
+  now: Files,
+): Promise<SeatState> {
+  const added = review.seat === "independent" ? await newPoints(ctx, task) : []
+  const moved = movedSince(review, ended, now)
+  if (found.length + moved.length + added.length === 0 && !unread) return { state: "settled" }
+  const again = new Set([...found.map(({ point }) => point), ...added.map(({ n }) => n)])
+  const failed = found.map(({ text, point }) =>
+    point === undefined ? text : `Point ${point}: ${text}`,
+  )
+  const whole = unread ? [`What it said is in ${ended.answer ?? "its answer"}.`] : []
+  const points = (await doneMeansOf(ctx, task)).filter(({ n }) => again.has(n))
+  return { state: "again", failed: [...failed, ...whole], points, moved }
+}
+
 async function seatState(
   ctx: Ctx,
   task: Task,
   seat: OwnSeat,
   now: Files,
-  left: ReadonlySet<unknown>,
+  left: ReadonlyMap<unknown, Left>,
 ): Promise<SeatState> {
   const review = (await readReviews(ctx, task)).findLast((each) => each.seat === seat)
   if (review === undefined) return { state: "first" }
   const ended = await readEnded(ctx, task, review.id)
-  if (ended === null) return { state: "working", review }
+  const id = reviewRef(review.id)
+  // Left while nobody answered: the person reads that it did not run, and it is not asked for again.
+  if (ended === null) return left.has(id) ? { state: "settled" } : { state: "working", review }
   const words = new Map(review.points.map(({ n, outcome }) => [n, outcome]))
   const found = findingsOf(seat, await readAllVerdictEntries(ctx, task, review.id)).filter(
     ({ id, point }) => !left.has(point === undefined ? id : words.get(point)),
   )
-  const added = seat === "independent" ? await newPoints(ctx, task) : []
-  // Its own tests came with the review; a fix is what moved after it ended.
-  const fixed = movedFiles(ended.files, now).length > 0
-  // Its answer holds more than the lines it was asked for: the session reads it once, or somebody reads
-  // the change again. It never settles by itself.
-  const id = `review:${review.id.slice(0, 8)}`
   const unread = ended.unread === true && !left.has(id)
-  const toRead: MissingItem[] = unread
-    ? [
-        {
-          id,
-          what: `${NAMES[seat]}: its answer says more than QualityLayer can sort. Read all of it and fix what it finds`,
-          ...(ended.answer === undefined ? {} : { log: ended.answer }),
-          leave: true,
-        },
-      ]
-    : []
-  const failed = found.map(({ text, point }) =>
-    point === undefined ? text : `Point ${point}: ${text}`,
-  )
-  const points = (await doneMeansOf(ctx, task)).filter(
-    ({ n }) => found.some(({ point }) => point === n) || added.some((point) => point.n === n),
-  )
   const open = [
-    ...toRead,
+    ...(unread ? [toRead(seat, id, ended)] : []),
     ...found.map(({ id, text }) => ({
       id,
-      what: `${NAMES[seat]}: ${JSON.stringify(text)}`,
+      what: `${SEAT_NAMES[seat]}: ${JSON.stringify(text)}`,
       leave: true,
     })),
   ]
-  if (open.length > 0 && !fixed) return { state: "open", open }
-  const moved = movedSince(review, ended, now)
-  const whole = unread ? [`What it said is in ${ended.answer ?? "its answer"}.`] : []
-  return open.length + moved.length + added.length > 0
-    ? { state: "again", failed: [...failed, ...whole], points, moved }
-    : { state: "settled" }
+  // Its own tests came with the review; a fix is what moved after it ended.
+  const fixed = movedFiles(ended.files, now).length > 0
+  return open.length > 0 && !fixed
+    ? { state: "open", open }
+    : lookAgain(ctx, task, { review, ended, found, unread }, now)
 }
 
 export type ReviewState = {
@@ -157,7 +159,7 @@ export async function review(ctx: Ctx, task: Task): Promise<Result<ReviewState>>
     reviewersDue(ctx, task),
     readReviews(ctx, task),
     filesNow(ctx, task),
-    leftOf(ctx, task),
+    leftNow(ctx, task),
   ])
   // Whoever read once goes on reading, also when a fix made the change small again.
   const known = new Set([...seats, ...all.map(({ seat }) => seat)])
@@ -177,9 +179,12 @@ export async function review(ctx: Ctx, task: Task): Promise<Result<ReviewState>>
   const factory = await addedReviewers(ctx, task, known.has("security"))
   const helpers = [
     ...(await Promise.all(wanted.map((each) => briefOf(ctx, task, each)))),
-    ...factory,
+    ...factory.map(({ helper }) => helper),
   ]
   const filed = await fileBriefs(ctx, task, helpers)
+  const fresh = new Set(filed.start.map(({ id }) => id))
+  for (const { helper, required } of factory)
+    if (required && !fresh.has(helper.id ?? "")) atWork.push(stageAtWork(ctx, task, helper))
   await keepReviews(
     ctx,
     task,
@@ -210,15 +215,14 @@ async function newReview(
   }
   return {
     review: made,
-    name: NAMES[seat],
+    name: SEAT_NAMES[seat],
     ...(state.state === "again" ? { moved: state.moved } : {}),
   }
 }
 
-async function atWorkLine(ctx: Ctx, task: Task, { helper, seat }: Review): Promise<string> {
+async function atWorkLine(ctx: Ctx, task: Task, { id, helper, seat }: Review): Promise<string> {
   const line = (await helperLines(ctx, task)).find(({ id }) => id === helper)?.line
-  const brief = join(ctx.managedBriefsDir ?? join(task.runtimeDir, "briefs"), `${helper}.md`)
-  return `${NAMES[seat]}${line ? ` ("${line}")` : ""}: ${brief}`
+  return `${reviewRef(id)} · ${SEAT_NAMES[seat]}${line ? ` ("${line}")` : ""}: ${briefPath(ctx, task, helper)}`
 }
 
 /** The task counts the independent reviewer's rounds that ended, as every page that shows them does. */

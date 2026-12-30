@@ -185,7 +185,15 @@ export async function readLive(
     agent,
     session: owner,
     sessionId: proc?.sessionId ?? null,
-    hook: newest !== null ? { at: newest.at, event: newest.event, words: newest.words } : null,
+    hook:
+      newest === null
+        ? null
+        : {
+            at: newest.at,
+            event: newest.event,
+            words: newest.words,
+            ...(newest.waits ? { waits: newest.waits } : {}),
+          },
     tool,
     ...(modelWaiting ? { modelWaiting: true } : {}),
     transcript,

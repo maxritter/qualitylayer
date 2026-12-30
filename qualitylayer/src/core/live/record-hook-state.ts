@@ -4,8 +4,8 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { isPickerTool } from "../task/picker-tools.ts"
 import type { EndKind } from "./liveness.ts"
-import type { HookPayload, OpenTool, ProcessRow, SubagentRow } from "./record.ts"
-import { toolWords } from "./tool-words.ts"
+import type { HookPayload, HookRow, OpenTool, ProcessRow, SubagentRow } from "./record.ts"
+import { ownCall, toolWords } from "./tool-words.ts"
 import { ownTranscript } from "./transcript.ts"
 
 const str = (value: unknown): string => (typeof value === "string" ? value : "")
@@ -57,6 +57,37 @@ const END_WORDS: Readonly<Record<EndKind, string>> = {
   interrupted: "",
 }
 
+/**
+ * A tool call that starts or ends. QualityLayer's own bookkeeping leaves the last thing the agent did as
+ * its activity; only a wait for the person stays open, as a wait.
+ */
+async function recordToolCall(
+  ctx: Ctx,
+  { dir, now, payload }: { dir: string; now: number; payload: HookPayload },
+  phase: "start" | "end",
+): Promise<HookSaid> {
+  const tool = str(payload.tool_name)
+  const { own, waits } = ownCall(tool, payload.tool_input)
+  const said = toolWords(tool, payload.tool_input, phase)
+  const waiting = waits === undefined ? {} : { waits }
+  const call = safeName(str(payload.tool_use_id))
+  if (phase === "end" && call !== "") await ctx.fs.remove(join(dir, "open", `${call}.json`))
+  if (phase === "start" && call !== "" && (!own || waits !== undefined)) {
+    await ctx.fs.mkdir(join(dir, "open"))
+    await write(ctx, join(dir, "open", `${call}.json`), {
+      at: now,
+      words: own ? "Waiting" : said.now,
+      ...waiting,
+      ...(isPickerTool(tool) ? { picker: true } : {}),
+    } satisfies OpenTool)
+  }
+  if (!own) return { words: said.hook, ...waiting }
+  const before = await readJson<HookRow>(ctx, join(dir, "hook.json"))
+  return { words: before?.words ?? "", ...waiting }
+}
+
+type HookSaid = Pick<HookRow, "words" | "waits">
+
 export async function recordHookActivity(
   ctx: Ctx,
   details: {
@@ -66,31 +97,18 @@ export async function recordHookActivity(
     end: EndKind | undefined
     payload: HookPayload
   },
-): Promise<string> {
+): Promise<HookSaid> {
   const { dir, now, event, end, payload } = details
-  const tool = str(payload.tool_name)
-  const call = safeName(str(payload.tool_use_id))
-  if (event === "PreToolUse" && tool !== "") {
-    const said = toolWords(tool, payload.tool_input, "start")
-    if (call !== "") {
-      await ctx.fs.mkdir(join(dir, "open"))
-      await write(ctx, join(dir, "open", `${call}.json`), {
-        at: now,
-        words: said.now,
-        ...(isPickerTool(tool) ? { picker: true } : {}),
-      } satisfies OpenTool)
-    }
-    return said.hook
-  }
-  if ((event === "PostToolUse" || event === "PostToolUseFailure") && tool !== "") {
-    if (call !== "") await ctx.fs.remove(join(dir, "open", `${call}.json`))
-    return toolWords(tool, payload.tool_input, "end").hook
+  if (str(payload.tool_name) !== "") {
+    if (event === "PreToolUse") return recordToolCall(ctx, details, "start")
+    if (event === "PostToolUse" || event === "PostToolUseFailure")
+      return recordToolCall(ctx, details, "end")
   }
   if (event === "SubagentStart" || event === "SubagentStop") {
-    return recordSubagentEvent(ctx, dir, now, event, payload)
+    return { words: await recordSubagentEvent(ctx, dir, now, event, payload) }
   }
-  if (end !== undefined) return END_WORDS[end]
-  return event === "UserPromptSubmit" ? "you wrote to it" : ""
+  if (end !== undefined) return { words: END_WORDS[end] }
+  return { words: event === "UserPromptSubmit" ? "you wrote to it" : "" }
 }
 
 function shouldUpdateProcessRow(

@@ -3,6 +3,7 @@
 // packed, from the bytes its record was made of. A file no record holds, or one that changed since,
 // is not drawn: a page cannot show a picture as recorded that is not.
 
+import { WITH_NAME } from "../ship/pr-picture-names.ts"
 import { attrOf, type Edit, type Element, elementsOf, escapeHtml, splice } from "./splice.ts"
 
 const ATTRIBUTE = "data-ql-evidence"
@@ -33,23 +34,34 @@ export function placedPictures(
     const at = element.sourceCodeLocation
     if (file === undefined || !files.has(file) || !at) return []
     const again = places.some((place) => place.file === file)
-    const text = again ? "" : `<p>${PLACE}${places.length}${PLACE}</p>`
+    const text = again ? "" : `<p>${markOf(places.length)}</p>`
     if (!again) places.push({ file, label: labelOf(attrOf(element, "alt")) })
     return [{ from: at.startOffset, to: at.endOffset, text }]
   })
-  const mark = (at: number) => `${PLACE}${at}${PLACE}`
-  return {
-    html: splice(html, edits),
-    write: (text) =>
-      places.reduce(
-        (told, { file, label }, at) => told.replace(mark(at), () => `![${label}](${file})`),
-        text,
-      ),
-    shown: (text) => places.filter((_, at) => text.includes(mark(at))),
-  }
+  return { html: splice(html, edits), ...inText(places, imageOf) }
 }
 
 export type PlacedPicture = { file: string; label: string }
+
+const markOf = (at: number) => `${PLACE}${at}${PLACE}`
+const imageOf = ({ file, label }: PlacedPicture) => `![${label}](${file})`
+
+/** Writes the pictures back where a text still has their places, and says which ones those are. */
+const inText = (places: readonly PlacedPicture[], as: (picture: PlacedPicture) => string) => ({
+  write: (text: string) =>
+    places.reduce((told, picture, at) => told.replace(markOf(at), () => as(picture)), text),
+  shown: (text: string) => places.filter((_, at) => text.includes(markOf(at))),
+})
+
+/** The same for the pictures a task's file shows, each with its name under it; any other one goes. */
+export function placedInFile(markdown: string, files: ReadonlySet<string>) {
+  const places: PlacedPicture[] = []
+  const text = markdown.replace(WITH_NAME, (_, label: string, file: string) => {
+    if (!files.has(file) || places.some((place) => place.file === file)) return ""
+    return markOf(places.push({ file, label }) - 1)
+  })
+  return { text, ...inText(places, (picture) => `${imageOf(picture)}\\\n*${picture.label}*`) }
+}
 
 const labelOf = (alt = "") => alt.replace(/[[\]\\\s]+/g, " ").trim() || "Screenshot"
 

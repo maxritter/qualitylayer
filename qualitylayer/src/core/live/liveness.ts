@@ -22,6 +22,7 @@ export const LONG_QUIET_MS = 20 * 60_000
 const END_GRACE_MS = 5_000
 
 import { AGENT_NAMES, isNativeAgent } from "../agents/ids.ts"
+import type { PersonWait } from "./tool-words.ts"
 
 export type SignalSource = "hook" | "transcript" | "cli" | "question"
 
@@ -45,9 +46,9 @@ export type LiveSignals = {
   /** Native client id, only for its resume command. */
   sessionId?: string | null
   /** The latest hook of any session of the task: when, which event, and its words. */
-  hook: { at: number; event: string; words: string } | null
+  hook: { at: number; event: string; words: string; waits?: PersonWait } | null
   /** The oldest tool call still running in the owning session: started, and what it runs. */
-  tool: { at: number; words: string } | null
+  tool: { at: number; words: string; waits?: PersonWait } | null
   /** An in-flight model request (e.g. Claude Code `api-request`) with no assistant reply yet. */
   modelWaiting?: boolean
   /** When the owning session's transcript last grew. */

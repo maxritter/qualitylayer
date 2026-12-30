@@ -30,7 +30,7 @@ import { agentProcess, lookupProbe, ownAgentProcess, type ProcessProbe } from ".
 import { recordCall } from "./record-call.ts"
 import { recordHookActivity, syncHookProcess } from "./record-hook-state.ts"
 import { recordTodo } from "./todo.ts"
-import { shellCommandOf, toolWords } from "./tool-words.ts"
+import { type PersonWait, shellCommandOf, toolWords } from "./tool-words.ts"
 import { agentOf, ownTranscript } from "./transcript.ts"
 
 export {
@@ -71,13 +71,15 @@ export type HookRow = {
   agent: string | null
   /** What the hook saw, short: "bun test started", "read client.ts". */
   words: string
+  /** The call waits for the person, or did. */
+  waits?: PersonWait
   /** Set when this hook ended the turn or the session, or waits on a permission prompt. */
   end?: EndKind
   run?: { id: string; generation: number }
 }
 
 /** `picker`: the call is the agent's own question dialog. */
-export type OpenTool = { at: number; words: string; picker?: boolean }
+export type OpenTool = { at: number; words: string; waits?: PersonWait; picker?: boolean }
 export type ProcessRow = {
   pid: number
   agent: string | null
@@ -267,7 +269,7 @@ export async function recordHook(
     const processPid = askedOnce(pidOf)
     if (!run && agent === "codex") await noteNativePlan(ctx, payload, fallbackEvent, processPid)
     if (await promptsQuestion(ctx, dir, end, payload)) return
-    const words = await recordHookActivity(ctx, { dir, now, event, end, payload })
+    const said = await recordHookActivity(ctx, { dir, now, event, end, payload })
     await noteReviewCheck(ctx, task, event, payload, now)
     // A turn or a session that ended runs no tool any more.
     if (end === "turn-end" || end === "session-end") await ctx.fs.remove(join(dir, "open"))
@@ -275,7 +277,7 @@ export async function recordHook(
       at: now,
       event,
       agent,
-      words,
+      ...said,
       ...(end !== undefined ? { end } : {}),
       ...(run?.nativeSession === id ? { run: { id: run.id, generation: run.generation } } : {}),
     } satisfies HookRow)

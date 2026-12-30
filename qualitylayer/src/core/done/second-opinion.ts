@@ -16,6 +16,18 @@ import type { MissingItem } from "./types.ts"
 
 export type SecondOpinion = { working?: string; open: MissingItem[] }
 
+/** What it says that nobody answered in its file yet; one still at work, or gone, says nothing. */
+export async function unanswered(ctx: Ctx, task: Task): Promise<{ id: string; text: string }[]> {
+  if ((await readRun(ctx, task, "verify"))?.state === "running") return []
+  const text = await ctx.fs.readFile(reviewFile(task, "verify")).catch(() => "")
+  return reviewFindings(text)
+    .filter(({ stance }) => stance === undefined)
+    .map(({ what, detail }) => ({
+      id: `finding:${createHash("sha256").update(`${what}\n${detail}`).digest("hex").slice(0, 8)}`,
+      text: `Second opinion: ${JSON.stringify([what, detail].filter(Boolean).join(" ").slice(0, 300))}`,
+    }))
+}
+
 export async function secondOpinion(ctx: Ctx, task: Task): Promise<SecondOpinion> {
   const known = await readRun(ctx, task, "verify")
   const step = known === null ? await crossReviewStep(ctx, task, "verify") : null
@@ -25,16 +37,13 @@ export async function secondOpinion(ctx: Ctx, task: Task): Promise<SecondOpinion
   if (run.state === "running")
     return { working: `Second opinion (${run.name}), started by QualityLayer`, open: [] }
   // One that ended without an answer holds nothing: it was advice, and the person's page says it is missing.
-  const text = await ctx.fs.readFile(file).catch(() => "")
   const shown = relative(task.dir, file).replaceAll("\\", "/")
   return {
-    open: reviewFindings(text)
-      .filter(({ stance }) => stance === undefined)
-      .map(({ what, detail }) => ({
-        id: `finding:${createHash("sha256").update(`${what}\n${detail}`).digest("hex").slice(0, 8)}`,
-        what: `Second opinion: ${JSON.stringify([what, detail].filter(Boolean).join(" ").slice(0, 300))} Under it in \`${shown}\`: \`Answer: Taken · <what changed>\` or \`Answer: Kept · <why>\`.`,
-        leave: true,
-      })),
+    open: (await unanswered(ctx, task)).map(({ id, text }) => ({
+      id,
+      what: `${text} Under it in \`${shown}\`: \`Answer: Taken · <what changed>\` or \`Answer: Kept · <why>\`.`,
+      leave: true,
+    })),
   }
 }
 

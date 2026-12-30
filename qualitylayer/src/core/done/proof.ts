@@ -23,7 +23,7 @@ type Scanned = Pick<DeterministicVerifyReport, "security" | "qlty" | "formal">
 const scannedPath = (task: Task) => join(task.runtimeDir, "scanned.json")
 
 /** Whether every lane came to a result: one that could not run is tried again. */
-const conclusive = ({ security, qlty }: Scanned): boolean =>
+export const conclusive = ({ security, qlty }: Scanned): boolean =>
   qlty.state !== "not_checked" && !security.some(({ state }) => state === "not_checked")
 
 /** What the scans depend on: the code, and which of them the person switched on. */

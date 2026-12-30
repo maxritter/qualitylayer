@@ -21,6 +21,9 @@ export type LaneRow = {
 /** "1 check", "3 checks". */
 export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`
 
+/** Who read the change where helpers are set to this session: nobody fresh. */
+export const BUILT_HERE = "the session that built it"
+
 const STATE_WORDS = new Set([
   "done",
   "running",

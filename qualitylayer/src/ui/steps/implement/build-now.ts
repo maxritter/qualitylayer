@@ -3,6 +3,7 @@
 
 import { runningHelpers, shellStatus } from "../../../core/interaction-shell/status.ts"
 import { agentName } from "../../../core/live/liveness.ts"
+import { BUILT_HERE } from "../../../core/pages/lanes.ts"
 import { stopWhy } from "../../../core/run/stop-why.ts"
 import type { TaskDetail } from "../../api.ts"
 import { metaLine } from "../meta-line.ts"
@@ -111,6 +112,12 @@ export function checkNow(
     }
   const reading = works.filter(({ key }) => READS.test(key)).length
   if (reading === 0) return at
+  if (task.verifyLanes?.some(({ state, who }) => state === "running" && who === BUILT_HERE))
+    return {
+      ...at,
+      title: `${agentName(at.agent)} reads its change again`,
+      words: "No fresh reviewer: Settings keep the helpers in this session",
+    }
   return {
     ...at,
     ...(reading === 1

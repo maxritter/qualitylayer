@@ -13,7 +13,7 @@ import { requireTask, strictArgs } from "./shared.ts"
 import { showStop } from "./stop-shown.ts"
 
 export const DONE_USAGE =
-  'qualitylayer done [--leave "<id>" --why "<why>"] [--attempt <id>] [--output <file>] [--not-run "<why>"]'
+  'qualitylayer done [--leave "<id>" --why "<why>"]   (at a stage of a factory of your own also [--attempt <id>] [--output <file>] [--not-run "<why>"])'
 
 /** A stage's output is a record to read, not a log. */
 const OUTPUT_MAX = 20_000

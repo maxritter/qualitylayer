@@ -10,12 +10,20 @@ import { isProjectCheck } from "../required-parse.ts"
 import { listTasks } from "./store-identity.ts"
 import { planDetailsText } from "./store-paths.ts"
 
-const LOCKED: readonly (readonly [file: string, runner: string])[] = [
-  ["bun.lock", "bun run"],
-  ["bun.lockb", "bun run"],
-  ["pnpm-lock.yaml", "pnpm run"],
-  ["yarn.lock", "yarn run"],
+/** A file only one package manager writes or reads. */
+const MANAGER_FILES: readonly (readonly [file: string, manager: string])[] = [
+  ["bun.lock", "bun"],
+  ["bun.lockb", "bun"],
+  ["pnpm-lock.yaml", "pnpm"],
+  ["yarn.lock", "yarn"],
+  ["package-lock.json", "npm"],
+  ["npm-shrinkwrap.json", "npm"],
+  ["bunfig.toml", "bun"],
+  ["pnpm-workspace.yaml", "pnpm"],
+  [".yarnrc.yml", "yarn"],
 ]
+/** A manager called by name: `bun test`, `pnpm install`, `yarn lint`. */
+const CALLED = /(?:^|[\s`"'(;&|$])(bun|pnpm|yarn|npm)\s+(?:run|test|install|ci|add|i|x|exec|dlx)\b/m
 const SCRIPTS: readonly (readonly string[])[] = [
   ["typecheck", "type-check", "check-types", "types", "tsc"],
   ["lint"],
@@ -29,25 +37,36 @@ const filesOf = (ctx: Ctx, root: string): Files => ({
   read: (name) => ctx.fs.readFile(join(root, name)).catch(() => ""),
 })
 
-async function packageChecks({ has, read }: Files): Promise<string[]> {
-  let scripts: Record<string, unknown>
+type Package = { packageManager?: unknown; scripts?: Record<string, unknown> }
+
+/** The repository's package manager: its own files, else what package.json, a script or the README names. */
+async function managerOf({ has, read }: Files, { packageManager, scripts }: Package) {
+  for (const [file, manager] of MANAGER_FILES) if (await has(file)) return manager
+  const named = /^(?:bun|pnpm|yarn|npm)(?=@)/.exec(String(packageManager))?.[0]
+  const called = (text: string) => CALLED.exec(text)?.[1]
+  return (
+    named ??
+    called(Object.values(scripts ?? {}).join("\n")) ??
+    called(await read("README.md")) ??
+    "npm"
+  )
+}
+
+async function packageChecks(files: Files): Promise<string[]> {
+  let own: Package
   try {
-    scripts = (JSON.parse(await read("package.json")) as { scripts?: typeof scripts }).scripts ?? {}
+    own = (JSON.parse(await files.read("package.json")) as Package | null) ?? {}
   } catch {
     return []
   }
-  let runner = "npm run"
-  for (const [file, name] of LOCKED)
-    if (await has(file)) {
-      runner = name
-      break
-    }
+  const scripts = own.scripts ?? {}
+  const manager = await managerOf(files, own)
   return SCRIPTS.flatMap((names) => {
     const name = names.find((each) => {
       const script = scripts[each]
       return typeof script === "string" && !/no test specified|--watch\b/.test(script)
     })
-    return name === undefined ? [] : [`${runner} ${name}`]
+    return name === undefined ? [] : [`${manager} run ${name}`]
   })
 }
 

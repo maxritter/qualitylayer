@@ -73,7 +73,9 @@ export async function readOpenTool(
   for (const name of await list(ctx, join(dir, owner, "open"))) {
     const open = await readJson<OpenTool>(ctx, join(dir, owner, "open", name))
     if (open === null || now - open.at > OPEN_TOOL_MAX_MS) continue
-    if (tool === null || open.at < tool.at) tool = { at: open.at, words: open.words }
+    if (tool === null || open.at < tool.at) {
+      tool = { at: open.at, words: open.words, ...(open.waits ? { waits: open.waits } : {}) }
+    }
   }
   return tool
 }

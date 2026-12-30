@@ -5,18 +5,20 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { chmod, mkdir, readdir, rename } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { delimiter, dirname, join } from "node:path"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { shipCmd } from "../../src/cli/commands/ship.ts"
 import { scannerPath } from "../../src/core/code-quality/scanners/setup.ts"
 import { type Result, realCtx } from "../../src/ctx.ts"
 import { agentChat, SESSION } from "../helpers/agentChat.ts"
 import { approveInCockpit } from "../helpers/cockpit.ts"
+import { type FakeGh, installFakeGh } from "../helpers/fakeGh.ts"
 import { BINARY, type RunResult, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 setDefaultTimeout(240_000)
 
 let repo: TmpRepo
+let gh: FakeGh
 let slug = ""
 let dir = ""
 /** The replies of the walk, each looked at by the test it belongs to. */
@@ -128,7 +130,14 @@ beforeAll(async () => {
   repo = await tmpRepo()
   const origin = join(repo.root, "origin.git")
   await repo.git(["init", "--quiet", "--bare", origin], repo.root)
-  await repo.git(["remote", "add", "origin", origin])
+  // The repository is GitHub's as far as Git and the scripted gh say; its ssh ends in that folder.
+  await repo.git(["remote", "add", "origin", "git@github.com:acme/web.git"])
+  const ssh = join(repo.root, "ssh")
+  await Bun.write(ssh, `#!/bin/sh\nfor last; do :; done\nexec "\${last%% *}" '${origin}'\n`)
+  await chmod(ssh, 0o755)
+  await repo.git(["config", "core.sshCommand", ssh])
+  gh = installFakeGh(repo.root)
+  repo.env.PATH = `${gh.bin}${delimiter}${repo.env.PATH}`
   repo.env.CLAUDE_CODE_SESSION_ID = SESSION
   await installSecretScanner()
 

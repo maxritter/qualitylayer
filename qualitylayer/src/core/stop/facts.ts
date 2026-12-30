@@ -8,6 +8,7 @@ import { readCheckRecords } from "../checks.ts"
 import { readCodeHealth } from "../code-health-record.ts"
 import { didNotRun, shortReason } from "../code-quality/scanners/not-run.ts"
 import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
+import { leftOpen } from "../done/left-open.ts"
 import type { PassJudgedOn } from "../proof-words.ts"
 import { readRun, reasonOf } from "../review/cross.ts"
 import type { ReviewOnlyRecord } from "../review/review-only.ts"
@@ -19,6 +20,7 @@ import { taskFlow } from "../task-flow.ts"
 import { countProven } from "./count.ts"
 import { factoryChecks, nameOf, none, projectChecks } from "./facts-checks.ts"
 import { factsWords } from "./facts-words.ts"
+import { LEFT_OPEN } from "./point-words.ts"
 import { hasResults, type Stop } from "./stops.ts"
 import type { ProofRow, StopFacts } from "./types.ts"
 
@@ -70,6 +72,19 @@ const unsaid = (missed: NotRun, said: NotRun): NotRun =>
     ({ name }) => !said.some((each) => each.name === name),
   )
 
+/** The points the agent left without proof; the row says why, and the line does too. */
+const leftPoints = (proof: readonly ProofRow[]): NonNullable<StopFacts["left"]> =>
+  proof.flatMap(({ point, title, otherwise }) =>
+    otherwise?.startsWith(`${LEFT_OPEN}: `)
+      ? [
+          {
+            what: `Done means ${point}, ${title.replace(/\.$/, "")}`,
+            why: otherwise.slice(LEFT_OPEN.length + 2),
+          },
+        ]
+      : [],
+  )
+
 /** The facts of a stop; null while the records say nothing about it. */
 export async function stopFacts(
   ctx: Ctx,
@@ -92,11 +107,14 @@ export async function stopFacts(
   const failed = project.failed + factory.failed
   const recorded = [...project.notRun, ...factory.notRun]
   const judged = verified ? await movedSincePass(ctx, task, at.closing) : null
+  const left = verified ? [...(await leftOpen(ctx, task)), ...leftPoints(proof)] : []
   const facts = {
-    points: verified && proof.length > 0 ? countProven(proof) : null,
+    // Nobody has ruled on any result yet: "0 of 3" would read as a failure.
+    points: proof.some(({ state }) => state !== "checking") ? countProven(proof) : null,
     checks: passed + failed > 0 ? { passed, failed } : null,
     notRun: [...recorded, ...(verified ? unsaid(await verifyNotRun(ctx, task), recorded) : [])],
     red: [...project.red, ...factory.red],
+    ...(left.length > 0 ? { left } : {}),
     moved: judged !== null,
   }
   const words = factsWords(facts, "proven", judged ?? undefined)

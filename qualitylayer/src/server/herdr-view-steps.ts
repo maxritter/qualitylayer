@@ -86,7 +86,8 @@ function factsOf(facts: StopFacts | null): HerdrStage["facts"] {
   if (facts === null) return null
   const failed = (facts.points?.failed ?? 0) + (facts.checks?.failed ?? 0) > 0
   // The rest is worth knowing before an approval, and no failure.
-  const open = facts.notRun.length > 0 || facts.red.length > 0 || facts.moved
+  const left = [...facts.notRun, ...facts.red, ...(facts.left ?? [])]
+  const open = left.length > 0 || facts.moved
   return { words: facts.words, mark: failed ? "stopped" : open ? "you" : "done" }
 }
 

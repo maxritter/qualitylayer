@@ -10,6 +10,7 @@ import { type DonePoint, doneMeansOf } from "../docs/done-means.ts"
 import { fileRevision } from "../git/entry-revision.ts"
 import { secondCode } from "../git/second-code.ts"
 import { buildOwnPaths, taskFiles } from "../git/task-change.ts"
+import { BUILT_HERE } from "../pages/lanes.ts"
 import { SENSITIVE_REVIEW_PATH } from "../review-modes.ts"
 import type { Task } from "../task/store.ts"
 import type { VerdictEntry } from "../verdicts.ts"
@@ -35,8 +36,7 @@ export type Review = {
   again?: string[]
 }
 
-/** Who read the change where helpers are set to this session: nobody fresh. */
-export const BUILT_HERE = "the session that built it"
+export { BUILT_HERE }
 
 /** How a reviewer ended, with the files as they were then. */
 export type Ended = {

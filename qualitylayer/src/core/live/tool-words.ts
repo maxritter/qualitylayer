@@ -70,6 +70,25 @@ const SEARCH_TOOLS = new Set(["grep", "glob", "search"])
 const AGENT_TOOLS = new Set(["task", "agent", "spawn_agent", "ql_helper"])
 const WEB_TOOLS = new Set(["webfetch", "websearch", "web_search"])
 
+/** The commands of QualityLayer that do work a person can follow; every other one is its bookkeeping. */
+const OWN_CALL =
+  /^qualitylayer(?:\.exe)?\s+(?!(?:artifact|check|done|evidence|heavy|quality|ship|verify)\b)/
+
+/** What a call waits for: the person's decision, or their answer to a question. */
+export type PersonWait = "decision" | "answer"
+
+/**
+ * A call in which the agent only waits for the person or keeps QualityLayer's records: `own`, which the
+ * App never tells as the agent's activity. `waits`: what it waits for, however the command starts.
+ */
+export function ownCall(tool: string, input: unknown): { own: boolean; waits?: PersonWait } {
+  const command = shellCommandOf(tool, input) ?? ""
+  const own = OWN_CALL.test(displayCommand(command))
+  if (/\bgate wait\b/.test(command)) return { own, waits: "decision" }
+  if (/\bquestion poll\b.*--wait\b/.test(command)) return { own, waits: "answer" }
+  return { own }
+}
+
 function shellWords(args: Record<string, unknown>, phase: "start" | "end") {
   const command = cut(displayCommand(commandOf(args)), 60)
   if (command === "") return { now: "Running a command", hook: "a command" }

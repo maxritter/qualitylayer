@@ -15,13 +15,11 @@ import type { Session } from "../task/store-session.ts"
  */
 export const DRAWING_MAX_MS = 10 * 60_000
 
-/** The command by which an agent waits for the person's decision: it handed the stop over. */
-const WAITS = /\bgate wait\b/
-
+/** The agent waits for the person's decision: it handed the stop over. */
 function handedOver({ tool, hook, cli }: LiveSignals, session: Session | null): boolean {
   // An agent that reports no hooks shows its wait in the session or in the command it runs.
-  if (hook === null) return session?.state === "waiting" || WAITS.test(cli?.command ?? "")
-  return WAITS.test(tool?.words ?? hook.words)
+  if (hook === null) return session?.state === "waiting" || /\bgate wait\b/.test(cli?.command ?? "")
+  return (tool ?? hook).waits === "decision"
 }
 
 /** Whether an agent works on the task now: not held by its plan limit, not waiting for the person. */

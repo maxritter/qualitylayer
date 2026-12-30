@@ -11,11 +11,14 @@ import { approvalAsk } from "../gate/gate-open-format.ts"
 import { GATE_WAIT, personWait, waitsOutside } from "../gate/outside-wait.ts"
 import { newFilesWords } from "../git/left-out.ts"
 import { editedByTask, taskFiles } from "../git/task-change.ts"
+import { quotedBlock } from "../quoted.ts"
 import { settleDecisions } from "../review/triage.ts"
 import { ensureDraftDescription } from "../ship/closing-record.ts"
+import { openThings } from "../stop/facts-words.ts"
 import { proofBehind } from "../stop/point-words.ts"
+import { stopProof } from "../stop/proof.ts"
 import { notedPage } from "../stop/reply.ts"
-import { finalStop } from "../stop/stops.ts"
+import { finalStop, type Stop } from "../stop/stops.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { receiptPath, recordProven } from "../verification.ts"
@@ -56,6 +59,15 @@ async function recordPass(ctx: Ctx, task: Task): Promise<boolean> {
   return true
 }
 
+/** What the person decides on although it is open, for the agent to say in the chat; empty without any. */
+async function staysOpen(ctx: Ctx, task: Task, stop: Stop | null): Promise<string> {
+  const facts = stop === null ? null : (await stopProof(ctx, task, stop)).facts
+  const left = facts === null ? [] : openThings(facts)
+  if (left.length === 0) return ""
+  const quoted = quotedBlock(left.map((each) => `- ${each}`).join("\n"))
+  return `\n\nThis stays open. Tell them each with its reason, before they decide:\n${quoted}`
+}
+
 /** `unchecked`: the scans that did not run, for the person to hear. */
 export async function openReview(
   ctx: Ctx,
@@ -77,7 +89,8 @@ export async function openReview(
   }
   await ensureDraftDescription(ctx, task)
   // The version of the page they read now is on record.
-  await notedPage(ctx, task, await finalStop(ctx, task))
+  const stop = await finalStop(ctx, task)
+  await notedPage(ctx, task, stop)
   const chat = await finalChatReview(ctx, task)
   const change = chatRequestMove(await pinnedRunOf(ctx, task))
   const outside = waitsOutside(ctx, task)
@@ -101,7 +114,7 @@ export async function openReview(
   return ok({
     task: task.slug,
     kind: "ready",
-    say: words.join(" "),
+    say: `${words.join(" ")}${await staysOpen(ctx, task, stop)}`,
     ...(outside ? { wait: GATE_WAIT } : {}),
     ...(chat?.chat_questions ? { chat_questions: chat.chat_questions } : {}),
   })

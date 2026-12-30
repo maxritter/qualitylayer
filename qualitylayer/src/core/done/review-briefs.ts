@@ -2,22 +2,20 @@
 // and how it hands in its answer. On a second look: what failed, what changed since, and nothing else.
 
 import type { Ctx } from "../../ctx.ts"
-import { briefText, type Helper, withBriefFiles } from "../briefs.ts"
+import { briefText, type Helper } from "../briefs.ts"
 import { briefInvocation } from "../briefs-command.ts"
 import { scanBrief } from "../code-quality/scanners/scan.ts"
 import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
+import { parseDoc } from "../docs/frontmatter.ts"
 import { reviewFocus } from "../factory-runtime/verify-stage.ts"
 import { buildBase } from "../git/base.ts"
 import { leftOutWords } from "../git/left-out.ts"
 import { otherWork, taskDiffCommand, taskFiles } from "../git/task-change.ts"
-import { staff } from "../helper-staff.ts"
-import { helperLines } from "../helpers.ts"
 import { quotedBlock } from "../quoted.ts"
 import { shellQuote } from "../shell.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
 import { type PointProof, pointStates } from "./points.ts"
-import { BUILT_HERE, type Review } from "./reviews.ts"
-import type { Handout } from "./types.ts"
+import type { Review } from "./reviews.ts"
 
 export type OwnBrief = { review: Review; name: string; moved?: string[] }
 
@@ -35,7 +33,11 @@ export async function answerSection(
   ctx: Ctx,
   task: Task,
   id: string,
-  { points, rated }: { points: boolean; rated: boolean },
+  {
+    points,
+    rated,
+    says = "<what triggers it, what goes wrong, how to see it>",
+  }: { points: boolean; rated: boolean; says?: string },
 ): Promise<string> {
   const command = (await briefInvocation(ctx)).map(shellQuote).join(" ")
   return [
@@ -51,7 +53,7 @@ export async function answerSection(
             "3 person: <what only the person can check, as a question>",
           ]
         : []),
-      `bug ${rated ? "<critical|high|medium|low> " : ""}<file>:<line> <what triggers it, what goes wrong, how to see it>`,
+      `bug ${rated ? "<critical|high|medium|low> " : ""}<file>:<line> ${says}`,
       "note <anything else worth a line>",
       "QL_ANSWER",
       "```",
@@ -71,7 +73,8 @@ function proofLine(proof: PointProof): string | null {
 /** What was agreed: the plan itself on the first look, its points alone on a second one. */
 async function agreementSection(ctx: Ctx, task: Task, { review, moved }: OwnBrief) {
   const path = taskDocPath(task, "plan")
-  const text = await ctx.fs.readFile(path).catch(() => "")
+  // The words alone: the file's head is QualityLayer's own record.
+  const text = parseDoc(await ctx.fs.readFile(path).catch(() => "")).body.trim()
   const whole = moved === undefined && text !== "" && text.length <= AGREEMENT_MAX
   const states = review.points.length > 0 ? await pointStates(ctx, task) : []
   const lines = review.points.map(({ n, outcome }) => {
@@ -134,6 +137,7 @@ export async function briefOf(ctx: Ctx, task: Task, own: OwnBrief): Promise<Help
     await answerSection(ctx, task, review.id, {
       points: review.points.length > 0,
       rated: security,
+      ...(security ? { says: "<what is missing, what follows for people, the fix>" } : {}),
     }),
   ]
   return {
@@ -146,48 +150,3 @@ export async function briefOf(ctx: Ctx, task: Task, own: OwnBrief): Promise<Help
     fallback: "",
   }
 }
-
-const nameOf = (helper: Pick<Helper, "role" | "id" | "name">): string =>
-  helper.role === "judge"
-    ? "Independent review"
-    : helper.role === "security"
-      ? "Security review"
-      : (helper.name ?? helper.id ?? "Review")
-
-/**
- * The briefs as files, each with the model and effort its reviewer runs on, and how this agent starts
- * one. Where Settings keep helpers in this session, it reads the briefs itself and says so in the record.
- */
-export async function fileBriefs(
-  ctx: Ctx,
-  task: Task,
-  helpers: readonly Helper[],
-): Promise<{ helpers: Helper[]; start: Handout[]; how: string }> {
-  const known = new Set((await helperLines(ctx, task)).map(({ id }) => id))
-  const fresh = helpers.filter(({ id }) => id === undefined || !known.has(id))
-  if (fresh.length === 0) return { helpers: [], start: [], how: "" }
-  const staffed = await staff(ctx, [...fresh])
-  const here = staffed.on.length === 0
-  const handed = here ? fresh.map(answeredHere) : staffed.on
-  const filed = await withBriefFiles(ctx, task, handed)
-  return {
-    helpers: handed,
-    start: filed.map((helper) => ({
-      id: helper.id ?? "",
-      name: nameOf(helper),
-      brief_file: helper.brief_file,
-      ...(helper.model !== undefined ? { model: helper.model } : {}),
-      ...(helper.effort !== undefined ? { effort: helper.effort } : {}),
-      ...(helper.minutes !== undefined ? { minutes: helper.minutes } : {}),
-    })),
-    how: here
-      ? "Helpers are set to this session: read each brief and follow it yourself."
-      : staffed.start,
-  }
-}
-
-/** The record says so when nobody fresh read the change. */
-const answeredHere = (helper: Helper): Helper => ({
-  ...helper,
-  brief: helper.brief.replace(/ <<'QL_ANSWER'/, ` --judge "${BUILT_HERE}" <<'QL_ANSWER'`),
-})

@@ -2,14 +2,14 @@
 // the stages it runs itself until there is work for the agent, a review to start or a decision of the
 // person. One call never ends two stages of the agent's work.
 
-import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import {
   type ComponentCheckRecord,
   isSwitchedOff,
   type ResolvedFactoryRun,
 } from "../../factory-contracts.ts"
-import { fileBriefs } from "../done/review-briefs.ts"
+import { fileBriefs, stageAtWork } from "../done/handout.ts"
+import { NO_ANSWER } from "../done/left-open.ts"
 import type { DoneOptions, DoneReply } from "../done/types.ts"
 import { GATE_WAIT } from "../gate/outside-wait.ts"
 import { startHelpers } from "../helpers.ts"
@@ -172,10 +172,9 @@ async function reviewsReply(
   if (helpers.length === 0 && running.length === 0) return null
   const filed = await fileBriefs(ctx, task, helpers)
   await startHelpers(ctx, task, filed.helpers)
-  const briefs = ctx.managedBriefsDir ?? join(task.runtimeDir, "briefs")
   const fresh = new Set(filed.start.map(({ id }) => id))
-  const known = helpers.flatMap(({ id = "", name = id }) =>
-    fresh.has(id) ? [] : [`${name}: ${join(briefs, `${id}.md`)}`],
+  const known = helpers.flatMap((helper) =>
+    fresh.has(helper.id ?? "") ? [] : [stageAtWork(ctx, task, helper)],
   )
   const names = filed.start.map(({ name }) => name).join(", ")
   const one = filed.start.length === 1
@@ -186,7 +185,7 @@ async function reviewsReply(
       ...lead,
       filed.start.length > 0
         ? `${own.stage.displayName}: the change is reviewed. Start ${one ? "this one" : "all of these side by side"}: ${names}. ${filed.how}`
-        : `${own.stage.displayName}: still reading. If a helper of yours is gone, start a fresh one with the same brief.`,
+        : `${own.stage.displayName}: still reading. ${NO_ANSWER}`,
       ...notes,
       running.length > 0
         ? `Reviews by another agent run in the background: ${outsideWait(ctx)}`

@@ -13,7 +13,7 @@ const ENDED = new Set(["completed", "failed", "killed", "stopped"])
 /** Tasks that always report back. */
 const REPORTS = new Set(["subagent", "workflow", "monitor"])
 /** QualityLayer's own checks always end, and their end wakes the agent. */
-const CHECKS = /^\s*qualitylayer\s+(?:check|verify)\b/
+const CHECKS = /^\s*qualitylayer\s+(?:check|done|verify)\b/
 /** A command that waits for the person, however long they take: it is no work in progress. */
 const PERSON_WAIT = /\bqualitylayer\b.*\b(?:question poll|gate wait)\b/
 

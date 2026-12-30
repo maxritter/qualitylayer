@@ -401,7 +401,7 @@
   const moments = [
     { id: "now", label: "Now · Implement, the build runs", stage: "implement", agent: { name: "Codex", state: "working", words: "building the change", since: T0 - min(190) } },
     { id: "discuss-q", label: "Plan ·a batch of 4 questions", stage: "discuss", agent: { name: "Claude Code", state: "working", words: "writing the research questions", since: T0 - min(276) } },
-    { id: "discuss-small", label: "Plan ·a small change: picked for you, one choice to use the full workflow", stage: "discuss", agent: { name: "Claude Code", state: "waits", words: "no questions needed · reading the code" }, preset: { light: true } },
+    { id: "discuss-small", label: "Plan ·a small change", stage: "discuss", agent: { name: "Claude Code", state: "waits", words: "no questions needed · reading the code" }, preset: { light: true } },
     // A request the agent handed back without a Plan: the task is closed, the card is a quiet record (layout A, no frame, no amber).
     { id: "discuss-handed-back", label: "Plan ·handed back as too small, the task is closed", stage: "discuss", agent: { name: "Claude Code", state: "done", words: "handed the request back" }, preset: { handback: true } },
     { id: "discuss-dm", label: "Plan ·complete document", stage: "discuss", agent: { name: "Claude Code", state: "working", words: "writing what done means", since: T0 - min(252) } },
@@ -424,8 +424,7 @@
     // The start card names the branch the build lands on; on the base branch the row turns amber and recommends a new one.
     { id: "impl-start", label: "Implement · Plan approved, start the build, it lands on dev", stage: "implement", agent: { name: "Claude Code", state: "done", words: "Plan approved " + new Date(T0 - min(192)).toTimeString().slice(0, 5) } },
     { id: "impl-start-main", base: "impl-start", label: "Implement · start card on main (a pull request needs a branch)", stage: "implement", agent: { name: "Claude Code", state: "done", words: "Plan approved " + new Date(T0 - min(192)).toTimeString().slice(0, 5) } },
-    // A small change (no trust boundary, Risky none, no screen change): the start card's flow line says what it skips.
-    { id: "impl-start-light", base: "impl-start", label: "Implement · a small change: start card, one fresh reviewer", stage: "implement", agent: { name: "Claude Code", state: "done", words: "Plan approved " + new Date(T0 - min(192)).toTimeString().slice(0, 5) }, preset: { light: true } },
+    { id: "impl-start-light", base: "impl-start", label: "Implement · a small change: start card", stage: "implement", agent: { name: "Claude Code", state: "done", words: "Plan approved " + new Date(T0 - min(192)).toTimeString().slice(0, 5) }, preset: { light: true } },
     // Planned in the App, built outside it: the build session in the person's own terminal took the approved Plan, so the App's
     // planner wrote its closing line and closed. The Agent tab follows the outside build; the planning conversation is history.
     { id: "outline-outside", label: "Implement ·Codex picked up the build in your own agent; the planner finishes", stage: "outline", agent: { name: "Codex", state: "working", words: "reading the Plan outside the App", since: T0 - min(1) }, preset: { run: null, buildOutside: { agent: "codex", state: "working", planner: "finishing" } } },
@@ -446,7 +445,7 @@
     { id: "verify-red", base: "verify-work", label: "Verify · a red project check and an unchecked scan reach the review as context", stage: "verify", agent: { name: "2 agents", state: "working", words: "a fresh reviewer reads the change · one check was already red", since: T0 - min(24) } },
     { id:"verify-need",base:"verify-work",label:"Verify · login queued, full lanes and results visible",stage:"verify",agent:{name:"Codex",state:"working",words:"checking independent points"},preset:{queuedNeed:true,queuedLogin:true} },
     // The same step for a small change: one fresh reviewer and one recheck at most, the Security review and the Second opinion say why they do not run.
-    { id: "verify-light", base: "verify-work", label: "Verify · a small change: one fresh reviewer, one recheck at most", stage: "verify", agent: { name: "Claude Code", state: "working", words: "checking the change", since: T0 - min(9) }, preset: { light: true } },
+    { id: "verify-light", base: "verify-work", label: "Verify · a small change: its checks alone", stage: "verify", agent: { name: "Claude Code", state: "working", words: "checking the change", since: T0 - min(9) }, preset: { light: true } },
     // After the recheck the task turns to your review with the open item first; Verify never stops to ask.
     { id: "review-outside", base: "review", label: "Verify ·Codex asks in its terminal: the card sits under the code", stage: "review", agent: { name: "Codex", state: "waits", words: "asks you in your own agent" }, preset: { taskWhere: "terminal", agentMode: "external", externalAgent: "codex", railOpen: false } },
     { id: "review-open", label: "Verify ·after the recheck: the open item stands first", stage: "review", agent: { name: "Codex", state: "waits", words: "waits for your review · 1 point still fails" }, preset: { confirmed: false, fineBd: true } },

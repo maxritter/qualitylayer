@@ -8,15 +8,23 @@ import { documentsFs } from "../../publication-fs.ts"
 import { RECORDS_DIR } from "../docs/names.ts"
 import { sectionRanges } from "../docs/rules/types.ts"
 import { withDataAsText } from "../factory-runtime/data-text.ts"
-import { evidenceNamed, type PlacedPicture, placedPictures } from "../stop/evidence-pictures.ts"
+import {
+  evidenceNamed,
+  type PlacedPicture,
+  placedInFile,
+  placedPictures,
+} from "../stop/evidence-pictures.ts"
+import { countedWords } from "../stop/facts-words.ts"
 import { recordedPictures } from "../stop/fill.ts"
 import { toldPage } from "../stop/lead.ts"
 import { pageMarkdown, pageStory } from "../stop/markdown.ts"
 import { stopProof } from "../stop/proof.ts"
 import { fillProofSection } from "../stop/proof-section.ts"
+import { leftLines } from "../stop/step-files.ts"
 import { finalStop, type Stop } from "../stop/stops.ts"
 import { readmePath, type Task } from "../task/store.ts"
 import { type ClosingPass, descriptionPath } from "./closing-pass.ts"
+import { picturesIn } from "./pr-picture-names.ts"
 import { pageBody, planSummary, pullRequestBody, section } from "./pr-text.ts"
 
 export { planSummary } from "./pr-text.ts"
@@ -40,24 +48,47 @@ async function pageAsText(
   closing?: ClosingPass,
 ): Promise<string> {
   const { rows, facts } = await stopProof(ctx, task, stop, { closing })
-  return pageBody(pageMarkdown(fillProofSection(page, rows, facts?.words), { title: false }))
+  const story = pageMarkdown(fillProofSection(page, rows, countedWords(facts)), { title: false })
+  const left = section("Left open", leftLines(facts).join("\n"))
+  return pageBody([story.trimEnd(), left].filter(Boolean).join("\n\n"))
 }
 
 export type PicturedText = { body: string; pictures: PlacedPicture[] }
 
 /**
- * The same words with the recorded screenshots where the page shows them, each named by its file in the
- * task's folder (pr-pictures.ts sends them); null for a page without any.
+ * The same words with the recorded screenshots where the page, or without one the Verify file, shows
+ * them, each named by its file in the task's folder (pr-pictures.ts sends them); null without any.
  */
 export async function describePictured(ctx: Ctx, task: Task): Promise<PicturedText | null> {
   const stop = await finalStop(ctx, task)
   const page = stop === null ? null : await toldPage(ctx, task, stop)
-  if (stop === null || !page || pageStory(page) === "") return null
+  if (stop === null || !page || pageStory(page) === "") return fileWithPictures(ctx, task, stop)
   const recorded = await recordedPictures(ctx, task, evidenceNamed(page))
   const placed = placedPictures(page, new Set(recorded.keys()))
   const text = await pageAsText(ctx, task, stop, placed.html)
   const pictures = placed.shown(text)
   return pictures.length === 0 ? null : { body: placed.write(text), pictures }
+}
+
+async function fileWithPictures(
+  ctx: Ctx,
+  task: Task,
+  stop: Stop | null,
+): Promise<PicturedText | null> {
+  const file = await verifyFile(ctx, task)
+  const recorded = await recordedPictures(ctx, task, picturesIn(file))
+  if (recorded.size === 0) return null
+  const placed = placedInFile(file, new Set(recorded.keys()))
+  const text = await fileAsText(ctx, task, stop, placed.text)
+  const pictures = placed.shown(text)
+  return pictures.length === 0 ? null : { body: placed.write(text), pictures }
+}
+
+/** The Verify file as it reads; empty where there is none. */
+async function verifyFile(ctx: Ctx, task: Task): Promise<string> {
+  const path = descriptionPath(task)
+  const fs = documentsFs(ctx, task)
+  return (await fs.exists(path)) ? withDataAsText(ctx, task, await fs.readFile(path)) : ""
 }
 
 /**
@@ -69,14 +100,23 @@ export async function describeChange(ctx: Ctx, task: Task, closing?: ClosingPass
   const stop = await finalStop(ctx, task)
   const drawn = stop === null ? "" : await drawnDescription(ctx, task, stop, closing)
   if (drawn !== "") return drawn
+  const { text } = placedInFile(await verifyFile(ctx, task), new Set())
+  return fileAsText(ctx, task, stop, text, closing)
+}
+
+async function fileAsText(
+  ctx: Ctx,
+  task: Task,
+  stop: Stop | null,
+  file: string,
+  closing?: ClosingPass,
+): Promise<string> {
   const proof = stop === null ? null : await stopProof(ctx, task, stop, { closing })
-  const path = descriptionPath(task)
-  const fs = documentsFs(ctx, task)
-  const body = (await fs.exists(path))
-    ? pullRequestBody(await withDataAsText(ctx, task, await fs.readFile(path)), proof?.facts?.words)
-    : ""
+  const body = file === "" ? "" : pullRequestBody(file, countedWords(proof?.facts ?? null))
   if (sectionRanges(body).some(({ heading }) => heading === "Why")) return body
-  const plan = await fs.readFile(readmePath(task)).catch(() => "")
+  const plan = await documentsFs(ctx, task)
+    .readFile(readmePath(task))
+    .catch(() => "")
   const parts = [section("Why", planSummary(plan)), body.trim()].filter(Boolean)
   return parts.length === 0 ? "" : `${parts.join("\n\n")}\n`
 }

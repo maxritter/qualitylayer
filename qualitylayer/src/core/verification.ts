@@ -13,7 +13,8 @@ import { buildOwnPaths, taskFiles } from "./git/task-change.ts"
 import type { ReviewSkip } from "./scaling.ts"
 import { keepReviewed } from "./ship/reviewed.ts"
 import { PAGE_FIELD, readPageStamp } from "./stop/page-stamp.ts"
-import { readmeFrontmatter, type Task } from "./task/store.ts"
+import { verifyModeOf } from "./task/stages.ts"
+import { readEvents, readmeFrontmatter, type Task } from "./task/store.ts"
 import { reviewSkipOf } from "./task-flow.ts"
 
 export type PassStanding = { stands: true } | { stands: false; moved: string[] }
@@ -48,11 +49,31 @@ export async function standingCode(ctx: Ctx, task: Task): Promise<string> {
   return approved ?? (await buildRevision(ctx, task))
 }
 
+type ChecksPass = { why: ReviewSkip; reviewed: boolean; moved: string | null }
+
+const CODE_MOVED = "The code changed after its checks passed"
+const PLAN_MOVED = "The Plan changed after the checks passed"
+
+/** Until version 17: a review 16.0 opened. Its reviewer's receipt names the code and the Plan that passed. */
+async function earlierPass(ctx: Ctx, task: Task): Promise<ChecksPass | null> {
+  if (verifyModeOf(await readEvents(ctx, task)) !== "yours") return null
+  try {
+    const { revision, inputs } = JSON.parse(await ctx.fs.readFile(receiptPath(task))) as {
+      revision: string
+      inputs: { plan: string }
+    }
+    const pass = { why: "off", reviewed: true } as const
+    if (revision !== (await standingCode(ctx, task))) return { ...pass, moved: CODE_MOVED }
+    const plan = await planRevision(ctx, task, { agents: true })
+    return { ...pass, moved: inputs.plan === plan ? null : PLAN_MOVED }
+  } catch {
+    return null
+  }
+}
+
 /** The checks' pass as recorded: why no reviewer was due, and what moved since; null without one. */
-async function checksPass(
-  ctx: Ctx,
-  task: Task,
-): Promise<{ why: ReviewSkip; reviewed: boolean; moved: string | null } | null> {
+async function checksPass(ctx: Ctx, task: Task): Promise<ChecksPass | null> {
+  if (!(await ctx.fs.exists(withoutJudgePath(task)))) return earlierPass(ctx, task)
   try {
     const record = JSON.parse(await ctx.fs.readFile(withoutJudgePath(task))) as {
       revision: string
@@ -66,12 +87,12 @@ async function checksPass(
     const moved =
       record.revision !== (await standingCode(ctx, task)) ||
       (task.stage !== "shipped" && (await secondMoved(ctx, task, record.secondCode)).length > 0)
-    if (moved) return { why, reviewed, moved: "The code changed after its checks passed" }
+    if (moved) return { why, reviewed, moved: CODE_MOVED }
     const same = record.context === (await verificationContextRevision(ctx, task))
     return {
       why,
       reviewed,
-      moved: same ? null : "The Plan changed after the checks passed",
+      moved: same ? null : PLAN_MOVED,
     }
   } catch {
     return null
@@ -102,8 +123,11 @@ export async function passStanding(ctx: Ctx, task: Task): Promise<PassStanding> 
  * The whole Plan as it stands, with the page its approval names: one drawn again since shows the same
  * Plan to a person and changes nothing the code was built and checked against.
  */
-export async function verificationContextRevision(ctx: Ctx, task: Task): Promise<string> {
+export const verificationContextRevision = (ctx: Ctx, task: Task): Promise<string> =>
+  planRevision(ctx, task)
+
+async function planRevision(ctx: Ctx, task: Task, as: { agents?: true } = {}): Promise<string> {
   const { approved, [PAGE_FIELD]: page } = await readmeFrontmatter(ctx, task)
   const named = approved === true ? readPageStamp(page) : null
-  return gateRevision(ctx, task, folderDoc("plan"), named === null ? {} : { page: named })
+  return gateRevision(ctx, task, folderDoc("plan"), named === null ? as : { ...as, page: named })
 }

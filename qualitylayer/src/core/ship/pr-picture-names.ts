@@ -16,7 +16,7 @@ export const withPictures = (body: string, at: (file: string) => string | undefi
   })
 
 /** A picture with the name QualityLayer writes under it (stop/step-files.ts). */
-const WITH_NAME = new RegExp(`${NAMED.source}(?:\\\\\\n\\*[^*\\n]+\\*)?`, "g")
+export const WITH_NAME = new RegExp(`${NAMED.source}(?:\\\\\\n\\*[^*\\n]+\\*)?`, "g")
 
 /** The text without its recorded pictures, for a place they do not go to. */
 export const withoutPictures = (body: string): string =>

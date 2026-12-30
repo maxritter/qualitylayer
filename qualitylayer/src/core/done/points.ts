@@ -9,8 +9,9 @@ import { type DonePoint, doneMeansOf } from "../docs/done-means.ts"
 import { screenRows } from "../review/screens.ts"
 import { ofTheBuild, type TakenOn } from "../review/taken-on.ts"
 import { readStepRuns } from "../step-proof.ts"
-import { readEvents, type Task } from "../task/store.ts"
+import type { Task } from "../task/store.ts"
 import type { VerdictEntry } from "../verdicts.ts"
+import { leftNow } from "./left-open.ts"
 import { pointVerdicts } from "./reviews.ts"
 import {
   type Attempt,
@@ -91,12 +92,6 @@ function stateOf(proof: readonly PointProof[]): PointState["state"] {
   return proof.some(({ by }) => by === "file") ? "shown" : "not-shown"
 }
 
-/** Why points were left without proof, by the words they had then. */
-async function leftPoints(ctx: Ctx, task: Task): Promise<Map<unknown, string>> {
-  const events = (await readEvents(ctx, task)).filter((e) => e.event === "point_left")
-  return new Map(events.map((e) => [e.asked, String(e.why)]))
-}
-
 export async function pointStates(ctx: Ctx, task: Task): Promise<PointState[]> {
   const points = await doneMeansOf(ctx, task)
   if (points.length === 0) return []
@@ -110,7 +105,7 @@ export async function pointStates(ctx: Ctx, task: Task): Promise<PointState[]> {
         all.filter((row) => row.point !== undefined),
       ),
     ),
-    leftPoints(ctx, task),
+    leftNow(ctx, task),
     pointVerdicts(ctx, task),
   ])
   return Promise.all(
@@ -135,7 +130,7 @@ export async function pointStates(ctx: Ctx, task: Task): Promise<PointState[]> {
         ...(last ? [commandProof(last, now)] : await stepProof(ctx, task, point)),
         ...files,
       ]
-      const why = left.get(point.outcome)
+      const why = left.get(point.outcome)?.why
       return { point, state: stateOf(proof), proof, ...(why ? { left: why } : {}) }
     }),
   )

@@ -1,6 +1,6 @@
 // `qualitylayer gate decide approve | changes "<remark>" [--asked "<the person's words>"]`.
 
-import { taskRequest } from "../../core/factory-runtime/person-request.ts"
+import { requestStage, taskRequest } from "../../core/factory-runtime/person-request.ts"
 import { gateStop, hasFeedback } from "../../core/gate/comment-round.ts"
 import * as gate from "../../core/gate/gate.ts"
 import { foreignBuildLead } from "../../core/handoff/outside.ts"
@@ -50,7 +50,13 @@ async function recordChangesDecision(
   if (!recorded.ok || recorded.data.target !== gate.FINAL) return recorded
   const request = await taskRequest(ctx, task)
   const reply = { ...recorded.data, ...(request === null ? {} : { message: request }) }
-  return ok({ ...reply, then_do: "qualitylayer next" })
+  const fixedHere = (await requestStage(ctx, task)) === undefined
+  return ok({
+    ...reply,
+    then_do: fixedHere
+      ? "Make the change, then run `qualitylayer done`. Nothing else has to be recorded for it."
+      : "qualitylayer next",
+  })
 }
 
 /** Only the person approves: at a terminal of their own, or in this chat, in whatever words. */

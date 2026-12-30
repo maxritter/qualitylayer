@@ -4,9 +4,13 @@
 import { afterAll, expect, test } from "bun:test"
 import { doneCmd } from "../../src/cli/commands/done.ts"
 import { evidenceCmd } from "../../src/cli/commands/evidence.ts"
+import { gateCmd } from "../../src/cli/commands/gate.ts"
+import { nextCmd } from "../../src/cli/commands/next.ts"
 import { verdictCmd } from "../../src/cli/commands/verdict.ts"
 import { writeConfig } from "../../src/core/config.ts"
 import { reviewersDue } from "../../src/core/done/reviewers.ts"
+import { reviewLanes } from "../../src/core/pages/reader-lanes.ts"
+import { describeChange } from "../../src/core/ship/pr-body.ts"
 import { readEvents } from "../../src/core/task/store.ts"
 import { agentChat } from "../helpers/agentChat.ts"
 import { approve, cleanWorlds, planned, unwrap, world } from "../helpers/stopWorld.ts"
@@ -55,44 +59,118 @@ test("the person's setting and words count over the size of a change", async () 
   expect(await seats(["src/main.ts"], { mode: "always" })).toEqual(["independent"])
 })
 
-test("with helpers set to this session its own reading proves nothing and is never called fresh", async () => {
+type Reply = {
+  kind: string
+  say: string
+  start?: { name: string; brief_file: string }[]
+  atWork?: string[]
+  missing?: { id: string; what: string }[]
+}
+
+/** A task with `file` built, and its agent at `done`. */
+async function built(config: Parameters<typeof writeConfig>[1], file: string) {
   const w = await world()
-  await writeConfig(w.ctx, {
-    independentReview: { enabled: true, mode: "always" },
-    models: { "claude-code": { helpers: "session" } },
-  })
+  await writeConfig(w.ctx, config)
   const plan = TASK_PLAN.replace("`bun test`", "`true`")
-  const { slug, dir } = await approve(w, (await planned(w, plan)).task.slug)
-  await Bun.write(`${w.cwd}/src/main.ts`, "x()\n")
-  const chat = await agentChat(w.root, w.cwd, [], {
-    QUALITYLAYER_HOME: w.ctx.home,
-    QUALITYLAYER_TASK: slug,
-  })
-  const done = async () =>
-    unwrap(await doneCmd(chat, [])) as {
-      kind: string
-      start?: { brief_file: string }[]
-      missing?: { id: string }[]
-    }
-  const answer = async (words: string) => {
-    const brief = await Bun.file((await done()).start?.[0]?.brief_file ?? "").text()
-    const [, id = "", judge = ""] = / verdict (\S+) .*--judge "([^"]+)"/.exec(brief) ?? []
+  const task = await approve(w, (await planned(w, plan)).task.slug)
+  await Bun.write(`${w.cwd}/${file}`, "x()\n")
+  const chat = await agentChat(w.root, w.cwd, [], { QUALITYLAYER_HOME: w.ctx.home })
+  unwrap(await nextCmd(chat, []))
+  const done = async (...args: string[]) => unwrap(await doneCmd(chat, args)) as Reply
+  /** Hands in `words` with the command its brief gives. */
+  const answer = async (brief: string, words: string) => {
+    const text = await Bun.file(brief).text()
+    const [, id = "", , judge] = / verdict (\S+) --task \S+( --judge "([^"]+)")?/.exec(text) ?? []
     await Bun.write(`${w.root}/answer.txt`, words)
-    unwrap(await verdictCmd(chat, [id, "--file", `${w.root}/answer.txt`, "--judge", judge]))
+    const by = judge === undefined ? [] : ["--judge", judge]
+    unwrap(await verdictCmd(chat, [id, "--file", `${w.root}/answer.txt`, ...by]))
   }
-  await answer("1 pass: read it\n2 pass: read it\nbugs: none\n")
-  expect(await done()).toMatchObject({
+  const page = () => Bun.file(`${task.dir}/03-verify.md`).text()
+  return { ...w, slug: task.slug, chat, done, answer, page }
+}
+
+test("with helpers set to this session its own reading proves nothing and is never called fresh", async () => {
+  const w = await built(
+    {
+      independentReview: { enabled: true, mode: "always" },
+      models: { "claude-code": { helpers: "session" } },
+    },
+    "src/main.ts",
+  )
+  const brief = (await w.done()).start?.[0]?.brief_file ?? ""
+  await w.answer(brief, "1 pass: read it\n2 pass: read it\nbugs: none\n")
+  expect(await w.done()).toMatchObject({
     kind: "missing",
     missing: [{ id: "point:1" }, { id: "point:2" }],
   })
   for (const point of ["1", "2"])
-    unwrap(await evidenceCmd(chat, ["add", "--point", point, "--", "true"]))
-  expect((await done()).kind).toBe("ready")
-  const [result] = (await readEvents(w.ctx, await w.load(slug))).filter(
+    unwrap(await evidenceCmd(w.chat, ["add", "--point", point, "--", "true"]))
+  expect((await w.done()).kind).toBe("ready")
+  const [result] = (await readEvents(w.ctx, await w.load(w.slug))).filter(
     ({ event }) => event === "verify_result",
   )
   expect(result).toMatchObject({ independent: false, judge: "the session that built it" })
-  const page = await Bun.file(`${dir}/03-verify.md`).text()
-  expect(page).toContain("Read by the session that built it")
-  expect(page).not.toMatch(/Fresh reviewer:|passed the independent review/)
+  expect(await w.page()).toContain("Read by the session that built it")
+  expect(await w.page()).not.toMatch(/Fresh reviewer:|passed the independent review/)
+
+  // A wish in the chat is dealt with once the code moved; after the approval nothing is left to run.
+  const decide = async (typed: string, ...decision: string[]) => {
+    const chat = await agentChat(w.root, w.cwd, [typed], { QUALITYLAYER_HOME: w.ctx.home })
+    unwrap(await gateCmd(chat, ["decide", ...decision, "--asked", typed]))
+  }
+  await decide("bitte freundlicher", "changes", "A kinder greeting")
+  expect((await w.done()).missing).toMatchObject([{ what: expect.stringContaining("kinder") }])
+  await Bun.write(`${w.cwd}/src/main.ts`, "y()\n")
+  const again = (await w.done()).start?.[0]?.brief_file ?? ""
+  await w.answer(again, "bugs: none\n")
+  expect((await w.done()).kind).toBe("ready")
+  await decide("passt so", "approve")
+  expect(await w.done()).toMatchObject({
+    kind: "ready",
+    say: expect.stringContaining("nothing is"),
+  })
+})
+
+test("a finding left open and a reviewer that never answers reach the person with their reasons", async () => {
+  const w = await built({ independentReview: { enabled: true, mode: "auto" } }, "src/auth/login.ts")
+  const { start = [] } = await w.done()
+  const [first, second] = start
+  expect(start.map(({ name }) => name)).toEqual(["Independent review", "Security review"])
+  const bug = "bug src/auth/login.ts:4 the name goes into the SQL as it is"
+  await w.answer(first?.brief_file ?? "", `1 pass: ran it\n2 pass: ran it\n${bug}\n`)
+  expect(await Bun.file(second?.brief_file ?? "").text()).toContain("keep people's data and access")
+
+  // What a factory's stage takes is refused here, and so is what \`done\` does not know.
+  for (const args of [
+    ["--attempt", "s1-x", "--not-run", "declined"],
+    ["--skip", "security"],
+  ])
+    expect(await doneCmd(w.chat, args)).toMatchObject({ ok: false, error: { code: "bad_args" } })
+  const waiting = await w.done()
+  expect(waiting).toMatchObject({ kind: "review", start: [] })
+  const id = /^(review:\S+) · Security review/.exec(waiting.atWork?.[0] ?? "")?.[1] ?? ""
+  expect(waiting.say).toContain("--leave")
+
+  const found = await w.done("--leave", id, "--why", "The model declined it.")
+  const [finding = ""] = (found.missing ?? []).map(({ id: open }) => open)
+  expect([found.kind, found.missing?.length, finding.slice(0, 8)]).toEqual([
+    "missing",
+    1,
+    "finding:",
+  ])
+  const opened = await w.done("--leave", finding, "--why", "The driver has no other way.")
+  expect(opened.kind).toBe("ready")
+  const task = await w.load(w.slug)
+  const request = await describeChange(w.ctx, task)
+  for (const text of [opened.say, await w.page(), request]) {
+    expect(text).toContain("Security review did not run: The model declined it.")
+    expect(text).toMatch(
+      /login\.ts:4 the name goes into the SQL as it is.*The driver has no other way\./,
+    )
+  }
+  const lanes = await reviewLanes(w.ctx, task)
+  expect(lanes.map(({ id: lane, state, notRun }) => [lane, state, notRun !== undefined])).toEqual([
+    ["security", "done", true],
+    ["judge", "fail", false],
+  ])
 })

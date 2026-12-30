@@ -2,7 +2,11 @@ import type { MessageDraft } from "../agent-window/conversation/context-draft.ts
 import type { Api } from "../api.ts"
 import { sendQuickAsk, sentOrLeft } from "../quick-ask/deliver.ts"
 import type { ArtifactTell } from "./artifact-page-props.ts"
-import { type ReviewRequestDraft, recordArtifactRequests } from "./record-artifact-comment.ts"
+import {
+  type ReviewRequestDraft,
+  recordArtifactDelivery,
+  recordArtifactRequests,
+} from "./record-artifact-comment.ts"
 
 type TaskDelivery = {
   api: Pick<Api, "artifactComment" | "recordArtifactComment">
@@ -32,12 +36,8 @@ export function taskArtifactSender(options: TaskDelivery): ArtifactTell["send"] 
   const { api, id, listening, show } = options
   const where = { scope: "task" as const, id }
   return async (draft, requests = []) => {
-    if (listening) await recordArtifactRequests(api, where, requests, true)
     const sent = await sendQuickAsk(id, draft, { show, wait: listening ? 1500 : 0 })
-    if (sent.status !== "failed") {
-      if (!listening) await recordArtifactRequests(api, where, requests, true)
-      return sent
-    }
+    if (sent.status !== "failed") return recordArtifactDelivery(api, where, requests, sent)
     if (listening && !sent.unavailable) return sent
     return sentOrLeft(sent, () => leaveOnTask(options, draft, requests, sent.reason))
   }

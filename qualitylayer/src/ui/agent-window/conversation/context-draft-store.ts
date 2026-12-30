@@ -5,6 +5,7 @@ import {
   type ContextualRequest,
   contextTargetKey,
   contextualDraft,
+  type MessageDraft,
 } from "./context-draft.ts"
 import {
   artifactContextWaiting,
@@ -53,7 +54,7 @@ export function pendingContextDraft(target: ContextDraftTarget) {
 
 export function stageContextDraft(
   request: ContextualRequest,
-  words?: { text: string; files: readonly File[] },
+  words?: Pick<MessageDraft, "text" | "files" | "reportDelivery">,
 ): boolean {
   const key = contextTargetKey(request.target)
   const old = slots.get(key)
@@ -76,7 +77,7 @@ export function stageContextDraft(
 export function openContextualDraft(
   request: ContextualRequest,
   open: () => void,
-  words?: { text: string; files: readonly File[] },
+  words?: Pick<MessageDraft, "text" | "files" | "reportDelivery">,
 ): boolean {
   if (!stageContextDraft(request, words)) return false
   open()

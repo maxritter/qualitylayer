@@ -143,7 +143,11 @@ export function useArtifactView({
     themeDiffers,
     viewport,
     onViewport: (value: Viewport) => {
-      setLayout(null)
+      // The bridge skips identical measurements. Keep the current one if no resize follows.
+      if (value === viewport) return
+      const nextWidth =
+        value === "desktop" ? (declaredWidth ?? artifact?.width ?? DEFAULT_WIDTH) : value
+      if (nextWidth !== metrics.width) setLayout(null)
       setViewport(value)
       fragment.current = null
     },

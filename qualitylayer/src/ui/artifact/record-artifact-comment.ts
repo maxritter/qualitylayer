@@ -1,6 +1,8 @@
+import { toast } from "sonner"
 import { shownArtifactRevision } from "../../core/artifact/review-revision.ts"
 import type { MessageDraft } from "../agent-window/conversation/context-draft.ts"
 import type { Api, ArtifactWhere } from "../api.ts"
+import type { QuickAskResult } from "../quick-ask/deliver.ts"
 import { anchorOf } from "../steps/stop/page-comments.ts"
 import type { ArtifactPageMark } from "./artifact-page-props.ts"
 import { artifactReviewChanged } from "./use-artifact-review-requests.ts"
@@ -37,6 +39,51 @@ export async function recordArtifactRequests(
   }
   if (recorded) artifactReviewChanged()
   return recorded
+}
+
+/** Native delivery and the review record are separate. A failed save must not resend the message. */
+export async function recordArtifactDelivery(
+  api: Pick<Api, "recordArtifactComment">,
+  where: ArtifactWhere,
+  requests: readonly ReviewRequestDraft[],
+  sent: QuickAskResult,
+): Promise<QuickAskResult> {
+  if (!requests.length || (sent.status !== "delivered" && sent.status !== "queued")) return sent
+  const save = async () => {
+    try {
+      await recordArtifactRequests(api, where, requests, true)
+    } catch (cause) {
+      toast.error("The comment reached the agent. It could not be saved to the artifact.", {
+        description: cause instanceof Error ? cause.message : undefined,
+        action: { label: "Retry save", onClick: () => void save() },
+      })
+    }
+  }
+  if (sent.status === "queued" && sent.received) {
+    const received = sent.received.then(async (got) => {
+      if (got) await save()
+      return got
+    })
+    return { ...sent, received }
+  }
+  await save()
+  return sent
+}
+
+/** A launch and the field that asked for it may both confirm the same delivery. */
+export function withArtifactReceipt(
+  draft: MessageDraft,
+  record: NonNullable<MessageDraft["reportDelivery"]>,
+): MessageDraft {
+  let delivered: Promise<QuickAskResult> | undefined
+  return {
+    ...draft,
+    reportDelivery: (submitted, sent) => {
+      if (sent.status !== "delivered") return record(submitted, sent)
+      delivered ??= record(submitted, sent)
+      return delivered
+    },
+  }
 }
 
 export function artifactRequestDraft(mark: ArtifactPageMark) {

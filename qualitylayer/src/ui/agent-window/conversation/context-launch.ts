@@ -78,6 +78,8 @@ export class ContextDraftSlot {
       owner.nativeSession = run.nativeSession
     if (!this.consumed(run)) return undefined
     const submitted = this.launch.submitted.deref()
+    if (submitted)
+      void submitted.reportDelivery?.(submitted, { status: "delivered", where: "conversation" })
     return {
       ...entry,
       current: entry.current === submitted ? emptyMessageDraft() : entry.current,

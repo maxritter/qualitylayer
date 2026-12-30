@@ -1,5 +1,6 @@
 // Pure state and timer helpers for the demo's local artifact feedback (artifact-feedback.ts).
 
+import { folderArtifactOf } from "../../core/artifact/format.ts"
 import { threadHandling } from "../../core/comment-handling.ts"
 import type { CommentThread } from "../../interaction/contracts.ts"
 import type { ArtifactFeedbackAddress, ArtifactFeedbackPost } from "../artifact/feedback-api.ts"
@@ -15,6 +16,11 @@ export const DEMO_PICK_MS = 12_000
 export type DemoLocalSource = { title: string; pages: string[]; revision: string }
 
 export const clone = <T>(value: T): T => structuredClone(value)
+function artifactKey(file: string) {
+  const folder = folderArtifactOf(file)
+  return folder ? `${folder.root}/${folder.name}` : file
+}
+
 const keyOf = (address: ArtifactFeedbackAddress) =>
   `${address.scope}\0${address.id}\0${address.file}`
 const trimmed = (text: unknown) => (typeof text === "string" ? text.trim() : "")
@@ -83,7 +89,7 @@ export function listForAddress(
   address: ArtifactFeedbackAddress,
 ): CommentThread[] {
   checkAddress(address)
-  const key = keyOf(address)
+  const key = keyOf({ ...address, file: artifactKey(address.file) })
   let list = threads.get(key)
   if (!list) {
     list = []
@@ -97,9 +103,10 @@ export function listForAddress(
   return list
 }
 
-export function threadIn(list: CommentThread[], doc: string, id: string): CommentThread {
-  const found = list.find((thread) => thread.id === id && thread.doc === doc)
-  if (!found) throw new Error("Demo: this thread is not on the artifact page.")
+/** listForAddress has scoped the list to this artifact, including its other pages. */
+export function threadIn(list: CommentThread[], id: string): CommentThread {
+  const found = list.find((thread) => thread.id === id)
+  if (!found) throw new Error("Demo: this thread is not on the artifact.")
   return found
 }
 
@@ -114,7 +121,7 @@ export function addComment(
   const remark = trimmed(input.remark).slice(0, MAX_TEXT)
   if (remark === "") throw new Error("Demo: a comment needs words")
   if (input.thread) {
-    const thread = threadIn(list, doc, input.thread)
+    const thread = threadIn(list, input.thread)
     if (thread.state === "resolved") throw new Error("Reopen this thread before replying.")
     thread.replies.push({
       id: newId("demo-reply"),
@@ -127,17 +134,18 @@ export function addComment(
     return clone(thread)
   }
   const id = newId("demo-thread")
+  const quote = input.quote ?? ""
   const thread: CommentThread = {
     id,
     doc,
     item: null,
-    quote: input.quote ?? "",
+    quote,
     state: "open",
     comments: [
       {
-        id: `${id}-root`,
+        id,
         doc,
-        quote: input.quote ?? "",
+        quote,
         remark,
         created: now,
         author: ME.name,

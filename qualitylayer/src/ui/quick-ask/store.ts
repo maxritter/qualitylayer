@@ -65,8 +65,8 @@ export type QuickAskMark = {
   now?(draft: MessageDraft): Promise<QuickAskResult>
   /** Another way to the agent than the open session's composer (a line of the code: stored, then sent). */
   send?(draft: MessageDraft): Promise<QuickAskResult>
-  /** Keep an artifact request before sending through the agent selected in this field. */
-  prepare?(draft: MessageDraft): Promise<void>
+  /** Keep an artifact request once the selected agent receives it. */
+  recordDelivery?(draft: MessageDraft, sent: QuickAskResult): Promise<QuickAskResult>
   /** No session took them (the agent works in its own window): keeps them on the task for its next read. */
   leave?(draft: MessageDraft): Promise<unknown>
   /** The place on an artifact, as a comment kept there stores it. */

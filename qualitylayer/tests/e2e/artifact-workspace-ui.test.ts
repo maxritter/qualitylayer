@@ -222,10 +222,16 @@ caseTest.skipIf(skip)(
       await page.evaluate(
         "[...document.querySelectorAll('.dm-history button')].find((each) => each.textContent.trim() === 'Open and compare').click()",
       )
+      const plan = join(caseDir(), "01-plan.md")
+      const planText = await Bun.file(plan).text()
       for (const theme of ["light", "dark"]) {
-        await cockpit.json("/api/config", { method: "PUT", body: JSON.stringify({ theme }) })
+        expect(
+          await cockpit.json("/api/config", { method: "PUT", body: JSON.stringify({ theme }) }),
+        ).toMatchObject({ ok: true, config: { theme } })
+        // A task save in the same watch batch must still let the App pick up its saved theme.
+        await Bun.write(plan, `${planText}\n<!-- Task saved in ${theme} theme -->\n`)
         await page.waitFor(
-          `[...document.querySelectorAll('[data-testid=compare-dialog] iframe')].filter(({dataset})=>dataset.theme===${inCode(theme)}).length===2`,
+          `document.documentElement.dataset.theme === ${inCode(theme)} && [...document.querySelectorAll('[data-testid=compare-dialog] iframe')].map(({dataset}) => dataset.theme).join(',') === ${inCode(`${theme},${theme}`)}`,
         )
         if (process.env.QUALITYLAYER_DOCS_SHOTS)
           await Bun.write(

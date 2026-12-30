@@ -176,7 +176,7 @@ async function compareFolderVisits(page: Page) {
   const head = '<link rel="stylesheet" href="style.css">'
   await Bun.write(
     join(folder, "index.html"),
-    `<!doctype html><title>Review checkout</title>${head}<h1>Checkout</h1><p>Cart</p><p>Address</p><p>Payment</p>`,
+    `<!doctype html><title>Review checkout</title>${head}<style>body{min-height:1800px}</style><h1>Checkout</h1><p>Cart</p><p>Address</p><p>Payment</p>`,
   )
   await Bun.write(
     join(folder, "details.html"),
@@ -236,6 +236,14 @@ async function compareFolderVisits(page: Page) {
   await page.click("[data-testid=artifact-width]")
   await page.click(".ar-width button[aria-pressed]:nth-of-type(2)")
   await page.waitFor(`${current}?.style.width==='768px' && window.cart<768`)
+  // Applying the displayed width again must keep the existing height even without a new layout event.
+  await page.waitFor(`parseInt(${current}.style.height) >= 1800`)
+  await page.click("[data-testid=artifact-width]")
+  await page.click(".ar-width button[aria-pressed=true]")
+  await layoutSettled(page, ".dm-workspace iframe.dg-frame")
+  expect(await page.evaluate<number>(`parseInt(${current}.style.height)`)).toBeGreaterThanOrEqual(
+    1800,
+  )
   const index = join(folder, "index.html")
   const html = await Bun.file(index).text()
   await Bun.write(index, html.replace("<h1>Checkout<", "<h1>Pay for your order<"))

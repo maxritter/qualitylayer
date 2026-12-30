@@ -68,7 +68,15 @@ function resolveWatchEventType(
 }
 
 function schedulePacedFlush(state: WatchState, type: StreamEvent["type"], path: string) {
-  state.changed.set(type, path)
+  // Settings and project records refresh Home and every task. Keep that wider refresh
+  // when another task file changes in the same burst.
+  const pending = type === "task-changed" ? state.changed.get(type) : undefined
+  const refreshesHome =
+    pending !== undefined &&
+    (state.homeFiles.has(pending) ||
+      (pending.endsWith(`${sep}project.json`) &&
+        pending.startsWith(`${join(state.ctx.home, "projects")}${sep}`)))
+  if (!refreshesHome) state.changed.set(type, path)
   if (state.flush !== undefined) return
   // The first change of a quiet moment goes out at once; the rest of a burst waits for the gap.
   const wait = Math.max(

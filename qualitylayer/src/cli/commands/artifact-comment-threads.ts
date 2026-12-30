@@ -5,7 +5,11 @@ import {
   artifactThreads,
   setArtifactThreadState,
 } from "../../core/artifact/feedback.ts"
-import { addressArtifactRequest, reviewThreads } from "../../core/artifact/review-comments.ts"
+import {
+  addressArtifactRequest,
+  reviewThreads,
+  setArtifactRequestState,
+} from "../../core/artifact/review-comments.ts"
 import { type ArtifactFile, type ArtifactHome, commentsHolder } from "../../core/artifact/store.ts"
 import { failure } from "../../core/artifact/workspace.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
@@ -84,9 +88,11 @@ export async function threadCommentSub(
         : `Comment ${id} is resolved. Reopen it first: artifact comments reopen`,
     )
   try {
-    const changed = reopen
-      ? await setArtifactThreadState(ctx, holder, page.file, thread.id, true)
-      : await addArtifactThread(ctx, holder, page.file, { remark: words, thread: thread.id })
+    const changed = !reopen
+      ? await addArtifactThread(ctx, holder, page.file, { remark: words, thread: thread.id })
+      : thread.comments[0]?.artifactReview
+        ? await setArtifactRequestState(ctx, home, page.file, thread.id, true)
+        : await setArtifactThreadState(ctx, holder, page.file, thread.id, true)
     return ok({ artifact: entry.name, thread: threadRow(changed) })
   } catch (cause) {
     return failure(cause)

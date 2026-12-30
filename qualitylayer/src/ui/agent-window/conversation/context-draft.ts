@@ -1,4 +1,5 @@
 import { readCanvasRequest } from "../../../core/artifact/canvas-assignment.ts"
+import type { QuickAskResult } from "../../quick-ask/deliver.ts"
 import {
   type ContextDraftTarget,
   type ContextualRequest,
@@ -24,6 +25,8 @@ export type MessageDraft = {
   context?: ContextualRequest
   /** Its words stay where they were written until the agent got them, so a queue that ends lets it go. */
   recorded?: true
+  /** The page that staged this draft hears when its agent receives it. */
+  reportDelivery?(draft: MessageDraft, sent: QuickAskResult): Promise<QuickAskResult>
 }
 
 export type NativeChoice = string[] | { own: string }
@@ -75,7 +78,7 @@ export function contextualDraft(request: ContextualRequest): MessageDraft {
 }
 
 export function removeDraftContext(draft: MessageDraft): MessageDraft {
-  const { context: _context, ...message } = draft
+  const { context: _context, reportDelivery: _reportDelivery, ...message } = draft
   return message
 }
 

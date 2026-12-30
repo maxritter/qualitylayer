@@ -40,13 +40,16 @@ function useCommentNavigation(
   outstanding: readonly CommentThread[],
   { page, pages, onPage, onAnchor }: Pick<Options, "page" | "pages" | "onPage" | "onAnchor">,
 ) {
-  const [selected, setSelected] = useState<string>()
+  const [selected, setSelected] = useState<At>()
   const cursor = useRef<At | null>(null)
-  const chosen = threads.find((thread) => thread.id === selected) ?? outstanding[0] ?? threads[0]
+  const chosen =
+    threads.find((thread) => thread.id === selected?.id) ?? outstanding[0] ?? threads[0]
   const visit = (thread: CommentThread, move = true) => {
-    setSelected(thread.id)
     const target = pageOf(thread)
-    cursor.current = move ? { id: thread.id, page: target } : null
+    // A repeat visit to the same pin must also trigger reveal after the person scrolled away.
+    const destination = { id: thread.id, page: target }
+    cursor.current = move ? destination : null
+    setSelected(destination)
     if (!move || target === page) return
     const matching = pages.find((item) => item.page === target)
     if (matching) onPage(matching.file)

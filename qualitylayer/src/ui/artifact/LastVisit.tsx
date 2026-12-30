@@ -1,17 +1,24 @@
 import { useMemo, useRef, useState } from "react"
 import { withBridge } from "../../server/artifact-bridge.ts"
 import { useQuery } from "../hooks.ts"
-import { ArtifactPageFrame } from "./ArtifactPageFrame.tsx"
+import { type ArtifactLayout, ArtifactPageFrame } from "./ArtifactPageFrame.tsx"
 import { scrollAsAsked } from "./artifact-page-keys.ts"
 import type { ArtifactViewer } from "./use-artifact-viewer.ts"
 import { packedVisit, visitIdentity } from "./visit-store.ts"
 
 const MISSING = "The version you last saw is unavailable."
 
+function previousCaption(state: string | undefined, layout: ArtifactLayout | undefined) {
+  if (!state || !layout || layout.states?.includes(state)) return "Last seen"
+  return `Last seen · No “${state}” state in this version`
+}
+
 export function LastVisit({ viewer }: { viewer: ArtifactViewer }) {
   const { comparison, view } = viewer
   const { scale, width, theme } = view
-  const [height, setHeight] = useState(900)
+  const [layout, setLayout] = useState<ArtifactLayout>()
+  const height = layout?.height ?? 900
+  const state = view.activeState
   const box = useRef<HTMLElement>(null)
   const manager = viewer.folder.pageManager
   const visit = comparison.snapshot
@@ -42,7 +49,7 @@ export function LastVisit({ viewer }: { viewer: ArtifactViewer }) {
   const html = useMemo(() => (packed === null ? null : withBridge(packed)), [packed])
   return (
     <section ref={box} className="dg-cvs ar-last" aria-label="Last seen">
-      <div className="ar-caption">Last seen</div>
+      <div className="ar-caption">{previousCaption(state, layout)}</div>
       {error && !html ? (
         <div className="ar-history-missing" role="status">
           {MISSING}{" "}
@@ -69,7 +76,8 @@ export function LastVisit({ viewer }: { viewer: ArtifactViewer }) {
             height={height}
             scale={scale}
             theme={theme}
-            onLayout={(layout) => setHeight(layout.height)}
+            {...(state ? { state } : {})}
+            onLayout={setLayout}
             onScroll={(scroll) => scrollAsAsked(box.current, scroll, scale)}
             blank="card"
           />

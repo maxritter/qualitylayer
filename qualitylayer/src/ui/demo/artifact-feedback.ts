@@ -45,7 +45,7 @@ export function createDemoArtifactFeedback(
       capabilities: { team: false },
     }),
     helper: async (address, id) => {
-      const found = threadIn(listOf(address), address.file, id)
+      const found = threadIn(listOf(address), id)
       runHelperAnswer(found, 2500, nextId)
       return clone(withThreadHandling(found))
     },
@@ -67,7 +67,7 @@ export function createDemoArtifactFeedback(
       return added
     },
     state: async (address, thread, open) => {
-      const found = threadIn(listOf(address), address.file, thread)
+      const found = threadIn(listOf(address), thread)
       found.state = open ? "open" : "resolved"
       return clone(found)
     },

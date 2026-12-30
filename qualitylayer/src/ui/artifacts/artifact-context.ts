@@ -309,7 +309,8 @@ export function libraryArtifactDelivery({
       return sendQuickAsk(artifactAskKey(target), draft, { show: open, wait: 4000, validate })
     if (!draft.context)
       return { status: "failed", reason: "The marked place could not be read. Mark it again." }
-    if (!openContextualDraft(draft.context, open, { text: draft.text, files: draft.files }))
+    const { text, files, reportDelivery } = draft
+    if (!openContextualDraft(draft.context, open, { text, files, reportDelivery }))
       return {
         status: "failed",
         reason: "The draft limit is full. Send or remove a draft and try again.",

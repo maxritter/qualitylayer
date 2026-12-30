@@ -43,7 +43,9 @@ async function setPlanners(
       message: `${AGENT_NAMES[missing.agent]} is not set up on this computer, so it cannot read the Plan`,
     })
   // Another reader in the place of one is the agent's to choose; fewer eyes on the Plan are the person's.
-  const now = await planReaders(ctx, task, async () => true)
+  const now = (await planReaders(ctx, task, async () => true)).filter(({ agent }) =>
+    installed.includes(agent),
+  )
   const gone = now.filter(({ agent }) => !planners.some((next) => next.agent === agent))
   const agreed = await mayLoosen(
     ctx,

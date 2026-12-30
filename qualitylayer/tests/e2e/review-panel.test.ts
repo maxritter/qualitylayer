@@ -398,7 +398,7 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
   test("a factory names who reads the plans of its tasks, and a task may name others", {
     secondOff: true,
   }, async () => {
-    await scripted({ codex: ONE_EACH.codex, pi: ONE_EACH.pi, grok: { 1: "APPROVE" } }, 2)
+    await scripted({ ...ONE_EACH, grok: { 1: "APPROVE", 2: "1: AGREE" } }, 2)
     const reader = (agent: string, model: string) =>
       `---\ndescription: Reads the plan.\nworkerRole: review\nx-qualitylayer:\n  pin: { agent: ${agent}, model: ${model} }\n  readOnly: true\n---\nLook for a simpler way.\n`
     const review = (id: string) =>
@@ -426,12 +426,12 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
       "Did not read it: Antigravity is not set up here.",
     )
 
-    const set = await repo.run(["task", "set", "planners=grok:grok-planner-b"])
-    expect(set.json.ok).toBe(true)
-    await Bun.write(join(repo.root, "expect"), "1\n")
+    // Two still read it, so this needs no word of the person.
+    const set = await repo.run(["task", "set", "planners=grok:grok-planner-b,pi:pi-reader"])
+    expect(set.json).toMatchObject({ ok: true })
     const again = await repo.run(["gate", "open", "plan"])
-    expect(again.json.reviews).toMatchObject([{ name: "Grok" }])
-    expect(await waitPlanReview(slug)).toMatchObject({ state: "done", model: "grok-planner-b" })
+    expect(again.json.reviews).toMatchObject([{ name: "Grok and Pi" }])
+    expect(await waitPlanReview(slug)).toMatchObject({ state: "done" })
   })
 })
 

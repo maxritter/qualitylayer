@@ -159,7 +159,7 @@ test("a stage of the factory's own waits for the person with or without a page, 
   expect(await gateCmd(chat, ["decide", "approve", "--asked", "Ja, weiter"])).toMatchObject({
     error: { message: expect.stringContaining("ask them once") },
   })
-  unwrap(await gateCmd(chat, ["decide", "approve", "--asked", "genau das ist der Fehler"]))
+  unwrap(await gateCmd(chat, ["decide", "approve", "--asked", "genau das ist der Fehler weiter"]))
   expect((await readTaskFactoryRun(ctx, task.runtimeDir))?.attempts.at(-1)?.stageId).toBe(
     "root-cause",
   )

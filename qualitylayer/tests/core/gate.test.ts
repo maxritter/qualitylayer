@@ -166,7 +166,7 @@ describe("the one gate before any code", () => {
     expect((await readGateFile(mem, task)).decision).toBe("pending")
   })
 
-  test("any words of the person approve what waits, whole or in part; only whose words they are is checked", async () => {
+  test("any whole sentence of the person approves what waits; only whose words they are is checked", async () => {
     const reported =
       "I think that we can then start actually building it. So please go ahead and build and test the solution as part of qualitylayer"
     const chat = async () => {
@@ -220,6 +220,12 @@ describe("the one gate before any code", () => {
     )
     for (const words of ["Go ahead and build it", "Looks good, build it", "ship it"])
       await refused(words, "ask them once")
+    // Cut out of a sentence the words can say the opposite; the refusal gives the whole one.
+    await said(
+      "I do not approve of this.\nNever do this:\n\nship it. Should I approve it?\nDo not\nbuild",
+    )
+    for (const words of ["approve", "approve of this", "ship it", "build"])
+      await refused(words, "They wrote: “")
     // A helper reads what its lead wrote, not the person.
     await said("Go ahead")
     const above = [1, 2].map((pid) => ({ pid, agent: "claude-code" as const }))
@@ -236,9 +242,8 @@ describe("the one gate before any code", () => {
       [reported, reported],
       // Hours of work may stand between the words and the command that quotes them.
       [reported, reported, 9],
-      [reported, "So please go ahead and build and test the solution as part of QualityLayer."],
       ['<pasted_content id="1">\nPasst so, leg los!\n</pasted_content>', "passt so leg los"],
-      ["没问题，开始吧。", "开始吧"],
+      ["没问题。开始吧。", "开始吧"],
       ["👍", "👍"],
     ] as const) {
       const fresh = await chat()
@@ -328,7 +333,12 @@ describe("the one gate before any code", () => {
     }
     const [yes, no] = [await waiting(), await waiting()]
     await inDialog(yes)
-    expect((await yes.approve("Passt")).ok).toBe(true)
+    // One more call: the reply holds the whole sentence, for the agent to read and pass on.
+    const part = await yes.approve("Passt")
+    expect(part.ok ? "" : part.error.message).toBe(
+      `They wrote: “${typed}”. If that says so: \`qualitylayer gate decide approve --asked '${typed}'\``,
+    )
+    expect((await yes.approve(` "${typed.toUpperCase()}!" `)).ok).toBe(true)
     await inDialog(no)
     const changes = ["decide", "changes", "Build it tomorrow", "--asked", typed]
     expect((await gateCmd(no.mem.ctx, changes)).ok).toBe(true)

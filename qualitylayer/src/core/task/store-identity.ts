@@ -6,6 +6,7 @@ import { EARLIER_IDENTITY_FILE, IDENTITY_FILE, isTaskFrontmatter } from "../docs
 import { plansDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
 import { documentsOf } from "./ended-round.ts"
 import type { Stage } from "./machine.ts"
+import { asRecorded } from "./overrides.ts"
 import { STAGE_ORDER } from "./stages.ts"
 import type { Task } from "./store.ts"
 import { buildTaskFromFrontmatter } from "./store-from-frontmatter.ts"
@@ -95,15 +96,10 @@ async function taskFromReadme(
     parsed.stage === "shipped" &&
     (await ctx.fs.exists(join(runtimeDir, "closing-pending")))
   const stage: Stage = closingPending ? "verify" : parsed.stage
-  return buildTaskFromFrontmatter({
-    frontmatter,
-    stage,
-    earlier: parsed.earlier,
-    slug,
-    repo,
-    dir,
-    runtimeDir,
-  })
+  const { earlier } = parsed
+  const said = { frontmatter, stage, earlier, slug, repo, dir, runtimeDir }
+  const task = buildTaskFromFrontmatter(said)
+  return earlier ? task : asRecorded(ctx, task)
 }
 
 /** The task of one slug, or null. With `strict`, a folder with unusable front matter throws `TaskUnreadable`. */

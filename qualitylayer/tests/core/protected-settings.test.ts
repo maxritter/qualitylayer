@@ -102,6 +102,22 @@ describe("qualitylayer settings set", () => {
           ).ok,
           key,
         ).toBe(false)
+      // Skipping an approval takes a whole sentence of the last half hour, for it stays.
+      const never = "Never switch off my approvals. Leise bitte!"
+      const chat = await agentChat(root, root, [never])
+      const skip = async (words: string, later = 0) => {
+        const clock = { ...chat.clock, now: () => Date.now() + later }
+        const reply = await settingsCmd({ ...chat, clock }, [
+          ...["set", "gateMode", "autonomous", "--asked", words],
+        ])
+        return reply.ok ? reply.data : reply.error.message
+      }
+      expect(await skip("switch off my approvals")).toBe(
+        "They wrote: “Never switch off my approvals.”. If that says so: `qualitylayer settings set gateMode autonomous --asked 'Never switch off my approvals.'`",
+      )
+      expect(await skip("Leise bitte!", 31 * 60_000)).toContain("more than half an hour ago")
+      expect((await readConfig(chat)).gateMode).toBe("two-gates")
+      expect(await skip("leise bitte")).toMatchObject({ value: "autonomous", asked: never })
     } finally {
       await rm(root, { recursive: true, force: true })
     }

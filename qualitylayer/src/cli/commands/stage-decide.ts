@@ -14,6 +14,7 @@ import {
 import { pinnedRunOf, wordsAhead } from "../../core/factory-runtime/stage-text.ts"
 import { hasFeedback } from "../../core/gate/comment-round.ts"
 import { compass } from "../../core/next/compass.ts"
+import { typedAs } from "../../core/run/asked-to-loosen.ts"
 import { mentions } from "../../core/run/names-in-words.ts"
 import { askableSince } from "../../core/ship/publish-gate.ts"
 import { stagePublication } from "../../core/ship/publish-text.ts"
@@ -153,6 +154,7 @@ async function decideHold(
       quote: asked ?? (approving ? undefined : remark),
       since: run.updatedAt,
       what: approving ? `approves ${label}` : `sends ${label} back`,
+      command: typedAs(["gate", "decide", ...args]),
     },
     {
       save: (wake) =>

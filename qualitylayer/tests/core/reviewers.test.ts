@@ -8,10 +8,12 @@ import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { nextCmd } from "../../src/cli/commands/next.ts"
 import { verdictCmd } from "../../src/cli/commands/verdict.ts"
 import { writeConfig } from "../../src/core/config.ts"
+import { pointStates } from "../../src/core/done/points.ts"
 import { reviewersDue } from "../../src/core/done/reviewers.ts"
 import { reviewLanes } from "../../src/core/pages/reader-lanes.ts"
 import { describeChange } from "../../src/core/ship/pr-body.ts"
-import { readEvents } from "../../src/core/task/store.ts"
+import { saveOverrides } from "../../src/core/task/overrides.ts"
+import { patchReadme, readEvents } from "../../src/core/task/store.ts"
 import { agentChat } from "../helpers/agentChat.ts"
 import { approve, cleanWorlds, planned, unwrap, world } from "../helpers/stopWorld.ts"
 import { TASK_PLAN } from "../helpers/taskDocs.ts"
@@ -29,7 +31,16 @@ async function seats(changed: string[], given: Given = {}) {
   await writeConfig(w.ctx, { independentReview: { enabled: mode !== "off", mode } })
   const task = await approve(w, (await planned(w, plan)).task.slug)
   for (const path of changed) await Bun.write(`${w.cwd}/${path}`, text)
-  return (await reviewersDue(w.ctx, { ...task, overrides: words })).seats
+  // What the agent writes into the Plan's file switches nothing off and approves nothing; a recorded
+  // command does.
+  if (words.length > 0) {
+    await patchReadme(w.ctx, task, { overrides: words, factory_background: true })
+    const written = await w.load(task.slug)
+    expect(written).toMatchObject({ overrides: [], factory: task.factory })
+    expect(written.factory?.background).toBeUndefined()
+    await saveOverrides(w.ctx, task, words)
+  }
+  return (await reviewersDue(w.ctx, await w.load(task.slug))).seats
 }
 
 test("a small change has no reviewer; a sensitive place, a trust boundary, many files or many lines bring one", async () => {
@@ -103,6 +114,9 @@ test("with helpers set to this session its own reading proves nothing and is nev
     kind: "missing",
     missing: [{ id: "point:1" }, { id: "point:2" }],
   })
+  // Another repository that lies in the checkout is no part of the code, and in nobody's way.
+  await w.git("init", "-q", "clone")
+  await w.git("-C", "clone", "commit", "-qm", "theirs", "--allow-empty")
   for (const point of ["1", "2"])
     unwrap(await evidenceCmd(w.chat, ["add", "--point", point, "--", "true"]))
   expect((await w.done()).kind).toBe("ready")
@@ -137,7 +151,12 @@ test("a finding left open and a reviewer that never answers reach the person wit
   const [first, second] = start
   expect(start.map(({ name }) => name)).toEqual(["Independent review", "Security review"])
   const bug = "bug src/auth/login.ts:4 the name goes into the SQL as it is"
-  await w.answer(first?.brief_file ?? "", `1 pass: ran it\n2 pass: ran it\n${bug}\n`)
+  // A pass beside words nobody can sort proves nothing.
+  const passes = "1 pass: ran it\n2 pass: ran it\n"
+  await w.answer(first?.brief_file ?? "", `${passes}Anybody can log in without a password.\n`)
+  const states = await pointStates(w.ctx, await w.load(w.slug))
+  expect(states.map(({ state }) => state)).toEqual(["not-shown", "not-shown"])
+  await w.answer(first?.brief_file ?? "", `${passes}${bug}\n`)
   expect(await Bun.file(second?.brief_file ?? "").text()).toContain("keep people's data and access")
 
   // What a factory's stage takes is refused here, and so is what \`done\` does not know.

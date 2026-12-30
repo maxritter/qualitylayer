@@ -350,7 +350,8 @@ describe("Workflow settings real E2E matrix", () => {
         const [ran] = await runInAgent(f, [{ args }])
         return ran?.json as { ok: boolean; task: string; error?: { message: string } }
       }
-      await user("Bau eine Versionsanzeige ein. Mach das, ohne mich zu fragen.")
+      const request = "Bau eine Versionsanzeige ein. Mach das, ohne mich zu fragen."
+      await user(request)
       const loosening = [
         ["settings", "set", "gateMode", "autonomous"],
         ["settings", "set", "independentReview", '{"enabled":false}'],
@@ -365,7 +366,10 @@ describe("Workflow settings real E2E matrix", () => {
         expect(silent.ok, args.join(" ")).toBe(false)
         expect(silent.error?.message).toContain(`qualitylayer ${args.slice(0, 2).join(" ")}`)
         expect(silent.error?.message).toContain('--asked "<their exact words>"')
-        expect((await run(...args, "--asked", "Never ask me")).ok, args.join(" ")).toBe(false)
+        for (const words of ["Never ask me", "a", "ohne mich zu fragen"])
+          expect((await run(...args, "--asked", words)).ok, `${args.join(" ")}: ${words}`).toBe(
+            false,
+          )
       }
       // Asking for more needs no words, and a task set stricter goes back only with them.
       expect((await run("settings", "set", "independentReview.mode", "always")).ok).toBe(true)
@@ -387,8 +391,8 @@ describe("Workflow settings real E2E matrix", () => {
 
       // The words of the request itself count.
       const start = ["task", "start", "Show the version again", "--gates", "autonomous"]
-      const free = await run(...start, "--asked", "ohne mich zu fragen")
-      expect(free.ok, JSON.stringify(free)).toBe(true)
+      const free = await run(...start, "--asked", "Mach das ohne mich zu fragen")
+      expect(free, JSON.stringify(free)).toMatchObject({ ok: true, asked: request })
       expect((await opened(free.task)).autoApproved).toBe(true)
     } finally {
       await f.cleanup()

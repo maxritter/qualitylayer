@@ -7,6 +7,7 @@ import { foreignBuildLead } from "../../core/handoff/outside.ts"
 import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
 import { afterApproval } from "../../core/next/after-approval.ts"
 import { planApprovedReply } from "../../core/next-ship.ts"
+import { typedAs } from "../../core/run/asked-to-loosen.ts"
 import { whoDecides } from "../../core/run/person-asked.ts"
 import { picksFromRecord } from "../../core/task/picker-completion.ts"
 import { approvesInAgent } from "../../core/task/sides.ts"
@@ -37,6 +38,7 @@ async function recordChangesDecision(
       quote: words,
       since,
       what: "asks for changes here",
+      command: typedAs(["gate", "decide", ...args]),
     })
     if (!theirs.ok) return theirs
   }
@@ -70,6 +72,7 @@ async function recordApproval(
     quote: asked,
     since: current?.opened ?? Number.NEGATIVE_INFINITY,
     what: `approves ${current?.target === gate.FINAL ? "the change" : "the Plan"}`,
+    command: "gate decide approve",
   })
   if (!said.ok) return said
   const recorded = await gate.record(ctx, task, "approved", {

@@ -214,7 +214,7 @@ test("a trigger runs only after the person's own words, and stops when its facto
   expect(await allow(before, ask)).toBeNull()
   expect(await started(repo.ctx)).toEqual([])
   const after = await say(ask, "Ja, passt so, mach an.")
-  expect(await allow(after, "passt so")).toContain("switched on")
+  expect(await allow(after, "Ja, passt so, mach an")).toContain("switched on")
   expect(await started(repo.ctx)).toEqual(["#1 red mine"])
 
   // Its commands run as they stood then, not committed as they were, whatever is checked out since.
@@ -237,8 +237,8 @@ test("a trigger runs only after the person's own words, and stops when its facto
   expect(await started(repo.ctx)).toContain("#1 red mine")
 
   // Newer commands take a new yes.
-  expect(await allow(after, "passt so")).toContain("poll is on")
-  expect(await allow(after, "passt so")).toBeNull()
+  expect(await allow(after, "Ja, passt so, mach an")).toContain("poll is on")
+  expect(await allow(after, "Ja, passt so, mach an")).toBeNull()
   const copies = join(w.home, "projects", repo.ref.id, "round-copies")
   // One left half made goes at the next look; one whose factory is gone, when it stays away.
   await mkdir(join(copies, "half", "made"), { recursive: true })
@@ -252,5 +252,5 @@ test("a trigger runs only after the person's own words, and stops when its facto
   expect(await handleTriggers(after, ["off", "rounds", "poll"])).toMatchObject({ ok: true })
 
   await repo.write({ [`${ROUNDS}/factory.yaml`]: ACTS.replace("push: auto, ", "") })
-  expect(await allow(after, "passt so")).toContain("poll is off")
+  expect(await allow(after, "Ja, passt so, mach an")).toContain("poll is off")
 })

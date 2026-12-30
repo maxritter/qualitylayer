@@ -4,10 +4,11 @@ import { type DecidedItem, flattenItems, openCount } from "../items.ts"
 import { lockReason, planReviewWork, readRun } from "../review/cross.ts"
 import { applyOverrides } from "../scaling.ts"
 import { taskItems } from "../task/items.ts"
+import { saveOverrides } from "../task/overrides.ts"
 import { isPlaceQuestion } from "../task/place-question.ts"
 import { openQuestion } from "../task/question.ts"
 import { readBatch } from "../task/question-batch.ts"
-import { patchReadme, readEvents, type Task } from "../task/store.ts"
+import { readEvents, type Task } from "../task/store.ts"
 import type { Comment } from "./comments.ts"
 import { lateAnswerLock, validatedPlanRevision } from "./gate-late.ts"
 import { headNow } from "./gate-phase.ts"
@@ -32,7 +33,7 @@ export async function applyAppDraftSideEffects(
     .map((c) => (c.remark === "second opinion" ? "+second-opinion" : "+security"))
   if (added.length > 0) {
     const overridden = applyOverrides(task.overrides, [...new Set(added)])
-    if (overridden.ok) await patchReadme(ctx, task, { overrides: overridden.data })
+    if (overridden.ok) await saveOverrides(ctx, task, overridden.data)
   }
   for (const c of unsent) {
     if (c.kind !== "confirm" || c.item === undefined || !c.item.startsWith(CONFIRM_ITEM)) continue

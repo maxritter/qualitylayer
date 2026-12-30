@@ -33,7 +33,8 @@ Everything the App does has a command. `<group> --help` lists the rest of each g
 A command that decides, deletes, publishes or steers another session for the person takes `--asked
 "<their exact words>"`: whole sentences they typed in this chat in the last twelve hours, no question,
 naming the task by its title or short name when this chat is not about it. An approval, a pull request
-and archiving take any words of theirs, whole or in part. Without their words, ask; never write them
+and archiving take any sentence of theirs, in any words; a part of one does not count. A setting that
+skips an approval or a review takes one of the last half hour. Without their words, ask; never write them
 yourself. A refusal says what the person can type or where they do it, such as
 entering a password.
 

@@ -1,4 +1,5 @@
 import { resolveBoundRepo } from "../../core/paths.ts"
+import type { Said } from "../../core/run/person-asked.ts"
 import { boundSlug, sessionKey } from "../../core/task/binding.ts"
 import {
   loadTask,
@@ -92,6 +93,12 @@ export function splitAsked(args: readonly string[]): { asked: string | undefined
     ? { asked: undefined, rest: [...args] }
     : { asked: args[at + 1], rest: args.filter((_, index) => index !== at && index !== at + 1) }
 }
+
+/** A reply with the person's whole message that allowed what it reports. */
+export const withWords = (reply: Result<unknown>, said: Said | null): Result<unknown> =>
+  reply.ok && said !== null
+    ? { ...reply, data: { ...(reply.data as object), asked: said.message } }
+    : reply
 
 /** Split `--flag value` / `--flag=value` / `--flag` options from positional arguments. */
 export function parseArgs(

@@ -8,12 +8,13 @@ import { readLedger, snapshot } from "../../core/board/store.ts"
 import type { BoardAction, BoardCard, BoardContext } from "../../core/board/types.ts"
 import type { RepoRef } from "../../core/paths.ts"
 import { mayLoosen } from "../../core/run/asked-to-loosen.ts"
-import { type PersonAsked, personAsked } from "../../core/run/person-asked.ts"
+import { type PersonAsked, personAsked, type Said } from "../../core/run/person-asked.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { manageTask } from "../../server/board-tasks.ts"
 import { cardFactory } from "./board-factory.ts"
 import { askBoardServer } from "./board-server.ts"
 import { chooseFolder, machineId } from "./board-targets.ts"
+import { withWords } from "./shared.ts"
 
 export type Flags = Record<string, string | true>
 export type CardCall = {
@@ -83,19 +84,25 @@ async function nameTask({ ctx, repo, op, id }: CardCall, action: BoardAction): P
 }
 
 /** Where and how the card starts: its machine, that machine's folder, and its factory. */
-async function applyTarget({ ctx, repo, id, flags, params, typed }: CardCall, action: BoardAction) {
+async function applyTarget(
+  { ctx, repo, id, flags, params, typed }: CardCall,
+  action: BoardAction,
+): Promise<Said | null> {
   const f = flags as Record<string, string>
   if (f.machine) action.machine = await machineId(ctx, f.machine)
   const card = id ? getCard(await readLedger(ctx, repo), id) : undefined
+  let said: Said | null = null
   const factory = await cardFactory(ctx, repo, { named: f.factory, params, card }, async (less) => {
     const agreed = await mayLoosen(ctx, less, { asked: f.asked, command: typed })
     if (!agreed.ok) throw Error(agreed.error.message)
+    said = agreed.data
   })
   if (factory !== undefined) action.factory = factory
-  if (!f.folder) return
+  if (!f.folder) return said
   const machine = action.machine === undefined ? card?.machine : action.machine
   if (!machine) throw Error("--folder is a folder on another machine: name it with --machine <id>.")
   await chooseFolder(ctx, repo, machine, f.folder)
+  return said
 }
 
 async function send({ ctx, repo }: CardCall, action: BoardAction, elsewhere: boolean) {
@@ -160,7 +167,8 @@ export async function changeCard(call: CardCall): Promise<Result<unknown>> {
   }
   const elsewhere = await nameTask(call, action)
   applyActionFlags(action, f, flags)
-  if (f.machine || f.factory || f.folder || params.length > 0) await applyTarget(call, action)
+  const placed = f.machine || f.factory || f.folder || params.length > 0
+  const said = placed ? await applyTarget(call, action) : null
   if (op === "link") action.context = await linkContext(ctx, repo, f)
-  return send(call, action, elsewhere)
+  return withWords(await send(call, action, elsewhere), said)
 }

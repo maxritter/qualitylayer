@@ -9,6 +9,7 @@ import {
 import { checkoutIdOf } from "../../core/factory-runtime/paths.ts"
 import { resolveRepo } from "../../core/paths.ts"
 import { careOfFactory, loosened, mayLoosen, typedAs } from "../../core/run/asked-to-loosen.ts"
+import type { Said } from "../../core/run/person-asked.ts"
 import { registerProject } from "../../core/task/store.ts"
 import type { Ctx, Result } from "../../ctx.ts"
 import { setDefaultFactory } from "../../server/factory-control.ts"
@@ -19,7 +20,7 @@ import {
 } from "../../server/standard-defaults.ts"
 import { bad, badCause, flagValue, positionalArgs } from "./factory-cli-shared.ts"
 import { groupsText, stageGroups } from "./factory-parameters.ts"
-import { splitAsked } from "./shared.ts"
+import { splitAsked, withWords } from "./shared.ts"
 
 /** The repository at `path` (default: here), as a defaults target. */
 export async function repoAt(ctx: Ctx, path?: string) {
@@ -59,7 +60,7 @@ async function agreedDefaults(
   target: DefaultsTarget,
   patch: Patch | null,
   given: { asked: string | undefined; command: string },
-): Promise<Result<unknown>> {
+): Promise<Result<Said | null>> {
   const now = await readStandardDefaults(ctx, target)
   const own = { ...(patch === null ? {} : now.parameters), ...normalizeControls(patch ?? {}) }
   const kept = Object.entries(own).filter(([, value]) => value !== null)
@@ -71,7 +72,8 @@ async function agreedDefaults(
         ...Object.fromEntries(back.map((key) => [key, now.builtin[key]])),
       }
   const after = { ...under, ...harmonize(Object.fromEntries(kept) as Values) }
-  return mayLoosen(ctx, loosened(careOfFactory(now.spec), after), given)
+  const less = loosened(careOfFactory(now.spec), after)
+  return mayLoosen(ctx, less, { ...given, lasting: true })
 }
 
 const DEFAULTS_ACTIONS = new Map<string, DefaultsAction>([
@@ -94,7 +96,7 @@ const DEFAULTS_ACTIONS = new Map<string, DefaultsAction>([
         parameters,
         expectedRevision: before.overlayRevision,
       })
-      return defaultsReply(saved, scope, `saved ${scope} Standard defaults`)
+      return withWords(defaultsReply(saved, scope, `saved ${scope} Standard defaults`), agreed.data)
     },
   ],
   [
@@ -104,7 +106,7 @@ const DEFAULTS_ACTIONS = new Map<string, DefaultsAction>([
       const agreed = await agreedDefaults(ctx, target, null, { asked, command })
       if (!agreed.ok) return agreed
       const saved = await writeStandardDefaults(ctx, target, { reset: true })
-      return defaultsReply(saved, scope, `reset ${scope} Standard defaults`)
+      return withWords(defaultsReply(saved, scope, `reset ${scope} Standard defaults`), agreed.data)
     },
   ],
 ])

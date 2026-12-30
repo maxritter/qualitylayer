@@ -9,6 +9,7 @@ import {
 import { checkoutIdOf } from "../../core/factory-runtime/paths.ts"
 import { type RepoRef, resolveBoundRepo } from "../../core/paths.ts"
 import { loosenedRun, mayLoosen, typedAs } from "../../core/run/asked-to-loosen.ts"
+import type { Said } from "../../core/run/person-asked.ts"
 import { resolveTaskLaunch, withTaskLaunch } from "../../core/task/factory-start.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { defaultFactoryFor } from "../../server/factory-control.ts"
@@ -49,9 +50,15 @@ export async function launchLoosens(
   return loosenedRun(before.factoryRun, after.factoryRun)
 }
 
-/** The context carrying the chosen factory, gate mode and parameters; as given when none is chosen. */
-export async function launchContext(ctx: Ctx, input: ParsedTaskStart): Promise<Result<Ctx>> {
-  if (!input.factoryId && !input.gateMode && input.params.length === 0) return ok(ctx)
+/**
+ * The context carrying the chosen factory, gate mode and parameters (as given when none is chosen), and the person's
+ * message that allowed what they give up. */
+export async function launchContext(
+  ctx: Ctx,
+  input: ParsedTaskStart,
+): Promise<Result<{ ctx: Ctx; said: Said | null }>> {
+  if (!input.factoryId && !input.gateMode && input.params.length === 0)
+    return ok({ ctx, said: null })
   const repo = await resolveBoundRepo(ctx)
   if (!repo.ok) return repo
   try {
@@ -63,7 +70,9 @@ export async function launchContext(ctx: Ctx, input: ParsedTaskStart): Promise<R
     const less = await launchLoosens(ctx, repo.data, options)
     const command = typedAs(["task", "start", ...input.typed])
     const agreed = await mayLoosen(ctx, less, { asked: input.asked, command })
-    return agreed.ok ? ok(await withTaskLaunch(ctx, repo.data, options)) : agreed
+    return agreed.ok
+      ? ok({ ctx: await withTaskLaunch(ctx, repo.data, options), said: agreed.data })
+      : agreed
   } catch (cause) {
     return err({
       code: "bad_args",

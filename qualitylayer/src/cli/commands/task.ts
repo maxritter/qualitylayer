@@ -9,6 +9,7 @@ import { taskAbandon, taskHandback } from "../../core/next.ts"
 import { ownValue } from "../../core/own-value.ts"
 import { careOfCadence, loosened, mayLoosen, typedAs } from "../../core/run/asked-to-loosen.ts"
 import { applyOverrides } from "../../core/scaling.ts"
+import { saveOverrides } from "../../core/task/overrides.ts"
 import {
   appendEvent,
   isTerminal,
@@ -19,7 +20,14 @@ import {
 } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { oldCommand } from "./old-commands.ts"
-import { extractTaskFlag, parseArgs, requireTask, splitAsked, withTask } from "./shared.ts"
+import {
+  extractTaskFlag,
+  parseArgs,
+  requireTask,
+  splitAsked,
+  withTask,
+  withWords,
+} from "./shared.ts"
 import { commentsCmd } from "./task-comments.ts"
 import { lifecycleCmd } from "./task-lifecycle.ts"
 import {
@@ -69,9 +77,8 @@ async function overrideCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> 
     command: typedAs(["task", "override", ...rest]),
   })
   if (!agreed.ok) return agreed
-  await patchReadme(ctx, task.data, { overrides: applied.data })
-  await appendEvent(ctx, task.data, { event: "task_overridden", overrides: applied.data })
-  return ok({ task: task.data.slug, overrides: applied.data })
+  await saveOverrides(ctx, task.data, applied.data, agreed.data?.message)
+  return withWords(ok({ task: task.data.slug, overrides: applied.data }), agreed.data)
 }
 
 const TYPE_ALIASES: Record<string, "feature" | "bugfix"> = {
@@ -192,14 +199,19 @@ async function setTaskCmd(ctx: Ctx, rawPairs: string[]): Promise<Result<unknown>
     const text = await scoped.fs.readFile(path)
     await scoped.fs.writeFile(path, text.replace(/^# .*$/m, `# ${patch.title}`))
   }
-  await appendEvent(scoped, task.data, { event: "task_classified", ...patch })
+  await appendEvent(scoped, task.data, {
+    event: "task_classified",
+    ...patch,
+    ...(agreed.data === null ? {} : { asked: agreed.data.message }),
+  })
   // The document was rewritten under the agent that read it; its next whole-file Write would fail.
-  return ok({
+  const reply = {
     task: task.data.slug,
     ...patch,
     document: readmePath(task.data),
     note: `${folderDoc("plan")} was rewritten: read it again before you edit or write it.`,
-  })
+  }
+  return withWords(ok(reply), agreed.data)
 }
 
 const TASK_SUBS: Record<string, (ctx: Ctx, pairs: string[]) => Promise<Result<unknown>>> = {

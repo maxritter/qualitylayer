@@ -52,6 +52,7 @@ export async function approveLater(
     quote: asked,
     since: await madeAt(ctx, task, now.head, landing?.uncommitted?.changed ?? []),
     what: "approves what was made since their approval",
+    command: "gate decide approve",
   })
   if (!said.ok) return said
   const approved = await approveChange(ctx, task, now.head, now.scope)

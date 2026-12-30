@@ -160,9 +160,11 @@ test("after the approval the chat still decides its own task: a later edit, then
   expect(await why(approve(before, "Sieht gut aus."))).toContain("ask them once")
   const ctx = await says("Passt auch so, mach einen PR dafür auf.")
   expect(await why(create(ctx, "mach einen PR auf"))).toContain("not in a message")
-  expect(await why(create(ctx, "mach einen PR dafür auf"))).toContain("gate decide approve --asked")
-  expect(await why(approve(ctx, "Passt auch so"))).toBe("")
-  expect(await create(ctx, "mach einen PR dafür auf")).toMatchObject({
+  const both = "Passt auch so, mach einen PR dafür auf"
+  expect(await why(create(ctx, "mach einen PR dafür auf"))).toContain(both)
+  expect(await why(create(ctx, both))).toContain("gate decide approve --asked")
+  expect(await why(approve(ctx, both))).toBe("")
+  expect(await create(ctx, both)).toMatchObject({
     ok: true,
     data: { task: task.slug, done: ["commit", "push"], title: "Add a mean" },
   })
@@ -189,8 +191,7 @@ test("after the approval the chat still decides its own task: a later edit, then
   expect(await status()).toContain(`${pushed} is at the approved commit on bitbucket.acme.example`)
   expect(await status()).toMatch(/opens no requests on bitbucket\.acme\.example.*`bkt`.*--opened/)
   const requests = "projects/SHOP/repos/web/pull-requests"
-  const open = (address: string) =>
-    shipCmd(ctx, ["create", "--opened", address, "--asked", "mach einen PR dafür auf"])
+  const open = (address: string) => shipCmd(ctx, ["create", "--opened", address, "--asked", both])
   for (const address of [
     `http://bitbucket.acme.example/${requests}/7`,
     `https://bitbucket.acme.example.evil.example/${requests}/7`,

@@ -10,7 +10,7 @@ import { chosenParameters } from "../factory/task-settings.ts"
 import type { GateMode } from "../flow.ts"
 import { shellQuote } from "../shell.ts"
 import { pinnedGateMode } from "../task/store-create-factory.ts"
-import { askedInChat } from "./person-asked.ts"
+import { askedInChat, type Said } from "./person-asked.ts"
 import { refuse, sessionCaller } from "./session-caller.ts"
 
 type Values = Readonly<Record<string, unknown>>
@@ -101,19 +101,28 @@ export const typedAs = (words: readonly string[]): string =>
     })
     .join(" ")
 
-/** Whether `less` may go: nothing does, no agent asks, or the person said so in this chat. */
+/**
+ * Whether `less` may go: nothing does, no agent asks (null), or the person's message that says so.
+ * `lasting`: it is a setting, not this task's own.
+ */
 export async function mayLoosen(
   ctx: Ctx,
   less: readonly string[],
-  { asked, command }: { asked: string | undefined; command: string },
-): Promise<Result<unknown>> {
+  { asked, command, lasting }: { asked: string | undefined; command: string; lasting?: true },
+): Promise<Result<Said | null>> {
   if (less.length === 0) return ok(null)
   const caller = sessionCaller(ctx)
-  if (!caller.ok || caller.data === null) return caller
+  if (!caller.ok || caller.data === null) return caller.ok ? ok(null) : caller
   const what = `gives up ${new Intl.ListFormat("en").format(less)}`
   if (!asked?.trim())
     return refuse(
-      `Only the person ${what}. If they said so in this chat, in the request too, quote it: \`qualitylayer ${command} --asked "<their exact words>"\`. If not, leave it on.`,
+      `Only the person ${what}. If they said so in this chat, in the request too, quote the whole sentence: \`qualitylayer ${command} --asked "<their exact words>"\`. If not, leave it on.`,
     )
-  return askedInChat(ctx, caller.data, { quote: asked, what, judged: true })
+  return askedInChat(ctx, caller.data, {
+    quote: asked,
+    what,
+    judged: true,
+    command,
+    lasting: lasting === true,
+  })
 }

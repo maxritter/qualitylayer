@@ -4,6 +4,7 @@
 // steers asks here.
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { shellQuote } from "../shell.ts"
 import { keyOf } from "../task/binding.ts"
 import { observedTarget } from "../task/bound-target.ts"
 import {
@@ -12,6 +13,7 @@ import {
   NOT_THEIRS,
   saidByThem,
   saidInFull,
+  sentenceAround,
 } from "../task/prompt-words.ts"
 import { userMessages } from "../task/session-proof.ts"
 import { readSessionRecords } from "../task/session-proof-records.ts"
@@ -24,6 +26,8 @@ import { typedByApp } from "./typed-by-app.ts"
 
 /** The person's words for one thing hold this long. */
 const WORDS_HOLD_MS = 12 * 60 * 60 * 1000
+/** And this long for what stays when the work at hand is done. */
+const LASTING_HOLD_MS = 30 * 60 * 1000
 
 export type Wish = {
   /** The person's words as the agent quotes them. */
@@ -39,8 +43,12 @@ export type Wish = {
   began?: number
   /** The words themselves are what the command passes on. */
   passedOn?: boolean
-  /** The agent reads what the words mean: they need only be the person's, a message or a part of it. */
+  /** The agent reads what the words mean: they need only be the person's, one or more whole sentences. */
   judged?: boolean
+  /** The command as it was typed, without `--asked`, for the reply to a sentence quoted in part. */
+  command?: string
+  /** What it changes outlasts the task: only what they said in the last half hour counts. */
+  lasting?: boolean
   /** It can be undone: a chat record that cannot be read does not stop it. */
   undoable?: boolean
   /** Words the person said about something else, which decide nothing here. */
@@ -97,41 +105,73 @@ export async function askedInChat(
   if (lacks !== null) return refuse(lacks)
   if (await codexSubagent(ctx, caller)) return refuse(HELPER)
   const since = wish.since ?? ctx.clock.now() - WORDS_HOLD_MS
-  const messages = await userMessages(ctx, caller, since)
-  if (!messages?.length)
+  const messages = (await userMessages(ctx, caller, since)) ?? []
+  if (messages.length === 0)
     return wish.undoable ? ok({ at: ctx.clock.now(), message: "" }) : refuse(UNKNOWN)
-  const said = holding(ctx, caller, messages, { ...wish, quote, since })
-  if (said.length > 0) return aboutThis(ctx, caller, wish, said)
-  return refuse(notTheirs(quote, wish))
+  return decidedBy(ctx, caller, messages, { ...wish, quote, since })
 }
 
-function notTheirs(quote: string, { judged, what }: Wish): string {
-  if (judged) return NOT_SAID_HERE
+/** The message among these that decides, or why none does. */
+async function decidedBy(
+  ctx: Ctx,
+  caller: CallerSession,
+  messages: readonly (UserMessageProof | null)[],
+  wish: Wish & { quote: string; since: number },
+): Promise<Result<Said>> {
+  const own = typedSince(ctx, caller, messages, wish)
+  const said = own.filter(holds(wish))
+  if (said.length === 0) return refuse(notTheirs(wish, own))
+  const lately = ctx.clock.now() - (wish.lasting ? LASTING_HOLD_MS : Number.POSITIVE_INFINITY)
+  const counts = said.filter(({ recordedAt }) => recordedAt > lately)
+  return counts.length > 0 ? aboutThis(ctx, caller, wish, counts) : refuse(TOO_LONG_AGO)
+}
+
+const TOO_LONG_AGO =
+  "They said this more than half an hour ago, and this stays when the task is over. Ask them to say it again in this chat, or to change it in the QualityLayer App."
+
+/** The whole sentence a quote was cut out of, ready to pass on once the agent has read it again. */
+const readWhole = (sentence: string, command: string | undefined): string => {
+  const asked = `--asked ${shellQuote(sentence)}`
+  const again = command ? `\`qualitylayer ${command} ${asked}\`` : `run it again with \`${asked}\``
+  return `They wrote: “${sentence}”. If that says so: ${again}`
+}
+
+function notTheirs(
+  { quote, judged, what, command }: Wish & { quote: string },
+  own: readonly UserMessageProof[],
+): string {
+  if (judged) {
+    const [whole] = own.flatMap(({ prompt }) => sentenceAround(prompt, quote) ?? [])
+    return whole === undefined ? NOT_SAID_HERE : readWhole(whole, command)
+  }
   return asksBack(quote)
     ? `These words are a question, not a request. Only the person ${what}: ask them to say it in this chat.`
     : NOT_THEIRS
 }
 
-/** The person's own messages that hold the quote and are recent enough, newest first. */
-function holding(
+/** The person's own messages that are recent enough to decide this, newest first. */
+function typedSince(
   ctx: Ctx,
   { session }: CallerSession,
   messages: readonly (UserMessageProof | null)[],
-  wish: Wish & { quote: string; since: number },
+  { since, began = since, elsewhere }: Wish & { since: number },
 ): UserMessageProof[] {
-  const { quote, passedOn, judged, since, began = since, elsewhere } = wish
-  // Asking about something is no request for it; a question can still be passed on.
-  if (!passedOn && !judged && asksBack(quote)) return []
   const appTyped = typedByApp(ctx.home, session)
   return messages
     .filter((entry, index) => index === messages.length - 1 || (entry?.recordedAt ?? 0) >= began)
     .flatMap((entry) => (entry !== null && entry.recordedAt > since ? [entry] : []))
     .filter((entry) => !appTyped(entry.prompt) && !elsewhere?.(entry))
-    .filter(({ prompt }) =>
-      judged ? saidByThem(prompt, quote) : saidInFull(prompt, quote, { passedOn }),
-    )
     .reverse()
 }
+
+/** Whether a message holds the quote as this wish needs it. */
+const holds =
+  ({ quote, passedOn, judged }: Wish & { quote: string }) =>
+  ({ prompt }: UserMessageProof): boolean => {
+    if (judged) return saidByThem(prompt, quote)
+    // Asking about something is no request for it; a question can still be passed on.
+    return (passedOn || !asksBack(quote)) && saidInFull(prompt, quote, { passedOn })
+  }
 
 /** The newest of these messages, when it is clear that the person means what the command acts on. */
 async function aboutThis(

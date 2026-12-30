@@ -4,13 +4,16 @@ import { detectAgent } from "../../core/agents/detect.ts"
 import { AGENT_NAMES } from "../../core/agents/ids.ts"
 import { readConfig } from "../../core/config.ts"
 import { type LinkedRequest, linkedRequest, taskFromLink } from "../../core/integrations/start.ts"
-import { resolveBoundRepo } from "../../core/paths.ts"
+import { resolveBoundRepo, taskRuntimeDir } from "../../core/paths.ts"
 import { quotedBlock } from "../../core/quoted.ts"
 import { validatePlanners } from "../../core/review/planners.ts"
 import { installedAgents } from "../../core/review/vendors.ts"
+import type { Said } from "../../core/run/person-asked.ts"
 import { outsideAgentSession } from "../../core/task/binding.ts"
+import { appendEvent } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { stdinBytes } from "./next.ts"
+import { withWords } from "./shared.ts"
 import { type ParsedTaskStart, parseTaskStartArgs } from "./task-start-args.ts"
 import { launchContext } from "./task-start-factory.ts"
 import { buildLaunch, startManagedTask, startScriptTask } from "./task-start-launch.ts"
@@ -86,11 +89,19 @@ export async function startTaskCmd(
   const input = read.data
   const launched = await launchContext(ctx, input)
   if (!launched.ok) return launched
-  const scoped = launched.data
+  const { ctx: scoped, said } = launched.data
   const started = await executeStart(scoped, input)
-  return started.ok
-    ? { ...started, data: { ...(started.data as object), ...leftOut(input) } }
-    : started
+  if (!started.ok) return started
+  if (said !== null) await keepWords(ctx, started.data as { task?: string }, said)
+  return withWords({ ...started, data: { ...(started.data as object), ...leftOut(input) } }, said)
+}
+
+/** The person's message that gave up an approval or a review stands in the record of the task. */
+async function keepWords(ctx: Ctx, { task }: { task?: string }, said: Said): Promise<void> {
+  const repo = await resolveBoundRepo(ctx)
+  if (!repo.ok || task === undefined) return
+  const runtimeDir = taskRuntimeDir(ctx, repo.data.id, task)
+  await appendEvent(ctx, { runtimeDir }, { event: "approvals_given_up", asked: said.message })
 }
 
 /** What of a shared page stayed out of the task, by name. The names are somebody else's words. */

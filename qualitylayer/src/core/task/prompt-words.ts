@@ -127,15 +127,43 @@ const folded = (words: string) =>
     .trim()
 
 /**
- * Whether the person said `quote` in `message`, the whole of it or a part, typed or dictated, in any
- * language. What the words mean is the agent's to read; this only proves whose they are.
+ * A message in its sentences. A line break alone, a colon and a number before a point end none, so
+ * nothing a sentence says of its rest ("do not", "never do this:") can be left off.
+ */
+const SENTENCE = new RegExp(String.raw`(?<=${ENDS})(?<!\d\.)\s*|(?<![:：]\s*)\n\s*\n\s*`, "u")
+const sentencesOf = (message: string): string[] =>
+  ownWords(message, false)
+    .replace(/\r\n?/g, "\n")
+    .replace(/^\s*[/$](?:ql|qualitylayer)\b/i, "")
+    .split(SENTENCE)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence !== "")
+
+/** The words alone, or the sign alone where there are none. */
+const bare = (words: string) => folded(words).normalize("NFC").toLowerCase() || words.trim()
+
+/**
+ * Whether `quote` is one or more whole sentences of the person's in `message`, typed or dictated, in
+ * any language. What the words mean is the agent's to read; this only proves that they are theirs, and
+ * that nothing was cut off them ("I do not approve" is no "approve").
  */
 export function saidByThem(message: string, quote: string): boolean {
-  const said = folded(quote)
-  if (said !== "") return mentions(folded(message), said)
-  // Nothing but a sign, such as a thumbs up.
-  const sign = ownWords(quote, false).trim()
-  return /\p{Extended_Pictographic}/u.test(sign) && ownWords(message, false).includes(sign)
+  const said = bare(ownWords(quote, false))
+  if (said === "") return false
+  const sentences = sentencesOf(message)
+  return sentences.some((_, from) =>
+    sentences.slice(from).some((_, more) => {
+      const run = sentences.slice(from, from + more + 1).join(" ")
+      return bare(run) === said
+    }),
+  )
+}
+
+/** The sentence of theirs that `quote` is only a part of; null when they never said it. */
+export function sentenceAround(message: string, quote: string): string | null {
+  const part = folded(quote)
+  if (part === "") return null
+  return sentencesOf(message).find((sentence) => mentions(folded(sentence), part)) ?? null
 }
 
 /** "1." or "1)" before Approve, as a gate lists its choices: Approve is always the first. */
@@ -172,7 +200,7 @@ export const ASK_REFUSAL =
 
 /** What the CLI says when the words of an approval are not the person's, or older than what waits. */
 export const NOT_SAID_HERE =
-  "These words are not in a message the person typed in this chat, or in an answer they typed into your question dialog, since this began to wait for them. Quote what they typed, the whole or a part, or ask them once to say it here or to decide in the QualityLayer App."
+  "These words are not in a message the person typed in this chat, or in an answer they typed into your question dialog, since this began to wait for them. Quote a whole sentence of theirs, or the whole message, or ask them once to say it here or to decide in the QualityLayer App."
 
 /** What the CLI says when a decision's words are no whole sentence of the person's, or an old one. */
 export const NOT_THEIRS =

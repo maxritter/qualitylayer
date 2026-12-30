@@ -99,6 +99,9 @@ test("what came after the review, and a secret's name, never go out with the app
   )
   for (const word of ["came after the review", "notes.txt", ".env.local", BUILT, "prod.env"])
     expect(approved).toContain(word)
+  // `done` once more is no way past it: it names what the approval does not cover.
+  const again = await repo.run(["done", "--task", taskSlug], { env })
+  expect(again.json.say).toContain(`Changed after the review, and not approved as now: ${BUILT}`)
   const create = () => shipCmd(chat, ["create", "--asked", "mach den PR auf"])
   // What the reviewed file holds now was never shown: nothing goes out until it is looked at again.
   expect(await create()).toMatchObject({

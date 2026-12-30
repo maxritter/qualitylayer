@@ -6,6 +6,7 @@ import { ownStageRunning } from "../factory-runtime/stage-hold.ts"
 import { leaveStageReview } from "../factory-runtime/stage-review-verdict.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { ensurePlanBaseline } from "../gate/amend.ts"
+import { afterApproval } from "../next/after-approval.ts"
 import { refused } from "../next/refusal.ts"
 import { usable } from "../next.ts"
 import { approvalFirst, wrongCheckout } from "../next-build.ts"
@@ -84,7 +85,8 @@ export async function atAnotherStage(ctx: Ctx, task: Task): Promise<Result<DoneR
     return ok({
       task: task.slug,
       kind: "ready",
-      say: 'The person approved this change, so nothing is left to run. Only when they want the pull request: `qualitylayer ship create --asked "<their exact words>"`.',
+      // It also names what was changed after the approval: that went by nobody.
+      say: (await afterApproval(ctx, task)).message,
     })
   return task.stage === "implement" || task.stage === "verify"
     ? null

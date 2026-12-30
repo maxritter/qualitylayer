@@ -10,16 +10,18 @@ const MAX_ANSWER = 8000
 
 /** What the last round of this review found and what the agent says it did with it, for the next reviewer. */
 export function earlierFindings(run: ResolvedFactoryRun, reviewId: string): string {
-  const said = (r: ComponentCheckRecord) =>
-    r.point === "review" && r.stepId === reviewId && r.findings.length > 0
-  const at = run.attempts.findLastIndex(({ checkRecords }) => checkRecords?.some(said))
-  if (at === -1) return ""
-  const rounds = run.attempts.slice(at)
+  // The last time it was read counts: what an earlier round found and a later one cleared is over.
+  const read = ({ point, stepId, outcome }: ComponentCheckRecord) =>
+    point === "review" && stepId === reviewId && (outcome === "passed" || outcome === "failed")
+  const at = run.attempts.findLastIndex(({ checkRecords }) => checkRecords?.some(read))
+  const rounds = at === -1 ? [] : run.attempts.slice(at)
+  const last = rounds[0]?.checkRecords?.findLast(read)
+  if (!last || last.findings.length === 0) return ""
   const answer = rounds.flatMap(({ output }) => output?.trim() || []).join("\n\n")
   return [
     "## Found in the last round",
     "The agent worked through these since. Check each fix, and what it changed.",
-    foundBlock(rounds[0]?.checkRecords?.filter(said) ?? []),
+    foundBlock([last]),
     ...(answer === ""
       ? []
       : [

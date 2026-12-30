@@ -4,10 +4,10 @@
 import { type StageGateHold, stageGateHold } from "../../core/factory-runtime/stage-hold.ts"
 import { flowStepOf } from "../../core/flow.ts"
 import { flattenItems } from "../../core/items.ts"
-import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import type { TurnSnapshot } from "../../interaction/contracts.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { autonomous, pendingGate, personVerify, viewedStep } from "../model.ts"
+import { resultPending } from "../steps/stop/plan-approval.ts"
 import { humanPlanItems, isPlanApprovalQuestion } from "../turn/ApproveCard.tsx"
 import { foldingTurn } from "../turn/projection.ts"
 import { finalApproved } from "./lines.ts"
@@ -71,21 +71,8 @@ export function gateStateOf(
   const gate = pendingGate(task)
   const activeTask = !task.archived && task.stage !== "shipped" && task.stage !== "abandoned"
   const planApproval = step === "plan" && task.stage === "plan" && gate !== null && !task.archived
-  // Standard declares its gate when Verify starts. Only the final document gate opens review.
   const run = task.factoryRun
-  const factoryFinalPending =
-    run?.status === "waiting-human" &&
-    run.factoryId !== STANDARD_FACTORY_ID &&
-    run.attempts.some(
-      (attempt) =>
-        attempt.attemptId === run.executingAttemptId &&
-        attempt.surface === "verify" &&
-        attempt.gates.some((g) => g.kind === "approve" && g.state === "pending"),
-    )
-  const reviewApproval =
-    step === "verify" &&
-    !task.archived &&
-    ((personVerify(task) && gate === "final") || factoryFinalPending)
+  const reviewApproval = step === "verify" && resultPending(task)
   // A factory's own stage is decided in the same place, while its page is the one shown.
   const hold = activeTask ? stageGateHold(run) : null
   const stageHold: StageGateHold | null =

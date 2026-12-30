@@ -1,11 +1,15 @@
 // Where the Plan's approval stands, for the line under its title: still written, open for the person,
-// or behind them. Read from the task's gate and, once a later gate took its place, from the run.
+// or behind them. Read from the task's gate and, once a later gate took its place, from the run. And
+// whether the result's approval stands, and whether an open one is asked of the person yet.
 
 import { pageAhead } from "../../../core/factory-runtime/stage-hold.ts"
 import { undeliveredWakeAttention } from "../../../core/interaction-shell/attention-agent.ts"
+import { planUnwritten } from "../../../core/interaction-shell/status-helpers.ts"
 import { livenessOf } from "../../../core/live/liveness.ts"
+import { agentsHold } from "../../../core/stop/drawing.ts"
+import { STANDARD_FACTORY_ID } from "../../../factory-contracts.ts"
 import type { TaskDetail } from "../../api.ts"
-import { pendingGate, reviewGate } from "../../model-core.ts"
+import { pendingGate, personVerify, reviewGate } from "../../model-core.ts"
 
 export type PlanApproval = {
   /** open: the gate waits for you. writing: the agent has not opened it. decided: it is behind you. */
@@ -50,6 +54,28 @@ export function planApproval(task: TaskDetail): PlanApproval {
     },
   }
 }
+
+/** The result waits for the person's approval, by the task's gate or by a factory's own final one. */
+export function resultPending(task: TaskDetail): boolean {
+  if (task.archived) return false
+  if (personVerify(task) && pendingGate(task) === "final") return true
+  const run = task.factoryRun
+  // Standard declares its gate when Verify starts. Only the final document gate opens review.
+  return (
+    run?.status === "waiting-human" &&
+    run.factoryId !== STANDARD_FACTORY_ID &&
+    run.attempts.some(
+      (attempt) =>
+        attempt.attemptId === run.executingAttemptId &&
+        attempt.surface === "verify" &&
+        attempt.gates.some((gate) => gate.kind === "approve" && gate.state === "pending"),
+    )
+  )
+}
+
+/** An approval that stands is asked now: nobody still writes, reads or checks what it is about. */
+export const approvalAsked = (task: TaskDetail, now: number): boolean =>
+  (reviewGate(task)?.locked ?? null) === null && !planUnwritten(task) && !agentsHold(task, now)
 
 /**
  * Whether the planner has yet to bring the Plan's text in line with the person's edit of its page: it

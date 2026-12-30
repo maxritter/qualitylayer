@@ -82,7 +82,7 @@
         "qualitylayer/src/core/stop/page-due.ts"
       ],
       "demo": "/app-demo/?moment=plan-approve#/task/platform~demo",
-      "note": "The stop of any stage before a build: questions, the drawn page at full length or the agreement as a document, Behind this page (what the person's own message asked for reads 'changed as you asked'), Edit and the approval, with its place while the agent asks in its own window. Pictures are the App's demo (sources/pictures.mjs)."
+      "note": "The stop of any stage before a build: questions, the drawn page at full length or the agreement as a document, Behind this page (what the person's own message asked for reads 'changed as you asked'), Edit and the approval, with its place in the header while the agent asks in its own window, from the moment it asks. One reader that did not read is named beside the review. Pictures are the App's demo (sources/pictures.mjs)."
     },
     "implement.html": {
       "status": "built",
@@ -165,7 +165,7 @@
         "qualitylayer/src/ui/section-words.ts"
       ],
       "demo": "/app-demo/?moment=verify#/task/platform~demo",
-      "note": "30 December 2026: 'changed since this was checked' names the files in its tooltip, and which of them another task changed. The stop after a build: the result page or the approved page standing in (verify-plain), how each point was proven (verify-left has one left open), the facts and the decision. The frame, the lines and the tools are those of plan.html."
+      "note": "30 December 2026: the result leads with 'The result is ready for your approval' and the agent's name where that agent asks (verify-outside), as the Plan does; in the App the header asks. What the person sent back leaves the page once the result is approved. 'changed since this was checked' names the files in its tooltip, and which of them another task changed. The stop after a build: the result page or the approved page standing in (verify-plain), how each point was proven (verify-left has one left open), the facts and the decision. The frame, the lines and the tools are those of plan.html."
     },
     "code.html": {
       "status": "built",

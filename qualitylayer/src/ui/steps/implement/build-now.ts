@@ -3,11 +3,9 @@
 
 import { stageGateHold } from "../../../core/factory-runtime/stage-hold.ts"
 import { runningHelpers, shellStatus } from "../../../core/interaction-shell/status.ts"
-import { planUnwritten } from "../../../core/interaction-shell/status-helpers.ts"
 import { agentName, atNow } from "../../../core/live/liveness.ts"
 import { BUILT_HERE } from "../../../core/pages/lanes.ts"
 import { stopWhy } from "../../../core/run/stop-why.ts"
-import { drawsPage } from "../../../core/stop/drawing.ts"
 import { approvedThere } from "../../../core/task/asked-there.ts"
 import type { TaskDetail } from "../../api.ts"
 import { metaLine } from "../meta-line.ts"
@@ -15,7 +13,7 @@ import type { StageItem } from "../progress/items.ts"
 import { agentsOn, isCurrent, type StagePlace } from "../progress/place.ts"
 import { clockWords } from "../progress/work-facts.ts"
 import { quietWords } from "../readiness.ts"
-import { planApproval } from "../stop/plan-approval.ts"
+import { approvalAsked, planApproval, resultPending } from "../stop/plan-approval.ts"
 
 export type BuildNow = {
   agent: string | null
@@ -144,27 +142,31 @@ const readersOf = (task: TaskDetail): string[] =>
       return role === "artifact-check" ? ["a fresh reviewer"] : []
     })
 
-/** The person is asked to approve the plan now, in the App or in the agent's own window. */
-const asksForPlan = (task: TaskDetail, now: number): boolean => {
-  const { phase, locked } = planApproval(task)
-  return phase === "open" && locked === null && !planUnwritten(task) && !drawsPage(task, now)
+/** Where the person approves what they read; null when the App asks, whose first row holds the decision itself. */
+function approveThere(task: TaskDetail, what: "plan" | "result", now: number): BuildNow | null {
+  if (!approvedThere(task, task.live?.signals, now)) return null
+  const { agent } = shellStatus(task, now)
+  return {
+    agent,
+    state: "waiting",
+    title: `The ${what} is ready for your approval`,
+    words: `Approve it or ask for changes in ${agent === null ? "your own agent" : agentName(agent)}`,
+    said: [],
+  }
 }
+
+/** The same over the result, once its approval is asked. */
+export const resultNow = (task: TaskDetail, place: StagePlace, now: number): BuildNow | null =>
+  isCurrent(task, place) && resultPending(task) && approvalAsked(task, now)
+    ? approveThere(task, "result", now)
+    : null
 
 /** The same over a plan that can be read already: that it can still change, or where it is approved. */
 export function planNow(task: TaskDetail, place: StagePlace, now: number): BuildNow | null {
   const at = buildNow(task, place, now, false)
   if (at === null) return null
-  if (asksForPlan(task, now))
-    // In the App the first row holds the decision itself.
-    return approvedThere(task, task.live?.signals, now)
-      ? {
-          agent: at.agent,
-          state: "waiting",
-          title: "The plan is ready for your approval",
-          words: `Approve it or ask for changes in ${at.agent === null ? "your own agent" : agentName(at.agent)}`,
-          said: [],
-        }
-      : null
+  if (planApproval(task).phase === "open" && approvalAsked(task, now))
+    return approveThere(task, "plan", now)
   if (at.state !== "working") return null
   const readers = [...new Set(readersOf(task))]
   const words = "It can still change. You are asked for your approval when it is ready."

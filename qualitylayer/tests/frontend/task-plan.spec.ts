@@ -119,6 +119,10 @@ test("A step says what its agent does, and questions it asks elsewhere are never
   await expect(notice.locator("button, input, .cl-row, [tabindex='0']")).toHaveCount(0)
   await expect(page.getByTestId("task-ask-action")).toHaveCount(0)
 
+  await page.goto(`/app-demo/?moment=verify-outside#/task/${TASK_DEMO}`)
+  await expect(now).toContainText("Approve it or ask for changes in Codex")
+  await expect(page.getByTestId("decide-outside").first()).toHaveText("Approve in Codex")
+
   await page.getByTestId("task-runs-on").click()
   await expect(page).toHaveURL(/#\/factories\/ql%2Fstandard/)
 })

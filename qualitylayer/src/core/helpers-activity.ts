@@ -29,8 +29,11 @@ const KEPT_LINES = 5
 
 const buildPath = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "build-progress.json")
 
+/** Long enough for the reason at the end of a sentence. */
+const LONGEST_LINE = 300
+
 export async function reportBuild(ctx: Ctx, task: Task, words: string): Promise<BuildLine> {
-  const line = words.replace(/\s+/g, " ").trim().slice(0, 120)
+  const line = words.replace(/\s+/g, " ").trim().slice(0, LONGEST_LINE)
   const entry: BuildLine = { line, at: ctx.clock.now(), step: task.stage }
   await ctx.fs.mkdir(task.runtimeDir)
   const lines = [...(await buildLines(ctx, task)), { line, at: entry.at }].slice(-KEPT_LINES)

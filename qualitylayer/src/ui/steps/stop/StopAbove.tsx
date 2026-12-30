@@ -5,8 +5,9 @@ import type { ReactElement } from "react"
 import { UNSAID_REQUEST } from "../../../core/items.ts"
 import type { Api, TaskDetail } from "../../api.ts"
 import { useNow } from "../../hooks.ts"
+import { finalApproved } from "../../shell/landing-state.ts"
 import { settledGates } from "../factory/stage-words.ts"
-import { planNow } from "../implement/build-now.ts"
+import { planNow, resultNow } from "../implement/build-now.ts"
 import { WorkLead } from "../implement/WorkNow.tsx"
 import { SkippedPageNote } from "../SkippedPageNote.tsx"
 import type { StageView } from "../stage-view.ts"
@@ -46,15 +47,17 @@ export function StopAbove({
 }): ReactElement {
   const { surface } = view
   const { ticket } = task
-  const now = useNow(surface === "plan", 5000)
-  const working = surface === "plan" ? planNow(task, view, now) : null
+  const now = useNow(surface === "plan" || surface === "verify", 5000)
+  const lead =
+    (surface === "plan" && planNow(task, view, now)) ||
+    (surface === "verify" && resultNow(task, view, now))
   return (
     <>
-      {working ? <WorkLead at={working} now={now} /> : null}
+      {lead ? <WorkLead at={lead} now={now} /> : null}
       {surface === "plan" || surface === "verify" ? (
         <SkippedPageNote task={task} surface={surface} />
       ) : null}
-      <Remarks view={view} />
+      {finalApproved(task) ? null : <Remarks view={view} />}
       {surface === "verify" ? <PullRequestList task={task} api={api} reload={reload} /> : null}
       {surface === "verify" && ticket?.kind === "jira" && ticket.url ? (
         <JiraSyncCard

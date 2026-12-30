@@ -15,6 +15,7 @@ import {
   UserCheckIcon,
 } from "lucide-react"
 import { type ReactNode, useState } from "react"
+import { AGENT_NAMES } from "../../../core/agents/ids.ts"
 import { textsChanged } from "../../../core/artifact/page-changes.ts"
 import type { Comment } from "../../../core/gate/comments.ts"
 import type { StopPage } from "../../../core/stop/types.ts"
@@ -207,6 +208,14 @@ export function AmendsLine({ amends }: { amends: readonly PlanAmend[] }) {
 
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 
+/** "Antigravity did not", or how many when there are more; each reason begins with its agent's name. */
+function didNot(without: readonly string[]): string {
+  if (without.length === 0) return ""
+  const [why = ""] = without.length === 1 ? without : []
+  const name = Object.values(AGENT_NAMES).find((each) => why.startsWith(each))
+  return ` · ${name ?? without.length} did not`
+}
+
 /** Second opinion: who read it and what came of it; a click shows each finding with its answer. */
 export function SecondOpinionLine({
   review,
@@ -222,10 +231,9 @@ export function SecondOpinionLine({
 }) {
   if (review === null) return null
   const { without = [] } = review
-  const missing = without.length === 0 ? "" : ` · ${without.length} did not`
   const words = running
     ? "Second opinion is reading it"
-    : `${sentence(reviewMeta(review, before) ?? "Second opinion")}${missing}`
+    : `${sentence(reviewMeta(review, before) ?? "Second opinion")}${didNot(without)}`
   return (
     <StopLine icon={ScanSearchIcon} words={words} title="Second opinion" testId="second-opinion">
       {without.map((why) => (

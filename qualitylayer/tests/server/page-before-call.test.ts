@@ -36,7 +36,7 @@ import { liveNoticesFor } from "../../src/ui/live-notify.ts"
 import { statusOf } from "../../src/ui/live-status.ts"
 import { homeNeedsYou } from "../../src/ui/model.ts"
 import { stageTabs } from "../../src/ui/model-tabs.ts"
-import { planNow } from "../../src/ui/steps/implement/build-now.ts"
+import { planNow, resultNow } from "../../src/ui/steps/implement/build-now.ts"
 import { stepIsWorking } from "../../src/ui/steps/readiness.ts"
 import { stageView } from "../../src/ui/steps/stage-view.ts"
 import { stopMeta } from "../../src/ui/steps/stop/stop-meta.ts"
@@ -127,6 +127,15 @@ async function called(w: World, task: Task, now = soon()): Promise<boolean> {
   return homeNeedsYou(unwrap(await taskSummary(at(w.ctx, now), idOf(w, task))), now)
 }
 
+/** The same task where the person approves in the agent's own window. */
+const inOwnAgent = (task: TaskDetail): TaskDetail => ({ ...task, approvals: "terminal" })
+
+/** What the result's page says first. */
+function resultLead(task: TaskDetail) {
+  const view = stageView(task, "verify")
+  return view && resultNow(task, view, soon())
+}
+
 const every = (value: boolean) => ({
   ...{ home: value, sidebar: value, board: value, card: value, header: value, banner: value },
   ...{ feed: value, notice: value, track: value, herdr: value, cli: value, inbox: value },
@@ -191,6 +200,13 @@ describe("the last stop", () => {
     const after = await surfaces(w, task, soon())
     expect(after.says).toEqual(every(true))
     expect(headerLine(after.detail)).toStartWith("ready for your review")
+    // Its page names the agent that asks, once it is asked; in the App the header asks.
+    expect(resultLead(inOwnAgent(before.detail))).toBeNull()
+    expect(resultLead(inOwnAgent(after.detail))).toMatchObject({
+      title: "The result is ready for your approval",
+      words: expect.stringContaining("Approve it or ask for changes in "),
+    })
+    expect(resultLead({ ...after.detail, answers: "app", approvals: "app" })).toBeNull()
     const first = liveNoticesFor(new Set(), [after.row], soon())
     expect(first.notices.map(({ title }) => title)).toEqual([`${task.title} needs your review`])
     expect(liveNoticesFor(first.seen, [after.row], soon()).notices).toEqual([])

@@ -10,6 +10,7 @@ import { useApprovedThere, useAskedThere } from "../asked-there.ts"
 import { type TaskCards, useTaskCards } from "../board/use-task-card.ts"
 import { stepFileOf } from "../docs/StepFiles.tsx"
 import { agentName } from "../focus-question-model.ts"
+import { useNow } from "../hooks.ts"
 import { parseRoute } from "../hooks-route.ts"
 import { MainShortcutWaits } from "../kit/StepLine.tsx"
 import { OutsideDecide } from "../OutsideDecide.tsx"
@@ -17,6 +18,7 @@ import { closeCode, openReviewWorkspace, useCodeOpen } from "../review-workspace
 import { useTaskCode } from "../review-workspace/useTaskCode.ts"
 import { useProjectFacts } from "../sidebar/look-context.tsx"
 import { ProjectTile } from "../sidebar/ProjectTile.tsx"
+import { approvalAsked } from "../steps/stop/plan-approval.ts"
 import { StageDecision } from "../steps/stop/StageDecision.tsx"
 import { LandingActions, landingActionsShow } from "../steps/verify/LandingActions.tsx"
 import { ReviewApproval } from "../steps/verify/ReviewApproval.tsx"
@@ -124,9 +126,12 @@ function Decision({ props, gate }: { props: OwnerBarProps; gate: GateState }) {
   const turn = useTurnSnapshot(task.id)
   const { planApproval, reviewApproval, stageHold: hold } = gate
   const there = useApprovedThere(task)
+  const now = useNow(there, 5000)
   // A publication is the App's own act; every other decision is made where the agent asks for it.
   if (there && (planApproval || reviewApproval || (hold !== null && hold.gate.kind !== "publish")))
-    return <OutsideDecide move="Approve" agent={agentName(task, undefined)} />
+    return approvalAsked(task, now) ? (
+      <OutsideDecide move="Approve" agent={agentName(task, undefined)} />
+    ) : null
   return (
     <>
       {planApproval ? (

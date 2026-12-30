@@ -91,7 +91,9 @@ describe("security boundaries", () => {
     }
   })
 
-  test("a serious finding behind 250 small ones still fails its check, and is the first one shown", () => {
+  test("a serious finding behind 250 small ones still fails its check, and is the first one shown", async () => {
+    const { repo } = await fixture()
+    await writeFile(join(repo, "a.ts"), "a\n")
     const rows = Array.from({ length: 251 }, (_, at) => ({ at, high: at === 250 }))
     const base: Omit<ReadCheckOutputInput, "format" | "output"> = {
       stepId: "scan",
@@ -103,7 +105,7 @@ describe("security boundaries", () => {
       timedOut: false,
       outputExceeded: false,
       elapsedMs: 1,
-      root: tmpdir(),
+      root: repo,
       defaultClassification: "unambiguous",
       failOn: "high",
     }

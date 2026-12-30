@@ -1,8 +1,13 @@
 // What the page of a step says first: what the agent is at, in its own words where it gave any, or where
 // one stands that nobody works on. Plain data, so every state is tested without a page.
 
-import { stageGateHold } from "../../../core/factory-runtime/stage-hold.ts"
+import {
+  requestOf,
+  sentBackByPerson,
+  stageGateHold,
+} from "../../../core/factory-runtime/stage-hold.ts"
 import { runningHelpers, shellStatus } from "../../../core/interaction-shell/status.ts"
+import { UNSAID_REQUEST } from "../../../core/items.ts"
 import { agentName, atNow } from "../../../core/live/liveness.ts"
 import { BUILT_HERE } from "../../../core/pages/lanes.ts"
 import { stopWhy } from "../../../core/run/stop-why.ts"
@@ -80,8 +85,15 @@ const WORDS = {
   },
 } as const
 
-const wordsOf = (surface: string) =>
-  surface in WORDS ? WORDS[surface as keyof typeof WORDS] : WORDS.stage
+/** Until the agent says something: Verify also takes up what the person asked to change. */
+function wordsOf({ surface, run }: StagePlace) {
+  const own = surface in WORDS ? WORDS[surface as keyof typeof WORDS] : WORDS.stage
+  const sent = surface === "verify" && run ? sentBackByPerson(run) : null
+  if (sent === null) return own
+  const remark = requestOf(sent)?.remark
+  const below = remark && remark !== UNSAID_REQUEST ? `You asked: ${remark}` : own.below
+  return { ...own, works: "works on what you asked for", below }
+}
 
 /** What a gate of the factory on this very stage asks of the person. */
 function asksApproval({ run, stage }: StagePlace): Pick<BuildNow, "title" | "words"> | null {
@@ -104,7 +116,7 @@ export function buildNow(
   const status = shellStatus(task, now)
   const { agent, signals } = status
   const name = agentName(agent)
-  const own = wordsOf(place.surface)
+  const own = wordsOf(place)
   const since = place.attempt?.startedAt ?? 0
   const said = (task.taskProgress?.lines ?? []).filter((each) => each.at >= since)
   const at = atNow(signals?.todo, said.at(-1), since)

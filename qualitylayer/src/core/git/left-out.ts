@@ -1,5 +1,5 @@
 // Uncommitted files that are not taken into a task's change although nobody else's task owns them: what
-// came after the review, what has a secret's name, and what the agent left out with a reason.
+// came after the review, what has a secret's name, a repository of its own, and what the agent left out.
 
 import type { Ctx } from "../../ctx.ts"
 import { gitRows, literal } from "../ship/change-paths.ts"
@@ -8,16 +8,23 @@ import { readReviewed } from "../ship/reviewed.ts"
 import { verifyModeOf } from "../task/stages.ts"
 import { readEvents, type Task } from "../task/store.ts"
 
-export type LeftOut = { path: string; as: "late" | "secret" | "left"; why?: string }
+export type LeftOut = { path: string; as: "late" | "secret" | "left" | "repository"; why?: string }
 
-const SECRET_NAME =
-  /^(?:\.env(?:\..+)?|\.envrc|\.dev\.vars|id_(?:rsa|dsa|ecdsa|ed25519)|(?:credentials|service[-_]?account.*)\.json|.+\.(?:pem|key|p12|pfx|jks|keystore|ppk))$/i
+/** Files made to hold a key, a password or a token, by the names their tools give them. */
+const SECRET_NAMES: readonly RegExp[] = [
+  /^(?:\.env(?:\..+)?|.+\.env|\.envrc|\.dev\.vars)$/i,
+  /^(?:\.npmrc|\.pypirc|[._]netrc|\.git-credentials|id_(?:rsa|dsa|ecdsa|ed25519))$/i,
+  /^(?:secrets?\.(?:ya?ml|json|toml)|credentials\.json|.*(?:service[-_]?account|client[-_]?secret).*\.json)$/i,
+  /\.(?:pem|key|p12|pfx|jks|keystore|ppk|tfstate)$/i,
+]
 const TEMPLATE = /(?:^|[._-])(?:example|sample|template|dist)(?:[._-]|$)/i
 
-/** `.env.local`, `server.pem`, `id_rsa`; `.env.example` is a template and none. */
+/** `.env.local`, `prod.env`, `server.pem`, `id_rsa`; `.env.example` is a template and none. */
 export function secretName(path: string): boolean {
   const name = path.split("/").at(-1) ?? ""
-  return SECRET_NAME.test(name) && !TEMPLATE.test(name)
+  const secret =
+    SECRET_NAMES.some((each) => each.test(name)) || /(?:^|\/)\.aws\/credentials$/.test(path)
+  return secret && !TEMPLATE.test(name)
 }
 
 /** Of `paths`, the ones the checkout's commit does not hold, staged or not. */
@@ -33,6 +40,18 @@ export async function notInHead(ctx: Ctx, cwd: string, paths: string[]): Promise
 
 export const FILE_LEFT = "file:"
 
+/** The files the agent left out and has not come to use since, each with its reason. */
+function leftFiles(events: Awaited<ReturnType<typeof readEvents>>): Map<string, string> {
+  const left = new Map<string, string>()
+  for (const { event, id, why } of events) {
+    if (!String(id).startsWith(FILE_LEFT)) continue
+    const path = String(id).slice(FILE_LEFT.length)
+    if (event === "point_left") left.set(path, String(why))
+    if (event === "left_over") left.delete(path)
+  }
+  return left
+}
+
 /**
  * Which of `paths`, all uncommitted and not another's, stay out. `edited` are the ones the task's own
  * sessions wrote: one of those that came after the review is the agent's to finish, and stays in.
@@ -47,13 +66,7 @@ export async function leftOutOf(
   const root = task.repoRoot
   const secret = new Set(await notInHead(ctx, root, paths.filter(secretName)))
   const events = await readEvents(ctx, task)
-  const left = new Map(
-    events.flatMap((event): [string, string][] =>
-      event.event === "point_left" && String(event.id).startsWith(FILE_LEFT)
-        ? [[String(event.id).slice(FILE_LEFT.length), String(event.why)]]
-        : [],
-    ),
-  )
+  const left = leftFiles(events)
   const standing =
     task.stage === "shipped" || (task.stage === "verify" && verifyModeOf(events) === "yours")
   const reviewed = standing ? await readReviewed(ctx, task) : null
@@ -73,12 +86,14 @@ const pathsAs = (out: readonly LeftOut[], as: LeftOut["as"]) =>
 export function leftOutWords(out: readonly LeftOut[]): string {
   const late = pathsAs(out, "late")
   const secret = pathsAs(out, "secret")
+  const nested = pathsAs(out, "repository")
   const left = out.filter(({ as }) => as === "left").map(({ path, why }) => `${path} (${why})`)
   return [
     late.length > 0
       ? `Not in this change, ${late.length === 1 ? "it" : "they"} came after the review: ${names(late)}.`
       : "",
     secret.length > 0 ? `Not in this change because the name is a secret's: ${names(secret)}.` : "",
+    nested.length > 0 ? `Not in this change, a Git repository of its own: ${names(nested)}.` : "",
     left.length > 0 ? `Left out of this change by the agent: ${names(left)}.` : "",
   ]
     .filter(Boolean)
@@ -87,11 +102,12 @@ export function leftOutWords(out: readonly LeftOut[]): string {
 
 /** Why one file is not shown among the change. */
 export const leftOutReason = ({ as, why }: LeftOut): string =>
-  as === "late"
-    ? "Not in this change: it came after the review."
-    : as === "secret"
-      ? "Not in this change: the name is a secret's."
-      : `Left out of this change by the agent: ${why}`
+  ({
+    late: "Not in this change: it came after the review.",
+    secret: "Not in this change: the name is a secret's.",
+    repository: "Not in this change: it is a Git repository of its own.",
+    left: `Left out of this change by the agent: ${why}`,
+  })[as]
 
 /**
  * Said to the agent once the change passed: what stays out of it, and the new files no edit record of its

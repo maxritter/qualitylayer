@@ -17,8 +17,13 @@ import { requireOwnTask, requireTask } from "./shared.ts"
 /** The wait on the open task; once the approval closed it, the closing step answers instead. */
 async function waitOnTask(ctx: Ctx, task: Result<Task>, rest: string[]): Promise<Result<unknown>> {
   if (task.ok) return waitGateCmd(ctx, task.data, rest)
-  const closed = task.error.code === "no_task" ? await closedWait(ctx) : null
-  return closed === null ? task : ok(closed)
+  return closedBy(ctx, task)
+}
+
+/** The final approval, a click that recorded itself among them, left no open task: that is the answer. */
+async function closedBy(ctx: Ctx, task: Result<Task>): Promise<Result<unknown>> {
+  const closed = !task.ok && task.error.code === "no_task" ? await closedWait(ctx) : null
+  return closed === null ? task : ok({ already: true, ...closed })
 }
 
 export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
@@ -27,7 +32,8 @@ export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
   const task = await (sub === "decide" ? requireOwnTask(ctx) : requireTask(ctx, sub === "open"))
   if (task.ok && isOneStepType(task.data.type)) return chatWorkflowRefusal(task.data.type)
   if (sub === "open") return openGateCmd(ctx, task, rest)
-  if (sub === "decide") return task.ok ? decideGateCmd(ctx, task.data, rest) : task
+  if (sub === "decide" && task.ok) return decideGateCmd(ctx, task.data, rest)
+  if (sub === "decide") return closedBy(ctx, task)
   if (sub === "wait") return waitOnTask(ctx, task, rest)
   return err({
     code: "bad_args",

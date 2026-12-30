@@ -25,7 +25,7 @@ Your checks run once on the finished code. On large or sensitive changes, an age
 
 ## The checks {#lanes}
 
-When your agent runs `qualitylayer done`, QualityLayer itself runs the checks side by side on everything the task changed: commits, working tree and new files. They use no model tokens, and one that passed runs again only when the code changed. Files that lay there uncommitted before, or that another task wrote, are left out.
+When your agent runs `qualitylayer done`, QualityLayer itself runs the checks side by side on everything the task changed: commits, working tree and new files. They use no model tokens, and one that passed runs again only when the code changed. Files that lay there uncommitted before, or that another task wrote, are left out. So is an uncommitted new file named like a secret, such as `.env.local`. The review says when a check ran with a file that is not in the change, and when a commit holds one named like a secret.
 
 <CardGroup cols={2}>
   <Card title="Project checks" icon="square-terminal">The test, lint, type and build commands the Plan named. Open the row to see each command.</Card>

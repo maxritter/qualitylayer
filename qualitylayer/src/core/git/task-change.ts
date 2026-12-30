@@ -12,7 +12,7 @@ import type { Task } from "../task/store.ts"
 import { buildBase } from "./base.ts"
 import { readBuildStart, untouchedSinceBuildStart } from "./build-start.ts"
 import { codeDiff, codePaths } from "./code-specs.ts"
-import { type LeftOut, leftOutOf } from "./left-out.ts"
+import { type LeftOut, leftOutOf, secretName } from "./left-out.ts"
 import { exactForeignEdits, otherTasksOnly, ownEdits } from "./session-edits.ts"
 import { taskCommitDiff } from "./task-diff.ts"
 import { verifyPaths } from "./verify-paths.ts"
@@ -61,15 +61,39 @@ async function sortByAuthor(
   return { others, unclear: start === null ? [] : unclear }
 }
 
+/**
+ * An untracked Git repository in the checkout, which git lists as `clone/`: it can only go in as a bare
+ * pointer nobody else can follow. One from before the task is not spoken of.
+ */
+async function sortRepositories(task: Task, paths: string[]) {
+  const others: string[] = []
+  const out: LeftOut[] = []
+  for (const path of paths) {
+    const info = await stat(join(task.repoRoot, path)).catch(() => null)
+    if (info !== null && info.mtimeMs < task.created) others.push(path)
+    else out.push({ path, as: "repository" })
+  }
+  return { others, out }
+}
+
 /** Of `paths`, uncommitted in the task's checkout: not in its change, `out` of them said by name. */
-async function sortLoose(ctx: Ctx, task: Task, paths: string[]) {
+async function sortLoose(ctx: Ctx, task: Task, all: string[]) {
+  const nested = await sortRepositories(
+    task,
+    all.filter((path) => path.endsWith("/")),
+  )
+  const paths = all.filter((path) => !path.endsWith("/"))
   const edited = new Set(await editedByTask(ctx, task))
   const { others, unclear } = await sortByAuthor(ctx, task, paths, edited)
   const theirs = new Set(others)
   const mine = paths.filter((path) => !theirs.has(path))
-  const out = await leftOutOf(ctx, task, mine, edited)
+  const out = [...(await leftOutOf(ctx, task, mine, edited)), ...nested.out]
   const gone = new Set(out.map(({ path }) => path))
-  return { others: [...others, ...gone], unclear: unclear.filter((path) => !gone.has(path)), out }
+  return {
+    others: [...others, ...nested.others, ...gone],
+    unclear: unclear.filter((path) => !gone.has(path)),
+    out,
+  }
 }
 
 /** The App asks on every refresh: the server's git answers again only when a file changed. */
@@ -92,6 +116,26 @@ export async function taskFiles(ctx: Ctx, task: Task): Promise<TaskFiles> {
   const { others, unclear, out } = await sortLoose(ctx, task, dirty)
   const gone = new Set(others)
   return { own: dirty.filter((path) => !gone.has(path)), others, unclear, out }
+}
+
+/**
+ * Files with a secret's name that this task's commits brought in: a push publishes them, also one that a
+ * later commit took out again.
+ */
+export async function secretsCommitted(ctx: Ctx, task: Task): Promise<string[]> {
+  const base = await buildBase(ctx, task).catch(() => null)
+  if (base === null) return []
+  const added = ["log", "--first-parent", "--diff-filter=A", "--no-renames", "--name-only"]
+  const range = [...added, "-z", "--format=", `${base}..HEAD`, "--", ...SOURCE]
+  const paths = (await gitRows(ctx, task.repoRoot, range, KEPT)) ?? []
+  return [...new Set(paths.map((path) => path.trim()).filter(secretName))].sort()
+}
+
+/** The files that lie in the checkout and stay out of the change: whatever runs there runs with them. */
+export async function besideChange(ctx: Ctx, task: Task): Promise<string[]> {
+  const { out } = await taskFiles(ctx, task)
+  const there = await Promise.all(out.map(({ path }) => ctx.fs.exists(join(task.repoRoot, path))))
+  return out.flatMap(({ path }, at) => (there[at] ? [path] : [])).sort()
 }
 
 /**

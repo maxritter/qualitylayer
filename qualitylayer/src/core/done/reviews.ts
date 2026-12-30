@@ -151,7 +151,9 @@ export async function pointVerdicts(
     const how = { ended: end !== null, self: end?.judge === BUILT_HERE }
     for (const { n, outcome } of review.points) {
       const entry = lines.find(({ item }) => item === `done:${n}`)
-      if (entry !== undefined) said.push({ n, outcome, entry, ...how })
+      // Nobody could sort the whole answer: what fails in it counts, a pass beside other words does not.
+      const doubtful = end?.unread === true && entry?.verdict === "pass"
+      if (entry !== undefined && !doubtful) said.push({ n, outcome, entry, ...how })
     }
   }
   return said

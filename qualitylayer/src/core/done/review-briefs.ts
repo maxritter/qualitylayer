@@ -98,16 +98,23 @@ const listed = (files: readonly string[]): string =>
     ...(files.length > FILES_NAMED ? [`- and ${files.length - FILES_NAMED} more`] : []),
   ].join("\n")
 
+/** What lies in the checkout and does not go out with the change: the reviewer runs with it, others do not. */
+async function besideSection(ctx: Ctx, task: Task): Promise<string> {
+  const out = leftOutWords((await taskFiles(ctx, task)).out)
+  return out === ""
+    ? ""
+    : `\n\nBeside it in the checkout, and not in the change:\n\n${quotedBlock(out)}\n\nSay whether the change works without them: what needs one of them is a bug.`
+}
+
 async function changeSection(ctx: Ctx, task: Task, { review, moved }: OwnBrief): Promise<string> {
   const base = (await buildBase(ctx, task).catch(() => null)) ?? "HEAD"
   const all = Object.keys(review.files)
-  if (moved === undefined) {
-    const out = leftOutWords((await taskFiles(ctx, task)).out)
-    return `## The change\n\nRepository \`${task.repoRoot}\`, \`${await taskDiffCommand(ctx, task, base)}\`.\n\n${listed(all)}${out === "" ? "" : `\n\nBeside it, uncommitted:\n\n${quotedBlock(out)}`}`
-  }
+  const beside = await besideSection(ctx, task)
+  if (moved === undefined)
+    return `## The change\n\nRepository \`${task.repoRoot}\`, \`${await taskDiffCommand(ctx, task, base)}\`.\n\n${listed(all)}${beside}`
   const rest = all.filter((path) => !moved.includes(path) && !path.startsWith("/"))
   const diff = await taskDiffCommand(ctx, task, base, [...(await otherWork(ctx, task)), ...rest])
-  return [
+  return `${[
     "## This is a second look",
     "The whole change was read before. Look at what failed then, at the points above and at what was changed since; everything else stands. A new bug counts when it is in those files or of a kind that failed.",
     ...(review.again?.length
@@ -116,7 +123,7 @@ async function changeSection(ctx: Ctx, task: Task, { review, moved }: OwnBrief):
     moved.length === 0
       ? `No code changed since. Repository \`${task.repoRoot}\`.`
       : `Repository \`${task.repoRoot}\`. Changed since, as they differ from before this task (\`${diff}\`):\n\n${listed(moved)}`,
-  ].join("\n\n")
+  ].join("\n\n")}${beside}`
 }
 
 export async function briefOf(ctx: Ctx, task: Task, own: OwnBrief): Promise<Helper> {

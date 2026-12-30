@@ -38,6 +38,9 @@ export async function inputEntry(ctx: Ctx, absolute: string): Promise<unknown> {
 
 const NONE: ReadonlySet<string> = new Set()
 
+/** Not another repository that lies here (`clone/`) and is no submodule: git takes no file of that. */
+const isOwn = (path: string): boolean => path !== "" && !path.endsWith("/")
+
 async function gitlinkEntry(ctx: Ctx, absolute: string, depth: number): Promise<unknown> {
   const entry = await ctx.fs.lstat?.(absolute)
   const marker = await ctx.fs.lstat?.(join(absolute, ".git"))
@@ -80,7 +83,7 @@ export async function repositoryInputs(
     const link = entry.match(/^160000 [0-9a-f]+ [0-3]\t(.+)$/s)
     if (link?.[1]) modules.add(link[1])
   }
-  const paths = new Set([...files.stdout.split("\0").filter(Boolean), ...modules])
+  const paths = new Set([...files.stdout.split("\0").filter(isOwn), ...modules])
   const contents: unknown[] = []
   for (const path of [...paths].sort((a, b) => a.localeCompare(b))) {
     if (depth === 0 && path.startsWith("docs/plans/")) continue

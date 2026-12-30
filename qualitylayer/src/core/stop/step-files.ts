@@ -21,7 +21,7 @@ import { requiredLimits } from "../required-lines.ts"
 import { planSummary } from "../ship/pr-text.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
 import { nameOf } from "./facts-checks.ts"
-import { openThings } from "./facts-words.ts"
+import { alsoSaid, openThings } from "./facts-words.ts"
 import { toldPage } from "./lead.ts"
 import { pageStory } from "./markdown.ts"
 import { picturesOf } from "./named-pictures.ts"
@@ -129,7 +129,9 @@ async function checkLines(ctx: Ctx, task: Task, facts: StopFacts | null): Promis
     .map(({ text }) => `- ${line(text)}`)
   const { out } = await taskFiles(ctx, task)
   const beside = out.map((each) => `- \`${each.path}\`: ${line(leftOutReason(each))}`)
-  return [...checks, ...scans, ...missed, ...(await reviewLine(ctx, task)), ...asked, ...beside]
+  const read = await reviewLine(ctx, task)
+  const also = facts === null ? [] : alsoSaid(facts).map((each) => `- ${each}`)
+  return [...checks, ...also, ...scans, ...missed, ...read, ...asked, ...beside]
 }
 
 /** What the review opens with although it is open. */

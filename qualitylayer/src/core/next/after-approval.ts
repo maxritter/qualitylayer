@@ -4,11 +4,13 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { readGate } from "../gate/gate.ts"
+import { secretsCommitted } from "../git/task-change.ts"
 import type { RepoRef } from "../paths.ts"
 import { notApprovedWords } from "../ship/approved-change.ts"
 import { requestAsked } from "../ship/choice.ts"
 import { requestWords, unsureWords } from "../ship/publish-choices.ts"
 import { openedByHand } from "../ship/publish-facts.ts"
+import { secretWords } from "../stop/facts-words.ts"
 import { loadTask, type Task } from "../task/store.ts"
 import { shipCommand, waitingShips } from "./ship.ts"
 
@@ -41,7 +43,10 @@ export async function afterApproval(
     }
   const change = (await readGate(ctx, task))?.approvedChange
   const unsure = change?.unsure
-  const out = await notApprovedWords(ctx, now ?? task, change?.open)
+  const secrets = secretWords(await secretsCommitted(ctx, now ?? task))
+  const out = [secrets && `${secrets}.`, await notApprovedWords(ctx, now ?? task, change?.open)]
+    .filter(Boolean)
+    .join(" ")
   const first = unsure
     ? ` First tell them, before anything is committed: ${unsureWords(unsure)}`
     : ""

@@ -8,10 +8,11 @@ import { type CheckReply, commandsFor, runCheck, shellRunner } from "../checks.t
 import { securityScansModeOf } from "../config.ts"
 import { taskConfig, taskParameters } from "../factory/task-settings.ts"
 import { runVerifySuite } from "../factory-runtime/verify-stage.ts"
+import { besideChange } from "../git/task-change.ts"
 import type { Task } from "../task/store.ts"
 import { type DeterministicVerifyReport, runDeterministicVerify } from "../verify-deterministic.ts"
 import { pointStates, recordPoint } from "./points.ts"
-import { attempt, codeNow } from "./runs.ts"
+import { attempt, codeNow, readPointRuns, savePointRun } from "./runs.ts"
 
 export type Proven = {
   checks: CheckReply["results"]
@@ -71,11 +72,22 @@ async function check(ctx: Ctx, task: Task): Promise<Result<CheckReply["results"]
   return ran.ok ? ok(ran.data.results) : ran
 }
 
-/** Run again what proves a point by a command and is older than the code. */
+/** Whether a run counts beside what lies there now; one on the same whole checkout is noted with it. */
+async function besideStands(ctx: Ctx, task: Task, point: number, now: string[]): Promise<boolean> {
+  const run = (await readPointRuns(ctx, task)).findLast((each) => each.point === point)
+  if (run === undefined || (run.beside ?? []).join("\n") === now.join("\n")) return true
+  if (run.content === null || run.content !== (await codeNow(ctx, task)).content) return false
+  await savePointRun(ctx, task, { ...run, beside: now })
+  return true
+}
+
+/** Run again what proves a point by a command and is older than the code, or ran beside other files. */
 async function provePoints(ctx: Ctx, task: Task, checks: CheckReply["results"]): Promise<void> {
+  const beside = await besideChange(ctx, task)
   for (const { point, proof } of await pointStates(ctx, task)) {
     const last = proof.find((each) => each.by === "command")
-    if (last === undefined || last.current) continue
+    if (last === undefined) continue
+    if (last.current && (await besideStands(ctx, task, point.n, beside))) continue
     // The project's checks just ran it: that run is the point's too.
     const same = checks.find(({ command, exit }) => command === last.command && exit === 0)
     const done =

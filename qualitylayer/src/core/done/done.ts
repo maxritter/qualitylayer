@@ -19,7 +19,8 @@ import {
   taskAtHand,
   toVerify,
 } from "./at-hand.ts"
-import { leaveOpen } from "./leave.ts"
+import { ledElsewhere } from "./change-place.ts"
+import { leaveOpen, takeBackUsed } from "./leave.ts"
 import { findingsNow } from "./missing.ts"
 import { openReview } from "./open-review.ts"
 import { type Proven, prove } from "./proof.ts"
@@ -71,6 +72,7 @@ const settles: Step = async (ctx, at) => {
     const left = await leaveOpen(ctx, task, options.leave, [])
     if (!left.ok) return left
   }
+  await takeBackUsed(ctx, task)
   const { out } = await taskFiles(ctx, task)
   const moved =
     out.some(({ as }) => as === "late") || (await readVerifyMode(ctx, task)) === "rechecking"
@@ -99,6 +101,7 @@ const unchecked = (proven: Proven | undefined): string[] =>
     .map(({ name, notChecked }) => `${name} (${shortReason(notChecked[0]?.reason ?? "unknown")})`)
 
 const STEPS: readonly Step[] = [
+  prepares((ctx, { task }) => ledElsewhere(ctx, task)),
   prepares((ctx, { task, options }) => strayArguments(ctx, task, options)),
   leavesInStage,
   // A factory's own stage may stand before its Plan is approved, so it is asked first.

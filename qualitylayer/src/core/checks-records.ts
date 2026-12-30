@@ -4,13 +4,8 @@ import type { Ctx } from "../ctx.ts"
 import type { CheckProgress } from "./check-progress.ts"
 import { REFUSED_CHECK } from "./check-receipts.ts"
 import type { CheckedSource } from "./checks-keys.ts"
-import {
-  type CheckRecord,
-  type CheckResult,
-  type CommandRunner,
-  clockTime,
-  type Ran,
-} from "./checks-runner.ts"
+import type { CheckRecord, CheckResult, CommandRunner, Ran } from "./checks-runner.ts"
+import { clockTime } from "./clock-time.ts"
 
 export type RunLoopState = {
   checkId: string
@@ -23,6 +18,8 @@ export type RunLoopState = {
   progress: CheckProgress
   records: CheckRecord[]
   lines: string[]
+  /** What lies in the checkout and is not in the change. */
+  beside: string[]
   isolatedFiles: Set<string>
   strayFiles: Set<string>
   isolatedCommands: string[]
@@ -76,12 +73,19 @@ function isOriginalPass(record: CheckRecord, command: string, now: CheckedSource
 const reusableIn = (state: RunLoopState) =>
   state.records.filter((record) => record.repository === undefined)
 
+/** It ran beside the same files that are not in the change, or on a checkout that is the same whole. */
+const besideTheSame = (record: CheckRecord, now: CheckedSource, beside: string[]): boolean =>
+  (now.content !== null && record.content === now.content) ||
+  (record.beside ?? []).join("\n") === beside.join("\n")
+
 /** The command's last run where it passed on these very inputs: it need not run again. */
 export function previousPass(state: RunLoopState, command: string, now: CheckedSource) {
   const previous = reusableIn(state).findLast(
     (record) => record.scope !== "base" && record.command === command,
   )
-  return isReusablePass(previous, now) ? previous : null
+  return isReusablePass(previous, now) && besideTheSame(previous, now, state.beside)
+    ? previous
+    : null
 }
 
 export function tryReusePrevious(
@@ -106,10 +110,11 @@ export function tryReusePrevious(
   state.lines.push(
     `- ${state.name} · ${state.workingTree} · \`${command}\` · reused: nothing changed since it passed at ${clockTime(passedAt)}`,
   )
-  const { display: _display, ...passed } = previous
+  const { display: _display, beside: _beside, ...passed } = previous
   state.records.push({
     ...passed,
     ...{ key: now.key, inputs: now.inputs },
+    ...(state.beside.length > 0 ? { beside: state.beside } : {}),
     ...(state.head !== undefined ? { head: state.head } : {}),
     scope: state.name,
     revision: state.revision,

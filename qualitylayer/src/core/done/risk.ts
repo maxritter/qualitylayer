@@ -4,6 +4,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { agentControlPaths } from "../code-quality/scanners/agent-controls.ts"
 import { buildBase } from "../git/base.ts"
+import { taskFiles } from "../git/task-change.ts"
 import { isGeneratedPath } from "../review/generated.ts"
 import type { Task } from "../task/store.ts"
 import { planIsRisky } from "../task-flow.ts"
@@ -46,7 +47,9 @@ export async function reasonOf(
   ctx: Ctx,
   task: Task,
 ): Promise<{ why: string; risky: boolean } | null> {
-  const files = Object.keys(await filesNow(ctx, task))
+  // What the agent left out is weighed too: leaving a file out is no way past a reviewer.
+  const left = (await taskFiles(ctx, task)).out.filter(({ as }) => as === "left")
+  const files = [...Object.keys(await filesNow(ctx, task)), ...left.map(({ path }) => path)]
   const controls = agentControlPaths(files)
   const sensitive = files.find(sensitivePath)
   if (controls.length > 0)

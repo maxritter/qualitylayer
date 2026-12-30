@@ -61,6 +61,10 @@ export type StopFacts = {
   red: { name: string; why: string }[]
   /** What a reviewer or a scan found and the agent left, a point left without proof, a review nobody did. */
   left?: { what: string; why: string; security?: true }[]
+  /** Files that lay in the checkout while the checks or proofs ran, and are not in the change. */
+  beside?: string[]
+  /** Files with a secret's name in the commits of this change. */
+  secrets?: string[]
   /** The code, the Plan or its review changed since the pass these facts come from; `words` says which. */
   moved: boolean
   words: string

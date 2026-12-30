@@ -32,6 +32,8 @@ export type PointRun = CodeNow & {
   at: number
   /** The output, from the task folder. */
   log: string
+  /** Files that lay in the checkout while it ran and are not in the change. */
+  beside?: string[]
 }
 
 const runsPath = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "points.json")

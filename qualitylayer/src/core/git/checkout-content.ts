@@ -32,7 +32,9 @@ export async function checkoutContent(ctx: Ctx, root: string): Promise<string | 
     const [mode = "", , object = ""] = meta.split(" ")
     files.set(path, `${mode} ${object}`)
   }
-  const open = await contentsNow(ctx, root, [...changed, ...added])
+  // Git names a repository that lies here as a folder (`clone/`), and takes no file of it.
+  const own = added.filter((path) => !path.endsWith("/"))
+  const open = await contentsNow(ctx, root, [...changed, ...own])
   for (const [path, held] of Object.entries(open)) files.set(path, held)
   const held = [...files].filter(([path, what]) => what !== null && !path.startsWith("docs/plans/"))
   if (held.some(([, what]) => what === "")) return null

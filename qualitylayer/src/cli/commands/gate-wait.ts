@@ -2,6 +2,7 @@
 // a running review in outside-App sessions, so the agent wakes immediately when the person acts in
 // the App or the reviewers finish.
 
+import { sessionIdentity } from "../../core/agents/detect.ts"
 import { ownDecision } from "../../core/factory-runtime/person-request.ts"
 import { outsideReviews } from "../../core/factory-runtime/stage-review-outside.ts"
 import * as gate from "../../core/gate/gate.ts"
@@ -13,7 +14,6 @@ import {
   waitForRuntimeChange,
   waitSliceMs,
 } from "../../core/run/watch-runtime.ts"
-import { sessionKey } from "../../core/task/binding.ts"
 import { reconcilePickerCompletions } from "../../core/task/picker-completion.ts"
 import { loadTask, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -30,14 +30,19 @@ function parseWaitArgs(rest: string[]): Result<number | undefined> {
   return parseWaitSeconds(flags["wait-seconds"])
 }
 
-/** The task this session had, closed by the approval; one that names no session has the latest approved. */
+/** The task this session had, closed by the approval; without a session the latest approved. */
 async function approvedTask(ctx: Ctx): Promise<Task | null> {
   const own = await requireOwnTask(ctx)
   if (own.ok) return own.data.stage === "shipped" ? own.data : null
   const repo = await resolveBoundRepo(ctx)
-  if (!repo.ok || sessionKey(ctx.env) !== null) return null
-  const [latest] = await waitingShips(ctx, repo.data)
-  return latest === undefined ? null : loadTask(ctx, repo.data, latest.slug)
+  if (!repo.ok) return null
+  const session = sessionIdentity(ctx.env)?.id
+  for (const { slug } of await waitingShips(ctx, repo.data)) {
+    const task = await loadTask(ctx, repo.data, slug)
+    if (task === null || session === undefined) return task
+    if ((await gate.readGate(ctx, task))?.session === session) return task
+  }
+  return null
 }
 
 /** The approval closed the task, so no open one is left to wait on: what that leaves to run. */

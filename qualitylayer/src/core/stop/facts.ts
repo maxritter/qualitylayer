@@ -4,11 +4,13 @@
 
 import type { Ctx } from "../../ctx.ts"
 import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
-import { readCheckRecords } from "../checks.ts"
+import { type CheckRecord, latestRuns, readCheckRecords } from "../checks.ts"
 import { readCodeHealth } from "../code-health-record.ts"
 import { didNotRun, shortReason } from "../code-quality/scanners/not-run.ts"
 import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
 import { leftOpen } from "../done/left-open.ts"
+import { readPointRuns } from "../done/runs.ts"
+import { secretsCommitted } from "../git/task-change.ts"
 import type { PassJudgedOn } from "../proof-words.ts"
 import { readRun, reasonOf } from "../review/cross.ts"
 import type { ReviewOnlyRecord } from "../review/review-only.ts"
@@ -85,6 +87,13 @@ const leftPoints = (proof: readonly ProofRow[]): NonNullable<StopFacts["left"]> 
       : [],
   )
 
+/** What the project's checks and the points' own commands ran with although it is not in the change. */
+async function ranBeside(ctx: Ctx, task: Task, records: readonly CheckRecord[]): Promise<string[]> {
+  const checks = latestRuns(records.filter((record) => record.scope === "all"))
+  const points = new Map((await readPointRuns(ctx, task)).map((run) => [run.point, run]))
+  return [...new Set([...checks, ...points.values()].flatMap(({ beside = [] }) => beside))].sort()
+}
+
 /** The facts of a stop; null while the records say nothing about it. */
 export async function stopFacts(
   ctx: Ctx,
@@ -108,6 +117,8 @@ export async function stopFacts(
   const recorded = [...project.notRun, ...factory.notRun]
   const judged = verified ? await movedSincePass(ctx, task, at.closing) : null
   const left = verified ? [...(await leftOpen(ctx, task)), ...leftPoints(proof)] : []
+  const beside = verified ? await ranBeside(ctx, task, records) : []
+  const secrets = verified ? await secretsCommitted(ctx, task) : []
   const facts = {
     // Nobody has ruled on any result yet: "0 of 3" would read as a failure.
     points: proof.some(({ state }) => state !== "checking") ? countProven(proof) : null,
@@ -115,6 +126,8 @@ export async function stopFacts(
     notRun: [...recorded, ...(verified ? unsaid(await verifyNotRun(ctx, task), recorded) : [])],
     red: [...project.red, ...factory.red],
     ...(left.length > 0 ? { left } : {}),
+    ...(beside.length > 0 ? { beside } : {}),
+    ...(secrets.length > 0 ? { secrets } : {}),
     moved: judged !== null,
   }
   const words = factsWords(facts, "proven", judged ?? undefined)

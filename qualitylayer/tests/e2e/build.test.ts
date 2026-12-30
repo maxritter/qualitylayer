@@ -228,6 +228,39 @@ describe("build: Implement to shipped", () => {
     expect(own.json).toMatchObject({ ok: true, task: foreign.taskSlug })
     expect(await bound.has(foreign.taskSlug)).toBe(true)
     expect(await bound.has(requested.taskSlug)).toBe(false)
+
+    // Its change is there now: another worktree gets the task only once it holds the change too.
+    await Bun.write(join(bound.path, "zebra.ts"), "export const zebra = 1\n")
+    const empty = await tree("empty-build")
+    const elsewhere = async () =>
+      (await repo.run(["done"], { cwd: empty.path, env: firstSession })).json
+    const refused = await elsewhere()
+    expect(refused).toMatchObject({ ok: false, error: { code: "wrong_checkout" } })
+    for (const word of [bound.path, "zebra.ts", "task takeover"])
+      expect(JSON.stringify(refused)).toContain(word)
+    expect(await empty.has(foreign.taskSlug)).toBe(false)
+
+    // Another session finishes nothing while the one that builds may still run; one that ended passes it on.
+    const other = {
+      CLAUDE_CODE_SESSION_ID: "worktree-somebody-else",
+      QUALITYLAYER_TASK: foreign.taskSlug,
+    }
+    const byOther = async () => (await repo.run(["done"], { cwd: bound.path, env: other })).json
+    const held = await byOther()
+    expect(held).toMatchObject({ ok: false, error: { code: "not_owner" } })
+    expect(JSON.stringify(held)).toContain(`task takeover --task ${foreign.taskSlug}`)
+    const lead = join(
+      await runtimeDir(repo, foreign.taskSlug),
+      "live",
+      keyOf("worktree-foreign-planner"),
+    )
+    await Bun.write(join(lead, "process.json"), JSON.stringify({ pid: 2 ** 22 + 1 }))
+    expect(await byOther()).toMatchObject({ ok: true, task: foreign.taskSlug })
+
+    await Bun.write(join(empty.path, "zebra.ts"), "export const zebra = 1\n")
+    const along = await repo.run(["done"], { cwd: empty.path, env: other })
+    expect(along.json).toMatchObject({ ok: true, task: foreign.taskSlug })
+    expect(await empty.has(foreign.taskSlug)).toBe(true)
   })
 
   test("a plan the repository ignores is copied into the worktree the build starts in", async () => {

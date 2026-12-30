@@ -59,7 +59,9 @@ async function pageAsText(
   closing?: ClosingPass,
 ): Promise<string> {
   const { rows, facts } = await stopProof(ctx, task, stop, { closing })
-  const story = pageMarkdown(fillProofSection(page, rows, countedWords(facts)), { title: false })
+  const story = pageMarkdown(fillProofSection(page, rows, countedWords(facts, rows)), {
+    title: false,
+  })
   return pageBody([story.trimEnd(), leftOpen(facts)].filter(Boolean).join("\n\n"))
 }
 
@@ -123,7 +125,8 @@ async function fileAsText(
 ): Promise<string> {
   const proof = stop === null ? null : await stopProof(ctx, task, stop, { closing })
   const facts = proof?.facts ?? null
-  const told = file === "" ? "" : pullRequestBody(file, countedWords(facts)).trim()
+  const told =
+    file === "" ? "" : pullRequestBody(file, countedWords(facts, proof?.rows ?? [])).trim()
   const body = [told, told && pageBody(leftOpen(facts))].filter(Boolean).join("\n\n")
   if (sectionRanges(body).some(({ heading }) => heading === "Why")) return `${body}\n`
   const plan = await documentsFs(ctx, task)

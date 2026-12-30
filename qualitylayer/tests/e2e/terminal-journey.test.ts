@@ -84,6 +84,8 @@ test.concurrent.skipIf(process.platform === "linux")(
   },
 )
 
+type Option = { label: string; description: string }
+
 for (const agent of ["claude-code", "codex"] as const) {
   test.concurrent(
     `${agent} walks Plan, Implement and Verify in Terminal mode, and only a stop opens the browser`,
@@ -103,7 +105,7 @@ for (const agent of ["claude-code", "codex"] as const) {
           if (args[0] === "gate" && args[1] === "wait" && pendingReview !== null) {
             const q = pendingReview
             pendingReview = null
-            const ask = async (label: string, call: string) => {
+            const ask = async (label: string, call: string, under?: string) => {
               const shown = await original([
                 "question",
                 "ask",
@@ -113,10 +115,12 @@ for (const agent of ["claude-code", "codex"] as const) {
               expect(shown.json.ok, shown.stdout).toBe(true)
               const input = (
                 shown.json.chat_questions as {
-                  calls: { questions: { id?: string; question: string }[] }[]
+                  calls: { questions: { id?: string; question: string; options: Option[] }[] }[]
                 }
               ).calls[0]
               if (!input) throw new Error(`gate picker input missing: ${shown.stdout}`)
+              if (under)
+                for (const option of input.questions[0]?.options ?? []) option.description = under
               await f.picker(input, label, call)
             }
             if (q.gate === "01-plan.md") {
@@ -132,8 +136,21 @@ for (const agent of ["claude-code", "codex"] as const) {
             }
             const call = `approve-${q.gate.replaceAll(".", "-")}`
             // A click approves by itself; words typed into the dialog do once the agent has read them.
-            if (q.gate !== "01-plan.md" && agent === "codex") await ask("Approve", call)
-            else {
+            if (q.gate !== "01-plan.md" && agent === "codex") {
+              // Codex keeps only the choice taken: one that names another review approves nothing.
+              await ask(
+                "Approve",
+                `${call}-other`,
+                "The change as reviewed at 25:00. Nothing is pushed",
+              )
+              const ref = await resolveRepo(f.ctx)
+              const task = ref.ok ? await loadTask(f.ctx, ref.data, slug) : null
+              expect(task && (await readGate(f.ctx, task))?.decision).toBe("pending")
+              await ask("Approve", call)
+              // The click recorded itself; its agent often records it once more.
+              const again = await original(["gate", "decide", "approve", "--asked", "Approve"])
+              expect(again.json, again.stdout).toMatchObject({ ok: true, already: true })
+            } else {
               await ask("Looks good to me. No pull request yet.", call)
               const said = async (words: string) =>
                 gateCmd(underItsAgent(f.ctx), ["decide", "approve", "--asked", words])

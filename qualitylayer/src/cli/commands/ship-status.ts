@@ -101,6 +101,7 @@ function createLines(
       ? `ship create would ${steps.join(", ")}: ${branch} into ${target}${to}${draft ? ", as a draft" : ""}`
       : `${branch} is at the approved commit${to}: nothing is left to commit or push.`,
     ...files.map(({ path, status }) => `  ${status}  ${path}`),
+    ...(create.secrets ? [`${create.secrets}.`] : []),
     ...(create.unsure ? [unsureWords(create.unsure)] : []),
     ...(there ? [there] : []),
     ...(pictured

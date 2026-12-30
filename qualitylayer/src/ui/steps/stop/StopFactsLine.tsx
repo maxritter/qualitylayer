@@ -5,20 +5,30 @@
 
 import {
   CircleSlashIcon,
+  FileWarningIcon,
   HistoryIcon,
   type LucideIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
-import { PLAN_MOVED, redBefore } from "../../../core/stop/facts-words.ts"
+import { besideWords, PLAN_MOVED, redBefore, secretWords } from "../../../core/stop/facts-words.ts"
 import type { StopFacts } from "../../../core/stop/types.ts"
 import { BarFact } from "../../shell/bar-slots.tsx"
 
 /** What stands behind a count: a place further down the page, or a list under the row. */
 export type Behind = { open: () => void } | { panel: ReactNode }
 
-type FactKey = "points" | "checks" | "failed" | "not-run" | "red" | "kept" | "moved"
+type FactKey =
+  | "points"
+  | "checks"
+  | "failed"
+  | "not-run"
+  | "red"
+  | "kept"
+  | "secrets"
+  | "beside"
+  | "moved"
 
 /** One thing the line says; `tone` only where the person should know before they approve. */
 export type FactChip = {
@@ -60,6 +70,35 @@ function movedChips({ moved, words }: StopFacts): FactChip[] {
   if (!moved) return []
   const strong = words.includes(PLAN_MOVED) ? "Plan or review changed" : "Code changed"
   return [{ key: "moved", strong, words: "since this was checked", tone: "warn" }]
+}
+
+/** A push would publish a secret, or the checks saw files that do not go out with the change. */
+function fileChips(facts: StopFacts): FactChip[] {
+  const { secrets = [], beside = [] } = facts
+  return [
+    ...(secrets.length === 0
+      ? []
+      : [
+          {
+            key: "secrets" as const,
+            strong: plural(secrets.length, "secret"),
+            words: "in the commits",
+            tone: "danger" as const,
+            title: `${secretWords(secrets)}.`,
+          },
+        ]),
+    ...(beside.length === 0
+      ? []
+      : [
+          {
+            key: "beside" as const,
+            strong: `Checks ran with ${plural(beside.length, "file")}`,
+            words: "not in this change",
+            tone: "warn" as const,
+            title: `${besideWords(facts)}.`,
+          },
+        ]),
+  ]
 }
 
 /** What the line says, worst first after the count: failed, not run, red before, what moved. */
@@ -105,12 +144,12 @@ export function factChips(facts: StopFacts): FactChip[] {
       opens: "checks",
       title: missed,
     })
-  chips.push(...redChips(red), ...movedChips(facts))
+  chips.push(...redChips(red), ...fileChips(facts), ...movedChips(facts))
   return chips
 }
 
 /** A check that failed or is red, or code nobody checked: worth knowing before the approval. */
-const DECIDES: readonly FactKey[] = ["failed", "kept", "red", "moved"]
+const DECIDES: readonly FactKey[] = ["failed", "secrets", "kept", "red", "beside", "moved"]
 
 /** What the first row says: how much is proven, and the worst of what can change the decision. */
 export function headKeys(chips: readonly FactChip[]): ReadonlySet<FactKey> {
@@ -129,6 +168,8 @@ const ICONS: Record<FactKey, LucideIcon> = {
   "not-run": CircleSlashIcon,
   red: ShieldAlertIcon,
   kept: ShieldAlertIcon,
+  secrets: ShieldAlertIcon,
+  beside: FileWarningIcon,
   moved: HistoryIcon,
 }
 

@@ -14,7 +14,7 @@ import { editedByTask, taskFiles } from "../git/task-change.ts"
 import { quotedBlock } from "../quoted.ts"
 import { settleDecisions } from "../review/triage.ts"
 import { ensureDraftDescription } from "../ship/closing-record.ts"
-import { openThings } from "../stop/facts-words.ts"
+import { alsoSaid, openThings } from "../stop/facts-words.ts"
 import { proofBehind } from "../stop/point-words.ts"
 import { stopProof } from "../stop/proof.ts"
 import { notedPage } from "../stop/reply.ts"
@@ -59,13 +59,16 @@ async function recordPass(ctx: Ctx, task: Task): Promise<boolean> {
   return true
 }
 
-/** What the person decides on although it is open, for the agent to say in the chat; empty without any. */
+/** What the person decides on although it is open or was not shown, for the agent to say in the chat. */
 async function staysOpen(ctx: Ctx, task: Task, stop: Stop | null): Promise<string> {
   const facts = stop === null ? null : (await stopProof(ctx, task, stop)).facts
-  const left = facts === null ? [] : openThings(facts)
-  if (left.length === 0) return ""
+  if (facts === null) return ""
+  const left = openThings(facts)
+  const said = alsoSaid(facts)
+  const also = said.length === 0 ? "" : `\n\nTell them this too: ${said.join(". ")}.`
+  if (left.length === 0) return also
   const quoted = quotedBlock(left.map((each) => `- ${each}`).join("\n"))
-  return `\n\nThis stays open. Tell them each with its reason, before they decide:\n${quoted}`
+  return `${also}\n\nThis stays open. Tell them each with its reason, before they decide:\n${quoted}`
 }
 
 /** `unchecked`: the scans that did not run, for the person to hear. */

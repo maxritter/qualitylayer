@@ -17,6 +17,7 @@ import { advance } from "../task/machine.ts"
 import { reconcile } from "../task/reconcile.ts"
 import { loadTask, registerProject, resolveTask, type Task } from "../task/store.ts"
 import { noteBuilder, recordApprovedBuild, takeTaskHere } from "./build.ts"
+import { mayMoveTo } from "./change-place.ts"
 import type { DoneOptions, DoneReply } from "./types.ts"
 
 /** The task this session finishes, in the checkout its code stands in. */
@@ -34,7 +35,8 @@ export async function taskAtHand(ctx: Ctx): Promise<Result<Task>> {
   const seen = await resolveTask(ctx, repo.data)
   if (seen !== null && (await wrongCheckout(ctx, seen)) === null) return usable(ctx, seen)
   const named = own || (seen?.slug ?? null)
-  if (named !== null) return takeTaskHere(ctx, repo.data, named)
+  if (named !== null)
+    return takeTaskHere(ctx, repo.data, named, (task) => mayMoveTo(ctx, task, repo.data.root))
   return refused("No open task in this repository.", [
     { what: "a task", move: 'qualitylayer task start "<request>"' },
   ])

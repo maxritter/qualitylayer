@@ -260,5 +260,6 @@ async function create(
           body,
         }),
     ...(left === "" ? {} : { left_out: left }),
+    ...(facts.secrets ? { tell_them: `${facts.secrets}.` } : {}),
   })
 }

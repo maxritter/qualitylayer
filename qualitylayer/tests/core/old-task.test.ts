@@ -1,11 +1,15 @@
 // A task that 16.0 left in the build, with its headed points, its agents' files and its cards, goes on
-// here; and a session that still knows only 16.0's commands is led on by each of them.
+// here, also from an open review; and a session that still knows only 16.0's commands is led on by each.
 
 import { afterAll, expect, test } from "bun:test"
-import { cp, writeFile } from "node:fs/promises"
+import { cp, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildCmd } from "../../src/cli/commands/build.ts"
 import { oldCommand, verifyCmd } from "../../src/cli/commands/old-commands.ts"
+import { record } from "../../src/core/gate/gate.ts"
+import { buildRevision, gateRevision } from "../../src/core/gate/revision.ts"
+import { proofRows } from "../../src/core/stop/proof-rows.ts"
+import { passStanding, receiptPath, withoutJudgePath } from "../../src/core/verification.ts"
 import { approve, cleanWorlds, planned, unwrap, world } from "../helpers/stopWorld.ts"
 
 const OLD = join(import.meta.dir, "../fixtures/standard-16/task")
@@ -44,4 +48,25 @@ test("a task of 16.0 goes on, an old session's commands lead it on, and a check 
   await writeFile(join(w.root, "ready"), "")
   expect(await say(verifyCmd(w.ctx, ["judge"]))).toMatchObject({ kind: "ready" })
   expect(await Bun.file(join(w.root, "first")).text()).toBe("ran\n")
+
+  // The same review as 16.0 opened it: its reviewer's receipt instead of what `done` recorded.
+  const load = () => w.load(task.slug)
+  const receipt = async () => ({
+    revision: await buildRevision(w.ctx, await load()),
+    inputs: { plan: await gateRevision(w.ctx, await load(), "01-plan.md", { agents: true }) },
+  })
+  await writeFile(receiptPath(task), JSON.stringify(await receipt()))
+  for (const file of [withoutJudgePath(task), join(task.runtimeDir, "points.json")]) await rm(file)
+  expect(await passStanding(w.ctx, await load())).toEqual({ stands: true })
+  // The person asks for a change: what is shown then is what was proven here, not 16.0's records.
+  unwrap(await record(w.ctx, await load(), "changes", { by: "cockpit", remark: "Name it better" }))
+  await writeFile(join(w.cwd, "app.ts"), "export const appVersion = '1.2.3'\n")
+  expect((await passStanding(w.ctx, await load())).stands).toBe(false)
+  for (const step of ["A1", "A2"])
+    await old("check", "step", step, "--", "grep -q appVersion app.ts")
+  expect(await say(buildCmd(w.ctx, ["done"]))).toMatchObject({ kind: "ready" })
+  expect((await proofRows(w.ctx, await load())).map(({ state }) => state)).toEqual([
+    "proven",
+    "proven",
+  ])
 })

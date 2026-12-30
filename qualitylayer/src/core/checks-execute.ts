@@ -175,6 +175,7 @@ function buildExecutedRecord(
     log,
     ...timeout,
     ...(ran.isolated !== undefined ? { leftOut: ran.isolated } : {}),
+    ...(ran.isolated === undefined && state.beside.length > 0 ? { beside: state.beside } : {}),
     ...(ran.strays !== undefined ? { strays: ran.strays } : {}),
     ...(notRun !== null ? { notRun } : {}),
   }

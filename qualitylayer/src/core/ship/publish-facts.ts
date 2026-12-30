@@ -3,8 +3,10 @@
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
+import { secretsCommitted } from "../git/task-change.ts"
 import { senderOf } from "../integrations/approval-git.ts"
 import type { ReviewDestination } from "../integrations/review-destination.ts"
+import { secretWords } from "../stop/facts-words.ts"
 import type { Task } from "../task/store.ts"
 import { notApprovedWords } from "./approved-change.ts"
 import { dirtyPaths } from "./change-paths.ts"
@@ -55,6 +57,8 @@ export type PublishFacts = {
   unsure?: string[]
   /** What the checkout holds beside the approved files, and why it stays there. */
   left?: string
+  /** That its commits hold a file with a secret's name, in words. */
+  secrets?: string
   /** Other changed files in the checkout: they stay as they are. */
   others: string[]
   message: string
@@ -219,6 +223,7 @@ export async function publishFacts(
   const blocked = await blockedBy(ctx, task, subject)
   const later = await laterThan(ctx, task, subject)
   const left = await notApprovedWords(ctx, task, subject.change.open)
+  const secrets = secretWords(await secretsCommitted(ctx, task))
   // A commit goes to the branch that is checked out; one that is made already stays on its own.
   const goesTo = uncommitted(subject).length > 0 ? subject.here : subject.branch
   return ok({
@@ -236,6 +241,7 @@ export async function publishFacts(
     files: await filesOf(ctx, task, subject),
     ...(subject.change.unsure ? { unsure: subject.change.unsure } : {}),
     ...(left === "" ? {} : { left }),
+    ...(secrets === "" ? {} : { secrets }),
     others: await otherFiles(ctx, task, uncommitted(subject)),
     message: await commitMessage(ctx, task),
     ...(pictured === null ? {} : { pictured }),

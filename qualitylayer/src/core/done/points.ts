@@ -6,6 +6,7 @@
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { type CommandRunner, shellRunner } from "../checks.ts"
 import { type DonePoint, doneMeansOf } from "../docs/done-means.ts"
+import { besideChange } from "../git/task-change.ts"
 import { screenRows } from "../review/screens.ts"
 import { ofTheBuild, type TakenOn } from "../review/taken-on.ts"
 import { readStepRuns } from "../step-proof.ts"
@@ -161,8 +162,9 @@ export async function recordPoint(
 ): Promise<PointProof> {
   const log = await keepOutput(ctx, task, `point-${point.n}`, command, ran)
   const at = ctx.clock.now()
+  const beside = await besideChange(ctx, task)
   const run = { point: point.n, asked: point.outcome, command, exit: ran.exit, at, log, ...on }
-  await savePointRun(ctx, task, run)
+  await savePointRun(ctx, task, { ...run, ...(beside.length > 0 ? { beside } : {}) })
   return { by: "command", command, exit: ran.exit, log, current: ranOn(on, on) }
 }
 

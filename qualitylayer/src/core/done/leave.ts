@@ -4,13 +4,15 @@
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { runBaseCheck } from "../checks-base.ts"
 import { leaveStageReview } from "../factory-runtime/stage-review-verdict.ts"
+import { FILE_LEFT } from "../git/left-out.ts"
 import { taskFiles } from "../git/task-change.ts"
+import { usedBy } from "../git/uses-file.ts"
 import { reportProgress } from "../helpers.ts"
 import { leaveRed } from "../next/left-red.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 import { reviewRef, SEAT_NAMES } from "./left-open.ts"
 import { pointNamed } from "./points.ts"
-import { readEnded, readReviews } from "./reviews.ts"
+import { filesNow, readEnded, readReviews } from "./reviews.ts"
 
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim()
 const bad = (message: string) => err({ code: "bad_args", message })
@@ -42,10 +44,27 @@ const leavePoint: Leave = async (ctx, task, n, why) => {
   return leaveEvent(ctx, task, { id: `point:${n}`, asked: point.data.outcome, why })
 }
 
-const leaveFile: Leave = async (ctx, task, path, why) =>
-  (await taskFiles(ctx, task)).own.includes(path)
-    ? leaveEvent(ctx, task, { id: `file:${path}`, why })
-    : bad(`${path} is no uncommitted file of this change, so there is nothing to leave out.`)
+const leaveFile: Leave = async (ctx, task, path, why) => {
+  const { own } = await taskFiles(ctx, task)
+  if (!own.includes(path))
+    return bad(`${path} is no uncommitted file of this change, so there is nothing to leave out.`)
+  const user = await usedInChange(ctx, task, path)
+  return user === null
+    ? leaveEvent(ctx, task, { id: `${FILE_LEFT}${path}`, why })
+    : bad(
+        `${user} uses it, so the change does not work without ${path}. Keep it in the change, or take that use out first.`,
+      )
+}
+
+const usedInChange = async (ctx: Ctx, task: Task, path: string): Promise<string | null> =>
+  usedBy(ctx, task.repoRoot, path, Object.keys(await filesNow(ctx, task)))
+
+/** A file left out before the change came to use it is part of it again: without it nothing works. */
+export async function takeBackUsed(ctx: Ctx, task: Task): Promise<void> {
+  for (const { path, as } of (await taskFiles(ctx, task)).out)
+    if (as === "left" && (await usedInChange(ctx, task, path)) !== null)
+      await appendEvent(ctx, task, { event: "left_over", id: `${FILE_LEFT}${path}` })
+}
 
 /** A reviewer that never answers, or whose answer nobody can sort; `name` its id or its helper's. */
 const leaveReview: Leave = async (ctx, task, name, why) => {

@@ -72,10 +72,15 @@ export function SheetNotes({
   said: string | undefined
   onBody: (text: string) => void
 }): ReactElement {
-  const { why, blocked, unsure } = approval.facts
+  const { why, blocked, secrets, unsure } = approval.facts
   return (
     <div className="cpr-notes">
       {why ? <Note data-testid="cpr-why">{why}</Note> : null}
+      {secrets ? (
+        <Note tone="wait" role="status" data-testid="cpr-secrets">
+          <p>{secrets}.</p>
+        </Note>
+      ) : null}
       {unsure ? (
         <Note tone="wait" role="status" data-testid="cpr-unsure">
           <p title={unsure.join("\n")}>{unsureWords(unsure)}</p>

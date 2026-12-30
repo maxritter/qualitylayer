@@ -23,6 +23,7 @@ import {
 import { isolatedRunner, noCommandsError, prepareLockedCheckContext } from "./checks-setup.ts"
 import { checkoutContent } from "./git/checkout-content.ts"
 import { currentBranch } from "./git/repo.ts"
+import { besideChange } from "./git/task-change.ts"
 import { CHECKS_ALL_KIND, recordDuration } from "./helper-history.ts"
 import type { Task } from "./task/store.ts"
 
@@ -122,6 +123,7 @@ async function runCheckInsideLock(
     progress,
     records,
     lines: [],
+    beside: await besideChange(ctx, task),
     isolatedFiles: new Set<string>(),
     strayFiles: new Set<string>(),
     isolatedCommands: [],

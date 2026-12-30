@@ -417,6 +417,8 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   expect(reread.say).toContain(".gitignore")
   // What the reviewer found on the code before is not lost.
   expect(reread.say).toContain("high · greet.ts:1 greets nobody by name")
+  // The next reviewer reads it too, with what the agent answered.
+  expect(await Bun.file(reread.start[0]?.brief_file ?? "").text()).toContain("nobody by name")
   // A commit written again with the same files is the same code: nobody reads it twice.
   Bun.spawnSync(["git", "commit", "-q", "--amend", "-m", "Said better"], { cwd: w.cwd })
   expect(await done()).toMatchObject({ kind: "review", start: [], atWork: [expect.any(String)] })

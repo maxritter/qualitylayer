@@ -25,9 +25,9 @@ import { ticketSection } from "../integrations/ticket-file.ts"
 import { changeSection } from "../review/cross-diff.ts"
 import type { Task } from "../task/store.ts"
 import { candidateState } from "./candidate-digest.ts"
-import { foundBlock } from "./found-block.ts"
 import { environmentForReviews, type ForReviews, notRunWithout } from "./stage-environment.ts"
 import { needsEnvironment } from "./stage-map.ts"
+import { earlierFindings } from "./stage-review-earlier.ts"
 import {
   nextOutside,
   type OutsideReviewer,
@@ -61,15 +61,6 @@ function questionOf(run: ResolvedFactoryRun, review: FactoryReviewDef): string {
   for (const key of [review.component, review.briefFile])
     if (key) own.push(run.pinnedTexts?.[key]?.trim() ?? "")
   return own.filter(Boolean).join("\n\n") || (KIND_QUESTION[review.kind] ?? ANY_QUESTION)
-}
-
-/** What the last round of this review found, for the reviewer that reads the fix. */
-function earlierFindings(run: ResolvedFactoryRun, reviewId: string): string {
-  const record = run.attempts
-    .flatMap((attempt) => attempt.checkRecords ?? [])
-    .findLast((r) => r.point === "review" && r.stepId === reviewId && r.outcome === "failed")
-  if (!record) return ""
-  return `## Found in the last round\n\nThe build fixed these since. Check each fix, and what it changed.\n\n${foundBlock([record])}`
 }
 
 /** A reviewer that may run no command: its answer, read by stage-review-worker.ts. */

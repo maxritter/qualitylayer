@@ -27,7 +27,7 @@ export function idsIn(what: string): string[] {
 }
 
 export const unknownIds = (ids: readonly string[]): string =>
-  `Nothing was recorded: ${ids.join(", ")} ${ids.length === 1 ? "is" : "are"} not open here now. \`qualitylayer done\` names each open thing with its id. What a scan found and what a reviewer of the factory found go in calls of their own.`
+  `Nothing was recorded: ${ids.join(", ")} ${ids.length === 1 ? "is" : "are"} not open here now. \`qualitylayer done\` names each open thing with its id.`
 
 /** Records the reason; `name` is what the id says behind its kind. */
 type Leave = (ctx: Ctx, task: Task, name: string, why: string) => Promise<Result<unknown>>

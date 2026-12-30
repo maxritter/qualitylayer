@@ -21,7 +21,7 @@ import type { Task } from "../task/store.ts"
 import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
 import { computeCandidateProofDigest } from "./candidate-digest.ts"
 import { changedLine, foundBlock, recordLines } from "./found-block.ts"
-import { settledCheck } from "./settled.ts"
+import { holdsWork } from "./settled.ts"
 import { environmentForReviews, whatFailed } from "./stage-environment.ts"
 import { holdsStage } from "./stage-findings.ts"
 import { needsEnvironment } from "./stage-map.ts"
@@ -79,7 +79,7 @@ export async function runVerifySuite(
   const candidate = await computeCandidateProofDigest(ctx, task.repoRoot)
   const inputs = await suiteInputs(ctx, task, at.run, at.stage)
   const on = { digest: candidate.combinedDigest, inputs }
-  const { suite: proven } = await suiteOnRun(task, at.run, at.stage, on)
+  const { suite: proven } = await suiteOnRun(ctx, task, at, on)
   const ran =
     proven?.fact === "suite.passed"
       ? { ...proven, candidate }
@@ -192,6 +192,7 @@ function item(id: string, source: OpenItem["source"], lead: string, words = ""):
 }
 
 async function openChecks(
+  ctx: Ctx,
   task: Task,
   { run, stage }: VerifyStage,
   on: { digest: string; inputs: string },
@@ -200,7 +201,7 @@ async function openChecks(
   const suite = run.pinnedSpec.suites[stage.suite ?? ""]
   if (!suite) return []
   const label = suite.label ?? "The factory's checks"
-  const { suite: ran, changed } = await suiteOnRun(task, run, stage, on)
+  const { suite: ran, changed } = await suiteOnRun(ctx, task, { run, stage }, on)
   if (!ran) {
     // A check that writes to its own input would never get a result that counts.
     const lead =
@@ -211,15 +212,13 @@ async function openChecks(
   }
   if (ran.fact !== "suite.failed") return []
   // Verify settles the project checks itself, also one that cannot be fixed (done/missing.ts).
-  const required = suite.steps.filter(
-    (step) => step.required && !("use" in step && step.use === "project-checks"),
+  const own = new Set(
+    suite.steps
+      .filter((step) => "use" in step && step.use === "project-checks")
+      .map(({ id }) => id),
   )
-  const holds = (record: ComponentCheckRecord): boolean => {
-    const step = required.find(({ id }) => id === record.stepId)
-    return record.outcome === "failed" && step !== undefined && !settledCheck(step, record, left)
-  }
   return ran.records
-    .filter(holds)
+    .filter((record) => !own.has(record.stepId) && holdsWork(run, record, left))
     .map((record) =>
       item(
         `${suite.id}:${record.stepId}`,
@@ -254,5 +253,5 @@ export async function openFactoryItems(
         : []
     })
   const inputs = await suiteInputs(ctx, task, at.run, at.stage)
-  return [...(await openChecks(task, at, { digest, inputs }, left)), ...reviews]
+  return [...(await openChecks(ctx, task, at, { digest, inputs }, left)), ...reviews]
 }

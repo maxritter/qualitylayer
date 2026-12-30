@@ -26,6 +26,7 @@ import { runScrubbedCheckCommand } from "./component-commands.ts"
 import { type ConditionInput, runBoundedParallel, skipReason } from "./conditions.ts"
 import type { SuiteFact } from "./reducer.ts"
 import { regressionTest } from "./regression-test.ts"
+import { settledCheck } from "./settled.ts"
 import { trackedChanged, untrackedChanges } from "./suite-drift.ts"
 import type { SuiteWatch } from "./suite-progress.ts"
 import { type ChoiceOrigins, stepOff, switchedOff } from "./switched-off.ts"
@@ -34,6 +35,8 @@ export type SuiteRunInput = {
   scope: ComponentScope
   repoRoot: string
   suite: FactorySuiteDef
+  /** What the agent settled with a reason: it fails nothing any more. */
+  left: ReadonlyMap<unknown, unknown>
   /** The commit the change starts at. */
   base: string
   changedFiles: readonly string[]
@@ -264,13 +267,13 @@ async function runStep(run: Run, step: FactorySuiteStep): Promise<ComponentCheck
 export function suiteVerdict(
   steps: readonly FactorySuiteStep[],
   records: readonly ComponentCheckRecord[],
-  drifted: boolean,
+  { drifted, left }: { drifted: boolean; left: ReadonlyMap<unknown, unknown> },
 ): Pick<SuiteRunResult, "fact" | "held"> {
   const required = steps.flatMap((step, index) => {
     const record = records[index]
     return step.required && record ? [{ step, record }] : []
   })
-  if (required.some(({ record }) => record.outcome === "failed"))
+  if (required.some(({ record }) => record.outcome === "failed" && !settledCheck(record, left)))
     return { fact: "suite.failed", held: [] }
   const missed = required.filter(({ record }) => NOT_RUN.has(record.outcome))
   return {
@@ -318,6 +321,6 @@ export async function runFactorySuite(ctx: Ctx, input: SuiteRunInput): Promise<S
     candidate,
     treeDrifted,
     driftedFiles: edited,
-    ...suiteVerdict(steps, records, treeDrifted),
+    ...suiteVerdict(steps, records, { drifted: treeDrifted, left: input.left }),
   }
 }

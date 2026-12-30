@@ -3,16 +3,18 @@
 
 import type { ComponentCheckRecord, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { quotedBlock } from "../quoted.ts"
-import { holdsStage, leaveFinding, stageFindingId } from "./stage-findings.ts"
+import { holdsWork, openId } from "./settled.ts"
+import { leaveFinding } from "./stage-findings.ts"
 
 /** At most this many findings of one record are written out; the rest is counted. */
 const MAX_FINDINGS = 50
 
-function findingLines({ stepId, point, findings, findingsDropped }: ComponentCheckRecord): string {
+function findingLines(record: ComponentCheckRecord): string {
+  const { findings, findingsDropped } = record
   const lines = findings.slice(0, MAX_FINDINGS).map((f) => {
     const at = f.file ? `${f.file}${f.startLine ? `:${f.startLine}` : ""} ` : ""
-    const id = point === "review" ? ` (${stageFindingId(stepId, f)})` : ""
-    return `\n  - ${f.severity} · ${at}${f.message}${id}`
+    const id = openId(record, f)
+    return `\n  - ${f.severity} · ${at}${f.message}${id === null ? "" : ` (${id})`}`
   })
   const more = findings.length + findingsDropped - lines.length
   return `${lines.join("")}${more > 0 ? `\n  - ${more} more, not listed here` : ""}`
@@ -46,8 +48,8 @@ export const foundBlock = (records: readonly ComponentCheckRecord[]): string =>
 
 /** The records without the findings the agent settled with a reason (stage-findings.ts). */
 function unsettled(record: ComponentCheckRecord, left: ReadonlyMap<unknown, unknown>) {
-  if (record.point !== "review" || record.findings.length === 0) return [record]
-  const findings = record.findings.filter((each) => !left.has(stageFindingId(record.stepId, each)))
+  if (record.findings.length === 0) return [record]
+  const findings = record.findings.filter((each) => !left.has(openId(record, each)))
   return findings.length === 0 ? [] : [{ ...record, findings }]
 }
 
@@ -57,14 +59,14 @@ export function holdingBlock(
   records: readonly ComponentCheckRecord[],
   left: ReadonlyMap<unknown, unknown>,
 ): string {
-  const holds = (record: ComponentCheckRecord, settled: ReadonlyMap<unknown, unknown>) => {
-    const review = record.point === "review" ? run.pinnedSpec.reviews[record.stepId] : undefined
-    return review?.required === true && holdsStage(review, record, settled)
-  }
-  const held = records.filter((record) => holds(record, new Map()))
-  const how = held.some((record) => holds(record, left))
+  const held = records.filter(
+    (record) =>
+      record.findings.some((each) => openId(record, each) !== null) &&
+      holdsWork(run, record, new Map()),
+  )
+  const how = held.some((record) => holdsWork(run, record, left))
     ? leaveFinding(run)
-    : "What the reviewers held the change for is settled with your reason."
+    : "What held the change is settled with your reason."
   return [
     foundBlock(records.flatMap((record) => unsettled(record, left))),
     held.length > 0 ? how : "",

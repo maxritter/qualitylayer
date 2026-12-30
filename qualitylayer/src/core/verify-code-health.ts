@@ -4,6 +4,7 @@
 
 import { basename, join } from "node:path"
 import type { Ctx } from "../ctx.ts"
+import { named as withNames } from "./code-quality/finding-id.ts"
 import {
   checkIntroduced,
   diffStart,
@@ -134,7 +135,7 @@ async function runCodeHealth(
         STATES[check.status] ? undefined : (check.reason ?? check.status),
       ),
       findings: check.report.findings.length,
-      introduced: check.introduced.map(introducedFinding),
+      introduced: await withNames(ctx, root, check.introduced.map(introducedFinding)),
       acknowledged: check.cleared.map((change) => ({
         ...introducedFinding(change),
         kind: change.finding.acknowledgment?.kind ?? "",

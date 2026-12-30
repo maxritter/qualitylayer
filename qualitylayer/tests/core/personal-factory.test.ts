@@ -4,19 +4,20 @@
 import { afterAll, expect, test } from "bun:test"
 import { appendFile, cp, mkdir, mkdtemp, realpath, rename, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import { doneCmd } from "../../src/cli/commands/done.ts"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { nextCmd } from "../../src/cli/commands/next.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { verdictCmd } from "../../src/cli/commands/verdict.ts"
+import { scannerPath } from "../../src/core/code-quality/scanners/setup.ts"
 import { leftOpen } from "../../src/core/done/left-open.ts"
 import { loadFactoryForCheckout } from "../../src/core/factory/discovery.ts"
 import { copyFactory } from "../../src/core/factory/eject.ts"
 import { factoryEngine } from "../../src/core/factory/index.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { roundLimits } from "../../src/core/factory-runtime/round-contract.ts"
-import { scanFindingId, settledRecords } from "../../src/core/factory-runtime/settled.ts"
+import { settledRecords } from "../../src/core/factory-runtime/settled.ts"
 import { stageFindingId } from "../../src/core/factory-runtime/stage-findings.ts"
 import { stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
 import { gateKeyOf } from "../../src/core/task/factory-transition.ts"
@@ -39,6 +40,7 @@ import { stageFacts } from "../../src/ui/steps/stage-card/stage-facts.ts"
 import { stageView } from "../../src/ui/steps/stage-view.ts"
 import { agentChat } from "../helpers/agentChat.ts"
 import { replyInstructions } from "../helpers/brief.ts"
+import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { approve, cleanWorlds, unwrap, world } from "../helpers/stopWorld.ts"
 import { replaceBody } from "../helpers/taskDocs.ts"
 
@@ -195,6 +197,16 @@ test.concurrent("a person's own round has its trigger, takes no Plan, draws its 
   expect((await load()).spec.diagnostics.map(({ code }) => code)).toContain("ql.round")
 })
 
+/** Reports each line with `key-` as Betterleaks does: by its place, without a word of the key. */
+const SCANNER = `
+import { readFileSync } from "node:fs"
+const files = process.argv.slice(3).filter((arg) => arg.startsWith("./"))
+const results = files.flatMap((uri) =>
+  readFileSync(uri, "utf8").split("\\n").flatMap((line, i) => line.includes("key-")
+    ? [{ ruleId: "key", message: { text: "a key" }, locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: i + 1 } } }] }] : []))
+console.log(JSON.stringify({ version: "2.1.0", runs: [{ tool: { driver: { name: "betterleaks", semanticVersion: "1.9.0", rules: [] } }, results }] }))
+`
+
 const LANE = `schemaVersion: "0.2.0"
 name: Lane
 repositories: []
@@ -205,7 +217,7 @@ x-qualitylayer:
   triggers: { from: [new-task], localActivation: required }
   checks:
     suites:
-      gate: { label: Our gate, steps: [{ id: fixed, run: "test -f fixed.txt", required: true, onFail: loop-to-implement }] }
+      gate: { label: Our gate, steps: [{ id: fixed, run: "test -f fixed.txt", required: true, onFail: loop-to-implement }, { id: keys, use: betterleaks, required: true, onFail: loop-to-implement }] }
   reviews:
     tone: { kind: code, label: Tone review, mode: always, worker: reader, required: true, fallback: { otherwise: fresh-session } }
 blueprint:
@@ -290,6 +302,9 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
     "workers/reader/worker.md",
     "---\nworkerRole: review\ndescription: Reads.\nx-qualitylayer: { uses: ql/reviewer, readOnly: true }\n---\n\nIs it friendly?\n",
   )
+  const scanner = scannerPath(w.ctx, "betterleaks") as string
+  await mkdir(dirname(scanner), { recursive: true })
+  fakeExecutable(dirname(scanner), basename(scanner, ".exe"), SCANNER)
   const started = unwrap(
     await startTaskCmd(w.ctx, ["Greet people", "--factory", "lane", "--app"]),
   ) as Record<string, string>
@@ -337,6 +352,26 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   expect(red.say).toContain("Our checks: 1 failed")
   expect(red.instructions).toContain("Build it our way.")
   await Bun.write(join(w.cwd, "fixed.txt"), "yes\n")
+  const leave = (what: string, why = "Names are private.") =>
+    doneCmd(w.ctx, ["--leave", what, "--why", why])
+  /** Our checks after the person tried it: the secrets that sent the change back, by their ids. */
+  const alarms = async (text: string) => {
+    await Bun.write(join(w.cwd, "keys.ts"), text)
+    await tried("approved")
+    const back = await done()
+    expect(back).toMatchObject({ kind: "stage", stage: "Build" })
+    return [...`${back.say} ${back.instructions}`.matchAll(/a key \((finding:\w+)\)/g)].map(
+      ([, id = ""]) => id,
+    )
+  }
+  // A false alarm is settled with a reason and never asked for again; a real key beside it, or in its
+  // place, is another finding.
+  const [alarm = ""] = await alarms("// key-example\n")
+  unwrap(await leave(alarm, "An example."))
+  const [real = ""] = await alarms("// key-example\n// key-real\n")
+  const [swapped = ""] = await alarms("// key-other\n")
+  expect(new Set([alarm, real, swapped, ""]).size).toBe(4)
+  await Bun.write(join(w.cwd, "keys.ts"), "\n// key-example\n")
   await tried("approved")
   const reading = await done()
   expect(reading).toMatchObject({ kind: "review", start: [{ name: "Tone review" }] })
@@ -442,13 +477,17 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   const back = await done()
   expect(back).toMatchObject({ kind: "stage", stage: "Build" })
   const id = /still names nobody \((finding:\w+)\)/.exec(back.say)?.[1] ?? ""
-  const leave = (what: string) => doneCmd(w.ctx, ["--leave", what, "--why", "Names are private."])
   expect(await leave("tone")).toMatchObject({ error: { message: expect.stringContaining(id) } })
   expect(await leave("nobody")).toMatchObject({ ok: false, error: { code: "bad_args" } })
   // Several share a call and its reason; one that is none of them, and nothing is recorded.
   const unknown = await leave(`${id}, finding:0`)
   expect(unknown).toMatchObject({ error: { message: expect.stringContaining("finding:0 is not") } })
-  expect(await leftOpen(w.ctx, await w.load(slug))).toEqual([])
+  const example = {
+    what: "Secrets, high: a key (keys.ts:1)",
+    why: "An example.",
+    security: true as const,
+  }
+  expect(await leftOpen(w.ctx, await w.load(slug))).toEqual([example])
   const small = stageFindingId("tone", record.findings[1] as QlCheckFinding)
   const both = await leave(`${id}, ${small}`)
   expect(unwrap(both)).toMatchObject({ kind: "stage", then_do: "qualitylayer done" })
@@ -489,6 +528,7 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   // Verify is Standard's: what is missing there is said as in every task.
   expect(await done()).toMatchObject({ kind: "missing", missing: [{ id: "point:1" }] })
   expect(await leftOpen(w.ctx, await w.load(slug))).toEqual([
+    example,
     { what: "Tone review, high: still names nobody (greet.ts:1)", why: "Names are private." },
     { what: "Tone review, low: is short (greet.ts:1)", why: "Names are private." },
   ])
@@ -512,6 +552,7 @@ test("a failed check or review of a factory is settled only once every finding t
   })
   const failed = (stepId: string, point: string, findings: unknown[], findingsDropped = 0) => ({
     ...{ stepId, point, findings, findingsDropped, outcome: "failed" },
+    component: `ql/check/${{ secrets: "betterleaks", health: "qlty" }[stepId] ?? stepId}`,
   })
   const high = finding("1", "high", "lets anybody in")
   const run = (...checkRecords: unknown[]) =>
@@ -530,7 +571,7 @@ test("a failed check or review of a factory is settled only once every finding t
       // The person asked for changes: the round counts as passed, and nothing was settled by that.
       attempts: [{ attemptId: "a1", status: "passed", checkRecords }],
     }) as unknown as ResolvedFactoryRun
-  const scan = failed("secrets", "suite", [high])
+  const scan = failed("secrets", "suite", [finding("3", "high", "a key")])
   const health = failed("health", "suite", [high, finding("2", "medium", "is long")])
   const review = failed("tone", "review", [high, finding("2", "low", "is short")])
   const all = run(scan, health, review)
@@ -539,9 +580,7 @@ test("a failed check or review of a factory is settled only once every finding t
     settledRecords(at, new Map(ids.map((id) => [id, {}])))
   expect(settled(all, "finding:1")).toEqual([])
   expect(settled(all, "finding:1", "finding:2")).toEqual(["a1/health"])
-  expect(settled(all, scanFindingId("secrets", "key", "a.ts", high.message))).toEqual([
-    "a1/secrets",
-  ])
+  expect(settled(all, "finding:3")).toEqual(["a1/secrets"])
   expect(settled(all, serious)).toEqual(["a1/tone"])
   expect(settled(run(failed("tone", "review", [high], 1)), serious)).toEqual([])
 })

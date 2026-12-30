@@ -9,6 +9,7 @@ import type {
   ResolvedFactoryRun,
 } from "../../factory-contracts.ts"
 import { commandsFor } from "../checks-commands.ts"
+import { leftNow } from "../done/left-open.ts"
 import { personalDir } from "../factory/personal-dir.ts"
 import { chosenParameters } from "../factory/task-settings.ts"
 import type { Task } from "../task/store.ts"
@@ -59,9 +60,9 @@ type SuiteOnRun = {
  * check has no such result, and it runs again.
  */
 export async function suiteOnRun(
-  task: Pick<Task, "repoRoot">,
-  run: ResolvedFactoryRun,
-  stage: FactoryStageDef,
+  ctx: Ctx,
+  task: Task,
+  { run, stage }: { run: ResolvedFactoryRun; stage: FactoryStageDef },
   on: { digest: string; inputs: string },
 ): Promise<SuiteOnRun> {
   const steps = run.pinnedSpec.suites[stage.suite ?? ""]?.steps ?? []
@@ -78,9 +79,9 @@ export async function suiteOnRun(
   )
   if (records.length !== steps.length) return { suite: null, changed: [] }
   const changed = await changedInputs(task.repoRoot, records)
-  return changed.length > 0
-    ? { suite: null, changed }
-    : { suite: { records, ...suiteVerdict(steps, records, false) }, changed }
+  if (changed.length > 0) return { suite: null, changed }
+  const left = await leftNow(ctx, task)
+  return { suite: { records, ...suiteVerdict(steps, records, { drifted: false, left }) }, changed }
 }
 
 export async function runStageSuite(
@@ -109,6 +110,7 @@ export async function runStageSuite(
     },
     repoRoot: task.repoRoot,
     suite,
+    left: await leftNow(ctx, task),
     base: suiteBase(run, stage, change.base),
     changedFiles: change.files,
     params: chosenParameters(run),

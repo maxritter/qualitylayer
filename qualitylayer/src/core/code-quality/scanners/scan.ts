@@ -9,6 +9,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import type { Ctx } from "../../../ctx.ts"
 import { diagnostic, runQualityProcess } from "../engine.ts"
+import { named } from "../finding-id.ts"
 import { toolHome } from "../setup.ts"
 import type { QualityFinding, QualityRunner } from "../types.ts"
 import { SCANNERS, type ScannerId } from "./registry.ts"
@@ -260,7 +261,7 @@ async function scanOne({
     })
     const notChecked = [...skipped, ...read.notChecked]
     return result(finalState(notChecked.length, files.length + skipped.length, findings, before), {
-      findings: findings.slice(0, MAX_FINDINGS),
+      findings: await named(ctx, root, findings.slice(0, MAX_FINDINGS)),
       ...(before.length > 0 ? { before: before.slice(0, MAX_FINDINGS) } : {}),
       notChecked,
     })

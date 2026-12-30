@@ -3,7 +3,7 @@
 
 import type { Ctx } from "../../ctx.ts"
 import type { CheckResult } from "../checks.ts"
-import { scanFindingId } from "../factory-runtime/settled.ts"
+import { openFindings } from "../factory-runtime/settled.ts"
 import { leaveFinding } from "../factory-runtime/stage-findings.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { openFactoryItems, productMissing } from "../factory-runtime/verify-stage.ts"
@@ -62,8 +62,8 @@ async function redChecks(ctx: Ctx, task: Task, { checks }: Proven): Promise<Miss
 /** What the security scans found new in this change. */
 const scanFindings = ({ report }: Proven): MissingItem[] =>
   report.security.flatMap(({ kind, findings }) =>
-    findings.map(({ rule, path, line, message }) => ({
-      id: scanFindingId(kind, rule, path, message),
+    findings.map(({ id, path, line, message }) => ({
+      id: `finding:${id}`,
       what: `${kind} · ${path}:${line} · ${said(message)}`,
       leave: true,
     })),
@@ -172,7 +172,13 @@ export async function findingsNow(ctx: Ctx, task: Task, proven: Proven): Promise
 export async function missingItems(ctx: Ctx, task: Task, proven: Proven): Promise<MissingItem[]> {
   const scanned = newFindings(proven)
   // A scan that did not run finds nothing out, so nothing is over by it.
-  if (conclusive(proven.report)) await dropGone(ctx, task, new Set(scanned.map(({ id }) => id)))
+  if (conclusive(proven.report)) {
+    // A scan may be off in Settings and still run in the factory's own checks.
+    const there = openFindings(await pinnedRunOf(ctx, task)).filter(
+      ({ record }) => record.point !== "review",
+    )
+    await dropGone(ctx, task, new Set([...scanned, ...there].map(({ id }) => id)))
+  }
   const left = await leftNow(ctx, task)
   const suite = (await openFactoryItems(ctx, task, false)).filter(
     ({ source }) => source === "check",

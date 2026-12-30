@@ -2,12 +2,11 @@
 // finding holds the stage no longer; the person reads it with the reason at the final review.
 
 import { createHash } from "node:crypto"
-import {
-  type ComponentCheckRecord,
-  type FactoryReviewDef,
-  type QlCheckFinding,
-  type ResolvedFactoryRun,
-  STANDARD_FACTORY_ID,
+import type {
+  ComponentCheckRecord,
+  FactoryReviewDef,
+  QlCheckFinding,
+  ResolvedFactoryRun,
 } from "../../factory-contracts.ts"
 import { blockingFindings } from "./blocking-findings.ts"
 
@@ -37,32 +36,4 @@ export function holdsStage(
   const named = blocking.length > 0 ? blocking : record.findings
   if (named.length === 0 || record.findingsDropped > 0) return true
   return named.some((found) => !left.has(stageFindingId(review.id, found)))
-}
-
-export type StageFinding = {
-  id: string
-  review: FactoryReviewDef
-  record: ComponentCheckRecord
-  found: QlCheckFinding
-}
-
-/** What each of a factory's reviewers found when it last read the change. */
-export function stageFindings(run: ResolvedFactoryRun | null): StageFinding[] {
-  if (run === null || run.factoryId === STANDARD_FACTORY_ID) return []
-  const last = new Map<string, ComponentCheckRecord>()
-  for (const { checkRecords = [] } of run.attempts)
-    for (const record of checkRecords)
-      if (record.point === "review" && (record.outcome === "passed" || record.outcome === "failed"))
-        last.set(record.stepId, record)
-  return [...last].flatMap(([reviewId, record]) => {
-    const review = run.pinnedSpec.reviews[reviewId]
-    return review === undefined
-      ? []
-      : record.findings.map((found) => ({
-          id: stageFindingId(reviewId, found),
-          review,
-          record,
-          found,
-        }))
-  })
 }

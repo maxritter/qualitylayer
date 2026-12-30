@@ -10,12 +10,14 @@ import type {
   ResolvedFactoryRun,
   StageAttemptRecord,
 } from "../../factory-contracts.ts"
+import { leftNow } from "../done/left-open.ts"
 import { type Missing, refused } from "../next/refusal.ts"
 import { quotedBlock } from "../quoted.ts"
 import type { Task } from "../task/store.ts"
 import { computeCandidateProofDigest } from "./candidate-digest.ts"
 import { changedLine, foundBlock } from "./found-block.ts"
 import type { SuiteFact } from "./reducer.ts"
+import { settledCheck } from "./settled.ts"
 import { stageChange } from "./stage-reviews.ts"
 import { keepSuite, runStageSuite, suiteInputs, suiteOnRun } from "./stage-suite.ts"
 
@@ -65,13 +67,20 @@ function missedRefusal({ stage, attempt }: At, ran: StageSuiteRun) {
 }
 
 /** Red required checks of a stage that names no way for a red one: they hold it until they pass. */
-function redHere({ run, stage }: At, records: readonly ComponentCheckRecord[]) {
+function redHere(
+  { run, stage }: At,
+  records: readonly ComponentCheckRecord[],
+  left: ReadonlyMap<unknown, unknown>,
+) {
   if (stage.to.some((edge) => edge.fact === "suite.failed")) return []
   const steps = run.pinnedSpec.suites[stage.suite ?? ""]?.steps ?? []
   const holds = new Set(
     steps.filter((s) => s.required && s.onFail === "loop-to-implement").map(({ id }) => id),
   )
-  return records.filter((record) => record.outcome === "failed" && holds.has(record.stepId))
+  return records.filter(
+    (record) =>
+      record.outcome === "failed" && holds.has(record.stepId) && !settledCheck(record, left),
+  )
 }
 
 function redRefusal({ stage, attempt }: At, red: readonly ComponentCheckRecord[]) {
@@ -88,7 +97,7 @@ function redRefusal({ stage, attempt }: At, red: readonly ComponentCheckRecord[]
 /** Why the suite's results do not complete the stage, once they are kept; null when they do. */
 async function suiteHold(ctx: Ctx, task: Task, at: At, ran: StageSuiteRun) {
   const drifted = ran.treeDrifted && ran.fact !== "suite.failed"
-  const red = redHere(at, ran.records)
+  const red = redHere(at, ran.records, await leftNow(ctx, task))
   if (!drifted && ran.held.length + red.length === 0) return null
   const saved = await keepSuite(ctx, task, at.attempt.attemptId, ran)
   if (!saved.ok) return saved
@@ -109,7 +118,7 @@ export async function suiteResult(
   // Results that stand on this very code are not run twice; a red or held one is.
   const inputs = await suiteInputs(ctx, task, run, stage)
   const on = { digest: candidate.combinedDigest, inputs }
-  const { suite: kept } = await suiteOnRun(task, run, stage, on)
+  const { suite: kept } = await suiteOnRun(ctx, task, at, on)
   if (kept && kept.fact !== "suite.failed" && kept.held.length === 0)
     return ok({ records: kept.records, candidate, fact: kept.fact })
   const ran = await runStageSuite(ctx, task, { run, stage, change: await stageChange(ctx, task) })
@@ -118,7 +127,11 @@ export async function suiteResult(
     if (hold !== null) return hold
   }
   const why = notRun?.trim()
-  const held = new Set([...ran.held, ...redHere(at, ran.records)].map(({ stepId }) => stepId))
+  const held = new Set(
+    [...ran.held, ...redHere(at, ran.records, await leftNow(ctx, task))].map(
+      ({ stepId }) => stepId,
+    ),
+  )
   const records = ran.records.map((record) =>
     why && held.has(record.stepId)
       ? { ...record, reason: `${record.reason ?? `${record.summary}.`} The agent went on: ${why}` }

@@ -1,10 +1,12 @@
-// The name a finding is settled by (`done --leave "finding:…"`). It holds the text of the finding's own
-// lines: it stays while the code around it moves, and another secret, or a function that got worse, on
-// the same line of the same file is another finding, which the old reason does not cover.
+// The name a finding is settled by (`done --leave "finding:…"`). A security scan's holds the text of the
+// finding's own lines: it stays while the code around it moves, and another secret on the same line is
+// another finding, which the old reason does not cover. A code health hint's holds what it is about and
+// never its count, so the reason stays when the function or the file is edited again.
 
 import { createHash } from "node:crypto"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { aboutWholeFile, symbolOf } from "./introduced-match.ts"
 
 type Placed = { id: string; rule: string; path: string; line: number; message: string }
 
@@ -12,19 +14,52 @@ type Placed = { id: string; rule: string; path: string; line: number; message: s
 const nameOf = (parts: readonly string[]): string =>
   createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 8)
 
-/**
- * Each finding once, by its name. The same line at several places, a test key in a list of fixtures, is
- * one finding that says so: one reason settles it, and the person reads how often it stands there.
- */
-export async function named<T extends Placed & { endLine?: number }>(
+async function linesOf(
   ctx: Ctx,
   root: string,
-  findings: readonly T[],
-): Promise<T[]> {
+  findings: readonly Placed[],
+): Promise<Map<string, string[]>> {
   const texts = new Map<string, string[]>()
   for (const { path } of findings)
     if (!texts.has(path))
       texts.set(path, (await ctx.fs.readFile(join(root, path)).catch(() => "")).split("\n"))
+  return texts
+}
+
+/**
+ * Each code health hint by its rule, its file and the function it names, without the count. One that
+ * names no function goes by its first line; several of one name count from the top of the file.
+ */
+export async function namedHints<T extends Placed>(
+  ctx: Ctx,
+  root: string,
+  hints: readonly T[],
+): Promise<T[]> {
+  const texts = await linesOf(ctx, root, hints)
+  const seen = new Map<string, number>()
+  const ids = new Map<T, string>()
+  for (const hint of [...hints].sort((a, b) => a.line - b.line)) {
+    const { rule, path, line, message } = hint
+    const first = aboutWholeFile(rule) ? "" : (texts.get(path)?.[line - 1]?.trim() ?? "")
+    const parts = [rule, path, symbolOf(message) || first]
+    const key = JSON.stringify(parts)
+    const nth = (seen.get(key) ?? 0) + 1
+    seen.set(key, nth)
+    ids.set(hint, nameOf([...parts, String(nth)]))
+  }
+  return hints.map((hint) => ({ ...hint, id: ids.get(hint) ?? hint.id }))
+}
+
+/**
+ * Each finding once, by its name. The same line at several places, a test key in a list of fixtures, is
+ * one finding that says so: one reason settles it, and the person reads how often it stands there.
+ */
+async function named<T extends Placed & { endLine?: number }>(
+  ctx: Ctx,
+  root: string,
+  findings: readonly T[],
+): Promise<T[]> {
+  const texts = await linesOf(ctx, root, findings)
   const same = new Map<string, { finding: T; lines: number[] }>()
   for (const finding of findings) {
     const { rule, path, line, endLine = line, message } = finding

@@ -71,14 +71,19 @@ const HEADER_STANDING: Record<ReturnType<typeof standingWords>, string> = {
   "not merged yet": "Not merged yet.",
 }
 
-function standingHint({ uncommitted, pushTo, approvedHead, base }: LandingState): string | null {
+function standingHint({
+  uncommitted,
+  pushTo,
+  approvedHead,
+  base,
+}: LandingState): Pick<LandingHeader, "hint"> {
   if (uncommitted?.gone === true)
-    return "This checkout no longer changes them, and no commit holds them."
-  if (uncommitted !== undefined) return "A commit of your own counts too."
+    return { hint: "This checkout no longer changes them, and no commit holds them." }
+  if (uncommitted !== undefined) return { hint: "A commit of your own counts too." }
   if (pushTo !== undefined && approvedHead !== null)
-    return `Ends when ${pushTo} contains ${approvedHead.slice(0, 7)}.`
+    return { hint: `Ends when ${pushTo} contains ${approvedHead.slice(0, 7)}.` }
   // Git here is read, never fetched: a merge made on the web shows once the base is pulled.
-  return base === null ? null : `Merged on the web? Pull ${base} first.`
+  return base === null ? {} : { hint: `Merged on the web? Pull ${base} first.` }
 }
 
 function pullRequestHeader(task: Pick<TaskSummary, "stage" | "pullRequest">): LandingHeader | null {
@@ -103,7 +108,7 @@ function headerOf(life: PullRequestLife): LandingHeader | null {
     return outcome === null ? { line } : { line, hint: outcome }
   }
   if (life.hold) return { line: `${name} · on hold`, hint: life.hold.reason }
-  return life.number === null && life.url === "" ? { line: "Opening the pull request" } : null
+  return life.url === "" ? { line: "Opening the pull request" } : null
 }
 
 function landedHeader(landing: LandingState): LandingHeader | null {
@@ -112,20 +117,19 @@ function landedHeader(landing: LandingState): LandingHeader | null {
 }
 
 function standingHeader(landing: LandingState, word: string): LandingHeader {
-  const hint = standingHint(landing)
   return {
     line: `${word}. ${HEADER_STANDING[standingWords(landing)]}`,
-    ...(hint === null ? {} : { hint }),
+    ...standingHint(landing),
   }
 }
 
 /** Saved, and QualityLayer has not applied it yet. */
 function savedApprovalHeader(
-  task: Pick<TaskSummary, "stage" | "gate"> & Parameters<typeof factoryApproved>[0],
+  task: Pick<TaskSummary, "stage" | "gate" | "pullRequest"> & Parameters<typeof factoryApproved>[0],
 ): LandingHeader | null {
-  return hasUnsettledFinalApproval(task) || factoryApproved(task)
-    ? { line: `${approvedWord(task)}. Ready for a pull request.` }
-    : null
+  if (!hasUnsettledFinalApproval(task) && !factoryApproved(task)) return null
+  const next = task.pullRequest === undefined ? " Ready for a pull request." : ""
+  return { line: `${approvedWord(task)}.${next}` }
 }
 
 /**
@@ -167,7 +171,7 @@ export function shippedWord(
     task.shipped?.pr != null,
     task.review?.pr != null,
     task.shipped?.choice === "pull-request",
-    how !== undefined && !how.startsWith("approved"),
+    how?.startsWith("approved") === false,
   ]
   return signs.some(Boolean) ? "Shipped" : "Approved"
 }

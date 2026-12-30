@@ -18,7 +18,12 @@ import { BarMenu } from "../../shell/bar-slots.tsx"
 import { approvalMessage } from "../../shell/landing-state.ts"
 import { approvedWord } from "../../shell/landing-words.ts"
 import { finalApproved, landingHeader, landingOf, prOpen, sinceWords } from "../../shell/lines.ts"
-import { CreatePrSheet, canCreatePullRequest, factoryApproved } from "./CreatePrSheet.tsx"
+import {
+  CreatePrSheet,
+  canCreatePullRequest,
+  factoryApproved,
+  requestMove,
+} from "./CreatePrSheet.tsx"
 import { LandingDiffDialog } from "./LandingDiffDialog.tsx"
 
 /** Whether the header has something to say about this task after its approval. */
@@ -26,13 +31,13 @@ export const landingActionsShow = (task: TaskDetail): boolean => landingHeader(t
 
 type SlotProps = { surface: TaskSurfaceProps }
 
-function CreatePullRequest({ onClick }: { onClick: () => void }) {
+function CreatePullRequest({ words, onClick }: { words: string; onClick: () => void }) {
   const watchOnly = useWatchOnly()
   return (
     <WatchOnlyHint on={watchOnly}>
       <Button disabled={watchOnly} data-testid="open-create-pr-sheet" onClick={onClick}>
         <GitPullRequestIcon size={14} aria-hidden="true" />
-        Create pull request
+        {words}
       </Button>
     </WatchOnlyHint>
   )
@@ -78,6 +83,7 @@ function SinceApproval({ surface }: SlotProps) {
 /** The one button that goes with the line; none where nothing is left to do here. */
 function Move({ surface, create }: SlotProps & { create: () => void }): ReactNode {
   const { task } = surface
+  if (createsRequest(task)) return <CreatePullRequest words={requestMove(task)} onClick={create} />
   const request = currentRequest(task.pullRequest)
   if (prOpen(task) && request?.url)
     return (
@@ -98,7 +104,7 @@ function Move({ surface, create }: SlotProps & { create: () => void }): ReactNod
         Start a follow-up
       </Button>
     )
-  return createsRequest(task) ? <CreatePullRequest onClick={create} /> : null
+  return null
 }
 
 const createsRequest = (task: TaskDetail): boolean =>

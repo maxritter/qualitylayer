@@ -79,7 +79,10 @@ function staysOpen(facts: StopFacts | null, opened: boolean): string {
   const smaller = opened ? (facts.smaller ?? []).map(({ what }) => what) : []
   return [
     also,
-    block("This stays open. Tell them each with its reason, before they decide:", left),
+    block(
+      'This stays open. Tell them each with its reason, before they decide. One you fixed meanwhile: `qualitylayer done --fixed "<the id you left it by>"`.',
+      left,
+    ),
     block(
       "Smaller findings hold nothing up. Fix them now and run `qualitylayer done` again, or tell the person about them:",
       smaller,

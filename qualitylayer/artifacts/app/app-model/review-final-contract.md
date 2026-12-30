@@ -20,7 +20,7 @@ Commits and edits after the approval ask for nothing (Max, 29 December 2026). Th
 
 Mark as merged and Approve change send the approval scope actually displayed: task, approved head, base, branch and approval cycle. The server rechecks that witness under the landing-record lock; an intervening approval, including the same head in a new cycle or a new unknown-record cycle, refuses a stale action. Approve change reads the branch tip again under that lock. Repeating an already completed action in its unchanged cycle remains a no-op.
 
-While a pull request is open, its checks and comments are the task's last list, under a card only for what waits on the person.
+While a pull request is open, its checks and comments are the task's last list. Above it stands that it is open and that nothing waits, or a card that counts what waits on the person, with Not now. What waits is said once, in its row, which stands open (30 December 2026). Put on hold stands only without that card.
 
 Approve in the App is one button without a menu and never pushes, wherever it is drawn. A push is a click of its own: Create pull request, Push the fix, or Request review on GitHub…. Each names what it sends and where, and sends nothing else. In the agent's chat the person's words do the same (Workflow model, answer-authority-contract.md, *Any words of the person decide*). An approval given there keeps their message: the words that say it is approved, in the task's first row and after the final approval, show it as their tooltip. A pending final approval can be given when the build has no readable verdict; missing checks remain unverified.
 
@@ -35,5 +35,5 @@ Approve in the App is one button without a menu and never pushes, wherever it is
 - The line of facts tells a check red before this change from one that is still red. A click shows why the agents could not fix it. On a review, the counts of points and checks open their lists.
 - Comments on a review of its own are "Sent to the agent"; at other stops they go with the decision.
 - Screens side by side stands there for every recorded screen, also one that no row of the proof names.
-- Where the agent drew no page for the result, it reads as a pull request in plain text: why, what changed, what stays open (demo moment `verify-plain`). The approved plan never stands there again. A result that could not be shown and a check left red each carry the agent's reason (`verify-left`).
+- Where the agent drew no page for the result, it reads as a pull request in plain text (demo moment `verify-plain`): what the agent wrote on top of `02-implement.md`, else the slices, then at most four pictures by their file's name, before beside after, then what stays open. Only where the agent wrote nothing does the plan's summary say why. The approved plan never stands there again. A result that could not be shown and a check left red each carry the agent's reason (`verify-left`).
 - **How it was proven:** a count. Below it one row for each result that is still open; a click on the count shows those that hold. What proves every row alike is said once, above them. A click opens what proves it, with the reviewer's own words.

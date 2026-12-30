@@ -23,15 +23,16 @@ async function approvalTaken(ctx: Ctx, task: Task): Promise<void> {
 
 /**
  * The task as its page shows it, once the person asked for its pull request: by the choice that opens
- * it in the dialog of this session, or in words of theirs.
+ * it in the dialog of this session, or in words of theirs. One that is open already (`opened`) they may
+ * have asked for at any time since the task began.
  */
-export async function askedFor(ctx: Ctx, quote: string | undefined) {
+export async function askedFor(ctx: Ctx, quote: string | undefined, opened = false) {
   const own = await requireOwnTask(ctx)
   if (own.ok && own.data.stage !== "shipped") await approvalTaken(ctx, own.data)
   const shown = await shownTask(ctx)
   if (!shown.ok) return shown
   const { task } = shown.data
-  const what = "creates a pull request"
+  const what = opened ? "names the task's pull request" : "creates a pull request"
   const caller = whoDecides(ctx, what)
   if (caller.ok && caller.data !== null && (await requestPicked(ctx, task, caller.data)))
     return shown
@@ -39,7 +40,7 @@ export async function askedFor(ctx: Ctx, quote: string | undefined) {
     quote,
     what,
     about: aboutTask(ctx, task),
-    since: await askableSince(ctx, task),
+    since: opened ? task.created : await askableSince(ctx, task),
     judged: true,
   })
   return allowed.ok ? shown : allowed

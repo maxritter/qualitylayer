@@ -1,7 +1,7 @@
 // The fold row under a project's open tasks: its chevron sits in the rows' mark column, then each kind of
-// past task as icon, word and count (Settled, Shipped, Archived). With three kinds, or a sidebar under
-// 240 px (the stylesheet's container query), the words give way to icons and counts; the tooltip and the
-// accessible label keep them in full.
+// past task as icon, word and count (Settled, Shipped, Archived). With three kinds, or two in a sidebar
+// under 240 px (the stylesheet's container query), the words give way to icons and counts; the tooltip
+// and the accessible label keep them in full.
 
 import { ArchiveIcon, ChevronRightIcon, CircleCheckBigIcon, GitMergeIcon } from "lucide-react"
 import type { ReactNode } from "react"
@@ -26,7 +26,7 @@ export function FoldRow({
   return (
     <button
       type="button"
-      className={`pj-fold ses-past${parts.length > 2 ? " narrow" : ""}`}
+      className={`pj-fold ses-past${parts.length > 2 ? " narrow" : parts.length === 1 ? " one" : ""}`}
       aria-expanded={open}
       aria-label={`${open ? "Hide" : "Show"} ${said.join(", ")}`}
       title={said.join(" · ").replace(/^./, (first) => first.toUpperCase())}

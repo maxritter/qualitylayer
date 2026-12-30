@@ -34,7 +34,7 @@ Or tell your agent: "create a PR for this". It does the same with the files you 
 
 On GitHub.com, QualityLayer finds the pull request by its branch and reads its checks, reviewers and comments through `gh` every two minutes while the App is open. With the App closed, the task stays open until a pull or fetch brings the merge into local Git, or you mark it merged.
 
-On another host, your agent commits and pushes, then opens the request with a tool you use there, such as `bkt` or `glab`, or gives you the page and the text. Tell it the address ("the pull request is at …") and the task links to it.
+On another host, your agent commits and pushes, then opens the request with a tool you use there, such as `bkt` or `glab`, or gives you the page and the text. Tell it the address ("the pull request is at …") and the task links to it, also while the change is still being built; your approval stays a step of its own. Approved files that are not in it yet go there with **Push to the pull request**.
 
 - **Bitbucket Data Center** is then followed like GitHub, through your own signed-in `bkt`: builds, comments, approvals, what keeps it from merging, and the merge. An approval that a push took away is shown as such.
 - **Any other host, or no `bkt`:** the App says that the pull request is not followed here and what would change that. Checks and comments show only on the host, and the task ends when the merge reaches your local Git.

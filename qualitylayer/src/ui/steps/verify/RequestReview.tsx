@@ -156,7 +156,9 @@ export function RequestReview({
   const [sending, setSending] = useState(false)
   const [portable, setPortable] = useState(false)
 
-  if (!state || state.state === "approved" || task.pullRequest?.state === "merged") return null
+  if (!state || state.state === "approved") return null
+  // A request that is open already is not offered a second time.
+  if (task.pullRequest !== undefined && !state.sent) return null
   const { destination } = state
   if (destination && (portable || destination.host !== "github.com"))
     return (

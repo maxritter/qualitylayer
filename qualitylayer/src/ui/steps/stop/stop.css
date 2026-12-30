@@ -284,6 +284,11 @@
     max-width: 820px;
     min-width: 0;
   }
+  /* A whole window would fill the page; Screens shows it large. */
+  .stop-document .page img {
+    width: auto;
+    max-height: 380px;
+  }
   .stop-document :is(.page, .stop-proof-section, .stop-component) h2 {
     margin: 26px 0 6px;
     padding: 0;

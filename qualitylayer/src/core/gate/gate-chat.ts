@@ -4,6 +4,7 @@ import { taskLink } from "../automations/payload.ts"
 import { clockSecond } from "../clock-time.ts"
 import { describePictured } from "../ship/pr-body.ts"
 import { pictureLink } from "../ship/pr-pictures.ts"
+import { readPullRequestRecord } from "../ship/pr-record.ts"
 import { pullRequestPossible } from "../ship/pull-request.ts"
 import { pushTarget } from "../ship/push-target.ts"
 import {
@@ -69,7 +70,9 @@ export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<
   if (target !== FINAL) return []
   const places = open?.pushTo?.to ?? []
   const prChoice =
-    places.length > 0 && (await pullRequestPossible(ctx, task))
+    places.length > 0 &&
+    (await readPullRequestRecord(ctx, task))?.state !== "open" &&
+    (await pullRequestPossible(ctx, task))
       ? [
           {
             label: APPROVE_PULL_REQUEST,

@@ -28,7 +28,7 @@ export { checkedScreenPng, citedEvidence, recordEvidence, recordScreen, screenRo
 /** What a capture of a planned screen is recorded from; the file, digest and time are made here. */
 export type ScreenInput = Omit<ScreenRow, "kind" | "file" | "shotDigest" | "at">
 /** What an added picture or output is recorded from. */
-export type EvidenceInput = EvidenceSource & TakenOn & { kind: EvidenceKind }
+export type EvidenceInput = EvidenceSource & TakenOn & { kind: EvidenceKind; name?: string }
 export type ScreenSurface = {
   key: string
   width: number

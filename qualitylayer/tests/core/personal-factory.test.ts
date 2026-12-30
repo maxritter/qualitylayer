@@ -20,6 +20,8 @@ import { roundLimits } from "../../src/core/factory-runtime/round-contract.ts"
 import { settledRecords } from "../../src/core/factory-runtime/settled.ts"
 import { stageFindingId } from "../../src/core/factory-runtime/stage-findings.ts"
 import { stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
+import { stopProof } from "../../src/core/stop/proof.ts"
+import { finalStop } from "../../src/core/stop/stops.ts"
 import { gateKeyOf } from "../../src/core/task/factory-transition.ts"
 import { takeoverTask } from "../../src/core/task/takeover.ts"
 import { realCtx } from "../../src/ctx.ts"
@@ -41,6 +43,7 @@ import { stageView } from "../../src/ui/steps/stage-view.ts"
 import { agentChat } from "../helpers/agentChat.ts"
 import { replyInstructions } from "../helpers/brief.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
+import { installFakeQlty } from "../helpers/fakeQlty.ts"
 import { approve, cleanWorlds, unwrap, world } from "../helpers/stopWorld.ts"
 import { replaceBody } from "../helpers/taskDocs.ts"
 
@@ -217,7 +220,7 @@ x-qualitylayer:
   triggers: { from: [new-task], localActivation: required }
   checks:
     suites:
-      gate: { label: Our gate, steps: [{ id: fixed, run: "test -f fixed.txt", required: true, onFail: loop-to-implement }, { id: keys, use: betterleaks, required: true, onFail: loop-to-implement }] }
+      gate: { label: Our gate, steps: [{ id: fixed, run: "test -f fixed.txt", required: true, onFail: loop-to-implement }, { id: keys, use: betterleaks, required: true, onFail: loop-to-implement }, { id: health, use: qlty, required: false, onFail: evidence-only }] }
   reviews:
     tone: { kind: code, label: Tone review, mode: always, worker: reader, required: true, fallback: { otherwise: fresh-session } }
 blueprint:
@@ -305,6 +308,7 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   const scanner = scannerPath(w.ctx, "betterleaks") as string
   await mkdir(dirname(scanner), { recursive: true })
   fakeExecutable(dirname(scanner), basename(scanner, ".exe"), SCANNER)
+  await installFakeQlty(w.ctx)
   const started = unwrap(
     await startTaskCmd(w.ctx, ["Greet people", "--factory", "lane", "--app"]),
   ) as Record<string, string>
@@ -343,13 +347,26 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
     expect(decided).toMatchObject({ ok: true, applied: true })
   }
 
-  await Bun.write(join(w.cwd, "greet.ts"), "export const greet = () => 'Hello'\n")
+  // The factory gets a review while the task runs: said once, by name, and the task keeps its own.
+  const legal = "    legal: { kind: code, label: Legal review, mode: always, worker: reader }\n"
+  await put("factory.yaml", LANE.replace("  reviews:\n", `  reviews:\n${legal}`))
+  const where = async () => (unwrap(await nextCmd(w.ctx, [])) as { message: string }).message
+  expect(await where()).toContain(
+    "Lane changed since this task started (new: review “Legal review”)",
+  )
+  expect(await where()).not.toContain("Legal review")
+
+  await Bun.write(
+    join(w.cwd, "greet.ts"),
+    "export const greet = () => 'Hello'\n// hint 20 greet\n// hint 30 greetAll\n",
+  )
+  Bun.spawnSync(["git", "commit", "-q", "--allow-empty", "-m", "Say it"], { cwd: w.cwd })
   await tried("changes-requested")
   await tried("approved")
   // The check fails: the change is back in the build with the reason, and nothing else ran.
   const red = await done()
   expect(red).toMatchObject({ kind: "stage", stage: "Build", then_do: "qualitylayer done" })
-  expect(red.say).toContain("Our checks: 1 failed")
+  expect(red.say).toContain("Our checks: 2 failed, 1 passed")
   expect(red.instructions).toContain("Build it our way.")
   await Bun.write(join(w.cwd, "fixed.txt"), "yes\n")
   const leave = (what: string, why = "Names are private.") =>
@@ -533,6 +550,22 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
     { what: "Tone review, low: is short (greet.ts:1)", why: "Names are private." },
   ])
   expect(JSON.stringify([text, sign, decided])).not.toContain("qualitylayer verify")
+
+  // Fixed after all, and no review is due that reads it: the agent says so in a new reason. The code
+  // health this factory only shows was never missing, and the person still reads it.
+  const noted = (await done("--fixed", id)) as unknown as { missing: { id: string }[] }
+  expect(noted.missing.map((each) => each.id)).toEqual([id, "point:1"])
+  await leave("point:1", "Seen in the shell.")
+  unwrap(await leave(id, "Fixed: it names them. Not read again."))
+  const ready = await done()
+  expect(ready.kind).toBe("ready")
+  expect(ready.say).toContain("Fixed: it names them. Not read again.")
+  const result = await Bun.file(join(dir, "03-verify.md")).text()
+  expect(result).toContain("2 code health hints in one file")
+  const finished = await w.load(slug)
+  const stop = await finalStop(w.ctx, finished)
+  // The one that failed is the secret left as an example.
+  expect(stop && (await stopProof(w.ctx, finished, stop)).facts?.checks?.failed).toBe(1)
 }, 60_000)
 
 const LANE_PLAN = `# Greet people

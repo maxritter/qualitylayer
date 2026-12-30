@@ -196,6 +196,10 @@
     accent-color: var(--ql-mint);
     margin-right: 6px;
   }
+  .page li:has(> input[type="checkbox"]:first-child) {
+    margin-left: -18px;
+    list-style: none;
+  }
   .page hr {
     border: 0;
     border-top: 1px solid var(--ql-line);

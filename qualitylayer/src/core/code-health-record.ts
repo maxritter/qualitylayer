@@ -4,19 +4,28 @@
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import type { Task } from "./task/store.ts"
-import type { CodeHealthLane } from "./verify-code-health.ts"
+import type { CodeHealthLane, IntroducedFinding } from "./verify-code-health.ts"
 
-export type CodeHealthRecord = Pick<CodeHealthLane, "state" | "reason"> & { at: number }
+export type CodeHealthRecord = Pick<CodeHealthLane, "state" | "reason"> & {
+  at: number
+  /** What the change added or worsened. */
+  introduced?: IntroducedFinding[]
+}
 
 const recordPath = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "code-health.json")
 
 export async function keepCodeHealth(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
-  { state, reason }: CodeHealthLane,
+  { state, reason, introduced }: CodeHealthLane,
 ): Promise<void> {
   try {
-    const record: CodeHealthRecord = { at: ctx.clock.now(), state, ...(reason ? { reason } : {}) }
+    const record: CodeHealthRecord = {
+      at: ctx.clock.now(),
+      state,
+      introduced,
+      ...(reason ? { reason } : {}),
+    }
     await ctx.fs.mkdir(task.runtimeDir)
     await ctx.fs.atomicWrite(recordPath(task), `${JSON.stringify(record)}\n`)
   } catch {

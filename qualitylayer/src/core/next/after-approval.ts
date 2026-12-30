@@ -39,7 +39,7 @@ export async function afterApproval(
   const step = shipped ? await requestStep(ctx, task) : null
   if (step === "follow")
     return {
-      message: "The change is approved, and the App opens its pull request.",
+      message: "The change is approved. What follows is its pull request.",
       then_do: shipCommand(task.slug),
     }
   const change = (await readGate(ctx, task))?.approvedChange

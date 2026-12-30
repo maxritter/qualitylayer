@@ -83,6 +83,8 @@ export type ScreenRow = EvidenceSource & {
 /** A picture or a terminal output added with `evidence add`; always stored, never an attempt. */
 export type AddedRow = EvidenceSource & {
   kind: EvidenceKind
+  /** What the file was called where the agent took it: "limit-before". */
+  name?: string
   /** `evidence/screen-<hex>.png` for a picture, `records/output-<hex>.txt` for an output. */
   file: string
   shotDigest: string

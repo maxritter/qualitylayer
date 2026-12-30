@@ -1034,6 +1034,11 @@ export type ResolvedFactoryRun = {
   factoryId: string
   factoryName: string
   definitionDigest: string
+  /**
+   * The digest of the factory's own files as they were at the start.
+   * Until version 18: absent in runs that started before 16.1.1.
+   */
+  filesDigest?: string
   gitHeadAtStart: string | null
   dirtyFactoryFiles: readonly string[]
   trigger:

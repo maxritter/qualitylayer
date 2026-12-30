@@ -4,7 +4,6 @@
 import { afterAll, expect, test } from "bun:test"
 import { mkdir, writeFile } from "node:fs/promises"
 import { delimiter, join } from "node:path"
-import { renderToStaticMarkup } from "react-dom/server"
 import { prCmd } from "../../src/cli/commands/pr.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import type { RunRecord } from "../../src/core/run/contracts.ts"
@@ -30,7 +29,6 @@ import {
   resetPullRequestSchedule,
 } from "../../src/server/pull-request-poll.ts"
 import { pullRequestItems } from "../../src/ui/steps/progress/pull-request-items.ts"
-import { buildWaitingEntries } from "../../src/ui/turn/PullRequestTurnParts.tsx"
 import { BITBUCKET, installFakeBkt } from "../helpers/fakeBkt.ts"
 import { atTerminal } from "../helpers/processesAbove.ts"
 import { cleanWorlds, unwrap, world } from "../helpers/stopWorld.ts"
@@ -171,7 +169,10 @@ test.skipIf(process.platform === "win32")(
 
     says({ head: FIRST, builds: { ci: "INPROGRESS" }, reviewers: { anna: "UNAPPROVED" } })
     expect(lifeWords(await read())).toBe("Pull request · open · checks running")
+    // The agent watches it from the build on.
+    await patchReadme(ctx, task, { stage: "implement" })
     expect(await watch()).toMatchObject({ status: "pending", running: ["ci"] })
+    await patchReadme(ctx, task, { stage: "shipped" })
 
     says({ builds: { ci: "FAILED" } })
     // The agent that just watched is on it: only `pr watch` tells it.
@@ -272,8 +273,13 @@ test.skipIf(process.platform === "win32")(
     life = await read()
     expect([life.state, life.unread]).toEqual(["merged", undefined])
     expect(waitingWords(life)).toBe("Pull request · Rollout: EU: sign in to the cluster")
-    const card = renderToStaticMarkup(buildWaitingEntries(life).map(({ node }) => node))
-    expect(card).toContain("<b>Rollout: EU</b></div><p>sign in to the cluster</p>")
+    expect(pullRequestItems(life)).toContainEqual(
+      expect.objectContaining({
+        title: "Rollout: EU",
+        open: true,
+        detail: { text: "sign in to the cluster" },
+      }),
+    )
     const sayings = told.length
     await gate("rollout", 0, "3 of 3 pods", MERGED)
     expect(await watch()).toMatchObject({ status: "merged" })

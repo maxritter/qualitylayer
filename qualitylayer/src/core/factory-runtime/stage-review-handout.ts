@@ -19,6 +19,7 @@ import { briefDocuments, briefText, type Helper, salt } from "../briefs.ts"
 import { readerPackage } from "../build-package.ts"
 import { leftNow } from "../done/left-open.ts"
 import { answerSection, REVIEW_RULES } from "../done/review-briefs.ts"
+import { stageFixesToRead } from "../done/said-fixed.ts"
 import { taskDiffCommand } from "../git/task-change.ts"
 import { ticketSection } from "../integrations/ticket-file.ts"
 import { changeSection } from "../review/cross-diff.ts"
@@ -85,6 +86,18 @@ const liveSection = (live: ForReviews | undefined): string => live?.section ?? "
 const questionSection = (run: ResolvedFactoryRun, review: FactoryReviewDef, writes = "") =>
   `## What to look for\n\n${reviewLabel(review)}: ${questionOf(run, review)}${writes}`
 
+const earlierSection = async (
+  ctx: Ctx,
+  task: Task,
+  run: ResolvedFactoryRun,
+  { review, moved }: Pick<Reviewed, "review" | "moved">,
+): Promise<string> =>
+  earlierFindings(run, review.id, {
+    left: await leftNow(ctx, task),
+    fixes: await stageFixesToRead(ctx, task, run),
+    moved,
+  })
+
 /** The same review for another agent: some have no Git, so the change is written to a file. */
 async function outsideBrief(
   ctx: Ctx,
@@ -99,7 +112,7 @@ async function outsideBrief(
     await ticketSection(ctx, task),
     await changeSection(ctx, task, `${change.base}...HEAD`),
     liveSection(live),
-    earlierFindings(run, review.id, await leftNow(ctx, task), moved),
+    await earlierSection(ctx, task, run, { review, moved }),
     ANSWER_SECTION,
     `The repository is \`${task.repoRoot}\`. Change no file.`,
   ]
@@ -126,7 +139,7 @@ async function reviewerBrief(
     await ticketSection(ctx, task),
     `## Your change\n\nThe repository is \`${task.repoRoot}\`. The change is \`${diff}\`. It touches ${change.files.length} ${change.files.length === 1 ? "file" : "files"}.`,
     liveSection(live),
-    earlierFindings(run, review.id, await leftNow(ctx, task), moved),
+    await earlierSection(ctx, task, run, { review, moved }),
     `## Rules\n\n${REVIEW_RULES}`,
     await answerSection(ctx, task, id, { points: false, rated: true }),
   ]

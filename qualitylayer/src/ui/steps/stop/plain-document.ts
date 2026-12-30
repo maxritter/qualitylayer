@@ -4,6 +4,7 @@
 
 import { withoutNotes } from "../../../core/spans.ts"
 import { stripFrontmatter } from "../../reader/doc-markdown.ts"
+import { sectionWords } from "../../section-words.ts"
 
 /** The sections of a document the lines above it hold already. */
 export const IN_LINES: readonly string[] = ["Decided with you", "Reviews"]
@@ -32,10 +33,20 @@ const withoutRepeats = (markdown: string) =>
 
 const PROOF_TITLE = "Done means"
 
+/** What QualityLayer writes where there is nothing to say. */
+const NOTHING = /^(?:No decision yet\.|\*\*Trust boundary:\*\* none)[^\S\n]*\n?/gm
+
 /** Whether a part says anything; an artifact or a diagram is said too. */
 const says = (markdown: string): boolean =>
   /<!--\s*ql:artifact\b/.test(markdown) ||
   withoutNotes(markdown.replace(/^##[^\n]*\n?/, "")).trim() !== ""
+
+/** A step's file as it is read whole: without sections that hold nothing. */
+export const withoutEmpty = (markdown: string): string =>
+  partsOf(markdown.replace(NOTHING, ""))
+    .filter(({ title, markdown: text }) => title === null || says(text))
+    .map(({ markdown: text }) => text)
+    .join("\n")
 
 export type PlainDocument = {
   /** What stands before and after the points with their proof; one text when they are not cut out. */
@@ -58,7 +69,7 @@ export function plainDocument(
     proofHeading: string
   },
 ): PlainDocument {
-  const parts = partsOf(withoutRepeats(markdown)).filter(
+  const parts = partsOf(withoutRepeats(markdown).replace(NOTHING, "")).filter(
     ({ title, markdown: text }) =>
       title === null || (!leaveOut.includes(title) && (title === PROOF_TITLE || says(text))),
   )
@@ -68,7 +79,9 @@ export function plainDocument(
       .map((part) =>
         part.title === PROOF_TITLE
           ? part.markdown.replace(/^##[^\n]*/, `## ${proofHeading}`)
-          : part.markdown,
+          : part.title === null
+            ? part.markdown
+            : part.markdown.replace(/^##[^\n]*/, `## ${sectionWords(part.title)}`),
       )
       .join("\n")
       .trim()

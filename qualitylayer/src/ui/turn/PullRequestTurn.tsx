@@ -3,18 +3,12 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { launchAgent, stagePrompt } from "../../core/run/launch-spec.ts"
 import { forgeNameOf } from "../../core/ship/pr-address.ts"
 import { currentRequest } from "../../core/ship/pr-merge-order.ts"
 import { fixWords, isWaiting, type PullRequestLife } from "../../core/ship/pr-words.ts"
 import type { Api, TaskDetail } from "../api.ts"
-import { ContinueCommand } from "./ContinueCommand.tsx"
-import { buildWaitingEntries } from "./PullRequestTurnParts.tsx"
 import { TurnLabel } from "./TurnLabel.tsx"
 
-const SAID_FITS = 4
-const SAID_SHOWN = 2
-const shownOf = (count: number) => (count > SAID_FITS ? SAID_SHOWN : count)
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** What waits, in a title: "2 threads and 1 failing check wait on you". */
@@ -39,46 +33,6 @@ export function waitingTitle(life: PullRequestLife): string {
 /** Something of what waits is work for the agent; a gate that needs the person alone is not. */
 const forAgent = ({ waiting: { threads, failing, changes, conflict } }: PullRequestLife) =>
   threads + failing > 0 || changes || conflict === true
-
-function WaitingBody({
-  task,
-  life,
-  command,
-}: {
-  task: TaskDetail
-  life: PullRequestLife
-  command: string
-}) {
-  const [all, setAll] = useState(false)
-  const entries = buildWaitingEntries(life)
-  const limit = shownOf(entries.length)
-  return (
-    <div className="pr-turn-b">
-      <ul className="pr-said-list" aria-label="What waits on you">
-        {(all ? entries : entries.slice(0, limit)).map((entry) => entry.node)}
-        {entries.length > limit ? (
-          <li className="pr-said-more">
-            <button type="button" className="q-link" onClick={() => setAll(!all)}>
-              {all ? "Show fewer" : `Show all ${entries.length}`}
-            </button>
-          </li>
-        ) : null}
-      </ul>
-      {forAgent(life) ? (
-        <>
-          <p className="pr-in">
-            In your agent, in <code>{task.projectName}</code>
-          </p>
-          <ContinueCommand
-            command={command}
-            testId="review-command"
-            copiedMessage="Copied. Paste it in your agent."
-          />
-        </>
-      ) : null}
-    </div>
-  )
-}
 
 function WaitingFooter({
   life,
@@ -157,7 +111,7 @@ async function performPullRequestAction(
   }
 }
 
-/** The Your turn card: what waits, the command for the agent, Not now, Push the fix. */
+/** The Your turn card: how much waits, Not now, Push the fix. The open rows under it say what. */
 function Waiting({
   task,
   life,
@@ -173,11 +127,6 @@ function Waiting({
   const [error, setError] = useState<string | null>(null)
   const w = life.waiting
   const asking = forAgent(life) || w.person !== undefined
-  const command = stagePrompt(
-    launchAgent(task.session?.agent ?? "claude-code"),
-    task.slug,
-    "verify",
-  )
   const act = async (what: "push" | "leave") => {
     setBusy(what)
     setError(null)
@@ -203,7 +152,6 @@ function Waiting({
           </p>
         )}
       </header>
-      {asking ? <WaitingBody task={task} life={life} command={command} /> : null}
       {error !== null ? (
         <p className="pr-error" role="alert">
           {error}

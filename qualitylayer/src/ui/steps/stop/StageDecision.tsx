@@ -10,7 +10,7 @@ import type { ResolvedFactoryRun } from "../../../factory-contracts.ts"
 import type { Api, TaskDetail } from "../../api.ts"
 import { useMainShortcut } from "../../kit/StepLine.tsx"
 import { useWatchOnly, WatchOnlyHint } from "../../kit/WatchOnly.tsx"
-import { CreatePrSheet, canCreatePullRequest } from "../verify/CreatePrSheet.tsx"
+import { CreatePrSheet, canCreatePullRequest, requestMove } from "../verify/CreatePrSheet.tsx"
 import { pageComments } from "./page-comments.ts"
 import { RequestChanges } from "./RequestChanges.tsx"
 import { seenPage } from "./seen-page.ts"
@@ -132,7 +132,7 @@ export function StageDecision({
                 onClick={() => setPrOpen(true)}
               >
                 <GitPullRequestIcon size={14} aria-hidden="true" />
-                Create pull request
+                {requestMove(task)}
               </Button>
             </WatchOnlyHint>
           ) : null}

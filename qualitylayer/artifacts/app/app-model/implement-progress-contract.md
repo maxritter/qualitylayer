@@ -8,12 +8,12 @@ The pages are the Workflow model's (`implement.html`; code `src/ui/steps/impleme
 - **What it is at** stands at the first open task, with the agent's mark: what it does there ("Editing limits.ts"), its last sentences with their times, and its helpers by what they were given to do. Once every task is ticked it stands below the slices.
 - **Without slices** (a small fix, an agent that writes none) what it is at stands alone, large: the current entry of its own to-do list, else its last sentence, else "Claude Code builds the change". Its own list stands around that line, done above, to come below; five or more entries on a side fold into one row ("5 steps done"). An agent that keeps no list shows none.
 - **Beside it:** the changed files, the largest change first, each opening Code at that file, and the approved page, small, which opens the Plan.
-- Standing still, it says why and what happens next: "Stopped at 14:07 · the work so far is kept", "Paused at its usage limit · goes on by itself at 15:00" (demo moment `impl-limit`), "Goes on once you answered".
+- Standing still, it says why and what happens next: "Stopped at 14:07 · the work so far is kept", "Paused at its usage limit · goes on by itself at 15:00" (demo moment `impl-limit`), "Goes on once you answered". A pause that ends by itself is no Needs you: Home and the sidebar show it under Running, without colour.
 - After the build the slices, the changed files and the approved page stay. A build of 16.0 shows its slices the same way, and below them what it decided.
 
 ## Verify, while agents check
 
-The same look: what runs now ("Running the project's checks", "A fresh reviewer checks the change"), then the checks and reviewers, first what runs, then what waits, then what is done. Beside them stand **What it must do** with the results that hold so far, and the approved page.
+The same look: what runs now ("Running the project's checks", "A fresh reviewer checks the change"), then the checks and reviewers, first what runs, then what waits, then what is done. Of what the agent said, the newest sentence leads and one earlier stands below. Beside them stand **What it must do** with how many results hold so far (*4 of 6 so far*: a reviewer may still say no), and the approved page.
 
 ## What waits for the person
 

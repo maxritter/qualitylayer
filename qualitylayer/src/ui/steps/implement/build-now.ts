@@ -239,8 +239,11 @@ export function checkNow(
 }
 
 /** Its last sentences, the newest first, without the one the page already leads with. */
-export const saidBefore = ({ said, title }: BuildNow): SaidLine[] =>
-  said.filter(({ line }) => line !== title).reverse()
+export const saidBefore = ({ said, title }: BuildNow, most = said.length): SaidLine[] =>
+  said
+    .filter(({ line }) => line !== title)
+    .reverse()
+    .slice(0, most)
 
 export type BuildHelper = {
   id: string

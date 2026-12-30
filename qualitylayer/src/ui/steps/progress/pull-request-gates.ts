@@ -12,21 +12,24 @@ const GATE: Record<PrGate["state"], Pick<StageItem, "state" | "word">> = {
   person: { state: "waiting", word: "waits for you" },
 }
 
+/** A gate as it stands; what only the person can get further is open with the reason. */
+function gateRow({ id, name, state, reason, log }: PrGate, fixing: boolean): StageItem {
+  const row = { key: `gate-${id}`, title: name, ...GATE[state] }
+  if (state === "person")
+    return { ...row, open: true, detail: { text: reason || "Only you can get this further." } }
+  const failed = state === "failed"
+  return {
+    ...row,
+    ...(failed && fixing ? { state: "fixing" as const } : {}),
+    ...(failed && !fixing && log ? { open: true } : {}),
+    ...(reason ? { gist: reason } : {}),
+    ...(log ? { detail: { output: log } } : {}),
+  }
+}
+
 /** The factory's own gates after the builds and the merge: the ones whose turn it is, then those to come. */
 export const gateRows = (life: PullRequestLife, fixing: boolean): StageItem[] => [
-  ...gatesNow(life).map((gate): StageItem => {
-    const { id, name, state, reason, log } = gate
-    const row = GATE[state]
-    return {
-      key: `gate-${id}`,
-      title: name,
-      ...row,
-      ...(state === "failed" && fixing ? { state: "fixing" as const } : {}),
-      // What waits for the person is said in the card above the list.
-      ...(reason && state !== "person" ? { gist: reason } : {}),
-      ...(log ? { detail: { output: log } } : {}),
-    }
-  }),
+  ...gatesNow(life).map((gate) => gateRow(gate, fixing)),
   ...(life.gates ?? [])
     .filter((gate) => life.state === "open" && !gateDue(gate, life))
     .map(({ id, name, after }) => ({

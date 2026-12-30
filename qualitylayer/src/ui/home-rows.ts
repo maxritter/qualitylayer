@@ -158,6 +158,8 @@ export function runningRow(
   const line = sentence(chat?.line ?? session?.text ?? doing)
   if (chat?.state === "turn") return { ...base, tone: "done", work: line, move: "Your turn" }
   if (!atWork) return { ...base, tone: "wait", work: line, move: "Nothing running" }
+  if (status.state === "quiet" && status.signals?.limit != null)
+    return { ...base, tone: "quiet", work: line, move: "Paused" }
   if (status.state === "quiet")
     return {
       ...base,

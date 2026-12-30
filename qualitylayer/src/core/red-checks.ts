@@ -59,9 +59,14 @@ const greenRun = (run: CheckRecord | undefined): boolean =>
 /** Why each check was left red, by command: what `verify keep-red` recorded last. */
 type LeftRed = ReadonlyMap<string, Record<string, unknown>>
 
-async function leftRed(ctx: Ctx, task: Task): Promise<LeftRed> {
-  const events = (await readEvents(ctx, task)).filter((e) => e.event === "check_kept_red")
-  return new Map(events.flatMap((e) => (e.commands as string[]).map((command) => [command, e])))
+export async function leftRed(ctx: Ctx, task: Task): Promise<LeftRed> {
+  const left = new Map<string, Record<string, unknown>>()
+  for (const event of await readEvents(ctx, task)) {
+    if (event.event === "check_kept_red")
+      for (const command of event.commands as string[]) left.set(command, event)
+    if (event.event === "left_over") left.delete(String(event.id).replace(/^check:/, ""))
+  }
+  return left
 }
 
 /**

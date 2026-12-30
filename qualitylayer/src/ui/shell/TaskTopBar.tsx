@@ -6,6 +6,7 @@
 import { ArrowLeftIcon, FactoryIcon } from "lucide-react"
 import { type ReactNode, useCallback } from "react"
 import { NAMES } from "../../core/docs/names.ts"
+import { useTerminalLayout } from "../agent-window/layout.tsx"
 import { useApprovedThere, useAskedThere } from "../asked-there.ts"
 import { type TaskCards, useTaskCards } from "../board/use-task-card.ts"
 import { stepFileOf } from "../docs/StepFiles.tsx"
@@ -219,6 +220,7 @@ function FirstRow({
   const project = useProjectFacts(task)
   const now = useAgentStatus(task, { api })
   useTellPanel(now)
+  const layout = useTerminalLayout()
   // An artifact is only read here; beside a step's own file its decision stays.
   const decides = place !== "artifact"
   const asksThere = useAskedThere(task, useTurnSnapshot(task.id)?.questions ?? [])
@@ -227,6 +229,8 @@ function FirstRow({
     viewed: decides ? gate.step : null,
     stage: decides ? (stage ?? null) : null,
     approving: gate.planApproval,
+    besideAgent:
+      panel?.open === true && layout?.rightActive === true && layout.panel === "terminal",
   }
   const left =
     gate.left > 0 && props.onRevealTurn

@@ -146,7 +146,7 @@ test("after the approval the chat still decides its own task: a later edit, then
   })
   await patchReadme(shop.ctx, task, { stage: "shipped" })
   await recordApproval(shop.ctx, { ...task, stage: "shipped" }, "main")
-  await shop.task("Another one that is still open")
+  const still = await shop.task("Another one that is still open")
   const says = async (...words: string[]) => {
     // Only the system's own tools: the developer's `gh` or `bkt` would be asked about these addresses.
     const env: Record<string, string> =
@@ -212,6 +212,20 @@ test("after the approval the chat still decides its own task: a later edit, then
   const kept = await status()
   expect(kept).toContain(`The pull request is at ${url}. This pull request is not followed here`)
   expect(kept).not.toMatch(/is open|passed|Merged/)
+
+  // From the Plan's approval on an address is kept too, for words said any time before; it approves nothing.
+  const early = await says("Yes, open it for Another one that is still open.", "And go on.")
+  await bindSession(early, still)
+  const name = () =>
+    shipCmd(early, [
+      ...["create", "--opened", `https://bitbucket.acme.example/${requests}/8`],
+      ...["--asked", "Yes, open it for Another one that is still open."],
+    ])
+  await patchReadme(shop.ctx, still, { stage: "plan" })
+  expect(await why(name())).toContain("once its Plan is approved")
+  await patchReadme(shop.ctx, still, { stage: "implement" })
+  expect(await name()).toMatchObject({ data: { number: 8 } })
+  expect(await why(shipCmd(early, ["create", "--asked", "And go on."]))).toContain("already")
 })
 
 test("a new Plan takes the checks of the last shipped task, without one that names files gone since", async () => {

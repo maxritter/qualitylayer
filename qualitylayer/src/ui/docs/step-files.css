@@ -15,13 +15,6 @@
   }
 }
 
-.sf-none {
-  margin: 0;
-  padding: 28px 24px;
-  color: var(--ql-text-muted);
-  font-size: 14px;
-}
-
 /* A Chat's saved file, in the place of its conversation. */
 .sf-chat {
   overflow-y: auto;

@@ -1,10 +1,11 @@
 // What the recorded checks say at a stop: the task's own commands, and the factory's checks and reviews.
 
 import type { Ctx } from "../../ctx.ts"
-import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
+import type { ComponentCheckRecord, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { type CheckRecord, latestRuns } from "../checks.ts"
 import { BLOCK_NAMES, blockId } from "../factory/block-names.ts"
 import { recordedChecks } from "../factory-runtime/recorded-checks.ts"
+import { healthOnlyShown } from "../factory-runtime/settled.ts"
 import { changedChecks } from "../gate/baseline.ts"
 import { buildRevision } from "../gate/revision.ts"
 import { excusedChecks, type RedStanding } from "../red-checks.ts"
@@ -53,6 +54,12 @@ export async function projectChecks(
   return found
 }
 
+/** Code health hints nothing waits for are no failed check: the smaller findings name them (facts.ts). */
+const onlyHints = (
+  run: ResolvedFactoryRun,
+  { outcome, component }: Pick<ComponentCheckRecord, "outcome" | "component">,
+): boolean => outcome === "failed" && component === "ql/check/qlty" && healthOnlyShown(run)
+
 /** What the factory's own checks and reviews recorded up to this stop, the newest round of each stage. */
 export function factoryChecks(
   run: ResolvedFactoryRun,
@@ -67,7 +74,8 @@ export function factoryChecks(
       .filter(({ stageId }) => reached.includes(stageId))
       .map((recorded) => [recorded.check, recorded]),
   )
-  for (const { record, label } of latest.values()) {
+  const counted = [...latest.values()].filter(({ record }) => !onlyHints(run, record))
+  for (const { record, label } of counted) {
     const id = record.component?.startsWith("ql/") ? record.component : record.stepId
     // The commands behind it are counted one by one where the task recorded them itself.
     if (hasProjectChecks && blockId(id) === "project-checks") continue

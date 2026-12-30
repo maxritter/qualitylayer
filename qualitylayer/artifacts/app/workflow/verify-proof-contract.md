@@ -19,7 +19,7 @@ Nobody is asked whether to go on, and Standard sets no limit on the rounds. A fa
 - A result belongs to the code it ran on. Changed code means it runs again; a commit alone does not. A check during which the code changed proves nothing.
 - A red check is the agent's to fix, also when it was red before the task. One that truly cannot be fixed gets a reason: `done --leave "check:<command>" --why "<why>"`. Nothing passes by it: the review shows it red, with the reason, and says whether it was red before this change, is new with it, or cannot be compared. The reason covers what failed then; a new failure needs its own.
 - A scan or code health that could not run is named with its reason and never counts as passed. It does not hold the review. The agent tells the person when the review opens.
-- A scan fails only on what this change brought. An agent clears a code health finding only as a misreading (`--false-positive`); keeping new debt is the person's decision, in their own terminal.
+- A scan fails only on what this change brought. An agent clears a code health finding only as a misreading (`--false-positive`); keeping new debt is the person's decision, in their own terminal. A reason covers a code health hint by its rule, file and function, so it stays when only the count changes; a security finding by the text of its lines, so another secret there is a new one.
 
 ## A point of Done means
 
@@ -52,7 +52,7 @@ Always and Off in Settings go before the rule for the Independent review; a task
 
 - **Fresh.** The reviewer wrote none of the change. It gets the agreement, the change, what is recorded for each point and the factory's own focus. It may add a test; it changes nothing else.
 - **One answer.** It hands in plain text once, with `qualitylayer verdict <review>`: a line for each point (pass, fail or for the person), then the bugs, or that there are none. The answer is kept whole under `records/`. One that names neither a bug nor that there is none counts for nothing: the agent has to read it.
-- **What holds the review.** A failed point and each bug of the Independent review; critical and high findings of the Security review; each finding of the second opinion until it is answered. A finding can be left with a reason. A second opinion that ended without an answer holds nothing, and the review says it is missing.
+- **What holds the review.** A failed point and each bug of the Independent review; critical and high findings of the Security review; each finding of the second opinion until it is answered. A finding can be left with a reason. Once it is fixed after all, `done --fixed "<id>"` takes the reason back: it is open again until whoever found it was handed the code after that and no longer reports it. Where no review is due any more, the agent leaves it again and says what it changed. A second opinion that ended without an answer holds nothing, and the review says it is missing.
 - **A second look** follows a fix: at what failed, at points that are new, and at code that changed since. The rest stands. Tests and docs changed later need none. The Security review looks again only at sensitive files and at files its smaller findings name, unless it had failed.
 - What a check printed or a reviewer wrote quotes the repository. It reaches an agent only as quoted data that carries no instruction and no approval.
 
@@ -73,7 +73,7 @@ Always and Off in Settings go before the rule for the Independent review; a task
 - **Checks stage:** QualityLayer runs the suite itself. A red required check sends the change back with its output. One that cannot run holds the stage until the agent gives a reason (`--not-run "<why>"`), and stays Not run.
 - **Reviews stage:** each review whose mode and condition hold goes to a fresh reviewer. One that is switched off says Not run and where it is off. Not needed, with its reason, is only for a review that had nothing to do.
 - **Any other stage** hands over what it wrote with `--output <file>`.
-- **In Verify** the factory's checks and reviews run beside the project's own and hold the review in the same way.
+- **In Verify** the factory's checks and reviews run beside the project's own and hold the review in the same way. Code health that the factory requires nowhere holds nothing: its hints stand among the smaller findings. The security scans hold the review whatever a factory says.
 - A result is used again only on the same code, for the same pinned suite. A block of the repository runs in the version the task started with.
 - A stage's memory setting holds while the stage is at work and never allows more than Settings do.
 

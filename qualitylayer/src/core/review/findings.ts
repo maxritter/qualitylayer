@@ -6,10 +6,11 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { leftNow } from "../done/left-open.ts"
 import { findingsOf, readReviews } from "../done/reviews.ts"
 import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { reviewFindings } from "../task/items.ts"
-import { readEvents, type Task } from "../task/store.ts"
+import type { Task } from "../task/store.ts"
 import { readAllVerdictEntries } from "../verdicts-read.ts"
 import { reviewFile } from "./cross.ts"
 import { anchorIn, clip, type FindingDisposition, type LineFinding } from "./line-finding.ts"
@@ -66,11 +67,7 @@ const SEATS = { independent: "Independent review", security: "Security review" }
  */
 async function reviewerFindings(ctx: Ctx, task: Task, files: readonly string[]) {
   const reviews = await readReviews(ctx, task)
-  const left = new Map(
-    (await readEvents(ctx, task))
-      .filter(({ event }) => event === "point_left")
-      .map(({ id, why }) => [id, String(why)]),
-  )
+  const left = await leftNow(ctx, task)
   const found = new Map<string, LineFinding>()
   for (const { id: review, seat } of reviews) {
     const last = reviews.findLast((each) => each.seat === seat)?.id === review
@@ -79,7 +76,7 @@ async function reviewerFindings(ctx: Ctx, task: Task, files: readonly string[]) 
     for (const { id, text } of wanted.filter(({ point }) => point === undefined)) {
       const at = anchorIn(text, files)
       if (at === null) continue
-      const reason = left.get(id)
+      const reason = left.get(id)?.why
       found.set(id, {
         id: `${seat}:${id}`,
         by: SEATS[seat],

@@ -2,6 +2,7 @@
 // nobody does it says that, and afterwards how long it took.
 
 import { ClockIcon, ListChecksIcon, PauseIcon } from "lucide-react"
+import { resolveTaskAttention } from "../../../core/interaction-shell/attention.ts"
 import { shellStatus } from "../../../core/interaction-shell/status.ts"
 import { agentName } from "../../../core/live/liveness.ts"
 import type { TaskDetail } from "../../api.ts"
@@ -61,13 +62,17 @@ function activeFacts(task: TaskDetail, place: StagePlace, now: number): Fact[] {
   return [...facts, { key: "since", icon: ClockIcon, words: length, title }]
 }
 
-/** The build's page says itself how it stands; a limit ends by itself, so the row asks for nothing. */
+/**
+ * The build's page says itself how it stands. A limit ends by itself, so the row asks for nothing; an
+ * answer the agent waits for in its own window is named where no request of the App does.
+ */
 function pausedFacts(task: TaskDetail, now: number): Fact[] {
-  const { agent, signals } = shellStatus(task, now)
-  if (!signals?.limit) return []
-  return [
-    { key: "stands", icon: PauseIcon, words: `${agentName(agent)} waits for its limit to reset` },
-  ]
+  const { agent, signals, state } = shellStatus(task, now)
+  const name = agentName(agent)
+  if (signals?.limit)
+    return [{ key: "stands", icon: PauseIcon, words: `${name} waits for its limit to reset` }]
+  if (state !== "waits-for-you" || resolveTaskAttention(task) !== null) return []
+  return [{ key: "stands", words: `Waits for your answer in ${name}`, tone: "warn" }]
 }
 
 /** `starting`: an App session is on its way to the task, and its agent has not given a sign yet. */

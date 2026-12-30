@@ -30,9 +30,7 @@ export function noteOfPart({ file, part }: Pick<FilePart, "file" | "part">): str
       : part.kind === "commit"
         ? `commit ${part.label}`
         : part.label.toLowerCase()
-  const untraced = file.untraced
-    ? "Changed while this task was built, for example by a command"
-    : ""
+  const untraced = file.untraced ? "changed by a command" : ""
   return [untraced, version].filter((words) => words !== "").join(" · ")
 }
 

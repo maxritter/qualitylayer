@@ -7,10 +7,14 @@ import { attachmentDir } from "../../src/core/interaction-docs/attachments.ts"
 import { flattenItems } from "../../src/core/items.ts"
 import { sayInReview } from "../../src/core/review/threads.ts"
 import { readShipRecord } from "../../src/core/ship/choice.ts"
+import type { LandingState } from "../../src/core/ship/landing.ts"
+import { canCreatePullRequest } from "../../src/core/ship/publish-choices.ts"
+import { remember } from "../../src/core/ship/pull-request.ts"
 import { takeTeam } from "../../src/core/team/comments.ts"
 import type { TaskDetail } from "../../src/server/api.ts"
 import { createHandler } from "../../src/server/serve.ts"
 import { Hub } from "../../src/server/watch.ts"
+import { landingHeader } from "../../src/ui/shell/landing-words.ts"
 import { admitted } from "../helpers/admission.ts"
 import { displayedGate } from "../helpers/gateSnapshot.ts"
 import { signedIn } from "../helpers/signedIn.ts"
@@ -89,8 +93,20 @@ test("human-only evidence is unverified support for one final approval, never a 
   const listed = await f.call("/api/tasks")
   const rows = (await listed.json()) as { tasks: TaskDetail[] }
   expect(rows.tasks[0]?.gate?.locked).toBeNull()
+  // A request opened before the approval is linked and claims none; the approval goes with it.
+  const url = "https://git.acme.example/projects/SHOP/repos/api/pull-requests/7"
+  await remember(f.ctx, f.task, url)
+  const linked = await f.detail()
+  expect(linked).toMatchObject({ stage: "verify", pullRequest: { url, number: 7 } })
+  expect(landingHeader(linked)).toBeNull()
   const approved = await f.approve()
   expect(approved.status, await approved.clone().text()).toBe(200)
+  expect(await readShipRecord(f.ctx, f.task)).toMatchObject({ state: "open", url })
+  const kept = await f.detail()
+  expect(canCreatePullRequest(kept)).toBe(false)
+  // What was approved and is in no commit still has a way into it.
+  const landing = { ...kept.landing, uncommitted: { files: ["a.ts"], gone: false } } as LandingState
+  expect(canCreatePullRequest({ ...kept, landing })).toBe(true)
   expect((await readGate(f.ctx, f.task))?.decision).toBe("approved")
   expect(await readAttestations(f.ctx, f.task)).toEqual([])
   expect((await f.reload()).stage).toBe("shipped")

@@ -29,7 +29,7 @@ import { askedFor } from "./ship-asked.ts"
 import { keepAddress, readyForRequest } from "./ship-opened.ts"
 
 export const SHIP_CREATE_USAGE =
-  'qualitylayer ship create [--draft | --ready] [--base <branch>] [--branch <new branch>] [--title "<title>"] [--body-file <markdown>] [--no-screenshots] [--message-file <commit message>] [--reviewers <a,b>] [--asked "<the person\'s words>"] · qualitylayer ship create --opened <address> [--asked "<the person\'s words>"]   (without --asked when they picked the pull request in your dialog; --opened: the request is open on its host already: keep its address)'
+  'qualitylayer ship create [--draft | --ready] [--base <branch>] [--branch <new branch>] [--title "<title>"] [--body-file <markdown>] [--no-screenshots] [--message-file <commit message>] [--reviewers <a,b>] [--asked "<the person\'s words>"] · qualitylayer ship create --opened <address> [--asked "<the person\'s words>"]   (without --asked when they picked the pull request in your dialog; --opened: the request is open on its host already: keep its address, from the Plan\'s approval on)'
 
 const bad = (message: string) => err({ code: "bad_args", message })
 
@@ -200,10 +200,10 @@ async function takeSteps(
 export async function shipCreateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const choices = parseChoices(args)
   if (!choices.ok) return choices
-  const shown = await askedFor(ctx, choices.data.values.asked)
+  const { asked, opened } = choices.data.values
+  const shown = await askedFor(ctx, asked, opened !== undefined)
   if (!shown.ok) return shown
   const { task, detail } = shown.data
-  const { opened } = choices.data.values
   if (opened !== undefined) return unlessBusy(() => keepAddress(ctx, task, detail, opened))
   const facts = await shownFacts(ctx, task, detail)
   if (!facts.ok) return facts

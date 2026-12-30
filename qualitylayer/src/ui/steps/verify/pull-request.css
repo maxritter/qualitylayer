@@ -13,6 +13,18 @@
     flex-direction: column;
     gap: 8px;
   }
+  .pr-stands h2 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .pr-stands p {
+    margin: 2px 0 0;
+    color: var(--ql-text-muted);
+    font-size: 13.5px;
+  }
   .pr-hold {
     display: flex;
     flex-wrap: wrap;
@@ -83,87 +95,9 @@
   border: 0;
 }
 
-/* ── the Your turn card: what was said, the command, the buttons ── */
+/* ── the Your turn card: how much waits, and the buttons ── */
 .pr-turn {
-  container: prt / inline-size;
   margin-block-start: 0;
-}
-.pr-turn-b {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 18px 4px;
-}
-.pr-said-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--ql-line);
-  border-radius: 10px;
-  overflow: hidden;
-}
-.pr-said {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: start;
-  padding: 10px 12px;
-  border-top: 1px solid var(--ql-line);
-}
-.pr-said:first-child {
-  border-top: 0;
-}
-.pr-av {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--ql-surface-2);
-  color: var(--ql-text-muted);
-  font-size: 10.5px;
-  font-weight: 600;
-}
-.pr-av-bad {
-  background: var(--ql-danger-soft);
-  color: var(--ql-danger);
-}
-.pr-said-h {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  font-size: 13px;
-}
-.ir-step-turn .pr-said-h b {
-  font-weight: 600;
-}
-.ir-step-turn .pr-said-h span {
-  color: var(--ql-text-dim);
-  font-size: 12px;
-}
-.ir-step-turn .pr-said p {
-  margin: 2px 0 0;
-  color: var(--ql-text);
-  font-size: 13.5px;
-  overflow-wrap: anywhere;
-}
-.pr-said-more {
-  padding: 8px 12px;
-  border-top: 1px solid var(--ql-line);
-  font-size: 12.5px;
-}
-.pr-said .q-link {
-  padding-top: 2px;
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-.ir-step-turn .pr-in {
-  margin: 4px 0 0;
-  color: var(--ql-text-dim);
-  font-size: 12.5px;
-}
-.pr-turn .aa-cmd {
-  max-width: none;
 }
 .ir-step-turn .pr-error {
   margin: 0;
@@ -182,16 +116,6 @@
   color: var(--ql-text-dim);
   font-size: 12.5px;
 }
-@container prt (max-width: 520px) {
-  .pr-said {
-    grid-template-columns: 24px minmax(0, 1fr);
-  }
-  .pr-said .q-link {
-    grid-column: 2;
-    justify-self: start;
-  }
-}
-
 /* The pull request as a page: its own title begins it. */
 @layer components {
   .prp-title {

@@ -54,6 +54,8 @@ export type StageItem = {
   /** The agent that reviews: its mark stands before the title. */
   agent?: string
   detail?: StageItemDetail
+  /** It waits on the person: the row stands open from the start. */
+  open?: boolean
 }
 
 export type StageItems = { title: string; items: StageItem[] }

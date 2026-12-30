@@ -55,6 +55,11 @@ export async function pullRequestOfSummary(
   ctx: Ctx,
   task: Task,
 ): Promise<{ pullRequest?: PullRequestLife; waitingSince?: number }> {
+  // Kept before the final approval: the App links to it, and nothing of it waits on the person yet.
+  if (task.stage === "implement" || task.stage === "verify") {
+    const kept = await pullRequestLife(ctx, task)
+    return kept === null ? {} : { pullRequest: kept }
+  }
   if (task.stage !== "shipped") return {}
   const life = (await pullRequestLife(ctx, task)) ?? (await pullRequestOpening(ctx, task))
   if (life === null) return {}

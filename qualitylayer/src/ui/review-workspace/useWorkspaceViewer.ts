@@ -51,7 +51,7 @@ function createViewerOptions(params: {
     unsafeCSS: codeColours,
     themeType: darkNow() ? ("dark" as const) : ("light" as const),
     diffStyle: splitView ? ("split" as const) : ("unified" as const),
-    overflow: splitView ? ("wrap" as const) : ("scroll" as const),
+    overflow: "wrap" as const,
     lineDiffType: "word-alt" as const,
     hunkSeparators: "line-info-basic" as const,
     stickyHeaders: true,

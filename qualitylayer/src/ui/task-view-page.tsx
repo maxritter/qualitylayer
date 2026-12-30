@@ -117,8 +117,7 @@ function StepBody({
 function TaskMain({ parts }: { parts: TaskViewParts }) {
   const { c, surfaceProps } = parts
   const readers = readersOf(parts)
-  const { edge, missing } = useTaskBar()
-  const nothing = missing.use()
+  const { edge } = useTaskBar()
   return (
     <main
       className="@container flex min-h-0 min-w-0 flex-col"
@@ -150,13 +149,7 @@ function TaskMain({ parts }: { parts: TaskViewParts }) {
           <div className="flex min-h-0 flex-1">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
               {readers.fileInBar}
-              {nothing === null ? null : (
-                <p className="sf-none" role="status">
-                  {nothing}
-                </p>
-              )}
               <div
-                hidden={nothing !== null}
                 ref={c.docState.setScroller}
                 data-testid="task-scroll"
                 data-scroll-root

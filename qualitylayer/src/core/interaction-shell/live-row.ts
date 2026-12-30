@@ -161,7 +161,7 @@ export function liveRow(task: LiveTask, now = Date.now()): LiveRow | null {
   })
   const urgent = urgentRow(task, signals, lv, now, row)
   if (urgent !== null) return urgent
-  // A workflow wait (the Plan, a gate, a blocked build) keeps the workflow's own words.
-  if (shell.state === "waits-for-you") return null
+  // A workflow wait (the Plan, a gate, a blocked build) and a plan limit keep their own words.
+  if (shell.state === "waits-for-you" || shell.signals?.limit != null) return null
   return turnEndRow(task, lv, now, row) ?? steadyRow(task, signals, lv, now, row)
 }

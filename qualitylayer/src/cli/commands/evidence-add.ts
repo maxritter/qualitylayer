@@ -1,6 +1,6 @@
 // `qualitylayer evidence add`: a picture or an output of the agent's own run, copied into the task.
 
-import { join, resolve } from "node:path"
+import { basename, extname, join, resolve } from "node:path"
 import { provePoint } from "../../core/done/points.ts"
 import { commandLine } from "../../core/done/runs.ts"
 import { EVIDENCE_RUNS_KEPT, SCREEN_MAX_BYTES } from "../../core/home-caps.ts"
@@ -140,10 +140,11 @@ async function recordAdded(
   const taken = await takenSource(ctx, task, given)
   if (!taken.ok) return taken
   const from = taken.data
+  const name = basename(file, extname(file)).slice(0, 80)
   try {
     const row = screen
       ? await recordOwnScreen(ctx, task, { from, screen }, bytes)
-      : await recordEvidence(ctx, task, { ...from, kind }, bytes)
+      : await recordEvidence(ctx, task, { ...from, kind, name }, bytes)
     return ok({ ...row, ...beforeNote(row) })
   } catch (cause) {
     return bad((cause as Error).message)

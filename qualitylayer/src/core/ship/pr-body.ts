@@ -145,7 +145,8 @@ async function fileAsText(
   const told =
     file === "" ? "" : pullRequestBody(file, countedWords(facts, proof?.rows ?? [])).trim()
   const body = [told, told && pageBody(leftOpen(facts))].filter(Boolean).join("\n\n")
-  if (sectionRanges(body).some(({ heading }) => heading === "Why")) return `${body}\n`
+  if (sectionRanges(body).some(({ heading }) => ["Why", "What changed"].includes(heading)))
+    return `${body}\n`
   const plan = await documentsFs(ctx, task)
     .readFile(readmePath(task))
     .catch(() => "")

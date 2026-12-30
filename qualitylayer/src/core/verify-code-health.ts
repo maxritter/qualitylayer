@@ -4,7 +4,7 @@
 
 import { basename, join } from "node:path"
 import type { Ctx } from "../ctx.ts"
-import { elsewhere, named as withNames } from "./code-quality/finding-id.ts"
+import { elsewhere, namedHints } from "./code-quality/finding-id.ts"
 import {
   checkIntroduced,
   diffStart,
@@ -17,7 +17,7 @@ import { qualityToolPath } from "./code-quality/setup.ts"
 import type { SecondFiles } from "./git/second-code.ts"
 import type { WorkingTreeDiffSummary } from "./git/verify-range.ts"
 
-type IntroducedFinding = {
+export type IntroducedFinding = {
   id: string
   path: string
   line: number
@@ -138,7 +138,7 @@ async function runCodeHealth(
         STATES[check.status] ? undefined : (check.reason ?? check.status),
       ),
       findings: check.report.findings.length,
-      introduced: await withNames(ctx, root, check.introduced.map(introducedFinding)),
+      introduced: await namedHints(ctx, root, check.introduced.map(introducedFinding)),
       acknowledged: check.cleared.map((change) => ({
         ...introducedFinding(change),
         kind: change.finding.acknowledgment?.kind ?? "",

@@ -1,8 +1,8 @@
-// The Markdown behind the steps, under its own tab: which of the three files is read, and whether it is the
-// one for the person or the one for the agents. The page under it is the reader that Files opens too.
+// The Markdown behind the steps, under its own tab: which of the files that are written is read. The page
+// under it is the reader that Files opens too.
 
 import { BotIcon, UserRoundIcon } from "lucide-react"
-import { type ReactNode, useEffect, useState } from "react"
+import type { ReactNode } from "react"
 import {
   agentFileOf,
   agentRoleOf,
@@ -14,7 +14,6 @@ import {
 } from "../../core/docs/names.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import { Segmented } from "../Segmented.tsx"
-import { useTaskBar } from "../shell/bar-slots.tsx"
 import { STEP_ICON } from "../shell/StepTrack.tsx"
 import { FileInBar } from "./FileInBar.tsx"
 import "./step-files.css"
@@ -41,12 +40,6 @@ const READERS = [
   { id: "agents" as const, label: "For agents", icon: <BotIcon aria-hidden="true" /> },
 ]
 
-const NOT_YET: Record<Step, string> = {
-  plan: "No file yet. The agent writes it while it plans.",
-  implement: "No file yet. The agents write it while they build.",
-  verify: "No file yet. The agents write it while they check.",
-}
-
 export function StepFiles({
   task,
   name,
@@ -64,24 +57,12 @@ export function StepFiles({
   onCopy: (text: string, note: string) => void
 }): ReactNode {
   const shown = stepFileOf(name)
-  const { missing } = useTaskBar()
-  /** A step chosen here whose file is not there yet: the page says so and the address stays. */
-  const [empty, setEmpty] = useState<Step | null>(null)
-  const sentence = empty === null ? null : NOT_YET[empty]
-  useEffect(() => {
-    missing.set(sentence)
-    return () => missing.set(null)
-  }, [missing, sentence])
   if (shown === null) return null
-  const { whose } = shown
-  const step = empty ?? shown.step
-  const there = (wanted: Step) => task.files.find(({ role, exists }) => role === wanted && exists)
-  const pick = (next: Step, reader: Whose) => {
-    const found = there(next) !== undefined
-    setEmpty(found ? null : next)
-    if (found) onOpen(nameOf(next, reader))
-  }
-  const file: TaskFile | undefined = there(shown.step)
+  const { step, whose } = shown
+  const there = (wanted: Step): TaskFile | undefined =>
+    task.files.find(({ role, exists }) => role === wanted && exists)
+  const written = FILES.filter(({ id }) => there(id) !== undefined)
+  const file = there(step)
   return (
     <div className="sf-bar" data-testid="step-files">
       <FileInBar
@@ -93,20 +74,25 @@ export function StepFiles({
         api={api}
         onCopy={onCopy}
       />
-      <Segmented
-        value={step}
-        options={FILES}
-        onChange={(next) => pick(next, whose)}
-        label="File"
-        size="sm"
-      />
-      <Segmented
-        value={whose}
-        options={READERS.map((reader) => ({ ...reader, disabled: empty !== null }))}
-        onChange={(next) => pick(step, next)}
-        label="Written for"
-        size="sm"
-      />
+      {written.length > 1 ? (
+        <Segmented
+          value={step}
+          options={written}
+          onChange={(next) => onOpen(nameOf(next, whose))}
+          label="File"
+          size="sm"
+        />
+      ) : null}
+      {/* Until version 17: a task of 16.0 keeps a second file of each step for the agents. */}
+      {task.agents?.length ? (
+        <Segmented
+          value={whose}
+          options={READERS}
+          onChange={(next) => onOpen(nameOf(step, next))}
+          label="Written for"
+          size="sm"
+        />
+      ) : null}
     </div>
   )
 }

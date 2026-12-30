@@ -20,6 +20,8 @@ export type ReadsNow = {
   approving: boolean
   /** The agent that asks the open questions in its own window: they are answered there, and only read here. */
   askedIn?: string | undefined
+  /** The agent's panel is open in front: what starts or continues the agent stands there. */
+  besideAgent?: boolean
 }
 
 const SHORT: Partial<Record<TaskAttention["kind"], string>> = {
@@ -31,6 +33,8 @@ const SHORT: Partial<Record<TaskAttention["kind"], string>> = {
   "factory-readiness": "Setup",
 }
 const DANGER = new Set<TaskAttention["kind"]>(["session-stalled", "factory-blocked"])
+/** What the agent's panel has a button of its own for. */
+const STARTED_THERE = new Set<TaskAttention["kind"]>(["build-start", "session-stalled"])
 
 /** The step whose page holds each approval. */
 const APPROVAL_STEP: Partial<Record<TaskAttention["kind"], string>> = {
@@ -115,5 +119,6 @@ export function askWords(
     return kind === "plan-unwritten" ? { words: summary, short, action: null, tone } : null
   const step = approves ? waitingStep(attention, tabs) : null
   if (step !== null) return { words: `${step} waits for you`, short, action: `Open ${step}`, tone }
-  return { words: SAID[kind]?.(summary) ?? summary, short, action: actionLabel, tone }
+  const action = reads.besideAgent && STARTED_THERE.has(kind) ? null : actionLabel
+  return { words: SAID[kind]?.(summary) ?? summary, short, action, tone }
 }

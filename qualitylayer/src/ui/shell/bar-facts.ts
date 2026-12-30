@@ -29,24 +29,12 @@ export const byWeight = <T extends Pick<Fact, "tone">>(facts: readonly T[]): T[]
 export const factWords = ({ strong, words }: Pick<Fact, "strong" | "words">) =>
   [strong, words].filter(Boolean).join(" ")
 
-/** The room the button for the rest takes. */
-export const REST = 58
-
-/** How many facts stand in `room` px, with the button for the rest where some do not. */
+/** How many facts stand in `room` px. */
 export function countThatFits(widths: readonly number[], room: number): number {
   let used = 0
   for (const [at, width] of widths.entries()) {
     used += width
-    const last = at === widths.length - 1
-    if (used + (last ? 0 : REST) > room) return at
+    if (used > room) return at
   }
   return widths.length
 }
-
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`
-
-/** What the button for the rest says: a count beside facts that stand, else that there are details. */
-export const restLabel = (shown: number, rest: number) =>
-  shown > 0
-    ? { words: `+${rest}`, name: plural(rest, "more fact") }
-    : { words: "Details", name: "Details" }

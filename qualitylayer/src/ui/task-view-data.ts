@@ -25,6 +25,7 @@ import { buildRunForTask, startupRunFor, taskAgentRuns } from "./runs-api.ts"
 import { stepDocumentOrPending } from "./step-page/document.ts"
 import { planPreparation } from "./step-page/state-preparation.ts"
 import { useSteadyStep } from "./step-page/steady.ts"
+import { withoutEmpty } from "./steps/stop/plain-document.ts"
 import { useTaskData } from "./task-view/useTaskData.ts"
 import { isOutsideTask, useTaskSidebar } from "./task-view/useTaskSidebar.ts"
 import type { TaskDocReaderState } from "./task-view-reader.tsx"
@@ -56,8 +57,11 @@ export function useTaskDocReaderState(opts: {
   contentMarkdown: string | undefined
 }): TaskDocReaderState {
   const { task, view, isDoc, contentMarkdown } = opts
-  const markdown = isDoc ? contentMarkdown : undefined
   const role = isDoc ? task.files.find((file) => file.name === view)?.role : undefined
+  const markdown = useMemo(() => {
+    if (!isDoc || contentMarkdown === undefined) return undefined
+    return role === undefined ? contentMarkdown : withoutEmpty(contentMarkdown)
+  }, [isDoc, contentMarkdown, role])
   // Until version 17: a task of 16.0 has a second file for its agents beside each step's.
   const fileRole = role !== undefined && task.agents?.includes(view) ? role : undefined
   const outline = useMemo(() => {

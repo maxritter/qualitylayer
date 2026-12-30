@@ -19,6 +19,7 @@ import { proofRows } from "../../src/core/stop/proof-rows.ts"
 import { saveOverrides } from "../../src/core/task/overrides.ts"
 import { patchReadme, readEvents } from "../../src/core/task/store.ts"
 import { agentChat } from "../helpers/agentChat.ts"
+import { installFakeQlty } from "../helpers/fakeQlty.ts"
 import { approve, cleanWorlds, planned, unwrap, world } from "../helpers/stopWorld.ts"
 import { TASK_PLAN } from "../helpers/taskDocs.ts"
 
@@ -257,4 +258,36 @@ test.concurrent("a finding left open and a reviewer that never answers reach the
   await Bun.write(`${w.cwd}/src/main.ts`, "z()\n")
   expect((await read("bugs: none\n")).say).not.toContain("outlives the reset")
   expect((await securityLane())?.result).not.toContain("smaller")
+
+  // What was left is fixed after all. An id nobody left takes nothing back; one that was left is open
+  // until its reviewer read the code once more, although it had read the fixed code already.
+  const gone = await doneCmd(w.chat, ["--fixed", "finding:0"])
+  expect(gone).toMatchObject({
+    error: { message: expect.stringContaining("finding:0 is not open") },
+  })
+  expect(await w.page()).toContain("the greeting is doubled")
+  const recheck = await w.done("--fixed", plainly)
+  expect(recheck.start?.map(({ name }) => name)).toEqual(["Independent review"])
+  const asked = recheck.start?.[0]?.brief_file ?? ""
+  expect(await Bun.file(asked).text()).toContain(
+    "still stands: src/main.ts:4 the greeting is doubled",
+  )
+  await w.answer(asked, "bugs: none\n")
+  const cleared = await w.done()
+  expect(cleared.kind).toBe("ready")
+  for (const words of [cleared.say, await w.page()])
+    expect(words).not.toContain("the greeting is doubled")
+  expect(cleared.say).toContain("--fixed")
+
+  // The reason for a code health hint stays when only its count changed; two of one function are two.
+  await installFakeQlty(w.ctx)
+  const hinted = (first: number, second: number) =>
+    Bun.write(`${w.cwd}/src/main.ts`, `z()\n// hint ${first} greet\n// hint ${second} greet\n`)
+  await hinted(20, 30)
+  const hints = ((await w.done()).missing ?? []).map(({ id: open }) => open)
+  expect(new Set(hints).size).toBe(2)
+  const reread = await w.done("--leave", hints.join(","), "--why", "One table, read top down.")
+  expect(reread.kind).toBe("review")
+  await hinted(33, 21)
+  expect((await w.done()).kind).toBe("review")
 })

@@ -1,8 +1,10 @@
 // `next`: the read-only compass (core/next/compass.ts). It never writes: no App is started, no
 // decision applied, and no session touched but one: the session the person asked to build an approved
-// Plan joins it (run/build-pickup.ts). A word or an old flag after it changes nothing; the
-// reply says which verb was meant. Also the extras every verb's reply about a task carries.
+// Plan joins it (run/build-pickup.ts). A change of the task's factory is noted once it is said. A word or
+// an old flag after it changes nothing; the reply says which verb was meant. Also the extras every
+// verb's reply about a task carries.
 
+import { factoryChanged } from "../../core/factory-runtime/factory-changed.ts"
 import { readComments } from "../../core/gate/comments.ts"
 import { FINAL, readGate } from "../../core/gate/gate.ts"
 import { type Compass, compass, type NextPayload } from "../../core/next.ts"
@@ -58,7 +60,10 @@ export async function nextCmd(ctx: Ctx, args: string[]): Promise<Result<Compass>
   const read = await compass(ctx, words.join(" "))
   if (!read.ok) return read
   const local = current.ok ? await waitingComments(ctx, current.data) : 0
-  const data = local > 0 ? withComments(read.data, local) : read.data
+  const changed = current.ok ? await factoryChanged(ctx, current.data) : null
+  const said =
+    changed === null ? read.data : { ...read.data, message: `${read.data.message}\n\n${changed}` }
+  const data = local > 0 ? withComments(said, local) : said
   return ok(meant !== null ? { ...data, meant } : data)
 }
 

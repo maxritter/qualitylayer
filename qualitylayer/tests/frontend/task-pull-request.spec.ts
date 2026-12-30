@@ -1,7 +1,7 @@
 // The task after the approval, and the places that say what the pull request holds (App Model: pr-open,
 // pr-threads, pr-merged), in the browser on the demo adapter: the header's one line with Open on GitHub,
 // the list of its checks and comments with the ones held from someone who cannot write to the
-// repository, the Your turn card with the failing check, the command and Not now, the track's
+// repository, the Your turn card with its count and Not now, the track's
 // Verify label, and Home's and the sidebar's rows for it. An approved task nobody has to act on is filed
 // with the shipped ones, its pull request open or not (Max, 10 November 2026).
 
@@ -9,7 +9,6 @@ import type { Page } from "@playwright/test"
 import { expect, geometry, openNavigation, test } from "./fixtures.ts"
 import { goToStep, openFiles, openMoment, openTaskAction } from "./task-helpers.ts"
 
-const SLUG = "usage-based-billing"
 const LIST = "[data-testid=pull-request-top] [data-testid=stage-list]"
 const TURN = "[data-testid=pull-request-turn]"
 
@@ -63,28 +62,22 @@ test.describe("pr-open: approved, checks running", () => {
 })
 
 test.describe("pr-threads: a failing check waits on you, a thread is held", () => {
-  test("the Your turn card names the failing check, what the run says, and the command", async ({
+  test("the card counts what waits; the open row says what the run says, once", async ({
     page,
   }) => {
     await openReview(page, "pr-threads")
     const turn = page.locator(TURN)
-    await expect(turn).toBeVisible()
     await expect(turn.getByRole("heading", { level: 2 })).toHaveText("1 failing check waits on you")
-    const said = turn.getByRole("list", { name: "What waits on you" }).getByRole("listitem")
-    await expect(said).toHaveCount(1)
-    await expect(said.nth(0)).toContainText("CI · macOS shard 2")
-    // What the run itself says, not a general sentence.
-    await expect(said.nth(0)).toContainText(
-      "1 test in tests/aggregator/late-event.test.ts: a window closed at midnight UTC was written twice",
-    )
-    await expect(said.nth(0).getByRole("link", { name: "Read the log" })).toBeVisible()
-    // The held thread is not the agent's to answer, so it does not wait here.
-    await expect(turn).not.toContainText("0xmallory")
-    await expect(turn.getByTestId("review-command")).toContainText(
-      `Using QualityLayer, continue verification of task ${SLUG}`,
-    )
-    await expect(turn.getByRole("button", { name: "Copy" })).toBeVisible()
+    const failed = page.locator(LIST).getByTestId("stage-item").first()
+    await expect(failed).toContainText("CI · macOS shard 2")
+    // What the run itself says, not a general sentence, and nowhere else on the page.
+    const said =
+      "1 test in tests/aggregator/late-event.test.ts: a window closed at midnight UTC was written twice"
+    await expect(failed).toContainText(said)
+    await expect(page.getByText(said)).toHaveCount(1)
+    await expect(failed.getByRole("link", { name: "Read the log" })).toBeVisible()
     await expect(turn.getByRole("button", { name: "Not now" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Put on hold" })).toHaveCount(0)
     // No fix is ready: nothing to push.
     await expect(turn.getByRole("button", { name: "Push the fix" })).toHaveCount(0)
     await geometry(page)

@@ -10,7 +10,8 @@ import { Input } from "@/components/ui/input"
 import { forgeNameOf, notFollowedWords, requestName } from "../../../core/ship/pr-address.ts"
 import { stillFollowed } from "../../../core/ship/pr-gate-words.ts"
 import { inMergeOrder } from "../../../core/ship/pr-merge-order.ts"
-import type { PullRequestLife } from "../../../core/ship/pr-words.ts"
+import { isWaiting, type PullRequestLife } from "../../../core/ship/pr-words.ts"
+import { requestLacksChange } from "../../../core/ship/publish-choices.ts"
 import type { Api, TaskDetail } from "../../api.ts"
 import { useNow } from "../../hooks.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
@@ -103,6 +104,17 @@ function standingWords(life: PullRequestLife, rows: number): string | null {
     : null
 }
 
+/** Where the change is, and what of it is still missing there. */
+function Stands({ life: { number, url }, lacks }: { life: PullRequestLife; lacks: boolean }) {
+  const name = `Pull request${number === null ? "" : ` #${number}`}`
+  return (
+    <header className="pr-stands">
+      <h2>{url === "" ? `${name} is opening` : `${name} is open`}</h2>
+      <p>{lacks ? "The approved change is not in it yet." : "Nothing waits for you."}</p>
+    </header>
+  )
+}
+
 function Request({
   life,
   title,
@@ -135,9 +147,14 @@ function Request({
         }
       : undefined
   const words = standingWords(life, items.length)
-  const holdLine = <HoldLine life={life} hold={hold} />
+  // The card above asks and has its own Not now: no second way to put it off.
+  const asks = life.state === "open" && isWaiting(life.waiting)
+  const holdLine = <HoldLine life={life} hold={asks && !life.hold ? undefined : hold} />
   return (
     <div className="pr-one" data-testid="pull-request-list">
+      {life.state === "open" && !asks ? (
+        <Stands life={life} lacks={requestLacksChange(task)} />
+      ) : null}
       {life.hold ? holdLine : null}
       {words === null ? null : (
         <p className="sl-empty" data-testid="pull-request-standing">

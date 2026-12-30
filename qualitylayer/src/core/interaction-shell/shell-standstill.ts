@@ -76,12 +76,14 @@ export function stoppedOrLimitedStatus(params: {
   // Held by the agent's plan limit: nothing runs until it resets, so no spinner. With a resume
   // planned QualityLayer goes on by itself; without one the person continues the session.
   if (signals?.limit != null && !verifyIntervention) {
+    const planned = signals.limit.resumeAt != null
+    const asks = !verifying && !planned
     return {
       ...base,
-      state: verifying ? "quiet" : "waits-for-you",
-      blocked: !verifying,
+      state: asks ? "waits-for-you" : "quiet",
+      blocked: asks,
       doing: limitWords(signals.limit, now).row,
-      resume: signals.limit.resumeAt != null ? null : resume,
+      resume: planned ? null : resume,
     }
   }
   return null

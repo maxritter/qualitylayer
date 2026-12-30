@@ -51,7 +51,7 @@ function Results({ proof }: { proof: readonly ProofRow[] }) {
         >
           {AGREED_HEADING}
           <span className="bd-n">
-            {proven} of {proof.length} proven
+            {proven} of {proof.length} so far
           </span>
           {proven > 0 ? <ChevronRightIcon aria-hidden="true" /> : null}
         </button>
@@ -103,7 +103,8 @@ export function CheckPage({
       <div className="bp-main">
         {at ? (
           <div className="bp-now" data-state={at.state} data-testid="check-now">
-            <WorkNow at={at} now={now} />
+            {/* The checks below are the news here, not what was said before. */}
+            <WorkNow at={at} now={now} earlier={1} />
           </div>
         ) : null}
         <StageList title={list.title} items={underway(list.items)} now={now} />

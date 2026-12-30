@@ -48,8 +48,6 @@ function createBar() {
     moment: sharedValue<readonly MenuPart[]>([]),
     /** The file that is read in the page's place: the first row names it. */
     reading: sharedValue<Reading | null>(null),
-    /** What stands in the place of a step's file that is not written yet. */
-    missing: sharedValue<string | null>(null),
     /** The page is being edited: its hint stands where the facts were, and the decision waits. */
     editing: sharedValue<string | null>(null),
   }

@@ -91,15 +91,13 @@ test("the Plan is one drawn page without rows of proof, and its Markdown is one 
   await geometry(page)
   await accessibleWithin(page, STEP)
 
-  // The step's file, and a step that has none yet.
+  // The step's file; one that is not written yet is not offered.
   await page.getByTestId("markdown-tab").click()
   const files = page.getByTestId("step-files")
-  await expect(files.getByRole("radio", { name: "01-plan.md" })).toBeChecked()
+  await expect(files.getByRole("radio")).toHaveCount(0)
   const text = page.getByTestId("doc-reader")
   await expect(text).toContainText("Every billable request")
   await expect(text.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0)
-  await files.getByRole("radio", { name: "02-implement.md" }).click()
-  await expect(page.getByText("No file yet. The agents write it while they build.")).toBeVisible()
   await accessibleWithin(page, '[data-testid="step-files"]')
   await page.getByRole("button", { name: "Plan, your review" }).click()
   await expect(frame).toBeVisible()

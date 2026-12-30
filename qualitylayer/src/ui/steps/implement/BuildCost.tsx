@@ -1,6 +1,7 @@
 // What the task cost so far, step by step, beside its build: the same figures as in the task's menu, one
 // click away from their detail.
 
+import { ChevronRightIcon } from "lucide-react"
 import { useContext, useRef, useState } from "react"
 import { FLOW_STEPS, flowStepOf } from "../../../core/flow.ts"
 import type { TaskDetail } from "../../api.ts"
@@ -43,6 +44,7 @@ export function BuildCost({ task }: { task: TaskDetail }) {
       </ul>
       <button type="button" className="bp-more" ref={button} onClick={() => setOpen(true)}>
         By agent and model
+        <ChevronRightIcon size={12} aria-hidden="true" />
       </button>
       <TaskActionDialog
         panel={open ? "cost" : null}

@@ -83,27 +83,30 @@ export async function leftOpen(ctx: Ctx, task: Records): Promise<OpenThing[]> {
     (seat) => reviews.findLast((review) => review.seat === seat) ?? [],
   )
   const unanswered = await Promise.all(latest.map((each) => leftReview(ctx, task, each, left)))
-  const findings = [...left.values()].flatMap(({ what, why, security }) =>
-    what === undefined ? [] : [{ what, why, ...(security ? { security } : {}) }],
-  )
-  return [...unanswered.flat(), ...hintsAsOne(findings)]
+  return [...unanswered.flat(), ...hintsByReason([...left.values()])]
 }
 
-/** Hints on size and complexity in one entry, with the reason most of them have: nobody reads twenty. */
-function hintsAsOne(findings: readonly OpenThing[]): OpenThing[] {
-  const isHint = ({ what }: OpenThing) => /^code health\b/i.test(what)
-  const hints = findings.filter(isHint)
-  const [first] = hints
-  if (first === undefined || hints.length === 1) return [...findings]
-  const files = new Set(hints.map(({ what }) => /(\S+?):\d+/.exec(what)?.[1]?.replace(/^\(/, "")))
-  const times = (why: string) => hints.filter((each) => each.why === why).length
-  const why = hints.reduce(
-    (most, each) => (times(each.why) > times(most) ? each.why : most),
-    first.why,
+/** How many hints there are and in how many files, given the file of each. */
+export function hintsWords(paths: readonly unknown[]): string {
+  const files = new Set(paths).size
+  return `${paths.length} code health hints in ${files === 1 ? "one file" : `${files} files`}`
+}
+
+const isHint = ({ what = "", scanned, security }: Left): boolean =>
+  scanned === true && !security && /^code health\b/i.test(what)
+
+/** Every finding with its reason; the code health hints that share one stand together. */
+function hintsByReason(left: readonly Left[]): OpenThing[] {
+  const said = left.flatMap((each) =>
+    each.what === undefined ? [] : [{ ...each, what: each.what }],
   )
-  const where = files.size === 1 ? "one file" : `${files.size} files`
+  const together = Map.groupBy(said.filter(isHint), ({ why }) => why)
+  const single = said.filter((each) => !isHint(each) || together.get(each.why)?.length === 1)
+  const several = [...together].filter(([, hints]) => hints.length > 1)
   return [
-    ...findings.filter((each) => !isHint(each)),
-    { what: `${hints.length} code health hints in ${where}`, why },
+    ...single.map(({ what, why, security }) => ({ what, why, ...(security ? { security } : {}) })),
+    ...several.map(([why, hints]) => ({ what: hintsWords(hints.map(fileOf)), why })),
   ]
 }
+
+const fileOf = ({ what }: { what: string }) => /(\S+?):\d+/.exec(what)?.[1]?.replace(/^\(/, "")

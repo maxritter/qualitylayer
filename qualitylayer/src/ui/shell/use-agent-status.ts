@@ -196,7 +196,9 @@ const SHOWN: Record<AgentStatus["state"], AgentState> = {
 
 /** Held by its plan limit it asks for nothing and goes on by itself. */
 const shownState = ({ state, signals }: AgentStatus): AgentState =>
-  state === "waits-for-you" && signals?.limit != null ? "paused" : SHOWN[state]
+  (state === "waits-for-you" || state === "quiet") && signals?.limit != null
+    ? "paused"
+    : SHOWN[state]
 
 export function useAgentStatus(
   task: TaskDetail,

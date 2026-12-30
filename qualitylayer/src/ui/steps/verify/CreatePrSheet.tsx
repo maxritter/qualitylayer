@@ -19,6 +19,7 @@ import {
   defaultTargetBranch,
   factoryApproved,
   publicDescription,
+  requestMove,
 } from "../../../core/ship/publish-choices.ts"
 import type { PublishFacts } from "../../../core/ship/publish-facts.ts"
 import type { Api, TaskDetail } from "../../api.ts"
@@ -27,7 +28,13 @@ import { SheetForm } from "./create-pr/SheetForm.tsx"
 import { usePublish } from "./create-pr/use-publish.ts"
 import "./create-pr/create-pr.css"
 
-export { canCreatePullRequest, defaultTargetBranch, factoryApproved, publicDescription }
+export {
+  canCreatePullRequest,
+  defaultTargetBranch,
+  factoryApproved,
+  publicDescription,
+  requestMove,
+}
 
 export type CreatePrSheetProps = {
   open: boolean
@@ -92,7 +99,7 @@ export function CreatePrSheet({
         <DialogHeader className="cpr-head">
           <DialogTitle className="flex items-center gap-2">
             <GitPullRequestIcon size={17} aria-hidden="true" />
-            Create pull request
+            {requestMove(task)}
           </DialogTitle>
           <DialogDescription render={<div />} data-testid="cpr-forge" className="min-w-0">
             <Repository destination={facts?.destination} name={task.projectName} />

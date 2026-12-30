@@ -1,6 +1,6 @@
 // The list of what agents do in a stage, the same for every kind: a mark, the name, where it stands.
 // Every row is closed until the person opens it, a failed one too: its closed line says that it
-// failed. An opened row stays open while its result changes. Look: `implement-new-light.webp`.
+// failed. Only what waits on the person stands open from the start. An opened row stays open while its result changes. Look: `implement-new-light.webp`.
 
 import {
   CheckIcon,
@@ -63,7 +63,7 @@ function Mark({ state }: { state: StageItemState }) {
 }
 
 function ItemRow({ item, now }: { item: StageItem; now: number }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(item.open === true)
   const body = useId()
   const { detail, state, agent } = item
   const shown = open && detail !== undefined

@@ -126,10 +126,25 @@ export function defaultTargetBranch(task: Pick<TaskDetail, "factoryRun" | "landi
     : task.factoryRun?.pinnedSpec.baseBranch || task.landing?.base || "main"
 }
 
-/** Whether there is a request to create: none is open or merged, and there is a change to publish. */
-export function canCreatePullRequest(
-  task: Pick<TaskDetail, "factoryRun" | "landing" | "pullRequest">,
-): boolean {
+type Publishing = Pick<TaskDetail, "factoryRun" | "landing" | "pullRequest">
+
+/**
+ * The open request does not show what was approved: its address was kept while the change was still
+ * being built, and the approved files are in no commit, or a factory's stage still waits to publish.
+ */
+export function requestLacksChange(task: Publishing): boolean {
+  return (
+    task.pullRequest?.state === "open" &&
+    (task.landing?.uncommitted !== undefined || factoryApproved(task) === true)
+  )
+}
+
+/** What the button is called that brings the approved change to its request. */
+export const requestMove = (task: Publishing): string =>
+  requestLacksChange(task) ? "Push to the pull request" : "Create pull request"
+
+/** Whether something is left to publish: no request shows the approved change, and there is one. */
+export function canCreatePullRequest(task: Publishing): boolean {
   const gate = publishAttemptFor(task)?.gates.find((g) => g.kind === "publish")
   const landing = task.landing
   // A commit straight on the base has no branch to open a request from: it ends with a push.
@@ -138,7 +153,10 @@ export function canCreatePullRequest(
     landing.branch === landing.base &&
     landing.uncommitted === undefined
   const request = task.pullRequest?.state
-  const requested = gate?.state === "done" || request === "open" || request === "merged"
+  const requested =
+    gate?.state === "done" ||
+    request === "merged" ||
+    (request === "open" && !requestLacksChange(task))
   const nothingLeft =
     landing?.state === "landed" ||
     landing?.unchanged === true ||

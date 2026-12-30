@@ -17,6 +17,7 @@ export type HealthChange<F extends Row = ReviewedFinding> = {
 
 /** A file's own total: a file over its limit that grows a little is old debt, not new. */
 const FILE_LEVEL_RULES = new Set(["qlty:file-complexity"])
+export const aboutWholeFile = (rule: string): boolean => FILE_LEVEL_RULES.has(rule)
 
 /** The function or method Qlty names after its count ("…(count = 7): classify"); empty when none. */
 export const symbolOf = (message: string): string =>
@@ -49,7 +50,7 @@ function addBudget(budget: Map<string, number>, row: Row, value: number): void {
 
 function compare<F extends Row>(pass: Pass<F>, finding: F, before: Row): void {
   if (amount(finding) > amount(before)) {
-    if (!FILE_LEVEL_RULES.has(finding.rule))
+    if (!aboutWholeFile(finding.rule))
       pass.changes.push({ finding, kind: "worsened", from: before.actual })
   } else addBudget(pass.budget, finding, amount(before) - amount(finding))
 }

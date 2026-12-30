@@ -36,7 +36,9 @@ function inTerminal(
   // A plan limit is waited out, not answered.
   if (shell.signals?.limit != null) return words
   const awaiting = status.outside === true || shell.state === "waits-for-you"
-  return awaiting ? `${words} · in your own agent` : words
+  if (!awaiting) return words
+  const there = agentName(shell.agent)
+  return words === "waits for you" ? `waits in ${there}` : `${words} · ${there}`
 }
 
 /** The words that stand for the task before its own status speaks: archived, a pull request, a build window. */
@@ -49,6 +51,8 @@ function fixedWords(context: RowContext): string | undefined {
 
 /** An agent that went quiet, or stopped, on the task. */
 function restingWords(shell: AgentStatus, now: number): string {
+  // A plan limit names its end, not how long it has been quiet.
+  if (shell.state === "quiet" && shell.signals?.limit != null) return shell.doing
   if (shell.state === "quiet") return `Quiet ${agoShort(now - (shell.lastActivity ?? now))}`
   return `${agentName(shell.agent)} stopped · Continue`
 }

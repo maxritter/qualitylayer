@@ -225,7 +225,7 @@
   gap: 4px;
 }
 @container side (width < 219px) {
-  .pj-fold.ses-past .ses-past-w {
+  .pj-fold.ses-past:not(.one) .ses-past-w {
     display: none;
   }
   .pj-fold.ses-past .ses-past-part {

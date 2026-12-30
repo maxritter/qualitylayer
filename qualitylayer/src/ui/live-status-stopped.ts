@@ -34,9 +34,16 @@ export function stoppedOrBlockedStatus(opts: {
   const limit = task.live?.signals?.limit
   if (limit != null) {
     const words = limitWords(limit, now)
+    // With a resume planned it goes on by itself and asks for nothing.
+    if (limit.resumeAt != null)
+      return make({
+        state: "quiet",
+        command: null,
+        row: { mark: "quiet", words: words.row, tone: null, group: "running" },
+      })
     return make({
       state: "your-move",
-      command: limit.resumeAt != null ? null : resume,
+      command: resume,
       row: { mark: "you", words: words.row, tone: "amb", group: "you" },
     })
   }

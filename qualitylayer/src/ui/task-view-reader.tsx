@@ -88,7 +88,7 @@ function buildDocReaderNode(opts: BuildDocReadersOpts, sectionTools: ReactNode):
     <ArtifactHostProvider value={artifacts.host}>
       <DocReader
         key={`${task.id}:${task.created}:${view}`}
-        markdown={contentData.markdown ?? ""}
+        markdown={docState.markdown ?? ""}
         exportFile={api.exportFile}
         loadEvidence={loadEvidence}
         planExport={(task.type === "feature" || task.type === "bugfix") && isPlanFile}

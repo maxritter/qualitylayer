@@ -20,11 +20,11 @@ export type Outcome = {
   number: number | null
 }
 
-/** What the button says it does: "Commit, push and create PR". */
-export function clickWords(steps: PublishStep[], draft: boolean): string {
-  const words = steps.map((step) =>
-    step === "create" ? (draft ? "create draft PR" : "create PR") : step,
-  )
+/** What the button says it does: "Commit, push and create PR", or "… link PR" where it is open. */
+export function clickWords(steps: PublishStep[], draft: boolean, open: boolean): string {
+  const made = draft ? "create draft PR" : "create PR"
+  const create = open ? "link PR" : made
+  const words = steps.map((step) => (step === "create" ? create : step))
   const text =
     words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`
   return text.charAt(0).toUpperCase() + text.slice(1)
@@ -32,12 +32,14 @@ export function clickWords(steps: PublishStep[], draft: boolean): string {
 
 function doneWords(step: PublishStep, result: StepResult & { done: true }): Done {
   const note = "note" in result && result.note ? { note: result.note } : {}
-  if (step === "create")
+  if (step === "create") {
+    const did = "existing" in result && result.existing ? "Linked" : "Created"
     return {
       step,
-      words: "number" in result && result.number !== null ? `Created #${result.number}` : "Created",
+      words: "number" in result && result.number !== null ? `${did} #${result.number}` : did,
       ...note,
     }
+  }
   const at = "commit" in result ? result.commit.slice(0, 7) : ""
   const branch = "branch" in result ? result.branch : ""
   return {

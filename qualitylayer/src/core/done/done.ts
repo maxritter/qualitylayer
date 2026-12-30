@@ -28,6 +28,7 @@ import { findingsNow } from "./missing.ts"
 import { openReview } from "./open-review.ts"
 import { type Proven, prove } from "./proof.ts"
 import { type At, commandsFound, reviewed, type Step, waits } from "./review-steps.ts"
+import { takeBack } from "./said-fixed.ts"
 import type { DoneOptions, DoneReply } from "./types.ts"
 
 /** A step that only makes ready: its refusal ends the call. */
@@ -87,8 +88,8 @@ const leavesFile = ({ leave }: DoneOptions): boolean =>
   leave?.what.trim().startsWith(FILE_LEFT) === true
 
 /**
- * A file this call leaves out is no part of what is proven. A change that moved under an open review, or
- * that files came after, is checked again; an approval already saved stands.
+ * A file this call leaves out is no part of what is proven. A change that moved under an open review,
+ * that files came after, or that fixes what was left open is checked again; an approval already saved stands.
  */
 const settles: Step = async (ctx, at) => {
   const { task, options } = at
@@ -98,9 +99,14 @@ const settles: Step = async (ctx, at) => {
   }
   const { out } = await taskFiles(ctx, task)
   const moved =
-    out.some(({ as }) => as === "late") || (await readVerifyMode(ctx, task)) === "rechecking"
+    options.fixed !== undefined ||
+    out.some(({ as }) => as === "late") ||
+    (await readVerifyMode(ctx, task)) === "rechecking"
   const reopened = moved ? await reopenVerify(ctx, task) : ok(true)
-  if (reopened === null) return doneVerb(ctx, options)
+  if (reopened === null) {
+    const { fixed: _taken, ...rest } = options
+    return doneVerb(ctx, rest)
+  }
   if (!reopened.ok) return reopened
   // Only now a file that changed under the open review counts as the change, and what it uses with it.
   await takeBackUsed(ctx, task)
@@ -129,6 +135,7 @@ const unchecked = (proven: Proven | undefined): string[] =>
 const STEPS: readonly Step[] = [
   prepares((ctx, { task }) => ledElsewhere(ctx, task)),
   prepares((ctx, { task, options }) => strayArguments(ctx, task, options)),
+  prepares((ctx, { task, options }) => takeBack(ctx, task, options.fixed)),
   leavesInStage,
   // A factory's own stage may stand before its Plan is approved, so it is asked first.
   ownStages(false),

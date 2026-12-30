@@ -7,6 +7,7 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
+import { readPullRequestRecord } from "./pr-record.ts"
 
 export type ShipChoice = "pull-request" | "only" | "commands"
 
@@ -67,11 +68,24 @@ export async function readShipRecord(
   }
 }
 
-export async function writeShipRecord(
+/** The choice as it is kept: an approval alone goes with the request that is open already. */
+async function withOpenRequest(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
   record: ShipRecord,
+): Promise<ShipRecord> {
+  const request = record.choice === "only" ? await readPullRequestRecord(ctx, task) : null
+  return request?.state === "open"
+    ? { choice: "pull-request", state: "open", url: request.url }
+    : record
+}
+
+export async function writeShipRecord(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  chosen: ShipRecord,
 ): Promise<void> {
+  const record = await withOpenRequest(ctx, task, chosen)
   await ctx.fs.mkdir(task.runtimeDir)
   await ctx.fs.atomicWrite(
     choicePath(task),

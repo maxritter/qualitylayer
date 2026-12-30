@@ -3,7 +3,11 @@
 
 import { useMemo, useState } from "react"
 import { picturesIn, withoutPictures } from "../../../../core/ship/pr-picture-names.ts"
-import { configuredReviewersOf, requestPage } from "../../../../core/ship/publish-choices.ts"
+import {
+  configuredReviewersOf,
+  requestLacksChange,
+  requestPage,
+} from "../../../../core/ship/publish-choices.ts"
 import type { PublishFacts } from "../../../../core/ship/publish-facts.ts"
 import type { Api, TaskDetail } from "../../../api.ts"
 import { useEvidenceSources } from "../../evidence-pictures.ts"
@@ -94,7 +98,7 @@ function useSheet({ task, api, facts, work, close, reload }: Props) {
       })
     if (steps.length === 0)
       return handOverMove({ copied: along.copied, host, page }, () => void along.takeAlong(page))
-    const words = clickWords(steps, fields.route.draft)
+    const words = clickWords(steps, fields.route.draft, requestLacksChange(task))
     const now = { words, busy: running !== null, again: failure !== null, ready: draft.ready }
     return stepsMove(now, () => void go())
   }
@@ -177,7 +181,7 @@ export function SheetForm(props: Props) {
           <TwoSteps
             {...progress}
             remote={facts.remote}
-            words={clickWords(steps, fields.route.draft)}
+            words={clickWords(steps, fields.route.draft, requestLacksChange(task))}
             host={sheet.host}
             copied={along.copied}
           />

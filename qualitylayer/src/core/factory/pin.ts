@@ -12,7 +12,7 @@ import {
 } from "../../factory-contracts.ts"
 import { CONSENT_CHANGED } from "../factory-runtime/round-contract.ts"
 import { ownValue } from "../own-value.ts"
-import { sha256Text } from "./components/digest.ts"
+import { computeRecordTreeDigest, sha256Text } from "./components/digest.ts"
 import { loadFactoryForCheckout } from "./discovery.ts"
 import { effectiveStandard, harmonize } from "./overlay-defaults.ts"
 import { pageSourcesOf, withSharedPages } from "./page-sources.ts"
@@ -153,6 +153,7 @@ export async function pinFactoryClosureForCheckout(
     factoryId: loaded.spec.id,
     factoryName: loaded.spec.name,
     definitionDigest,
+    filesDigest: computeRecordTreeDigest(loaded.rawFiles),
     gitHeadAtStart,
     dirtyFactoryFiles,
     trigger,

@@ -187,8 +187,8 @@ export function BuildPage({
       </div>
       <aside className="bp-side">
         {beside ? <ChangedFiles task={task} first={8} /> : null}
-        <BuildCost task={task} />
         <ApprovedPage task={task} />
+        <BuildCost task={task} />
       </aside>
     </div>
   )

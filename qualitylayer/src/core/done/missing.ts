@@ -3,7 +3,7 @@
 
 import type { Ctx } from "../../ctx.ts"
 import type { CheckResult } from "../checks.ts"
-import { openFindings } from "../factory-runtime/settled.ts"
+import { healthOnlyShown, openFindings } from "../factory-runtime/settled.ts"
 import { leaveFinding } from "../factory-runtime/stage-findings.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { openFactoryItems, productMissing } from "../factory-runtime/verify-stage.ts"
@@ -24,6 +24,7 @@ import { type PointState, pointStates } from "./points.ts"
 import { conclusive, type Proven } from "./proof.ts"
 import { factoryReviews } from "./reviewers.ts"
 import { aboutSecurity, findingsOf, readReviews } from "./reviews.ts"
+import { unreadFixes } from "./said-fixed.ts"
 import { unanswered } from "./second-opinion.ts"
 import type { MissingItem } from "./types.ts"
 
@@ -78,23 +79,17 @@ const scanFindings = ({ report }: Proven): MissingItem[] =>
       : []),
   ])
 
-/** What code health and the models found new in it. */
-function qualityFindings({ report }: Proven): MissingItem[] {
-  const health = report.qlty.introduced.map(({ id, path, line, message, change }) => ({
+const healthFindings = ({ report }: Proven): MissingItem[] =>
+  report.qlty.introduced.map(({ id, path, line, message, change }) => ({
     id: `finding:${id}`,
     what: `code health · ${path}:${line} · ${change} · ${said(message)}`,
     leave: true,
   }))
-  const models = report.formal.models
+
+const failedModels = ({ report }: Proven): MissingItem[] =>
+  report.formal.models
     .filter(({ passed }) => !passed)
     .map(({ model }) => ({ id: `check:${model}`, what: `the model ${model} fails`, leave: true }))
-  return [...health, ...models]
-}
-
-const newFindings = (proven: Proven): MissingItem[] => [
-  ...scanFindings(proven),
-  ...qualityFindings(proven),
-]
 
 function openPoint({ point, state, proof, left }: PointState): MissingItem[] {
   const open = state === "failed" || state === "not-shown"
@@ -171,7 +166,8 @@ export async function findingsNow(ctx: Ctx, task: Task, proven: Proven): Promise
     ...scanFindings(proven)
       .filter(({ leave }) => leave)
       .map((found) => ({ ...scanned(found), ...SECURITY })),
-    ...qualityFindings(proven).map(scanned),
+    ...[...healthFindings(proven), ...failedModels(proven)].map(scanned),
+    ...(await unreadFixes(ctx, task)),
     ...read.flat(),
     ...(await unanswered(ctx, task)).map(({ id, text }) => ({
       id,
@@ -182,14 +178,18 @@ export async function findingsNow(ctx: Ctx, task: Task, proven: Proven): Promise
 }
 
 export async function missingItems(ctx: Ctx, task: Task, proven: Proven): Promise<MissingItem[]> {
-  const scanned = newFindings(proven)
+  const run = await pinnedRunOf(ctx, task)
+  const health = healthFindings(proven)
+  const held = [
+    ...scanFindings(proven),
+    ...(healthOnlyShown(run) ? [] : health),
+    ...failedModels(proven),
+  ]
   // A scan that did not run finds nothing out, so nothing is over by it.
   if (conclusive(proven.report)) {
     // A scan may be off in Settings and still run in the factory's own checks.
-    const there = openFindings(await pinnedRunOf(ctx, task)).filter(
-      ({ record }) => record.point !== "review",
-    )
-    await dropGone(ctx, task, new Set([...scanned, ...there].map(({ id }) => id)))
+    const there = openFindings(run).filter(({ record }) => record.point !== "review")
+    await dropGone(ctx, task, new Set([...held, ...health, ...there].map(({ id }) => id)))
   }
   const left = await leftNow(ctx, task)
   const suite = (await openFactoryItems(ctx, task, false)).filter(
@@ -199,7 +199,7 @@ export async function missingItems(ctx: Ctx, task: Task, proven: Proven): Promis
     ...(await openComments(ctx, task)),
     ...(await redChecks(ctx, task, proven)),
     ...suite.map(factoryItem),
-    ...scanned.filter(({ id }) => !left.has(id)),
+    ...held.filter(({ id }) => !left.has(id)),
   ].slice(0, SHOWN)
 }
 
@@ -221,12 +221,17 @@ export async function openPoints(
     return open.said && run ? { ...item, what: `${item.what}\n${leaveFinding(run)}` } : item
   })
   const points = (await pointStates(ctx, task)).flatMap(openPoint)
+  const unread = (await unreadFixes(ctx, task)).map(({ id, what }) => ({
+    id,
+    what: `${what}. You said it is fixed, and no review that is due reads it again: leave it once more, with what you changed as the reason.`,
+    leave: true,
+  }))
   const named = new Set(found.map(({ id }) => id))
   return [
     ...found,
     ...factory,
     ...(await productItem(ctx, task)),
-    ...points.filter(({ id }) => !named.has(id)),
+    ...[...unread, ...points].filter(({ id }) => !named.has(id)),
   ].slice(0, SHOWN)
 }
 

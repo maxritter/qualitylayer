@@ -34,6 +34,7 @@ import {
 } from "./reviews.ts"
 import { reasonOf } from "./risk.ts"
 import { readRounds } from "./rounds.ts"
+import { fixesToRead } from "./said-fixed.ts"
 import { secondOpinion } from "./second-opinion.ts"
 import { type Smaller, smallerOf, smallerTouched } from "./smaller.ts"
 import type { Handout, MissingItem } from "./types.ts"
@@ -108,17 +109,27 @@ async function lookAgain(
   const added = review.seat === "independent" ? await newPoints(ctx, task) : []
   const smaller = await smallerOf(ctx, task, review.seat)
   const moved = movedSince(review, ended, now, smaller)
-  if (found.length + moved.length + added.length === 0 && !unread) return { state: "settled" }
-  const again = new Set([...found.map(({ point }) => point), ...added.map(({ n }) => n)])
+  const fixes = (await fixesToRead(ctx, task, review.seat)).filter(
+    ({ id }) => !found.some((each) => each.id === id),
+  )
+  if (found.length + fixes.length + moved.length + added.length === 0 && !unread)
+    return { state: "settled" }
+  const again = new Set([
+    ...[...found, ...fixes].map(({ point }) => point),
+    ...added.map(({ n }) => n),
+  ])
   const failed = found.map(({ text, point }) =>
     point === undefined ? text : `Point ${point}: ${text}`,
+  )
+  const fixed = fixes.map(
+    ({ text }) => `Said to be fixed; report it again if it still stands: ${text}`,
   )
   const whole = unread ? [`What it said is in ${ended.answer ?? "its answer"}.`] : []
   const small = smaller
     .filter((each) => smallerTouched([each], ended.files, now).length > 0)
     .map(({ text }) => `Smaller; report it again if it still stands: ${text}`)
   const points = (await doneMeansOf(ctx, task)).filter(({ n }) => again.has(n))
-  return { state: "again", failed: [...failed, ...whole, ...small], points, moved }
+  return { state: "again", failed: [...failed, ...fixed, ...whole, ...small], points, moved }
 }
 
 async function seatState(

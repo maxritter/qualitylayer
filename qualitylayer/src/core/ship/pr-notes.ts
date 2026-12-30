@@ -7,6 +7,7 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { type Comment, codeLine, markPullRequestNotes, readComments } from "../gate/comments.ts"
+import { FINAL, readGate } from "../gate/gate-types.ts"
 import type { Task } from "../task/store.ts"
 import { isAncestor } from "./landing-git.ts"
 import { readRecord } from "./landing-record.ts"
@@ -90,8 +91,16 @@ function reviewEndpoint(url: string): string | null {
   return where === null ? null : `repos/${where[1]}/${where[2]}/pulls/${where[3]}/reviews`
 }
 
+/** Before the final approval a comment is the agents' to apply, no note for the pull request. */
+async function approvedNow(ctx: Ctx, task: Task): Promise<boolean> {
+  if (task.stage === "shipped") return true
+  const gate = await readGate(ctx, task)
+  return gate?.target === FINAL && gate.decision === "approved"
+}
+
 /** Whether the pull request, as last read, holds the approved commit the notes were written on. */
 async function showsApproved(ctx: Ctx, task: Task, url: string): Promise<boolean> {
+  if (!(await approvedNow(ctx, task))) return false
   const [approval, pull] = await Promise.all([
     readRecord(ctx, task).catch(() => null),
     readPullRequestRecord(ctx, task),

@@ -21,6 +21,8 @@ import {
   settle,
   wait,
 } from "../../src/core/gate/gate.ts"
+import { chatReview } from "../../src/core/gate/gate-chat.ts"
+import { writeGate } from "../../src/core/gate/gate-types.ts"
 import {
   approvalCurrent,
   documentRevision,
@@ -944,6 +946,13 @@ describe("the final gate of a task", () => {
       const task = await f.inReview()
       const gate = await readGate(f.ctx, task)
       if (gate === null) throw new Error("no gate")
+      // A dialog names its review to the second, so one opened again within the minute is another.
+      const named = async () => (await chatReview(f.ctx, task, "final"))[0]?.choices[0]?.detail
+      const before = await named()
+      await writeGate(f.ctx, task, { ...gate, opened: gate.opened + 5000 })
+      expect(before).toMatch(/ at \d\d:\d\d:\d\d\./)
+      expect(await named()).not.toBe(before)
+      await writeGate(f.ctx, task, gate)
       const old = { by: "cockpit", gateId: "earlier-review" } as const
       expect(await record(f.ctx, task, "approved", old)).toMatchObject({
         ok: false,

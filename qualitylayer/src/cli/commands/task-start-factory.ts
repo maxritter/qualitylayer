@@ -69,7 +69,11 @@ export async function launchContext(
     const options = { ...input, ...(parameters ? { parameters } : {}) }
     const less = await launchLoosens(ctx, repo.data, options)
     const command = typedAs(["task", "start", ...input.typed])
-    const agreed = await mayLoosen(ctx, less, { asked: input.asked, command })
+    const agreed = await mayLoosen(ctx, less, {
+      asked: input.asked,
+      command,
+      acts: { names: [input.title ?? "", input.said] },
+    })
     return agreed.ok
       ? ok({ ctx: await withTaskLaunch(ctx, repo.data, options), said: agreed.data })
       : agreed

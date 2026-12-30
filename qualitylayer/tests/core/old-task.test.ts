@@ -56,6 +56,8 @@ test("a task of 16.0 goes on, an old session's commands lead it on, and a check 
     inputs: { plan: await gateRevision(w.ctx, await load(), "01-plan.md", { agents: true }) },
   })
   await writeFile(receiptPath(task), JSON.stringify(await receipt()))
+  const page = join(task.dir, "03-verify.md")
+  await cp(join(OLD, "../verify.md"), page)
   for (const file of [withoutJudgePath(task), join(task.runtimeDir, "points.json")]) await rm(file)
   expect(await passStanding(w.ctx, await load())).toEqual({ stands: true })
   // The person asks for a change: what is shown then is what was proven here, not 16.0's records.
@@ -65,6 +67,11 @@ test("a task of 16.0 goes on, an old session's commands lead it on, and a check 
   for (const step of ["A1", "A2"])
     await old("check", "step", step, "--", "grep -q appVersion app.ts")
   expect(await say(buildCmd(w.ctx, ["done"]))).toMatchObject({ kind: "ready" })
+  // Its text is of this round too; what 16.0 wrote is kept beside the records.
+  expect(await Bun.file(page).text()).toContain("`test -f ../ready`: passed")
+  expect(await Bun.file(join(task.dir, "records/verify-16.0.md")).text()).toBe(
+    await Bun.file(join(OLD, "../verify.md")).text(),
+  )
   expect((await proofRows(w.ctx, await load())).map(({ state }) => state)).toEqual([
     "proven",
     "proven",

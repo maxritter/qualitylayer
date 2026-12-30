@@ -1,5 +1,5 @@
 import type { Ctx } from "../../ctx.ts"
-import { clockTime } from "../clock-time.ts"
+import { clockSecond } from "../clock-time.ts"
 import { describePictured } from "../ship/pr-body.ts"
 import { pictureLink } from "../ship/pr-pictures.ts"
 import { pullRequestPossible } from "../ship/pull-request.ts"
@@ -40,7 +40,7 @@ export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<
   const open = await readGate(ctx, task)
   const gateId = open?.id ?? String(open?.opened ?? "")
   // Under each approval stands which review it is for: a dialog that stood before it names another.
-  const since = clockTime(open?.opened ?? 0)
+  const since = clockSecond(open?.opened ?? 0)
   if (approvesInAgent(task) && target === PLAN_TARGET) {
     return [
       {

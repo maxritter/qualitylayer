@@ -9,7 +9,9 @@ import { harmonize, standardFromSettings } from "../factory/overlay-defaults.ts"
 import { chosenParameters } from "../factory/task-settings.ts"
 import type { GateMode } from "../flow.ts"
 import { shellQuote } from "../shell.ts"
+import type { Task } from "../task/store.ts"
 import { pinnedGateMode } from "../task/store-create-factory.ts"
+import { namesAnother } from "./asked-about.ts"
 import { askedInChat, type Said } from "./person-asked.ts"
 import { refuse, sessionCaller } from "./session-caller.ts"
 
@@ -103,12 +105,21 @@ export const typedAs = (words: readonly string[]): string =>
 
 /**
  * Whether `less` may go: nothing does, no agent asks (null), or the person's message that says so.
- * `lasting`: it is a setting, not this task's own.
+ * `acts`: the task it is for, or what a new one is called. Without it, it is a setting: it stays, and
+ * words that name one task are not meant for every task.
  */
 export async function mayLoosen(
   ctx: Ctx,
   less: readonly string[],
-  { asked, command, lasting }: { asked: string | undefined; command: string; lasting?: true },
+  {
+    asked,
+    command,
+    acts,
+  }: {
+    asked: string | undefined
+    command: string
+    acts?: { task?: Task; names?: readonly string[] }
+  },
 ): Promise<Result<Said | null>> {
   if (less.length === 0) return ok(null)
   const caller = sessionCaller(ctx)
@@ -118,11 +129,18 @@ export async function mayLoosen(
     return refuse(
       `Only the person ${what}. If they said so in this chat, in the request too, quote the whole sentence: \`qualitylayer ${command} --asked "<their exact words>"\`. If not, leave it on.`,
     )
-  return askedInChat(ctx, caller.data, {
+  const lasting = acts === undefined
+  const said = await askedInChat(ctx, caller.data, {
     quote: asked,
     what,
     judged: true,
     command,
-    lasting: lasting === true,
+    lasting,
   })
+  const another = said.ok ? await namesAnother(ctx, asked, acts ?? {}) : null
+  return another === null
+    ? said
+    : refuse(
+        `They said this of the task “${another}”, so it counts for that task alone. ${lasting ? "A setting is for every task: only the person changes it so, in words that do not name one task, or in the QualityLayer App." : "Ask them whether this one is meant too."}`,
+      )
 }

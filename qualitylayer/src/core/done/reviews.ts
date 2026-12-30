@@ -120,6 +120,17 @@ export const sensitivePath = (path: string): boolean =>
   SENSITIVE_REVIEW_PATH.test(path) || agentControlPaths([path]).length > 0
 
 /**
+ * Whether a finding is about security, whoever has it: its reviewer says so (`bug security …`), or it is in
+ * a sensitive place. A pull request, which others may read before the fix, then only counts it.
+ */
+export const aboutSecurity = (seat: OwnSeat, text: string): boolean =>
+  seat === "security" ||
+  /^\W*(?:(?:critical|high|medium|low|info)\s+)?security\b/i.test(text) ||
+  text
+    .split(/[\s`"]/)
+    .some((word) => /:\d/.test(word) && sensitivePath(word.slice(0, word.search(/:\d/))))
+
+/**
  * What the independent reviewer fails has to be fixed; of the security review's, critical and high. The
  * others are shown (smaller.ts). `Low-level …` is a word and no rating.
  */

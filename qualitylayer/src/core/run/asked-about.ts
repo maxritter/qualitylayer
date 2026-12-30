@@ -4,6 +4,7 @@ import type { Ctx } from "../../ctx.ts"
 import { resolveRepo } from "../paths.ts"
 import { isArchived } from "../task/archive.ts"
 import { isTerminal, listTasks, type Task } from "../task/store.ts"
+import { mentions, namesIt } from "./names-in-words.ts"
 
 /** What a decision is about, so that words about something else do not count for it. */
 export type Subject = {
@@ -50,3 +51,26 @@ export const aboutTask = (ctx: Ctx, task: Task): Subject => ({
     return { names: others.flatMap(taskNames), several: alike.length > 0, alike }
   },
 })
+
+/**
+ * The title of an open task these words name, where it is not what the decision acts on. `acts`: that
+ * task, or what a new one is called; nothing for a setting, which holds for every task.
+ */
+export async function namesAnother(
+  ctx: Ctx,
+  words: string,
+  acts: { task?: Task; names?: readonly string[] },
+): Promise<string | null> {
+  const cwd = acts.task?.repoRoot ?? ctx.env.cwd()
+  const repo = await resolveRepo({ ...ctx, env: { ...ctx.env, cwd: () => cwd } })
+  if (!repo.ok) return null
+  const own = [...(acts.names ?? []), ...(acts.task ? taskNames(acts.task) : [])]
+  const others: Task[] = []
+  for (const task of await listTasks(ctx, repo.data))
+    if (task.slug !== acts.task?.slug && !isTerminal(task.stage) && !(await isArchived(ctx, task)))
+      others.push(task)
+  // Words out of a new task's own request are about that one, whatever else they name.
+  if (own.some((name) => mentions(name, words))) return null
+  if (namesIt(words, own, others.flatMap(taskNames))) return null
+  return others.find((task) => namesIt(words, taskNames(task), own))?.title ?? null
+}

@@ -79,12 +79,12 @@ type Reply = {
 }
 
 /** A task with `file` built, and its agent at `done`. */
-async function built(config: Parameters<typeof writeConfig>[1], file: string) {
+async function built(config: Parameters<typeof writeConfig>[1], file?: string) {
   const w = await world()
   await writeConfig(w.ctx, config)
   const plan = TASK_PLAN.replace("`bun test`", "`true`")
   const task = await approve(w, (await planned(w, plan)).task.slug)
-  await Bun.write(`${w.cwd}/${file}`, "x()\n")
+  if (file !== undefined) await Bun.write(`${w.cwd}/${file}`, "x()\n")
   const chat = await agentChat(w.root, w.cwd, [], { QUALITYLAYER_HOME: w.ctx.home })
   unwrap(await nextCmd(chat, []))
   const done = async (...args: string[]) => unwrap(await doneCmd(chat, args)) as Reply
@@ -145,18 +145,28 @@ test("with helpers set to this session its own reading proves nothing and is nev
   })
 })
 
+test("a review of an empty change says that nothing was changed", async () => {
+  const w = await built({ independentReview: { enabled: false, mode: "off" } })
+  for (const point of ["1", "2"])
+    unwrap(await evidenceCmd(w.chat, ["add", "--point", point, "--", "true"]))
+  const opened = await w.done()
+  expect(opened.kind).toBe("ready")
+  for (const text of [opened.say, await w.page()]) expect(text).toContain("Nothing was changed")
+})
+
 test("a finding left open and a reviewer that never answers reach the person with their reasons", async () => {
   const w = await built({ independentReview: { enabled: true, mode: "auto" } }, "src/auth/login.ts")
   const { start = [] } = await w.done()
   const [first, second] = start
   expect(start.map(({ name }) => name)).toEqual(["Independent review", "Security review"])
-  const bug = "bug src/auth/login.ts:4 the name goes into the SQL as it is"
+  const bug = "bug src/main.ts:4 the greeting is doubled"
+  const hole = "bug security src/names.ts:7 the name goes into the SQL as it is"
   // A pass beside words nobody can sort proves nothing.
   const passes = "1 pass: ran it\n2 pass: ran it\n"
   await w.answer(first?.brief_file ?? "", `${passes}Anybody can log in without a password.\n`)
   const states = await pointStates(w.ctx, await w.load(w.slug))
   expect(states.map(({ state }) => state)).toEqual(["not-shown", "not-shown"])
-  await w.answer(first?.brief_file ?? "", `${passes}${bug}\n`)
+  await w.answer(first?.brief_file ?? "", `${passes}${bug}\n${hole}\n`)
   expect(await Bun.file(second?.brief_file ?? "").text()).toContain("keep people's data and access")
 
   // What a factory's stage takes is refused here, and so is what \`done\` does not know.
@@ -171,22 +181,21 @@ test("a finding left open and a reviewer that never answers reach the person wit
   expect(waiting.say).toContain("--leave")
 
   const found = await w.done("--leave", id, "--why", "The model declined it.")
-  const [finding = ""] = (found.missing ?? []).map(({ id: open }) => open)
-  expect([found.kind, found.missing?.length, finding.slice(0, 8)]).toEqual([
-    "missing",
-    1,
-    "finding:",
-  ])
-  const opened = await w.done("--leave", finding, "--why", "The driver has no other way.")
+  const [plainly = "", security = ""] = (found.missing ?? []).map(({ id: open }) => open)
+  expect([found.kind, found.missing?.length]).toEqual(["missing", 2])
+  await w.done("--leave", plainly, "--why", "They asked for it twice.")
+  const opened = await w.done("--leave", security, "--why", "The driver has no other way.")
   expect(opened.kind).toBe("ready")
   const task = await w.load(w.slug)
   const request = await describeChange(w.ctx, task)
   for (const text of [opened.say, await w.page(), request]) {
     expect(text).toContain("Security review did not run: The model declined it.")
-    expect(text).toMatch(
-      /login\.ts:4 the name goes into the SQL as it is.*The driver has no other way\./,
-    )
+    expect(text).toMatch(/main\.ts:4 the greeting is doubled.*They asked for it twice\./)
   }
+  // A security bug is counted there whoever found it, and told whole to the person.
+  expect(opened.say).toMatch(/names\.ts:7 the name goes into the SQL.*The driver has no other way/)
+  expect(request).toContain("1 security finding left open: The driver has no other way, described")
+  expect(request).not.toMatch(/names\.ts|SQL/)
   const lanes = await reviewLanes(w.ctx, task)
   expect(lanes.map(({ id: lane, state, notRun }) => [lane, state, notRun !== undefined])).toEqual([
     ["security", "done", true],

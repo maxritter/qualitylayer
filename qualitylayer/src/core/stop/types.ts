@@ -63,6 +63,8 @@ export type StopFacts = {
   left?: { what: string; why: string; security?: true }[]
   /** Bugs a reviewer rated medium or low: shown, and nothing waits for them. */
   smaller?: { what: string; security?: true }[]
+  /** The change holds no file at all. */
+  empty?: true
   /** Files that lay in the checkout while the checks or proofs ran, and are not in the change. */
   beside?: string[]
   /** Files with a secret's name in the commits of this change. */

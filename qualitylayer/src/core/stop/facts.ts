@@ -10,9 +10,11 @@ import { byCode } from "../code-order.ts"
 import { didNotRun, shortReason } from "../code-quality/scanners/not-run.ts"
 import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
 import { leftOpen, SEAT_NAMES } from "../done/left-open.ts"
+import { aboutSecurity } from "../done/reviews.ts"
 import { readPointRuns } from "../done/runs.ts"
 import { type Smaller, smallerFindings } from "../done/smaller.ts"
-import { secretsCommitted } from "../git/task-change.ts"
+import { secondFiles } from "../git/second-code.ts"
+import { buildOwnPaths, secretsCommitted } from "../git/task-change.ts"
 import type { PassJudgedOn } from "../proof-words.ts"
 import { readRun, reasonOf } from "../review/cross.ts"
 import type { ReviewOnlyRecord } from "../review/review-only.ts"
@@ -76,9 +78,15 @@ const unsaid = (missed: NotRun, said: NotRun): NotRun =>
     ({ name }) => !said.some((each) => each.name === name),
   )
 
+/** Whether nothing was changed, here and in the Plan's other repositories. */
+async function holdsNothing(ctx: Ctx, task: Task): Promise<boolean> {
+  if ((await buildOwnPaths(ctx, task))?.length !== 0) return false
+  return (await secondFiles(ctx, task)).every(({ files }) => files.length === 0)
+}
+
 const smallerWords = ({ seat, text }: Smaller) => ({
   what: `${SEAT_NAMES[seat]}: ${text}`,
-  ...(seat === "security" ? { security: true as const } : {}),
+  ...(aboutSecurity(seat, text) ? { security: true as const } : {}),
 })
 
 /** The points the agent left without proof; the row says why, and the line does too. */
@@ -127,6 +135,7 @@ export async function stopFacts(
   const judged = verified ? await movedSincePass(ctx, task, at.closing) : null
   const left = verified ? [...(await leftOpen(ctx, task)), ...leftPoints(proof)] : []
   const smaller = verified ? await smallerFindings(ctx, task) : []
+  const empty = task.stage === "verify" && verified && (await holdsNothing(ctx, task))
   const beside = verified ? await ranBeside(ctx, task, records) : []
   const secrets = verified ? await secretsCommitted(ctx, task) : []
   const facts = {
@@ -137,6 +146,7 @@ export async function stopFacts(
     red: [...project.red, ...factory.red],
     ...(left.length > 0 ? { left } : {}),
     ...(smaller.length > 0 ? { smaller: smaller.map(smallerWords) } : {}),
+    ...(empty ? { empty } : {}),
     ...(beside.length > 0 ? { beside } : {}),
     ...(secrets.length > 0 ? { secrets } : {}),
     moved: judged !== null,

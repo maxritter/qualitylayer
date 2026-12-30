@@ -8,13 +8,14 @@ import { documentsFs } from "../../publication-fs.ts"
 import { RECORDS_DIR } from "../docs/names.ts"
 import { sectionRanges } from "../docs/rules/types.ts"
 import { withDataAsText } from "../factory-runtime/data-text.ts"
+import { plural } from "../pages/lanes.ts"
 import {
   evidenceNamed,
   type PlacedPicture,
   placedInFile,
   placedPictures,
 } from "../stop/evidence-pictures.ts"
-import { countedWords, publicThings } from "../stop/facts-words.ts"
+import { countedWords, openThings } from "../stop/facts-words.ts"
 import { recordedPictures } from "../stop/fill.ts"
 import { toldPage } from "../stop/lead.ts"
 import { pageMarkdown, pageStory } from "../stop/markdown.ts"
@@ -38,6 +39,26 @@ async function drawnDescription(
 ): Promise<string> {
   const page = (await toldPage(ctx, task, stop)) ?? ""
   return pageStory(page) === "" ? "" : pageAsText(ctx, task, stop, page, closing)
+}
+
+/** What stays open, for others who may read it before the fix: a security finding is only counted. */
+function publicThings({ left = [], red, smaller = [] }: StopFacts): string[] {
+  const small = smaller.filter(({ security }) => security).length
+  const reasons = Map.groupBy(
+    left.filter(({ security }) => security),
+    ({ why }) => why.replace(/\.$/, ""),
+  )
+  return [
+    ...[...reasons].map(
+      ([why, found]) =>
+        `${plural(found.length, "security finding")} left open: ${why}, described in the task's review`,
+    ),
+    ...openThings({ left: left.filter(({ security }) => !security), red }),
+    ...(small > 0
+      ? [`${plural(small, "smaller security finding")}, described in the task's review`]
+      : []),
+    ...smaller.flatMap(({ what, security }) => (security ? [] : [`Smaller: ${what}`])),
+  ]
 }
 
 /** What stays open, as others may read it. */

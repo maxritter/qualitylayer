@@ -73,7 +73,7 @@ async function agreedDefaults(
       }
   const after = { ...under, ...harmonize(Object.fromEntries(kept) as Values) }
   const less = loosened(careOfFactory(now.spec), after)
-  return mayLoosen(ctx, less, { ...given, lasting: true })
+  return mayLoosen(ctx, less, given)
 }
 
 const DEFAULTS_ACTIONS = new Map<string, DefaultsAction>([

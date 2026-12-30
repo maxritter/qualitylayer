@@ -93,7 +93,11 @@ async function applyTarget(
   const card = id ? getCard(await readLedger(ctx, repo), id) : undefined
   let said: Said | null = null
   const factory = await cardFactory(ctx, repo, { named: f.factory, params, card }, async (less) => {
-    const agreed = await mayLoosen(ctx, less, { asked: f.asked, command: typed })
+    const agreed = await mayLoosen(ctx, less, {
+      asked: f.asked,
+      command: typed,
+      acts: { names: [card?.title ?? "", f.title ?? "", f.text ?? ""] },
+    })
     if (!agreed.ok) throw Error(agreed.error.message)
     said = agreed.data
   })

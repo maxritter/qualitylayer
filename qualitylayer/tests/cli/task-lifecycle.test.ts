@@ -6,8 +6,10 @@ import { existsSync } from "node:fs"
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
+import { settingsCmd } from "../../src/cli/commands/settings.ts"
 import { shipCmd } from "../../src/cli/commands/ship.ts"
 import { taskCmd } from "../../src/cli/commands/task.ts"
+import { readConfig } from "../../src/core/config.ts"
 import { recordApproval } from "../../src/core/ship/landing.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
 import { patchReadme, type Task } from "../../src/core/task/store.ts"
@@ -250,4 +252,24 @@ test("jira-sync hands the summary back, or posts it with the person's own comman
   const posted = await taskCmd(posting, ["jira-sync", task.slug, ...asked])
   expect(posted).toMatchObject({ ok: true, data: { posted: true } })
   expect(await readFile(log, "utf8")).toContain("SHOP-12")
+})
+
+test("words that take the approvals off one task count for that task alone, and any other sentence as before", async () => {
+  const invoice = await repo.task("Invoice export")
+  const search = await repo.task("Search index")
+  const one = "Schalte die Freigaben für Invoice export ab."
+  const all = "Keine Freigaben mehr, bitte."
+  const ctx = await chat(one, all)
+  const off = (task: Task, words: string) =>
+    message(ctx, ["set", "--task", task.slug, "gates=autonomous", "--asked", words])
+  const setting = async (words: string) => {
+    const set = await settingsCmd(ctx, ["set", "gateMode", "autonomous", "--asked", words])
+    return set.ok ? "" : set.error.message
+  }
+  expect(await off(search, one)).toContain("“Invoice export”, so it counts for that task alone")
+  expect(await setting(one)).toContain("“Invoice export”, so it counts for that task alone")
+  expect((await readConfig(ctx)).gateMode).toBe("two-gates")
+  expect(await off(invoice, one)).toBe("")
+  expect(await off(search, all)).toBe("")
+  expect(await setting(all)).toBe("")
 })

@@ -257,9 +257,11 @@ describe("build: Implement to shipped", () => {
     await Bun.write(join(lead, "process.json"), JSON.stringify({ pid: 2 ** 22 + 1 }))
     expect(await byOther()).toMatchObject({ ok: true, task: foreign.taskSlug })
 
-    await Bun.write(join(empty.path, "zebra.ts"), "export const zebra = 1\n")
+    // Both worked on the same file: it goes along, and says what stays behind.
+    await Bun.write(join(empty.path, "zebra.ts"), "export const zebra = 2\n")
     const along = await repo.run(["done"], { cwd: empty.path, env: other })
     expect(along.json).toMatchObject({ ok: true, task: foreign.taskSlug })
+    expect(String(along.json.say)).toContain(`stays in ${realpathSync(bound.path)}: zebra.ts`)
     expect(await empty.has(foreign.taskSlug)).toBe(true)
   })
 

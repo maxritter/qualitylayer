@@ -58,7 +58,7 @@ export async function answerSection(
       "QL_ANSWER",
       "```",
     ].join("\n"),
-    `One line for each${points ? " point and each" : ""} bug; without one, write \`bugs: none\`. ${points ? "A point you could not check gets `not checked` and why. " : ""}Where your shell has no \`<<\`, put the text in a file outside the repository and add \`--file <path>\`.`,
+    `One line for each${points ? " point and each" : ""} bug; without one, write \`bugs: none\`. ${rated ? "" : "Open one that touches people's data or access with `bug security`: a pull request others may read then only counts it. "}${points ? "A point you could not check gets `not checked` and why. " : ""}Where your shell has no \`<<\`, put the text in a file outside the repository and add \`--file <path>\`.`,
   ].join("\n\n")
 }
 

@@ -75,6 +75,7 @@ async function overrideCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> 
   const agreed = await mayLoosen(ctx, less, {
     asked,
     command: typedAs(["task", "override", ...rest]),
+    acts: { task: task.data },
   })
   if (!agreed.ok) return agreed
   await saveOverrides(ctx, task.data, applied.data, agreed.data?.message)
@@ -190,6 +191,7 @@ async function setTaskCmd(ctx: Ctx, rawPairs: string[]): Promise<Result<unknown>
   const agreed = await mayLoosen(scoped, less, {
     asked,
     command: typedAs(["task", "set", ...pairs]),
+    acts: { task: task.data },
   })
   if (!agreed.ok) return agreed
   await patchReadme(scoped, task.data, patch, "task_set")

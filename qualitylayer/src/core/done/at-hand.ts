@@ -20,8 +20,8 @@ import { noteBuilder, recordApprovedBuild, takeTaskHere } from "./build.ts"
 import { mayMoveTo } from "./change-place.ts"
 import type { DoneOptions, DoneReply } from "./types.ts"
 
-/** The task this session finishes, in the checkout its code stands in. */
-export async function taskAtHand(ctx: Ctx): Promise<Result<Task>> {
+/** The task this session finishes, in the checkout its code stands in; `say` hears what a move leaves behind. */
+export async function taskAtHand(ctx: Ctx, say?: (words: string) => void): Promise<Result<Task>> {
   const repo = await resolveBoundRepo(ctx)
   if (!repo.ok) return repo
   await registerProject(ctx, repo.data)
@@ -36,7 +36,7 @@ export async function taskAtHand(ctx: Ctx): Promise<Result<Task>> {
   if (seen !== null && (await wrongCheckout(ctx, seen)) === null) return usable(ctx, seen)
   const named = own || (seen?.slug ?? null)
   if (named !== null)
-    return takeTaskHere(ctx, repo.data, named, (task) => mayMoveTo(ctx, task, repo.data.root))
+    return takeTaskHere(ctx, repo.data, named, (task) => mayMoveTo(ctx, task, repo.data.root, say))
   return refused("No open task in this repository.", [
     { what: "a task", move: 'qualitylayer task start "<request>"' },
   ])

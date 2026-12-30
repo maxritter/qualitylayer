@@ -21,7 +21,7 @@ import { dropGone, leftNow, SEAT_NAMES } from "./left-open.ts"
 import { type PointState, pointStates } from "./points.ts"
 import { conclusive, type Proven } from "./proof.ts"
 import { factoryReviews } from "./reviewers.ts"
-import { findingsOf, readReviews } from "./reviews.ts"
+import { aboutSecurity, findingsOf, readReviews } from "./reviews.ts"
 import { unanswered } from "./second-opinion.ts"
 import type { MissingItem } from "./types.ts"
 
@@ -154,7 +154,7 @@ export async function findingsNow(ctx: Ctx, task: Task, proven: Proven): Promise
         .map((found) => ({
           id: found.id,
           what: `${SEAT_NAMES[seat]}: ${said(found.text)}`,
-          ...(seat === "security" ? SECURITY : {}),
+          ...(aboutSecurity(seat, found.text) ? SECURITY : {}),
         })),
     ),
   )
@@ -163,7 +163,11 @@ export async function findingsNow(ctx: Ctx, task: Task, proven: Proven): Promise
     ...scanFindings(proven).map((found) => ({ ...scanned(found), ...SECURITY })),
     ...qualityFindings(proven).map(scanned),
     ...read.flat(),
-    ...(await unanswered(ctx, task)).map(({ id, text }) => ({ id, what: text })),
+    ...(await unanswered(ctx, task)).map(({ id, text }) => ({
+      id,
+      what: text,
+      ...(aboutSecurity("independent", text) ? SECURITY : {}),
+    })),
   ]
 }
 

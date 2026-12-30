@@ -108,7 +108,7 @@ async function applySetting(
   const before = await readConfig(ctx)
   const less = loosened(careOfSettings(before), careOfSettings(settleConfig(before, patch)))
   const command = typedAs(["settings", "set", key, text ?? ""])
-  const agreed = await mayLoosen(ctx, less, { asked, command, lasting: true })
+  const agreed = await mayLoosen(ctx, less, { asked, command })
   if (!agreed.ok) return agreed
   // Setup still asks the person after an agent made their agents stricter.
   const written = await putConfig(

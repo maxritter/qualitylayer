@@ -23,10 +23,9 @@ async function changedIn(ctx: Ctx, task: Task, root: string): Promise<Set<string
   return new Set(rows.flatMap((each) => each ?? []))
 }
 
-/** The files of the change that are neither the same in `root` nor worked on there. */
-async function leftBehind(ctx: Ctx, task: Task, root: string): Promise<string[]> {
+/** The files of the change that `root` holds otherwise: `missing` there, or worked on there on its own. */
+async function leftBehind(ctx: Ctx, task: Task, root: string) {
   const own = (await buildOwnPaths(ctx, task)) ?? (await taskFiles(ctx, task)).own
-  if (own.length === 0) return []
   const here = await changedIn(ctx, task, root)
   const same = await Promise.all(
     own.map(async (path) => {
@@ -36,7 +35,11 @@ async function leftBehind(ctx: Ctx, task: Task, root: string): Promise<string[]>
       return there === now
     }),
   )
-  return own.filter((path, at) => !here.has(path) && !same[at])
+  const other = own.filter((_, at) => !same[at])
+  return {
+    missing: other.filter((path) => !here.has(path)),
+    differs: other.filter((path) => here.has(path)),
+  }
 }
 
 /** Refuses a build another session leads while that one still runs; one that ended passes it on. */
@@ -51,11 +54,23 @@ export async function ledElsewhere(ctx: Ctx, task: Task): Promise<Result<never> 
       )
 }
 
-/** Whether `done` may take the task along to `root`: nobody else leads it, and its change is there. */
-export async function mayMoveTo(ctx: Ctx, task: Task, root: string): Promise<Result<unknown>> {
+/**
+ * Whether `done` may take the task along to `root`: nobody else leads it, and its change is there. `say`
+ * hears what stays behind where both checkouts worked on the same file.
+ */
+export async function mayMoveTo(
+  ctx: Ctx,
+  task: Task,
+  root: string,
+  say: (words: string) => void = () => {},
+): Promise<Result<unknown>> {
   const led = await ledElsewhere(ctx, task)
   if (led !== null) return led
-  const behind = await leftBehind(ctx, task, root)
+  const { missing: behind, differs } = await leftBehind(ctx, task, root)
+  if (differs.length > 0)
+    say(
+      `The task goes on in this checkout. Another version of its change stays in ${task.repoRoot}: ${names(differs)}. See that nothing in it is missing here, and tell the person if something is.`,
+    )
   if (behind.length === 0) return ok(true)
   return refused(
     `The change of ${task.slug} is in ${task.repoRoot} (${names(behind)}), and this checkout does not hold it.`,

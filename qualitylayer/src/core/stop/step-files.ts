@@ -11,7 +11,7 @@ import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
 import { includingAdded } from "../docs/added.ts"
 import { lastIteration, readBuildRecord } from "../docs/build-log.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
-import { type DocRole, folderDoc } from "../docs/names.ts"
+import { type DocRole, folderDoc, RECORDS_DIR } from "../docs/names.ts"
 import { BUILT_HERE } from "../done/reviews.ts"
 import { leftOutReason } from "../git/left-out.ts"
 import { buildOwnPaths, taskFiles } from "../git/task-change.ts"
@@ -20,6 +20,7 @@ import { PROOF_MARKS, TAKEN_BEFORE } from "../proof-words.ts"
 import { requiredLimits } from "../required-lines.ts"
 import { planSummary } from "../ship/pr-text.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
+import { provenHere } from "../verification.ts"
 import { nameOf } from "./facts-checks.ts"
 import { alsoSaid, openThings } from "./facts-words.ts"
 import { toldPage } from "./lead.ts"
@@ -157,12 +158,20 @@ async function resultText(ctx: Ctx, task: Task): Promise<string | null> {
   ])
 }
 
-/** Write a file of ours, unless somebody else's text stands there (a task of 16.0). */
+/**
+ * Write a file of ours. Until version 17: one that 16.0 wrote stays as long as its own words hold; once this
+ * version checked the change, it is kept under records/ and ours takes its place.
+ */
 async function writeOurs(ctx: Ctx, task: Task, role: DocRole, text: string | null): Promise<void> {
   if (text === null) return
   const path = join(task.dir, folderDoc(role))
   const before = (await ctx.fs.exists(path)) ? await ctx.fs.readFile(path) : null
-  if (before === text || (before !== null && !before.includes(OURS))) return
+  if (before === text) return
+  if (before !== null && !before.includes(OURS)) {
+    if (role !== "verify" || !(await provenHere(ctx, task))) return
+    await ctx.fs.mkdir(join(task.dir, RECORDS_DIR))
+    await ctx.fs.writeFile(join(task.dir, RECORDS_DIR, "verify-16.0.md"), before)
+  }
   await ctx.fs.writeFile(path, text)
 }
 

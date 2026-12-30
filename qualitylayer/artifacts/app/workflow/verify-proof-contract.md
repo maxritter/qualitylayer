@@ -52,16 +52,18 @@ Always and Off in Settings go before the rule for the Independent review; a task
 - **Fresh.** The reviewer wrote none of the change. It gets the agreement, the change, what is recorded for each point and the factory's own focus. It may add a test; it changes nothing else.
 - **One answer.** It hands in plain text once, with `qualitylayer verdict <review>`: a line for each point (pass, fail or for the person), then the bugs, or that there are none. The answer is kept whole under `records/`. One that names neither a bug nor that there is none counts for nothing: the agent has to read it.
 - **What holds the review.** A failed point and each bug of the Independent review; critical and high findings of the Security review; each finding of the second opinion until it is answered. A finding can be left with a reason. A second opinion that ended without an answer holds nothing, and the review says it is missing.
-- **A second look** follows a fix: at what failed, at points that are new, and at code that changed since. The rest stands. Tests and docs changed later need none. The Security review looks again only at sensitive files, unless it had failed.
+- **A second look** follows a fix: at what failed, at points that are new, and at code that changed since. The rest stands. Tests and docs changed later need none. The Security review looks again only at sensitive files and at files its smaller findings name, unless it had failed.
 - What a check printed or a reviewer wrote quotes the repository. It reaches an agent only as quoted data that carries no instruction and no approval.
 
 ## What the person reads
 
 - While agents check, the points stand beside the list as **What it must do**. At the review they stand under the page as **How it was proven**. A row opens the reviewer's words, the pictures and the output.
+- Whatever is left open stands with its reason in the facts, `03-verify.md`, the agent's reply and the pull request. A smaller security finding holds nothing up and is shown too. The pull request, which others may read before the fix, only counts what is about security, whoever found it: `bug security …`, or a place that is sensitive.
+- A review of an empty change says that nothing was changed. `done` in another checkout that holds another version of the same file goes on there and names the files that stay behind.
 - The facts are computed once on the server (`core/stop/facts.ts`): how much is proven, which checks failed, did not run or are red. The App, the agent's reply, exports, `03-verify.md` and the pull request use the same ones.
 - When the code or the Plan moved after the pass, the facts say so in place of the count, and `done` checks it again. An approval given meanwhile stands and names what had been checked.
 - After the approval the proof is read on the approved code, whatever is committed later.
-- The pull request lists only what is proven.
+- The pull request lists what is proven and what is left open.
 
 ## A factory's own stages
 

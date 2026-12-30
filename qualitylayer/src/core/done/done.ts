@@ -120,15 +120,19 @@ const STEPS: readonly Step[] = [
   waits,
 ]
 
+const leading = (first: readonly string[], reply: Result<DoneReply>): Result<DoneReply> =>
+  reply.ok ? ok({ ...reply.data, say: [...first, reply.data.say].join(" ") }) : reply
+
 export async function doneVerb(ctx: Ctx, options: DoneOptions = {}): Promise<Result<DoneReply>> {
-  const found = await taskAtHand(ctx)
+  const behind: string[] = []
+  const found = await taskAtHand(ctx, (words) => behind.push(words))
   if (!found.ok) return found
   const applied = await applyDecision(ctx, found.data)
   if (!applied.ok) return applied
   const at: At = { task: applied.data.task, options }
   for (const step of STEPS) {
     const reply = await step(ctx, at)
-    if (reply !== null) return reply
+    if (reply !== null) return leading(behind, reply)
   }
-  return openReview(ctx, at.task, unchecked(at.proven))
+  return leading(behind, await openReview(ctx, at.task, unchecked(at.proven)))
 }

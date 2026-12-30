@@ -53,30 +53,6 @@ export const openThings = ({ left = [], red }: Pick<Counted, "left" | "red">): s
   ...red.map(({ name, why }) => `\`${name}\` is red. ${why}`),
 ]
 
-/** The same for a pull request, which others may read before the fix: a security finding is only counted. */
-export function publicThings({
-  left = [],
-  red,
-  smaller = [],
-}: Pick<Counted, "left" | "red" | "smaller">): string[] {
-  const small = smaller.filter(({ security }) => security).length
-  const reasons = Map.groupBy(
-    left.filter(({ security }) => security),
-    ({ why }) => why.replace(/\.$/, ""),
-  )
-  return [
-    ...[...reasons].map(
-      ([why, found]) =>
-        `${many(found.length, "security finding")} left open: ${why}, described in the task's review`,
-    ),
-    ...openThings({ left: left.filter(({ security }) => !security), red }),
-    ...(small > 0
-      ? [`${many(small, "smaller security finding")}, described in the task's review`]
-      : []),
-    ...smaller.flatMap(({ what, security }) => (security ? [] : [`Smaller: ${what}`])),
-  ]
-}
-
 /** The same in the one line above a page: the first ones, cut to a line's length. */
 function namedOpen(facts: Counted): string {
   const all = openThings(facts)
@@ -98,8 +74,12 @@ export const secretWords = (files: readonly string[]): string =>
     : `The commits of this change hold ${names([...files])}, by ${files.length === 1 ? "its name a secret" : "their names secrets"}: a push publishes ${files.length === 1 ? "it" : "them"}`
 
 /** What the person has to know beside the counts, a sentence each. */
-export const alsoSaid = (facts: Pick<Counted, "beside" | "secrets">): string[] =>
-  [secretWords(facts.secrets ?? []), besideWords(facts)].filter(Boolean)
+export const alsoSaid = (facts: Pick<Counted, "beside" | "empty" | "secrets">): string[] =>
+  [
+    facts.empty ? "Nothing was changed: no file differs from before the task" : "",
+    secretWords(facts.secrets ?? []),
+    besideWords(facts),
+  ].filter(Boolean)
 
 /** A point that failed and was left with a reason is told once, as left open. */
 const failedPoints = (rows: readonly ProofRow[]): number =>

@@ -3,7 +3,7 @@
 import type { PassJudgedOn } from "../proof-words.ts"
 import type { RedStanding } from "../red-checks.ts"
 import { names } from "../ship/commit-stopped.ts"
-import { LEFT_OPEN } from "./point-words.ts"
+import { LEFT_OPEN, withReason } from "./point-words.ts"
 import type { ProofRow, StopFacts } from "./types.ts"
 
 type Counted = Omit<StopFacts, "words">
@@ -49,7 +49,7 @@ const short = (text: string): string =>
 
 /** Everything that stays open, each with its reason: what is left, and the checks that are still red. */
 export const openThings = ({ left = [], red }: Pick<Counted, "left" | "red">): string[] => [
-  ...left.map(({ what, why }) => `${what}: ${why}`),
+  ...left.map(withReason),
   ...red.map(({ name, why }) => `\`${name}\` is red. ${why}`),
 ]
 

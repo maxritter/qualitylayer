@@ -3,6 +3,7 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
+import { stageCompassOf, waitOf } from "../factory-runtime/stage-compass.ts"
 import {
   blockingFindings,
   holdsStage,
@@ -15,12 +16,20 @@ import { doneCommand } from "../factory-runtime/stage-work.ts"
 import { quotedBlock } from "../quoted.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 import { leftNow } from "./left-open.ts"
+import { aboutSecurity } from "./reviews.ts"
 import type { DoneReply } from "./types.ts"
 
-const lineOf = ({ review, found }: StageFinding): string => {
-  const at = found.file ? `${found.file}${found.startLine ? `:${found.startLine}` : ""} ` : ""
-  return `${reviewLabel(review)}: ${at}${found.message.replace(/\s+/g, " ").trim().slice(0, 300)}`
+/** What was found, in the reviewer's words; for the person without the place in the code. */
+const wordsOf = ({ found }: StageFinding): string => {
+  const words = found.message.replace(/\s+/g, " ").trim()
+  return /[.!?…]$/.test(words) ? words : `${words}.`
 }
+
+const placeOf = ({ found: { file, startLine } }: StageFinding): string =>
+  file === null ? "" : `${file}${startLine === null ? "" : `:${startLine}`} `
+
+const lineOf = (each: StageFinding): string =>
+  `${reviewLabel(each.review)}: ${placeOf(each)}${wordsOf(each).slice(0, 300)}`
 
 const listed = (findings: readonly StageFinding[]): string =>
   quotedBlock(findings.map((each) => `- ${each.id} · ${lineOf(each)}`).join("\n"))
@@ -29,11 +38,76 @@ const listed = (findings: readonly StageFinding[]): string =>
 function holding(all: readonly StageFinding[], left: ReadonlyMap<unknown, unknown>) {
   return all.filter(
     ({ id, review, record, found }) =>
+      review.required &&
       !left.has(id) &&
       holdsStage(review, record, left) &&
       (blockingFindings(review, record.findings).length === 0 ||
         blockingFindings(review, [found]).length > 0),
   )
+}
+
+/** A reviewer that has answered is named by its findings, never as a whole. */
+function reviewerNamed(all: readonly StageFinding[], name: string): Result<never> | null {
+  const called = name.replace(/^review:/, "").toLowerCase()
+  const its = all.filter(({ review }) =>
+    [review.id, reviewLabel(review)].some((each) => each.toLowerCase() === called),
+  )
+  const [first] = its
+  return first === undefined
+    ? null
+    : err({
+        code: "bad_args",
+        message: `Nothing was recorded: ${reviewLabel(first.review)} has answered, so its findings are settled one by one, each by its id:\n${listed(its)}`,
+      })
+}
+
+async function record(ctx: Ctx, task: Task, finding: StageFinding, why: string): Promise<void> {
+  const { id, review } = finding
+  const security = review.kind === "security" || aboutSecurity("independent", lineOf(finding))
+  await appendEvent(ctx, task, {
+    event: "point_left",
+    by: "agent",
+    id,
+    what: `${reviewLabel(review)}: ${wordsOf(finding)}`,
+    why,
+    ...(security ? { security: true } : {}),
+  })
+}
+
+/** What the agent hears once a finding is settled: what else holds the change, and the next command. */
+async function settled(
+  ctx: Ctx,
+  task: Task,
+  run: ResolvedFactoryRun,
+  { id, all }: { id: string; all: readonly StageFinding[] },
+): Promise<DoneReply> {
+  const left = await leftNow(ctx, task)
+  const read = run.pinnedSpec.background
+    ? "It stands in the run's record: name it in your report too."
+    : "The person reads both before they approve."
+  const say = `${id} stays open with your reason. ${read}`
+  // Its fix rounds are used up: only the person lets it go on, whatever is settled.
+  const at = stageCompassOf(run, left, waitOf(ctx, task))
+  if (at?.waiting_for !== undefined)
+    return {
+      task: task.slug,
+      kind: "waiting",
+      say: `${say} ${at.message}`,
+      for: [at.waiting_for],
+    }
+  const rest = holding(all, left)
+  const own = ownStageRunning(run)
+  return {
+    task: task.slug,
+    kind: "stage",
+    stage: run.pinnedSpec.blueprint.stages[run.executingStageId ?? ""]?.displayName ?? "",
+    say,
+    instructions:
+      rest.length === 0
+        ? "Nothing else that the reviewers found last holds the change."
+        : `Still to fix, or to settle the same way:\n${listed(rest)}`,
+    then_do: own ? doneCommand(own.stage, own.attempt.attemptId) : "qualitylayer done",
+  }
 }
 
 /** Null where `what` names neither a finding of the factory's reviewers nor one of them. */
@@ -43,47 +117,19 @@ export async function leaveStageFinding(
   run: ResolvedFactoryRun | null,
   { what, why }: { what: string; why: string },
 ): Promise<Result<DoneReply> | null> {
+  // Before the build nothing was read, and an approved change keeps what the person approved.
+  const open = ["implement", "verify"].includes(task.stage) || ownStageRunning(run) !== null
+  if (run === null || !open) return null
   const all = stageFindings(run)
   const name = what.trim()
   const finding = all.find(({ id }) => id === name || id === `finding:${name}`)
-  if (finding === undefined) {
-    const review = name.replace(/^review:/, "").toLowerCase()
-    const its = all.filter((each) =>
-      [each.review.id, reviewLabel(each.review)].some((called) => called.toLowerCase() === review),
-    )
-    const [first] = its
-    if (first === undefined) return null
-    return err({
-      code: "bad_args",
-      message: `Nothing was recorded: ${reviewLabel(first.review)} has answered, so its findings are settled one by one, each by its id:\n${listed(its)}`,
-    })
-  }
+  if (finding === undefined) return reviewerNamed(all, name)
   const reason = why.replace(/\s+/g, " ").trim()
   if (reason === "")
     return err({
       code: "bad_args",
       message: 'Say why, in one line the person reads: --why "<why>".',
     })
-  await appendEvent(ctx, task, {
-    event: "point_left",
-    by: "agent",
-    id: finding.id,
-    what: lineOf(finding),
-    why: reason,
-    ...(finding.review.kind === "security" ? { security: true } : {}),
-  })
-  const rest = holding(all, await leftNow(ctx, task))
-  const own = ownStageRunning(run)
-  const stage = run?.pinnedSpec.blueprint.stages[run.executingStageId ?? ""]?.displayName ?? ""
-  return ok({
-    task: task.slug,
-    kind: "stage",
-    stage,
-    say: `${finding.id} stays open with your reason, and the person reads both before they approve.`,
-    instructions:
-      rest.length === 0
-        ? "Nothing else that the reviewers found last holds the change."
-        : `Still to fix, or to settle the same way:\n${listed(rest)}`,
-    then_do: own ? doneCommand(own.stage, own.attempt.attemptId) : "qualitylayer done",
-  })
+  await record(ctx, task, finding, reason)
+  return ok(await settled(ctx, task, run, { id: finding.id, all }))
 }

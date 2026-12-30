@@ -4,6 +4,7 @@
 
 import type { Ctx, Result } from "../../ctx.ts"
 import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
+import { leftNow } from "../done/left-open.ts"
 import { flowStepOf } from "../flow.ts"
 import { roundFeedback } from "../gate/comment-listing.ts"
 import { personWait, waitsOutside } from "../gate/outside-wait.ts"
@@ -25,6 +26,9 @@ import {
 } from "./stage-hold.ts"
 import { pinnedRunOf } from "./stage-text.ts"
 import { doneCommand, foundBefore, ONLY_THIS, stageMove, stageWork } from "./stage-work.ts"
+
+/** The findings the agent settled with a reason, by their id. */
+type Settled = ReadonlyMap<unknown, unknown>
 
 export type StageCompass = { message: string; moves: Move[]; waiting_for?: string }
 
@@ -51,7 +55,11 @@ function blockedCompass(run: ResolvedFactoryRun): StageCompass | null {
  * The reply for a run held by a factory's own stage; null when a Standard step holds it. `wait` is how a
  * session outside the App waits for the person; any other is woken.
  */
-export function stageCompassOf(run: ResolvedFactoryRun, wait?: string): StageCompass | null {
+export function stageCompassOf(
+  run: ResolvedFactoryRun,
+  left: Settled,
+  wait?: string,
+): StageCompass | null {
   const hold = stageGateHold(run)
   if (hold !== null) {
     const label = hold.stage.displayName
@@ -83,7 +91,7 @@ export function stageCompassOf(run: ResolvedFactoryRun, wait?: string): StageCom
   const sent = sentBackByPerson(run)
   // A request from another stage's review comes with its comments (person-request.ts).
   const remark = sent?.stageId === stage.id ? requestOf(sent)?.remark : undefined
-  const found = foundBefore(run, stage)
+  const found = foundBefore(run, stage, left)
   const lines = [
     `${label}${attempt.visit > 1 ? ` (round ${attempt.visit})` : ""}${stage.outputs?.trim() ? `: ${stage.outputs.trim()}` : " is the stage at work."}`,
     remark ? `The person sent it back: "${remark}"` : "",
@@ -97,19 +105,19 @@ export function stageCompassOf(run: ResolvedFactoryRun, wait?: string): StageCom
 }
 
 /** What a checks or reviews stage found when it sent the change back to the stage at work now. */
-export function sentBack(run: ResolvedFactoryRun): string | null {
+export function sentBack(run: ResolvedFactoryRun, left: Settled): string | null {
   const from = run.attempts.at(-2)
   const fact = from?.transitionTaken?.fact
   if (!from || from.transitionTaken?.to !== run.executingStageId) return null
   if (fact !== "suite.failed" && fact !== "reviews.blocking") return null
   const failed = (from.checkRecords ?? []).filter((record) => record.outcome === "failed")
-  return `${from.stageLabel} sent the change back.\n${holdingBlock(failed)}`
+  return `${from.stageLabel} sent the change back.\n${holdingBlock(failed, left)}`
 }
 
 /** `stageCompassOf` for a task's own pinned run. */
 export async function factoryStageCompass(ctx: Ctx, task: Task): Promise<StageCompass | null> {
   const run = await pinnedRunOf(ctx, task)
-  return run === null ? null : stageCompassOf(run, waitOf(ctx, task))
+  return run === null ? null : stageCompassOf(run, await leftNow(ctx, task), waitOf(ctx, task))
 }
 
 /** How this session waits for the person's decision; undefined where QualityLayer wakes it. */
@@ -119,7 +127,7 @@ export const waitOf = (ctx: Ctx, task: Task): string | undefined =>
 /** Where a task stands on a factory's own stage and the command that ends it, for a session new to it. */
 export async function stageStands(ctx: Ctx, task: Task): Promise<string | null> {
   const run = await pinnedRunOf(ctx, task)
-  const own = run && stageCompassOf(run, waitOf(ctx, task))
+  const own = run && stageCompassOf(run, await leftNow(ctx, task), waitOf(ctx, task))
   if (!run || !own) return null
   const at = ownStageRunning(run)
   return at === null
@@ -142,7 +150,7 @@ export async function ownStagePayload(
   lead = "",
 ): Promise<Record<string, unknown> | null> {
   const run = await pinnedRunOf(ctx, task)
-  const own = run ? stageCompassOf(run, waitOf(ctx, task)) : null
+  const own = run ? stageCompassOf(run, await leftNow(ctx, task), waitOf(ctx, task)) : null
   if (!run || own === null) return null
   const stageId = run.executingStageId ?? ""
   const label = run.pinnedSpec.blueprint.stages[stageId]?.displayName ?? stageId
@@ -178,7 +186,7 @@ export async function withFactoryStage<
 >(ctx: Ctx, task: Task, reply: Result<T>): Promise<Result<T>> {
   if (!reply.ok) return reply
   const run = await pinnedRunOf(ctx, task)
-  const own = run ? stageCompassOf(run, waitOf(ctx, task)) : null
+  const own = run ? stageCompassOf(run, await leftNow(ctx, task), waitOf(ctx, task)) : null
   const asked = run ? await personRequest(ctx, task, run) : await roundFeedback(ctx, task)
   if (own === null) {
     const change = reply.data.mode === "yours" ? chatRequestMove(run) : null
@@ -187,7 +195,7 @@ export async function withFactoryStage<
       const moves: Move[] = [...reply.data.moves, { command, does, by: "person" }]
       return { ok: true, data: { ...reply.data, moves, message: `${reply.data.message} ${words}` } }
     }
-    const found = asked ?? (run && sentBack(run))
+    const found = asked ?? (run && sentBack(run, await leftNow(ctx, task)))
     if (found === null) return reply
     return { ok: true, data: { ...reply.data, message: `${found}\n\n${reply.data.message}` } }
   }

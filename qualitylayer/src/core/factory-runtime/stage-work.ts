@@ -43,7 +43,11 @@ export const stageMove = (stage: FactoryStageDef, attemptId: string): Move => ({
  * What the checks and reviews right before a stage of the agent's own work reported, a finding that
  * blocks nothing too: that work starts from them. Empty when none ran or they found nothing.
  */
-export function foundBefore(run: ResolvedFactoryRun, stage: FactoryStageDef): string {
+export function foundBefore(
+  run: ResolvedFactoryRun,
+  stage: FactoryStageDef,
+  left: ReadonlyMap<unknown, unknown>,
+): string {
   if (stage.suite || stage.parallel?.length) return ""
   const before = run.attempts.filter((attempt) => attempt.stageId !== stage.id)
   const own = before.findLastIndex(({ surface }) => surface !== "checks" && surface !== "reviews")
@@ -53,5 +57,6 @@ export function foundBefore(run: ResolvedFactoryRun, stage: FactoryStageDef): st
       ({ outcome, findings }) =>
         findings.length > 0 || (outcome !== "passed" && outcome !== "not-needed"),
     ),
+    left,
   )
 }

@@ -5,7 +5,7 @@
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { ComponentCheckRecord, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { fileBriefs, stageAtWork } from "../done/handout.ts"
-import { NO_ANSWER } from "../done/left-open.ts"
+import { leftNow, NO_ANSWER } from "../done/left-open.ts"
 import type { DoneOptions, DoneReply } from "../done/types.ts"
 import { GATE_WAIT } from "../gate/outside-wait.ts"
 import { startHelpers } from "../helpers.ts"
@@ -43,7 +43,11 @@ async function stageReply(
     task: task.slug,
     kind: "stage",
     stage: stage.displayName,
-    say: said(...lead, await personRequest(ctx, task, run), stageCompassOf(run)?.message),
+    say: said(
+      ...lead,
+      await personRequest(ctx, task, run),
+      stageCompassOf(run, await leftNow(ctx, task))?.message,
+    ),
     instructions: await stageWords(ctx, task, run),
     then_do: doneCommand(stage, attempt.attemptId),
   })
@@ -62,14 +66,14 @@ async function overReply(
 }
 
 /** What the factory's own compass says: the person decides, or a stage has moves of its own. */
-function compassReply(
+async function compassReply(
   ctx: Ctx,
   task: Task,
   run: ResolvedFactoryRun,
   lead: readonly string[],
-): DoneReply | null {
+): Promise<DoneReply | null> {
   const wait = waitOf(ctx, task)
-  const own = stageCompassOf(run, wait)
+  const own = stageCompassOf(run, await leftNow(ctx, task), wait)
   if (own === null) return null
   const base = { task: task.slug, say: said(...lead, own.message) }
   if (own.waiting_for)
@@ -101,7 +105,10 @@ async function stepReply(
     task: task.slug,
     kind: "stage",
     stage: stage.displayName,
-    say: said(...lead, (await personRequest(ctx, task, run)) ?? sentBack(run)),
+    say: said(
+      ...lead,
+      (await personRequest(ctx, task, run)) ?? sentBack(run, await leftNow(ctx, task)),
+    ),
     instructions: await stageWords(ctx, task, run),
     then_do: stage.surface === "plan" ? "qualitylayer gate open plan" : DONE,
   }
@@ -116,7 +123,7 @@ async function noStageReply(
 ): Reply {
   const reply = runIsOver(run)
     ? await overReply(task, run, lead)
-    : (compassReply(ctx, task, run, lead) ?? (await stepReply(ctx, task, run, lead)))
+    : ((await compassReply(ctx, task, run, lead)) ?? (await stepReply(ctx, task, run, lead)))
   return reply && ok(reply)
 }
 

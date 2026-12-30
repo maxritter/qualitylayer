@@ -63,12 +63,16 @@ export async function leaveStageReview(
 const SEVERITY = /^(critical|high|medium|low|info)\b[\s:·-]*/i
 const PLACE = /^`?([^\s:`]+):(\d+)`?[\s:·-]*/
 
+/** An answer nobody could sort is one finding, and the person may have to read all of it. */
+const LONGEST = 4000
+
 /** `high src/a.ts:12 what goes wrong` as a finding; a line without a severity counts as high. */
 function findingOf(entry: VerdictEntry, index: number): QlCheckFinding {
   const severity = SEVERITY.exec(entry.text)
   const said = severity ? entry.text.slice(severity[0].length) : entry.text
   const place = severity ? PLACE.exec(said) : null
   const line = place ? Number(place[2]) : null
+  const words = said.slice(place?.[0].length ?? 0).trim() || entry.text
   return {
     id: `finding-${index + 1}`,
     file: place?.[1] ?? null,
@@ -76,7 +80,7 @@ function findingOf(entry: VerdictEntry, index: number): QlCheckFinding {
     endLine: line,
     severity: (severity?.[1]?.toLowerCase() as FindingSeverity | undefined) ?? "high",
     classification: "unambiguous",
-    message: (said.slice(place?.[0].length ?? 0).trim() || entry.text).slice(0, 1000),
+    message: words.length > LONGEST ? `${words.slice(0, LONGEST)}…` : words,
   }
 }
 

@@ -102,7 +102,7 @@ test("a stage of the factory's own says what it is for, and that its output is h
     executingAttemptId: "a1",
     attempts: [attempt],
   } as unknown as ResolvedFactoryRun
-  const reply = stageCompassOf(run)
+  const reply = stageCompassOf(run, new Map())
   expect(reply?.message).toStartWith("Reproduce: ")
   expect(reply?.moves[0]?.command).toContain("--output <file>")
 })

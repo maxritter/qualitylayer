@@ -44,11 +44,29 @@ export const recordLines = (records: readonly ComponentCheckRecord[]): string =>
 export const foundBlock = (records: readonly ComponentCheckRecord[]): string =>
   quotedBlock(recordLines(records))
 
-/** The same where they hold the work up: with the way to settle a reviewer's finding without a fix. */
-export function holdingBlock(records: readonly ComponentCheckRecord[]): string {
-  const read = records.some(
+/** The records without the findings the agent settled with a reason (stage-findings.ts). */
+function unsettled(record: ComponentCheckRecord, left: ReadonlyMap<unknown, unknown>) {
+  if (record.point !== "review" || record.findings.length === 0) return [record]
+  const findings = record.findings.filter((each) => !left.has(stageFindingId(record.stepId, each)))
+  return findings.length === 0 ? [] : [{ ...record, findings }]
+}
+
+/** The same where they hold the work up: what is not settled yet, with the way to settle it without a fix. */
+export function holdingBlock(
+  records: readonly ComponentCheckRecord[],
+  left: ReadonlyMap<unknown, unknown>,
+): string {
+  const open = records.flatMap((record) => unsettled(record, left))
+  const read = open.some(
     ({ point, outcome, findings }) =>
       point === "review" && outcome === "failed" && findings.length > 0,
   )
-  return [foundBlock(records), read ? LEAVE_FINDING : ""].filter(Boolean).join("\n")
+  const settled = records.length > 0 && open.length === 0
+  return [
+    foundBlock(open),
+    read ? LEAVE_FINDING : "",
+    settled ? "Each finding is settled with your reason. Run `qualitylayer done` to go on." : "",
+  ]
+    .filter(Boolean)
+    .join("\n")
 }

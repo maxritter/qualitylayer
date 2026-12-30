@@ -7,6 +7,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { doneCmd } from "../../src/cli/commands/done.ts"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
+import { nextCmd } from "../../src/cli/commands/next.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { verdictCmd } from "../../src/cli/commands/verdict.ts"
 import { leftOpen } from "../../src/core/done/left-open.ts"
@@ -15,6 +16,7 @@ import { copyFactory } from "../../src/core/factory/eject.ts"
 import { factoryEngine } from "../../src/core/factory/index.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { roundLimits } from "../../src/core/factory-runtime/round-contract.ts"
+import { stageFindingId } from "../../src/core/factory-runtime/stage-findings.ts"
 import { stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
 import { gateKeyOf } from "../../src/core/task/factory-transition.ts"
 import { takeoverTask } from "../../src/core/task/takeover.ts"
@@ -433,6 +435,14 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   expect(await leave("tone")).toMatchObject({ error: { message: expect.stringContaining(id) } })
   expect(await leave("nobody")).toMatchObject({ ok: false, error: { code: "bad_args" } })
   expect(unwrap(await leave(id))).toMatchObject({ kind: "stage", then_do: "qualitylayer done" })
+  const compass = unwrap(await nextCmd(w.ctx, [])) as { message: string }
+  expect(compass.message).toContain("settled with your reason")
+  expect(compass.message).not.toContain("still names nobody")
+  // A reason covers what was read: the same words, rated otherwise or on another line, ask again.
+  const spot = { id: "1", file: "greet.ts", startLine: 1, endLine: 1, severity: "low" as const }
+  const found = { ...spot, classification: "unambiguous" as const, message: "misses a check" }
+  const ids = [found, { ...found, severity: "critical" as const }, { ...found, startLine: 200 }]
+  expect(new Set(ids.map((each) => stageFindingId("tone", each))).size).toBe(3)
   await tried("approved")
 
   // The next stage is the agent's work: a bare `done`, or the reply said twice, ends nothing.
@@ -456,7 +466,7 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   // Verify is Standard's: what is missing there is said as in every task.
   expect(await done()).toMatchObject({ kind: "missing", missing: [{ id: "point:1" }] })
   expect(await leftOpen(w.ctx, await w.load(slug))).toEqual([
-    { what: "Tone review: greet.ts:1 still names nobody", why: "Names are private." },
+    { what: "Tone review: still names nobody.", why: "Names are private." },
   ])
   expect(JSON.stringify([text, sign, decided])).not.toContain("qualitylayer verify")
 }, 60_000)

@@ -12,10 +12,13 @@ import {
 } from "../../factory-contracts.ts"
 import { severityMeetsThreshold } from "../factory/components/result.ts"
 
-/** The same finding on the same file keeps its id while its line moves. */
-export const stageFindingId = (reviewId: string, { file, message }: QlCheckFinding): string =>
+/** One that names another line or is rated otherwise is another finding: a reason covers what was read. */
+export const stageFindingId = (
+  reviewId: string,
+  { file, startLine, severity, message }: QlCheckFinding,
+): string =>
   `finding:${createHash("sha256")
-    .update([reviewId, file, message].join("\n"))
+    .update([reviewId, file, startLine, severity, message].join("\n"))
     .digest("hex")
     .slice(0, 8)}`
 

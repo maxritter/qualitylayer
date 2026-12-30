@@ -38,20 +38,33 @@ const prepares =
     return done === null || done.ok ? null : done
   }
 
-/** What `--leave` names in a factory's stages is settled here: once Verify is at work, it takes the rest. */
+/** The names Verify can take; anything else before it is a mistake, said at once. */
+const FOR_VERIFY = /^(?:(?:check|point|finding|file|review):.+|\d+|page|environment)$/
+
+/** What `--leave` names in a factory's stages is settled here; Verify takes the rest. */
 const leavesInStage: Step = async (ctx, at) => {
   const { leave, ...rest } = at.options
   if (leave === undefined) return null
   const run = await pinnedRunOf(ctx, at.task)
   const settled = await leaveStageFinding(ctx, at.task, run, leave)
   if (settled !== null) return settled
-  const ahead = run !== null && run.factoryId !== STANDARD_FACTORY_ID && at.task.stage !== "verify"
+  const own = run !== null && run.factoryId !== STANDARD_FACTORY_ID
+  const early = own && at.task.stage === "implement" && !FOR_VERIFY.test(leave.what.trim())
   const left =
     (await leaveInStage(ctx, at.task, leave)) ??
-    (ahead ? await leaveOpen(ctx, at.task, leave, []) : null)
+    (early ? await leaveOpen(ctx, at.task, leave, []) : null)
   if (left?.ok) at.options = rest
   return left === null || left.ok ? null : left
 }
+
+/** A `--leave` that no stage took is said, never swallowed. */
+const notTaken = (leave: DoneOptions["leave"], reply: Result<DoneReply>): Result<DoneReply> =>
+  leave !== undefined && reply.ok
+    ? ok({
+        ...reply.data,
+        say: `${JSON.stringify(leave.what)} was not recorded: nothing here has that name now. ${reply.data.say}`,
+      })
+    : reply
 
 /** What a factory's own stages say; the task as they left it, once a Standard step holds it. */
 const ownStages =
@@ -60,7 +73,7 @@ const ownStages =
     const { task } = at
     const reply = await doneOwnStage(ctx, task, entered ? { entered } : at.options)
     at.task = (await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)) ?? at.task
-    return reply
+    return reply && notTaken(at.options.leave, reply)
   }
 
 const verifyBegins: Step = async (ctx, at) => {

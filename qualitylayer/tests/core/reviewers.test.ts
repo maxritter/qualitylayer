@@ -194,8 +194,8 @@ test("a finding left open and a reviewer that never answers reach the person wit
   }
   // A security bug is counted there whoever found it, and told whole to the person.
   expect(opened.say).toMatch(/names\.ts:7 the name goes into the SQL.*The driver has no other way/)
-  expect(request).toContain("1 security finding left open: The driver has no other way, described")
-  expect(request).not.toMatch(/names\.ts|SQL/)
+  expect(request).toContain("1 security finding, described in the task's review")
+  expect(request).not.toMatch(/names\.ts|SQL|driver/)
   const lanes = await reviewLanes(w.ctx, task)
   expect(lanes.map(({ id: lane, state, notRun }) => [lane, state, notRun !== undefined])).toEqual([
     ["security", "done", true],
@@ -208,7 +208,7 @@ test("a finding left open and a reviewer that never answers reach the person wit
   expect((await w.done("--leave", late, "--why", "Fixed next week.")).say).toContain("the token")
   expect(await w.page()).toContain("prints the token")
   const told = await describeChange(w.ctx, await w.load(w.slug))
-  expect(told).toContain("- 1 security finding left open: Fixed next week, described in the task")
+  expect(told).toContain("- 2 security findings, described in the task's review")
   expect(told).not.toMatch(/token|did not run/)
 
   // What does not block holds nothing up and is no secret, until its reviewer read the fixed file again.

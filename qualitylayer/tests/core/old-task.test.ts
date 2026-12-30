@@ -9,6 +9,7 @@ import { oldCommand, verifyCmd } from "../../src/cli/commands/old-commands.ts"
 import { record } from "../../src/core/gate/gate.ts"
 import { buildRevision, gateRevision } from "../../src/core/gate/revision.ts"
 import { proofRows } from "../../src/core/stop/proof-rows.ts"
+import { writeStepFiles } from "../../src/core/stop/step-files.ts"
 import { passStanding, receiptPath, withoutJudgePath } from "../../src/core/verification.ts"
 import { approve, cleanWorlds, planned, unwrap, world } from "../helpers/stopWorld.ts"
 
@@ -58,6 +59,7 @@ test("a task of 16.0 goes on, an old session's commands lead it on, and a check 
   await writeFile(receiptPath(task), JSON.stringify(await receipt()))
   const page = join(task.dir, "03-verify.md")
   await cp(join(OLD, "../verify.md"), page)
+  await writeFile(join(task.dir, "agents/03-verify.md"), "# Verify\n")
   for (const file of [withoutJudgePath(task), join(task.runtimeDir, "points.json")]) await rm(file)
   expect(await passStanding(w.ctx, await load())).toEqual({ stands: true })
   // The person asks for a change: what is shown then is what was proven here, not 16.0's records.
@@ -72,6 +74,10 @@ test("a task of 16.0 goes on, an old session's commands lead it on, and a check 
   expect(await Bun.file(join(task.dir, "records/verify-16.0.md")).text()).toBe(
     await Bun.file(join(OLD, "../verify.md")).text(),
   )
+  // What a person puts in its place afterwards stays, and so does the kept text.
+  await writeFile(page, "My own words\n")
+  await writeStepFiles(w.ctx, await load())
+  expect(await Bun.file(page).text()).toBe("My own words\n")
   expect((await proofRows(w.ctx, await load())).map(({ state }) => state)).toEqual([
     "proven",
     "proven",

@@ -126,9 +126,7 @@ export const sensitivePath = (path: string): boolean =>
 export const aboutSecurity = (seat: OwnSeat, text: string): boolean =>
   seat === "security" ||
   /^\W*(?:(?:critical|high|medium|low|info)\s+)?security\b/i.test(text) ||
-  text
-    .split(/[\s`"]/)
-    .some((word) => /:\d/.test(word) && sensitivePath(word.slice(0, word.search(/:\d/))))
+  text.split(/[\s`"():,]+/).some((word) => /[/.]\w/.test(word) && sensitivePath(word))
 
 /**
  * What the independent reviewer fails has to be fixed; of the security review's, critical and high. The

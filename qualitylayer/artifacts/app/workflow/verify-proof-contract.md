@@ -58,7 +58,7 @@ Always and Off in Settings go before the rule for the Independent review; a task
 ## What the person reads
 
 - While agents check, the points stand beside the list as **What it must do**. At the review they stand under the page as **How it was proven**. A row opens the reviewer's words, the pictures and the output.
-- Whatever is left open stands with its reason in the facts, `03-verify.md`, the agent's reply and the pull request. A smaller security finding holds nothing up and is shown too. The pull request, which others may read before the fix, only counts what is about security, whoever found it: `bug security …`, or a place that is sensitive.
+- Whatever is left open stands with its reason in the facts, `03-verify.md`, the agent's reply and the pull request. A smaller security finding holds nothing up and is shown too. The pull request, which others may read before the fix, only counts what is about security, whoever found it: `bug security …`, or it names a sensitive place. The reason it was left for stays with the task too.
 - A review of an empty change says that nothing was changed. `done` in another checkout that holds another version of the same file goes on there and names the files that stay behind.
 - The facts are computed once on the server (`core/stop/facts.ts`): how much is proven, which checks failed, did not run or are red. The App, the agent's reply, exports, `03-verify.md` and the pull request use the same ones.
 - When the code or the Plan moved after the pass, the facts say so in place of the count, and `done` checks it again. An approval given meanwhile stands and names what had been checked.

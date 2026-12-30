@@ -43,20 +43,15 @@ async function drawnDescription(
 
 /** What stays open, for others who may read it before the fix: a security finding is only counted. */
 function publicThings({ left = [], red, smaller = [] }: StopFacts): string[] {
-  const small = smaller.filter(({ security }) => security).length
-  const reasons = Map.groupBy(
-    left.filter(({ security }) => security),
-    ({ why }) => why.replace(/\.$/, ""),
-  )
+  const counted = (found: readonly { security?: true }[], name: string): string[] => {
+    const many = found.filter(({ security }) => security).length
+    return many === 0 ? [] : [`${plural(many, name)}, described in the task's review`]
+  }
   return [
-    ...[...reasons].map(
-      ([why, found]) =>
-        `${plural(found.length, "security finding")} left open: ${why}, described in the task's review`,
-    ),
+    // Its reason can say where the hole is, so it stays with the task too.
+    ...counted(left, "security finding"),
     ...openThings({ left: left.filter(({ security }) => !security), red }),
-    ...(small > 0
-      ? [`${plural(small, "smaller security finding")}, described in the task's review`]
-      : []),
+    ...counted(smaller, "smaller security finding"),
     ...smaller.flatMap(({ what, security }) => (security ? [] : [`Smaller: ${what}`])),
   ]
 }

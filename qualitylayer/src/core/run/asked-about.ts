@@ -52,9 +52,13 @@ export const aboutTask = (ctx: Ctx, task: Task): Subject => ({
   },
 })
 
+/** A title of one everyday word ("Approvals") names no task by itself. */
+const tellingNames = (task: Task): string[] =>
+  taskNames(task).filter((name) => /[\s_-]/.test(name.trim()))
+
 /**
- * The title of an open task these words name, where it is not what the decision acts on. `acts`: that
- * task, or what a new one is called; nothing for a setting, which holds for every task.
+ * The title of a task of this project these words name, where it is not what the decision acts on.
+ * `acts`: that task, or what a new one is called; nothing for a setting, which holds for every task.
  */
 export async function namesAnother(
   ctx: Ctx,
@@ -65,12 +69,9 @@ export async function namesAnother(
   const repo = await resolveRepo({ ...ctx, env: { ...ctx.env, cwd: () => cwd } })
   if (!repo.ok) return null
   const own = [...(acts.names ?? []), ...(acts.task ? taskNames(acts.task) : [])]
-  const others: Task[] = []
-  for (const task of await listTasks(ctx, repo.data))
-    if (task.slug !== acts.task?.slug && !isTerminal(task.stage) && !(await isArchived(ctx, task)))
-      others.push(task)
+  const others = (await listTasks(ctx, repo.data)).filter(({ slug }) => slug !== acts.task?.slug)
   // Words out of a new task's own request are about that one, whatever else they name.
   if (own.some((name) => mentions(name, words))) return null
-  if (namesIt(words, own, others.flatMap(taskNames))) return null
-  return others.find((task) => namesIt(words, taskNames(task), own))?.title ?? null
+  if (namesIt(words, own, others.flatMap(tellingNames))) return null
+  return others.find((task) => namesIt(words, tellingNames(task), own))?.title ?? null
 }

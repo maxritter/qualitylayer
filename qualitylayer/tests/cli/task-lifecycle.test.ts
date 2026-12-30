@@ -259,7 +259,12 @@ test("words that take the approvals off one task count for that task alone, and 
   const search = await repo.task("Search index")
   const one = "Schalte die Freigaben für Invoice export ab."
   const all = "Keine Freigaben mehr, bitte."
-  const ctx = await chat(one, all)
+  // A title of one everyday word is no name in a sentence, and an abandoned task's still is one.
+  await repo.task("Freigaben")
+  const letters = await repo.task("Refund letters")
+  await patchReadme(await chat(), letters, { stage: "abandoned" }, "test")
+  const past = "No approvals for Refund letters any more."
+  const ctx = await chat(one, all, past)
   const off = (task: Task, words: string) =>
     message(ctx, ["set", "--task", task.slug, "gates=autonomous", "--asked", words])
   const setting = async (words: string) => {
@@ -269,6 +274,7 @@ test("words that take the approvals off one task count for that task alone, and 
   expect(await off(search, one)).toContain("“Invoice export”, so it counts for that task alone")
   expect(await setting(one)).toContain("“Invoice export”, so it counts for that task alone")
   expect((await readConfig(ctx)).gateMode).toBe("two-gates")
+  expect(await setting(past)).toContain("“Refund letters”, so it counts for that task alone")
   expect(await off(invoice, one)).toBe("")
   expect(await off(search, all)).toBe("")
   expect(await setting(all)).toBe("")

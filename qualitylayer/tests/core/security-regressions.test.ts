@@ -7,6 +7,8 @@ import {
   type ScanFinding,
   scanChanges,
 } from "../../src/core/code-quality/scanners/scan.ts"
+import type { ReadCheckOutputInput } from "../../src/core/factory/components/check-record.ts"
+import { readCheckOutput } from "../../src/core/factory/components/result.ts"
 import { configureAgents } from "../../src/core/install/agent-settings.ts"
 import { shipBlockers } from "../../src/core/review/summary.ts"
 import {
@@ -86,6 +88,60 @@ describe("security boundaries", () => {
         value,
       ])
       expect(await f.ctx.fs.exists(join(f.root, "sentinel"))).toBe(false)
+    }
+  })
+
+  test("a serious finding behind 250 small ones still fails its check, and is the first one shown", () => {
+    const rows = Array.from({ length: 251 }, (_, at) => ({ at, high: at === 250 }))
+    const base: Omit<ReadCheckOutputInput, "format" | "output"> = {
+      stepId: "scan",
+      component: null,
+      componentDigest: null,
+      point: "suite",
+      exitCode: 0,
+      candidateDigest: "code",
+      timedOut: false,
+      outputExceeded: false,
+      elapsedMs: 1,
+      root: tmpdir(),
+      defaultClassification: "unambiguous",
+      failOn: "high",
+    }
+    const json = {
+      status: "passed",
+      summary: "Scanned",
+      durationMs: 1,
+      findings: rows.map(({ at, high }) => ({
+        id: `f${at}`,
+        file: "a.ts",
+        line: at + 1,
+        severity: high ? "high" : "low",
+        classification: "unambiguous",
+        message: "m",
+      })),
+    }
+    const results = rows.map(({ at, high }) => ({
+      ruleId: "r",
+      level: high ? "error" : "note",
+      message: { text: "m" },
+      locations: [
+        {
+          physicalLocation: {
+            artifactLocation: { uri: "a.ts" },
+            region: { startLine: at + 1 },
+          },
+        },
+      ],
+    }))
+    const sarif = { version: "2.1.0", runs: [{ tool: { driver: { name: "x" } }, results }] }
+    for (const [format, output] of [
+      ["ql-check-result/v1", json],
+      ["sarif-2.1.0", sarif],
+    ] as const) {
+      const read = readCheckOutput({ ...base, format, output: JSON.stringify(output) })
+      expect(read, format).toMatchObject({ outcome: "failed", findingsDropped: 1 })
+      expect(read.findings[0], format).toMatchObject({ severity: "high", startLine: 251 })
+      if (format === "sarif-2.1.0") expect(read.reason).toContain("Found 1 SARIF finding")
     }
   })
 

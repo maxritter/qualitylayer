@@ -10,7 +10,7 @@ import { errorText, isRecord } from "../plain-record.ts"
 import {
   checkRecord,
   exitedWithError,
-  MAX_CHECK_FINDINGS,
+  keptFindings,
   type ReadCheckOutputInput,
   severityMeetsThreshold,
   unverifiedRecord,
@@ -107,7 +107,7 @@ function parseSarifOutput(input: ReadCheckOutputInput): SarifReading {
 
 function verdictOf(
   failedToRun: boolean,
-  findings: readonly QlCheckFinding[],
+  findings: readonly Pick<QlCheckFinding, "severity">[],
   input: ReadCheckOutputInput,
 ): Verdict {
   if (failedToRun) {
@@ -116,10 +116,11 @@ function verdictOf(
       reason: "SARIF invocation reported execution failure or tool error notifications.",
     }
   }
-  if (findings.some((f) => severityMeetsThreshold(f.severity, input.failOn))) {
+  const meeting = findings.filter((f) => severityMeetsThreshold(f.severity, input.failOn)).length
+  if (meeting > 0) {
     return {
       outcome: "failed",
-      reason: `Found ${findings.length} SARIF finding(s) meeting failOn="${input.failOn}".`,
+      reason: `Found ${meeting} SARIF finding(s) meeting failOn="${input.failOn}".`,
     }
   }
   if (exitedWithError(input) && findings.length === 0) {
@@ -142,19 +143,25 @@ export function readSarifResult(input: ReadCheckOutputInput): ComponentCheckReco
   if ("rejected" in parsed) return unverifiedRecord(input, parsed.rejected)
 
   const total = parsed.findings.length
-  const findings: QlCheckFinding[] = parsed.findings.slice(0, MAX_CHECK_FINDINGS).map((f, idx) => ({
-    id: f.id,
-    file: f.path,
-    startLine: f.line,
-    endLine: f.endLine ?? f.line,
-    severity: parsed.severities[idx] ?? "medium",
-    classification: input.defaultClassification,
-    message: sanitizeDiagnosticText(f.message, 2000),
-    ruleId: sanitizeDiagnosticText(f.rule, 200),
+  const all = parsed.findings.map((found, at) => ({
+    found,
+    severity: parsed.severities[at] ?? ("medium" as const),
   }))
+  const findings = keptFindings(all).map(
+    ({ found: f, severity }): QlCheckFinding => ({
+      id: f.id,
+      file: f.path,
+      startLine: f.line,
+      endLine: f.endLine ?? f.line,
+      severity,
+      classification: input.defaultClassification,
+      message: sanitizeDiagnosticText(f.message, 2000),
+      ruleId: sanitizeDiagnosticText(f.rule, 200),
+    }),
+  )
   const dropped = total - findings.length
   return checkRecord(input, {
-    ...verdictOf(parsed.failed, findings, input),
+    ...verdictOf(parsed.failed, all, input),
     summary: sarifSummary(total, dropped),
     findings,
     findingsDropped: dropped,

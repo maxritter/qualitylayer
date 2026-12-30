@@ -11,7 +11,7 @@ import { validateQlSchemaFile } from "../schemas.ts"
 import {
   checkRecord,
   exitedWithError,
-  MAX_CHECK_FINDINGS,
+  keptFindings,
   type ReadCheckOutputInput,
   severityMeetsThreshold,
   unverifiedRecord,
@@ -76,14 +76,10 @@ function normalizeCheckFindingLines(raw: unknown): unknown {
   return { ...raw, findings: raw.findings.map(withLineSpan) }
 }
 
-function sanitizeFinding(
-  finding: QlCheckFinding,
-  file: string | null,
-  input: ReadCheckOutputInput,
-): QlCheckFinding {
+function sanitizeFinding(finding: QlCheckFinding, input: ReadCheckOutputInput): QlCheckFinding {
   return {
     id: sanitizeDiagnosticText(finding.id, 200),
-    file,
+    file: finding.file,
     startLine: finding.startLine,
     endLine: finding.endLine,
     severity: finding.severity,
@@ -99,23 +95,17 @@ function readFindings(
   findings: readonly QlCheckFinding[],
   input: ReadCheckOutputInput,
 ): { kept: QlCheckFinding[] } | { unsafe: string | null } {
-  const kept: QlCheckFinding[] = []
+  const safe: QlCheckFinding[] = []
   for (const finding of findings) {
     const pathCheck = validateFindingFilePath(input.root, finding.file)
     if (!pathCheck.ok) return { unsafe: finding.file }
-    if (kept.length < MAX_CHECK_FINDINGS) {
-      kept.push(sanitizeFinding(finding, pathCheck.normalized, input))
-    }
+    safe.push({ ...finding, file: pathCheck.normalized })
   }
-  return { kept }
+  return { kept: keptFindings(safe).map((each) => sanitizeFinding(each, input)) }
 }
 
 /** Host-owned verdict integrity rules: engine NEVER trusts a contradictory or partial "passed". */
-function verdictOf(
-  res: QlCheckResult,
-  findings: readonly QlCheckFinding[],
-  input: ReadCheckOutputInput,
-): Verdict {
+function verdictOf(res: QlCheckResult, input: ReadCheckOutputInput): Verdict {
   if (res.status !== "passed") return { outcome: res.status }
   if (exitedWithError(input)) {
     return {
@@ -130,7 +120,7 @@ function verdictOf(
       reason: `Check reported "passed" with ${notChecked} unchecked input(s).`,
     }
   }
-  if (findings.some((f) => severityMeetsThreshold(f.severity, input.failOn))) {
+  if (res.findings.some((f) => severityMeetsThreshold(f.severity, input.failOn))) {
     return {
       outcome: "failed",
       reason: `Findings at or above severity "${input.failOn}" override self-reported pass.`,
@@ -172,7 +162,7 @@ export function readQlCheckResult(input: ReadCheckOutputInput): ComponentCheckRe
       `Rejected input with unsafe or escaping path: ${unsafeInput.path}`,
     )
   return checkRecord(input, {
-    ...verdictOf(res, read.kept, input),
+    ...verdictOf(res, input),
     summary: sanitizeDiagnosticText(res.summary, 300),
     durationMs: res.durationMs,
     findings: read.kept,

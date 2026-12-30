@@ -24,6 +24,14 @@ export function severityMeetsThreshold(
   return SEVERITY_RANK[severity] >= SEVERITY_RANK[failOn]
 }
 
+/** What a record keeps of a long list: the most severe first, so that what failed the check is in it. */
+export function keptFindings<T extends { severity: FindingSeverity }>(all: readonly T[]): T[] {
+  if (all.length <= MAX_CHECK_FINDINGS) return [...all]
+  return all
+    .toSorted((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity])
+    .slice(0, MAX_CHECK_FINDINGS)
+}
+
 /** What the record repeats as it was given, and what the output is read with. */
 export type ReadCheckOutputInput = Pick<
   ComponentCheckRecord,

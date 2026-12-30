@@ -14,7 +14,7 @@ import { type PullRequestRecord, readPullRequestRecord } from "./pr-record.ts"
 import { ghInstalled, pullRequestOf, readHere, storedUrl, wrongBranch } from "./pull-request.ts"
 import { goesNow, pushShown } from "./push-target.ts"
 
-export { commitsAhead } from "./pr-life-state.ts"
+export { commitsAhead, lacksApproved } from "./pr-life-state.ts"
 export type { PullRequestRecord }
 export { readPullRequestRecord }
 

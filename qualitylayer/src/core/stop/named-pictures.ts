@@ -49,11 +49,14 @@ export async function picturesOf(ctx: Ctx, task: Task): Promise<{ file: string; 
   const all = [...latest.values()]
   const before = all.filter(({ side }) => side === "Before")
   const now = all.filter(({ side }) => side !== "Before")
-  const earlier = ({ name }: Named) => before.filter((each) => each.name === name)
-  const alone = before.filter(({ name }) => !now.some((each) => each.name === name))
-  const shown = new Set([...now.flatMap((each) => [...earlier(each), each]), ...alone])
-  return [...shown].slice(0, PICTURES_SHOWN).map((each) => ({
-    file: each.file,
-    label: captionOf(each, earlier(each).length > 0),
-  }))
+  // Each result with at most one picture from before it, so the first places always hold a result.
+  const pairs = now.map((each) => {
+    const at = before.findIndex(({ name }) => name === each.name)
+    return [...(at < 0 ? [] : before.splice(at, 1)), each]
+  })
+  return [...pairs, ...before.map((each) => [each])]
+    .flatMap((pair) =>
+      pair.map((each) => ({ file: each.file, label: captionOf(each, pair.length > 1) })),
+    )
+    .slice(0, PICTURES_SHOWN)
 }

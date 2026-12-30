@@ -73,6 +73,8 @@ export type PullRequestLife = Omit<PullRequestRecord, "text"> & {
   waiting: PrWaiting
   /** The fix that waits for the push; absent while none does. */
   fix?: PrFix
+  /** Its branch is known to lack the approved commit. */
+  lacks?: true
   /** How many of the pull request's threads were settled with the person's agent; absent for a record read before it was kept. */
   settled?: number
   /** The agent's watch while it is current; null or absent when nobody watches. */

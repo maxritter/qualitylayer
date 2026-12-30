@@ -10,12 +10,10 @@ import {
 import { runningHelpers, shellStatus } from "../../../core/interaction-shell/status.ts"
 import { UNSAID_REQUEST } from "../../../core/items.ts"
 import { agentName, atNow } from "../../../core/live/liveness.ts"
-import { BUILT_HERE } from "../../../core/pages/lanes.ts"
 import { stopWhy } from "../../../core/run/stop-why.ts"
 import { approvedThere } from "../../../core/task/asked-there.ts"
 import type { TaskDetail } from "../../api.ts"
 import { metaLine } from "../meta-line.ts"
-import type { StageItem } from "../progress/items.ts"
 import { agentsOn, isCurrent, type StagePlace } from "../progress/place.ts"
 import { clockWords } from "../progress/work-facts.ts"
 import { quietWords } from "../readiness.ts"
@@ -220,59 +218,6 @@ export function planNow(task: TaskDetail, place: StagePlace, now: number): Build
     ...(known && readers.length === 1 ? { agent: known } : {}),
     title: `${who.charAt(0).toUpperCase()}${who.slice(1)} ${readers.length > 1 ? "check" : "checks"} this plan`,
     words: NOT_YET,
-  }
-}
-
-const READS = /^(?:lane-(?:judge|security|second)|review-)/
-
-/** A reviewer answered after the agent's last words: those tell of a wait that is over. */
-function sinceAnswer(task: TaskDetail, at: BuildNow, items: readonly StageItem[]): BuildNow {
-  const answered = Math.max(0, ...(task.verifyLanes ?? []).map(({ ended = 0 }) => ended))
-  if ((at.said.at(-1)?.at ?? 0) >= answered) return at
-  const found = items.some(({ state }) => state === "fixing")
-  return {
-    ...at,
-    title: `${agentName(at.agent)} ${found ? "takes up what the review found" : "finishes the result"}`,
-    words: "",
-  }
-}
-
-/** The same for the checks: the check that runs or whoever reads the change comes before the agent's words. */
-export function checkNow(
-  task: TaskDetail,
-  place: StagePlace,
-  items: readonly StageItem[],
-  now: number,
-): BuildNow | null {
-  const at = buildNow(task, place, now, false)
-  if (at?.state !== "working") return at
-  const works = items.filter(({ state }) => state === "working")
-  const check = works.find(({ key }) => key === "lane-checks")
-  if (check)
-    return {
-      ...at,
-      title: "Running the project's checks",
-      words: check.detail?.text ?? "Each command the plan names",
-    }
-  const reading = works.filter(({ key }) => READS.test(key)).length
-  if (reading === 0) return sinceAnswer(task, at, items)
-  if (task.verifyLanes?.some(({ state, who }) => state === "running" && who === BUILT_HERE))
-    return {
-      ...at,
-      title: `${agentName(at.agent)} reads its change again`,
-      words: "No fresh reviewer: Settings keep the helpers in this session",
-    }
-  return {
-    ...at,
-    ...(reading === 1
-      ? {
-          title: "A fresh reviewer checks the change",
-          words: "",
-        }
-      : {
-          title: `${reading} fresh reviewers check the change`,
-          words: "",
-        }),
   }
 }
 

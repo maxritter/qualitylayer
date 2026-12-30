@@ -10,7 +10,10 @@ import type { Stopped } from "./commit-stopped.ts"
 import { updateRecord } from "./landing-record.ts"
 import { askingGit, forgetGit, personGit } from "./person-git.ts"
 import { textToSend, WITHOUT } from "./pr-pictures.ts"
+import { readPullRequestRecord } from "./pr-record.ts"
 import { createStep } from "./publish-create.ts"
+import { openedByHand } from "./publish-facts.ts"
+import { settlePublication } from "./publish-gate.ts"
 import {
   elsewhere,
   NOT_YET,
@@ -142,6 +145,10 @@ async function pushStep(
   // A commit is no branch to track: follow the remote as `-u` would. Never fails the push.
   await personGit(ctx, task.repoRoot, ["branch", `--set-upstream-to=origin/${branch}`, branch])
   await notePushed(ctx, task, { commit: subject.head, to: id })
+  // On a host where the App opens nothing itself, a request kept by its address holds the change now.
+  const kept = await readPullRequestRecord(ctx, task)
+  if (kept?.state === "open" && (await openedByHand(ctx, task)) !== null)
+    await settlePublication(ctx, task, kept.url)
   return ok({ done: true, branch, commit: subject.head })
 }
 

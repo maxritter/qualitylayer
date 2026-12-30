@@ -7,7 +7,14 @@ import { readRecord } from "./landing-record.ts"
 import { readByGh } from "./pr-address.ts"
 import { askingOf, settledThreads } from "./pr-asking.ts"
 import { isBeside, mergesAfter, requestTasks } from "./pr-beside.ts"
-import { askedPath, commitsAhead, keptTime, leftPath, unpushedCommits } from "./pr-life-state.ts"
+import {
+  askedPath,
+  commitsAhead,
+  keptTime,
+  lacksApproved,
+  leftPath,
+  unpushedCommits,
+} from "./pr-life-state.ts"
 import { type PullRequestRecord, readPullRequestRecord } from "./pr-record.ts"
 import { wakeField } from "./pr-wake.ts"
 import { watchOf } from "./pr-watch-record.ts"
@@ -119,17 +126,19 @@ async function workOn(
   ctx: Ctx,
   task: Task,
   at: { record: PullRequestRecord; followed: boolean; waiting: PrWaiting },
-): Promise<Pick<PullRequestLife, "watch" | "fix" | "waiting">> {
+): Promise<Pick<PullRequestLife, "watch" | "fix" | "lacks" | "waiting">> {
   const { record, followed, waiting } = at
   const watch = await watchOf(ctx, task, record.url)
   const ready = followed && !isBeside(task) && (await commitsAhead(ctx, task, record.head)) > 0
   const fix = ready ? await fixOf(ctx, task, record) : null
+  const lacks = !isBeside(task) && (await lacksApproved(ctx, task, record.head))
   // The failing check or the conflict the agent is fixing is its work for now, not the person's.
   const agentFixing = watch?.state === "fixing" || watch?.state === "resolving"
   const { conflict: _theirs, ...others } = waiting
   return {
     ...(watch !== null ? { watch } : {}),
     ...(fix !== null ? { fix } : {}),
+    ...(lacks ? { lacks: true as const } : {}),
     waiting: { ...(agentFixing ? { ...others, failing: 0 } : waiting), fixReady: fix !== null },
   }
 }

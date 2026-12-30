@@ -129,6 +129,15 @@ export async function commitsAhead(ctx: Ctx, task: Task, head: string): Promise<
   return waited === null ? 0 : unpushedCountSinceWaited(ctx, task, head, waited)
 }
 
+/** Whether the open request is known to lack the commit the person approved, as nothing pushed it yet. */
+export async function lacksApproved(ctx: Ctx, task: Task, head: string): Promise<boolean> {
+  if (wrongBranch(task, await currentBranch(ctx, task.repoRoot)) !== null) return false
+  const approved = (await readRecord(ctx, task).catch(() => null))?.approvedHead
+  if (!approved) return false
+  const missing = await unpushedCommits(ctx, task, head)
+  return missing?.some(({ sha }) => sha === approved) ?? false
+}
+
 /** The signature a small file of the task's runtime folder holds, and its time; null when it holds another or none. */
 export async function keptTime(ctx: Ctx, path: string, signature: string): Promise<number | null> {
   try {

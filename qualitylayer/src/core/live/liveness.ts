@@ -178,6 +178,11 @@ function isFreshEnd(signals: LiveSignals, end: NonNullable<LiveSignals["end"]>):
   return !checks.some(([at, grace]) => at !== null && at !== undefined && at > end.at + grace)
 }
 
+/** The last turn came to its own end, whatever became of the session since. */
+export const turnOver = (signals: LiveSignals): boolean =>
+  (signals.end?.kind === "turn-end" || signals.end?.kind === "session-end") &&
+  isFreshEnd(signals, signals.end)
+
 function livenessFromEnd(end: NonNullable<LiveSignals["end"]>, last: LastSign | null): Liveness {
   switch (end.kind) {
     case "session-end":

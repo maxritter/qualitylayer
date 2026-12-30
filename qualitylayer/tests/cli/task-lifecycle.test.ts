@@ -211,7 +211,12 @@ test("after the approval the chat still decides its own task: a later edit, then
   expect(await open(`${url}/overview?from=mail#top`)).toMatchObject({ data: { url, number: 7 } })
   const kept = await status()
   expect(kept).toContain(`The pull request is at ${url}. This pull request is not followed here`)
-  expect(kept).not.toMatch(/is open|passed|Merged/)
+  expect(kept).not.toMatch(/is open|passed|Merged|approved commit/)
+  // Kept while its branch lacked the approved commit: the way there stays open.
+  await shop.git("update-ref", `refs/remotes/origin/${pushed}`, "main")
+  const record = join(task.runtimeDir, "pull-request.json")
+  await writeFile(record, JSON.stringify({ ...(await Bun.file(record).json()), head: "" }))
+  expect(await status()).toContain("approved commit")
 
   // From the Plan's approval on an address is kept too, for words said any time before; it approves nothing.
   const early = await says("Yes, open it for Another one that is still open.", "And go on.")

@@ -130,12 +130,15 @@ type Publishing = Pick<TaskDetail, "factoryRun" | "landing" | "pullRequest">
 
 /**
  * The open request does not show what was approved: its address was kept while the change was still
- * being built, and the approved files are in no commit, or a factory's stage still waits to publish.
+ * being built, and the approved files are in no commit or not pushed, or a factory's stage still
+ * waits to publish.
  */
 export function requestLacksChange(task: Publishing): boolean {
+  if (task.pullRequest?.state !== "open") return false
   return (
-    task.pullRequest?.state === "open" &&
-    (task.landing?.uncommitted !== undefined || factoryApproved(task) === true)
+    task.landing?.uncommitted !== undefined ||
+    task.pullRequest.lacks === true ||
+    factoryApproved(task) === true
   )
 }
 

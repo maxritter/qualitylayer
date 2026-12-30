@@ -1,5 +1,5 @@
 import type { AgentStatus } from "../../interaction/contracts.ts"
-import { calm, type Liveness, lastSign, QUIET_TOOL_MS } from "../live/liveness.ts"
+import { calm, type Liveness, lastSign, QUIET_TOOL_MS, turnOver } from "../live/liveness.ts"
 import { beforeCall } from "../stop/drawing.ts"
 import {
   type ShellBase,
@@ -112,8 +112,10 @@ export function shellStatus(current: ShellTask, now = Date.now()): AgentStatus {
   }
   const done = settledStatus(task, base, ask)
   if (done !== null) return done
-  // A saved review is finished: that its agent's session ended since is no stop.
-  if (task.reviewReady === true && !blocked && helpers.length === 0 && life !== "working")
+  // A saved review is finished: that its agent's session was closed since is no stop.
+  const over = signals !== null && turnOver(signals)
+  const idle = !blocked && helpers.length === 0 && task.stopped === undefined
+  if (task.reviewReady === true && idle && over)
     return { ...base, state: "quiet", doing: "Reviewed" }
   const paused = stoppedOrLimitedStatus({
     task,

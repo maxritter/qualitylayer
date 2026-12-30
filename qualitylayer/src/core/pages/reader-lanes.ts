@@ -14,6 +14,7 @@ import {
   readEnded,
   readReviews,
 } from "../done/reviews.ts"
+import { smallerOf } from "../done/smaller.ts"
 import { crossReviewStep, readRun } from "../review/cross.ts"
 import { readSession, type Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
@@ -47,12 +48,16 @@ async function reviewLane(ctx: Ctx, task: Task, review: Review): Promise<LaneRow
     ({ id: finding, point }) => !left.has(point === undefined ? finding : words.get(point)),
   )
   const row = { id, who: ended.judge }
+  const smaller = (await smallerOf(ctx, task, review.seat)).map(({ text }) => text)
+  // Shown beside whatever else it found, and never a reason to wait.
+  const also = smaller.length === 0 ? [] : [plural(smaller.length, "smaller finding")]
+  const result = (...words: string[]) => [...words, ...also].join(" · ")
   if (open.length > 0)
     return {
       ...row,
       state: "fail",
-      result: plural(open.length, "finding"),
-      found: open.map(({ text }) => text),
+      result: result(plural(open.length, "finding")),
+      found: [...open.map(({ text }) => text), ...smaller],
     }
   // Left with a reason is still open, also what an earlier look of this reviewer found.
   const kept = [...left.values()].filter(({ what }) => what?.startsWith(SEAT_NAMES[review.seat]))
@@ -61,8 +66,15 @@ async function reviewLane(ctx: Ctx, task: Task, review: Review): Promise<LaneRow
     [each.what, each.why].filter(Boolean).join(": "),
   )
   return why.length > 0
-    ? { ...row, state: "fail", result: `${why.length} left open`, found: why }
-    : { ...row, state: "done", result: "nothing to change" }
+    ? {
+        ...row,
+        state: "fail",
+        result: result(`${why.length} left open`),
+        found: [...why, ...smaller],
+      }
+    : smaller.length > 0
+      ? { ...row, state: "done", result: result(), found: smaller }
+      : { ...row, state: "done", result: "nothing to change" }
 }
 
 /** Whoever read the change, at its latest look; before anybody did, the ones that will. */

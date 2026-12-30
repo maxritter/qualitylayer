@@ -9,8 +9,9 @@ import { readCodeHealth } from "../code-health-record.ts"
 import { byCode } from "../code-order.ts"
 import { didNotRun, shortReason } from "../code-quality/scanners/not-run.ts"
 import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
-import { leftOpen } from "../done/left-open.ts"
+import { leftOpen, SEAT_NAMES } from "../done/left-open.ts"
 import { readPointRuns } from "../done/runs.ts"
+import { type Smaller, smallerFindings } from "../done/smaller.ts"
 import { secretsCommitted } from "../git/task-change.ts"
 import type { PassJudgedOn } from "../proof-words.ts"
 import { readRun, reasonOf } from "../review/cross.ts"
@@ -75,6 +76,11 @@ const unsaid = (missed: NotRun, said: NotRun): NotRun =>
     ({ name }) => !said.some((each) => each.name === name),
   )
 
+const smallerWords = ({ seat, text }: Smaller) => ({
+  what: `${SEAT_NAMES[seat]}: ${text}`,
+  ...(seat === "security" ? { security: true as const } : {}),
+})
+
 /** The points the agent left without proof; the row says why, and the line does too. */
 const leftPoints = (proof: readonly ProofRow[]): NonNullable<StopFacts["left"]> =>
   proof.flatMap(({ point, title, otherwise }) =>
@@ -120,6 +126,7 @@ export async function stopFacts(
   const recorded = [...project.notRun, ...factory.notRun]
   const judged = verified ? await movedSincePass(ctx, task, at.closing) : null
   const left = verified ? [...(await leftOpen(ctx, task)), ...leftPoints(proof)] : []
+  const smaller = verified ? await smallerFindings(ctx, task) : []
   const beside = verified ? await ranBeside(ctx, task, records) : []
   const secrets = verified ? await secretsCommitted(ctx, task) : []
   const facts = {
@@ -129,6 +136,7 @@ export async function stopFacts(
     notRun: [...recorded, ...(verified ? unsaid(await verifyNotRun(ctx, task), recorded) : [])],
     red: [...project.red, ...factory.red],
     ...(left.length > 0 ? { left } : {}),
+    ...(smaller.length > 0 ? { smaller: smaller.map(smallerWords) } : {}),
     ...(beside.length > 0 ? { beside } : {}),
     ...(secrets.length > 0 ? { secrets } : {}),
     moved: judged !== null,

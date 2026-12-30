@@ -119,9 +119,12 @@ export const besideCode = (path: string): boolean =>
 export const sensitivePath = (path: string): boolean =>
   SENSITIVE_REVIEW_PATH.test(path) || agentControlPaths([path]).length > 0
 
-/** What the independent reviewer fails has to be fixed; of the security review's, critical and high. */
-const blocks = (seat: OwnSeat, text: string): boolean =>
-  seat !== "security" || !/^\W*(medium|low|info)\b/i.test(text)
+/**
+ * What the independent reviewer fails has to be fixed; of the security review's, critical and high. The
+ * others are shown (smaller.ts). `Low-level …` is a word and no rating.
+ */
+export const isSmall = (seat: OwnSeat, text: string): boolean =>
+  seat === "security" && /^\W*(?:medium|low|info)(?![\w-])/i.test(text)
 const plain = (text: string): string => text.replace(/\s+/g, " ").trim()
 
 /** One thing a reviewer wants changed. */
@@ -134,7 +137,7 @@ export function findingsOf(seat: OwnSeat, entries: readonly VerdictEntry[]): Fin
     const point = /^done:(\d+)$/.exec(entry.item)?.[1]
     if (point !== undefined)
       return [{ id: `point:${point}`, text: entry.text, point: Number(point) }]
-    if (!blocks(seat, entry.text)) return []
+    if (isSmall(seat, entry.text)) return []
     const id = createHash("sha256").update(plain(entry.text)).digest("hex").slice(0, 8)
     return [{ id: `finding:${id}`, text: entry.text }]
   })

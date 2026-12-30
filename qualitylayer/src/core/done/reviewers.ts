@@ -35,6 +35,7 @@ import {
 import { reasonOf } from "./risk.ts"
 import { readRounds } from "./rounds.ts"
 import { secondOpinion } from "./second-opinion.ts"
+import { type Smaller, smallerOf, smallerTouched } from "./smaller.ts"
 import type { Handout, MissingItem } from "./types.ts"
 
 /** The reviewers QualityLayer hands out itself. A second opinion and a factory's own have settings of theirs. */
@@ -67,14 +68,21 @@ type SeatState =
   | { state: "settled" }
 
 /** What of the change moved so that a pass has to be looked at again. */
-function movedSince(review: Review, ended: Ended, now: Files): string[] {
+function movedSince(
+  review: Review,
+  ended: Ended,
+  now: Files,
+  smaller: readonly Smaller[],
+): string[] {
   const code = movedFiles(review.files, now).filter((path) => !besideCode(path))
   // A test or a text in a sensitive place counts too, once it moved after the reviewer's own additions.
   const sensitive = movedFiles(ended.files, now).filter(sensitivePath)
-  const moved = [...new Set([...code, ...sensitive])].sort(byCode)
+  // So does a file it named in a smaller finding: only it can say that the finding is gone.
+  const named = smallerTouched(smaller, ended.files, now)
+  const moved = [...new Set([...code, ...sensitive, ...named])].sort(byCode)
   if (review.seat === "independent" || ended.result === "fail") return moved
   // The security reviewer reads again what is sensitive; the rest is the independent reviewer's.
-  return moved.filter(sensitivePath)
+  return moved.filter((path) => sensitivePath(path) || named.includes(path))
 }
 
 /** An answer that holds more than the lines it was asked for: the session reads all of it, once. */
@@ -98,15 +106,19 @@ async function lookAgain(
   now: Files,
 ): Promise<SeatState> {
   const added = review.seat === "independent" ? await newPoints(ctx, task) : []
-  const moved = movedSince(review, ended, now)
+  const smaller = await smallerOf(ctx, task, review.seat)
+  const moved = movedSince(review, ended, now, smaller)
   if (found.length + moved.length + added.length === 0 && !unread) return { state: "settled" }
   const again = new Set([...found.map(({ point }) => point), ...added.map(({ n }) => n)])
   const failed = found.map(({ text, point }) =>
     point === undefined ? text : `Point ${point}: ${text}`,
   )
   const whole = unread ? [`What it said is in ${ended.answer ?? "its answer"}.`] : []
+  const small = smaller
+    .filter((each) => smallerTouched([each], ended.files, now).length > 0)
+    .map(({ text }) => `Smaller; report it again if it still stands: ${text}`)
   const points = (await doneMeansOf(ctx, task)).filter(({ n }) => again.has(n))
-  return { state: "again", failed: [...failed, ...whole], points, moved }
+  return { state: "again", failed: [...failed, ...whole, ...small], points, moved }
 }
 
 async function seatState(

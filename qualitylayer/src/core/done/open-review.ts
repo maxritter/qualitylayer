@@ -60,15 +60,31 @@ async function recordPass(ctx: Ctx, task: Task): Promise<boolean> {
 }
 
 /** What the person decides on although it is open or was not shown, for the agent to say in the chat. */
-async function staysOpen(ctx: Ctx, task: Task, stop: Stop | null): Promise<string> {
+async function staysOpen(
+  ctx: Ctx,
+  task: Task,
+  stop: Stop | null,
+  opened: boolean,
+): Promise<string> {
   const facts = stop === null ? null : (await stopProof(ctx, task, stop)).facts
   if (facts === null) return ""
   const left = openThings(facts)
   const said = alsoSaid(facts)
   const also = said.length === 0 ? "" : `\n\nTell them this too: ${said.join(". ")}.`
-  if (left.length === 0) return also
-  const quoted = quotedBlock(left.map((each) => `- ${each}`).join("\n"))
-  return `${also}\n\nThis stays open. Tell them each with its reason, before they decide:\n${quoted}`
+  const block = (lead: string, things: readonly string[]) =>
+    things.length === 0
+      ? ""
+      : `\n\n${lead}\n${quotedBlock(things.map((each) => `- ${each}`).join("\n"))}`
+  // Named once, as the review opens: said again at each call it would read as something that holds it up.
+  const smaller = opened ? (facts.smaller ?? []).map(({ what }) => what) : []
+  return [
+    also,
+    block("This stays open. Tell them each with its reason, before they decide:", left),
+    block(
+      "Smaller findings hold nothing up. Fix them now and run `qualitylayer done` again, or tell the person about them:",
+      smaller,
+    ),
+  ].join("")
 }
 
 /** `unchecked`: the scans that did not run, for the person to hear. */
@@ -117,7 +133,7 @@ export async function openReview(
   return ok({
     task: task.slug,
     kind: "ready",
-    say: `${words.join(" ")}${await staysOpen(ctx, task, stop)}`,
+    say: `${words.join(" ")}${await staysOpen(ctx, task, stop, opened)}`,
     ...(outside ? { wait: GATE_WAIT } : {}),
     ...(chat?.chat_questions ? { chat_questions: chat.chat_questions } : {}),
   })

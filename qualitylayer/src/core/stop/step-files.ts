@@ -131,7 +131,9 @@ async function checkLines(ctx: Ctx, task: Task, facts: StopFacts | null): Promis
   const beside = out.map((each) => `- \`${each.path}\`: ${line(leftOutReason(each))}`)
   const read = await reviewLine(ctx, task)
   const also = facts === null ? [] : alsoSaid(facts).map((each) => `- ${each}`)
-  return [...checks, ...also, ...scans, ...missed, ...read, ...asked, ...beside]
+  const found = (facts?.smaller ?? []).map(({ what }) => `  - ${line(what)}`)
+  const smaller = found.length === 0 ? [] : ["- Smaller findings:", ...found]
+  return [...checks, ...also, ...scans, ...missed, ...read, ...smaller, ...asked, ...beside]
 }
 
 /** What the review opens with although it is open. */

@@ -118,7 +118,7 @@ async function changeSection(ctx: Ctx, task: Task, { review, moved }: OwnBrief):
     "## This is a second look",
     "The whole change was read before. Look at what failed then, at the points above and at what was changed since; everything else stands. A new bug counts when it is in those files or of a kind that failed.",
     ...(review.again?.length
-      ? [`What failed:\n\n${quotedBlock(review.again.map((text) => `- ${text}`).join("\n"))}`]
+      ? [`What was found:\n\n${quotedBlock(review.again.map((text) => `- ${text}`).join("\n"))}`]
       : []),
     moved.length === 0
       ? `No code changed since. Repository \`${task.repoRoot}\`.`

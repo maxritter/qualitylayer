@@ -28,6 +28,7 @@ type FactKey =
   | "kept"
   | "secrets"
   | "beside"
+  | "smaller"
   | "moved"
 
 /** One thing the line says; `tone` only where the person should know before they approve. */
@@ -70,6 +71,14 @@ function movedChips({ moved, words }: StopFacts): FactChip[] {
   if (!moved) return []
   const strong = words.includes(PLAN_MOVED) ? "Plan or review changed" : "Code changed"
   return [{ key: "moved", strong, words: "since this was checked", tone: "warn" }]
+}
+
+/** What a reviewer found and nobody has to wait for: read before the approval all the same. */
+function smallerChips({ smaller = [] }: StopFacts): FactChip[] {
+  if (smaller.length === 0) return []
+  const title = smaller.map(({ what }) => what).join("\n")
+  const strong = plural(smaller.length, "smaller finding")
+  return [{ key: "smaller", strong, words: "to read", tone: "warn", opens: "checks", title }]
 }
 
 /** A push would publish a secret, or the checks saw files that do not go out with the change. */
@@ -144,12 +153,20 @@ export function factChips(facts: StopFacts): FactChip[] {
       opens: "checks",
       title: missed,
     })
-  chips.push(...redChips(red), ...fileChips(facts), ...movedChips(facts))
+  chips.push(...redChips(red), ...fileChips(facts), ...smallerChips(facts), ...movedChips(facts))
   return chips
 }
 
 /** A check that failed or is red, or code nobody checked: worth knowing before the approval. */
-const DECIDES: readonly FactKey[] = ["failed", "secrets", "kept", "red", "beside", "moved"]
+const DECIDES: readonly FactKey[] = [
+  "failed",
+  "secrets",
+  "kept",
+  "red",
+  "beside",
+  "smaller",
+  "moved",
+]
 
 /** What the first row says: how much is proven, and the worst of what can change the decision. */
 export function headKeys(chips: readonly FactChip[]): ReadonlySet<FactKey> {
@@ -170,6 +187,7 @@ const ICONS: Record<FactKey, LucideIcon> = {
   kept: ShieldAlertIcon,
   secrets: ShieldAlertIcon,
   beside: FileWarningIcon,
+  smaller: ShieldAlertIcon,
   moved: HistoryIcon,
 }
 

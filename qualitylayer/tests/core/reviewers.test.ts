@@ -201,4 +201,32 @@ test("a finding left open and a reviewer that never answers reach the person wit
   const told = await describeChange(w.ctx, await w.load(w.slug))
   expect(told).toContain("- 1 security finding left open: Fixed next week, described in the task")
   expect(told).not.toMatch(/token|did not run/)
+
+  // What does not block holds nothing up and is no secret, until its reviewer read the fixed file again.
+  const small =
+    "bug low src/main.ts:2 a signed-in session outlives the reset\nnote read all of it\n"
+  await Bun.write(`${w.cwd}/src/main.ts`, "x()\n")
+  await Bun.write(`${w.cwd}/src/auth/login.ts`, "y()\n")
+  const read = async (words: string) => {
+    for (const { name, brief_file } of (await w.done()).start ?? [])
+      await w.answer(brief_file, name === "Security review" ? words : "bugs: none\n")
+    return w.done()
+  }
+  const named = await read(small)
+  expect(named.kind).toBe("ready")
+  expect(named.say).toContain("Security review: low src/main.ts:2 a signed-in session")
+  expect((await w.done()).say).not.toContain("outlives the reset")
+  expect(await w.page()).toMatch(/- Smaller findings:\n {2}- Security review: low src\/main\.ts:2/)
+  const securityLane = async () =>
+    (await reviewLanes(w.ctx, await w.load(w.slug))).find(({ id: lane }) => lane === "security")
+  expect(await securityLane()).toMatchObject({
+    result: expect.stringContaining("1 smaller finding"),
+    found: expect.arrayContaining(["low src/main.ts:2 a signed-in session outlives the reset"]),
+  })
+  const counted = await describeChange(w.ctx, await w.load(w.slug))
+  expect(counted).toContain("- 1 smaller security finding, described in the task's review")
+  expect(counted).not.toContain("outlives the reset")
+  await Bun.write(`${w.cwd}/src/main.ts`, "z()\n")
+  expect((await read("bugs: none\n")).say).not.toContain("outlives the reset")
+  expect((await securityLane())?.result).not.toContain("smaller")
 })

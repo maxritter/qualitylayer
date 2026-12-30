@@ -54,7 +54,12 @@ export const openThings = ({ left = [], red }: Pick<Counted, "left" | "red">): s
 ]
 
 /** The same for a pull request, which others may read before the fix: a security finding is only counted. */
-export function publicThings({ left = [], red }: Pick<Counted, "left" | "red">): string[] {
+export function publicThings({
+  left = [],
+  red,
+  smaller = [],
+}: Pick<Counted, "left" | "red" | "smaller">): string[] {
+  const small = smaller.filter(({ security }) => security).length
   const reasons = Map.groupBy(
     left.filter(({ security }) => security),
     ({ why }) => why.replace(/\.$/, ""),
@@ -65,6 +70,10 @@ export function publicThings({ left = [], red }: Pick<Counted, "left" | "red">):
         `${many(found.length, "security finding")} left open: ${why}, described in the task's review`,
     ),
     ...openThings({ left: left.filter(({ security }) => !security), red }),
+    ...(small > 0
+      ? [`${many(small, "smaller security finding")}, described in the task's review`]
+      : []),
+    ...smaller.flatMap(({ what, security }) => (security ? [] : [`Smaller: ${what}`])),
   ]
 }
 
@@ -157,7 +166,8 @@ export function factsWords(
   const changed = facts.notRun
     .filter(({ name }) => name === CHANGED)
     .map(({ name, why }) => `. ${name}: ${why}`)
-  const beside = alsoSaid(facts)
+  const smaller = facts.smaller?.length ?? 0
+  const beside = [...alsoSaid(facts), ...(smaller > 0 ? [many(smaller, "smaller finding")] : [])]
     .map((each) => `. ${each}`)
     .join("")
   if (open.length > 0)

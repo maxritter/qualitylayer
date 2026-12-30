@@ -527,7 +527,7 @@
     const on = multi ? s.multiPick[cur.id] || [] : null;
     const looking = more && more.phase !== "choose" && more.phase !== "updated";
     const stopped = app.v.agent.state === "stopped";
-    const who = looking ? agent + " is looking into it" : stopped ? agent + " stopped waiting" : outside ? null : agent + " waits";
+    const who = looking ? agent + " is looking into it" : stopped ? agent + " stopped waiting" : outside ? null : agent + (app.v.agent.state === "working" ? " works meanwhile" : " waits");
     const choosing = !!(more && more.phase === "choose");
     // Where the answer lands: what the question settles, opened in the Plan.
     const goSettles = () => app.openFile(t.files.docs.discuss[0]);

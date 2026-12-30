@@ -13,6 +13,7 @@ import {
 } from "./focus-question-model.ts"
 import { useNow } from "./hooks.ts"
 import { resumeCommand } from "./model.ts"
+import { useMeanwhile } from "./shell/panel-agent.ts"
 import { useQuestionDraft, writeDraft } from "./turn/drafts.ts"
 import { type Gone, moreOpen, reveal, useMoreUpdates } from "./turn/MoreRequest.tsx"
 
@@ -80,6 +81,7 @@ export function useAskingState(props: FocusQuestionProps & { question: Asked }) 
   const grade = question.grade ?? 1
   const review = question.gate !== undefined
   const who = agentName(task, question.agent)
+  const meanwhile = useMeanwhile(who)
   const phase = phaseOf(question, task.questionWait, now, task.live?.signals ?? null)
   const live = actions !== undefined
   const draftKey = `${task.id}:question:${question.id}`
@@ -182,6 +184,7 @@ export function useAskingState(props: FocusQuestionProps & { question: Asked }) 
     grade,
     review,
     who,
+    meanwhile,
     phase,
     live,
     draftKey,

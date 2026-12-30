@@ -356,6 +356,10 @@ export type DecidedItem = {
   digest: string
 }
 
+/** Stands for a request picked without a word, until they say what to change: words for the agent, on no page. */
+export const UNSAID_REQUEST =
+  'The user chose Request changes without saying what to change: ask them, record it with `qualitylayer gate decide changes "<their words>"`, then revise.'
+
 /** One decision at a gate, with every item it covered (decided.json holds a list of them). */
 export type FormalRequestChanges = {
   text: string

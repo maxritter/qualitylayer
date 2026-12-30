@@ -2,6 +2,7 @@
 // one, and whoever the person's settings name.
 
 import { afterAll, expect, test } from "bun:test"
+import { join } from "node:path"
 import { doneCmd } from "../../src/cli/commands/done.ts"
 import { evidenceCmd } from "../../src/cli/commands/evidence.ts"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
@@ -11,7 +12,10 @@ import { writeConfig } from "../../src/core/config.ts"
 import { pointStates } from "../../src/core/done/points.ts"
 import { reviewersDue } from "../../src/core/done/reviewers.ts"
 import { reviewLanes } from "../../src/core/pages/reader-lanes.ts"
+import { recordEvidence } from "../../src/core/review/screens.ts"
+import { takenOn } from "../../src/core/review/taken-on.ts"
 import { describeChange } from "../../src/core/ship/pr-body.ts"
+import { proofRows } from "../../src/core/stop/proof-rows.ts"
 import { saveOverrides } from "../../src/core/task/overrides.ts"
 import { patchReadme, readEvents } from "../../src/core/task/store.ts"
 import { agentChat } from "../helpers/agentChat.ts"
@@ -134,7 +138,21 @@ test.concurrent("with helpers set to this session its own reading proves nothing
   }
   await decide("bitte freundlicher", "changes", "A kinder greeting")
   expect((await w.done()).missing).toMatchObject([{ what: expect.stringContaining("kinder") }])
+  const before = await w.load(w.slug)
+  const asked = (await pointStates(w.ctx, before))[1]?.point.outcome ?? ""
+  const on = await takenOn(w.ctx, before)
+  const picture = { run: "build", mode: "scripted", kind: "picture", point: 2, asked } as const
+  const png = await Bun.file(
+    join(import.meta.dir, "../../app/src-tauri/icons/usage/pi.png"),
+  ).bytes()
+  await recordEvidence(w.ctx, before, { ...picture, ...on }, png)
   await Bun.write(`${w.cwd}/src/main.ts`, "y()\n")
+  // A picture of the code before that still counts, and is never called plainly proven.
+  expect((await proofRows(w.ctx, await w.load(w.slug)))[1]).toMatchObject({
+    state: "proven",
+    words: "Proven earlier",
+    otherwise: "Shown in a picture from before the last change",
+  })
   const again = (await w.done()).start?.[0]?.brief_file ?? ""
   await w.answer(again, "bugs: none\n")
   expect((await w.done()).kind).toBe("ready")

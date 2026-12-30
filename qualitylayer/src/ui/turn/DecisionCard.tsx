@@ -12,6 +12,7 @@ import { useApprovedThere } from "../asked-there.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { agentInfo } from "../model.ts"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
+import { useMeanwhile } from "../shell/panel-agent.ts"
 import { ChoiceList } from "./ChoiceList.tsx"
 import {
   DecisionHeader,
@@ -55,6 +56,7 @@ function DecisionIntro({
   who: string
   stopped: boolean
 }) {
+  const meanwhile = useMeanwhile(who)
   return (
     <>
       <h2>
@@ -73,7 +75,7 @@ function DecisionIntro({
         </span>
         <span className={stopped ? "qbc-live off" : "qbc-live"}>
           <i aria-hidden="true" />
-          {stopped ? `${who} stopped waiting` : `${who} waits`}
+          {stopped ? `${who} stopped waiting` : meanwhile}
         </span>
       </div>
     </>

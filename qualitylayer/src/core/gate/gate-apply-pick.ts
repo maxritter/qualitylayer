@@ -1,5 +1,6 @@
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { withoutRecommendationMarker } from "../../interaction/question-recommendations.ts"
+import { UNSAID_REQUEST } from "../items.ts"
 import { clearShipRecord, writeShipRecord } from "../ship/choice.ts"
 import { approvesInAgent } from "../task/sides.ts"
 import type { Task } from "../task/store.ts"
@@ -16,7 +17,6 @@ import {
   type RecordOptions,
   same,
 } from "./gate-types.ts"
-import { UNSAID_REQUEST } from "./unsaid-request.ts"
 
 export type GatePickInput = {
   item: string | undefined

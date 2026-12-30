@@ -32,6 +32,7 @@ Its state is read from the records (`points.ts`), never from the agent's word:
 | Not shown | Nothing shows it. A text file the agent brought is kept and named, but proves nothing |
 | Yours to confirm | The reviewer says only the person can judge it. Their word makes it Confirmed by you |
 
+- A picture from before the last change still proves its point. The row then says “Proven earlier” and where the picture is from, never a bare “Proven”.
 - A reviewer's fail outweighs a green command and a picture.
 - Proof is kept with the point's words. Reworded or renumbered, the point has none.
 - A point can be left without proof, with a reason (`done --leave "point:<n>" --why "<why>"`). It then reads as what it is, with “Left open” and the reason, and never as proven.

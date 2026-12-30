@@ -412,10 +412,11 @@ function DrawnPageFrame({
   })
   const tries = [attempt + again, setAttempt] as const
   const { trouble, retry } = usePagePaint({ frame, source, onTrouble, tries })
-  const laidOut = useRef(0)
+  // One frame shows every revision, so a page counts as drawn only once its own load is over.
+  const shown = useRef(0)
   const witnessed = useRef<{ packed: string; callback: typeof onDrawn } | null>(null)
   const reportDrawn = useCallback(() => {
-    if (!onDrawn || laidOut.current !== epoch || document.visibilityState !== "visible") return
+    if (!onDrawn || shown.current !== epoch || document.visibilityState !== "visible") return
     const el = frame.current
     if (!el || el.closest("[hidden],[inert],[aria-hidden=true]") || !el.getClientRects().length)
       return
@@ -432,7 +433,6 @@ function DrawnPageFrame({
     onSnapshot,
     onLayout: (layout) => {
       onLayout?.(layout)
-      laidOut.current = epoch
       reportDrawn()
     },
     onKey,
@@ -491,7 +491,7 @@ function DrawnPageFrame({
   return (
     <>
       <iframe
-        key={onDrawn ? epoch : attempt + again}
+        key={attempt + again}
         ref={frame}
         title={title}
         className={className}
@@ -499,6 +499,10 @@ function DrawnPageFrame({
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
         srcDoc={source}
+        onLoad={() => {
+          shown.current = epoch
+          reportDrawn()
+        }}
         style={{ width, height, transform: `scale(${scale})` }}
         data-testid="artifact-page-frame"
         data-theme={theme}

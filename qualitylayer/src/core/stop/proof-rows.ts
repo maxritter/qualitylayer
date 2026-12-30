@@ -7,7 +7,7 @@ import { readAttestations } from "../attestations.ts"
 import { withoutPromise } from "../docs/proof-kind.ts"
 import type { ProofPoint, ProofStep } from "../docs/proof-list.ts"
 import { type PointState, pointStates } from "../done/points.ts"
-import { otherwiseWords, RESULT_WORDS, stepRan } from "../proof-words.ts"
+import { otherwiseWords, PROVEN_EARLIER, RESULT_WORDS, stepRan } from "../proof-words.ts"
 import type { AcceptanceAsRun, AcceptanceRow } from "../review/screen-evidence.ts"
 import { acceptanceAsRun } from "../review/screens-acceptance.ts"
 import { readSession, type Task } from "../task/store.ts"
@@ -99,7 +99,10 @@ async function pointRows(ctx: Ctx, task: Task): Promise<ProofRow[]> {
       title: point.outcome,
       how: point.how,
       state,
-      words: RESULT_WORDS[state],
+      words:
+        found.state === "proven" && proof !== undefined && "old" in proof
+          ? PROVEN_EARLIER
+          : RESULT_WORDS[state],
       ...(proof === undefined ? {} : { proof }),
       ...(otherwise === undefined ? {} : { otherwise }),
       ...(ruled === undefined ? {} : { said: ruled.text }),

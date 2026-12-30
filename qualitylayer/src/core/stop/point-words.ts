@@ -58,7 +58,7 @@ export function behindWords(found: PointState, proof: Behind | undefined): strin
   if (found.left !== undefined) return `${LEFT_OPEN}: ${found.left}`
   if (proof === undefined) return openWords(found)
   const words = PROVEN_WORDS[proof.by](proof.command)
-  return proof.old ? `${words}${TAKEN_BEFORE}` : words
+  return proof.old ? `${words} from before the last change` : words
 }
 
 export const evidenceOf = (proof: readonly PointProof[]): ProofEvidence[] =>

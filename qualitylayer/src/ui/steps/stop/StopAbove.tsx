@@ -2,6 +2,7 @@
 
 import { MessageSquareIcon } from "lucide-react"
 import type { ReactElement } from "react"
+import { UNSAID_REQUEST } from "../../../core/items.ts"
 import type { Api, TaskDetail } from "../../api.ts"
 import { useNow } from "../../hooks.ts"
 import { settledGates } from "../factory/stage-words.ts"
@@ -23,7 +24,7 @@ function Remarks({ view: { attempt, attempts } }: { view: StageView }) {
     <p key={remark} className="fs-remark">
       <MessageSquareIcon size={14} aria-hidden="true" />
       <span>
-        <b>You asked for changes.</b> {remark}
+        <b>You asked for changes.</b> {remark === UNSAID_REQUEST ? null : remark}
       </span>
     </p>
   ))

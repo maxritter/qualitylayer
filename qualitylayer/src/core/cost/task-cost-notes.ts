@@ -13,6 +13,7 @@ import { keyOf } from "../task/binding.ts"
 import { readBindingJson, workflowBindingOf, workflowBindingPath } from "../task/binding-index.ts"
 import type { Task } from "../task/store.ts"
 import { rememberTask } from "./ledger.ts"
+import { startedFor } from "./session-start.ts"
 import type { Call } from "./transcripts.ts"
 
 export type SessionNote = { agent: NativeAgent; id: string; at: number; source?: "workflow" }
@@ -94,13 +95,13 @@ async function noteSwitch(ctx: Ctx, note: SessionNote, task: CostTask): Promise<
   const timeline = await readTimeline(ctx, note)
   const last = timeline.at(-1)
   if (last?.repoId === task.repoId && last.slug === task.slug) return
+  const began = startedFor(ctx, note, task)
+  // A session the App started for this task belongs to it from its first request, not its first command.
+  const at = began !== null && (last === undefined || last.at < began) ? began : note.at
   const folder = join(ctx.home, "cost-sessions")
   await ctx.fs.mkdir(folder)
   const path = timelinePath(ctx, note)
-  await ctx.fs.append(
-    path,
-    `${JSON.stringify({ repoId: task.repoId, slug: task.slug, at: note.at })}\n`,
-  )
+  await ctx.fs.append(path, `${JSON.stringify({ repoId: task.repoId, slug: task.slug, at })}\n`)
   // The folder grows by a file per agent session for as long as the machine lives: a session keeps
   // its newest switches, and the folder its newest sessions (a dropped timeline is rebuilt on read).
   if (timeline.length >= COST_SESSION_LINES_KEPT)

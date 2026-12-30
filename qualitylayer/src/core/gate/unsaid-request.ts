@@ -3,14 +3,11 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { UNSAID_REQUEST } from "../items.ts"
 import type { Task } from "../task/store.ts"
 import { openFeedback } from "./comment-round.ts"
 import { type Comment, readComments, writeComments } from "./comment-types.ts"
 import { readGate } from "./gate-types.ts"
-
-/** What stands for the request until they say it. */
-export const UNSAID_REQUEST =
-  'The user chose Request changes without saying what to change: ask them, record it with `qualitylayer gate decide changes "<their words>"`, then revise.'
 
 const unsaid = (c: Comment): boolean => c.remark === UNSAID_REQUEST && openFeedback(c)
 

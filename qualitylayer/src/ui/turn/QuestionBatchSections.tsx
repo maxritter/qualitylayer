@@ -43,9 +43,14 @@ export function settleOpener(
   }
 }
 
-export function liveWordsOf(agent: string, requestOpen: boolean, gone: boolean): string {
+export function liveWordsOf(
+  agent: string,
+  requestOpen: boolean,
+  gone: boolean,
+  meanwhile: string,
+): string {
   if (requestOpen) return `${agent} is looking into it`
-  return gone ? `${agent} stopped waiting` : `${agent} waits`
+  return gone ? `${agent} stopped waiting` : meanwhile
 }
 
 export function BatchCardHeader({

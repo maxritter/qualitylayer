@@ -3,11 +3,15 @@
 
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { noteCostSession, taskCost } from "../../src/core/cost/index.ts"
 import { costOf, priceOf, zeroTokens } from "../../src/core/cost/prices.ts"
 import { claudeCalls, codexCalls, helperIdOf } from "../../src/core/cost/transcripts.ts"
 import { repoIdFrom } from "../../src/core/paths.ts"
+import { keyOf } from "../../src/core/task/binding.ts"
+import { workflowBindingPath } from "../../src/core/task/binding-index.ts"
 import type { Task } from "../../src/core/task/store.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
@@ -240,6 +244,59 @@ describe("a task's cost", () => {
     expect(costA.total.all + costB.total.all).toBe(
       (await taskCost(whole.ctx, whole.task)).total.all,
     )
+  })
+
+  test("a session the App started for the task counts from its start; one with other work before only from the task on", async () => {
+    const calls = (agent: "claude-code" | "codex") =>
+      agent === "codex"
+        ? { id: "thread-parent", env: "CODEX_THREAD_ID", begins: "2026-10-03T08:00:00Z" }
+        : { id: "s1", env: "CLAUDE_CODE_SESSION_ID", begins: "2026-10-03T09:59:00Z" }
+    for (const agent of ["claude-code", "codex"] as const)
+      for (const by of ["app", "helper of the app's", "person"]) {
+        const { id, env, begins } = calls(agent)
+        const { ctx } = memCtx({
+          env: { HOME, [env]: id, QUALITYLAYER_RUN: by === "person" ? "" : "run-1" },
+          // Its first command comes after all it did so far.
+          clockStart: Date.parse("2026-10-03T23:00:00Z"),
+        })
+        const home = await mkdtemp(join(tmpdir(), "ql-cost-run-"))
+        try {
+          await mkdir(join(home, "runs/run-1"), { recursive: true })
+          const run = {
+            id: "run-1",
+            agent,
+            purpose: { kind: "new-task", request: "Build it" },
+            allocatedTask: true,
+            task: "p~t",
+            startedAt: begins,
+            nativeSession: by === "app" ? id : "its-lead",
+          }
+          await writeFile(join(home, "runs/run-1/run.json"), JSON.stringify(run))
+          const task = {
+            runtimeDir: RUNTIME,
+            repoId: "p",
+            slug: "t",
+            stage: "plan",
+          } as unknown as Task
+          await withClaudeSession(ctx)
+          await ctx.fs.writeFile(
+            `${HOME}/.codex/sessions/2026/10/03/rollout-thread-parent.jsonl`,
+            read("codex-rollout.jsonl"),
+          )
+          const at = { ...ctx, home }
+          // The binding `next` and a takeover write makes the session the task's.
+          await at.fs.writeFile(
+            workflowBindingPath(at, task, keyOf(id)),
+            JSON.stringify({ slug: "t", at: 1, source: "workflow" }),
+          )
+          await noteCostSession(at, task)
+          const { total } = await taskCost(at, task)
+          if (by === "app") expect([agent, total.all > 0]).toEqual([agent, true])
+          else expect([agent, by, total.all]).toEqual([agent, by, 0])
+        } finally {
+          await rm(home, { recursive: true, force: true })
+        }
+      }
   })
 
   test("a session noted before switches were kept is split by when each task first noted it", async () => {

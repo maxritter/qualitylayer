@@ -46,6 +46,9 @@ export const RESULT_WORDS = {
   confirmed: "Confirmed by you",
 } as const
 
+/** A picture proved the point, and the code moved since: never a bare “Proven”. */
+export const PROVEN_EARLIER = "Proven earlier"
+
 /** How one step was proven, for whoever reads the result; null while nothing proved it. */
 export function stepRan({ by, mode, check }: AcceptanceRow): string | null {
   if (by === "person") return "Confirmed by you"

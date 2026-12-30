@@ -45,6 +45,15 @@ test.skipIf(linuxCi)(
       })),
     }
     expect((await fixture.run(["question", "ask", "--batch", JSON.stringify(batch)])).code).toBe(0)
+    // The agent asked and goes on with other work: the card and the panel's head say the same.
+    const working = {
+      session_id: "person-browser-batch",
+      hook_event_name: "PreToolUse",
+      tool_name: "Bash",
+      tool_use_id: "reads-on",
+      tool_input: { command: "ls src" },
+    }
+    expect((await fixture.run(["hook", "live"], { input: JSON.stringify(working) })).code).toBe(0)
     const server = await startCockpit(fixture)
     const chrome = findChrome()
     if (!chrome) throw new Error("Chrome required")
@@ -72,6 +81,10 @@ test.skipIf(linuxCi)(
       await page.waitFor("document.querySelector('[data-testid=\"question-batch\"]')")
       expect(await page.evaluate<string>("location.hash")).toContain(encodeURIComponent(id))
       await page.waitFor("document.querySelector('[data-testid=question-batch] .qbc-meta')")
+      await page.waitFor("document.querySelector('.tb-agent')?.dataset.state === 'working'")
+      expect(
+        await page.evaluate<string>("document.querySelector('[data-testid=batch-live]').innerText"),
+      ).toBe("Codex works meanwhile")
       // One card, and no amber frame around it: amber stays on the Your turn mark.
       expect(
         await page.evaluate<number>(

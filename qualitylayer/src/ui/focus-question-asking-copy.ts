@@ -10,11 +10,11 @@ import {
 } from "./focus-question-model.ts"
 import { fileOf, viewedStep } from "./model.ts"
 
-function whoStatusLine(phase: Phase, who: string): string {
+function whoStatusLine(phase: Phase, who: string, meanwhile: string): string {
   if (phase.kind === "looking") return `${who} is looking into it`
   if (phase.kind === "interrupted") return "Interrupted"
   if (phase.kind === "ended") return `${who} stopped waiting`
-  return `${who} waits`
+  return meanwhile
 }
 
 function composerCopy(question: Asked, review: boolean, hasError: boolean) {
@@ -86,6 +86,6 @@ export function deriveAskingCopy(
     decided,
     changes,
     lastInBatch,
-    whoLine: whoStatusLine(s.phase, s.who),
+    whoLine: whoStatusLine(s.phase, s.who, s.meanwhile),
   }
 }

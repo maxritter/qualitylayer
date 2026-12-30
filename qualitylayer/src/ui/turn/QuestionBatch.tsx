@@ -10,6 +10,7 @@ import type {
 import type { ArtifactPreviewProps } from "../artifact/ArtifactPreview.tsx"
 import { useNow } from "../hooks.ts"
 import { agentInfo } from "../model.ts"
+import { useMeanwhile } from "../shell/panel-agent.ts"
 import { buildBatchKeyHandler } from "./batch-key-handler.ts"
 import { DocumentRow } from "./DocumentRow.tsx"
 import { toggleDraftPick } from "./drafts.ts"
@@ -179,13 +180,14 @@ export function QuestionBatch({
     updateAt: update?.at,
   })
 
+  const agent = agentInfo(batch.agent ?? undefined).name
+  const meanwhile = useMeanwhile(agent)
   if (!question) return null
 
   const focusQuestion = (id: string) => {
     go(id)
     title.current?.focus({ preventScroll: true })
   }
-  const agent = agentInfo(batch.agent ?? undefined).name
   const members = batchMembers(turn)
   const more = question.more ?? moreState.asked[question.id]
   const requestOpen = moreOpen(more)
@@ -282,7 +284,7 @@ export function QuestionBatch({
             pointWords={pointWordsOf(turn, question)}
             openSettles={settleOpener(question, planDoc, onOpenAt, onOpenDoc)}
             requestOpen={requestOpen}
-            liveWords={liveWordsOf(agent, requestOpen, gone !== null)}
+            liveWords={liveWordsOf(agent, requestOpen, gone !== null, meanwhile)}
             artifactTask={artifactTask}
             onOpenDoc={onOpenDoc}
           />

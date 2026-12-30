@@ -16,7 +16,7 @@ import type { TaskDetail } from "../../api.ts"
 import { metaLine } from "../meta-line.ts"
 import { agentsOn, isCurrent, type StagePlace } from "../progress/place.ts"
 import { clockWords } from "../progress/work-facts.ts"
-import { quietWords } from "../readiness.ts"
+import { asksPermission, quietWords } from "../readiness.ts"
 import { approvalAsked, planApproval, resultPending } from "../stop/plan-approval.ts"
 
 export type BuildNow = {
@@ -24,6 +24,8 @@ export type BuildNow = {
   state: "working" | "waiting" | "stopped"
   title: string
   words: string
+  /** It waits for a permission: that leads every page, also over a result or a plan. */
+  asks?: true
   /** The agent's own sentences since the step began, oldest first. */
   said: readonly SaidLine[]
 }
@@ -59,31 +61,31 @@ const AGREED = "It works from the plan you approved"
 /** What stands in for the agent's own words, by what the stage does. */
 const WORDS = {
   plan: {
-    works: "works on the plan",
+    works: "is working on the plan",
     halted: "planned until here",
     idle: "The plan",
     below: "The plan opens here when it is ready",
   },
   build: {
-    works: "builds the change",
+    works: "is building the change",
     halted: "built until here",
     idle: "The build",
     below: AGREED,
   },
   verify: {
-    works: "checks the change",
+    works: "is checking the change",
     halted: "checked until here",
     idle: "The checks",
     below: AGREED,
   },
   stage: {
-    works: "works on this step",
+    works: "is working on this step",
     halted: "worked until here",
     idle: "This step",
     below: "",
   },
   review: {
-    works: "reads the change",
+    works: "is reading the change",
     halted: "read until here",
     idle: "The review",
     below: "",
@@ -101,14 +103,14 @@ function wordsOf(task: TaskDetail, { surface, run, stage }: StagePlace) {
   const kind = surface in WORDS ? WORDS[surface as keyof typeof WORDS] : WORDS.stage
   const own = {
     ...kind,
-    ...(kind === WORDS.stage && stage ? { works: `works on “${stage.displayName}”` } : {}),
+    ...(kind === WORDS.stage && stage ? { works: `is working on “${stage.displayName}”` } : {}),
     ...(kind.below === AGREED && !planned(task) ? { below: "" } : {}),
   }
   const sent = surface === "verify" && run ? sentBackByPerson(run) : null
   if (sent === null) return own
   const remark = requestOf(sent)?.remark
   const below = remark && remark !== UNSAID_REQUEST ? `You asked: ${remark}` : own.below
-  return { ...own, works: "works on what you asked for", below }
+  return { ...own, works: "is working on what you asked for", below }
 }
 
 /** What a gate of the factory on this very stage asks of the person. */
@@ -142,7 +144,16 @@ export function buildNow(
       said,
       state: "working",
       title: at ?? `${name} ${own.works}`,
-      words: quietWords(task, now) ?? (at === undefined ? own.below : `${name} works on it`),
+      words: quietWords(task, now) ?? (at === undefined ? own.below : ""),
+    }
+  if (asksPermission(task, now))
+    return {
+      agent,
+      said: [],
+      asks: true,
+      state: "waiting",
+      title: `${name} asks for your permission`,
+      words: "It goes on once you answer in its window",
     }
   if (status.state === "stopped" || signals?.limit)
     return {
@@ -186,7 +197,7 @@ function approveThere(task: TaskDetail, what: "plan" | "result", now: number): B
 /** Over a page that can be read already, what the agent said last stands small: the page is the news. */
 const overPage = (at: BuildNow, what: "plan" | "result", words: string): BuildNow => ({
   ...at,
-  title: `${agentName(at.agent)} still works on the ${what}`,
+  title: `${agentName(at.agent)} is still working on the ${what}`,
   words,
 })
 
@@ -197,7 +208,7 @@ export function resultNow(task: TaskDetail, place: StagePlace, now: number): Bui
   const at = buildNow(task, place, now, false)
   if (at === null) return null
   if (resultPending(task) && approvalAsked(task, now)) return approveThere(task, "result", now)
-  if (at.state !== "working") return null
+  if (at.state !== "working") return at.asks ? at : null
   // What the person sent back stands right below and says why it changes.
   return overPage(at, "result", place.run && sentBackByPerson(place.run) ? "" : NOT_YET)
 }
@@ -208,7 +219,7 @@ export function planNow(task: TaskDetail, place: StagePlace, now: number): Build
   if (at === null) return null
   if (planApproval(task).phase === "open" && approvalAsked(task, now))
     return approveThere(task, "plan", now)
-  if (at.state !== "working") return null
+  if (at.state !== "working") return at.asks ? at : null
   const readers = [...new Set(readersOf(task).flatMap((each) => each.split(", ")))]
   if (readers.length === 0) return overPage(at, "plan", NOT_YET)
   const who = new Intl.ListFormat("en").format(readers)
@@ -222,12 +233,9 @@ export function planNow(task: TaskDetail, place: StagePlace, now: number): Build
   }
 }
 
-/** Its last sentences, the newest first, without the one the page already leads with. */
-export const saidBefore = ({ said, title }: BuildNow, most = said.length): SaidLine[] =>
-  said
-    .filter(({ line }) => line !== title)
-    .reverse()
-    .slice(0, most)
+/** Its last sentence, unless the page leads with it: older ones tell of work that is over. */
+export const saidBefore = ({ said, title }: BuildNow): SaidLine[] =>
+  said.filter(({ line }) => line !== title).slice(-1)
 
 export type BuildHelper = {
   id: string

@@ -92,3 +92,13 @@ export function factoryChecks(
   }
   return found
 }
+
+/** The factory's own checks and reviews that passed in their newest round, by name; the project's commands go by theirs. */
+export function passedNames(run: ResolvedFactoryRun): string[] {
+  const latest = new Map(recordedChecks(run).map((recorded) => [recorded.check, recorded]))
+  return [...latest.values()].flatMap(({ record, label }) => {
+    const id = record.component?.startsWith("ql/") ? record.component : record.stepId
+    const passed = record.outcome === "passed" && blockId(id) !== "project-checks"
+    return passed ? [label ?? nameOf(id)] : []
+  })
+}

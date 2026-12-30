@@ -425,7 +425,7 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
     return buildNow(paged(at), page, now, false)?.title
   }
   expect(led(startedAt - 1)).toBe(
-    `Codex works on “${pinned.pinnedSpec.blueprint.stages.read?.displayName}”`,
+    `Codex is working on “${pinned.pinnedSpec.blueprint.stages.read?.displayName}”`,
   )
   expect(led(startedAt)).toBe("The build is done.")
   // Its turn is over while commands of its own still run: the page says so, and since when.
@@ -452,6 +452,10 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   expect(page && buildNow(idle, page, now, false)?.words).toStartWith(
     "Waits for its own background work since ",
   )
+  // A permission it waits for leads the page: nobody works meanwhile.
+  const asking = { ...signals, process: "alive", end: { at: now, kind: "permission" }, agents: [] }
+  const held = { ...idle, live: { ...idle.live, signals: asking } } as TaskDetail
+  expect(page && buildNow(held, page, now, false)?.title).toBe("Codex asks for your permission")
   // A stage this change did not need promises nothing any more.
   const { sign: ownStage } = pinned.pinnedSpec.blueprint.stages
   const [last] = attempts.slice(-1)

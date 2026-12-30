@@ -210,7 +210,8 @@
 /* The one request of the task, beside its name. */
 .tb-ask {
   display: inline-grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  /* Enough of the request to tell what it is; below 940 px its short words stand instead. */
+  grid-template-columns: auto minmax(110px, 1fr);
   grid-auto-flow: column;
   align-items: center;
   /* It gives way long before the name does. */
@@ -798,10 +799,6 @@ button.tb-fact:is([aria-expanded="true"], [data-popup-open]) {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-/* Beside what follows the approval the factory keeps its mark; its name is the tooltip. */
-.tb-head:has(.ld-header) .tb-runs-on span {
-  display: none;
 }
 @container tb-frame (max-width: 1180px) {
   .tb-project,

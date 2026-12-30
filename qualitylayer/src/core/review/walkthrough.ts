@@ -33,8 +33,6 @@ export type WalkFile = {
   parts?: ChangePart[]
   /** A retained working revision is readable history, not a claim about the current checkout. */
   current?: "changed" | "unavailable"
-  /** Changed in the checkout with no record of who changed it. */
-  untraced?: true
 }
 
 export type ChangeHistory = "registered" | "unavailable"

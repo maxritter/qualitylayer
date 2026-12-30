@@ -36,6 +36,10 @@ const PROOF_TITLE = "Done means"
 /** What QualityLayer writes where there is nothing to say. */
 const NOTHING = /^(?:No decision yet\.|\*\*Trust boundary:\*\* none)[^\S\n]*\n?/gm
 
+/** Without what says nothing, and with a word a person uses for the one the agents go by. */
+const inPlainWords = (markdown: string): string =>
+  markdown.replace(NOTHING, "").replace(/^\*\*Trust boundary:\*\*/gm, "**Security:**")
+
 /** Whether a part says anything; an artifact or a diagram is said too. */
 const says = (markdown: string): boolean =>
   /<!--\s*ql:artifact\b/.test(markdown) ||
@@ -43,7 +47,7 @@ const says = (markdown: string): boolean =>
 
 /** A step's file as it is read whole: without sections that hold nothing. */
 export const withoutEmpty = (markdown: string): string =>
-  partsOf(markdown.replace(NOTHING, ""))
+  partsOf(inPlainWords(markdown))
     .filter(({ title, markdown: text }) => title === null || says(text))
     .map(({ markdown: text }) => text)
     .join("\n")
@@ -69,7 +73,7 @@ export function plainDocument(
     proofHeading: string
   },
 ): PlainDocument {
-  const parts = partsOf(withoutRepeats(markdown).replace(NOTHING, "")).filter(
+  const parts = partsOf(inPlainWords(withoutRepeats(markdown))).filter(
     ({ title, markdown: text }) =>
       title === null || (!leaveOut.includes(title) && (title === PROOF_TITLE || says(text))),
   )

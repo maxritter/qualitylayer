@@ -15,8 +15,8 @@ function firstSentence(said: string): [lead: string, rest: string] {
     : [said.replace(/\.$/, ""), ""]
 }
 
-function Said({ at: work, now, most }: { at: BuildNow; now: number; most?: number | undefined }) {
-  const lines = saidBefore(work, most)
+function Said({ at: work, now }: { at: BuildNow; now: number }) {
+  const lines = saidBefore(work)
   if (lines.length === 0) return null
   return (
     <ol className="bp-said" aria-label="What the agent said" data-testid="build-said">
@@ -35,13 +35,10 @@ function Said({ at: work, now, most }: { at: BuildNow; now: number; most?: numbe
 export function WorkNow({
   at,
   now,
-  earlier,
   children,
 }: {
   at: BuildNow
   now: number
-  /** So many of the agent's earlier sentences stand below; all where it is absent. */
-  earlier?: number
   children?: ReactNode
 }) {
   const [lead, rest] = firstSentence(at.title)
@@ -64,7 +61,7 @@ export function WorkNow({
             <InlineMarkdown text={at.words} />
           </p>
         )}
-        <Said at={at} now={now} most={earlier} />
+        <Said at={at} now={now} />
         {children}
       </div>
     </>
@@ -76,7 +73,7 @@ export function WorkLead({ at, now }: { at: BuildNow; now: number }) {
   return (
     <div className="bp sl-lead">
       <div className="bp-now" data-state={at.state} data-testid="stage-now">
-        <WorkNow at={at} now={now} earlier={1} />
+        <WorkNow at={at} now={now} />
       </div>
     </div>
   )

@@ -103,8 +103,7 @@ export function CheckPage({
       <div className="bp-main">
         {at ? (
           <div className="bp-now" data-state={at.state} data-testid="check-now">
-            {/* The checks below are the news here, not what was said before. */}
-            <WorkNow at={at} now={now} earlier={1} />
+            <WorkNow at={at} now={now} />
           </div>
         ) : null}
         <StageList title={list.title} items={underway(list.items)} now={now} />

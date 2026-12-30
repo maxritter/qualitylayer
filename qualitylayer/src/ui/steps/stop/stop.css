@@ -20,7 +20,7 @@
   /* Under a drawn page it goes on in the page's own column, as the page's last section. */
   .stop-drawn + .stop-proof-section {
     margin-top: 18px;
-    padding-bottom: 24px;
+    padding-bottom: 8px;
   }
   .stop-drawn + .stop-proof-section h2 {
     margin: 0 0 6px;

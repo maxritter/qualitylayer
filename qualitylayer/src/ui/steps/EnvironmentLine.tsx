@@ -30,12 +30,9 @@ function Rest({ environment }: { environment: Environment }) {
       </span>
     )
   return pages(environment).map(({ id, open }) => (
-    <span key={id}>
-      {id}{" "}
-      <a className="q-link" href={open} target="_blank" rel="noreferrer" title={`Open ${id}`}>
-        {open.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-      </a>
-    </span>
+    <a key={id} className="q-link" href={open} target="_blank" rel="noreferrer" title={open}>
+      Open {id}
+    </a>
   ))
 }
 

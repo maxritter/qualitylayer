@@ -49,10 +49,6 @@
     flex-basis: 100%;
     color: var(--ql-danger);
   }
-  .pr-hold-open {
-    align-self: flex-start;
-    color: var(--ql-text-muted);
-  }
   .pr-card {
     max-width: 100%;
     border: 1px solid var(--ql-line);

@@ -22,16 +22,10 @@ const KIND_WORDS: Partial<Record<string, string>> = { A: "new", D: "deleted", R:
 /** Where a file's text was recorded says nothing of the change; one version of several is named. */
 const WHOLE = ["Working tree", "All edits"]
 
-/** What a file says of itself, then the commit or edit this version of it is. */
-export function noteOfPart({ file, part }: Pick<FilePart, "file" | "part">): string {
-  const version =
-    part === undefined || WHOLE.includes(part.label)
-      ? ""
-      : part.kind === "commit"
-        ? `commit ${part.label}`
-        : part.label.toLowerCase()
-  const untraced = file.untraced ? "changed by a command" : ""
-  return [untraced, version].filter((words) => words !== "").join(" · ")
+/** The commit or edit this version of a file is; nothing for the whole change. */
+export function noteOfPart({ part }: Pick<FilePart, "part">): string {
+  if (part === undefined || WHOLE.includes(part.label)) return ""
+  return part.kind === "commit" ? `commit ${part.label}` : part.label.toLowerCase()
 }
 
 export function FileHeader({

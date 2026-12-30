@@ -24,7 +24,7 @@ function sinceAnswer(
   const found = items.some(({ state }) => state === "fixing")
   return {
     ...at,
-    title: `${agentName(at.agent)} ${found ? "takes up what the review found" : "finishes the result"}`,
+    title: `${agentName(at.agent)} ${found ? "is fixing what the review found" : "is finishing the result"}`,
     words: "",
     said: [],
   }
@@ -57,13 +57,14 @@ export function checkNow(
     }
   return {
     ...at,
+    agent: null,
     ...(reading === 1
       ? {
-          title: "A fresh reviewer checks the change",
+          title: "A fresh reviewer is checking the change",
           words: "",
         }
       : {
-          title: `${reading} fresh reviewers check the change`,
+          title: `${reading} fresh reviewers are checking the change`,
           words: "",
         }),
   }

@@ -7,7 +7,12 @@ import { PauseIcon } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { forgeNameOf, notFollowedWords, requestName } from "../../../core/ship/pr-address.ts"
+import {
+  forgeNameOf,
+  notFollowedWords,
+  numberedName,
+  requestName,
+} from "../../../core/ship/pr-address.ts"
 import { stillFollowed } from "../../../core/ship/pr-gate-words.ts"
 import { inMergeOrder } from "../../../core/ship/pr-merge-order.ts"
 import { isWaiting, type PullRequestLife } from "../../../core/ship/pr-words.ts"
@@ -15,6 +20,8 @@ import { requestLacksChange } from "../../../core/ship/publish-choices.ts"
 import type { Api, TaskDetail } from "../../api.ts"
 import { useNow } from "../../hooks.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
+import { MenuEntry } from "../../shell/bar-menu.tsx"
+import { BarMenu } from "../../shell/bar-slots.tsx"
 import { PullRequestTurn } from "../../turn/PullRequestTurn.tsx"
 import { pullRequestItems } from "../progress/pull-request-items.ts"
 import { StageList } from "../progress/StageList.tsx"
@@ -56,16 +63,15 @@ function HoldLine({ life, hold }: { life: PullRequestLife; hold: Hold | undefine
   if (hold === undefined || life.state !== "open" || !life.followed) return null
   if (reason === null)
     return (
-      <Button
-        size="sm"
-        variant="ghost"
-        className="pr-hold-open"
-        title="Nothing asks, wakes your agent or merges until you lift it"
-        onClick={() => setReason("")}
-      >
-        <PauseIcon className="size-4" aria-hidden="true" />
-        Put on hold
-      </Button>
+      <BarMenu id={`hold ${life.url}`}>
+        <MenuEntry
+          icon={<PauseIcon aria-hidden="true" />}
+          title="Nothing asks, wakes your agent or merges until you lift it"
+          onClick={() => setReason("")}
+        >
+          Put {numberedName(life.number).toLowerCase()} on hold…
+        </MenuEntry>
+      </BarMenu>
     )
   return (
     <form
@@ -110,7 +116,7 @@ function Stands({ life: { number, url }, lacks }: { life: PullRequestLife; lacks
   return (
     <header className="pr-stands">
       <h2>{url === "" ? `${name} is opening` : `${name} is open`}</h2>
-      <p>{lacks ? "The approved change is not in it yet." : "Nothing waits for you."}</p>
+      <p>{lacks ? "The approved change is not in it yet." : "There is nothing for you to do."}</p>
     </header>
   )
 }

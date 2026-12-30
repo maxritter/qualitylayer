@@ -68,5 +68,5 @@ export async function untracedFiles(
   }
   if (rows.length === 0) return none
   const parts = await livePartsOf(ctx, task, rows, pending, options)
-  return { files: groupFiles(parts).map((file) => ({ ...file, untraced: true })), parts }
+  return { files: groupFiles(parts), parts }
 }

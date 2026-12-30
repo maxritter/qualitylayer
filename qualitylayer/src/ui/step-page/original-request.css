@@ -47,6 +47,16 @@
     white-space: nowrap;
     min-width: 0;
   }
+  .sp-original-whole {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    overflow-wrap: anywhere;
+  }
+  .sp-original-whole > b {
+    color: var(--ql-text);
+    font-weight: 500;
+  }
   .sp-original-body {
     max-height: min(340px, 45vh);
     overflow: auto;

@@ -2,7 +2,7 @@
 
 import type { WalkFile } from "../../core/review/walkthrough.ts"
 import type { CodeChange } from "./code-change.ts"
-import { FileHeader, noteOfPart, type ShownAt } from "./FileHeader.tsx"
+import { FileHeader, type ShownAt } from "./FileHeader.tsx"
 import { newerCount } from "./freshness.ts"
 import type { FilePart } from "./parts.ts"
 import { ReadStatus } from "./ReadStatus.tsx"
@@ -123,7 +123,7 @@ export function WorkspaceMainBody({
         <>
           <FileHeader
             file={selectedFile}
-            note={noteOfPart({ file: selectedFile })}
+            note=""
             shown={shownOf(selectedFile.path)}
             controls={
               <label className="rw-viewed">

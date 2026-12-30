@@ -78,16 +78,13 @@ function workerFact(place: FactoryPlace, agent: string | null): StageFact {
     : { ...shown, words: agentName(agent), agent, end: role }
 }
 
-function approvalFact({ run, stage }: FactoryPlace): StageFact {
+/** What the person will be asked here; nothing where the stage asks nothing. */
+function approvalFact({ run, stage }: FactoryPlace): StageFact[] {
   const gate = stage.gates[stage.gateOrder[0] ?? ""]
-  const asked = gate && !run.pinnedSpec.background
-  const off = gate?.kind === "approve" && !waitsForPerson(gate, (key) => run.parameters[key]?.value)
-  return {
-    key: "approval",
-    icon: BadgeCheckIcon,
-    label: "Your approval",
-    words: !asked ? "Not needed" : off ? "Switched off" : gate.prompt,
-  }
+  if (!gate || run.pinnedSpec.background) return []
+  const off = gate.kind === "approve" && !waitsForPerson(gate, (key) => run.parameters[key]?.value)
+  const words = off ? "Switched off" : gate.prompt
+  return [{ key: "approval", icon: BadgeCheckIcon, label: "Your approval", words }]
 }
 
 function checkFacts(place: FactoryPlace, checks: readonly FactoryStageDef[]): StageFact[] {
@@ -134,8 +131,9 @@ export function stageFacts(
   return [
     ...(written ? [] : line("does", PencilLineIcon, "Work", stage.description)),
     ...(written ? [] : line("delivers", TargetIcon, "To deliver", stage.outputs)),
-    ...(state === "ahead" ? [workerFact(place, agent)] : []),
+    // Once it began, the page leads with who works.
+    ...(state === "ahead" && attempt === undefined ? [workerFact(place, agent)] : []),
     ...checkFacts(place, checks),
-    ...(state === "ahead" ? [approvalFact(place)] : []),
+    ...(state === "ahead" ? approvalFact(place) : []),
   ]
 }

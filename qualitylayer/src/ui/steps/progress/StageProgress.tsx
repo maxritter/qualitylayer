@@ -41,7 +41,7 @@ function Lead({ task, view, now }: Pick<StageProgressProps, "task" | "view"> & {
   const at = buildNow(task, view, now, false)
   // The question above says who waits for whom: nobody works meanwhile.
   if (useAskedThere(task, useTurnSnapshot(task.id)?.questions ?? [])) return null
-  return at?.state === "working" ? <WorkLead at={at} now={now} /> : null
+  return at?.state === "working" || at?.asks ? <WorkLead at={at} now={now} /> : null
 }
 
 /** A session that stopped has its one line with Continue, where no other column draws it. */

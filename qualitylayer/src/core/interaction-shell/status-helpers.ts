@@ -124,8 +124,6 @@ export function limitWords(
   }
 }
 
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-
 const hasLiveSession = (task: StatusInput): boolean =>
   (task.session ?? null) !== null || (task.live?.signals ?? null) !== null
 
@@ -135,22 +133,13 @@ function verifyDoingWords(task: StatusInput, helpers: number): string {
   if (verifyMode === "rechecking") return "changing the result"
   const attended = helpers > 0 || hasLiveSession(task)
   if (!attended) return task.action === "final" ? "ready to approve" : "waiting for review"
-  if (verifyMode === "fixing") {
-    return helpers > 0
-      ? `fixing the gaps · ${count(helpers, "helper", "helpers")} at work`
-      : "fixing the gaps"
-  }
-  return helpers > 0
-    ? `checking the change · ${count(helpers, "reviewer", "reviewers")} at work`
-    : "checking the change"
+  return verifyMode === "fixing" ? "fixing the gaps" : "checking the change"
 }
 
 function planDoingWords(task: StatusInput, helpers: number): string {
   if (task.action === "review" && !task.gate?.locked && !planUnwritten(task))
     return "ready to approve"
-  return helpers > 0
-    ? `reading the code · ${count(helpers, "helper", "helpers")} at work`
-    : "writing the Plan"
+  return helpers > 0 ? "reading the code" : "writing the Plan"
 }
 
 /**

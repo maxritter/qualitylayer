@@ -6,12 +6,7 @@
 .ql .ai-hl{position:fixed;z-index:59;pointer-events:none;background:var(--sel);box-shadow:inset 0 -2px 0 var(--accent);border-radius:2px}
 .ql .ai-pin{position:fixed;z-index:60;width:24px;height:24px;margin:-24px 0 0 -2px;display:grid;place-items:center;border-radius:12px 12px 12px 2px;background:var(--accent);color:#fff;box-shadow:var(--pop);pointer-events:none}
 .ql .ai-region{position:fixed;z-index:59;pointer-events:none;border:1.5px solid var(--accent);background:var(--accent-soft);border-radius:4px}
-.ql .rw-r.ai-line .rw-c,.ql .rw-r.ai-line .rw-n{box-shadow:inset 0 0 0 9999px var(--accent-soft)}
-.ql .rw-r.ai-line .rw-n{color:var(--accent)}
-.ql .rw-n{cursor:pointer}
 /* Clicking or dragging line numbers opens the field, so the per-line Ask agent button stays the keyboard path only. */
-.ql .rw-r:hover .rw-ask-agent,.ql .rw-r.sel .rw-ask-agent,.ql .rw-r:focus-within .rw-ask-agent{display:none}
-.ql .rw-r:focus-visible .rw-ask-agent,.ql .rw-ask-agent:focus-visible{display:inline-flex}
 
 /* The field: the place and quote, then a composer-like box (files, text that grows, tools). */
 .ql .ai-pop{position:fixed;z-index:61;width:380px;max-width:calc(100vw - 24px);display:flex;flex-direction:column;gap:8px;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:10px;box-shadow:var(--pop);font-size:12.5px}

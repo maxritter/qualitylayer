@@ -404,12 +404,6 @@
 .ql .sel-hint{color:var(--dim);font-size:12px;line-height:1.35}
 
 /* ── Review the code: file marks in the tree and headers; compact rows ── */
-.ql .rw-nm{display:inline-flex;align-items:center;gap:6px;min-width:0}
-.ql .rw-path{display:inline-flex;align-items:center;gap:6px}
-.ql .rw-path .fic,.ql .rw-nm .fic{margin-right:1px}
-.ql .rw-row{min-height:28px;padding-top:3px;padding-bottom:3px}
-.ql .rw-open-ed{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font:500 12px var(--ui-font,Geist),system-ui,sans-serif;cursor:pointer}
-.ql .rw-open-ed:hover{background:var(--s2)}
 
 /* ── Settings in the sidebar's place ── */
 .ql .sx.solo{display:block}

@@ -96,7 +96,7 @@
 .ql .qx-arrow { position: relative; flex: none; width: 16px; height: 1px; background: var(--bstrong); }
 .ql .qx-arrow::after { content: ""; position: absolute; top: -3px; right: -1px; border: 3.5px solid transparent; border-right: 0; border-left: 4px solid var(--bstrong); }
 .ql .qx-fan { display: flex; flex-direction: column; gap: 4px; }
-/* The Plan's Your call: the same thumbnail at the card's width, capped in height (a Mermaid diagram there, with Enlarge only). */
+/* The same thumbnail at the card's width, capped in height (a Mermaid diagram there, with Enlarge only). */
 .ql .qx-dgw.wide .qx-dg { max-height: 240px; }
 .ql .qx-dgw.wide .qx-flow { flex-wrap: wrap; }
 @container qx (max-width: 440px) {

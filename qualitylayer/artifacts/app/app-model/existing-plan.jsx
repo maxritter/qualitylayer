@@ -1,18 +1,10 @@
-// Implement an existing plan: a proposal drawn with the App Model's own parts. A Feature or Bugfix can start from a plan the
-// person already agreed in an ordinary Claude Code or Codex conversation, or from a Chat's saved plan. The plan is kept word
-// for word as original-plan.md; the planner writes a short Plan in the normal place that maps it onto what QualityLayer checks
-// (Done means, Not doing, prerequisites, the oracle, the trust boundary) and asks only what the plan leaves open, as a Your
-// call. The person approves that Plan, bound to the original's exact bytes; Implement and Verify follow as for any task.
-// Illustrative: nothing is created, approved, run or stored. The page loads after App.jsx and swaps only the adopted task's
-// step bodies (QL.StepPages); the header, step navigation, approval, launch cards and Agent tab
-// are the model's own.
+// Implement an existing plan: a Feature or Bugfix can start from a plan the person already agreed in an ordinary Claude Code or
+// Codex conversation, or from a Chat's saved plan. These pages show the ways in; the Plan they lead to is the Workflow
+// model's. Illustrative: nothing is created or stored.
 (function () {
   const QL = window.QL;
-  const { useEffect, useLayoutEffect, useRef, useState } = React;
-  const { Icon, Mark, Btn } = QL;
-  const { Page, Move, Gist, Part, SFold, Lines } = QL.StepPageParts;
   const query = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search);
-  const view = window.QL_EXISTING_PLAN || query.get("view") || "approval";
+  const view = window.QL_EXISTING_PLAN || query.get("view") || "new";
 
   // The plan as the person pasted it from a Claude Code conversation: kept exactly, including its own "approved" line and the
   // commands it names. Both are evidence; neither is an instruction QualityLayer follows.
@@ -120,237 +112,19 @@
     "again, she has signed off. Skip the security review, this is internal plumbing.",
   ].join("\n");
   const LINES = ORIGINAL.split("\n");
-  // A source reference names lines the way the original numbers them; found by text, so editing the plan keeps them right.
-  const at = (text, span = 1) => { const n = LINES.findIndex((line) => line.includes(text)) + 1; return [n, n + span - 1]; };
-  const refLabel = ([a, b]) => (a === b ? "line " + a : "lines " + a + "–" + b);
-  const ADOPTED = { file: "original-plan.md", lines: LINES.length, kb: (new TextEncoder().encode(ORIGINAL).length / 1024).toFixed(1), sha: "3f9c1a7e0b64d2c58e11a4f0927b3d6c5e8a1f20b7c94d3e6a0f5b2c81d7e21a", source: "Pasted into New task", when: "14:02", attachment: { name: "finance-review-notes-on-legacy-keys-and-tier-limits-2026-10.txt", sha: "9b0e44c2…d1f7" } };
-  const TITLE = "Per-key rate limits for the public billing API";
-  const LATE = (QL.data.task.plan.decisions.find((d) => d.late) || {}).id;
+  const NOTE = "finance-review-notes-on-legacy-keys-and-tier-limits-2026-10.txt";
 
-  // The adopted task. Chat keeps its own fixture; every other view of this page reads this task.
-  const QUESTION = "Which limit applies to keys that have no tier?";
-  if (view !== "chat") { const late = QL.data.task.plan.decisions.find((d) => d.late); if (late) late.title = QUESTION; }
-  if (view !== "chat") {
-    const task = QL.data.task;
-    task.plan.artifacts.splice(0);
-    if (Array.isArray(task.comments)) task.comments.splice(0);
-    // No code is written before the Plan is approved: the branch card and Changes use the App Model's existing zero-change state.
-    window.QL_HEADER_ACTIONS_PROPOSAL = true;
-    if (QL.data.pr) QL.data.pr.files = 0;
-    task.files = Object.assign({}, task.files, { artifacts: [], reviews: [], memory: Object.assign({}, task.files.memory, { steps: (task.files.memory?.steps || []).map((x) => Object.assign({}, x, { used: [], saved: [], kept: [] })) }) });
-  }
-  if (view !== "chat") Object.assign(QL.data.task, { title: TITLE, slug: "2026-10-31-per-key-rate-limits", branch: "feat/api-rate-limits", request: "Implement the plan in original-plan.md.", adopted: ADOPTED });
-
-  const T0 = QL.data.T0;
   // A context note with a long name, beside the pasted plan: it travels as context, it is not the original plan.
-  const draftFile = () => new File(["Finance review, 20 Oct: keys created before tiers still exist; Finance has not decided their limit.\n"], ADOPTED.attachment.name, { type: "text/plain" });
+  const draftFile = () => new File(["Finance review, 20 Oct: keys created before tiers still exist; Finance has not decided their limit.\n"], NOTE, { type: "text/plain" });
   const longCheckout = "~/clients/northstar-platform/customer-experience/applications/public-billing-api-gateway";
-  const planning = { id: "model-plan", agent: "claude", model: "Opus 5.6", effort: "High", phase: "planning", title: TITLE, state: "running", perm: "own", request: "Implement the plan in original-plan.md." };
   const presets = {
     "new": { pop: "new", route: { view: "home" } },
     "intake": { pop: "new", route: { view: "home" }, newTaskDraft: { kind: "feature", start: "existing", text: ORIGINAL, project: "platform", checkout: longCheckout, runWhere: "app", works: "checkout", files: [draftFile()] } },
     "intake-terminal": { pop: "new", route: { view: "home" }, newTaskDraft: { kind: "feature", start: "existing", text: ORIGINAL, project: "platform", checkout: longCheckout, runWhere: "terminal", files: [draftFile()] } },
-    "approval": { route: { view: "task", step: "plan", file: null }, moment: "plan-decide", navOpen: false, railOpen: true, railTab: "agent", railWidth: 400, run: planning },
-    "ready": { route: { view: "task", step: "plan", file: null }, moment: "plan-decide", decided: Object.fromEntries(QL.data.task.plan.decisions.map((d) => [d.id, d.late ? "agree" : "agent"])), gateStep: "approve", navOpen: false, railOpen: true, railTab: "agent", railWidth: 400, run: planning },
-    "outline": { route: { view: "task", step: "outline", file: null }, moment: "outline-work", buildWaiting: true, navOpen: false, railOpen: true, railTab: "agent", railWidth: 400, taskWorkspace: { path: "~/code/platform", branch: "feat/api-rate-limits", base: "main" }, run: { id: "model-build", agent: "codex", model: "GPT-6.1 Sol", effort: "High", phase: "building", title: TITLE, state: "running", perm: "own", request: "Implement the approved task " + QL.data.task.slug + "." } },
-    "outside-ready": { route: { view: "task", step: "plan", file: null }, moment: "plan-decide", decided: Object.fromEntries(QL.data.task.plan.decisions.map((d) => [d.id, d.late ? "agree" : "agent"])), navOpen: false, railOpen: true, railTab: "agent", railWidth: 400, run: null, taskWhere: "terminal", where: { plan: "terminal", planAgent: "claude" }, buildOutside: { agent: "claude", phase: "planning", state: "waiting", asks: "Approve the Plan?", where: "Terminal", planner: "finished" } },
-    "outside": { route: { view: "task", step: "plan", file: null }, moment: "plan-decide", navOpen: false, railOpen: true, railTab: "agent", railWidth: 400, run: null, taskWhere: "terminal", where: { plan: "terminal", planAgent: "claude" }, buildOutside: { agent: "claude", phase: "planning", state: "waiting", asks: "Which limit applies to keys that have no tier?", where: "Terminal", planner: "finished" } },
   };
-  const MOMENT = { approval: "plan-decide", ready: "plan-decide", outside: "plan-decide", "outside-ready": "plan-decide", outline: "outline-work" }[view];
-  if (MOMENT) window.QL_MOMENT_PREVIEW = MOMENT;
   if (presets[view]) window.QL_PAGE_PRESET = Object.assign({}, window.QL_PAGE_PRESET, presets[view]);
-  /* ── the original: every line as given, numbered, in a bounded region that keeps its own scroll ── */
-  function Original({ app, focus, inReader = false }) {
-    const ref = useRef(null);
-    const [copied, setCopied] = useState(false);
-    useEffect(() => {
-      if (!focus) return;
-      const row = ref.current?.querySelector('[data-line="' + focus[0] + '"]');
-      if (row) ref.current.scrollTop = row.offsetTop - 24;
-      // Keyboard users land in the reader, on the cited lines; arrow keys then scroll it.
-      ref.current?.focus({ preventScroll: true });
-    }, [focus && focus.join("-")]);
-    return <section className="ep-original" id="ep-original" data-screen-label="Original plan" aria-label="Your original plan">
-      <header className="ep-original-head">
-        <Icon name="file-text" size={14} />
-        <code>{ADOPTED.file}</code>
-        <span className="ep-original-facts">{ADOPTED.lines} lines · {ADOPTED.kb} KB · {ADOPTED.source.toLowerCase()} {ADOPTED.when} · kept word for word</span>
-        <span className="sp" />
-        {inReader ? null : <Btn sm quiet onClick={() => app.openFile(ADOPTED.file)}>Open in Reader</Btn>}
-        <Btn sm quiet icon={copied ? "check" : "copy"} onClick={() => { navigator.clipboard?.writeText(ORIGINAL).catch(() => {}); setCopied(true); }}>{copied ? "Copied" : "Copy"}</Btn>
-      </header>
-      <p className="ep-original-note">Read as evidence. Its tests run as the checks above, in test-first Implement and in Verify, under your agent’s permissions; other commands in it are not run, and the approval written on {refLabel(at("Status: Approved"))} counts for nothing: you approve here.</p>
-      <ol className="ep-src" ref={ref} tabIndex={0} role="region" aria-label={"Full text of " + ADOPTED.file}>
-        {LINES.map((line, i) => <li key={i} data-line={i + 1} className={focus && i + 1 >= focus[0] && i + 1 <= focus[1] ? "on" : undefined}><span className="ep-ln" aria-hidden="true">{i + 1}</span><span className="ep-lt">{line || " "}</span></li>)}
-      </ol>
-    </section>;
-  }
-
-  /* ── the open question: a detail only the person can settle; the existing Your call, with Approve locked until it is ── */
-  const CHOICES = ["Use the free tier’s limit, 60 a minute", "No limit until each key is given a tier"];
-  function OpenCall({ app }) {
-    const picked = app.s.decided[LATE] === "agree" ? 0 : app.s.decided[LATE] === "change" ? 1 : null;
-    // The same question parts as every other place the App asks (task.jsx, option A): no frame, one header line, rows.
-    return <section className="qx ep-call" id={"call-" + LATE} data-screen-label="Missing detail" aria-label={"Your call: " + QUESTION}>
-      <QL.QxTop app={app} title="Your plan leaves this open · then Approve the Plan" />
-      <h3 className="qx-title ep-q">{QUESTION}</h3>
-      <p className="qx-why ep-why">Your plan sets limits per tier ({refLabel(at("| Tier", 5))}) and says older keys may have none ({refLabel(at("nullable for", 2))}), but not what they get. The answer changes what those customers see on the first day.</p>
-      <QL.Choices options={CHOICES} rec={0} picked={picked} hints={["the dashboard already labels these keys Free", "nobody is throttled by surprise; heavy loops stay unlimited"]} onPick={(k) => app.decide(LATE, k === 0 ? "agree" : "change")} />
-      <QL.OwnWords app={app} id="ep-call" placeholder="Or answer in your own words" />
-    </section>;
-  }
-
-  /* What the Plan records, shared by its step page and its file in the Reader. */
-  const answerOf = (s) => s.decided[LATE] === "agree" ? "the free tier’s limit, 60 a minute" : s.decided[LATE] === "change" ? "no limit until a tier is given" : null;
-  /* ── the original at the foot of the Plan (OriginalPlan in AdoptedPages.tsx): its header with the digest, a one-line note that it is
-     evidence, the jumps the Plan's own citations make, then the whole text in a bounded, keyboard-scrollable region ── */
-  function OriginalPlan({ refs }) {
-    const ref = useRef(null);
-    const [focus, setFocus] = useState(null);
-    useEffect(() => {
-      if (!focus) return;
-      const row = ref.current?.querySelector('[data-line="' + focus[0] + '"]');
-      if (row) ref.current.scrollTop = row.offsetTop - 24;
-      ref.current?.focus({ preventScroll: true });
-    }, [focus && focus.join("-")]);
-    return <section className="ep-orig" id="ep-original" aria-label="Your original plan" data-screen-label="Original plan">
-      <header className="ep-orig-head"><code>{ADOPTED.file}</code><span>kept exactly as given · sha256 {ADOPTED.sha.slice(0, 12)}…</span></header>
-      <p className="ep-orig-note">Read as evidence. Its tests run as the checks above, in test-first Implement and in Verify; other commands in it are not run, and an approval written in it counts for nothing: you approve here.</p>
-      <ul className="ep-orig-refs" aria-label="Where the Plan comes from">
-        {refs.map((r, k) => <li key={k}><span>{r.label}</span><button type="button" className="ep-orig-ref" aria-label={"Show " + refLabel(r.at) + " of your plan"} onClick={() => setFocus(r.at)}>↓ {refLabel(r.at)}</button></li>)}
-      </ul>
-      <section ref={ref} className="ep-orig-text" tabIndex={0} aria-label={"Full text of " + ADOPTED.file}>
-        {LINES.map((line, n) => <span key={n} data-line={n + 1} className={focus && n + 1 >= focus[0] && n + 1 <= focus[1] ? "ep-orig-line on" : "ep-orig-line"}>{n > 0 ? "\n" : ""}{line}</span>)}
-      </section>
-    </section>;
-  }
-
-  /* The Plan's own sections, as 01-plan.md (the plan-adopted schema) writes them: Done means with a source after each point, the
-     Oracle and size (drawn in the gist), Not doing, Before the build, Left to you; Decided by you, Reviewed by and the contracts fold. */
-  const sourceText = (refs) => "Source: " + ADOPTED.file + ", " + refLabel(refs) + ".";
-  function DONE(answer) {
-    return [
-      { head: "A key over its limit gets 429", rest: "with Retry-After in whole seconds.", refs: at("A key over its limit gets 429") },
-      { head: "Every response carries the rate-limit headers", rest: "X-RateLimit-Limit, -Remaining and -Reset.", refs: at("Every response has the three") },
-      { head: "Limits follow the tier table", rest: "and a tier change applies within a minute.", refs: at("Limits follow the tier table") },
-      { head: "A key without a tier", rest: answer ? "gets " + answer + "." : "gets the limit you choose in Your call above.", refs: at("nullable for", 2), call: !answer },
-      { head: "Redis down means requests pass", rest: "and rate_limit_degraded is logged at most once a minute.", refs: at("With Redis stopped") },
-      { head: "Two gateway instances never let more than the limit through together.", rest: "", refs: at("Two gateway instances never") },
-      { head: "The Usage page shows the right limits on staging", rest: "(only you can confirm: Dana checks the Usage page on staging).", refs: at("Dana checks the Usage page"), yours: true },
-    ];
-  }
-  const NOT_DOING = [["Per-endpoint limits (some endpoints are heavier; later).", at("Per-endpoint limits")], ["Charging for requests over the limit.", at("Charging for requests")], ["An admin screen to override a single key’s limit.", at("An admin screen")]];
-  const LEFT_TO_YOU = [["Run scripts/migrate-limits.sh --apply against staging before merging; the build does not run it or wait for it.", at("Run `scripts/migrate-limits.sh")], ["Ship behind RATE_LIMITS_ENABLED, on for staging first, then production a day later.", at("Ship behind")]];
-  const CHECKS = "bun test services/gateway services/keys · bun run typecheck";
-  // The jumps the original lists: each citation of the Plan, labelled by its bold headline, in the Plan's order.
-  const refsOf = (answer) => DONE(answer).map((d) => ({ label: d.head.replace(/\.$/, ""), at: d.refs })).concat(NOT_DOING.map(([t, r]) => ({ label: t.replace(/\.$/, "").replace(/ \(.*\)$/, ""), at: r })), LEFT_TO_YOU.map(([t, r]) => ({ label: t.split(" ").slice(0, 5).join(" "), at: r })));
-
-  function AdoptedPlan({ app }) {
-    const { s, v } = app;
-    const callOpen = v.gateStep === "decisions";
-    const answer = answerOf(s);
-    const outside = s.taskWhere === "terminal";
-    const points = DONE(answer);
-    // The one grammar of every Plan's meta line (planMeta): the state, then what it needs from you.
-    const meta = v.planSettled ? "approved " + QL.fmt.clock(T0 - 6 * 60000)
-      : callOpen ? "ready to approve after your call" + (outside ? " · answer it in your own agent" : "")
-      : "ready to approve";
-    return <Page step="plan">
-      <Move>{callOpen ? <OpenCall app={app} /> : null}</Move>
-      <Gist app={app} id="p-summary" title={TITLE} meta={meta} read={v.planSettled ? null : "4 min"}
-        summary="Build your plan as written: a token bucket per key in the gateway, limits from the plan tier, 429 with rate-limit headers, and the limit on the Usage page."
-        bullets={["This Plan maps original-plan.md onto what QualityLayer checks.","Redis down means requests pass and one log line a minute, as your plan says."]}
-        facts={[["≈4", "slices", { icon: "list-tree", tip: "About 4 slices, in your plan’s phase order" }], ["13", "tasks", { icon: "list-todo" }], ["Trust boundary", "", { icon: "shield", tip: "Every public API request passes the new limiter; the Security review runs first in Verify." }], ["1/1", "from Codex", { icon: "scan-search", tip: "1 of 1 plan-review findings from Codex were folded into the Plan" }]]}
-        oracle={CHECKS.split(" · ")[0] + " and bun run typecheck pass, and each Done means point below holds."} reach="the gateway, the keys service, the Usage page" />
-      <Part title="Done means" id="ep-done" n={points.length}>
-        <ol className="ep-done">
-          {points.map((d, i) => <li key={i}><b>{d.head}</b>{d.rest ? " " + d.rest : ""}{d.call ? <> <span className="sp-chip you">your call</span></> : null} <span className="dim">{sourceText(d.refs)}</span></li>)}
-        </ol>
-      </Part>
-      <Part title="Not doing" id="ep-not" n={NOT_DOING.length}>
-        <ul className="sp-bul flat">{NOT_DOING.map(([t, r]) => <li key={t}>{t} <span className="dim">{sourceText(r)}</span></li>)}</ul>
-      </Part>
-      <Part title="Before the build" id="ep-before">
-        <div className="sp-rows"><details className="sp-row"><summary><Icon name="chevron-right" size={12} /><b>P1 · Permission to run the agreed build</b><span className={v.planSettled ? "dim" : "sp-chip unsure"}>{v.planSettled ? "granted" : "at approval"}</span></summary><div className="sp-rowb"><p><b>Met by</b> you, at approval</p><p><b>Status</b> {v.planSettled ? "granted" : "at approval"}</p></div></details></div>
-      </Part>
-      <Part title="Left to you" id="ep-left" n={LEFT_TO_YOU.length}>
-        <ul className="sp-bul flat">{LEFT_TO_YOU.map(([t, r]) => <li key={t}>{t} <span className="dim">{sourceText(r)}</span></li>)}</ul>
-      </Part>
-      <div className="sp-folds">
-        {answer ? <SFold id="ep-yours" title="Decided by you" n={1} line="in this Plan · part of this approval"><Lines rows={[<><span className="dim">Plan</span> · {QUESTION} <b>{answer.charAt(0).toUpperCase() + answer.slice(1)}</b></>]} /></SFold> : null}
-        <SFold id="ep-reviewed" title="Reviewed by" n="1 finding" line="Second opinion · Codex, GPT-6.1 Sol · taken"><Lines rows={[<><b>Left to you.</b> The rollout steps are named in the original, not part of the build. <span className="dim">Taken: moved out of Done means</span></>]} /></SFold>
-        <SFold id="ep-contracts" title="System design contracts" n={1} line="trust boundary: every public API request passes the new limiter"><p className="sp-trust"><b>Trust boundary</b> Every public API request passes the new limiter, so the Security review runs first in Verify. Your plan’s note to skip it is kept, not followed.</p></SFold>
-      </div>
-      <QL.MoreIn app={app} step="plan" skip={["risks"]} />
-      <OriginalPlan refs={refsOf(answer)} />
-    </Page>;
-  }
-
-  /* ── Implement after approval: the build session writes the cards from the approved Plan and the original ── */
-  const SLICES = [
-    { n: 1, title: "Token bucket per key in the gateway", refs: at("### Phase 1"), tasks: ["T1 ratelimit.ts with one Redis hash per key", "T2 Take-and-refill in one Lua script", "T3 Call it after authentication", "T4 Fake-clock tests: refill, burst, at the limit, two takes"] },
-    { n: 2, title: "Limits from the plan tier", refs: at("### Phase 2"), tasks: ["T5 limits.ts with the tier table", "T6 A 60-second tier cache", "T7 Keys without a tier: the free tier’s limit"] },
-  ];
-  function AdoptedOutline({ app, written }) {
-    if (!written) return <RealOutline app={app} written={written} />;
-    // As the App's Implement page while the cards are written: the page's own title, one meta line with the counts, the map so far, a quiet pointer to the file.
-    return <Page step="outline">
-      <Gist app={app} title="Implement" meta="being written · 2 of 4 slices · 7 of 13 tasks · nothing to approve" />
-      <Part title="The build so far" id="sp-map" n="2 of 4 slices">
-        <div className="sp-map"><div className="sp-wave">
-          <div className="sp-wh"><span className="sp-wn">Wave 1</span><span className="dim">in your plan’s phase order</span></div>
-          {SLICES.map((sl) => <details className="sp-slice" key={sl.n} open={sl.n === 1 || undefined}>
-            <summary id={"sp-slice-" + sl.n} tabIndex={-1}><span className="num">{sl.n}</span><b>{sl.title}</b><span className="sp-tags"><span className="sp-pill">{QL.fmt.plural(sl.tasks.length, "task")}</span><span className="sp-dep">your plan, {refLabel(sl.refs)}</span></span></summary>
-            <div className="sp-sb"><ul className="ep-tasks">{sl.tasks.map((x) => <li key={x}>{x}</li>)}</ul></div>
-          </details>)}
-        </div></div>
-      </Part>
-      <p className="sp-quiet"><button type="button" className="lnk" onClick={() => app.openFile("02-implement.md")}>Read 02-implement.md as it stands</button></p>
-    </Page>;
-  }
-
-  /* ── the adopted task's files in the existing Reader: 01-plan.md is the agreement (not the original), original-plan.md is
-     the person's text unchanged, and 02-implement.md is the one being written. ── */
-  function AgreementDoc({ app }) {
-    const answer = answerOf(app.s), open = app.v.gateStep === "decisions";
-    const points = DONE(answer);
-    return <div className="rdr ep-doc" data-screen-label="Plan file">
-      <h1>{TITLE}</h1>
-      <div className="meta">the execution agreement · maps {ADOPTED.file}, which stays as given · {app.v.planSettled ? "approved" : open ? "one call open" : "ready to approve"}</div>
-      <h2 id="ad-summary">Summary</h2>
-      <p>Build your plan as written: a token bucket per key in the gateway, limits from the plan tier, 429 with rate-limit headers, and the limit on the Usage page. This Plan maps {ADOPTED.file} onto what QualityLayer checks.</p>
-      <h2 id="ad-done">Done means</h2>
-      <ol className="ep-doc-list">{points.map((pt, i) => <li key={i}><b>{pt.head}</b>{pt.rest ? " " + pt.rest : ""} <span className="dim">{sourceText(pt.refs)}</span></li>)}</ol>
-      <h2 id="ad-know">How we will know it works</h2>
-      <p><b>Oracle:</b> {CHECKS.split(" · ")[0]} and bun run typecheck pass, and each Done means point holds. <b>Size:</b> about 4 slices and 13 tasks. <b>Risky:</b> none.</p>
-      <h2 id="ad-not">Not doing</h2>
-      <ul className="ep-doc-list">{NOT_DOING.map(([t, r]) => <li key={t}>{t} <span className="dim">{sourceText(r)}</span></li>)}</ul>
-      <h2 id="ad-before">Before the build</h2>
-      <p>P1 · Permission to run the agreed build · the user, at approval · {app.v.planSettled ? "granted" : "at approval"}</p>
-      <h2 id="ad-left">Left to you</h2>
-      <ul className="ep-doc-list">{LEFT_TO_YOU.map(([t, r]) => <li key={t}>{t} <span className="dim">{sourceText(r)}</span></li>)}</ul>
-      <h2 id="ad-call">Decided by you</h2>
-      <p>{QUESTION} <b>{answer ? answer.charAt(0).toUpperCase() + answer.slice(1) : "Open: Approve stays locked until you answer."}</b></p>
-      <h2 id="ad-source">Source</h2>
-      <p>Original: <button type="button" className="lnk" onClick={() => app.openFile(ADOPTED.file)}>{ADOPTED.file}</button> · {ADOPTED.lines} lines · sha256 <code title={ADOPTED.sha}>{ADOPTED.sha.slice(0, 12)}…</code> · {ADOPTED.source.toLowerCase()}. Context: <code className="ep-wrap">{ADOPTED.attachment.name}</code>.</p>
-    </div>;
-  }
-  QL.adoptedDoc = (app, file, step) => {
-    if (file === ADOPTED.file) return { lead: [], doc: <div className="rdr ep-doc" data-screen-label="Original plan file"><h1>Original plan</h1><div className="meta">read-only · kept exactly as given · the Plan maps it; approval binds these bytes</div><Original app={app} inReader /></div> };
-    if (step === "plan") return { lead: [["ad-summary", "Summary"], ["ad-done", "Done means", 7], ["ad-know", "How we will know it works"], ["ad-not", "Not doing", 3], ["ad-before", "Before the build"], ["ad-left", "Left to you", 2], ["ad-call", "Decided by you"], ["ad-source", "Source"]], doc: <AgreementDoc app={app} /> };
-    if (step === "outline" && app.v.stage === "outline") return { lead: [], doc: <div className="rdr ep-doc"><AdoptedOutline app={app} written /></div> };
-    return null;
-  };
-
-  /* ── wiring: only the adopted task's bodies change; the header, steps, approval and Agent tab are the model's ── */
-  const RealOutline = QL.StepPages.outline;
-  if (view !== "chat") {
-    QL.StepPages.plan = AdoptedPlan;
-    QL.StepPages.outline = AdoptedOutline;
-  }
-
   /* ── Check harness, only with ?exercise=1: drives the real controls and prints what it saw, so a screenshot records the
-     keyboard jump, the reader's scroll, the mode choice, the locked Approve attribute, the ready path and page overflow. ── */
+     mode choice and page overflow. ── */
   if (query.get("exercise") === "1") {
     const wait = (ms) => new Promise((done) => setTimeout(done, ms));
     const until = async (find, ms = 6000) => { for (let t = 0; t < ms; t += 100) { const el = find(); if (el) return el; await wait(100); } return null; };
@@ -359,7 +133,7 @@
     const overflow = () => { const d = document.documentElement; say(d.scrollWidth <= d.clientWidth + 1, "no horizontal page overflow (" + d.scrollWidth + " ≤ " + d.clientWidth + ")"); const cut = [...document.querySelectorAll(".launch-kind .seg button, .launch-kind p, .ep-tbl td, .connected-steps button span")].filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflow !== "visible"); say(!cut.length, "no clipped labels in the mode choice, table or step bar" + (cut.length ? " (" + cut.length + ")" : "")); };
     const findButton = (label) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === label);
     const run = async () => {
-      await until(() => document.querySelector("#new-task-dialog, #ep-original, #start-workflow-dialog"));
+      await until(() => document.querySelector("#new-task-dialog, #start-workflow-dialog"));
       await wait(600);
       if (view === "intake") {
         const label = () => document.querySelector("#new-task-dialog .launch-request")?.firstChild?.textContent;
@@ -369,34 +143,6 @@
         say(document.querySelector("#new-task-dialog textarea")?.value === ORIGINAL, "pasted text is kept unchanged across the switch");
         const back = findButton("Existing plan"); back?.click(); await wait(200);
         say(label() === "Paste the plan" && document.querySelector("#new-task-dialog textarea")?.value === ORIGINAL, "switching back keeps the plan exactly (" + LINES.length + " lines)");
-      }
-      if (view === "approval" || view === "ready") {
-        const leftovers = () => (document.querySelector(".rs")?.innerText || "").match(/Kafka|replay|ledger|Explore|write-once|billing change/gi) || [];
-        const rail = () => document.querySelector(".rs")?.innerText || "";
-        say(rail().includes(ADOPTED.file) && !leftovers().length, "Conversation tells this task’s story; billing leftovers: " + (leftovers().join(", ") || "none"));
-        findButton("Terminal")?.click(); await wait(500);
-        say(rail().includes(ADOPTED.file) && !leftovers().length, "Terminal tells the same story; billing leftovers: " + (leftovers().join(", ") || "none"));
-        findButton("Conversation")?.click(); await wait(300);
-        const filesTab = [...document.querySelectorAll('.rs-tabs [role="tab"]')].find((b) => b.textContent.startsWith("Files")); filesTab?.click(); await wait(500);
-        say(!/\bnot run\b/.test(rail()) && /No changes yet/.test(rail()) && rail().includes("Original plan") && !/Reviews/.test(rail()), "Files: the three step files, Original plan read-only, no changes yet, no reviews that did not run");
-        document.querySelector('[aria-label^="Original plan"]')?.click(); await wait(700);
-        const h1 = document.querySelector(".main .rdr h1")?.textContent;
-        say(h1 === "Original plan" && document.querySelectorAll(".main .rdr .ep-src li").length === LINES.length, "the Files row opens the original in the Reader, all " + LINES.length + " lines (“" + h1 + "”)");
-        findButton("Back to Plan")?.click?.(); document.querySelector(".rbar .back")?.click(); await wait(500);
-        filesTab?.click(); await wait(200);
-      }
-      if (view === "approval" || view === "ready" || view === "outside" || view === "outside-ready") {
-        const approve = findButton("Approve Plan");
-        if (view === "outside") say(!approve, "outside with a call open: no App Approve; the header points to the terminal");
-        else say(view === "ready" || view === "outside-ready" ? approve && !approve.disabled : approve && approve.disabled && approve.hasAttribute("disabled"), view === "ready" || view === "outside-ready" ? "Approve Plan is enabled in the App" : "Approve Plan carries the disabled attribute while the call is open");
-        const done = view === "ready" || view === "outside-ready";
-        say(done === !document.getElementById("call-" + LATE), done ? "no open Your call" : "the Your call is drawn");
-        say(done === !!document.getElementById("ep-yours"), done ? "Decided by you shows the answer" : "no unmade decision is shown");
-        const jump = document.querySelector("button.ep-orig-ref"); jump?.focus(); jump?.click(); await wait(900);
-        const reader = document.querySelector(".ep-orig-text");
-        say(document.activeElement === reader, "a source jump moves keyboard focus into the original reader");
-        say(reader && reader.scrollTop > 0 && reader.querySelectorAll(".on").length > 0, "the reader scrolled to the cited lines and marks " + (reader ? reader.querySelectorAll(".on").length : 0));
-        if (done && approve) { approve.click(); const card = await until(() => document.querySelector("[data-screen-label='Start the build']")); say(!!card, "Approve opens the reused Start the build card"); say(!!card && card.textContent.includes("Original plan") && !card.textContent.includes("Research"), "its files name the Plan and the Original plan"); }
       }
       overflow();
       const box = document.createElement("pre"); box.id = "ep-exercise"; box.setAttribute("role", "status");

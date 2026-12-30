@@ -16,7 +16,7 @@ These native defaults affect ordinary native sessions using those config folders
 
 Bypass or Full access may be the saved QL launch default (Max, 5 November 2026): Bypass is the first-use default, and a saved mode or Agent settings wins. Explicit per-run escalation still uses its existing confirmation, and extra arguments cannot carry hidden bypass flags. Agent settings intentionally inherits the person's native policy, including native Bypass or Full access. Human Plan/final approvals, verification evidence and visible amendments are unchanged.
 
-The lasting Settings and Conversation components remain the visual authority; the six-sheet proposal is not a new product screen. Native task lists are optional useful client tools. The Outline remains the workflow source of truth, with per-card ticks driving App progress; there is no new checklist engine, reminder or required call.
+The lasting Settings and Conversation components remain the visual authority; the six-sheet proposal is not a new product screen. A native task list is an optional client tool: where the agent keeps one, Implement shows it (`implement-progress-contract.md`). Nothing asks for it.
 
 The App helper-model catalog (`/api/subagents`) checks which agents are enabled before discovering their commands, reading their native settings files or asking for their model lists. A catalog read starts no such work for an agent disabled when the read begins, even when its command or configuration folder exists. Enabling it restores its normal discovery and model choices. Enabled-agent order, saved defaults, native paths, permission handling and model-list cache lifetimes stay the same; an explicit agent-health check retains its existing scope.
 

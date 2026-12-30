@@ -3,18 +3,11 @@
 (function () {
   const QL = (window.QL = window.QL || {});
   const { useState, useEffect, useRef } = React;
-  const { Icon, Mark, Btn, IconBtn, fmt, Pips, Fold, CheckLine, Cmd, Seg, STEP_LABEL, STEPS } = QL;
+  const { Icon, Mark, Btn, IconBtn, fmt, Pips, Cmd, Seg, STEP_LABEL, STEPS } = QL;
   const D = () => QL.data.task;
-  // Done means points still asked for (one was withdrawn while building), and the one only the person can confirm.
+  // Done means points still asked for (one was withdrawn while building).
   const points = () => D().doneMeans.filter((p) => p.state !== "withdrawn");
   const POINTS = () => points().length;
-  const YOURS = 7;
-  // Illustrative long-branch review; the ordinary model retains its existing two-file example.
-  const reviewForeign = () => new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("reviewScope") === "large"
-    ? { files: Array.from({ length: 574 }, (_, i) => `qualitylayer/${["src/core", "src/ui", "tests/core", "tests/ui"][i % 4]}/parallel-session/retained-file-${String(i + 1).padStart(3, "0")}.ts`), commits: Array.from({ length: 48 }, (_, i) => (0x9a00000 + i).toString(16)) }
-    : { files: QL.data.pr.otherSession, commits: QL.data.pr.otherCommits || [] };
-  // Files git shows as changed that no commit holds and no task made: already there before the build, or changed since. The push carries commits only, so these are not in it.
-  const reviewUncommitted = () => QL.data.pr.otherUncommitted || { before: [], during: [] };
 
   /* ── building blocks ── */
   function YourTurn({ app, k, title, p, children, foot, keys, count, of, id, status, under, titleCls }) {
@@ -582,406 +575,21 @@
     );
   }
 
-  /** A small Markdown renderer for the working sections: paragraphs, lists, tables, fenced code, headings, quotes. */
-  function Inline({ text }) {
-    return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((p, i) => (p.startsWith("**") ? <b key={i}>{p.slice(2, -2)}</b> : p.startsWith("`") ? <code key={i}>{p.slice(1, -1)}</code> : p));
-  }
-  function Md({ text }) {
-    const lines = text.split("\n");
-    const out = [];
-    let i = 0, k = 0;
-    const key = () => "m" + k++;
-    const block = /^(```|#{3,4} |\||- |\d+\. |> )/;
-    while (i < lines.length) {
-      const l = lines[i];
-      if (l.startsWith("```")) {
-        const lang = l.slice(3).trim(); const body = []; i++;
-        while (i < lines.length && !lines[i].startsWith("```")) body.push(lines[i++]);
-        i++;
-        // A diagram fence names the finding whose view it draws: ```diagram f1```.
-        if (lang.startsWith("diagram")) { const f = D().research.findings.find((x) => x.id === lang.split(" ")[1]); if (f && f.diagram) out.push(<Diagram key={key()} g={f.diagram} />); continue; }
-        out.push(<pre key={key()} className={lang}>{body.map((b, j) => <span key={j} className={lang === "diff" ? (b.startsWith("+") ? "add" : b.startsWith("-") ? "del" : "ctx") : undefined}>{b + "\n"}</span>)}</pre>);
-        continue;
-      }
-      if (l.startsWith("#### ")) { out.push(<h4 key={key()}>{l.slice(5)}</h4>); i++; continue; }
-      if (l.startsWith("### ")) { out.push(<h3 key={key()}>{l.slice(4)}</h3>); i++; continue; }
-      if (l.startsWith("|")) {
-        const rows = []; while (i < lines.length && lines[i].startsWith("|")) rows.push(lines[i++]);
-        const cells = (r) => r.slice(1, -1).split("|").map((c) => c.trim());
-        const [head, ...rest] = rows; const body = rest.filter((r) => !/^\|\s*-/.test(r));
-        out.push(<table key={key()}><thead><tr>{cells(head).map((c, j) => <th key={j}><Inline text={c} /></th>)}</tr></thead><tbody>{body.map((r, j) => <tr key={j}>{cells(r).map((c, x) => <td key={x}><Inline text={c} /></td>)}</tr>)}</tbody></table>);
-        continue;
-      }
-      if (/^- /.test(l)) { const items = []; while (i < lines.length && /^- /.test(lines[i])) items.push(lines[i++].slice(2)); out.push(<ul key={key()}>{items.map((x, j) => <li key={j}><Inline text={x} /></li>)}</ul>); continue; }
-      if (/^\d+\. /.test(l)) { const items = []; while (i < lines.length && /^\d+\. /.test(lines[i])) items.push(lines[i++].replace(/^\d+\. /, "")); out.push(<ol key={key()}>{items.map((x, j) => <li key={j}><Inline text={x} /></li>)}</ol>); continue; }
-      if (l.startsWith("> ")) { out.push(<blockquote key={key()}><Inline text={l.slice(2)} /></blockquote>); i++; continue; }
-      if (l.trim() === "") { i++; continue; }
-      const para = []; while (i < lines.length && lines[i].trim() !== "" && !block.test(lines[i])) para.push(lines[i++]);
-      out.push(<p key={key()}><Inline text={para.join(" ")} /></p>);
-    }
-    return <div className="md">{out}</div>;
-  }
 
-  /** The working sections of a step's document, rendered whole in the Reader, after the lead sections. */
-  function DetailSections({ app, step }) {
-    // A working section the document draws in its own place (Implement's program design and code shape) is skipped here.
-    const list = (D().files.details[step] || []).filter((d) => !d.inDoc);
-    return list.map((d) => (
-      <React.Fragment key={d.id}>
-        <Blk app={app} id={"det-" + step + "-" + d.id}><h2 className="det-h">{d.title}</h2></Blk>
-        <Md text={d.md} />
-      </React.Fragment>
-    ));
-  }
 
-  /** The step page ends with the working sections it does not show: each a link into the Reader at that section. */
-  // `skip` leaves out sections the step page already draws; `extra` adds one link after the chips (Verify's pull request).
-  function MoreIn({ app, step, skip, extra }) {
-    const list = (D().files.details[step] || []).filter((d) => !d.lead && !(skip || []).includes(d.id));
-    const [name] = D().files.docs[step];
-    if (!list.length) return null;
-    // As the App's strip (MoreInDocument.tsx): one plain line, each working section a link into the Reader at its heading.
-    return (
-      <p className="morein morein-doc" aria-label={"More in " + name} data-testid="more-in-document">
-        More in this document:{" "}
-        {list.map((d, i) => <span key={d.id}>{i > 0 ? ", " : ""}<button type="button" className="lnk" onClick={() => app.openSection(step, d.id)}>{d.title}</button></span>)}
-        {extra ? <> · {extra}</> : null}
-      </p>
-    );
-  }
 
-  /*
-   * The Reader's documents for the Plan's questions, its reading and the task cards: the whole Markdown file in file order. The step
-   * pages (the Workflow model) draw the same files; the Reader is one click away from every page.
-   */
-  const boldLead = (x) => { const m = x.match(/^(.+?): (.+)$/); return m ? "**" + m[1] + ":** " + m[2] : x; };
-  function docMarkdown(app, step) {
-    const t = D();
-    const { s } = app;
-    const answered = (st) => t.questions.filter((q) => q.step === st && (s.answers[q.id] || STEPS.indexOf(app.v.stage) > STEPS.indexOf(st) || app.v.stage === "shipped"));
-    const decided = (st) => answered(st).map((q) => "- **" + q.text + "** " + (s.answers[q.id] || q.answer));
-    if (step === "discuss") {
-      return md([
-        "## Problem", "> " + t.request, "", ...t.problem.flatMap((p) => [p, ""]),
-        "## Done means", ...t.doneMeans.map((p) => p.n + ". **" + p.text + ".** " + (p.state === "withdrawn" ? "Withdrawn. " : "") + p.detail), "",
-        ...(answered("discuss").length ? ["## Decided with you", ...decided("discuss"), ""] : []),
-        "## Scope", "### In this task", ...t.scope.in.map((x) => "- " + x), "", "### Not in this task", ...t.scope.out.map((x) => "- " + x), "",
-        ...(t.amendments.length ? ["## Added while building", ...t.amendments.map((a) => "- **" + a[0] + ".** " + a[1]), ""] : []),
-      ]);
-    }
-    if (step === "outline") {
-      const o = t.outline;
-      const det = (id) => ((t.files.details.outline || []).find((d) => d.id === id) || { md: "" }).md;
-      const past = STEPS.indexOf(app.v.stage) > STEPS.indexOf("outline") || app.v.stage === "shipped";
-      const slices = t.slices.filter((sl) => sl.n <= o.sliceCount);
-      const risky = Object.keys(o.risky).map(Number);
-      return md([
-        "## Summary",
-        "The build runs in " + o.sliceCount + " slices and " + o.taskCount + " tasks, in " + o.waves.length + " waves of slices that share no file. Each task is written test first. Slices " + risky.join(" and ") + " are risky: their scenarios come first in the independent review. Every Done means point has one scenario.", "",
-        "**The oracle:** " + o.oracle, "",
-        "## How the build runs",
-        "| Wave | Slices | How it runs |", "|---|---|---|",
-        ...o.waves.map((w) => "| " + w.n + " | " + w.slices.join(", ") + " | " + w.note + " |"), "",
-        "The build session builds the slices in this order and hands slices that share no file to subagents only if it judges that pays. **Risky:** " + risky.map((n) => "slice " + n + " (" + o.risky[n] + ")").join("; ") + ".", "",
-        ...(past && o.added.length ? ["**Added while building:** slices " + o.added.join(", ") + ", each recorded as a change to the Plan you see in Verify.", ""] : []),
-        "## Program design", det("program"), "",
-        "## Shape of the code", det("shape"), "",
-        ...slices.flatMap((sl) => {
-          const sc = o.scenarios.filter((x) => x[2] === sl.n);
-          return [
-            "## Slice " + sl.n + ": " + sl.title, sl.words, "",
-            "#### Tasks", ...sl.tasks.map((x) => { const m = x.match(/^(T\d+) (.+)$/); return m ? "- `" + m[1] + "` " + m[2] : "- " + x; }), "",
-            ...(o.risky[sl.n] ? ["**Risky:** " + o.risky[sl.n] + ", so this slice's scenarios come first in the independent review.", ""] : []),
-            ...(sc.length ? ["#### Scenarios", ...sc.map((x) => "- **Done means " + x[0] + ":** " + x[1]), ""] : []),
-          ];
-        }),
-        "## Decided while outlining", ...o.decisions.map((x) => "- " + boldLead(x)), "",
-      ]);
-    }
-    const r = t.research;
-    return md([
-      "## Summary", r.summary, "",
-      "## The questions", ...r.questions.map((q) => q.n + ". " + q.text + " · helper " + q.helper), "",
-      "## What the code does today", ...r.findings.flatMap((f) => ["### " + f.title, f.p, "", ...(f.diagram ? ["```diagram " + f.id, "```", ""] : []), "**Code:** " + f.refs.map((x) => "`" + x + "`").join(" · "), ""]),
-      "## What the goal puts at risk", ...(r.atRisk || []).map((x) => "- " + boldLead(x)), "",
-      "## How it is tested today", r.testing.replace("npm test runs", "`npm test` runs").replace("npm test -- tests/invoicing/tiers.test.ts", "`npm test -- tests/invoicing/tiers.test.ts`"), "",
-      "## Open question", ...r.open.map((x) => "- " + x), "",
-      ...(answered("research").length ? ["## Decided with you", ...decided("research"), ""] : []),
-    ]);
-  }
-  const md = (lines) => lines.join("\n");
-  const slug = (x) => x.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  /** The lead sections' headings, for the Reader's Sections outline. */
-  function docHeadings(app, step) {
-    return docMarkdown(app, step).split("\n").filter((l) => l.startsWith("## ")).map((l) => ["md-" + step + "-" + slug(l.slice(3)), l.slice(3)]);
-  }
-  /** The whole file: each ## section a commentable heading, its body through the one Markdown renderer. */
-  function StepDoc({ app, step }) {
-    const t = D();
-    const stage = app.v.stage;
-    const parts = [];
-    docMarkdown(app, step).split("\n").forEach((l) => { if (l.startsWith("## ")) parts.push({ h: l.slice(3), body: [] }); else if (parts.length) parts[parts.length - 1].body.push(l); });
-    const after = (st) => STEPS.indexOf(stage) > STEPS.indexOf(st) || stage === "shipped";
-    const meta = step === "discuss"
-      ? t.kind + " · " + t.project + " · branch " + t.branch + " · " + (after("plan") ? "approved with the Plan " + fmt.clock(t.plan.approvedAt) : after("discuss") ? "finished · approved together with the Plan" : "being written")
-      : step === "outline"
-      ? (after("outline") ? "written by the build session from the approved Plan, " + fmt.clock(t.outline.written) : "written by the build session after your approval") + " · needs no approval; feedback on any slice reaches the build"
-      : "Reading the code · " + t.research.questions.length + " questions · " + t.research.helpers.length + " helpers that never saw your request · a record to read, nothing to approve";
-    return (
-      <article className="doc" id={"doc-" + step}>
-        <div className="rdr">
-          <h1>{step === "discuss" ? t.title : step === "outline" ? "The build in " + t.outline.sliceCount + " slices" : t.files.docs.research[1]}</h1>
-          <div className="meta">{meta}</div>
-          {parts.map((p) => {
-            const id = "md-" + step + "-" + slug(p.h);
-            return (
-              <React.Fragment key={id}>
-                <Blk app={app} id={id}><h2>{p.h}</h2></Blk>
-                <Md text={p.body.join("\n")} />
-              </React.Fragment>
-            );
-          })}
-          <DetailSections app={app} step={step} />
-        </div>
-      </article>
-    );
-  }
-  /** The step pages are the Workflow model's; the Reader shows this file whole, so no step is a page of the Reader any more. */
-  function docPage() { return false; }
 
-  /**
-   * The late choice, inside the Plan where it belongs: the person settles it while reading, before Approve unlocks. It is the
-   * question card every other question uses (option A): the header line with where it sits, the title, the reason, what it
-   * settles, the artifact, rows with the recommended one first, one own-answer field. One call has no strip and no
-   * "Decision 1 of 1".
-   */
-  // The Plan's Your call can rest on a Mermaid diagram instead of an artifact: the same thumbnail as a choice's, in a
-  // height-capped frame at the card's width (corner label and one Enlarge; no zoom, fit or code bar, no Tell me more).
-  const CALL_DIAGRAM = { kind: "flow", nodes: ["Account page", "Both invoices previewed"], fan: ["Switch to usage billing", "Keep seats"] };
-  function YourCall({ app, d }) {
-    const recommended = d.rec ?? 0;
-    const hints = ["Finance sees exactly what the customer will pay", "faster for many accounts; no preview"];
-    const pick = (k) => app.decide(d.id, k === recommended ? "agree" : "change");
-    const order = d.options.map((o, i) => i).sort((a, b) => (b === recommended) - (a === recommended));
-    const [hint, setHint] = useState("");
-    return (
-      <section className="qx qx-call" id={"call-" + d.id} aria-label={"Your call: " + d.title} tabIndex={-1}>
-        <QxTop app={app} title="Plan · your call, then Approve the Plan" />
-        <QxHead title={d.title} why={"It showed up only once the design was drawn, and only you can weigh it: " + hints[0].toLowerCase() + " with A; B " + hints[1] + "."} settlesWord="In the Plan" settles="Engineering decisions" onSettles={() => app.jump("h-decisions")} who={app.v.agent.name + " waits"} />
-        {app.s.callMedia === "diagram" ? <QxDiagram g={CALL_DIAGRAM} app={app} wide /> : <ArtifactInCard app={app} id={d.artifact} section={d.artifactAt} />}
-        <QxChoices app={app} q={{ choices: order.map((k) => d.options[k]), rec: 0 }} grade={1} uid={d.id} onPick={(place) => pick(order[place])} onWords={() => { setHint("What should change? Typing here makes it a change"); app.wordsRef.current && app.wordsRef.current.focus(); }} />
-        <OwnAnswer key={"own-" + d.id} app={app} id={d.id} agent={app.v.agent.name} placeholder={hint || undefined} />
-        <div className="qx-acts"><span className="qx-saved" tabIndex={0} title="Your call is saved as you give it."><Icon name="check" size={14} />Saved</span></div>
-      </section>
-    );
-  }
 
-  /** The Plan as the Reader shows it: every section, in file order. */
-  function PlanDoc({ app, live }) {
-    const t = D();
-    const { s } = app;
-    const dec = s.decided; // {d1:'agree'|'change'}
-    const settled = app.v.planSettled;
-    const findingOf = (id) => t.research.findings.find((f) => f.id === id);
-    const yours = t.questions.filter((q) => s.answers[q.id] || settled);
-    const wireframePage = t.plan.wireframe ? `<!doctype html><html><head>
-      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-      <style>
-        :root{color-scheme:${s.theme === "dark" ? "dark" : "light"};--ink:${s.theme === "dark" ? "#ededed" : "#171717"};--paper:${s.theme === "dark" ? "#0a0a0a" : "#fff"};--line:${s.theme === "dark" ? "#444" : "#bdbdbd"};--fill:${s.theme === "dark" ? "#202020" : "#f3f3f3"}}
-        *{box-sizing:border-box}body{margin:0;padding:20px;color:var(--ink);background:var(--paper);font:14px/1.5 system-ui}
-        h1{font-size:20px;margin:0 0 16px}.row{display:flex;gap:8px;flex-wrap:wrap}
-        .pill,.box,button{border:1px solid var(--line);border-radius:5px;padding:5px 9px;background:var(--fill);color:var(--ink)}
-        .on{font-weight:600}.field{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:18px 0}.box{margin-left:auto}button{font:inherit}
-      </style></head><body>${t.plan.wireframe.source.split('\n\n').slice(1).join('\n\n')}</body></html>` : "";
-    return (
-      <article className="doc" id="doc-plan">
-        <div className="rdr">
-          <h1>Count every request once, bill it by tier</h1>
-          <div className="meta">{live ? "draft · 5 of " + t.plan.decisions.length + " decisions written" : settled ? "approved " + fmt.clock(t.plan.approvedAt) + " · outlined in " + t.outline.sliceCount + " slices" : s.moment === "plan-findings" ? "Codex's second opinion is being folded in" : s.moment === "plan-decide" && !t.plan.decisions.some((d) => d.late && s.decided[d.id]) ? "one call is left for you below" : "ready for your review · feedback you leave is saved for the agent"}</div>
-          <div className="model-document-tools"><Btn sm icon="list" onClick={() => app.set({ pop: s.pop === "plan-sections" ? null : "plan-sections" })}>Sections</Btn><Btn sm icon="triangle-alert" onClick={() => app.jump("p-risky")}>1 risky section</Btn><Btn sm icon="copy" onClick={() => app.toast("Copied the Plan as Markdown · simulated")}>Copy</Btn>{s.pop === "plan-sections" ? <div className="model-section-menu" role="menu">{[["h-summary","Summary"],["p-risky","Risk to review"],["h-decisions","Engineering decisions"],["h-yours","Decided by you"],["h-made","Decisions made for you"],["h-before","Before the build"]].map(([id,label])=><button role="menuitem" key={id} onClick={()=>{app.set({pop:null});app.jump(id);}}>{label}</button>)}</div> : null}</div>
-          <Blk app={app} id="h-summary"><h2>Summary</h2></Blk>
-          <Blk app={app} id="p-summary">{(() => { const lines=t.plan.summary.split(/(?<=[.!?])\s+/);return <><p className="model-plan-lead">{lines[0]}</p>{lines.length>1?<ul className="model-plan-summary">{lines.slice(1).map((line,index)=><li key={index}>{line}</li>)}</ul>:null}</>;})()}</Blk>
-          <Blk app={app} id="p-risky"><p className="model-plan-risk"><Icon name="triangle-alert" size={15}/><span><b>Risk to review:</b> {t.plan.risky}</span></p></Blk>
-          <details className="model-reference"><summary>What the Plan rests on · {t.plan.rests.length} findings</summary>
-          <h2 id="h-rests">What the Plan rests on<span className="n">{t.plan.rests.length} findings</span><span className="r"><button type="button" className="lnk" onClick={() => app.openFile("research/r1.md")}>Read the helpers' reports</button></span></h2>
-          <ul className="rests">{t.plan.rests.map(([id, line]) => <Blk key={id} app={app} id={"p-r" + id}><li><b>{findingOf(id).title}.</b> {line}</li></Blk>)}</ul>
-          </details>
-          <h2 id="h-shape">Today and after the change</h2>
-          <div className="ba"><Diagram g={t.plan.today} /><Diagram g={t.plan.after} /></div>
-          {t.plan.wireframe ? <>
-            <h2 id="h-interface">Interface</h2>
-            <p>{t.plan.wireframe.lead}</p>
-            <div className="dz" data-testid="plan-wireframe">
-              <div className="dz-hd"><b>{t.plan.wireframe.name}</b><span className="k">· {t.plan.wireframe.surface} · wireframe</span></div>
-              <iframe title={t.plan.wireframe.title} sandbox="" style={{ width: "100%", height: 370, border: 0 }} srcDoc={wireframePage} />
-            </div>
-          </> : null}
-          <h2 id="h-artifacts">Artifacts<span className="n">{t.plan.artifacts.length}</span><span className="r">drawn by Claude Code</span></h2>
-          <div className="dm">
-            {t.plan.artifacts.map((d, i) => (
-              <div key={d.id} className="dmr decide" onClick={() => app.openArtifact(d.id)}>
-                <span className="num">{i + 1}</span>
-                <span><b style={{ fontWeight: 600 }}>{d.title}.</b> {d.what}<span className="sub" style={{ display: "block" }}><code>{d.file}</code></span></span>
-                <span className={"tag" + (s.artifacts[d.id] || settled ? "" : " you")}>{s.artifacts[d.id] === "change" ? "change sent" : s.artifacts[d.id] || settled ? "looks right" : live ? "" : "to look at"}</span>
-              </div>
-            ))}
-          </div>
-          <h2 id="h-decisions">Engineering decisions<span className="n">{t.plan.decisions.length}</span></h2>
-          <div className="dm">
-            {t.plan.decisions.slice(0, live ? 5 : undefined).map((d, i) => {
-              const open = d.late && !dec[d.id] && s.moment === "plan-decide";
-              return (
-                <div key={d.id} className={"dmr" + (open ? " call" : "")} id={"dec-" + d.id}>
-                  <span className="num">{i + 1}</span>
-                  <span>{d.title}{<span className="sub" style={{ display: "block" }}>{d.p}</span>}{open ? <YourCall app={app} d={d} /> : null}</span>
-                  <span className={"tag" + (open ? " you" : "")}>{live ? <span className="pillt draft">draft</span> : open ? "your call" : d.late ? (dec[d.id] === "change" ? "change sent" : "you chose A") : "documented"}</span>
-                </div>
-              );
-            })}
-          </div>
-          {!live ? (
-            <>
-              <details id="h-second" className="model-reference" open={s.moment === "plan-findings"}><summary>Reviewed by Codex · {s.moment === "plan-findings" ? "findings are being addressed" : t.plan.findings.length + " findings addressed"}</summary><CheckLine label="Reviewed by" items={["Second opinion · Codex · " + t.plan.findings.length + " findings, all taken"]} open={s.checksOpen} onToggle={() => app.set({checksOpen:!s.checksOpen})}>
-                <div className="check-source-row"><div><b>Second opinion · Codex, GPT-6.1 Sol</b><span>{s.moment==="plan-findings"?"Claude Code is folding the findings in":"Read the Plan for a simpler shape, missed risks and decisions that do not follow · " + t.plan.findings.length+" findings, all taken"}</span></div><Btn sm onClick={()=>app.openFile("reviews/plan.md")}>Read review</Btn></div>
-              </CheckLine></details>
-              <Fold id="h-yours" title="Decided by you" n={yours.length} right="in the Plan · part of this approval" open={!!s.yoursOpen} onToggle={() => app.set({ yoursOpen: !s.yoursOpen })}>
-                <table><thead><tr><th>Step</th><th>Question</th><th>Your decision</th></tr></thead><tbody>{yours.map((q) => <tr key={q.id}><td>Plan</td><td>{q.text}</td><td>{s.answers[q.id] || q.answer}</td></tr>)}</tbody></table>
-              </Fold>
-              <h2 id="h-made">Decisions made for you<span className="n">{t.plan.madeForYou.length}</span></h2>
-              <table><thead><tr><th>Decision</th><th>Reason and effect</th></tr></thead><tbody>{t.plan.madeForYou.map((text, index) => { const parts=text.split(" — ");return <tr key={index}><td>{parts.length>1?parts[0]:"Decision "+(index+1)}</td><td>{parts.length>1?parts.slice(1).join(" — "):text}</td></tr>;})}</tbody></table>
-              <h2 id="h-not">Not doing</h2>
-              <ul>{t.plan.notDoing.map((x, i) => <li key={i}>{x}</li>)}</ul>
-              <h2 id="h-before">Before the build</h2>
-              <table><thead><tr><th>#</th><th>What</th><th>Met by</th><th>Status</th></tr></thead><tbody>{t.plan.before.map((b, i) => <tr key={i}><td>{i + 1}</td><td>{b[0]}</td><td>{b[1]}</td><td>{b[2]}</td></tr>)}</tbody></table>
-              <h2 id="h-assume">Assumptions<span className="n">{t.plan.assumptions.length} · unconfirmed</span></h2>
-              <ul>{t.plan.assumptions.map((a, i) => <li key={i}>{a[0]} <span className="dim">· {a[1]}</span></li>)}</ul>
-            </>
-          ) : null}
-          {!live ? (
-            <>
-              <h2 id="h-know">How we will know it works</h2>
-              <Blk app={app} id="p-oracle"><p><b>The one signal that proves it:</b> {t.plan.oracle}</p></Blk>
-              <Blk app={app} id="p-size"><p><b>Size:</b> {t.plan.size}</p></Blk>
-              <p className="dim">{settled ? <>Implement cut this into {t.outline.sliceCount} slices. <button type="button" className="lnk" onClick={() => app.go({ view: "task", step: "outline" })}>Open Implement</button></> : "Once you approve, your chosen build session cuts the Plan into slices and task cards, then builds them. The cards need no approval; you can give feedback on any slice."}</p>
-            </>
-          ) : <p className="dim">{app.v.agent.name} is writing decision 6 of {t.plan.decisions.length}…</p>}
-          {!live ? <DetailSections app={app} step="plan" /> : null}
-        </div>
-      </article>
-    );
-  }
 
-  /* ── The task cards before the build session writes them: who writes it and when; while it is written, how far it is ── */
-  function OutlinePending() {
-    return (
-      <section className="rh" aria-label="The task cards are written by the build session">
-        <div className="rh-hd">
-          <Mark state="wait" />
-          <div><h2>Written after Plan approval</h2><p>Your chosen build session writes the task cards from the approved Plan, then builds them. Nothing to read here yet; the Plan is what you approve.</p></div>
-        </div>
-      </section>
-    );
-  }
 
-  /** The task cards while the build session writes them: the sections written so far (6 of 11 slices), on the page and in the Reader. */
-  function OutlineWriting({ app }) {
-    return <QL.StepPages.outline app={app} written={6} />;
-  }
 
-  /** After approval: the start card until a build session takes the task; then that session writes the task cards. */
-  function OutlineStart({ app }) {
-    const { s, v } = app;
-    if (v.stage !== "outline") return null;
-    return (
-      <div className="rdr-top">
-        {s.buildWaiting
-          ? <div className="mw"><Mark state="work" /><div><b>Codex is writing the task cards, then builds them.</b> Nothing needs you until the change is checked.</div></div>
-          : <ImplementStart app={app} early />}
-      </div>
-    );
-  }
 
-  /**
-   * The start card's Lands on row: the branch the build lands on and the one the pull request goes into, with two choices.
-   * On the base branch the row turns amber, says that a pull request cannot be opened from there and recommends the new
-   * branch. Nothing moves before the person picks.
-   */
-  function StartBranch({ app, onMain, branch, head, newBranch, repo, worktree, continuing }) {
-    const target = branch === "new" && !continuing ? newBranch : head;
-    return (
-      <section className={"handover-workspace" + (onMain && target === head ? " warn" : "")} aria-label="Build workspace">
-        <div className="handover-workspace-head"><Icon name="git-branch" size={14} /><b>{worktree ? "This task's worktree" : "This task's checkout"}</b></div>
-        <code className="handover-path">{repo}</code>
-        <div className="handover-property"><span>Build branch</span>{continuing ? <code>{head}</code> : <QL.Select label="Build branch" width="100%" value={branch} options={[{ value: "stay", label: "Stay on " + head }, { value: "new", label: "New branch · " + newBranch }]} onChange={(v) => app.set({ startBranch: v })} />}</div>
-        <p className="handover-landing">{branch === "new" && !continuing ? <>Starts from <code>{head}</code> · creates <code>{newBranch}</code> when you start.</> : <>Builds on <code>{head}</code>.</>} {target === D().base ? "No pull request from the base branch." : <>Pull request to <code>{D().base}</code>.</>}</p>
-        <p className="handover-continuity">Implement and Verify keep this workspace and the approved Plan together.</p>
-        {onMain && target === head ? <p role="note" className="pw-bp">Choose a new branch here to open a pull request into <code>{D().base}</code> in Verify.</p> : null}
-      </section>
-    );
-  }
 
   function ImplementStart({app}) {
     return <QL.BuildLaunchCard app={app} embedded/>;
   }
 
-  /** The build as the Reader shows 02-implement.md: the slices, the checks and the decisions, every section open. */
-  function BuildView({ app, all }) {
-    const { s } = app;
-    const original = D();
-    const timingFixture = s.moment === "impl-timing";
-    const base = timingFixture ? { ...original, slices: original.slices.map((slice) => ({ ...slice, minutes: slice.n === 2 ? 42 : null })) } : original;
-    const t = s.completed12 ? { ...base, tasksTotal:30, tasksDone:30, slices:base.slices.concat({n:12,title:"Record final acceptance evidence",state:"done",minutes:8,tasks:["T29 Keep the verification receipts", "T30 Record the final source identity"],words:"The retained evidence belongs to this build."}) } : base;
-    const complete = all || s.completed12;
-    const done = t.slices.filter((x) => x.state === "done" || complete);
-    const open = s.sliceOpen;
-    const now = QL.useNow(30000);
-    const minutesLeft = Math.max(0, Math.round((QL.data.T0 + 123 * 60000 - now) / 60000));
-    const timed = done.filter((slice) => Number.isFinite(slice.minutes));
-    const estimateKnown = s.buildPaceFresh !== false && timed.length === done.length;
-    const stateOf = (sl) => (complete ? "done" : sl.state);
-    return (
-      <>
-        <section className="slc" id="build">
-          <div className="slc-h"><span>Slices</span><span className="n">{done.length} of {t.slices.length} done · {complete ? t.tasksTotal : t.tasksDone} of {t.tasksTotal} tasks</span><span className="r">{complete ? "finished " + fmt.clock(QL.data.T0 + 118 * 60000) : (estimateKnown ? "about " + fmt.min(minutesLeft * 60000) + " left · " : "") + (timed.length === 1 ? "slice " + timed[0].n + " took " + timed[0].minutes + " min" : timed.length > 1 ? "last slices took " + timed.slice(-4).map((x) => x.minutes).join(", ") + " min" : "")}</span></div>
-          {t.slices.map((sl) => {
-            const st = stateOf(sl);
-            const isOpen = open === sl.n || st === "running";
-            const showWords = st !== "done" || isOpen;
-            return (
-              <React.Fragment key={sl.n}>
-                <button type="button" className={"slr " + st} onClick={() => app.set({ sliceOpen: open === sl.n ? null : sl.n })} aria-expanded={isOpen}>
-                  {st === "done" ? <Icon name="check" /> : st === "running" ? <Mark state="work" /> : st === "held" ? <Mark state="you" /> : <i className="dot-o" />}
-                  <span className="num">{sl.n}</span>
-                  <span className="slr-t">{sl.title}</span>
-                  <span className="slr-r">{st === "done" ? (sl.minutes != null ? sl.minutes + " min" : "done") : st === "running" ? sl.doneCount + " of " + sl.tasks.length : st === "after" ? sl.after : st === "held" ? "waits for you" : "next"}</span>
-                  {showWords ? <span className="slr-s">{st === "running" ? <><b>{sl.nowTask}: {sl.tasks.find((x) => x.startsWith(sl.nowTask + " ")).slice(sl.nowTask.length + 1)}</b></> : st === "held" ? "waits for your answer on one file" : sl.words}</span> : null}
-                </button>
-                {isOpen?<div className="model-task-list">{sl.tasks.map((task)=>{const id=task.split(" ")[0], detail=QL.taskDetails[id], chosen=s.taskDetail===id;return <div key={id}><button type="button" className="model-task-row" aria-expanded={chosen} onClick={()=>app.set({taskDetail:chosen?null:id})}><code>{id}</code><span>{task.slice(id.length+1)}</span><Icon name={chosen?"chevron-down":"chevron-right"} size={14}/></button>{chosen && detail?<div className="model-task-detail"><p>{detail.objective}</p>{detail.files.length?<><h4>Files</h4><ul>{detail.files.map((f)=><li key={f}><code>{f}</code></li>)}</ul></>:null}{detail.testFirst?<><h4>{QL.testFirstLabel(detail.testFirst)}</h4><p>{detail.testFirst.text}</p></>:null}{detail.dod.length?<><h4>Done when</h4><ul>{detail.dod.map((d)=><li key={d}>{d}</li>)}</ul></>:null}</div>:null}</div>;})}</div>:null}
-              </React.Fragment>
-            );
-          })}
-        </section>
-        <CheckLine label="Checked as it builds" items={all ? ["2,480 tests pass", "types and lint clean"] : ["1,180 tests pass", "types and lint clean"]} open={s.checksOpen} onToggle={() => app.set({ checksOpen: !s.checksOpen })}>
-          {[["typecheck", "reused · unchanged since " + fmt.at(15), "check"], ["lint", "reused · unchanged since " + fmt.at(15), "check"], ["npm test · 372 files", all ? "passed · 7 min" : "142 of 372 · 1,180 passed", all ? "check" : "work"], ["npm run test:e2e", "passed · 3 min", "check"]].map((r, i) => <div key={i} className="r"><Mark state={r[2]} sm /><span>{r[0]}</span><span className="s">{r[1]}</span></div>)}
-        </CheckLine>
-        <Fold title="Decided while building" n={t.buildDecisions.length} right="each kept the Plan" open={s.bdOpen} onToggle={() => app.set({ bdOpen: !s.bdOpen })}>
-          {t.buildDecisions.map((d) => <div key={d.n} className="dr"><span className="k">{d.where}</span><span>{d.what} <span className="dim">· {d.note}</span></span><button type="button" className="ask-why" aria-label="Ask why" title="Ask why" onClick={() => app.toast("Asks " + app.v.agent.name + " why; the answer lands in Feedback.")}><Icon name="message-circle-question-mark" size={14} /></button></div>)}
-        </Fold>
-      </>
-    );
-  }
 
-  /** Codex stopped mid-build: one status line on the page, the grey stop square the agent chip uses. The Agent sidebar owns Continue and the terminal prompt; with it closed the line carries one quiet Continue that opens it. */
-  function StoppedCard({ app }) {
-    return (
-      <div className="stopped-line" role="status" data-testid="interaction-agent-turn">
-        <i className="stop-sq" aria-hidden="true" />
-        <b>Codex stopped in slice 6</b>
-        <span>1 of 3 tasks done · work kept</span>
-        {app.s.railOpen ? null : <Btn sm quiet className="stopped-continue" data-testid="agent-continue" onClick={() => app.set({ railOpen: true, railTab: "agent" })}>Continue</Btn>}
-      </div>
-    );
-  }
 
   const WAKE_SKIPPED = new URLSearchParams(window.location.search).get("wake") === "skipped";
   /** The pull request after the approval: its checks and reviews, until it is merged. */
@@ -1066,131 +674,14 @@
     }
     return (
       <>
-        <section className="calm"><h3>Approved · pull request #{P.number} opened on {P.branch}</h3><p>{t.slices.length} slices, {t.tasksTotal} tasks, {POINTS()} points checked. Checks run on GitHub now; you are told when a review or a failing check needs you.</p><div className="nextyou" style={{ margin: "12px -18px -16px" }}><span className="k">Duration</span><span>Plan to the pull request in 7 h 40 min</span></div></section>
+        <section className="calm"><h3>Approved · pull request #{P.number} opened on {P.branch}</h3><p>{POINTS()} results checked. Checks run on GitHub now; you are told when a review or a failing check needs you.</p><div className="nextyou" style={{ margin: "12px -18px -16px" }}><span className="k">Duration</span><span>Plan to the pull request in 7 h 40 min</span></div></section>
         <PullRequestCard app={app} state="open" />
         {fold("as you approved it · feedback on any line, your agent reads it")}
       </>
     );
   }
 
-  /* ── Fold in at Verify: a task whose drafts sit on a lasting artifact shows one card per artifact. Each page the drafts change gets a row (a check,
-     its name, Changed or New page, the lasting page and the draft's page); warnings stand above the footer; the footer folds the checked pages in as one
-     revision named after the task, and they go into the task's own commits, so the pull request carries them. As src/ui/steps/review/FoldCard.tsx draws it. ── */
-  const FOLD_ROWS = [
-    { key: "Account", name: "Account", status: "changed", kind: "dash", draft: "account-billing-mode" },
-    { key: "Plan and limits", name: "Plan and limits", status: "new", kind: "app", draft: "plan-limits" },
-  ];
-  function FoldCard({ app }) {
-    const { s } = app;
-    const artifact = "App Model";
-    const [off, setOff] = useState({});
-    const [force, setForce] = useState(false);
-    const [stage, setStage] = useState("ready");
-    const [all, setAll] = useState(false);
-    const rows = FOLD_ROWS;
-    const picked = rows.filter((r) => !off[r.key]);
-    const changed = rows.filter((r) => r.status === "changed").length, fresh = rows.length - changed;
-    const warnings = [
-      { key: "since", text: "Account changed in " + artifact + " since this draft began (Export invoices as CSV, 3 d ago). Compare it first: folding replaces it with the draft's." },
-      { key: "also", text: "Provision users from the identity provider, Anna's open task, also drafts on Account. The page folded last wins; compare it with her draft first." },
-    ].filter(() => !off.Account);
-    const head = (title, n) => <header className="fc-h"><Icon name={QL.ICON.library} size={15} className="fc-icon" /><h2>{title}</h2>{n ? <span className="fc-n">{n}</span> : null}</header>;
-    if (stage === "later") return null;
-    if (stage === "done")
-      return (
-        <section className="fc" aria-label={"Fold into " + artifact} data-testid="fold-card" data-state="done">
-          {head("This task changed " + artifact)}
-          <p className="fc-line" role="status"><Icon name="circle-check" size={15} /><span>Folded {fmt.plural(picked.length, "page")} into {artifact}: one revision named "{QL.data.task.title}", in this task's commit <code>4e1f7a2</code> and so in its pull request.</span></p>
-        </section>
-      );
-    const shown = all ? rows : rows.slice(0, 4);
-    const go = () => {
-      if (warnings.length && !force) { setForce(true); return; }
-      setStage("done");
-      app.toast("Folded " + fmt.plural(picked.length, "page") + " into " + artifact);
-    };
-    return (
-      <section className="fc" aria-label={"Fold into " + artifact} data-testid="fold-card" data-state="ready">
-        {head("This task changes " + artifact, [changed ? fmt.plural(changed, "page") + " changed" : null, fresh ? fresh + " new" : null].filter(Boolean).join(" · "))}
-        <ul className="fc-rows">
-          {shown.map((r) => (
-            <li key={r.key} className="fc-row" data-page={r.key} data-status={r.status}>
-              <label className="fc-pick">
-                <input type="checkbox" checked={!off[r.key]} onChange={() => setOff((o) => Object.assign({}, o, { [r.key]: !o[r.key] }))} />
-                <span className="fc-pn"><b>{r.name}</b><span>{r.status === "new" ? "New page" : "Changed"} · from {r.draft}</span></span>
-              </label>
-              <span className="fc-ba" aria-hidden="true">
-                {r.status === "new" ? <span className="fc-shot fresh">Not in {artifact} yet</span> : <span className="fc-shot"><QL.Thumb kind={r.kind} bare /></span>}
-                <Icon name="arrow-right" size={16} className="fc-arrow" />
-                <span className="fc-shot"><QL.Thumb kind={r.kind} bare /></span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        {rows.length > 4 ? <button type="button" className="lnk fc-more" onClick={() => setAll(!all)}>{all ? "Show fewer pages" : "Show all " + rows.length + " pages"}</button> : null}
-        {warnings.length ? <ul className="fc-warns">{warnings.map((w) => <li key={w.key} className="fc-warn" data-testid="fold-warning"><Icon name="triangle-alert" size={14} /><span>{w.text}</span></li>)}</ul> : null}
-        <footer className="fc-f">
-          <p className="fc-say">{force ? "Some pages changed in " + artifact + " since this draft began. Compare them first; folding anyway replaces them with the draft's." : artifact + " gets one revision named after this task. The pages go into this task's commits and pull request."}</p>
-          <span className="fc-acts">
-            <Btn sm onClick={() => app.toast("Compare: the lasting page beside the draft's, one tab per page")}>Compare</Btn>
-            <Btn sm quiet onClick={() => setStage("later")}>Not now</Btn>
-            <Btn sm pri disabled={!picked.length} onClick={go}>{force ? "Fold anyway" : "Fold " + fmt.plural(picked.length, "page") + " in"}</Btn>
-          </span>
-        </footer>
-      </section>
-    );
-  }
 
-  /** Your review's cards: the Your turn card (confirm what only you can confirm, then approve) and the need the build queued. The step page stands them first. */
-  function ReviewMove({ app }) {
-    const { s } = app;
-    const left = (s.confirmed ? 0 : 1) + (s.fineBd ? 0 : 1);
-    // Only the point nobody but you can confirm blocks the final Approve; "Fine" is not blocking, so Approve accepts it while it is open.
-    const blocked = !s.confirmed;
-    const agent = app.v.agent.name;
-    // The code remains available when the final approval is routed to the terminal.
-    if (s.taskWhere === "terminal") {
-      const outsideAgent = QL.agentNameOf(s.externalAgent || "codex");
-      return (
-        <>
-          <div className="rw-entry rw-entry-alone">
-            <div><b>The code · 18 of {QL.data.pr.files} files read</b><span>Every changed file, split or unified, with a comment on any line</span></div>
-            <Btn sm pri icon="file-code" onClick={() => (QL.openWorkspace ? QL.openWorkspace(app) : app.toast("Opens the Review workspace."))}>Review the code</Btn>
-          </div>
-          <p className="qx-why" role="status">Final approval in {outsideAgent}</p>
-        </>
-      );
-    }
-    return (
-      <>
-        <YourTurn app={app} k="then approve" title={left ? fmt.plural(left, "thing") + ", then approve" : "Everything is settled"} p={"Agents checked everything they can; " + (POINTS() - 1) + " of " + POINTS() + " points passed. Approve pushes nothing; the pull request is a click of its own." + (left > 0 && !blocked ? " Approving accepts what is still open." : "")} count={2 - left} of={2}
-          keys={[["Y", "confirm"], ["F", "the code"], ["↵", "approve"]]}
-          foot={<Btn pri disabled={blocked} onClick={() => app.set({ approved: true })}>Approve</Btn>}>
-          <div className="rw-entry">
-            <div><b>The code · 18 of {QL.data.pr.files} files read</b></div>
-            <Btn sm pri icon="file-code" onClick={() => (QL.openWorkspace ? QL.openWorkspace(app) : app.toast("Opens the Review workspace."))}>Review the code</Btn>
-          </div>
-          {!s.confirmed ? (
-            <div style={{ borderTop: "1px solid var(--line)", margin: "0 -18px", padding: "14px 18px 0" }}>
-              <div className="row dim" style={{ fontSize: 12.5 }}>Only you can confirm · Done means {YOURS}</div>
-              <div style={{ fontSize: 15, fontWeight: 600, margin: "4px 0 6px" }}>{D().doneMeans[YOURS - 1].text}.</div>
-              <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.55 }}>Agents cannot sign in to the live admin. With a Finance login, switch a test account to usage billing and back: both invoices preview first, and the audit log lists both switches.</p>
-              <div className="row" style={{ gap: 8, marginTop: 10 }}><Btn sm pri onClick={() => app.set({ confirmed: true })}>I confirm</Btn><Btn sm onClick={() => app.toast(agent + " records that you have not confirmed this point; it stays open in the pull request.")}>Ask the agent to record it</Btn></div>
-            </div>
-          ) : <div className="sent"><Icon name="check" size={14} /><span>You confirmed: Finance controls each account's billing mode</span><span className="r">just now</span><button type="button" className="lnk" onClick={() => app.set({ confirmed: false })}>Undo</button></div>}
-          {!s.fineBd ? (
-            <div style={{ borderTop: "1px solid var(--line)", margin: "0 -18px", padding: "14px 18px 0" }}>
-              <div className="row dim" style={{ fontSize: 12.5 }}>Decided by {agent} while building · 1 of {D().buildDecisions.length} flagged for you</div>
-              <div style={{ fontSize: 15, fontWeight: 600, margin: "4px 0 6px" }}>Proration rounds to the cent per line, matching the seat invoices.</div>
-              <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.55 }}>Your Plan priced usage per window. Rounding every window would drift up to a cent a day against the seat invoices, so the build rounds once per invoice line, the way seat invoices already do.</p>
-              <div className="row" style={{ gap: 8, marginTop: 10 }}><Btn sm pri onClick={() => app.set({ fineBd: true })}>Fine</Btn><Btn sm onClick={() => app.toast(agent + " explains in Feedback.")}>Ask why</Btn></div>
-            </div>
-          ) : <div className="sent"><Icon name="check" size={14} /><span>Fine: proration rounds to the cent per line</span><span className="r">just now</span><button type="button" className="lnk" onClick={() => app.set({ fineBd: false })}>Undo</button></div>}
-        </YourTurn>
-        <details className="model-reference" open><summary>Queued from the build · 1 check unverified</summary><p>{D().need.what}. {D().need.why}</p><p><code>{D().need.check}</code></p>{s.needSet === "set" ? <p>Your note is saved. The agent must check it before this can be marked passed.</p> : <div className="row" style={{gap:8}}><Btn sm onClick={() => app.set({needSet:"set"})}>It's set</Btn><span className="dim">This saves your note; it does not pass the check.</span></div>}</details>
-      </>
-    );
-  }
 
   /** Your review before the approval is the step page; after it, the pull request until it is merged. */
   function ReviewStage({ app }) {
@@ -1206,7 +697,7 @@
 
   function StepEmpty({ app, step }) {
     const current=app.v.stage;
-    const copy={research:["The Plan is being written","Helpers read the code for it. They never see your request."],plan:["The Plan is being written","The Plan appears here once your questions are settled."],outline:["Implement comes after you approve the Plan","The agent turns the approved Plan into slices here. It needs no approval."],implement:["Implementation hasn’t started","Build work appears here once the task cards are ready and you start the build."],verify:["Verification hasn’t started","The built change will be checked here after implementation."],review:["Your review comes after the checks","You’ll review the finished work and its evidence before the task ships."]}[step];
+    const copy={research:["The Plan is being written","Helpers read the code for it. They never see your request."],plan:["The Plan is being written","The Plan appears here once your questions are settled."],outline:["Implementation hasn’t started","What the agent builds shows here once you start the build."],implement:["Implementation hasn’t started","What the agent builds shows here once you start the build."],verify:["Verification hasn’t started","The built change will be checked here after implementation."],review:["Your review comes after the checks","You’ll review the finished work and its evidence before the task ships."]}[step];
     return <section className="quiet-empty"><div className="quiet-empty-icon"><Mark state="open" /></div><h1>{copy[0]}</h1><p>{copy[1]}</p><Btn icon="arrow-left" onClick={()=>app.go({view:"task",step:current})}>Back to {STEP_LABEL[current]}</Btn></section>;
   }
 
@@ -1301,7 +792,6 @@
     let body;
     if (s.loading) body = <LoadingState app={app} kind="task" what={"Opening the " + STEP_LABEL[step]} why="QualityLayer didn't answer within 30 seconds. Nothing was changed, and no agent was started." back={["Home", () => app.go({ view: "home" })]} />;
     else if (s.moment === "new" && step === "discuss") body = <section className="task-preparing"><h1>{agent} is preparing the discussion</h1><p>Your task is ready. The discussion appears here as it is written, and its questions open here in one batch.</p><blockquote>{D().request}</blockquote><p className="dim">You can keep working. QualityLayer notifies you when an answer is needed.</p></section>;
-    else if (step === "outline" && s.moment === "plan-approve") body = <OutlinePending />;
     else if (idx > cur) body = <StepEmpty app={app} step={step} />;
     else if (["discuss", "research"].includes(step) && QL.baseMoment(s.moment) === step + "-q") {
       const count = step === "discuss" ? v.openQ : v.openR;
@@ -1313,82 +803,33 @@
     else if (step === "discuss") body = <P.discuss app={app} />;
     else if (step === "research") body = <P.research app={app} />;
     else if (step === "plan") body = <P.plan app={app} />;
-    else if (step === "outline") {
-      // Approved, no build session yet: the start card first, then who writes the task cards; once one started, the map fills slice by slice.
-      body = stage === "outline" && !s.buildWaiting
-        ? <div className="sp-page"><section className="sp-move" aria-label="Your move"><OutlineStart app={app} /></section></div>
-        : <P.outline app={app} written={stage === "outline" ? 6 : null} />;
-    } else if (step === "implement") body = <P.implement app={app} />;
+    // Approved and no build session yet: the start card stands on Implement's place.
+    else if (step === "outline") body = stage === "outline" && !s.buildWaiting ? <div className="sp-page"><section className="sp-move" aria-label="Your move"><ImplementStart app={app} /></section></div> : <P.outline app={app} />;
+    else if (step === "implement") body = <P.implement app={app} />;
     else if (step === "verify") body = <P.verify app={app} />;
     else if (step === "review") body = <ReviewStage app={app} />;
     // The agent's own start-up question (trust this folder, …) shows only in its terminal: the page says so, above whatever it holds.
     // One surface: the Agent tab carries the card while it is in view, the page only when the sidebar is closed or shows another tab.
     const asking = s.run?.state === "starting" && !s.run.recovering && QL.StartupPromptCard && !(s.railOpen && s.railTab === "agent");
-    return <div className="stage-in" style={s.reading ? {display:"flex",flexDirection:"column",flex:1,minHeight:0,height:"100%",width:"100%",maxWidth:"none",margin:0} : undefined}>{asking ? <QL.StartupPromptCard app={app} agent={QL.agentNameOf(s.run.agent)} kind={s.run.startup || "trust"} onOpen={() => app.set({ railOpen: true, railTab: "agent", agentView: "terminal" })} /> : null}{body}{["implement", "verify", "review"].includes(step) && s.workspace && QL.ReviewWorkspace ? <QL.ReviewWorkspace app={app} /> : null}</div>;
+    return <div className="stage-in" style={s.reading ? {display:"flex",flexDirection:"column",flex:1,minHeight:0,height:"100%",width:"100%",maxWidth:"none",margin:0} : undefined}>{asking ? <QL.StartupPromptCard app={app} agent={QL.agentNameOf(s.run.agent)} kind={s.run.startup || "trust"} onOpen={() => app.set({ railOpen: true, railTab: "agent", agentView: "terminal" })} /> : null}{body}</div>;
   }
 
-  /* ── records/pull-request-body.md: the pull request's description as GitHub gets it ── */
-  // Three sections are written by QualityLayer from the task cards, the commits and the verdicts, and tagged generated in the outline.
-  const BODY_GENERATED = ["Built, slice by slice", "What was asked for, and how each point was proved", "Deliberately not changed"];
-  function bodyLines() {
-    const t = D();
-    const P = QL.data.pr;
-    return [
-      "[Task folder](docs/plans/" + t.slug + ") · [Reviewed in QualityLayer](#shared)",
-      "",
-      "## Why the change", "", P.why, "",
-      "## What a reviewer must know", "", ...P.mustKnow.map((m) => "- " + m), "",
-      "## What changed", "", "The meter feeds the windows; the ledger and the invoices read from them.", "", "```diff", ...P.changedView, "```", "",
-      "## Built, slice by slice", "", "_Written by QualityLayer from the task cards and the build's commits. Each file links to the pull request's Files changed view._", "",
-      ...t.slices.slice(0, 5).flatMap((sl) => ["**Slice " + sl.n + " · " + sl.title + "** · " + fmt.plural(sl.tasks.length, "task") + " · " + fmt.plural(P.fileCount[sl.n] || 0, "file"), ...(P.sliceFiles[sl.n] ? P.sliceFiles[sl.n].map(([p, , a, d, tk]) => "- [" + p + "](#diff-" + sl.n + ") · " + tk + " · +" + a + " −" + d) : []), ""]),
-      "_" + (t.slices.length - 5) + " more slices as above._", "",
-      "## What was asked for, and how each point was proved", "", "_One line per Done means point: the point, the scenario that proved it and where its evidence lives._", "",
-      ...t.outline.scenarios.map(([dm, text, after]) => "- **" + dm + ". " + (t.doneMeans[dm - 1] || { text: "" }).text + ".** Scenario " + dm + ": " + text + " · passed after slice " + after + " · `records/it1-scenario-" + dm + ".txt`"),
-      "- **" + YOURS + ". " + t.doneMeans[YOURS - 1].text + ".** Only the author can confirm: confirmed at the approval.", "- _" + (POINTS() - t.outline.scenarios.length - 1) + " more points, each with its scenario._", "",
-      "## Deliberately not changed", "", ...t.plan.notDoing.map((x) => "- " + x), "- Committed by another session on this branch, not part of this change: " + P.otherSession.join(", "), ...(reviewUncommitted().before.length ? ["- Uncommitted changes that were already there before the build, not part of this change: " + reviewUncommitted().before.join(", ")] : []), "",
-      "## How it was verified", "", "Project checks and the independent review ran on this change, with the Security review first and a Second opinion beside the review: " + (POINTS() - 1) + " of " + POINTS() + " points passed on the running program; 1 only the author can confirm.", "",
-      "## Try it yourself", "", ...P.tryIt.flatMap((x, i) => ["### " + (i + 1) + ". " + x.h, "- Do: " + x.do, ...(x.run ? ["- Run: `" + x.run + "`"] : []), "- Expect: " + x.expect, "- Saw: " + x.saw, ""]), "### Not verified", "", ...P.notVerified.map((x) => "- " + x), "",
-      "## Security", "", ...P.security.map((x) => "- " + x),
-    ];
-  }
   function BodyInline({ text }) {
     return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|_[^_]+_)/g).map((p, i) => (p.startsWith("**") ? <b key={i}>{p.slice(2, -2)}</b> : p.startsWith("`") ? <code key={i}>{p.slice(1, -1)}</code> : p.startsWith("[") ? <a key={i} href={p.slice(p.indexOf("](") + 2, -1)} onClick={(e) => e.preventDefault()}>{p.slice(1, p.indexOf("]("))}</a> : p.startsWith("_") && p.endsWith("_") && p.length > 2 ? <em key={i} className="dim">{p.slice(1, -1)}</em> : p));
   }
-  const bodyId = (title) => "pb-" + title.toLowerCase().replace(/[^a-z]+/g, "-");
   function BodyMarkdown({ lines }) {
     const out = []; let i = 0, k = 0;
     const key = () => "b" + k++;
     while (i < lines.length) {
       const l = lines[i];
       if (l.startsWith("```")) { const lang = l.slice(3); const body = []; i++; while (i < lines.length && !lines[i].startsWith("```")) body.push(lines[i++]); i++; out.push(<pre key={key()} className={lang}>{body.map((b, j) => <span key={j} className={lang === "diff" ? (b.startsWith("+") ? "add" : b.startsWith("-") ? "del" : "ctx") : undefined}>{b + "\n"}</span>)}</pre>); continue; }
-      if (l.startsWith("## ")) { out.push(<h2 key={key()} id={bodyId(l.slice(3))}>{l.slice(3)}</h2>); i++; continue; }
+      if (l.startsWith("## ")) { out.push(<h2 key={key()}>{l.slice(3)}</h2>); i++; continue; }
       if (l.startsWith("### ")) { out.push(<h3 key={key()}>{l.slice(4)}</h3>); i++; continue; }
       if (l.startsWith("- ")) { const items = []; while (i < lines.length && lines[i].startsWith("- ")) items.push(lines[i++].slice(2)); out.push(<ul key={key()}>{items.map((x, j) => <li key={j}><BodyInline text={x} /></li>)}</ul>); continue; }
       if (l.trim() === "") { i++; continue; }
       out.push(<p key={key()}><BodyInline text={l} /></p>); i++;
     }
     return <div className="md">{out}</div>;
-  }
-  function BodyReader({ app }) {
-    const P = QL.data.pr;
-    const lines = bodyLines();
-    const sections = lines.filter((l) => l.startsWith("## ")).map((l) => l.slice(3));
-    const back = app.s.readFrom || { label: "Back to Verify" };
-    return (
-      <div className="main" style={{ minHeight: 0 }}>
-        <div className="rbar"><Icon name="file-text" size={14} /><code className="rpath">records/pull-request-body.md</code><span className="dim rabout" style={{ fontSize: 12.5 }}>sent to GitHub as the pull request's description</span><span className="sp" /><Btn sm quiet className="back" icon="arrow-left" aria-label={back.label} onClick={() => app.unread()}><span className="bl">{back.label}</span> <kbd>Esc</kbd></Btn></div>
-        <div className="reader">
-          <nav className="otl" aria-label="On this page"><div className="otl-h">On this page</div>{sections.map((x) => <button key={x} type="button" className={BODY_GENERATED.includes(x) ? "det" : ""} onClick={() => app.jump(bodyId(x))}>{x}{BODY_GENERATED.includes(x) ? <span>generated</span> : null}</button>)}</nav>
-          <div className="rdr-wrap" ref={app.readerRef}>
-            <div className="rdr">
-              <h1>{D().title}</h1>
-              <div className="meta">pull request #{P.number} · {P.branch} → {P.base} · the first sections are the agent's; the three marked generated are written by QualityLayer from the task cards, the commits and the verdicts, and no agent writes them</div>
-              <BodyMarkdown lines={lines} />
-            </div>
-          </div>
-        </div>
-      </div>
-    );
   }
 
   /* ── records/memory-activity.md: the lessons each step used and saved, by name ── */
@@ -1486,7 +927,6 @@
   }
 
   function Reader({ app, page }) {
-    if (!page && app.s.route.file === "records/pull-request-body.md") return <BodyReader app={app} />;
     if (!page && app.s.route.file === "records/memory-activity.md") return <MemoryRecordReader app={app} />;
     if (!page && app.s.route.file === "records/checks.md") return (
       <div className="main" style={{ minHeight: 0 }}>
@@ -1498,29 +938,21 @@
             "- all · isolated copy (base 7bd83f4) · `bun run lint` · exit 0 · 1.4s · on a clean copy of HEAD plus this task's own files (in the checkout: exit 1; left out 1 file that is not this task's: src/billing/preview.ts)",
             "- scans · 7bd83f4 · gitleaks 8.30.0 · secrets · 18 files · none found",
             "## Earlier checks",
-            "- T1 · 92584c1 · `bun run typecheck` · exit 0 · 3.1s",
+            "- 92584c1 · `bun run typecheck` · exit 0 · 3.1s",
           ]} />
         </div></div></div>
       </div>
     );
-    const { s, v } = app;
+    const { s } = app;
     const t = D();
     const f = t.files;
     // page: the Plan's questions or reading, which is this same Reader on the step's own file.
     const file = page ? QL.currentReaderFile?.(s.route.step, s.route.file) || f.docs[s.route.step][0] : s.route.file || "01-plan.md";
     const currentDoc = QL.currentReaderDocument?.(file, app) || null;
     const step = currentDoc ? currentDoc.step : STEPS.find((st) => f.docs[st][0] === file) || null;
-    // A task started from an existing plan draws its own files: the original, the Plan that maps it and its cards
-    // (existing-plan.jsx). It returns null for any file it does not own.
-    const adoptedDoc = t.adopted && QL.adoptedDoc ? QL.adoptedDoc(app, file, step) : null;
-    // The task cards are not written yet (the Plan waits, or the build session has not finished it): nothing to navigate.
-    const writing = step === "outline" && (s.moment === "plan-approve" || v.stage === "outline");
-    const lead = adoptedDoc ? adoptedDoc.lead : step === "review" && window.QL_REVIEW_SIMPLIFIED ? [["review-checks","Checks and outcomes"],["review-screens","Screenshots"],["review-details","Change details"]] : writing ? [] : step === "discuss" || step === "research" || step === "outline" ? docHeadings(app, step) : { plan:[["h-summary", "Summary"], ["h-rests", "What the Plan rests on", t.plan.rests.length], ["h-shape", "Today and after"], ["h-artifacts", "Artifacts", t.plan.artifacts.length], ["h-decisions", "Engineering decisions", t.plan.decisions.length], ["h-second", "Reviewed by", t.plan.findings.length], ["h-yours", "Decided by you", t.questions.length], ["h-made", "Decisions made for you", t.plan.madeForYou.length], ["h-not", "Not doing"], ["h-before", "Before the build"], ["h-assume", "Assumptions", t.plan.assumptions.length], ["h-know", "How we will know"], ["det-plan-contracts", "System design contracts", 3]], implement: [["build", "Slices", t.slices.length], ["bd", "Decided while building", t.buildDecisions.length]], verify: [["verify-lanes", "How it is checked", 6], ["verify-list", "Done means, checked", POINTS()]], review: [["pw-why", "Why"], ["pw-asked", "What you asked for", POINTS()], ["pw-built", "Built, slice by slice", t.slices.length], ["pw-not", "Deliberately not changed"], ["pw-checked", "How it was checked"], ["pw-ship", "Ship"]] }[step] || [];
-    // A working section the step page also draws (the contracts fold) is listed with the lead sections.
-    const details = step && !(step === "review" && window.QL_REVIEW_SIMPLIFIED) && !writing && !adoptedDoc ? (f.details[step] || []).filter((d) => !d.lead && !d.inDoc).map((d) => ["det-" + step + "-" + d.id, d.title]) : [];
+    const lead = [];
     if (currentDoc) {
-      lead.splice(0, lead.length, ...currentDoc.sections.map((section) => [section.id, section.name]), ...(currentDoc.agents ? [["for-agents", "For agents", "not approved"]] : []));
-      details.splice(0);
+      lead.push(...currentDoc.sections.map((section) => [section.id, section.name]), ...(currentDoc.agents ? [["for-agents", "For agents", "not approved"]] : []));
     }
     const review = f.reviews.find((r) => r.file === file) || null;
     const reviewDoc = {
@@ -1540,13 +972,7 @@
       })}
       {currentDoc.agents ? <CurrentReaderAgents key={file + ":" + currentDoc.sourceMoment} app={app} doc={currentDoc} /> : null}
     </article>;
-    else if (adoptedDoc) doc = adoptedDoc.doc;
-    else if (step === "discuss" || step === "research") doc = <StepDoc app={app} step={step} />;
-    else if (step === "plan") doc = <PlanDoc app={app} live={s.moment === "plan-work"} full />;
-    else if (step === "outline") doc = s.moment === "plan-approve" ? <OutlinePending /> : v.stage === "outline" ? (s.buildWaiting ? <OutlineWriting app={app} /> : page ? <OutlineStart app={app} /> : <OutlinePending />) : <StepDoc app={app} step="outline" />;
-    else if (step === "implement") doc = <div className="rdr"><h1>{t.title} · the build</h1><div className="meta">{t.slices.length} slices from the task cards, each built test first. QualityLayer writes the first sections from the build's records; the helpers append theirs.</div><div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 16 }}><BuildView app={app} full all={STEPS.indexOf(v.stage) > STEPS.indexOf("implement") || v.stage === "shipped"} /></div><DetailSections app={app} step="implement" /></div>;
-    else if (step === "verify") doc = <div className="rdr"><h1>{t.title} · what was checked</h1><div className="meta">The Verify page and its files are drawn in the Workflow model.</div><DetailSections app={app} step="verify" /></div>;
-    else if (step === "review") doc = <div className="rdr"><h1>Verify · the change, top to bottom</h1><div className="meta">Verify's review page and its files are drawn in the Workflow model. <button type="button" className="lnk" onClick={() => app.openFile("records/pull-request-body.md")}>Read the pull request as GitHub gets it</button></div><DetailSections app={app} step="review" /></div>;
+    else if (step) return <div className="main" style={{ minHeight: 0 }}><div className="reader noline"><div className="rdr-wrap" ref={app.readerRef}>{React.createElement(QL.StepPages[step], { app })}</div></div></div>;
     else if (reviewDoc) doc = (
       <div className="rdr">
         <h1>{reviewDoc[0]}</h1>
@@ -1563,7 +989,7 @@
       </div>
     );
     const back = s.readFrom || { label: "Back to " + STEP_LABEL[s.route.step] };
-    const hasOutline = lead.length > 0 || details.length > 0;
+    const hasOutline = lead.length > 0;
     // Sections shows or hides the outline: a column at desktop width, a menu on a phone.
     const narrow = app.width <= 640;
     const secOn = hasOutline && (s.secOpen == null ? !narrow : s.secOpen);
@@ -1572,8 +998,6 @@
       <>
         <div className="otl-h">On this page</div>
         {lead.map(([id, l, n]) => <button key={id} type="button" className={s.target === id ? "on" : ""} onClick={() => { if (id === "for-agents" && currentDoc?.agents) app.set((before) => ({ readerAgentsJump: { file, n: (before.readerAgentsJump?.n || 0) + 1 } })); app.jump(id); close && close(); }}>{id === "for-agents" ? <><Icon name="bot" size={13} />{l}</> : l}{n ? <span>{n}</span> : null}</button>)}
-        {details.length ? <div className="otl-g">Also in this document</div> : null}
-        {details.map(([id, l]) => <button key={id} type="button" className={"det" + (s.target === id ? " on" : "")} onClick={() => { app.jump(id); close && close(); }}>{l}</button>)}
       </>
     );
     const closePop = () => app.set({ pop: null });
@@ -1593,7 +1017,6 @@
               {narrow && secOn ? <QL.Popover open onClose={() => app.set({ secOpen: false })} style={{ width: 280, maxHeight: 420, overflow: "auto" }}><nav className="otl otl-pop" aria-label="On this page">{outline(() => app.set({ secOpen: false }))}</nav></QL.Popover> : null}
             </span>
           ) : null}
-          {step === "plan" && !adoptedDoc && !currentDoc ? <Btn sm icon="triangle-alert" onClick={() => app.jump("p-risky")}>1 risky section</Btn> : null}
           <span className="ranchor">
             <Btn sm icon="copy" className="copy" data-pop-anchor aria-label="Copy" aria-haspopup="menu" aria-expanded={s.pop === "rcopy"} onClick={() => app.togglePop("rcopy")}><span className="bl">Copy</span><Icon name="chevron-down" size={13} /></Btn>
             <QL.Popover open={s.pop === "rcopy"} onClose={closePop} style={{ width: 260 }}>
@@ -1801,7 +1224,6 @@
     }, [theme, d.id, canvas, s.artifactCommenting]);
     useEffect(() => { app.set({ artifactCommenting: false, artifactSpot: null }); setSelectedWords(null); }, [d.id]);
     const back = s.readFrom || { label: "Back to " + STEP_LABEL[s.route.step || "plan"] };
-    const agentChip = app.v.agent;
     // A working draft of this task, never the Library's copy: what it drafts on links to that artifact, and Save to library is one step away.
     const base = QL.draftOf(d.id, s);
     const baseRec = base && !base.gone ? (s.lib || []).find((x) => x.id === base.id) : null;
@@ -1868,5 +1290,5 @@
   }
 
   // The interaction cards and shared pieces the page frame and the other pages draw with.
-  Object.assign(QL, { FoldedDoc, QxTop, LoadingState, LoadingRail, HomeLoading, NavLoading, Stage, Reader, ArtifactViewer, ArtifactExportModel, ArtifactManage, BuildView, StepDoc, docPage, PlanDoc, YourTurn, Choices, OwnWords, ImplementStart, BatchCard, YourCall, StoppedCard, ReviewMove, FoldCard, ArtifactInCard, ArtifactFrame, Diagram, Blk, MoreIn });
+  Object.assign(QL, { FoldedDoc, QxTop, LoadingState, LoadingRail, HomeLoading, NavLoading, Stage, Reader, ArtifactViewer, ArtifactExportModel, ArtifactManage, YourTurn, Choices, OwnWords, ImplementStart, BatchCard, ArtifactInCard, ArtifactFrame, Diagram, Blk });
 })();

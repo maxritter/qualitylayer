@@ -48,7 +48,7 @@ explicit selections in the dialog take precedence over those recommendations.
 Both agents use the existing Subagent model fold. GPT-6.2 Sol and Sonnet 5.6
 are the respective defaults for any subagents they start. An approved small
 change normally stays with one agent. A full build may delegate independent
-slices. When work is tightly coupled, the lead keeps it together. The existing
+parts. When work is tightly coupled, the lead keeps it together. The existing
 Build Here action resumes the same session with its current native model and
 effort. Its permissions and approval boundaries stay in force.
 

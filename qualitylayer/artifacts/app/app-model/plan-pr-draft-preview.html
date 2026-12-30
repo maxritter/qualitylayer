@@ -19,7 +19,6 @@
   <link rel="stylesheet" href="page-frame.css">
   <link rel="stylesheet" href="question-choices.css">
   <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="review-workspace.css">
   <link rel="stylesheet" href="marks.css">
   <link rel="stylesheet" href="usage.css">
   <link rel="stylesheet" href="memory-records.css">
@@ -48,7 +47,6 @@
   <script type="text/babel" src="icons.jsx"></script>
   <script type="text/babel" src="data.jsx"></script>
   <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="task-details.jsx"></script>
   <script type="text/babel" src="parts.jsx"></script>
   <script type="text/babel" src="marks.jsx"></script>
   <script type="text/babel" src="usage.jsx"></script>
@@ -64,7 +62,6 @@
   <script type="text/babel" src="agent.jsx"></script>
   <script src="current-agent.js"></script>
   <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="review-workspace.jsx"></script>
   <script type="text/babel" src="App.jsx"></script>
   <script type="text/babel">ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QLApp));</script>
 <template id="draft-template"><dialog id="plan-pr-draft" data-screen-label="Request review" class="pr-draft" aria-labelledby="draft-heading"><header><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8m12 0v-5a5 5 0 0 0-5-5h-1m2-3-3 3 3 3"/></svg><h2 id="draft-heading">Request review</h2><span class="prdraft-spacer"></span><button class="prdraft-close" aria-label="Close draft">✕</button></header><p class="prdraft-meta" id="remote">Bitbucket · billing / gateway</p><div class="prdraft-body"><div class="prdraft-line"><label for="pr-title"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h13M10.5 6v13M7 19h7m1-9h6m-3 0v9"/></svg>Title</label><button class="prdraft-copy" data-copy="pr-title">Copy title</button></div><input id="pr-title" value="Retry-safe billing for gateway requests"><div class="prdraft-line"><label for="pr-description"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 10h12M4 14h16M4 18h9"/></svg>Description</label><button class="prdraft-copy" data-copy="pr-description">Copy description</button></div><textarea id="pr-description" spellcheck="false">## Why

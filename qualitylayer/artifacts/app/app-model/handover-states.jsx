@@ -157,7 +157,7 @@ if (window.QL_SIDEBAR_ROW) (function () {
   function AgentAsks() {
     const { Queue, Row } = QL.HomeParts;
     const tile = QL.projectFacts({ labels: {}, colors: {} }, { id: "web", folder: "billing-web", path: "", color: "teal" });
-    const row = { key: "billing", id: "billing", title: TITLE, project: "web", tile, agent: AGENT, step: "implement", tone: "you", label: "Open " + AGENT, sub: "4 min", work: "Slice 6 of 8", go: () => toast("Opens the task's Terminal tab") };
+    const row = { key: "billing", id: "billing", title: TITLE, project: "web", tile, agent: AGENT, step: "implement", tone: "you", label: "Open " + AGENT, sub: "4 min", work: "Building", go: () => toast("Opens the task's Terminal tab") };
     return <>
       <section className="sr-sec" id="agent-asks-sidebar" data-screen-label="Sidebar row · agent asks in its chat">
         <h2>Sidebar</h2>

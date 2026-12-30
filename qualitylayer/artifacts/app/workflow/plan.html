@@ -21,30 +21,12 @@
 <div style="margin-top:18px"><ul class="l"><li>Early and all at once: the goal, the scope, what people will see, a trade-off you would notice.</li><li>The agent decides everything else itself. A small change may need no question.</li><li>A choice about looks comes with a picture of each option.</li></ul></div></section>
 
 <section><h2>The agreement: 01-plan.md</h2><p class="sub">Half a page is plenty, a few lines for a small change.</p>
-<div class="two"><pre># Billing by usage
-
-## Summary
-Finance can bill an account by its real use.
-
-## Done means
-1. Every billable request counts exactly once.
-2. Finance can switch an account to usage.
-
-## Out
-Prepaid packages.
-
-## Decisions
-Use is counted every five minutes.
-
-## Checks
-**Trust boundary:** the billing API
-**Project checks:** `bun run test` · `bun run lint`</pre>
-<ul class="l"><li><b>Done means</b> is plain sentences somebody can check. Without one, the approval does not open.</li><li><b>Out</b> and <b>Decisions</b> are left away when there is nothing to say.</li><li><b>Checks</b> names the commands QualityLayer runs on the finished code. Your approval covers them, and no others run.</li><li><b>Decided with you</b> and <b>Reviews</b> are written by QualityLayer.</li></ul></div></section>
+<figure class="pic"><img class="lt" src="pictures/agreement-light.webp" alt="The agreement as a document: Summary, Done means as numbered sentences, Out and Decisions."><img class="dk" src="pictures/agreement-dark.webp" alt="The agreement as a document: Summary, Done means as numbered sentences, Out and Decisions."><figcaption>What you read where no page was drawn, or when a page does not open.</figcaption></figure>
+<div style="margin-top:18px"><ul class="l"><li><b>Done means</b> is plain sentences somebody can check. Without one, the approval does not open.</li><li><b>Out</b> and <b>Decisions</b> are left away when there is nothing to say.</li><li><b>Checks</b> stands last: the commands QualityLayer runs on the finished code, and whether the change crosses a trust boundary. Your approval covers both.</li><li><b>Decided with you</b> and <b>Reviews</b> are written by QualityLayer.</li></ul></div></section>
 
 <section><h2>The page</h2>
 <div class="two"><div><h3>What it shows</h3><p>Everything people will see, do or get differently: screens, real examples, before beside after. Few words. How it will be proven is not on it.</p></div>
 <div><h3>When there is none</h3><p>The agent draws a page only where there is something to see or explain. Otherwise you read the agreement, well set. You approve it in the same way.</p></div></div>
-<figure class="pic"><img class="lt" src="pictures/stop-document-light.webp" alt="A stop without its page: the agreement as a document, with the same decision."><img class="dk" src="pictures/stop-document-dark.webp" alt="A stop without its page: the agreement as a document, with the same decision."><figcaption>The agreement as a document: also what you see when a page does not open.</figcaption></figure>
 <h3 style="margin-top:22px">Diagrams</h3><p>The agent writes Mermaid and the App draws it in the colours of your theme. A click on a part shows what it does and its file. Many pages need none, three are the most.</p></section>
 
 <section><h2>Behind this page</h2><p class="sub">Closed rows under the page. One without content is not there.</p>

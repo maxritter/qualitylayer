@@ -68,7 +68,7 @@ or copy handoff. No artificial message is written into the native conversation r
 and nothing is submitted to terminal input until the person explicitly sends it.
 
 Marking is how a person talks to the task's agent about something they see (Max,
-11 November 2026; ask-plan.html, ask-artifact.html, ask-code.html, ask-sent.html).
+11 November 2026; ask-plan.html, ask-artifact.html, ask-sent.html).
 Selecting Plan or Review text, or clicking, dragging or Shift-clicking code line
 numbers in the Review workspace opens a quick field right there. An artifact works
 normally until Edit is chosen. Done or Cancel leaves the page interactive. Selected

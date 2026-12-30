@@ -33,7 +33,7 @@ const STATES = [
   ["verify-permission", "Verify · permission needed"],
   ["verify-refusal", "Verify · independent review could not start"],
   ["build-waiting", "Build session · waiting for Plan approval"],
-  ["outline-build", "Build session · writing the task cards"],
+  ["outline-build", "Build session · reading the plan"],
   ["ready-to-implement", "Plan approved · implementation choice"],
   ["startup", "Native startup trust prompt"],
   ["permission", "Permission in agent"],
@@ -125,7 +125,7 @@ function scenario(state: string) {
       ? "plan"
       : state === "check" || verifying
         ? "verify"
-        : startup ? "discuss" : "outline",
+        : "plan",
     gate: state === "build-waiting" ? { decision: "pending", target: "plan" } : null,
     buildWaiting: buildWaiting ? {agent:"codex",since:now - 180_000} : null,
     helpers: [],
@@ -192,7 +192,7 @@ function scenario(state: string) {
           ? "Running the project checks"
           : ["refusal", "long-refusal", "repeated-refusal"].includes(state)
             ? "Reading the Plan"
-            : "Reading the task cards",
+            : "Reading the plan",
     },
     transcript: now - activityAge,
     cli: null,
@@ -217,7 +217,7 @@ function scenario(state: string) {
         ? "Waiting for permission in Claude Code"
         : state === "check"
           ? "checking the change"
-          : "writing the task cards",
+          : "reading the plan",
       lastActivity: now - activityAge,
       openItems: permission || readyToImplement || state === "build-waiting" ? 1 : 0,
       blocked: permission || startup,
@@ -228,7 +228,7 @@ function scenario(state: string) {
       state === "empty" || verifying
         ? []
         : [
-            { id: "helper-active", parent: null, role: "outline", subject: "Reading the task cards", state: "running", started: now - 60_000, ended: null, doing: "Reading the task cards" },
+            { id: "helper-active", parent: null, role: "research", subject: "Reading the plan", state: "running", started: now - 60_000, ended: null, doing: "Reading the plan" },
             { id: "helper-finished", parent: null, role: "research", subject: "Native answer routes and existing conversation hooks", state: "done", started: now - 600_000, ended: now - 300_000, doing: null },
           ],
     signals,

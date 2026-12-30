@@ -90,7 +90,7 @@
   /**
    * A step's page in this model: one line, and a link to the Workflow model page that draws it. A task has three steps
    * (Plan, Implement, Verify); the model's finer moments open the page of the step they belong to: questions and
-   * research are Plan, the cards Implement, the person's review Verify. Verify has two bodies: the list while agents
+   * research are Plan, the start Implement, the person's review Verify. Verify has two bodies: the list while agents
    * check, the result page once it is yours.
    */
   const THREE = { discuss: "plan", research: "plan", plan: "plan", outline: "implement", implement: "implement", verify: "verify", review: "verify" };
@@ -107,8 +107,7 @@
   };
   // Keyed by the model's moment ids (QL.STEPS); each opens the page of its step.
   QL.StepPages = Object.fromEntries(Object.keys(THREE).map((moment) => [moment, Elsewhere(moment)]));
-  // The review-files proposal keeps its own Review body (review-files.jsx).
-  const Placeholder = QL.StepPages.review;
-  QL.StepPages.review = (props) => (window.QL_REVIEW_FILES_PROPOSAL && QL.ReviewFilesReview ? <QL.ReviewFilesReview {...props} /> : <Placeholder {...props} />);
+  // Code is the App's own (review-files.html); the pages drawn here only name it.
+  QL.openWorkspace = (app) => app.toast("Opens Code · drawn on this model's Code page");
   QL.StepPageParts = { Page, Move, Gist, Part, SFold, Lines };
 })();

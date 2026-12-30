@@ -46,22 +46,14 @@ Use the same folder and project name in both entry paths. Keep the selected dest
 
 Keep Copy prompt visible and disabled until the first input, then show the prompt. Keep the agent choice and availability message visible. Apply the same rule to Chat. Review can start with the current branch.
 
-## 12. Implement · Jump to work in progress
+## 12. Code review · Clarify bulk actions
 
-Offer Show active beside Checklist and put the full current task on its own line. Keep completed work in its original order and leave View diff available.
+Use Mark all viewed and Reset viewed. When filtering, name the affected files. Keep the viewed count visible.
 
-## 13. Verify · Make code review easier to scan
-
-Use the file diff icon with Review the code. Give each summary room for two lines and omit a repeated title. Keep file counts, progress and approval separate.
-
-## 14. Code review · Clarify bulk actions
-
-Use Mark all viewed and Reset viewed. When filtering, name the affected files. Keep the viewed count visible and say what the number on Finish means.
-
-## 15. Agents · Connect Agents and Models
+## 13. Agents · Connect Agents and Models
 
 Label Models in the row, leave launch and repair in More, and use the same icon as the Models page.
 
-## 16. Chat · Separate usage from the model controls
+## 14. Chat · Separate usage from the model controls
 
 Place changed files next to the work status. Label the two readings Week and Context and show their full details on demand.

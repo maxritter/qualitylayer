@@ -151,8 +151,8 @@
     // things that are read apart by their words or place.
     // A diagram, with its kind in words; a risk (shared with status.warn: out of date; watch this); a guard or trust boundary
     "diagram": "chart-network", "risk": "triangle-alert" /* shared with status.warn */, "guard": "shield",
-    // Tasks (the outline's list) and slices (shared with step.outline: the Outline); saved is the check
-    "tasks": "list-todo", "slices": "list-tree" /* shared with step.outline */, "saved": "check",
+    // The agent's own list; saved is the check
+    "tasks": "list-todo", "saved": "check",
     // A held or locked action (shared with readonly: read-only); stopping agents (shared with quit.stop); saving for the team
     "held": "lock" /* shared with readonly */, "stop": "circle-stop" /* shared with quit.stop */, "team.save": "cloud-upload",
     // Who may do what in a shared artifact: can edit, looks right, suggest changes, and the owner
@@ -164,9 +164,9 @@
     "prompt": "clipboard",
     "follow": "bell-plus", "fold.base": "git-merge", "frame.height": "move-vertical", "space.above": "move-vertical", "secret.show": "eye", "secret.hide": "eye-off", "page.source": "code-xml", "commit": "git-commit-horizontal", "find": "search",
     // The step pages' facts (EARLY): what a question or plan card counts and says, with the marks the review added
-    "fact.slices": "list-tree", "fact.tasks": "list-todo", "fact.trust": "shield", "fact.review": "scan-search",
+    "fact.tasks": "list-todo", "fact.trust": "shield", "fact.review": "scan-search",
     "time": "clock", "adds": "circle-plus", "evidence": "clipboard-check" /* not flask-conical: that is the beta channel */, "why": "info",
-    "take.recommended": "thumbs-up", "take.all": "chevrons-right", "age": "history", "after.slice": "corner-down-right",
+    "take.recommended": "thumbs-up", "take.all": "chevrons-right", "age": "history",
     // Diagram kinds (the kind in words beside it): a flow is spline (route is the tour), a sequence, a state, an architecture is blocks (boxes is groups)
     "diagram.flow": "spline", "diagram.sequence": "arrow-right-left", "diagram.state": "waypoints", "diagram.architecture": "blocks",
     "unsure.mark": "circle-dashed", "helper": "bot", "being.written": "loader-circle", "enlarge": "maximize-2" /* the same as fullscreen */,

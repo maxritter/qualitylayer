@@ -558,11 +558,11 @@
   const SESSIONS = [
     // The same four tasks as Home's Running group and the limits popover's "4 sessions running".
     // A watched pull request does not keep its session open: it stops when idle like any other, and a failing check resumes and wakes it.
-    // As the App words a row (sessions-view.ts): the task's step, with the slice while a build works ("Implement 6/11"); the state words (Waits for you, Idle · kept open) are the tooltip.
-    { id: "billing", agent: "codex", task: "Usage-based billing", project: "platform", step: "Implement", state: "work", words: "Working · slice 6 of 11", turn: "now", mb: 310 },
+    // As the App words a row (sessions-view.ts): the task's step; the state words (Waits for you, Idle · kept open) are the tooltip.
+    { id: "billing", agent: "codex", task: "Usage-based billing", project: "platform", step: "Implement", state: "work", words: "Working", turn: "now", mb: 310 },
     { id: "api-keys", agent: "claude", task: "Rotate API keys without downtime", project: "web", step: "Verify", state: "quiet", words: "Idle", turn: "5 h ago", mb: 486, idle: true },
     { id: "webhooks", agent: "codex", task: "Deliver webhooks reliably", project: "web", step: "Verify", state: "quiet", words: "Idle", turn: "12 min ago", mb: 274, idle: true },
-    { id: "queue", agent: "claude", task: "Move jobs to the new queue", project: "infra", step: "Implement", state: "work", words: "Working · slice 4 of 9", turn: "20 s ago", mb: 402 },
+    { id: "queue", agent: "claude", task: "Move jobs to the new queue", project: "infra", step: "Implement", state: "work", words: "Working", turn: "20 s ago", mb: 402 },
   ];
   function SessionsPage({ app }) {
     const [stopped, setStopped] = useState({});
@@ -593,7 +593,7 @@
               <div className={"se-row" + (gone ? " gone" : "")} key={x.task}>
                 <QL.AgentMark agent={x.agent} size={15} />
                 <span className="se-what"><b title={x.task}><button type="button" className="se-open" onClick={() => open(x)}>{x.task}</button></b><span><QL.Tile f={app.v.projectTile(x.project)} xs /> {app.v.projectTile(x.project).label} · last turn {x.turn}</span></span>
-                <span className={"se-state " + (gone ? "quiet" : x.state)}><Mark state={gone ? "open" : x.state} sm /><span>{gone ? "Stopped" : /^Working · slice (\d+) of (\d+)$/.test(x.words) ? x.words.replace(/^Working · slice (\d+) of (\d+)$/, x.step + " $1/$2") : x.step}</span></span>
+                <span className={"se-state " + (gone ? "quiet" : x.state)}><Mark state={gone ? "open" : x.state} sm /><span>{gone ? "Stopped" : x.step}</span></span>
                 {gone ? <button type="button" className="lnk se-mb" onClick={() => open(x)}>Open</button> : <span className="se-mb">{x.mb} MB</span>}
               </div>
             );

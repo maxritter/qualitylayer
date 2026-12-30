@@ -2,7 +2,7 @@
 
 ## The approval opens the build
 
-Approving the Plan records the decision (`gate.json`), the approved version and what lay in the checkout before the build. Nobody declares a build: the session that works on the task next leads it (`build-lead.json`), by its first edit, `progress`, `done` or `task takeover`. Another session that names the task is told where the build runs.
+Approving the Plan records the decision (`gate.json`), the approved version and what lay in the checkout before the build. Nobody declares a build: the session that goes on from the approval leads it (`build-lead.json`), or one that runs `progress`, `done` or `task takeover`. Another session that names the task is told where the build runs.
 
 An approval never stops or interrupts a planner at work. What happens next is the Workflow setting `planHandover`, or the person's pick in the menu beside Approve, saved as `handover` with the decision. A Plan that Verify only or Autonomous approves by itself takes the same way.
 

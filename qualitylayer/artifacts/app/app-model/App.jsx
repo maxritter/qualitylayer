@@ -10,7 +10,6 @@
   if (window.QL_TERMINAL_ATTENTION) T.answers = "terminal";
   const ALL_AGENTS = ["claude", "codex", "pi", "opencode", "cursor", "grok", "antigravity", "copilot"];
   const POINTS = T.doneMeans.filter((p) => p.state !== "withdrawn").length;
-  const LATE = (T.plan.decisions.find((d) => d.late) || {}).id; // the Plan's one late "Your call"
 
   const FLOW = ["new", "discuss-q", "discuss-dm", "research-work", "research-q", "plan-work", "plan-findings", "plan-approve", "outline-work", "now", "impl-need", "impl-checks", "impl-stopped", "verify-work", "review", "pr-open", "pr-threads", "pr-merged"];
   const askedIn = (step) => T.questions.filter((q) => q.step === step);
@@ -21,18 +20,18 @@
   /** The model's moments by step and Shipped, the groups of the State popover (a person's mark on the steps they decide, as the App's track). */
   const PROTO_STAGES = [
     { id: "discuss", n: 1, label: "Plan · questions" }, { id: "research", n: 1, label: "Plan · reading the code" }, { id: "plan", label: "Plan", person: true },
-    { id: "outline", n: 2, label: "Implement · cards" }, { id: "implement", n: 2, label: "Implement" }, { id: "verify", n: 3, label: "Verify" },
+    { id: "outline", n: 2, label: "Implement · start" }, { id: "implement", n: 2, label: "Implement" }, { id: "verify", n: 3, label: "Verify" },
     { id: "review", label: "Verify · your review", person: true }, { id: "shipped", label: "Shipped", done: true },
   ];
   /** The short names of the moments in the State popover; the full label stays the tooltip and the old select's text. */
   const SHORT_STATE = {
-    new: "Task just created", now: "Live, slice 6 of 11", "impl-timing": "Known timing", "discuss-q": "Questions (4)", "discuss-dm": "Complete document", "discuss-small": "Small change", "discuss-handed-back": "Handed back",
+    new: "Task just created", now: "Building", "discuss-q": "Questions (4)", "discuss-dm": "Complete document", "discuss-small": "Small change", "discuss-handed-back": "Handed back",
     "research-work": "Helpers reading", "research-q": "Choices (3)", "research-more-choose": "Tell me more", "research-more-sent": "Tell me more, sent",
     "research-more-waiting": "Tell me more, waiting", "research-more-updated": "Tell me more, rewritten", "research-multi": "Multi-select",
-    "plan-work": "Being written", "plan-findings": "Findings folding in", "plan-decide": "One late choice", "plan-approve": "Ready to approve",
-    "outline-work": "Being written", "outline-outside": "Picked up outside", "impl-start": "Start card", "impl-start-main": "Start on main",
+    "plan-work": "Being written", "plan-findings": "Findings folding in", "plan-approve": "Ready to approve",
+    "outline-work": "Being written", "outline-writing": "Build picked up", "outline-outside": "Picked up outside", "impl-start": "Start card", "impl-start-main": "Start on main",
     "impl-start-light": "Small change", "impl-outside": "Building outside", "impl-outside-waits": "Outside: waits", "impl-outside-stopped": "Outside: stopped",
-    "impl-outside-back": "Back from outside", "impl-stopped": "Stopped", "impl-stopped-need": "Stopped, check queued", "impl-complete": "All slices kept",
+    "impl-outside-back": "Back from outside", "impl-stopped": "Stopped", "impl-stopped-need": "Stopped, check queued",
     "impl-checks": "All checks", "impl-need": "Needs a check", "impl-need-later": "Needs a check, Later", "impl-need-set": "Needs a check, answered",
     "impl-quiet": "Quiet", "impl-fix": "Fixing a check", "verify-work": "Lanes running", "verify-red": "Red check", "verify-recheck": "Rechecking", "verify-need": "Login queued",
     "verify-light": "Small change", "review-open": "Open item first", review: "Two things, approve", "pr-open": "PR open", "pr-threads": "PR threads", "pr-merged": "PR merged",
@@ -93,7 +92,7 @@
       // new artifact now drafts on it. libDeleted keeps what was deleted this session, so Undo and old links can say so.
       lib: QL.libraryFixture("small"), libSize: "small", libDeleted: [], draftBase: {}, libView: "active", libQuery: "", libProject: "", libSort: "changed", libFolded: null, libFoldQ: {}, libShown: {}, libPreview: null, libReturnTo: null, libTarget: null, libFrom: null, libKeep: null, libFail: false,
       shippedOpen: false, archivedOpen: false, archived: false, updateReady: false, updateAge: ["fresh", "waiting", "overdue"].includes(new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("age")) ? new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("age") : "fresh", updateLater: new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("later") === "1", updateGone: false,
-      flash: false, copied: null, copiedLine: null, finishedOpen: false, sliceOpen: null, doneOpen: false, checksOpen: false, bdOpen: false, outcomesAll: false, artifactsAll: false,
+      flash: false, copied: null, copiedLine: null, finishedOpen: false, doneOpen: false, checksOpen: false, outcomesAll: false, artifactsAll: false,
       answers: {}, picked: {}, curQ: null, sent: {}, more: null, reworded: {}, explained: {}, multiOn: null, multiPick: {},
       skim: {}, skimCur: {}, skimAll: {},
       decided: {}, decisionIdx: 0, artifacts: {}, artifactIdx: 0, gateStep: null,
@@ -126,12 +125,12 @@
     if (past("discuss")) p.skim = { dm: all(T.doneMeans, "n") };
     p.decisionIdx = T.plan.decisions.findIndex((d) => d.late);
     // Every engineering decision is documented by the planner; only the late artifact choice is the person's call.
-    p.decided = Object.fromEntries(T.plan.decisions.filter((d) => !d.late || id !== "plan-decide").map((d) => [d.id, d.late ? "agree" : "agent"]));
+    p.decided = Object.fromEntries(T.plan.decisions.map((d) => [d.id, "agent"]));
     p.artifacts = past("plan") || ["plan-findings", "plan-approve"].includes(id) ? des(T.plan.artifacts.length) : {};
     p.artifactIdx = 0;
     if (past("plan") || id === "plan-approve") p.skim = Object.assign({}, p.skim, { fd: all(T.plan.findings, "n"), dm2: all(T.doneMeans, "n") });
     if (id === "plan-findings") p.skim = Object.assign({}, p.skim, { dm2: all(T.doneMeans, "n") });
-    p.gateStep = id === "plan-decide" ? "decisions" : id === "plan-findings" ? "findings" : id === "plan-approve" ? "approve" : null;
+    p.gateStep = id === "plan-findings" ? "findings" : id === "plan-approve" ? "approve" : null;
     p.confirmed = false; p.fineBd = false; p.startBranch = null; p.walkOpen = false; p.light = false; p.handback = false; p.queuedNeed=false; p.queuedLogin=false; p.completed12=false;
     if (momentOf(id).preset) Object.assign(p, momentOf(id).preset);
     // The agent chip and the sidebar follow the moment's agent ("Planned in Claude Code" means Claude Code's session), not one fixed cast.
@@ -182,10 +181,7 @@
       if (window.QL_CAPTURE_PREVIEW) { state.run={...state.run,agent:"claude",phase:"planning",request:"Plan the billing change with me."};state.railTab="agent";state.railWidth=window.QL_TERMINAL_PREVIEW ? 640 : 480; }
       if (window.QL_ATTACHMENT_PREVIEW) { state.run={...state.run,agent:"claude",phase:"planning",request:"Plan the billing change with me."};state.railTab="agent"; }
       if (window.QL_RECOVERY_PREVIEW) { const missing=new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("native")==="missing";state.run=missing?null:{...state.run,state:"starting",recovering:true,nativeSession:"saved-native-conversation"};state.recoveryError=missing?"The native session is gone. Start a fresh run instead.":null;state.railTab="agent";state.railOpen=true; }
-      if(new URLSearchParams(window.QL_PREVIEW_QUERY??location.search).get("card")==="qualification"){state.taskDetail="T16";state.sliceOpen=6;}
       if (view === "artifact") { state.route.artifactName = state.lib.find((item)=>item.name === "app-model").id; state.route.dtab = "agent"; state.navOpen = false; }
-      // The Review workspace opened at a file, as Review the code or a file row opens it (review-files.html).
-      if (window.QL_WORKSPACE_PREVIEW) { state.workspace = { file: new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("file") || null }; state.wsPrev = { navOpen: false, railOpen: true }; state.navOpen = false; state.railOpen = false; }
       if(window.QL_CONVERSATION_FOOTER){state.railOpen=true;state.railTab="agent";state.railWidth=Number(new URLSearchParams(window.QL_PREVIEW_QUERY??location.search).get("sidebar")) || 520;}
       // Focused pages open one state directly: an open ⌘K, the limits popover, a Settings section.
       if (window.QL_PAGE_PRESET) { const p = window.QL_PAGE_PRESET; Object.assign(state, p, p.route ? { route: Object.assign({}, state.route, p.route) } : {}, p.config ? { config: Object.assign({}, state.config, p.config) } : {}); }
@@ -264,21 +260,20 @@
       a.time = since ? fmt.ago(now - since) : "";
       a.mark = { working: "work", waits: "wait", quiet: "quiet", stopped: "stop", done: "done" }[a.state];
       a.role = stage === "implement" || stage === "verify" ? "runs the build" : ["discuss", "research", "plan", "outline"].includes(stage) ? "leads this task" : "led this task";
-      a.now = a.state === "stopped" ? "Its process ended at " + fmt.at(7) + " and nothing is waiting for it. The work so far is kept: slices 1 to 4 are committed, T15 is recorded." : a.state === "quiet" ? "Nothing new for 7 minutes. Its last step: running the full test suite, which took 9 minutes last time." : a.state === "waits" ? "Blocked on you: " + a.words + ". It does nothing meanwhile." : a.state === "done" ? a.words : "Latest step: " + a.words + ".";
+      a.now = a.state === "stopped" ? "Its process ended at " + fmt.at(7) + " and nothing is waiting for it. The work so far is kept." : a.state === "quiet" ? "Nothing new for 7 minutes. Its last step: running the full test suite, which took 9 minutes last time." : a.state === "waits" ? "Blocked on you: " + a.words + ". It does nothing meanwhile." : a.state === "done" ? a.words : "Latest step: " + a.words + ".";
       a.lastStep = a.state === "quiet" ? "7 min ago" : a.state === "stopped" ? fmt.at(8) : "4 s ago";
-      a.waitsOn = a.state === "waits" ? "waits on your answer" : s.moment === "discuss-q" || baseOf(s.moment) === "research-q" ? "your questions are open; it does not wait on them" : baseOf(s.moment) === "impl-need" ? "one external check is unverified and queued for your review; independent work continues" : s.moment === "plan-approve" ? "your approval is open; it writes the task cards meanwhile" : "waits on nothing";
+      a.waitsOn = a.state === "waits" ? "waits on your answer" : s.moment === "discuss-q" || baseOf(s.moment) === "research-q" ? "your questions are open; it does not wait on them" : baseOf(s.moment) === "impl-need" ? "one external check is unverified and queued for your review; independent work continues" : s.moment === "plan-approve" ? "your approval is open" : "waits on nothing";
       a.startedAt = D.T0 - 190 * 60000; a.stoppedAt = a.state === "stopped" ? D.T0 - 7 * 60000 : null;
       if (stage === "implement" && baseOf(s.moment) !== "impl-start") {
-        a.helpers = (baseOf(s.moment) === "impl-need" ? [{ state: "quiet", what: "Slice 8 · external check unverified", when: "queued for your review", sub: "T21 needs a Stripe test key; independent work continues without asking you" }] : []).concat([{ state: "work", what: s.moment === "impl-fix" ? "Fixing · Codex, the build session" : "Building · Codex, the build session", when: s.moment === "impl-fix" ? "proration test" : "slice 6", sub: s.moment === "impl-fix" ? "a mid-cycle downgrade in slice 4 · slice 6 goes on after" : "T16 the Plan and limits page" }, { state: "work", what: "Subagents · 2 the session started", when: "slices 5 and 8", sub: "T14 seat accounts · T20 billing mode at the next cycle" }, { state: "work", what: "Checks · npm test", when: s.moment === "impl-checks" ? "11 min" : "idle", sub: "in the background; your feedback reaches the agent meanwhile" }]);
-        a.finished = "Earlier today: 4 slices were finished"; a.finishedList = [["Slice 4 · tier pricing", "26 min"], ["Slice 3 · the 2 ms budget", "12 min"], ["Slice 2 · retries and outages", "41 min"], ["Slice 1 · one request end to end", "18 min"]];
+        a.helpers = (baseOf(s.moment) === "impl-need" ? [{ state: "quiet", what: "A Stripe test key is missing", when: "queued for your review", sub: "the rest goes on without asking you" }] : []).concat([{ state: "work", what: "Codex, the build session", when: s.moment === "impl-fix" ? "proration test" : "limits.ts", sub: s.moment === "impl-fix" ? "a downgrade in the middle of a cycle" : "Saving a limit on the Plan and limits page" }, { state: "work", what: "Subagents · 2 the session started", when: "2 at work", sub: "seat accounts · the billing mode at the next cycle" }, { state: "work", what: "Checks · npm test", when: s.moment === "impl-checks" ? "11 min" : "idle", sub: "in the background; your feedback reaches the agent meanwhile" }]);
         a.foot = "Implement so far · 3 h 10 min · 344 M tokens · GPT-6.1 Sol, high";
       } else if (stage === "verify" && s.light) {
         // A small change has no Security review and no Second opinion: the one fresh reviewer is the only agent.
-        a.helpers = [{ state: "work", what: "Checking · Claude Code, Sonnet 5.6", when: "point 2", sub: "runs each Done means point against the built change" }];
+        a.helpers = [{ state: "work", what: "Checking · Claude Code, Sonnet 5.6", when: "9 min", sub: "tries each agreed result on the built change" }];
         a.foot = "Verify so far · 9 min";
       } else if (stage === "verify") {
-        // The Security review ran beside the project checks and the scans, so by the review's point 6 it is done.
-        a.helpers = [{ state: "work", what: "Checking · Claude Code, Opus 5.6", when: "point 6", sub: "runs each Done means point against the built change" }, { state: "work", what: "Second opinion · Codex, GPT-6.1 Sol", when: "beside the review", sub: "reads the diff for what would break" }];
+        // The Security review ran beside the project checks and the scans, so it is done by now.
+        a.helpers = [{ state: "work", what: "Checking · Claude Code, Opus 5.6", when: "24 min", sub: "tries each agreed result on the built change" }, { state: "work", what: "Second opinion · Codex, GPT-6.1 Sol", when: "beside the review", sub: "reads the diff for what would break" }];
         a.foot = "Verify so far · 48 min";
       } else if (stage === "discuss") {
         a.helpers = s.moment === "new" ? [] : [{ state: "work", what: "Reading the code · 3 helpers, started early", when: s.moment === "discuss-q" ? "2 min" : "5 min", sub: "They read only the research questions, never your request, so none of your answers holds them up." }, { state: "done", what: "Artifact · 1 mockup", when: "done " + fmt.at(257), sub: "plan-limits, for the question that asked for it" }];
@@ -290,13 +285,13 @@
         a.foot = "Plan so far · 12 min · Opus 5.6 with Sonnet 5.6 helpers";
       } else if (stage === "plan") {
         a.helpers = [{ state: "done", what: "Artifact · " + T.plan.artifacts.length + " mockups", when: "done " + fmt.at(214) }, { state: s.moment === "plan-work" ? "work" : "done", what: "Second opinion · Codex reviews the Plan", when: s.moment === "plan-work" ? "started with the first full draft" : T.plan.findings.length + " findings, all taken", sub: s.moment === "plan-work" || s.moment === "plan-findings" ? "Another vendor reads the Plan for a simpler shape, missed risks and decisions that do not follow. You are told once its findings are folded in." : "Another vendor read the Plan for a simpler shape, missed risks and decisions that do not follow" }]
-          .concat(s.moment === "plan-approve" ? [{ state: "wait", what: "Claude Code · waits for your decision", when: "feedback saved for the agent", sub: "Your chosen build session continues after approval, starting with the task cards." }] : []);
+          .concat(s.moment === "plan-approve" ? [{ state: "wait", what: "Claude Code · waits for your decision", when: "feedback saved for the agent", sub: "Your chosen build session continues after approval." }] : []);
         a.foot = "Plan so far · 43 min · Opus 5.6, high";
       } else if (stage === "outline") {
-        // After the approval the build session the person starts writes the task cards, then builds it.
+        // After the approval the session the person starts builds it.
         a.helpers = s.buildWaiting
-          ? [{ state: "work", what: "Codex · the build session", when: "writing the task cards", sub: "from the approved Plan; it builds as soon as the cards hold." }]
-          : [{ state: "wait", what: "No build session yet", when: "start the build", sub: "The session you start writes the task cards first, then builds." }];
+          ? [{ state: "work", what: "Codex · the build session", when: "reading the Plan", sub: "It builds from the page you approved." }]
+          : [{ state: "wait", what: "No build session yet", when: "start the build", sub: "The session you start builds from the page you approved." }];
         a.foot = "Plan approved · planning took 21 min";
       } else {
         a.helpers = []; a.foot = "Whole task · 7 h 40 min";
@@ -307,11 +302,9 @@
     const resumeCommand = "Using QualityLayer, continue the recorded stage of task " + T.slug;
 
     /* ── derived: the plan gate ── */
-    const decidedAll = !!s.decided[LATE];
-    const artifactsAll = true;
+        const artifactsAll = true;
     const findingsAll = s.moment !== "plan-findings";
-    const dm2All = true;
-    const gateStep = stage === "plan" ? (["plan-work","plan-findings"].includes(s.moment) ? "working" : s.moment === "plan-decide" && !decidedAll ? "decisions" : "approve") : null;
+    const gateStep = stage === "plan" ? (["plan-work","plan-findings"].includes(s.moment) ? "working" : "approve") : null;
 
     const gate = useMemo(() => {
       const pillYou = (text) => ({ text });
@@ -327,26 +320,25 @@
       if (st === "plan" || st === "outline") return null;
       if (st === "implement") {
         const past = cur > 4 || stage === "shipped";
-        const done = past ? T.slices.length : T.slices.filter((x) => x.state === "done").length;
         const starting = baseOf(s.moment) === "impl-start";
-        const items = [{ id: "start", label: starting ? "Start the build" : "Started " + fmt.at(190), state: starting ? "cur" : "done" }, { id: "build", label: "Slices · " + done + " of " + T.slices.length, state: starting ? "next" : past ? "done" : "cur", n: done, of: 8 }, { id: "checks", label: "Checked as it builds", state: past ? "done" : s.moment === "impl-checks" ? "cur" : "next" }, { id: "verify-next", label: "Agents check every point", state: past ? "done" : "next" }];
+        const items = [{ id: "start", label: starting ? "Start the build" : "Started " + fmt.at(190), state: starting ? "cur" : "done" }, { id: "build", label: "Builds the change", state: starting ? "next" : past ? "done" : "cur" }, { id: "checks", label: "Checked as it builds", state: past ? "done" : s.moment === "impl-checks" ? "cur" : "next" }, { id: "verify-next", label: "Agents check every point", state: past ? "done" : "next" }];
         const pill = past ? null : starting ? pillYou("Your turn · start") : s.moment === "impl-stopped" && !s.resumed ? pillYou("Your move · resume Codex") : none;
         return { items, pill, read: { label: "Read the build record", file: "02-implement.md" } };
       }
       if (st === "verify") {
         const past = cur > 5 || stage === "shipped";
-        const items = [{ id: "checks", label: "Done means checked · " + (past || s.moment === "review-open" ? "10 of " + POINTS : s.light ? "1 of 3" : "4 of " + POINTS), state: past ? "done" : "cur" }, { id: "rounds", label: "Round " + (past ? "3" : "1") + " of " + (s.light ? "2" : "3") + " · what stays open goes to your review", state: past ? "done" : "next" }, { id: "review-next", label: "You review the change", state: past ? "done" : "next" }];
+        const items = [{ id: "checks", label: "Done means checked · " + (past || s.moment === "review-open" ? "10 of " + POINTS : s.light ? "1 of 3" : "4 of " + POINTS), state: past ? "done" : "cur" }, { id: "review-next", label: "You review the change", state: past ? "done" : "next" }];
         return { items, pill: past ? null : none, read: { label: "Read the Verify record", file: "agents/03-verify.md" } };
       }
       if (st === "review") {
         if(window.QL_REVIEW_SIMPLIFIED)return {items:[{id:"code",label:"Code review",state:"cur"},{id:"evidence",label:"Checks and outcomes",state:"done"},{id:"approve",label:s.approved?"Approved":"Approve",state:s.approved?"done":"cur"}],pill:s.approved?null:pillYou("Review the change"),read:{label:"Read the Review",file:"07-review.md"}};
         const left = (s.confirmed ? 0 : 1) + (s.fineBd ? 0 : 1);
         const merged = s.moment === "pr-merged";
-        const items = [{ id: "change", label: "What you asked for · " + POINTS + " points", state: "done" }, { id: "confirm", label: "Only you can confirm · " + (s.confirmed ? "done" : "1"), state: s.confirmed ? "done" : "cur" }, { id: "bd", label: "Decided while building · " + T.buildDecisions.length, state: s.fineBd ? "done" : "next" }, { id: "approve", label: merged ? "Merged" : s.approved ? "Approved · pull request open" : "Approve", state: s.approved ? "done" : left === 0 ? "cur" : "next" }];
+        const items = [{ id: "change", label: "What you asked for · " + POINTS + " points", state: "done" }, { id: "confirm", label: "Only you can confirm · " + (s.confirmed ? "done" : "1"), state: s.confirmed ? "done" : "cur" }, { id: "approve", label: merged ? "Merged" : s.approved ? "Approved · pull request open" : "Approve", state: s.approved ? "done" : left === 0 ? "cur" : "next" }];
         return { items, pill: s.moment === "pr-threads" ? pillYou("Your turn · 1 check failing") : s.approved ? null : left ? pillYou("Your turn · " + fmt.plural(left, "thing")) : pillYou("Your turn · approve"), read: { label: "Read the review", file: "03-verify.md" } };
       }
       return null;
-    }, [s, stage, gateStep, agent.name, decidedAll, artifactsAll, findingsAll]);
+    }, [s, stage, gateStep, agent.name, artifactsAll, findingsAll]);
 
     /* ── derived: sidebar, bell, Home ── */
     const openIn = (step) => askedIn(step).filter((q) => !s.answers[q.id]);
@@ -357,10 +349,9 @@
       if (mm === "discuss-q" && openQ) return { words: "Plan · " + fmt.plural(openQ, "question"), action: "Answer", title: agent.name + " asks you " + fmt.plural(openQ, "question"), sub: openIn("discuss")[0].text, step: "discuss" };
       if (mm === "research-q" && openR) return { words: "Plan · " + fmt.plural(openR, "choice"), action: "Answer", title: agent.name + " asks " + fmt.plural(openR, "choice") + " the code leaves open", sub: openIn("research")[0].text, step: "research" };
       if (gateStep === "approve") return {words:"Plan · ready to review",action:"Review",title:"The complete Plan is ready",sub:"Read the Plan, then approve or give feedback",step:"plan"};
-      if (gateStep === "decisions") return {words:"Plan · 1 call left",action:"Decide",title:"One call is left in the Plan",sub:(T.plan.decisions.find((d) => d.late) || {}).title || "Where Finance switches an account's billing mode",step:"plan"};
-      if (mm === "outline-work" && !s.buildWaiting) return { words: "Plan approved · start the build", action: "Start", title: "Start the build", sub: "It writes the task cards from your Plan first, then builds", step: "outline" };
-      if (mm === "impl-start") return { words: "Implement · start it", action: "Start", title: "The cards are ready · start the build", sub: "Copy one command into a fresh session", step: "implement" };
-      if (mm === "impl-stopped" && !s.resumed) return { words: "Session ended · continue with QL", action: "Continue", title: "Codex stopped in slice 6", sub: "Your work is kept · continue using QualityLayer", step: "implement", mark: "stop" };
+      if (mm === "outline-work" && !s.buildWaiting) return { words: "Plan approved · start the build", action: "Start", title: "Start the build", sub: "It builds from the page you approved", step: "outline" };
+      if (mm === "impl-start") return { words: "Implement · start it", action: "Start", title: "The Plan is approved · start the build", sub: "Copy one command into a fresh session", step: "implement" };
+      if (mm === "impl-stopped" && !s.resumed) return { words: "Session ended · continue with QL", action: "Continue", title: "Codex stopped while building", sub: "Your work is kept · continue using QualityLayer", step: "implement", mark: "stop" };
       // A shipped task stays open while its pull request waits on you: a thread, a request for changes or a failing check.
       if (mm === "pr-threads") return { words: "Pull request · 1 check failing", action: "Answer", title: "1 failing check waits on you", sub: "Pull request #412 · answer in your agent", step: "review", since: "25 min" };
       if(window.QL_REVIEW_SIMPLIFIED && ["review","review-open"].includes(mm) && !s.approved)return {words:"Verify · changes and evidence",action:"Review",title:"Review the change",sub:"Code, checks and disclosed open work",step:"review"};
@@ -377,9 +368,9 @@
       if (stage === "discuss") return "Plan · " + (openQ && mm === "discuss-q" ? "working alongside" : "folding your answers in");
       if (stage === "research") return "Plan · " + (mm === "research-work" ? "3 helpers reading the code" : openR ? "working alongside" : "folding your answers in");
       if (stage === "plan") return "Plan · " + (mm === "plan-work" ? "writing the Plan" : mm === "plan-findings" ? "folding in Codex's findings" : mm === "plan-approve" ? "ready for review · feedback answered as it comes" : "ready for review");
-      if (stage === "outline") return s.buildWaiting ? "Implement · Codex writes the cards, then builds" : "Implement · start the build";
-      if (stage === "implement") return "Implement · " + (mm === "impl-checks" ? "running all checks" : mm === "impl-quiet" ? "quiet 7 min" : mm === "impl-stopped" && s.resumed ? "slice 6 of " + T.slices.length : "slice 6 of " + T.slices.length + (mm === "impl-stopped" ? " · T16" : " · 3 under way"));
-      if (stage === "verify") return "Verify · " + (s.light ? "run 1 of 2 · checking 2 of 3" : "run 1 of 2 · checking 6 of " + POINTS);
+      if (stage === "outline") return s.buildWaiting ? "Implement · Codex reads the Plan" : "Implement · start the build";
+      if (stage === "implement") return "Implement · " + (mm === "impl-checks" ? "running all checks" : mm === "impl-quiet" ? "quiet 7 min" : mm === "impl-stopped" && !s.resumed ? "stopped" : "building");
+      if (stage === "verify") return "Verify · " + (s.light ? "checking the change" : "a fresh reviewer reads the change");
       if (stage === "review") return s.approved ? s.reviewShipChoice === "pr" || /^pr-/.test(mm) ? "Pull request · open · checks running" : QL.landingWords(s) : "Verify · waits for your review";
       return "shipped · merged";
     })();
@@ -414,7 +405,7 @@
     // One row per Needs you row, the count the badge shows: teammates' open asks and the replies to yours, in Home's words.
     bell.push(...D.team.asks.filter((a) => !(s.teamAnswered || {})[a.id]).map((a) => ({ id: a.id, title: a.from + " asked you", sub: a.q, when: a.when.replace(" ago", ""), go: () => go({ view: "team" }) })));
     bell.push(...D.team.feed.filter((entry) => entry.text.startsWith("answered your question")).map((entry) => ({ id: "reply-" + entry.task, title: entry.name + " answered you", sub: entry.task + " · " + entry.text.replace("answered your question: ", ""), when: entry.when, go: () => go({ view: "team" }) })));
-    const earlier = [{ title: "Export invoices as CSV shipped", sub: "Pull request opened", when: "yesterday", go: () => app.openTask("csv-export") }, { title: T.title + ": the Plan was approved", sub: "Cut into " + T.outline.sliceCount + " slices · " + T.outline.taskCount + " tasks", when: fmt.ago(D.T0 - T.plan.approvedAt), go: () => go({ view: "task", step: "plan" }) }];
+    const earlier = [{ title: "Export invoices as CSV shipped", sub: "Pull request opened", when: "yesterday", go: () => app.openTask("csv-export") }, { title: T.title + ": the Plan was approved", sub: "Codex builds it", when: fmt.ago(D.T0 - T.plan.approvedAt), go: () => go({ view: "task", step: "plan" }) }];
     const homeNeeds = yourTurn ? [{ title: T.title, sub: yourTurn.words + " · since " + (yourTurn.since || fmt.clock(D.T0 - 3 * 60000)), action: yourTurn.action, mark: yourTurn.mark, project: T.project, go: myRow.go }] : [];
     const homeRunMine = s.moment === "pr-open" ? [{ title: T.title, sub: agentLine + " · GitHub runs the checks", mark: "work", time: "3 min", next: "when a review or a failing check needs you", project: T.project, go: myRow.go }] : stage !== "shipped" && !s.archived && ["working","quiet"].includes(agent.state) ? [{ title: T.title, sub: agentLine + " · " + agent.name + (agent.state === "working" ? " " + agent.words : ""), mark: agent.mark, time: agent.time || fmt.clock(D.T0), next: yourTurn ? yourTurn.words : "when " + agent.name + " asks you to review", project: T.project, go: myRow.go }] : [];
     // The other projects' open tasks that no one waits on run alongside: Home's Running lists them with their project.
@@ -600,7 +591,7 @@
       playFlow: () => { setS((p) => Object.assign({}, p, presetFor("new", p), { moment: "new", flow: true, route: { view: "home", step: "discuss", file: null, tab: "workflow", artifactId: null }, notice: null })); app.toast("The flow starts: a task was just created from your agent. Watch Home."); },
       stopFlow: () => set({ flow: false, flowNext: null }),
       // The build never asks. The one thing that reaches the person mid-build is a need only they can set.
-      simulateAsk: () => { set({ notice: { title: "Codex needs something only you can set", text: "Slice 8 needs a Stripe test key for the usage products. The other slices keep building meanwhile.", sub: T.title + " · Implement · slice 8", action: "Open", go: () => { app.setMoment("impl-need", false); go({ view: "task", step: "implement" }); } } }); },
+      simulateAsk: () => { set({ notice: { title: "Codex needs something only you can set", text: "The invoice preview needs a Stripe test key for the usage products. Everything else goes on meanwhile.", sub: T.title + " · Implement", action: "Open", go: () => { app.setMoment("impl-need", false); go({ view: "task", step: "implement" }); } } }); },
     };
 
     /* ── the flow: the task moves on by itself or on your action ── */
@@ -617,7 +608,7 @@
       else if (mm === "plan-work") sched(6000, "plan-findings");
       else if (mm === "plan-findings") sched(6000,"plan-approve",{title:"The Plan is ready",text:"Codex read this risky Plan and its findings are folded in. Feedback you leave is saved for the agent.",sub:T.title+" · Plan",action:"Review"});
       else if ((baseOf(mm) === "impl-start" && s.waitingStart) || (mm === "outline-work" && s.buildWaiting)) { /* copy handles it */ }
-      else if (mm === "now") sched(10000, "impl-need", { title: "Codex needs something only you can set", text: "Slice 8 needs a Stripe test key for the usage products. The other slices keep building.", sub: T.title + " · Implement", action: "Open" });
+      else if (mm === "now") sched(10000, "impl-need", { title: "Codex needs something only you can set", text: "The invoice preview needs a Stripe test key for the usage products. Everything else goes on.", sub: T.title + " · Implement", action: "Open" });
       else if (mm === "impl-need" && s.needSet) sched(6000, "impl-checks");
       else if (mm === "impl-checks") sched(12000, "impl-stopped", { title: "Codex stopped", text: "Continue using QualityLayer.", sub: T.title + " · Implement", action: "Continue", mark: "stop" });
       else if (mm === "impl-stopped" && s.resumed) sched(8000, "verify-work");
@@ -749,7 +740,6 @@
           <option value="">Agent window…</option>
           {["starting", "folded", "running", "settings", "waiting", "watching", "stopped", "other"].map((id) => <option key={id} value={id}>{id === "settings" ? "settings · accepted turn boundary" : id}</option>)}
         </select>
-        <select aria-label="What the Plan's Your call shows, simulated" value={s.callMedia || "artifact"} onChange={(event)=>app.set({callMedia:event.target.value})}><option value="artifact">Your call shows an artifact · simulated</option><option value="diagram">Your call shows a Mermaid diagram · simulated</option></select>
         <button type="button" onClick={app.simulateAsk}>Simulate: agent needs you</button>
 </section>
 <section className="pm-g"><h3>Agent and usage</h3>
@@ -902,7 +892,6 @@
     else if (s.route.view === "lasting") main = <QL.LastingArtifact app={app} key={s.route.artifactName} />;
     else if (onTask && s.reading && !(window.QL_REVIEW_SIMPLIFIED && s.route.step === "review" && v.stage === "review")) main = <QL.Reader app={app} />;
     // The Plan's questions and reading are documents: with nothing live on them, the step page is the Reader on their file.
-    else if (QL.docPage(app)) main = <QL.Reader app={app} page key={"doc:" + s.route.step} />;
     else main = (
       <div className="stage" key={s.route.view + ":" + s.route.step + ":" + s.route.tab} style={s.reading ? {display:"flex",flexDirection:"column",padding:0,overflow:"hidden"} : undefined}>
         {s.route.view === "home" ? (s.loading ? <QL.HomeLoading app={app} /> : <QL.Home app={app} />) : s.route.view === "team" ? <QL.Team app={app} /> : s.route.view === "settings" ? <QL.Settings app={app} /> : <QL.Stage app={app} />}
@@ -1116,7 +1105,7 @@ window.QL_WNN_MODE ??= "proposed";
     const steps = nav.map(child => React.cloneElement(child, {}, child.props.children, files > 0 ? <button type="button" key="code" className="tb-code-tab" onClick={() => QL.openWorkspace(app, null)}><QL.Icon name="file-diff" size={14} /><span>Code</span><small>{files}</small></button> : null, <button type="button" key="markdown" className="tb-code-tab" onClick={() => app.toast("Opens the step's Markdown file in the page's place")}><span className="md-mark" aria-hidden="true">M↓</span><span>Markdown</span></button>));
     // Beside the decision in the first row: Edit until it is made, and Share (PageActions.tsx). The sections stand at the page's edge.
     const { step } = app.s.route;
-    const stop = (step === "plan" && ["approve", "decisions"].includes(app.v.gateStep)) || (step === "review" && ["review", "shipped"].includes(app.v.stage));
+    const stop = (step === "plan" && app.v.gateStep === "approve") || (step === "review" && ["review", "shipped"].includes(app.v.stage));
     const decided = app.s.approved || app.v.stage === "shipped";
     const tools = stop && !app.s.reading ? <span key="tools" className="tb-page-tools" role="group" aria-label="This page">
       {decided ? null : <QL.Btn sm quiet icon="pencil" aria-label="Edit" title="Edit: rewrite it, or tell the agent what to change" onClick={() => app.toast("The page is edited in place; the Workflow model shows it")} />}

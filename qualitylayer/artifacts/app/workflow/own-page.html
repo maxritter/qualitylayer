@@ -18,9 +18,9 @@
 
 Short enough to read in two minutes.
 
-## Scope
+## Who is affected
 
-Say what changes and what stays as it is.
+Say who notices the change and who does not.
 
 ## Screens (only if the UI changes)
 
@@ -34,13 +34,13 @@ Say what changes and what stays as it is.
 <ul class="l"><li><b>A heading</b><small>A section, in your order. A second # heading groups the ones after it. At most 24.</small></li><li><b>The words under the first heading</b><small>For the whole page: for whom it is, its tone, or “Only these sections” to replace the standard page.</small></li><li><b>The words under it</b><small>What the agent has to answer there.</small></li><li><b>only if …</b><small>The agent may leave the section out.</small></li><li><b>block: …</b><small>A building block says what belongs there. The agent draws it on the page, in the page's own form.</small></li><li><b>A format from an older file</b><small>Read and ignored. The title and the hint still count.</small></li></ul></div></section>
 
 <section><h2>What the agent gets, what you see</h2>
-<table><tbody><tr><td>The agent</td><td>“The people here have their own template for this page. Where it says something else than the text above, it counts”, with your titles and hints, right after how to draw it.</td></tr>
+<table><tbody><tr><td>The agent</td><td>“The people here have their own template for this page. Where it says something else than the text you have, it counts”, with your titles and hints, together with the task’s one text.</td></tr>
 <tr><td>You</td><td>One drawn page with your sections in it, in your order.</td></tr>
 <tr><td>A section is missing</td><td>Nothing waits for it. Ask for it with a comment, or with Request changes.</td></tr>
-<tr><td>Without a page</td><td>The same titles stand in the plain document.</td></tr></tbody></table></section>
+</tbody></table></section>
 
 <section><h2>Which page a section stands on</h2>
-<table><tbody><tr><td>Plan</td><td>On the page before the build</td></tr><tr><td>Implement</td><td>On the page of the next stop. The build itself shows its list</td></tr><tr><td>Verify</td><td>On the result page, and so in the text of the pull request</td></tr></tbody></table></section>
+<table><tbody><tr><td>Plan</td><td>On the page before the build</td></tr><tr><td>Implement</td><td>On the page of the next stop. The build itself shows what the agent does</td></tr><tr><td>Verify</td><td>On the result page, and so in the text of the pull request</td></tr></tbody></table></section>
 
 <section><h2>Where the file lives</h2><p class="sub">The first one found counts, for each stage on its own. A task keeps the version it started with.</p>
 <ol class="s"><li><h3>The factory's own file</h3><p>Named by its stage: <code>x-qualitylayer: { surface: plan, page: pages/plan.md }</code></p></li><li><h3>The repository's</h3><p><code>.qualitylayer/pages/plan.md</code>, <code>implement.md</code>, <code>verify.md</code></p></li><li><h3>Yours, on this machine</h3><p><code>~/.qualitylayer/pages/</code></p></li><li><h3>None of these</h3><p>The standard page. Most teams need no more.</p></li></ol></section>

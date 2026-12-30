@@ -3,49 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="ql:ready-selector" content=".rw-review-files, #review-artifact-actions">
-  <title>Code review files</title>
   <meta name="ql:group" content="Review and verify">
-  <meta name="description" content="App Model proposal for Code Review reading, owner App approval while the agent stays outside, and agent-owned artifact reconciliation. Four complete illustrative files; no approval or message is sent. Source findings, primary references, state queries and verification evidence: review-files-contract.md.">
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="model.css">
-  <link rel="stylesheet" href="onboarding.css">
-  <link rel="stylesheet" href="attention.css">
-  <link rel="stylesheet" href="agent.css">
-  <link rel="stylesheet" href="agent-conversation.css">
-  <link rel="stylesheet" href="artifact-agent.css">
-  <link rel="stylesheet" href="page-frame.css">
-  <link rel="stylesheet" href="question-choices.css">
-  <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="review-workspace.css">
-  <link rel="stylesheet" href="review-files.css">
-  <link rel="stylesheet" href="commit-review.css">
-  <link rel="stylesheet" href="marks.css">
-  <link rel="stylesheet" href="usage.css">
+  <title>Code</title>
+  <meta name="description" content="The task's change in the App's own Code tab: one list of files, their diffs and one menu for how they are read. ?state= view (the menu open), filter (a word in the path), working (while the agent builds), change (a small change), finding (what a reviewer found, on its line). Rules: review-files-contract.md.">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
 </head>
-<body style="margin:0">
-  <div id="root"></div>
-  <script>window.QL_REVIEW_FILES_PROPOSAL=true;window.QL_COMMIT_TIMING=new URLSearchParams(window.QL_PREVIEW_QUERY??location.search).get("state")?.startsWith("commit-")===true;window.QL_WORKSPACE_PREVIEW=!["outside","artifact-reconciling","artifact-current","artifact-conflict","stale-review"].includes(new URLSearchParams(window.QL_PREVIEW_QUERY??location.search).get("state"));window.QL_TASK_WHERE=window.QL_WORKSPACE_PREVIEW?undefined:"terminal";window.QL_LAUNCH_PREVIEW="task";window.QL_MOMENT_PREVIEW="review";window.QL_PAGE_PRESET={navOpen:false,railOpen:new URLSearchParams(window.QL_PREVIEW_QUERY??location.search).get("sidebar")==="open",...(window.QL_WORKSPACE_PREVIEW?{}:{externalAgent:"codex",buildOutside:{agent:"codex",phase:"review",state:"waiting",where:"Terminal",planner:"finished"},where:{plan:"terminal",build:"terminal",planAgent:"claude",buildAgent:"codex"}})};window.module={exports:{}};</script>
-  <script type="text/babel" src="icons.jsx"></script>
-  <script type="text/babel" src="data.jsx"></script>
-  <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="task-details.jsx"></script>
-  <script type="text/babel" src="parts.jsx"></script>
-  <script type="text/babel" src="marks.jsx"></script>
-  <script type="text/babel" src="usage.jsx"></script>
-  <script type="text/babel" src="settings.jsx"></script>
-  <script type="text/babel" src="shell.jsx"></script>
-  <script type="text/babel" src="task.jsx"></script>
-  <script type="text/babel" src="page-frame.jsx"></script>
-  <script type="text/babel" src="pages.jsx"></script>
-  <script type="text/babel" src="onboarding.jsx"></script>
-  <script type="text/babel" src="attention.jsx"></script>
-  <script type="text/babel" src="agent.jsx"></script>
-  <script src="current-agent.js"></script>
-  <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="review-workspace.jsx"></script>
-  <script type="text/babel" src="review-files.jsx"></script>
-  <script type="text/babel" src="App.jsx"></script>
-  <script type="text/babel">ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QLApp));</script>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Code"
+    data-moment="verify" data-open="sidebar-button,label*:Code\, 61"
+    data-states="view=verify filter=verify working=now change=verify-light-ready finding=verify"
+    data-open-view="sidebar-button,label*:Code\, 61,wait:1200,code-view"
+    data-open-filter="sidebar-button,label*:Code\, 61,wait:800,fill:Filter files=meter"
+    data-open-working="wait:800,sidebar-button,label:Code\, 27 files"
+    data-open-change="wait:800,sidebar-button,label:Code\, 4 files"
+    data-with-finding="review" data-open-finding="sidebar-button,label*:Code\, 6,wait:1500,text*:totals.ts">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

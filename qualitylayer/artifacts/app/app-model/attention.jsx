@@ -128,19 +128,18 @@
       "research-q": ["Checking what the change puts at risk", nR ? "7 findings checked" : "Your choices recorded"],
       "plan-work": ["Writing the Plan's decisions", "Findings recorded at " + fmt.at(46)],
       "plan-findings": ["Folding in Codex's " + T.plan.findings.length + " findings", "First full draft saved"],
-      "plan-decide": ["Waits for your call inside the Plan", "Plan drafted · 1 call left"],
       "plan-approve": ["Plan complete · feedback answered as it comes", "Codex's findings folded in"],
-      "outline-work": s.buildWaiting ? ["Codex writes the task cards, then builds", "Plan approved at " + fmt.clock(T.plan.approvedAt)] : ["Nothing builds until you start it", "Plan approved at " + fmt.clock(T.plan.approvedAt)],
+      "outline-work": s.buildWaiting ? ["Codex reads the Plan", "Plan approved at " + fmt.clock(T.plan.approvedAt)] : ["Nothing builds until you start it", "Plan approved at " + fmt.clock(T.plan.approvedAt)],
       "impl-start": ["Nothing builds until you start it", "Plan approved at " + fmt.clock(T.plan.approvedAt)],
-      main: ["Building slice 6 of " + T.slices.length + " · T16 limits · 3 under way", "Slice 4 committed at " + fmt.at(4)],
-      "impl-need": ["Building independent slices · external check queued for Verify", "Slice 4 committed at " + fmt.at(4)],
-      "impl-checks": ["Running all checks · npm test", "Slices 1 to 4 committed"],
-      "impl-quiet": ["Running the tests · no report for 7 min", "Slice 4 committed at " + fmt.at(11)],
-      "impl-stopped": s.resumed ? ["Building slice 6 of " + T.slices.length + " again", "Slices 1 to 4 committed"] : ["Stopped in slice 6 · its work is kept", "Slices 1 to 4 committed"],
-      "impl-fix": ["Fixing the proration test in slice 4 · slice 6 goes on after", "Slices 1 to 4 committed"],
-      "verify-work": [s.light ? "Checking point 2 of 3" : "Checking point 6 of " + POINTS, s.light ? "1 of 3 points checked" : "4 of " + POINTS + " points checked"],
-      "verify-recheck": ["Rechecking point 6 of " + POINTS + " after the fix round", "10 of " + POINTS + " points proven"],
-      "verify-red": ["Checking point 6 of " + POINTS + " · one project check was already red", "4 of " + POINTS + " points checked"],
+      main: ["Saving a limit on the Plan and limits page", "Tier prices committed at " + fmt.at(11)],
+      "impl-need": ["Building · one external check waits for Verify", "Tier prices committed at " + fmt.at(4)],
+      "impl-checks": ["Running all checks · npm test", "Its work so far is committed"],
+      "impl-quiet": ["Running the tests · no report for 7 min", "Tier prices committed at " + fmt.at(11)],
+      "impl-stopped": s.resumed ? ["Building again", "Its work so far is committed"] : ["Stopped while building · its work is kept", "Its work so far is committed"],
+      "impl-fix": ["Fixing the proration test", "Its work so far is committed"],
+      "verify-work": [s.light ? "Checking result 2 of 3" : "Checking result 6 of " + POINTS, s.light ? "1 of 3 points checked" : "4 of " + POINTS + " points checked"],
+      "verify-recheck": ["Rechecking result 6 of " + POINTS + " after the fix round", "10 of " + POINTS + " points proven"],
+      "verify-red": ["Checking result 6 of " + POINTS + " · one project check was already red", "4 of " + POINTS + " points checked"],
       "review-open": ["1 point still fails after the recheck", (POINTS - 2) + " of " + POINTS + " points passed"],
       review: [s.approved ? "Approved" : "Built and verified", (POINTS - 1) + " of " + POINTS + " points passed"],
       "pr-open": ["Checks running", "Pull request #412 opened at " + fmt.at(3)],
@@ -189,7 +188,7 @@
       label = { "discuss-q": "Answer " + fmt.plural(v.openQ, "question"), "research-q": "Answer " + fmt.plural(v.openR, "choice"), "outline-work": "Start the build", "impl-start": "Start the build", "impl-stopped": "Continue", "impl-need": "Add the Stripe key", "pr-threads": "Answer 2 threads", review: "Review the change", "review-open": "Settle the open point" }[mm] || (v.gateStep === "decisions" ? "Make the last call" : "Review the Plan");
       // A task whose agent runs outside the App: the move is the same, made where that agent runs.
       if (s.taskWhere === "terminal") { label = label + " in your own agent"; sub = a.name + " asks there · the App follows along"; }
-      else sub = mm === "impl-need" ? "The other slices keep building" : mm === "discuss-q" || mm === "research-q" ? "The agent works alongside" :mm === "impl-stopped" ? "Stopped " + fmt.ago(now - (D.T0 - 7 * MIN)) + " ago · work kept" : "Waiting " + (y.since || fmt.ago(now - (D.T0 - 3 * MIN))) + " · " + inStep;
+      else sub = mm === "impl-need" ? "The rest of the build goes on" : mm === "discuss-q" || mm === "research-q" ? "The agent works alongside" :mm === "impl-stopped" ? "Stopped " + fmt.ago(now - (D.T0 - 7 * MIN)) + " ago · work kept" : "Waiting " + (y.since || fmt.ago(now - (D.T0 - 3 * MIN))) + " · " + inStep;
     } else if (shipped) { tone = "done"; label = "Merged"; sub = "Plan to merged in 9 h 05 min"; }
     /* Approved reads as done (Max, 10 November 2026): the task leaves Needs you and Running at the click, whether or not an agent is
        there to apply the approval, and stands under Recently finished (ShippedLately below draws its row). */
@@ -206,8 +205,8 @@
     // A saved review waits for you until its agent works on it again (model-lists.ts reviewReady).
     "usage-review": { step: "review-task", tone: "you", label: "Review ready", work: "Saved", sinceMin: 1, sub: () => "1 min" },
     "api-keys": { step: "review", tone: "done", label: "Pull request #88", work: "3 of 5 checks passed", checkpoint: "You approved the change", sinceMin: 26, sub: () => "You're told if a review or a check needs you" },
-    webhooks: { step: "verify", tone: "quiet", label: "Codex quiet", work: "Checking point 7 of 12 · the retry backoff", checkpoint: "6 of 12 points passed · service check queued for final review", sinceMin: 41, sub: () => "No report since " + fmt.at(12) + " · its process is alive" },
-    queue: { step: "implement", tone: "work", label: "Claude Code working", work: "Building slice 4 of 9 · jobs drain from the old queue", checkpoint: "Slice 3 committed at " + fmt.at(9), sinceMin: 40, sub: (now) => fmt.min(now - (D.T0 - 40 * MIN)) + " in Implement · last report 20 s ago" },
+    webhooks: { step: "verify", tone: "quiet", label: "Codex quiet", work: "Checking result 7 of 12 · the retry backoff", checkpoint: "6 of 12 points passed · service check queued for final review", sinceMin: 41, sub: () => "No report since " + fmt.at(12) + " · its process is alive" },
+    queue: { step: "implement", tone: "work", label: "Claude Code working", work: "Draining the jobs of the old queue", checkpoint: "The dual write committed at " + fmt.at(9), sinceMin: 40, sub: (now) => fmt.min(now - (D.T0 - 40 * MIN)) + " in Implement · last report 20 s ago" },
   };
   // A Chat in the sample sidebar has no step, so Home lists only the workflow tasks here.
   const OTHER_IDS = new Set(Object.keys(OTHER));
@@ -455,8 +454,8 @@
   // Teammates' shared tasks, illustrative. A teammate's task opens read-only: only its owner approves, stops or resumes it.
   const THEIRS = [
     { id: "t-provision", title: "Provision users from the identity provider", owner: "Anna Keller", initials: "AK", agent: "Codex", project: "platform", step: "plan", ask: "a1", work: "Plan complete · 6 decisions, 1 diagram", checkpoint: "Second opinion folded in", sinceMin: 52 },
-    { id: "t-routing", title: "Queue routing interface", owner: "Ben Ortiz", initials: "BO", agent: "Claude Code", project: "infra", step: "verify", tone: "work", label: "Claude Code working", work: "Checking point 8 of 11", checkpoint: "7 of 11 points passed", sinceMin: 64, report: "30 s ago" },
-    { id: "t-audit", title: "Audit log export", owner: "Ben Ortiz", initials: "BO", agent: "Codex", project: "web", step: "implement", tone: "stop", label: "Stopped · Ben's move", work: "Stopped in slice 3 of 6 · its work is kept", checkpoint: "Slices 1 and 2 committed", sinceMin: 95, stopped: 20 },
+    { id: "t-routing", title: "Queue routing interface", owner: "Ben Ortiz", initials: "BO", agent: "Claude Code", project: "infra", step: "verify", tone: "work", label: "Claude Code working", work: "Checking result 8 of 11", checkpoint: "7 of 11 points passed", sinceMin: 64, report: "30 s ago" },
+    { id: "t-audit", title: "Audit log export", owner: "Ben Ortiz", initials: "BO", agent: "Codex", project: "web", step: "implement", tone: "stop", label: "Stopped · Ben's move", work: "Stopped while building · its work is kept", checkpoint: "Its work so far is committed", sinceMin: 95, stopped: 20 },
   ];
   const DRAFTED = { a1: "Fifteen minutes is fine for most removals, but not for someone who just left the company. Suggest: keep the 15-minute sync, and let an admin end a user's sessions at once from the account page. Worth one line in the Plan saying so." };
 
@@ -579,7 +578,7 @@
   const TEAM_ROWS = [
     { id: "r-provision", title: "Provision users from the identity provider", owner: "Anna Keller", initials: "AK", group: "backend", at: 2, yours: true, line: "Plan · waits on you", task: "t-provision" },
     { id: "r-routing", title: "Queue routing interface", owner: "Ben Ortiz", initials: "BO", group: "backend", at: 5, line: "Verify · checking 8 of 11", task: "t-routing" },
-    { id: "r-audit", title: "Audit log export", owner: "Ben Ortiz", initials: "BO", group: "billing", at: 4, line: "Implement · stopped in slice 3 of 6", task: "t-audit" },
+    { id: "r-audit", title: "Audit log export", owner: "Ben Ortiz", initials: "BO", group: "billing", at: 4, line: "Implement · stopped", task: "t-audit" },
     { id: "r-billing", title: "Usage-based billing", owner: "Sam Rivera", initials: "SR", you: true, group: "billing", at: 4, line: "Implement 5/7" },
   ];
   const LARGE_ROWS = (() => {

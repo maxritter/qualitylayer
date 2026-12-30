@@ -59,15 +59,12 @@
     queue: () => window.QL_SES_NOTIFY ? { state: "stop", mark: "stop", line: "Stopped early · Continue", todo: [], helpers: [] } : ({
       state: "work", mark: "work", line: "Running bun test · 40 s",
       todo: [
-        ["done", "Slice 1 · queue client and config"],
-        ["done", "Slice 2 · dual-write new jobs"],
-        ["done", "Slice 3 · drain the old queue"],
-        ["now", "Slice 4 · jobs drain from the old queue"],
-        ["next", "Slice 5 · retry and dead letters"],
-        ["next", "Slice 6 · switch the readers"],
-        ["next", "Slice 7 · remove the old client"],
-        ["next", "Slice 8 · dashboards"],
-        ["next", "Slice 9 · runbook"],
+        ["done", "Queue client and config"],
+        ["done", "Dual-write new jobs"],
+        ["now", "Drain the jobs of the old queue"],
+        ["next", "Retry and dead letters"],
+        ["next", "Switch the readers"],
+        ["next", "Remove the old client"],
       ],
       helpers: [{ n: 2, kind: "general-purpose", model: "Sonnet 5.6" }],
     }),
@@ -180,7 +177,7 @@
           </div> : <p><b>● Update</b>(services/reports/usage-export.ts)<br/><span className="cc-muted">  ⎿ {stopped || idle ? "Interrupted · What should Claude do instead?" : "Writing…"}</span></p>}
           {stopped ? <p className="cc-muted">Claude Code ended. The Chat stays; Continue session in the agent’s menu continues it.</p> : null}
         </div>
-        <div className="cc-ql"><b>QL ○ Chat</b><span>{needs ? "Waits for your answer" : stopped ? "Session ended" : "No steps · ask for a plan, slices or checks"}</span><small>d: Details</small></div>
+        <div className="cc-ql"><b>QL ○ Chat</b><span>{needs ? "Waits for your answer" : stopped ? "Session ended" : "Ask for a plan or for checks"}</span><small>d: Details</small></div>
         <div className="cc-input">❯ <span>Message Claude Code</span></div>
         <div className="cc-status"><span className="cc-cyan">platform</span> · <span className="cc-yellow">Opus 5.6 ⚡high</span><br/><span className="cc-blue">◔ 18% · 180K ctx</span> · <span className="cc-green">$0.84</span> · <span className="cc-purple">main</span></div>
         <div className="cc-help">? for shortcuts</div>
@@ -290,7 +287,7 @@
           {r && state === "stopped" ? <p><b>●</b> {r.reply}</p> : null}
           {after}
         </div>
-        <div className="cc-ql"><b>QL ○ Chat</b><span>{state === "stopped" ? "Session ended" : "No steps · ask for a plan, slices or checks"}</span><small>d: Details</small></div>
+        <div className="cc-ql"><b>QL ○ Chat</b><span>{state === "stopped" ? "Session ended" : "Ask for a plan or for checks"}</span><small>d: Details</small></div>
         <div className="cc-input">{claude ? "❯" : "›"} <span>Message {name}</span></div>
         {claude ? <div className="cc-status"><span className="cc-cyan">{chat.project}</span> · <span className="cc-yellow">{chat.model} ⚡{chat.effort.toLowerCase()}</span><br/><span className="cc-blue">◔ 2% · 18K ctx</span> · <span className="cc-green">$0.03</span> · <span className="cc-purple">{chat.branch}</span></div> : null}
         <div className="cc-help">? for shortcuts</div>
@@ -381,29 +378,6 @@
     { icon: "shapes", what: "1 artifact", detail: "usage-export-columns" },
     { icon: "git-commit-horizontal", what: "The changes so far", detail: "5 files on the current branch" },
   ];
-  if (!recovery && !window.QL_CHAT_TOUR_REUSE) {
-    const files=[
-      ["services/reports/usage-export.ts","changed",68,16,""],
-      ["services/reports/usage-export.test.ts","changed",31,0,""],
-      ["src/export/account-filter.ts","changed",12,6,""],
-      ["src/export/types.ts","changed",5,4,""],
-      ["docs/export.md","changed",4,4,""],
-    ];
-    const text={
-      [files[0][0]]:"import { activeDuring } from '../../src/export/account-filter'\n\nexport function usageExport(accounts, period) {\n  const included = accounts.filter(account => activeDuring(account, period))\n  return included.map(account => ({\n    id: account.id,\n    archivedOn: account.archivedAt ?? null,\n    requests: account.requestsIn(period),\n  }))\n}\n",
-      [files[1][0]]:"import { expect, test } from 'bun:test'\nimport { usageExport } from './usage-export'\n\ntest('includes accounts archived during the period', () => {\n  const account = { id: 'sandbox', archivedAt: 20, requestsIn: () => 3180 }\n  expect(usageExport([account], { start: 1, end: 31 })).toHaveLength(1)\n})\n",
-      [files[2][0]]:"export function activeDuring(account, period) {\n  return account.archivedAt == null || account.archivedAt >= period.start\n}\n",
-      [files[3][0]]:"export type ExportRow = {\n  id: string\n  archivedOn: string | null\n  requests: number\n}\n",
-      [files[4][0]]:"# Account exports\n\nExports include accounts archived during the reporting period.\nThe Archived on column keeps their status visible.\n",
-    };
-    const diffs=Object.fromEntries(files.map(([path])=>[path,[["hunk","@@ illustrative Chat hunk @@",null,null],...text[path].trimEnd().split("\n").map((line,n)=>["add",line,null,n+1])]]));
-    window.QL_CHAT_REVIEW_FIXTURE={main:files[0][0],changed:files[1][0],test:files[1][0],doc:files[4][0],rows:files,text,diffs,readOnly:true,
-      groups:[{title:"Decided on the way, outside any slice",files}],
-      parts:[{id:"working",label:"Latest edit",meta:files[0].slice(1),full:text[files[0][0]].trimEnd().split("\n"),diff:diffs[files[0][0]]}],
-      notes:Object.fromEntries(files.map(([path])=>[path,"Changed in this Chat"])),
-      rendered:<article className="rf-markdown"><h1>Account exports</h1><p>Exports include accounts archived during the reporting period.</p><p>The Archived on column keeps their status visible.</p></article>};
-  }
-
   /* ── The Chat's parts of the shared task header (shell.jsx TopBar): its view switch, its agent and Convert to task ── */
 
   // Conversation or Terminal, right after the title: a Chat has no steps or right sidebar to hold the switch.
@@ -526,7 +500,6 @@
         <QL.ChatConversation app={app} />
       </div>
       <ChatArchiveAsk app={app} />
-      {app.s.workspace && QL.ReviewFilesWorkspace ? <QL.ReviewFilesWorkspace app={app}/> : null}
     </div>;
   }
 

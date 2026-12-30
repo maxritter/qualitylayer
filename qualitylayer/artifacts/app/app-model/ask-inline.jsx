@@ -61,7 +61,6 @@
     const blk = node.closest(".blk");
     return { place: "Plan › " + heading, section: blk ? blk.id : "plan" };
   }
-  const codeQuote = (rows) => rows.map((r) => r.querySelector(".rw-c:last-of-type")?.textContent || "").filter((t) => t.trim()).join("\n").trim();
   const rectsOf = (range) => [...range.getClientRects()].filter((r) => r.width > 1).map((r) => ({ x: r.left, y: r.top, w: r.width, h: r.height }));
 
   // What the agent receives, as the composer sends it (App.jsx contextMessage). Files are saved to the task's
@@ -155,48 +154,19 @@
       addEventListener("message", on); return () => removeEventListener("message", on);
     }, []);
 
-    // Plan: a text selection inside the reader. Code: a click or drag on the line numbers, or a selection across code rows.
+    // Plan: a text selection inside the reader. (Code asks in the App itself, review-files.html.)
     useEffect(() => {
-      let drag = null;
-      const rowsOf = (file, a, b) => [...file.querySelectorAll(".rw-r[data-code-line]")].filter((r) => { const n = +r.dataset.codeLine; return n >= Math.min(a, b) && n <= Math.max(a, b); });
-      const markRows = (rows) => { markClear(); rows.forEach((r) => r.classList.add("ai-line")); };
-      const openCode = (file, a, b) => {
-        const rows = rowsOf(file, a, b); if (!rows.length) return;
-        markRows(rows);
-        const lo = Math.min(a, b), hi = Math.max(a, b), path = file.getAttribute("aria-label") || "file";
-        const last = rows[rows.length - 1].getBoundingClientRect(), first = rows[0].getBoundingClientRect();
-        openAsk({ kind: "code", page: path, place: path.replace(/^.*\//, "") + " › " + (lo === hi ? "Line " + lo : "Lines " + lo + "–" + hi), lines: lo === hi ? String(lo) : lo + "–" + hi, section: "line-" + lo, quote: codeQuote(rows), point: { x: first.left + 110, y: last.bottom + 6 }, rects: [] });
-      };
-      const down = (event) => {
-        const n = event.target.closest(".rw-n"), row = n?.closest(".rw-r[data-code-line]");
-        if (!row || event.button !== 0) return;
-        event.preventDefault();
-        const file = row.closest(".rw-file") || document;
-        const from = event.shiftKey && drag?.file === file ? drag.from : +row.dataset.codeLine;
-        drag = { file, from, to: +row.dataset.codeLine, active: true };
-        markRows(rowsOf(file, drag.from, drag.to));
-      };
-      const over = (event) => { if (!drag?.active) return; const row = event.target.closest(".rw-r[data-code-line]"); if (row && drag.file.contains(row)) { drag.to = +row.dataset.codeLine; markRows(rowsOf(drag.file, drag.from, drag.to)); } };
       const up = (event) => {
-        if (drag?.active) { drag.active = false; openCode(drag.file, drag.from, drag.to); return; }
         if (pop.current?.contains(event.target)) return;
         const sel = window.getSelection(); const quote = sel?.toString().trim();
         if (!quote || !sel.rangeCount) return;
         const range = sel.getRangeAt(0), node = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
-        const codeRows = [...document.querySelectorAll(".rw-r[data-code-line]")].filter((r) => sel.containsNode(r, true));
-        if (codeRows.length) { const file = codeRows[0].closest(".rw-file"); openCode(file, +codeRows[0].dataset.codeLine, +codeRows[codeRows.length - 1].dataset.codeLine); return; }
         if (!node?.closest(".rdr")) return;
         const rects = rectsOf(range), last = rects[rects.length - 1] || { x: 0, y: 0, h: 0 };
         openAsk(Object.assign({ kind: "plan", page: "01-plan.md", quote: clip(quote, 600), point: { x: rects[0].x, y: last.y + last.h + 6 }, rects }, planPlace(node)));
       };
-      // The existing per-line Ask agent button opens the same field (keyboard path: focus a row, Enter).
-      const click = (event) => {
-        const b = event.target.closest(".rw-ask-agent"); if (!b) return;
-        event.preventDefault(); event.stopPropagation();
-        const row = b.closest(".rw-r[data-code-line]"); openCode(row.closest(".rw-file") || document, +row.dataset.codeLine, +row.dataset.codeLine);
-      };
-      document.addEventListener("mousedown", down, true); document.addEventListener("mouseover", over); document.addEventListener("mouseup", up); document.addEventListener("click", click, true);
-      return () => { document.removeEventListener("mousedown", down, true); document.removeEventListener("mouseover", over); document.removeEventListener("mouseup", up); document.removeEventListener("click", click, true); };
+      document.addEventListener("mouseup", up);
+      return () => document.removeEventListener("mouseup", up);
     }, []);
 
     /* Prototype states. ?mark= open · sending · sent · queued · failed · terminal; &attach= 1 · many · paste
@@ -337,14 +307,6 @@
         if (area === "text") return artifactAsk({ kind: "text", quote: got.text, rects: got.rects, section: got.section, sectionId: got.sectionId }, iframe);
         return artifactAsk({ kind: "spot", x: got.rect.x + got.rect.w * 0.7, y: got.rect.y + got.rect.h / 2, section: got.section, sectionId: got.sectionId, own: got.own }, iframe);
       });
-    }
-    if (kind === "code") {
-      const file = document.querySelector(".rw-file"); const rows = file ? [...file.querySelectorAll(".rw-r[data-code-line]")].filter((r) => [10, 11].includes(+r.dataset.codeLine)) : [];
-      if (rows.length < 2) return null;
-      rows[1].scrollIntoView({ block: "center" });
-      rows.forEach((r) => r.classList.add("ai-line"));
-      const path = file.getAttribute("aria-label"), first = rows[0].getBoundingClientRect(), last = rows[1].getBoundingClientRect();
-      return { kind, page: path, place: path.replace(/^.*\//, "") + " › Lines 10–11", lines: "10–11", section: "line-10", quote: codeQuote(rows), point: { x: first.left + 110, y: last.bottom + 6 }, rects: [] };
     }
     return null;
   };

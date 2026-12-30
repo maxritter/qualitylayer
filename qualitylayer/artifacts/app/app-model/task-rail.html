@@ -18,7 +18,6 @@
   <link rel="stylesheet" href="handoff-request.css">
   <link rel="stylesheet" href="marks.css">
   <link rel="stylesheet" href="usage.css">
-  <link rel="stylesheet" href="review-workspace.css">
   <meta name="ql:ready-selector" content="#root .ql .main">
   <style>
     .shortcut-proposal{max-width:760px;margin:24px auto;padding:0 24px 24px;font:14px/1.6 Geist,system-ui,sans-serif;color:#171717;background:#fff}
@@ -69,7 +68,6 @@
   <!-- Sample: the receipts Chat reads "Your turn", so here it sits with the tasks that need you. -->
   <script type="text/babel">const receipts = QL.data.projectTasks.find((t) => /offline receipts/.test(t.title)); if (receipts) Object.assign(receipts, { group: "you", mark: "you" });</script>
   <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="task-details.jsx"></script>
   <script type="text/babel" src="parts.jsx"></script>
   <script type="text/babel" src="marks.jsx"></script>
   <script type="text/babel" src="usage.jsx"></script>
@@ -83,7 +81,6 @@
   <script type="text/babel" src="agent.jsx"></script>
   <script src="current-agent.js"></script>
   <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="review-workspace.jsx"></script>
   <script type="text/babel" src="App.jsx"></script>
   <script type="text/babel">ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QLApp));</script>
 </body>

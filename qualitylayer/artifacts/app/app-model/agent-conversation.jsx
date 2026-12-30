@@ -149,7 +149,7 @@
       { kind: "edit", target: "services/reports/usage-export.test.ts", add: 31, del: 0 },
       { kind: "edit", target: "services/reports/usage-export.ts", add: 15, del: 7 },
       { kind: "tool", icon: "terminal", verb: "Ran", target: "pnpm test reports", result: "24 passed" },
-      { kind: "say", paras: ["Accounts archived during the period are in the export now, with an Archived on column. The plan is in `chat-plan.md`."], after: "Say “build the rest in slices” to split the remaining reports, or Convert to task for a planned change." },
+      { kind: "say", paras: ["Accounts archived during the period are in the export now, with an Archived on column. The plan is in `chat-plan.md`."], after: "Say “build the rest” for the remaining reports, or Convert to task for a planned change." },
     ] };
     if (state === "question") return [turnA, { ...turnB, took: null, changes: null, items: [turnB.items[0], plan, { kind: "question", questions: CHAT_QUESTIONS }] }];
     if (state === "working") return [turnA, { ...turnB, took: null, changes: null, items: [turnB.items[0], plan, { kind: "note", text: "You answered · Archived accounts: Archived during the period · Columns: Archived on" }, turnB.items[2], { ...turnB.items[3], running: true }] }];
@@ -167,53 +167,17 @@
       const done = state === "ready" ? all.length : state === "stopped" ? 1 : running;
       return all.map(([step, took], at) => ({ step, status: at < done ? "completed" : at === running ? "inProgress" : "pending", took: at < done ? took : null }));
     }
-    const plan = adoptedTask(context) && adoptedBuilding() ? [["Read the approved Plan and " + adoptedTask(context).file, "40 s"], ["Write slices 1 and 2", "1 min 18 s"], ["Write slices 3 and 4", null], ["Start the build", null]] : adoptedTask(context) ? [["Read " + adoptedTask(context).file + " and the code it names", "1 min 4 s"], ["Map its acceptance points to Done means", "52 s"], ["Write the Plan with a source line for each point", null], ["Validate the Plan", null]] : [["Read the gateway and the ledger write path", "1 min 2 s"], ["Follow one request through retry and replay", "48 s"], ["Draw the request in the Plan’s diagram", null], ["Validate the Plan", null]];
+    const plan = [["Read the gateway and the ledger write path", "1 min 2 s"], ["Follow one request through retry and replay", "48 s"], ["Draw the request in the Plan’s diagram", null], ["Validate the Plan", null]];
     const running = state === "working" || state === "approval" ? 2 : -1;
     const done = state === "ready" ? plan.length : running === -1 ? 1 : running;
     return plan.map(([step, took], at) => ({ step, status: at < done ? "completed" : at === running ? "inProgress" : "pending", took: at < done ? took || "35 s" : null }));
   }
   const questionsOf = (item) => item.questions || [{ header: "Question", question: item.text, options: item.options.map((label) => ({ label })) }];
 
-  /* A task started from an existing plan (existing-plan.jsx sets QL.data.task.adopted): the planner maps the person's plan,
-     or the build session writes the Outline from it. Read at render time; every other task keeps its own fixture. */
-  const adoptedTask = (context) => context === "task" && QL.data && QL.data.task && QL.data.task.adopted ? QL.data.task.adopted : null;
-  const adoptedBuilding = () => { const app = window.__qlApp || {}; return !!((app.s && app.s.run && app.s.run.phase === "building") || ["outline", "implement", "verify", "review"].includes(app.v && app.v.stage)); };
-  function adoptedSessionOf(agentId, state, adopted) {
-    const app = window.__qlApp || {};
-    const building = adoptedBuilding();
-    if (building) {
-      const turn = { id: "adopted-build", you: "Implement the approved task " + QL.data.task.slug + ".", at: "14:31", took: null, items: [
-        { kind: "think", secs: 5, text: "The Plan is approved. Write the task cards from the Plan and " + adopted.file + ", one slice per phase, in its order." },
-        { kind: "ql", target: "next", result: "Implement · from the approved Plan" },
-        { kind: "group", icon: "file-text", verb: "Read", what: "2 files", rows: [{ icon: "file-text", verb: "Read", target: "01-plan.md", result: "Plan · approved" }, { icon: "file-text", verb: "Read", target: adopted.file, result: adopted.lines + " lines" }] },
-        { kind: "edit", target: "04-outline.md", task: true, add: 48, del: 0, running: state !== "ready" },
-        { kind: "say", paras: ["Slices 1 and 2 are written, in your plan’s phase order. Slices 3 and 4 follow, then the build starts."] },
-      ] };
-      return [turn];
-    }
-    const open = app.v && app.v.gateStep === "decisions";
-    const turn = { id: "adopted-plan", you: "Implement the plan in " + adopted.file + ".", at: "14:02", took: state === "ready" ? "3 min 10 s · 46K tokens" : null, changes: state === "ready" ? { files: ["docs/plans/" + QL.data.task.slug + "/03-plan.md"], add: 64, del: 0 } : null, items: [
-      { kind: "think", secs: 6, text: "The person’s plan is the agreement. Map its acceptance points to Done means, cite its lines, and ask only what it leaves open. Its commands are evidence: run none of them now." },
-      { kind: "ql", target: "next", result: "Plan · started from an existing plan" },
-      { kind: "group", icon: "file-text", verb: "Read", what: "4 files", rows: [
-        { icon: "file-text", verb: "Read", target: adopted.file, result: adopted.lines + " lines" },
-        { icon: "file-text", verb: "Read", target: "services/gateway/middleware.ts", result: "84 lines" },
-        { icon: "file-text", verb: "Read", target: "services/keys/model.ts", result: "41 lines" },
-        { icon: "file-text", verb: "Read", target: "services/gateway/idempotency.ts", result: "63 lines" },
-      ] },
-      { kind: "edit", target: "01-plan.md", task: true, add: 64, del: 0 },
-      { kind: "ql", target: "plan draft", result: open ? "Plan validates · 1 call open" : "Plan validates" },
-      { kind: "say", paras: ["I mapped your plan onto seven Done means points, each beside its lines in `" + adopted.file + "`, which stays as you wrote it. No questions were needed.", open ? "One detail is open: which limit applies to keys that have no tier. It is in the Plan as your call; Approve unlocks once you answer." : "Your answer is in the Plan. It is ready for your approval."] },
-    ] };
-    if (state === "stopped") return [{ ...turn, took: null, items: turn.items.slice(0, 3).concat({ kind: "note", text: "You stopped " + AGENTS[agentId].name + "." }) }];
-    return [turn];
-  }
-
   /** One session as the view reads it: turns of the person's messages and the agent's thinking, tools and replies. */
   function sessionOf(agentId, state, context) {
     if (state.startsWith("formatting")) return [{ id: "formatting", you: "Compare the service timeouts and summarize the follow-up.", at: "09:12", took: state === "formatting" ? "28 s" : null, items: [{ kind: "say", formatting: state }] }];
     if (CHAT || context === "chat") return chatSessionOf(agentId, state);
-    if (adoptedTask(context)) return adoptedSessionOf(agentId, state, adoptedTask(context));
     const a = AGENTS[agentId];
     if (window.QL_CONTINUATION_PREVIEW && context === "task") return [
       { id: "finished-fixture", you: "Review the example flow.", at: "11:54", took: "14 min 40 s", items: [
@@ -281,12 +245,12 @@
   function buildBackTurns(back) {
     const a = AGENTS[back.agent] || AGENTS.codex;
     const before = { id: "outside", you: "Using QualityLayer, implement the approved task " + QL.data.task.slug + ".", at: QL.fmt.at(44), took: "41 min · 2.1M tokens", changes: { files: ["services/invoicing/src/seat-lines.ts", "services/invoicing/test/seat-lines.test.ts"], add: 212, del: 38 }, items: [
-      { kind: "ql", target: "next --task", result: "Task cards written · 11 slices" },
+      { kind: "ql", target: "build start", result: "Approved Plan" },
       { kind: "group", icon: "file-text", verb: "Edited", what: "6 files", rows: [{ icon: "file-text", verb: "Edited", target: "services/invoicing/src/seat-lines.ts", result: "+96 −12" }, { icon: "file-text", verb: "Edited", target: "services/invoicing/test/seat-lines.test.ts", result: "+71" }] },
-      { kind: "say", paras: ["Slice 5, seat accounts, is committed. Slice 6, the Plan and limits page, is next."] },
+      { kind: "say", paras: ["Seat accounts are committed. The Plan and limits page is next."] },
     ] };
-    const here = { id: "here", from: "QualityLayer", you: "Continue building where it stopped, at slice 6.", at: QL.fmt.at(1), took: null, items: [
-      { kind: "ql", target: "next", result: "Slice 6 of 11" },
+    const here = { id: "here", from: "QualityLayer", you: "Continue building where it stopped.", at: QL.fmt.at(1), took: null, items: [
+      { kind: "ql", target: "status", result: "Implement" },
       { kind: "tool", icon: "file-text", verb: "Read", target: "apps/web/src/plan-limits/page.tsx", result: "188 lines", running: true },
     ] };
     return [before, { kind: "divider", icon: QL.ICON["run.app"], text: "Continued in the App · the same " + a.name + " conversation from " + (back.from || "your own agent") }, here];
@@ -470,7 +434,7 @@
   }
   // The files this session's agent edited, as the record's edit and write calls name them; none until it edits one.
   const SESSION_CHANGES = { files: 5, add: 120, del: 30 };
-  const sessionChanges = () => (((window.__qlApp && window.__qlApp.s) || {}).cvChanges === false || QL.sesFresh?.() ? null : adoptedTask("task") ? { files: 1, add: 64, del: 0 } : SESSION_CHANGES);
+  const sessionChanges = () => (((window.__qlApp && window.__qlApp.s) || {}).cvChanges === false || QL.sesFresh?.() ? null : SESSION_CHANGES);
 
   function Usage({ agent, open, onClose, model, effort, section = "context" }) {
     const a = QL.sesFresh?.()?.agent === agent ? { ...AGENTS[agent], used: 18000 } : AGENTS[agent];
@@ -675,7 +639,7 @@
   function workersFor(context) {
     if (momentIdle()) return [];
     if (window.QL_CONVERSATION_PREVIEW?.state?.startsWith("formatting")) return [];
-    if(query.get("workers") === "none" || CHAT || context === "chat" || adoptedTask(context))return [];
+    if(query.get("workers") === "none" || CHAT || context === "chat")return [];
     const task = context === "artifact" ? "Inspect the account form’s empty and error states" : "Trace request IDs through retries and replay into the ledger";
     const activity = context === "artifact" ? "Reading account form states" : "Checking replay deduplication";
     const count = query.get("workers") === "many" ? 5 : 1;

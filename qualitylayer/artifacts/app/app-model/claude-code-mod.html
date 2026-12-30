@@ -15,7 +15,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Claude Code band and pane</title>
   <meta name="ql:group" content="Agent and conversation">
-  <meta name="ql:changed" content="Permission is shown for PermissionRequest or the native permission prompt. Generic notifications and the mod’s background pull request read do not interrupt the recorded tool state. Implement shows the recorded completion count after the command resumes.">
+  <meta name="ql:changed" content="While a build runs, the band and the pane say what the agent does in its own words. Permission is shown for PermissionRequest or the native permission prompt; generic notifications and the mod’s background pull request read do not interrupt it.">
   <meta name="description" content="The Claude Code prompt band shows the task attached to the session. The Details pane has the task and All tasks. Illustrative tasks.">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="model.css">
@@ -38,8 +38,6 @@
     .tint { background: var(--amber-soft); }
     .tint .you { color: var(--amber-ink); }
     .agents { color: var(--accent); }
-    .track { color: var(--accent-line); }
-    .checked { color: var(--check); }
     .link { text-decoration: underline; text-decoration-color: var(--bstrong); text-underline-offset: 3px; cursor: pointer; }
     button.t { all: unset; cursor: pointer; white-space: pre; }
     .term button.you { color: var(--amber-edge); }
@@ -69,7 +67,7 @@
 
   <p class="cap"><b>This session builds</b></p>
   <div class="scroll"><div class="term strip" style="width: calc(126ch + 30px)">
-    <div class="ln"><span class="dim">QL </span><span class="b agents">○ Implement</span><span class="dim"> · </span><span>Saved carts</span><span class="dim"> · </span><span>2 of 6 slices</span><span class="dim"> · task 4 of 7 (T13)</span><span class="grow"></span><span class="agents">━━━━━</span><span class="track">·····</span><span class="dim"> 14/31 tasks</span><span>  </span><span class="dim">Opus 5.6 · 42 % context</span><span>  </span><button class="t dim" data-pane>d: Details</button></div>
+    <div class="ln"><span class="dim">QL </span><span class="b agents">○ Implement</span><span class="dim"> · </span><span>Saved carts</span><span class="grow"></span><span class="agents">Writing the merge of a guest cart into the saved one</span><span>  </span><span class="dim">Opus 5.6 · 42 % context</span><span>  </span><button class="t dim" data-pane>d: Details</button></div>
     <div class="ln prompt"><span class="dim">&gt; </span><span class="grow"></span></div>
   </div></div>
 
@@ -86,10 +84,10 @@
 
   <p class="cap"><b>55 columns</b></p>
   <div class="scroll"><div class="term strip" style="width: calc(55ch + 30px)">
-    <div class="ln"><span class="dim">QL </span><span class="b agents">○ Implement</span><span> 2/6 slices</span><span class="grow"></span><span class="agents">━━━</span><span class="track">··</span><span class="dim"> 14/31 tasks </span><button class="t dim" data-pane>d: Details</button></div>
+    <div class="ln"><span class="dim">QL </span><span class="b agents">○ Implement</span><span class="grow"></span><span class="agents">Writing the merge of a gu…</span><span>  </span><button class="t dim" data-pane>d: Details</button></div>
     <div class="ln prompt"><span class="dim">&gt; </span><span class="grow"></span></div>
   </div></div>
-  <p class="cap">The session’s model and context use stand before Details, in amber from 80 %. They come from Claude Code after each turn, give way first in a narrow band, and stay away when the person has a status line of their own.</p>
+  <p class="cap">While agents build, the band says what they do now; in a narrow band the title goes first. The session’s model and context use stand before Details, in amber from 80 %. They come from Claude Code after each turn, give way first, and stay away when the person has a status line of their own.</p>
   <p class="cap">In a session with no task, <code>/task-pane</code> opens All tasks. Close it with its ✕ to return to the prompt.</p>
 </section>
 
@@ -102,28 +100,23 @@
         <div class="ln"><span class="dim">⏺ </span><span class="b">Bash</span><span class="dim">(bun run test src/cart/restore.test.ts)</span></div>
         <div class="ln dim">  ⎿  12 pass · 0 fail</div>
         <div class="ln"> </div>
-        <div class="ln"><span class="dim">⏺ </span><span>Slice 3 (Restore on login): 3 of 7 tasks done. Writing the merge path next.</span></div>
+        <div class="ln"><span class="dim">⏺ </span><span>A saved cart comes back after login. Next: a guest cart joins it.</span></div>
         <div class="fill"></div>
-        <div class="ln"><span class="dim">QL </span><span class="b agents">○ Implement</span><span class="dim"> · </span><span>Saved carts</span><span class="dim"> · </span><span>2 of 6 slices</span><span class="grow"></span><span class="agents">━━━━━</span><span class="track">·····</span><span class="dim"> 14/31 tasks</span><span>    </span><button class="t dim" data-pane>d: Details</button></div>
+        <div class="ln"><span class="dim">QL </span><span class="b agents">○ Implement</span><span class="dim"> · </span><span>Saved…</span><span class="grow"></span><span class="agents">Writing the merge of a guest cart into…</span><span>  </span><button class="t dim" data-pane>d: Details</button></div>
         <div class="ln prompt"><span class="dim">&gt; </span><span class="grow"></span></div>
       </div>
       <div class="pane" aria-label="QualityLayer pane">
         <div class="ln b">Saved carts</div>
         <div class="ln dim">Feature · Implement</div>
         <div class="ln"> </div>
+        <div class="ln agents">Writing the merge of a guest cart into the saved one</div>
+        <div class="ln"> </div>
         <div class="ln"><span class="dim">Plan   </span><span>✓ Plan</span></div>
         <div class="ln"><span class="dim">Build  </span><span class="agents b">● Implement</span></div>
         <div class="ln"><span class="dim">Check  </span><span class="dim">○ Verify</span></div>
         <div class="ln"> </div>
-        <div class="ln b">Slices</div>
-        <div class="ln dim">2 of 6 slices · task 4 of 7 (T13)</div>
-        <div class="ln"><span>✓  1 Cart model        </span><span class="grow"></span><span class="agents">━━━━━━━━━━</span><span class="dim"> 5/5</span></div>
-        <div class="ln"><span>✓  2 Persist carts     </span><span class="grow"></span><span class="agents">━━━━━━━━━━</span><span class="dim"> 6/6</span></div>
-        <div class="ln agents"><span>●  3 Restore on login  </span><span class="grow"></span><span>━━━━</span><span class="track">······</span><span class="dim"> 3/7</span></div>
-        <div class="ln dim"><span>○  4 Merge guest cart  </span><span class="grow"></span><span>··········</span><span> 0/5</span></div>
-        <div class="ln"> </div>
         <div class="ln b">Agents working</div>
-        <div class="ln"><span class="agents">builder</span><span class="dim"> · slice 3 · restore.test.ts · 1 min ago</span></div>
+        <div class="ln"><span class="agents">agent</span><span class="dim"> · Reading how the cart expires · 1 min ago</span></div>
         <div class="ln"> </div>
         <div class="ln"><span class="b">All tasks</span><span class="grow"></span><span class="link dim" tabindex="0" data-say="Opens Home in the App">Home ↗</span></div>
         <div data-folded="false">
@@ -143,10 +136,10 @@
           <div class="ln"> </div>
           <div class="ln"><button class="t" data-fold aria-expanded="true">▾ Running · 3</button></div>
           <div class="rows">
-            <div class="ln"><span class="agents">◐ </span><span class="link" tabindex="0" data-say="Opens Search index in the App">Search index</span><span class="grow"></span><span class="agents">━━━━━</span><span class="track">·····</span><span class="dim"> 9/17  22m</span></div>
-            <div class="ln"><span>  </span><span class="dim">shop-api · </span><span class="b">Codex</span><span class="dim"> · Building slice 3 of 5</span></div>
+            <div class="ln"><span class="agents">◐ </span><span class="link" tabindex="0" data-say="Opens Search index in the App">Search index</span><span class="grow"></span><span class="dim">22m</span></div>
+            <div class="ln"><span>  </span><span class="dim">shop-api · </span><span class="b">Codex</span><span class="dim"> · Building</span></div>
             <div class="ln"><span class="agents">◐ </span><span class="link" tabindex="0" data-say="Opens Docs sidebar in the App">Docs sidebar</span><span class="grow"></span><span class="dim">8m</span></div>
-            <div class="ln"><span>  </span><span class="dim">web · </span><span class="b">Claude Code</span><span class="dim"> · Agents are checking · </span><span class="checked">2 of 4 checks</span></div>
+            <div class="ln"><span>  </span><span class="dim">web · </span><span class="b">Claude Code</span><span class="dim"> · Agents are checking</span></div>
             <div class="ln"><span class="agents">◐ </span><span class="link" tabindex="0" data-say="Opens Tax rounding in the App">Tax rounding</span><span class="grow"></span><span class="dim">5m</span></div>
             <div class="ln"><span>  </span><span class="dim">shop-api · </span><span class="agents">Pull request · Fixing unit-tests · attempt 2 of 3</span></div>
           </div>

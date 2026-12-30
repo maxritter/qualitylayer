@@ -52,7 +52,9 @@ ol.s p { color: var(--mute); }
 .pic .dk, :root[data-theme="dark"] .pic .lt { display: none; }
 :root[data-theme="dark"] .pic .dk { display: block; }
 .pic figcaption { margin-top: 8px; color: var(--mute); font-size: 13.5px; }
-.pic + .pic, .pic + .two, .two + .pic { margin-top: 24px; }
+.pic + .pic, .pic + .two, .two + .pic, table + .pic { margin-top: 24px; }
+h2 + .pic, h2 + .seg, h2 + .go, h2 + .two, h2 + .three { margin-top: 14px; }
+.pic + ul.l { margin-top: 16px; }
 .head { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 18px; }
 .head .sub { margin: 0; }
 .seg { display: inline-flex; flex-wrap: wrap; flex: none; gap: 3px; max-width: 100%; padding: 3px; border: 1px solid var(--line); border-radius: 8px; }

@@ -17,7 +17,6 @@
   <link rel="stylesheet" href="page-frame.css">
   <link rel="stylesheet" href="question-choices.css">
   <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="review-workspace.css">
   <link rel="stylesheet" href="marks.css">
   <link rel="stylesheet" href="usage.css">
   <style>
@@ -71,7 +70,6 @@
   <script type="text/babel" src="icons.jsx"></script>
   <script type="text/babel" src="data.jsx"></script>
   <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="task-details.jsx"></script>
   <script type="text/babel" src="parts.jsx"></script>
   <script type="text/babel" src="marks.jsx"></script>
   <script type="text/babel" src="usage.jsx"></script>
@@ -85,7 +83,6 @@
   <script type="text/babel" src="agent.jsx"></script>
   <script src="current-agent.js"></script>
   <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="review-workspace.jsx"></script>
   <script type="text/babel" src="App.jsx"></script>
   <script type="text/babel">
     // Each frame is the whole App Model in one frozen state, cropped by its own frame: the same components the
@@ -100,7 +97,7 @@
         ["planning-history", "Planning conversation, read-only", "The finished planner’s own record under one slim bar: whose conversation it is, when it finished, and Back to the build. No message box and no model footer.", at("impl-outside", "implement", { buildOutside: outside("working", "finished", { history: true }) })],
       ]],
       ["Building in Codex outside the App", [
-        ["building-outside", "Live status and the latest build events", "Where it runs, its step and slice, its last activity, the newest events. Continue it here, a plain terminal and the planning conversation.", at("impl-outside", "implement", { buildOutside: outside("working") })],
+        ["building-outside", "Live status and the latest build events", "Where it runs, its step, its last activity, the newest events. Continue it here, a plain terminal and the planning conversation.", at("impl-outside", "implement", { buildOutside: outside("working") })],
         ["building-menu", "The ⋯ menu", "It names the outside session and repeats the three ways on. The App cannot interrupt or stop a session it does not run, so those rows are absent.", at("impl-outside", "implement", { buildOutside: outside("working"), pop: "agent-controls" })],
         ["building-waits", "Codex waits for you in its window", "Amber, as everywhere a person is needed. It also appears under Needs you on Home. If a question is on the step page, open it there to answer directly.", at("impl-outside-waits", "implement", { buildOutside: outside("waiting") })],
       ]],

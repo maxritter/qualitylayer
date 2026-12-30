@@ -36,7 +36,7 @@ const inPage = (page) => page.getByTestId("stop-page").frameLocator("iframe").fi
 /** The rows, with what one of them opened. */
 const BEHIND = "behind-page"
 
-/** `clip`: the test id the picture is cut to; without one it is the window. */
+/** `clip`: the test id the picture is cut to; without one it is the window. `top`: only so much of it. */
 const PICTURES = {
   "stop-plan": { url: at("plan-approve") },
   "edit-plan": {
@@ -48,8 +48,7 @@ const PICTURES = {
   },
   "line-decided": { url: at("plan-approve"), act: open("decided-with-you"), clip: BEHIND, height: 1500 },
   "line-second": { url: at("plan-approve"), act: open("second-opinion"), clip: BEHIND, height: 1500 },
-  // The demo always has its page; the App Model shows the same App when the page does not open.
-  "stop-document": { url: new URL("../../app-model/stop-states.html?state=document", import.meta.url).href, wait: 6000 },
+  agreement: { url: at("plan-approve"), act: (page) => page.getByRole("button", { name: "Markdown" }).or(page.getByRole("link", { name: "Markdown" })).first().click(), clip: "doc-reader", height: 1100, top: 800 },
   "stop-question": { url: at("plan-choices") },
   "stop-result": { url: at("verify") },
   "ask-result": {
@@ -96,20 +95,24 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 try {
   for (const name of names.length > 0 ? names : Object.keys(PICTURES))
     for (const theme of ["light", "dark"]) {
-      const { url, act, clip, height = 860, wait = 1500 } = PICTURES[name]
+      const { url, act, clip, height = 860, top } = PICTURES[name]
       const page = await browser.newPage({ viewport: { width: 1360, height }, deviceScaleFactor: 1.25, colorScheme: theme })
       await page.addInitScript((value) => localStorage.setItem("ql:theme", value), theme)
       await page.goto(url.startsWith("file:") ? url : base + url)
       if (url.startsWith("file:")) await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
       await page.locator("main").first().waitFor()
       await page.waitForLoadState("networkidle")
-      await page.waitForTimeout(wait)
+      await page.waitForTimeout(1500)
       if (act) await act(page)
       await page.waitForTimeout(500)
       await assertFrameWidths(page, `${name}-${theme}`)
       const shot = join(scratch, `${name}-${theme}.png`)
       const target = clip ? page.getByTestId(clip).first() : page
-      await target.screenshot({ path: shot })
+      // Rows without a frame of their own get the air they have on the page.
+      if (clip === BEHIND || clip === "stop-proof") await target.evaluate((rows) => { rows.style.padding = "20px" })
+      const box = top ? await target.boundingBox() : null
+      if (box) await page.screenshot({ path: shot, clip: { ...box, height: top } })
+      else await target.screenshot({ path: shot })
       const out = fileURLToPath(new URL(`../pictures/${name}-${theme}.webp`, import.meta.url))
       execFileSync("cwebp", ["-quiet", "-q", "82", shot, "-o", out])
       await page.close()

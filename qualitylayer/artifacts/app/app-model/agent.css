@@ -185,21 +185,11 @@
 .ql .nt-page .nt-sum{padding:18px 0;border-top:1px solid var(--line);margin-top:12px}
 .ql .nt-page .nt-grid{padding:0 0 20px}
 .ql .nt-page .nt-footer{padding:18px 0;border-top:1px solid var(--line)}
-.ql .model-document-tools{display:flex;justify-content:flex-end;gap:8px;position:relative;margin:18px 0}
-.ql .model-section-menu{position:absolute;top:35px;right:0;width:230px;padding:5px;z-index:12;background:var(--bg);border:1px solid var(--border);border-radius:8px;box-shadow:var(--pop)}
-.ql .model-section-menu button{display:block;text-align:left;width:100%;border:0;background:none;padding:8px;border-radius:5px;font-size:13px}
-.ql .model-section-menu button:hover{background:var(--s2)}
-.ql .model-plan-lead{font-size:16px!important;line-height:1.6!important;max-width:70ch}
-.ql .model-plan-summary{margin:12px 0 24px!important}
-.ql .model-plan-summary li{margin:8px 0}
-.ql .model-plan-risk{display:flex;align-items:flex-start;gap:9px;color:var(--amber-ink);margin:22px 0!important}
-.ql .model-plan-risk svg{flex:none;margin-top:4px}
 .ql .model-reference{margin:22px 0;color:var(--muted)}
 .ql .model-reference summary{cursor:pointer;font-size:13px;padding:9px 0}
 .ql .model-reference[open]{color:var(--text)}
 .ql .model-implement-time{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;margin:0 0 24px}
 .ql .model-approve-wrap{position:relative;display:inline-flex}
-.ql .rdr-wrap .model-document-tools{display:none}
 .ql .model-file-row.selected{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:3px;background:var(--s2);border-radius:7px}
 .ql .model-file-row.selected>.fstep{grid-template-columns:14px minmax(0,1fr);padding:6px;min-width:0}
 /* A document row reads "Step file" on one line, as the App's list does; the state word sits at its right end. */
@@ -378,9 +368,7 @@
 .ql .launch-note.launch-credit{display:flex;align-items:flex-start;gap:5px;color:var(--amber-ink)}
 .ql .launch-note.launch-credit svg{flex:none;margin-top:1px}
 /* Review of a build outside the App: the code row stands on its own above the Answer in Codex card. */
-.ql .rw-entry.rw-entry-alone { padding:12px 16px;border:1px solid var(--accent-line);border-radius:12px;background:var(--accent-soft);margin-bottom:14px; }
 .ql .rv-outside { display:grid;gap:12px;margin-bottom:8px; }
-.ql .rv-outside > .rw-entry.rv { margin:0; }
 /* Files tab: Reviews rows (the review's name over the step, who read it and how it ended, a Reveal beside), the Memory row, and the Records pair with a Reveal per folder. */
 .ql .freview{display:flex;align-items:flex-start;gap:4px}
 .ql .freview>.ib{flex:none;margin-top:2px}

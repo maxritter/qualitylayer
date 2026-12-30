@@ -40,7 +40,7 @@
 <main>
 <a class="back" href="index.html">← Workflow</a>
 <header><h1>Every factory</h1>
-<p class="lead">No factory needs a setting for its pages. Each stop already says what you review there, and that sentence is what the agent draws.</p></header>
+<p class="lead">No factory needs a setting for its pages. Each stop already says what you review there, and that sentence is what the agent answers, on a page where one is worth it.</p></header>
 
 <section><h2>Click through any factory</h2><p class="sub">Read from the shipped factory files. The mark shows where a factory stops for you. Background runs appear only in the factory's Runs tab.</p>
 <div class="fx"><div class="fl" role="group" aria-label="Factory" id="fl"></div><div class="fr"><div class="track" id="track" role="group" aria-label="Stages"></div><div id="panel"></div></div></div>
@@ -52,14 +52,14 @@
 <figure class="pic" data-view="bug:cause" hidden><img class="lt" src="pictures/bug-root-cause-light.webp" alt="The Root cause stop: why it happens and what the fix changes."><img class="dk" src="pictures/bug-root-cause-dark.webp" alt="The Root cause stop: why it happens and what the fix changes."><figcaption>Why it happens, the smallest fix, and how it will be proven.</figcaption></figure>
 <figure class="pic" data-view="bug:verify" hidden><img class="lt" src="pictures/bug-verify-light.webp" alt="The last stop of a bug: before and after the fix."><img class="dk" src="pictures/bug-verify-dark.webp" alt="The last stop of a bug: before and after the fix."><figcaption>The same case before the fix and after it. The test was red first, and is green now.</figcaption></figure>
 <table style="margin-top:22px"><thead><tr><th>Moment</th><th>You see</th><th>Your agent gets</th></tr></thead><tbody>
-<tr><td>Reproduce runs</td><td>The stage by its name, with its list. Nothing says that a Plan is approved or a build can start</td><td>The stage's own text and one move: complete it</td></tr>
+<tr><td>Reproduce runs</td><td>The stage by its name, with its list. Nothing says that a Plan is approved or a build can start</td><td>The stage's own text and one move: <code>qualitylayer done</code></td></tr>
 <tr><td>It stops for you</td><td>The page, with Request changes and Approve in the header. Home says Review Reproduce</td><td>A wait. No build or Plan command is offered</td></tr>
 <tr><td>You ask for changes</td><td>The next round, with your words above the page</td><td>Your words and your comments on the page</td></tr>
 <tr><td>You approve</td><td>Reproduce done, Root cause at work</td><td>The next stage, with the reproduction in it</td></tr></tbody></table>
-<p class="note">A bug in Standard keeps three stages. Its Plan opens with What breaks and Why, and its first proof is a real red before the fix.</p></section>
+<p class="note">A bug in Standard keeps three stages. The agent sees it fail first, keeps that output and fixes the cause.</p></section>
 
 <section><h2>A stage of your own</h2>
-<ul class="l"><li><b>With a gate it is a stop.</b> The gate's <code>prompt</code> is what the page is for. The page is <code>artifacts/page-&lt;stage&gt;.html</code>, and the decision stands in the header like every other.</li>
+<ul class="l"><li><b>With a gate it is a stop.</b> The gate's <code>prompt</code> says what you review. The page is <code>artifacts/page-&lt;stage&gt;.html</code>, and the decision stands in the header like every other.</li>
 <li><b>Without a drawn page it is one card,</b> in the look of the list of checks: while an agent works what it does now, afterwards the result, by what it is. A sentence stands in larger type, Markdown as a document, JSON as tables, a log with its lines. The factory's <code>outputs</code> is only ever shown as To deliver, never as the result; a stage that wrote nothing says so.</li>
 <li><b>Where the card waits for you,</b> your decision stands on top and Before this lists the steps that led to it, each with one line of its result. A click opens the step. While the page is still being drawn, the calm state stands there instead, for ten minutes at most.</li>
 <li><b>Questions work there too.</b> A question card takes the page over, as in the Plan.</li>
@@ -84,9 +84,9 @@ let on = 0
 const agentRows = (stages, index) => {
   const { surface, kind, rows } = stages[index]
   const first = index === 0 || (kind === "stop" && !stages.slice(0, index).some((stage) => stage.surface === "build"))
-  if (surface === "plan" || (kind === "stop" && first)) return ["Reads the code", "Asks what only you can decide", "Draws the page", ...rows]
-  if (surface === "build") return ["First step of the Plan", "Second step", "Third step", "Last step"]
-  if (surface === "verify") return [...rows, "Draws the result page"]
+  if (surface === "plan" || (kind === "stop" && first)) return ["Reads the code", "Asks what only you can decide", "Writes the agreement, with a page where one is worth it", ...rows]
+  if (surface === "build") return ["Builds and tests the change in its own steps"]
+  if (surface === "verify") return rows
   if (kind === "report") return ["Reads the open pull requests", "Writes the report"]
   return rows.length > 0 ? rows : ["The agent works on this stage"]
 }
@@ -137,8 +137,8 @@ function draw() {
   byId("track").innerHTML = stages.map((each, i) => `<button type="button" class="${each.kind === "work" ? "" : "at"}" aria-pressed="${i === on}">${each.kind === "work" ? "" : ICON}${text(each.name)}</button>`).join("")
   const sides = code ? `<span class="fake"><span class="on">${stop ? "Result" : "Progress"}</span><span>Code</span></span>` : ""
   const decide = stop ? '<span class="fake"><span>Request changes</span><span class="on">Approve</span></span>' : ""
-  const facts = stop && code ? '<div class="chips"><span><b>6 of 6</b> proven</span><span><b>All checks</b> passed</span></div>' : ""
-  const page = stage.kind === "work" ? "" : `<div class="ask"><small>${stop ? "When it needs you, the agent draws" : "What a run leaves"}</small><p>${text(stage.ask)}</p>${stage.always.length > 0 ? `<small>Always on it: ${stage.always.map(text).join(", ")}</small>` : ""}</div>`
+  const facts = stop && code ? '<div class="chips"><span><b>6 of 6</b> proven</span></div>' : ""
+  const page = stage.kind === "work" ? "" : `<div class="ask"><small>${stop ? "What you review there" : "What a run leaves"}</small><p>${text(stage.ask)}</p>${stage.always.length > 0 ? `<small>Always on it: ${stage.always.map(text).join(", ")}</small>` : ""}</div>`
   byId("panel").innerHTML = `<div class="ph"><h3>${text(stage.name)}</h3>${sides}${decide}</div>${facts}${page}<p class="lbl">${stage.kind === "work" ? text(stage.ask) : "Until then you see"}</p>${list(stages, on)}<dl class="why">${moves(stages, on, background).map(([when, then]) => `<dt>${when}</dt><dd>${then}</dd>`).join("")}</dl>`
   byId("fl").querySelectorAll("button").forEach((button, i) => button.addEventListener("click", () => { at = i; on = 0; draw(); byId("fl").querySelectorAll("button")[i].focus() }))
   byId("track").querySelectorAll("button").forEach((button, i) => button.addEventListener("click", () => { on = i; draw(); byId("track").querySelectorAll("button")[i].focus() }))

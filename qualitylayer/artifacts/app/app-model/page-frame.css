@@ -160,7 +160,7 @@
 .ql .sp-why.unsure .sp-why-risk{color:var(--muted)}
 .ql .sp-why-guard{color:var(--muted)}
 .ql .sp-why b{color:var(--text);font-weight:600}
-/* How each point is proved: a number tile, the point, its scenario in muted words, the slice as one chip. */
+/* How each point is proved: a number tile, the point, its scenario in muted words. */
 .ql .sp-pb{display:flex;flex-direction:column;gap:2px;min-width:0}
 .ql .sp-pc{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .ql .sp-after,.ql .sp-you{display:inline-flex;align-items:center;gap:5px;padding:1px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:12px;white-space:nowrap}
@@ -228,21 +228,9 @@
 .ql .sp-part .dz+.dz{margin-top:10px}
 .ql .sp-part .ba{display:flex;flex-direction:column;gap:10px}
 
-/* Implement's build map and its proof rows */
-.ql .sp-map{display:flex;flex-direction:column;gap:10px}
-.ql .sp-wave{border:1px solid var(--border);border-radius:10px;overflow:hidden}
-.ql .sp-wh{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;padding:6px 12px;background:var(--sunk);border-bottom:1px solid var(--line);font-size:12px}
-.ql .sp-wn{font-weight:600}
-.ql .sp-slice+.sp-slice{border-top:1px solid var(--line)}
-.ql .sp-slice>summary{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px}
-.ql .sp-slice>summary b{font-weight:500}
-.ql .sp-slice .num{width:22px;height:22px;border-radius:6px;border:1px solid var(--border);display:grid;place-items:center;text-align:center;padding:0}
-.ql .sp-slice[open]>summary{background:var(--sunk)}
 .ql .sp-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .ql .sp-pill{font-size:11.5px;color:var(--dim);border:1px solid var(--border);border-radius:999px;padding:1px 7px;white-space:nowrap}
-.ql .sp-dep{font-size:11.5px;color:var(--dim);white-space:nowrap}
-.ql .sp-sb{padding:10px 12px 12px 44px;display:flex;flex-direction:column;gap:8px;color:var(--muted);font-size:13px}
-.ql .sp-sb>ul,.ql .sp-bopen{display:flex;flex-direction:column;gap:3px}
+.ql .sp-bopen{display:flex;flex-direction:column;gap:3px}
 .ql .sp-task{display:flex;flex-direction:column}
 .ql .sp-task:not(:has(.sp-taskb)){flex-direction:row;gap:8px;align-items:baseline}
 .ql .sp-task code{font-size:11px;flex:none}
@@ -266,7 +254,7 @@
 .ql .sp-bh-unused{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--sunk);font-size:13px}
 .ql .sp-brow+.sp-brow{border-top:1px solid var(--line)}
 .ql .sp-brow>.sp-bopen,.ql .sp-brow>.sp-need{margin:0 12px 8px 44px}
-/* As kit/steps.css .q-slice: a 26 px column for the number, 12 px around, a 14 px title at weight 500. */
+/* A 26 px column for the number, 12 px around, a 14 px title at weight 500. */
 .ql .sp-bb{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;padding:11.5px 16px;border:0;background:transparent;text-align:left;color:var(--text);font-size:14px}
 .ql .sp-bb .t{font-weight:500}
 .ql .sp-bb .num{width:22px;height:22px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;text-align:center;padding:0}
@@ -371,7 +359,6 @@
 .ql .sp-folds .pw-review-artifacts>.sp-fb{padding:10px}
 
 /* band 6: More in this document is task.jsx's strip, unchanged */
-.ql .sp-page>.morein{margin-top:6px}
 
 /* the narrow column: one column everywhere. A second column is a convenience of width, never a carrier of meaning. */
 @container sp (max-width: 600px){
@@ -380,8 +367,6 @@
   .ql .sp-sum.labelled{grid-template-columns:minmax(0,1fr);gap:2px}
   .ql .sp-proof li{grid-template-columns:28px minmax(0,1fr)}
   .ql .sp-proof .sp-pc{grid-column:2;flex-direction:row;align-items:flex-start}
-  .ql .sp-slice>summary{grid-template-columns:22px minmax(0,1fr)}
-  .ql .sp-slice>summary .sp-tags{grid-column:2;justify-content:flex-start}
   .ql .sp-bb{grid-template-columns:26px minmax(0,1fr)}
   .ql .sp-bb .side{grid-column:2}
   .ql .sp-pc li{grid-template-columns:18px minmax(0,1fr)}
@@ -461,11 +446,6 @@
 .ql .sp-bdesc .sp-rl{display:inline-flex;align-items:center;gap:6px;margin-left:6px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:12.5px;white-space:nowrap;cursor:pointer}
 .ql .sp-bdesc .sp-rl:hover{color:var(--accent)}
 /* The "More in this document" strip is one plain line, as the App draws it (MoreInDocument.tsx). */
-.ql .morein.morein-doc{display:block;margin:4px 0 0;padding:0 0 40px 28px;border-top:0;font-size:12.5px;line-height:1.6;color:var(--dim)}
-.ql .sp-page>.morein.morein-doc{margin-top:4px}
-.ql .morein-doc .lnk{margin:0;font-size:inherit}
-/* The board: no tint on the running slice, and the head names who builds at its right end. */
-/* (the running slice carries no tint) */
 .ql .sp-bh .r{margin-left:auto;color:var(--dim);font:400 12px "Geist Mono",ui-monospace,monospace;white-space:nowrap}
 /* A finding's row: its takeaway over its first sentence, "answers n" at the right. */
 .ql .sp-ft{display:flex;flex-direction:column;gap:1px;min-width:0}
@@ -533,7 +513,7 @@
 .ql .ld-b{padding:2px 12px 12px 34px;display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--muted)}
 .ql .ld-risky{margin:0;line-height:1.45;color:var(--amber-ink)}
 .ql .ld-files{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
-/* As the App lays a file out (outline.css › .ol-files): the mark, then the path with its words under it, then the slice. */
+/* As the App lays a file out (outline.css › .ol-files): the mark, then the path with its words under it. */
 .ql .ld-files li{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:0 8px;align-items:baseline}
 .ql .ld-files li>code,.ql .ld-files li>.ld-note{grid-column:2}
 .ql .ld-files li>code{justify-self:start;max-width:100%;background:none;border:0;padding:0;border-radius:0}
@@ -570,7 +550,7 @@
 .ql .req-small{display:block;margin-top:2px;font-weight:400;color:var(--muted)}
 .ql .req-changed{color:var(--dim)}
 
-/* LATE: one count beside a slice in work, marks as a fold's count, bars in the counts row, the Look here reason */
+/* LATE: marks as a fold's count, bars in the counts row, the Look here reason */
 .ql .sp-brow .num.you{border:2px solid var(--amber);color:var(--amber-ink)}
 .ql .sp-brow .side .cnt{font:400 12px Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--muted)}
 .ql .sp-fbar{align-self:center;flex:none;width:44px;height:5px;border-radius:3px;overflow:hidden;background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line)}
@@ -583,9 +563,5 @@
 .ql .sp-ld>summary{cursor:pointer;color:var(--dim);width:fit-content}
 .ql .sp-ld p{margin:2px 0 0}
 .ql .sp-marks .mk.you,.ql .sp-lane .mk.you,.ql .sp-look .mk.you{width:8px;height:8px;background:transparent;border:2px solid var(--amber);margin:1px}
-.ql .stopped-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:12px 18px;border:1px solid var(--line);border-radius:12px;font-size:13px;max-width:672px}
-.ql .stopped-line .stop-sq{flex:none;width:8px;height:8px;background:var(--dim)}
-.ql .stopped-line span{color:var(--muted);font-size:var(--sp-fs-sub)}
-.ql .stopped-line .stopped-continue{margin-left:auto}
 .ql .ask-why{display:inline-grid;place-items:center;width:26px;height:26px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
 .ql .ask-why:hover{color:var(--accent)}

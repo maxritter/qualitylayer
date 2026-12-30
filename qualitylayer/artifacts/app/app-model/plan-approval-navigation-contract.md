@@ -1,9 +1,0 @@
-# Plan approval opens Outline
-
-Max directly requested that successful Plan approval open Outline and approved the scope on27October2026; the direct record is `12.4-release-control/USER-DESIGN-APPROVALS-20261027.json`.
-
-After an explicit local Plan approval is actually saved, the task selects its Outline tab and exits any open artifact or document Reader. Opening or cancelling the existing build-choice dialog grants nothing and moves no tab. Refused/stale approval and answers turned into requested changes stay on Plan. Approval remains saved after a native launch failure; its existing retry keeps the same choices and does not approve twice.
-
-An approval received from another session does not move an already-open page or open a build-choice dialog. A late local result does not navigate after the person changes task/view or unmounts it. Freshly opening an approved task leads to Outline.
-
-The existing single Start the build control belongs on Outline while no build session has taken it. Plan remains readable without a duplicate start. The control retains its agent/location choices, idempotent native launch, prompt copy and all permission/approval boundaries. This adds no automatic launch, new gate, workflow tracker or record. Outline still needs no approval.

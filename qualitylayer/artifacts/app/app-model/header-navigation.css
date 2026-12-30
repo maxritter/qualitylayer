@@ -532,7 +532,6 @@ html.ql-framed .ql[data-header-version="2"][data-header-layout="current"][data-h
 .ql[data-header-version="2"][data-header-layout="current"] .workspace-track.two-rows .connected-steps button>span{white-space:nowrap;line-height:1}
 .ql[data-header-version="2"][data-header-layout="current"] .workspace-track.two-rows .tb-code-tab small{color:var(--dim);font-size:12.5px}
 .ql[data-header-version="2"][data-header-layout="current"] .workspace-track.two-rows .connected-steps button:nth-of-type(n){flex:0 0 auto;min-width:max-content}
-.ql .rw-review-files:has(>.code-rows){grid-template-rows:auto minmax(0,1fr) 40px}
 .ql .code-rows{grid-column:1/-1;min-width:0;background:var(--bg)}
 .ql .code-row-1{display:flex;align-items:center;gap:8px;height:47px;padding:0 14px}
 .ql .code-row-1>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}

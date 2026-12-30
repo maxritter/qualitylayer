@@ -5,6 +5,7 @@ import type { Ctx } from "../../ctx.ts"
 import type { LiveSignals } from "./liveness.ts"
 import type { Probe } from "./read-limit.ts"
 import type { CliRow, HookRow, OpenTool, SubagentRow } from "./record.ts"
+import { waitOf } from "./tool-words.ts"
 
 /** A tool call started this long ago with no end is taken as lost (a crash, a missed hook). */
 const OPEN_TOOL_MAX_MS = 3 * 60 * 60_000
@@ -74,7 +75,7 @@ export async function readOpenTool(
     const open = await readJson<OpenTool>(ctx, join(dir, owner, "open", name))
     if (open === null || now - open.at > OPEN_TOOL_MAX_MS) continue
     if (tool === null || open.at < tool.at) {
-      tool = { at: open.at, words: open.words, ...(open.waits ? { waits: open.waits } : {}) }
+      tool = { at: open.at, words: open.words, ...waitOf(open) }
     }
   }
   return tool

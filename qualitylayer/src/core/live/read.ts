@@ -32,6 +32,7 @@ import {
 import { resolveManagedProcess } from "./read-process.ts"
 import { type HookRow, liveDir, type OwnerRow, type ProcessRow } from "./record.ts"
 import { readTodo } from "./todo.ts"
+import { waitOf } from "./tool-words.ts"
 
 export {
   interruptedIn,
@@ -185,15 +186,7 @@ export async function readLive(
     agent,
     session: owner,
     sessionId: proc?.sessionId ?? null,
-    hook:
-      newest === null
-        ? null
-        : {
-            at: newest.at,
-            event: newest.event,
-            words: newest.words,
-            ...(newest.waits ? { waits: newest.waits } : {}),
-          },
+    hook: newest && { at: newest.at, event: newest.event, words: newest.words, ...waitOf(newest) },
     tool,
     ...(modelWaiting ? { modelWaiting: true } : {}),
     transcript,

@@ -18,16 +18,19 @@ export function fakeGhCall(
   if (args[0] === "pr" && args[1] === "create") {
     writeFileSync(`${dir}/created`, "")
     // The pull request opens from what the remote holds now: its branches, as GitHub would see them.
+    let heads = ""
     try {
-      writeFileSync(
-        `${dir}/created-remote`,
-        execFileSync("git", ["ls-remote", "--heads", "origin"], { cwd, encoding: "utf8" }),
-      )
+      heads = execFileSync("git", ["ls-remote", "--heads", "origin"], { cwd, encoding: "utf8" })
+      writeFileSync(`${dir}/created-remote`, heads)
     } catch {}
     const file = args[args.indexOf("--body-file") + 1]
     if (file) writeFileSync(`${dir}/body.md`, readFileSync(file, "utf8"))
-    if (!existsSync(`${dir}/pr.json`))
-      writeFileSync(`${dir}/pr.json`, readFileSync(`${dir}/pr-default.json`, "utf8"))
+    if (!existsSync(`${dir}/pr.json`)) {
+      const pull = read("pr-default.json")
+      const pushed = heads.split("\n").find((row) => row.endsWith(`refs/heads/${pull.headRefName}`))
+      const headRefOid = pushed?.split("\t")[0] ?? pull.headRefOid
+      writeFileSync(`${dir}/pr.json`, JSON.stringify({ ...pull, headRefOid }))
+    }
     // As gh 2.108 answers: the address goes to stdout once GitHub made the request, also when asking
     // the reviewers failed after it and gh exits with 1.
     const odd = existsSync(`${dir}/odd.json`) ? read("odd.json") : {}

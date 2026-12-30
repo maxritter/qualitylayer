@@ -234,9 +234,18 @@ test("a task goes from the request to its pushed commit with three commands and 
   expect(said.ready?.json).toMatchObject({ ok: true, kind: "ready" })
   expect(words).toMatchObject([
     { ok: true, data: { decision: "approved" } },
-    { ok: true, data: { done: ["commit", "push"] } },
+    { ok: true, data: { done: ["commit", "push", "create"] } },
   ])
   expect(await Bun.file(join(dir, "01-plan.md")).text()).toContain("stage: shipped")
+  // No page was drawn: the request shows the picture the result file does, from a branch of its own.
+  const body = await Bun.file(join(gh.state, "body.md")).text()
+  const [, commit, path] =
+    /!\[Before\]\(https:\/\/github\.com\/acme\/web\/blob\/(\w+)\/(\S+)\?raw=true\)\\\n\*Before\*/.exec(
+      body,
+    ) ?? []
+  const branches = await repo.git(["ls-remote", "--heads", "origin", "pr-assets/*"])
+  expect(branches).toContain(String(commit))
+  expect(await repo.git(["ls-tree", "-r", "--name-only", String(commit)])).toBe(String(path))
 })
 
 test("`done` names what is missing, and nothing counts that was not run or shown", async () => {

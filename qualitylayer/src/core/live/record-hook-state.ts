@@ -67,12 +67,11 @@ async function recordToolCall(
   phase: "start" | "end",
 ): Promise<HookSaid> {
   const tool = str(payload.tool_name)
-  const { own, waits } = ownCall(tool, payload.tool_input)
+  const { own, ...waiting } = ownCall(tool, payload.tool_input)
   const said = toolWords(tool, payload.tool_input, phase)
-  const waiting = waits === undefined ? {} : { waits }
   const call = safeName(str(payload.tool_use_id))
   if (phase === "end" && call !== "") await ctx.fs.remove(join(dir, "open", `${call}.json`))
-  if (phase === "start" && call !== "" && (!own || waits !== undefined)) {
+  if (phase === "start" && call !== "" && (!own || waiting.waits)) {
     await ctx.fs.mkdir(join(dir, "open"))
     await write(ctx, join(dir, "open", `${call}.json`), {
       at: now,

@@ -77,6 +77,10 @@ const OWN_CALL =
 /** What a call waits for: the person's decision, or their answer to a question. */
 export type PersonWait = "decision" | "answer"
 
+/** That field alone, for a row or a signal made from another. */
+export const waitOf = ({ waits }: { waits?: PersonWait }): { waits?: PersonWait } =>
+  waits === undefined ? {} : { waits }
+
 /**
  * A call in which the agent only waits for the person or keeps QualityLayer's records: `own`, which the
  * App never tells as the agent's activity. `waits`: what it waits for, however the command starts.

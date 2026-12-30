@@ -42,6 +42,10 @@ export function isCurrent(task: TaskDetail, place: StagePlace): boolean {
   )
 }
 
+/** The round ended and the task moved on, rather than back for what the person asked. */
+const wentOn = (round: StageAttemptRecord | undefined): boolean =>
+  round?.status === "passed" && round.transitionTaken?.fact !== "gate.changes-requested"
+
 /** Whether agents work on this stage, and whether they are on what failed in it. */
 export function agentsOn(task: TaskDetail, place: StagePlace, now: number) {
   const works = stepIsWorking(task, now)
@@ -52,9 +56,7 @@ export function agentsOn(task: TaskDetail, place: StagePlace, now: number) {
   const open =
     at === null
       ? isCurrent(task, place)
-      : last?.attemptId === at.attempt?.attemptId &&
-        last?.status !== "passed" &&
-        stageBlocked(at.run) === null
+      : last?.attemptId === at.attempt?.attemptId && !wentOn(last) && stageBlocked(at.run) === null
   const theirs = task.stage !== "shipped" && !personVerify(task)
   return { active: works && isCurrent(task, place), fixing: works && open && theirs }
 }

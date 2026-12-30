@@ -21,6 +21,7 @@ import type { Task } from "../task/store.ts"
 import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
 import { computeCandidateProofDigest } from "./candidate-digest.ts"
 import { changedLine, foundBlock, recordLines } from "./found-block.ts"
+import { settledCheck } from "./settled.ts"
 import { environmentForReviews, whatFailed } from "./stage-environment.ts"
 import { holdsStage } from "./stage-findings.ts"
 import { needsEnvironment } from "./stage-map.ts"
@@ -194,6 +195,7 @@ async function openChecks(
   task: Task,
   { run, stage }: VerifyStage,
   on: { digest: string; inputs: string },
+  left: ReadonlyMap<unknown, unknown>,
 ): Promise<OpenItem[]> {
   const suite = run.pinnedSpec.suites[stage.suite ?? ""]
   if (!suite) return []
@@ -209,13 +211,15 @@ async function openChecks(
   }
   if (ran.fact !== "suite.failed") return []
   // Verify settles the project checks itself, also one that cannot be fixed (done/missing.ts).
-  const required = new Set(
-    suite.steps
-      .filter((step) => step.required && !("use" in step && step.use === "project-checks"))
-      .map((step) => step.id),
+  const required = suite.steps.filter(
+    (step) => step.required && !("use" in step && step.use === "project-checks"),
   )
+  const holds = (record: ComponentCheckRecord): boolean => {
+    const step = required.find(({ id }) => id === record.stepId)
+    return record.outcome === "failed" && step !== undefined && !settledCheck(step, record, left)
+  }
   return ran.records
-    .filter((record) => record.outcome === "failed" && required.has(record.stepId))
+    .filter(holds)
     .map((record) =>
       item(
         `${suite.id}:${record.stepId}`,
@@ -250,5 +254,5 @@ export async function openFactoryItems(
         : []
     })
   const inputs = await suiteInputs(ctx, task, at.run, at.stage)
-  return [...(await openChecks(task, at, { digest, inputs })), ...reviews]
+  return [...(await openChecks(task, at, { digest, inputs }, left)), ...reviews]
 }

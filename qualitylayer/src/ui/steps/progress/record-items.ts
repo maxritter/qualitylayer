@@ -73,30 +73,33 @@ export function recordItem(spec: Spec, record: ComponentCheckRecord, key: string
   }
 }
 
-type Verdict = {
-  spec: Spec
-  record: ComponentCheckRecord
-  passed: boolean
-  agent: string | undefined
-}
-
-/** A review that answered. Where the stage went on past what it found, that was settled with a reason. */
-function answeredItem({ spec, record, passed, agent }: Verdict, key: string): StageItem {
-  const read = record.outcome === "passed" || record.outcome === "failed"
-  const settled =
-    passed && record.outcome === "failed" && spec.reviews[record.stepId]?.required === true
-  return {
-    ...recordItem(spec, record, key),
-    ...(settled ? { state: "left" } : {}),
-    ...(read && agent ? { agent } : {}),
-  }
-}
+/** Whether the agent settled with a reason what this record found (core/factory-runtime/settled.ts). */
+export const isSettled = (
+  task: Pick<TaskDetail, "settledRecords">,
+  attempt: StageAttemptRecord | undefined,
+  { stepId }: ComponentCheckRecord,
+): boolean => task.settledRecords?.includes(`${attempt?.attemptId}/${stepId}`) === true
 
 /** Who read it: a verdict carried over from an earlier round is still its reader's. */
 const readerOf = (run: FactoryPlace["run"], id: string, record?: ComponentCheckRecord) =>
   run.attempts
     .flatMap((each) => each.reviewAssignments ?? [])
     .findLast((each) => each.reviewId === id && each.candidateDigest === record?.candidateDigest)
+
+/** A review that answered. */
+function answeredItem(
+  task: TaskDetail,
+  { run, attempt }: FactoryPlace,
+  record: ComponentCheckRecord,
+  agent: string | undefined,
+): StageItem {
+  const read = record.outcome === "passed" || record.outcome === "failed"
+  return {
+    ...recordItem(run.pinnedSpec, record, `review-${record.stepId}`),
+    ...(isSettled(task, attempt, record) ? { state: "left" } : {}),
+    ...(read && agent ? { agent } : {}),
+  }
+}
 
 /** The reviews the stage asks for, with the verdict each fresh reviewer recorded. */
 export function reviewItems(
@@ -116,8 +119,7 @@ export function reviewItems(
     const agent = (handed ?? readerOf(run, id, record))?.by ?? working
     // Handed out again for the corrected code: the verdict on the code before it is history.
     const again = handed !== undefined && record?.candidateDigest !== handed.candidateDigest
-    if (record && !again)
-      return answeredItem({ spec, record, passed: attempt?.status === "passed", agent }, key)
+    if (record && !again) return answeredItem(task, place, record, agent)
     return {
       key,
       title: checkName(spec, { stepId: id, component: null }),

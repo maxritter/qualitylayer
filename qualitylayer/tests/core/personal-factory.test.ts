@@ -16,12 +16,17 @@ import { copyFactory } from "../../src/core/factory/eject.ts"
 import { factoryEngine } from "../../src/core/factory/index.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { roundLimits } from "../../src/core/factory-runtime/round-contract.ts"
+import { scanFindingId, settledRecords } from "../../src/core/factory-runtime/settled.ts"
 import { stageFindingId } from "../../src/core/factory-runtime/stage-findings.ts"
 import { stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
 import { gateKeyOf } from "../../src/core/task/factory-transition.ts"
 import { takeoverTask } from "../../src/core/task/takeover.ts"
 import { realCtx } from "../../src/ctx.ts"
-import type { FactoryAutomationDef, QlCheckFinding } from "../../src/factory-contracts.ts"
+import type {
+  FactoryAutomationDef,
+  QlCheckFinding,
+  ResolvedFactoryRun,
+} from "../../src/factory-contracts.ts"
 import type { TaskDetail } from "../../src/server/api.ts"
 import { taskDetail } from "../../src/server/api-detail.ts"
 import { readFactoryFields } from "../../src/server/api-detail-components.ts"
@@ -500,3 +505,43 @@ People are greeted.
 
 1. The greeting says Hello.
 `
+
+test("a failed check or review of a factory is settled only once every finding that holds it was left", () => {
+  const finding = (id: string, severity: string, message: string) => ({
+    ...{ id, severity, message, file: "a.ts", startLine: 1, ruleId: "key" },
+  })
+  const failed = (stepId: string, point: string, findings: unknown[], findingsDropped = 0) => ({
+    ...{ stepId, point, findings, findingsDropped, outcome: "failed" },
+  })
+  const high = finding("1", "high", "lets anybody in")
+  const run = (...checkRecords: unknown[]) =>
+    ({
+      pinnedSpec: {
+        suites: {
+          all: {
+            steps: [
+              { id: "secrets", kind: "builtin", use: "betterleaks", required: true },
+              { id: "health", kind: "builtin", use: "qlty", required: true },
+            ],
+          },
+        },
+        reviews: { tone: { id: "tone", required: true } },
+      },
+      // The person asked for changes: the round counts as passed, and nothing was settled by that.
+      attempts: [{ attemptId: "a1", status: "passed", checkRecords }],
+    }) as unknown as ResolvedFactoryRun
+  const scan = failed("secrets", "suite", [high])
+  const health = failed("health", "suite", [high, finding("2", "medium", "is long")])
+  const review = failed("tone", "review", [high, finding("2", "low", "is short")])
+  const all = run(scan, health, review)
+  const serious = stageFindingId("tone", high as unknown as QlCheckFinding)
+  const settled = (at: ResolvedFactoryRun, ...ids: string[]) =>
+    settledRecords(at, new Map(ids.map((id) => [id, {}])))
+  expect(settled(all, "finding:1")).toEqual([])
+  expect(settled(all, "finding:1", "finding:2")).toEqual(["a1/health"])
+  expect(settled(all, scanFindingId("secrets", "key", "a.ts", high.message))).toEqual([
+    "a1/secrets",
+  ])
+  expect(settled(all, serious)).toEqual(["a1/tone"])
+  expect(settled(run(failed("tone", "review", [high], 1)), serious)).toEqual([])
+})

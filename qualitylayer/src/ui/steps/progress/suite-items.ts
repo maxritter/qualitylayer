@@ -8,11 +8,11 @@ import { checkName } from "../factory/stage-words.ts"
 import { excusedChecks, executingCheck } from "../verify/checks.ts"
 import type { StageItem } from "./items.ts"
 import type { FactoryPlace } from "./place.ts"
-import { OUTCOME_STATE, recordItem, recordsOf, type Spec } from "./record-items.ts"
+import { isSettled, OUTCOME_STATE, recordItem, recordsOf, type Spec } from "./record-items.ts"
 
 type SuiteTask = Pick<
   TaskDetail,
-  "suiteProgress" | "checkProgress" | "stops" | "verifyActivity" | "events"
+  "suiteProgress" | "checkProgress" | "stops" | "verifyActivity" | "settledRecords"
 >
 
 /** `12 of 40 test files`, while the project's own tests run. */
@@ -26,32 +26,16 @@ const isProjectChecks = (step: FactorySuiteStep) =>
 
 const keyOf = (stepId: string) => `check-${stepId}`
 
-/** What the agent left open with a reason and a later scan still finds. */
-function leftIds(events: SuiteTask["events"]): Set<unknown> {
-  const left = new Set<unknown>()
-  for (const { event, id } of events) {
-    if (event === "point_left") left.add(id)
-    if (event === "left_over") left.delete(id)
-  }
-  return left
-}
-
 /** A check that ended: its record, unless what failed is not this change's to fix. */
 function recordedItem(
   spec: Spec,
   step: FactorySuiteStep,
   record: ComponentCheckRecord,
   excused: string | null,
-  left: ReadonlySet<unknown>,
+  settled: boolean,
 ): StageItem {
   const item = recordItem(spec, record, keyOf(step.id))
-  const found = record.findings.length > 0 && record.findingsDropped === 0
-  if (
-    item.state === "failed" &&
-    found &&
-    record.findings.every(({ id }) => left.has(`finding:${id}`))
-  )
-    return { ...item, state: "left" }
+  if (settled) return { ...item, state: "left" }
   const known = excused !== null && isProjectChecks(step) && record.outcome === "failed"
   return known ? { ...item, state: "done", gist: excused } : item
 }
@@ -104,11 +88,10 @@ export function checkItems(task: SuiteTask, { run, stage, attempt }: FactoryPlac
   // What is known of the latest checks says nothing about an earlier round.
   const newest = run.attempts.findLast((each) => each.stageId === stage.id)
   const excused = newest?.attemptId === attempt?.attemptId ? excusedChecks(task) : null
-  const left = leftIds(task.events)
   const planned = steps.map((step) => {
     const record = records.findLast((each) => each.stepId === step.id)
     return record
-      ? recordedItem(spec, step, record, excused, left)
+      ? recordedItem(spec, step, record, excused, isSettled(task, attempt, record))
       : liveItem(spec, step, undefined, null)
   })
   // A record of a check the pinned suite does not name (an older run) is never dropped.

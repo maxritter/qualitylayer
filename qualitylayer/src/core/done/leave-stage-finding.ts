@@ -120,8 +120,8 @@ export async function leaveStageFinding(
   if (run === null || !open) return null
   const all = stageFindings(run)
   const names = idsIn(what)
-  const findings = all.filter(({ id }) =>
-    names.some((name) => id === name || id === `finding:${name}`),
+  const findings = names.flatMap(
+    (name) => all.find(({ id }) => id === name || id === `finding:${name}`) ?? [],
   )
   if (findings.length === 0) return reviewerNamed(all, what.trim())
   if (findings.length < names.length)

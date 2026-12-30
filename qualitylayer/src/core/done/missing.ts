@@ -1,9 +1,9 @@
 // What `done` still finds open: each with its id, one line and the log. Words that are not
 // QualityLayer's are quoted, so nobody reads them as an instruction.
 
-import { createHash } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
 import type { CheckResult } from "../checks.ts"
+import { scanFindingId } from "../factory-runtime/settled.ts"
 import { leaveFinding } from "../factory-runtime/stage-findings.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { openFactoryItems, productMissing } from "../factory-runtime/verify-stage.ts"
@@ -31,10 +31,6 @@ const SHOWN = 20
 
 const said = (text: string): string =>
   JSON.stringify(text.replace(/\s+/g, " ").trim().slice(0, 300))
-
-/** A finding keeps its id while its place in the file moves. */
-const findingId = (...parts: string[]): string =>
-  `finding:${createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 8)}`
 
 function howItEnded({ exit, timedOut, notRun, ran }: CheckResult): string {
   if (!ran)
@@ -67,7 +63,7 @@ async function redChecks(ctx: Ctx, task: Task, { checks }: Proven): Promise<Miss
 const scanFindings = ({ report }: Proven): MissingItem[] =>
   report.security.flatMap(({ kind, findings }) =>
     findings.map(({ rule, path, line, message }) => ({
-      id: findingId(kind, rule, path, message),
+      id: scanFindingId(kind, rule, path, message),
       what: `${kind} · ${path}:${line} · ${said(message)}`,
       leave: true,
     })),

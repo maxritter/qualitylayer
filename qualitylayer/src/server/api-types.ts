@@ -284,6 +284,8 @@ export type TaskDetail = TaskSummary & {
   verifyLanes?: LaneRow[]
   /** Additive v16 factory run state and projected component sections (absent on v15 tasks). */
   factoryRun?: ResolvedFactoryRun | null
+  /** Its failed checks and reviews that the agent settled with a reason, as `<attempt>/<step>`. */
+  settledRecords?: readonly string[]
   /** The check suite at work now, check by check; absent while none runs. */
   suiteProgress?: SuiteProgress
   /** The running product, where the task's factory declares one and it was started. */

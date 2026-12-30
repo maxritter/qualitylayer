@@ -3,6 +3,7 @@
 
 import type { Step } from "../core/docs/names.ts"
 import { splitSections } from "../core/docs/sections.ts"
+import { leftNow } from "../core/done/left-open.ts"
 import { environmentView, readEnvironment } from "../core/environment/state.ts"
 import { componentEngine } from "../core/factory/index.ts"
 import { PAGE_STEP, stagePage } from "../core/factory/page-schema.ts"
@@ -15,6 +16,7 @@ import {
 } from "../core/factory-runtime/component-data.ts"
 import { checkoutIdOf } from "../core/factory-runtime/paths.ts"
 import { readTaskFactoryRun } from "../core/factory-runtime/pin-store.ts"
+import { settledRecords } from "../core/factory-runtime/settled.ts"
 import { readSuiteProgress } from "../core/factory-runtime/suite-progress.ts"
 import { type Task, taskDocPath } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
@@ -117,7 +119,12 @@ export async function readFactoryFields(
 ): Promise<
   Pick<
     TaskDetail,
-    "factoryRun" | "suiteProgress" | "environment" | "componentSections" | "pageBlocks"
+    | "factoryRun"
+    | "settledRecords"
+    | "suiteProgress"
+    | "environment"
+    | "componentSections"
+    | "pageBlocks"
   >
 > {
   if (task.layout !== "factory-v1") return {}
@@ -129,8 +136,10 @@ export async function readFactoryFields(
   const suiteProgress = await readSuiteProgress(ctx, task, factoryRun.executingAttemptId)
   const componentSections = await readComponentSections(ctx, task, factoryRun)
   const pageBlocks = await readPageBlocks(ctx, task, factoryRun)
+  const settled = settledRecords(factoryRun, await leftNow(ctx, task))
   return {
     factoryRun,
+    ...(settled.length > 0 ? { settledRecords: settled } : {}),
     ...(suiteProgress ? { suiteProgress } : {}),
     ...(environment ? { environment: environmentView(environment, ctx.clock.now()) } : {}),
     ...(componentSections ? { componentSections } : {}),

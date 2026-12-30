@@ -29,7 +29,7 @@ const SAYS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   },
   finalApproval: {
     ask: "You approve the finished change",
-    skip: "Finishes without you, and skips the Plan's approval too",
+    skip: "Works to the end without stopping, the Plan included; the result still opens for you",
   },
   sessionMode: {
     same: "Goes on in the session that planned",

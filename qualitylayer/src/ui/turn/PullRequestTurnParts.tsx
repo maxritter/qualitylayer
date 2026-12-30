@@ -124,7 +124,6 @@ export function buildWaitingEntries(life: PullRequestLife): { key: string; node:
     })),
   ]
   if (w.person !== undefined) {
-    const [name = "", ...why] = w.person.split(": ")
     entries.push({
       key: "person",
       node: (
@@ -134,9 +133,9 @@ export function buildWaitingEntries(life: PullRequestLife): { key: string; node:
           </span>
           <div>
             <div className="pr-said-h">
-              <b>{name}</b>
+              <b>{w.person.name}</b>
             </div>
-            <p>{why.join(": ") || "Only you can get this further."}</p>
+            <p>{w.person.reason || "Only you can get this further."}</p>
           </div>
         </li>
       ),

@@ -14,7 +14,8 @@ const ASKS_FIRST = "request-review"
  * A tool step becomes `ACTIVE` once; the `result` event's `response` is the answer. A command, an
  * edit or a read outside the workspace that it may not run ends the run at once with an empty
  * response and exit 0 (the refused step still shows as `DONE`, so a finished step is no proof of a
- * change). It has no read-only mode, so the guard checks the permission mode the `init` event
+ * change). It has no read-only mode: the review's own `--settings` ask first whatever
+ * the person's say, and the guard checks the permission mode the `init` event
  * reports (any mode but the one that asks first lets a headless run change files) and stops a run
  * that starts any tool the catalog does not allow.
  */

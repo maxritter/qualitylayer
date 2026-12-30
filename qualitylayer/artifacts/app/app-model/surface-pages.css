@@ -31,7 +31,6 @@
 
 /* OutsideDecide.tsx */
 .ql .sp-outside{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 10px;font-size:12.5px;color:var(--muted)}
-.ql .sp-outside-opts{color:var(--dim)}
 .ql .sp-outside-note{display:inline-flex;align-items:center;gap:5px}
 .ql .sp-outside-note svg{flex:none;width:13px;height:13px;color:var(--dim)}
 .sf-frame{border:0;background:none;border-radius:0;overflow:visible}

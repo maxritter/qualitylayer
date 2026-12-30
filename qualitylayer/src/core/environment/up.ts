@@ -9,6 +9,7 @@ import type {
   FactoryEnvironmentPart,
   ResolvedFactoryRun,
 } from "../../factory-contracts.ts"
+import { errorText } from "../factory/plain-record.ts"
 import { endWithThisProcess, killProcessTree } from "../platform.ts"
 import { commandOf, filled, launch, type Starting } from "./launch.ts"
 import { copyInto, ownFolder, projectCheckout, treeOf } from "./place.ts"
@@ -114,8 +115,6 @@ function endStarted(started: ReadonlySet<number>): void {
     }
 }
 
-const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
-
 async function startPart(at: Starting, part: FactoryEnvironmentPart): Promise<boolean> {
   const { ctx, task, state } = at
   const row = rowOf(state, part)
@@ -123,7 +122,7 @@ async function startPart(at: Starting, part: FactoryEnvironmentPart): Promise<bo
   row.open = filled(part.open, state, part.id)
   state.usedAt = ctx.clock.now()
   await writeEnvironment(ctx, task.runtimeDir, state)
-  const why = await (part.shared ? startShared : startOwn)(at, part).catch(messageOf)
+  const why = await (part.shared ? startShared : startOwn)(at, part).catch(errorText)
   row.state = why === null ? "running" : "failed"
   if (why !== null) row.why = why
   await writeEnvironment(ctx, task.runtimeDir, state)

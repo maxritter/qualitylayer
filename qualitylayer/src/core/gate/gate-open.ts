@@ -27,6 +27,7 @@ import {
   formatOpenGateMessage,
   resolveOpenIdentity,
   resolveReviewedCoverage,
+  shownBefore,
 } from "./gate-open-format.ts"
 import { checkPendingOpenComments, openRefusal } from "./gate-open-helpers.ts"
 import { approvalPhase } from "./gate-phase.ts"
@@ -148,6 +149,7 @@ async function openDocumentGate(ctx: Ctx, task: Task, target: string): Promise<R
     revision: identity.revision,
     target,
     opened: identity.opened,
+    ...shownBefore(standing, target, identity.id),
     decision: "pending",
     session: agentSession(ctx.env),
     ...(reviewed !== undefined ? { reviewed } : {}),

@@ -21,6 +21,7 @@ import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
 import { computeCandidateProofDigest } from "./candidate-digest.ts"
 import { changedLine, foundBlock, recordLines } from "./found-block.ts"
 import { environmentForReviews, whatFailed } from "./stage-environment.ts"
+import { needsEnvironment } from "./stage-map.ts"
 import { handOutReviews } from "./stage-review-handout.ts"
 import { modeOf, reviewLabel, stageChange, stageReviews } from "./stage-reviews.ts"
 import { keepSuite, runStageSuite, suiteInputs, suiteOnRun } from "./stage-suite.ts"
@@ -134,7 +135,7 @@ export async function reviewFocus(
   const reviews = (at.stage.parallel ?? [])
     .flatMap((id) => at.run.pinnedSpec.reviews[id] ?? [])
     .filter((review) => kinds.includes(review.kind))
-  const looks = at.stage.needs !== undefined || reviews.some(({ needs }) => needs !== undefined)
+  const looks = needsEnvironment(at.stage, reviews)
   const words = [focusOf(at.run, reviews), looks ? await productWords(ctx, task, at.run) : null]
   return words.filter(Boolean).join("\n\n") || null
 }
@@ -149,7 +150,7 @@ async function productWords(ctx: Ctx, task: Task, run: ResolvedFactoryRun): Prom
 export async function productMissing(ctx: Ctx, task: Task): Promise<string | null> {
   const at = await verifyStage(ctx, task)
   const reviews = (at?.stage.parallel ?? []).map((id) => at?.run.pinnedSpec.reviews[id])
-  if (!at || ![at.stage, ...reviews].some((each) => each?.needs !== undefined)) return null
+  if (!at || !needsEnvironment(at.stage, reviews)) return null
   return whatFailed(await readEnvironment(ctx, task.runtimeDir))
 }
 

@@ -3,19 +3,47 @@
 // task do (planners.ts), so with two of them each answers the other's findings once.
 
 import type { Ctx } from "../../ctx.ts"
-import type { FactoryReviewDef, ResolvedFactoryRun } from "../../factory-contracts.ts"
+import type {
+  FactoryReviewDef,
+  LocalRoleBinding,
+  ResolvedFactoryRun,
+} from "../../factory-contracts.ts"
 import { isNativeAgent, type NativeAgent, validModelId } from "../agents/ids.ts"
 import { AGENT_OWN } from "../agents/model-values.ts"
 import { type Config, readConfig, SESSION_MODEL } from "../config.ts"
+import { resolveFallbackBinding } from "../factory/worker-binding.ts"
 import { modeOf } from "../factory-runtime/stage-reviews.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import type { Task } from "../task/store.ts"
 import { type ExtraPlanner, plannerEfforts, plannersSet, readPlanners } from "./planners.ts"
+import { installedAgents, signedOutAgents } from "./vendors.ts"
 
 /** The model the worker is bound to, or the agent's second-opinion model where that names none. */
 export function boundModel(config: Config, by: NativeAgent, bound: string): string {
   const named = bound !== AGENT_OWN && bound !== SESSION_MODEL && validModelId(by, bound)
   return named ? bound : config.secondOpinion.models[by]
+}
+
+/** Who the factory lets take a review in place of the agents that could not run it; null for nobody. */
+export async function standIn(
+  ctx: Ctx,
+  run: ResolvedFactoryRun,
+  review: FactoryReviewDef,
+  unable: Iterable<NativeAgent>,
+): Promise<LocalRoleBinding | null> {
+  const worker = run.pinnedSpec.workers[review.worker ?? ""]
+  const binding = run.bindings[review.worker ?? ""]
+  if (!worker?.fallback || !binding) return null
+  const out = new Set([...unable, ...(await signedOutAgents(ctx))])
+  return resolveFallbackBinding({
+    config: await readConfig(ctx),
+    available: new Set((await installedAgents(ctx)).filter((agent) => !out.has(agent))),
+    worker,
+    builderFamily: run.bindings[run.pinnedSpec.blueprint.foreman]?.modelFamily ?? null,
+    needsDifferentFamily: review.familyConstraint === "different-family",
+    ceiling: binding.permissionCeiling,
+    requiresPerRunBypassConfirm: binding.requiresPerRunBypassConfirm,
+  })
 }
 
 /** The reviews that name the Plan, with the run they are pinned in; null for a factory without one. */
@@ -38,6 +66,37 @@ export async function planReviewsNamed(
   return named.length > 0 ? { run, reviews: named } : null
 }
 
+/** One reader as its worker is staffed: the model named there, and the effort where the agent takes one. */
+export function readerOf(
+  config: Config,
+  agent: NativeAgent,
+  { resolvedModel, resolvedEffort }: LocalRoleBinding,
+): ExtraPlanner {
+  const effort = String(resolvedEffort)
+  return {
+    agent,
+    model: boundModel(config, agent, resolvedModel),
+    ...(plannerEfforts(agent).includes(effort) ? { effort } : {}),
+  }
+}
+
+/** Who the factory lets read the Plan in place of a reader it names that could not. */
+export async function planStandIn(
+  ctx: Ctx,
+  task: Task,
+  unable: NativeAgent,
+): Promise<ExtraPlanner | null> {
+  const named = (await plannersSet(ctx, task)) ? null : await planReviewsNamed(ctx, task)
+  const review = named?.reviews.find(
+    ({ worker }) => named.run.bindings[worker ?? ""]?.resolvedAgent === unable,
+  )
+  if (!named || !review) return null
+  const binding = await standIn(ctx, named.run, review, [unable])
+  return binding?.resolvedAgent
+    ? readerOf(await readConfig(ctx), binding.resolvedAgent, binding)
+    : null
+}
+
 /** Everyone who reads this Plan by name: the person's own choice for the task, else its factory's. */
 export async function planReaders(
   ctx: Ctx,
@@ -55,12 +114,7 @@ export async function planReaders(
     const agent = binding?.standsInFor ?? binding?.resolvedAgent ?? binding?.pin?.agent
     if (!binding || !isNativeAgent(agent) || readers.has(agent)) continue
     if (points?.plan !== "always" && !(await risky())) continue
-    const effort = String(binding.resolvedEffort)
-    readers.set(agent, {
-      agent,
-      model: boundModel(config, agent, binding.resolvedModel),
-      ...(plannerEfforts(agent).includes(effort) ? { effort } : {}),
-    })
+    readers.set(agent, readerOf(config, agent, binding))
   }
   return [...readers.values()]
 }

@@ -11,6 +11,7 @@ import {
   asksBack,
   NOT_SAID_HERE,
   NOT_THEIRS,
+  ownWords,
   saidByThem,
   saidInFull,
   sentenceAround,
@@ -51,6 +52,8 @@ export type Wish = {
   lasting?: boolean
   /** It can be undone: a chat record that cannot be read does not stop it. */
   undoable?: boolean
+  /** Only their latest message counts: what they said after it may mean something else. */
+  latest?: boolean
   /** Words the person said about something else, which decide nothing here. */
   elsewhere?: (said: UserMessageProof) => boolean
 }
@@ -118,7 +121,8 @@ async function decidedBy(
   messages: readonly (UserMessageProof | null)[],
   wish: Wish & { quote: string; since: number },
 ): Promise<Result<Said>> {
-  const own = typedSince(ctx, caller, messages, wish)
+  const typed = typedSince(ctx, caller, messages, wish)
+  const own = wish.latest ? typed.slice(0, 1) : typed
   const said = own.filter(holds(wish))
   if (said.length === 0) return refuse(notTheirs(wish, own))
   const lately = ctx.clock.now() - (wish.lasting ? LASTING_HOLD_MS : Number.POSITIVE_INFINITY)
@@ -160,7 +164,8 @@ function typedSince(
   return messages
     .filter((entry, index) => index === messages.length - 1 || (entry?.recordedAt ?? 0) >= began)
     .flatMap((entry) => (entry !== null && entry.recordedAt > since ? [entry] : []))
-    .filter((entry) => !appTyped(entry.prompt) && !elsewhere?.(entry))
+    .filter(({ prompt }) => ownWords(prompt, false).trim() !== "" && !appTyped(prompt))
+    .filter((entry) => !elsewhere?.(entry))
     .reverse()
 }
 

@@ -1,8 +1,8 @@
 // Human-readable descriptions of tool calls for live status rows.
 
 import { basename } from "node:path"
+import { str } from "./record-io.ts"
 
-const str = (value: unknown): string => (typeof value === "string" ? value : "")
 const asObject = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)

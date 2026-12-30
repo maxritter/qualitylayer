@@ -432,6 +432,8 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
     const again = await repo.run(["gate", "open", "plan"])
     expect(again.json.reviews).toMatchObject([{ name: "Grok and Pi" }])
     expect(await waitPlanReview(slug)).toMatchObject({ state: "done" })
+    // Whoever reads it reads it with the factory's brief.
+    expect((await briefsOf("grok"))[0]).toContain("Ask whether the measurement proves the claim.")
   })
 })
 

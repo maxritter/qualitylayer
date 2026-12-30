@@ -18,7 +18,8 @@ export type Staffing = {
   factoryPermissionMax: PermissionCeiling | undefined
 }
 
-export type CandidateContext = Staffing & {
+/** One worker, and what an agent has to meet to run it. */
+export type Candidate = Pick<Staffing, "config" | "available"> & {
   worker: FactoryWorkerDef
   builderFamily: string | null
   needsDifferentFamily: boolean
@@ -26,8 +27,10 @@ export type CandidateContext = Staffing & {
   requiresPerRunBypassConfirm: boolean
 }
 
+export type CandidateContext = Staffing & Candidate
+
 export function tryWorkerBinding(
-  c: CandidateContext,
+  c: Candidate,
   spec: { agent: NativeAgent; model?: string; effort?: EffortChoice },
   source: LocalRoleBinding["source"],
 ): { ok: boolean; binding: LocalRoleBinding } {

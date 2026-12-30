@@ -15,6 +15,7 @@ import {
   staleApprovals,
   unagreedBuildAdditions,
 } from "./amend-helpers.ts"
+import { approvedStamp } from "./approved-page.ts"
 import {
   checksMoved,
   DECIDED_BY_YOU,
@@ -52,6 +53,8 @@ export async function ensurePlanBaseline(ctx: Ctx, task: Task): Promise<void> {
 export type AmendOptions = {
   by: "agent" | "user"
   note: string
+  /** Their words, when the message that approved the Plan asked for this too: the App shows them with it. */
+  asked?: string | undefined
 }
 
 export type AmendResult = {
@@ -160,7 +163,7 @@ export async function amendWithin(
   if (!checked.ok) return checked
   const note = checked.data
   const plan = folderDoc("plan")
-  const { by } = options
+  const { by, asked } = options
   const stale = await staleApprovals(ctx, task)
   const baseline = await readBaseline(ctx, task)
   const moved = await movedByUser(ctx, task, baseline)
@@ -176,13 +179,24 @@ export async function amendWithin(
   else await rebaseCommands(ctx, task)
   if (decided.length > 0) await recordAgreedAdditions(ctx, task, decided)
   const changed = [...new Set([...rebound, ...decided.map((each) => each.doc), plan])]
-  await appendEvent(ctx, task, { event: "plan_amended", by, changed, note })
+  await appendEvent(ctx, task, {
+    event: "plan_amended",
+    by,
+    changed,
+    note,
+    ...(asked === undefined ? {} : { asked }),
+  })
   const repaired = await doctor(ctx, task, true)
+  const page = by === "user" && !moved.page ? await approvedStamp(ctx, task) : null
+  const behind =
+    page === null
+      ? ""
+      : ` The drawn page (${page.file}) still says what they approved before: where that is wrong now, change it and amend again.`
   return ok({
     held: false,
     by,
     changed,
     rebound: stale,
-    message: `Recorded: ${note} The Plan's approval stands, and the person sees the change on its page.${repaired.repaired ? ` ${repaired.message}` : ""}`,
+    message: `Recorded: ${note} The Plan's approval stands.${behind}${repaired.repaired ? ` ${repaired.message}` : ""}`,
   })
 }

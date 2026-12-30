@@ -101,8 +101,7 @@ export function reviseMember(
     ...(found ? { found } : more && moreOpen(question) ? { more } : {}),
   }
   const link = batch.links.find((l) => l.questionId === question.id)
-  if (link && Array.isArray(raw.points))
-    link.points = [...new Set<number>((raw.points ?? []) as number[])]
+  if (link && Array.isArray(raw.points)) link.points = [...new Set<number>(raw.points as number[])]
   return ok(null)
 }
 

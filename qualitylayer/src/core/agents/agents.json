@@ -1098,7 +1098,14 @@
       "sessionIdEnv": ["ANTIGRAVITY_CONVERSATION_ID"],
       "turnRecord": "antigravity",
       "review": {
-        "args": ["--output-format", "stream-json", "--disable-slash-commands", "--sandbox"],
+        "args": [
+          "--output-format",
+          "stream-json",
+          "--disable-slash-commands",
+          "--sandbox",
+          "--settings",
+          "{\"toolPermission\":\"request-review\"}"
+        ],
         "promptFile": null,
         "readOnly": "detected",
         "allowedTools": [

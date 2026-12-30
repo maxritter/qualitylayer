@@ -16,9 +16,13 @@ export type RepoRef = {
   commonDir: string
 }
 
+/** The main checkout a Git folder belongs to; null outside Git and for a folder of another name. */
+export const mainCheckout = (commonDir: string | null): string | null =>
+  commonDir !== null && basename(commonDir) === ".git" ? dirname(commonDir) : null
+
 export function repoIdFrom(commonDir: string): string {
   const hash = createHash("sha256").update(commonDir).digest("hex").slice(0, 12)
-  const name = basename(commonDir) === ".git" ? basename(dirname(commonDir)) : basename(commonDir)
+  const name = basename(mainCheckout(commonDir) ?? commonDir)
   return `${dashedName(name) || "repo"}-${hash}`
 }
 
@@ -107,6 +111,14 @@ export function projectRuntimeDir(ctx: Ctx, repoId: string): string {
 
 export function taskRuntimeDir(ctx: Ctx, repoId: string, slug: string): string {
   return join(projectRuntimeDir(ctx, repoId), "tasks", slug)
+}
+
+/** The runtime folder of every task on this computer. */
+export async function* taskRuntimeDirs(ctx: Ctx): AsyncGenerator<string> {
+  const names = (folder: string) => ctx.fs.readdir(folder).catch(() => [])
+  for (const repoId of await names(join(ctx.home, "projects")))
+    for (const slug of await names(join(projectRuntimeDir(ctx, repoId), "tasks")))
+      yield taskRuntimeDir(ctx, repoId, slug)
 }
 
 /** The automations of this computer: one owner-only file (it holds the signing secrets). */

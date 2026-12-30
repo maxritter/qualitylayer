@@ -15,7 +15,7 @@ export const plain = (words: string) =>
 export function ownWords(message: string, typed: boolean): string {
   const text = message
     .replace(
-      /<(system-reminder|cross-session-message|task-notification)\b[^>]*>[\s\S]*?<\/\1>/gi,
+      /<(system-reminder|cross-session-message|task-notification|hc)\b[^>]*>[\s\S]*?<\/\1>/gi,
       "\n",
     )
     .replace(

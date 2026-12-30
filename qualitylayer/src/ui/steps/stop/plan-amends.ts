@@ -1,20 +1,27 @@
-// What the agent changed in the Plan after the person approved it: a change to what was approved is
-// always one they can see (`plan amend` records each with its reason).
+// What changed in the Plan that the person has not seen: what the agent changed after they approved it
+// (`plan amend` records each with its reason), and what it changed for a message that asked for the
+// change and approved the Plan at once, with those words.
 
-export type PlanAmend = { at: number; note: string }
+export type PlanAmend = { at: number; note: string; asked?: string }
 
-/**
- * An amendment of the build alone, or one the person agreed to themselves, is not a change they did
- * not see. Oldest first.
- */
-export function planAmends(events: readonly Record<string, unknown>[] | undefined): PlanAmend[] {
-  const out: PlanAmend[] = []
-  for (const { event, by, changed, note, ts } of events ?? []) {
-    if (event !== "plan_amended" || by !== "agent") continue
-    const files: unknown[] = Array.isArray(changed) ? changed : []
-    if (!files.some((name) => typeof name === "string" && name.endsWith("plan.md"))) continue
-    if (typeof note !== "string" || note.trim() === "" || typeof ts !== "number") continue
-    out.push({ at: ts, note: note.trim() })
-  }
-  return out.toSorted((a, b) => a.at - b.at)
+type Event = Record<string, unknown>
+
+/** An amendment of the build alone, or one the person agreed to by itself, is not a change they did not see. */
+function unseen({ event, by, changed, asked }: Event): boolean {
+  if (event === "gate_decided") return typeof changed === "string"
+  if (event !== "plan_amended" || (by !== "agent" && asked === undefined)) return false
+  const files: unknown[] = Array.isArray(changed) ? changed : []
+  return files.some((name) => typeof name === "string" && name.endsWith("plan.md"))
+}
+
+/** Oldest first. */
+export function planAmends(events: readonly Event[] | undefined): PlanAmend[] {
+  return (events ?? [])
+    .filter(unseen)
+    .flatMap(({ event, changed, note, asked, ts }) => {
+      const said = event === "gate_decided" ? changed : note
+      if (typeof said !== "string" || said.trim() === "" || typeof ts !== "number") return []
+      return [{ at: ts, note: said.trim(), ...(typeof asked === "string" ? { asked } : {}) }]
+    })
+    .toSorted((a, b) => a.at - b.at)
 }

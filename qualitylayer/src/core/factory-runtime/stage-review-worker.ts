@@ -3,6 +3,7 @@
 
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import { type CrossReviewResult, runCrossReview } from "../review/cross.ts"
+import { readRun } from "../review/cross-runs.ts"
 import type { CrossReviewStep, StageReviewPoint } from "../review/cross-step.ts"
 import type { Task } from "../task/store.ts"
 import { outsideFile } from "./stage-review-outside.ts"
@@ -20,7 +21,9 @@ async function takeAnswer(
   const assigned = await assignedReview(ctx, task, id)
   // The stage went on without it: there is nothing left to record on.
   if (!assigned?.open) return null
-  const taken = await handInStageReview(ctx, task, assigned, answer, `${step.name} (${step.model})`)
+  const why = (await readRun(ctx, task, step.point))?.why
+  const by = `${step.name} (${step.model})${why ? `, because ${why}` : ""}`
+  const taken = await handInStageReview(ctx, task, assigned, answer, by)
   return taken.ok ? null : taken.error.message
 }
 

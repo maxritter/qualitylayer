@@ -5,20 +5,13 @@ import type { Ctx } from "../../ctx.ts"
 import type { LiveSignals } from "./liveness.ts"
 import type { Probe } from "./read-limit.ts"
 import type { CliRow, HookRow, OpenTool, SubagentRow } from "./record.ts"
+import { readJson } from "./record-io.ts"
 import { waitOf } from "./tool-words.ts"
 
 /** A tool call started this long ago with no end is taken as lost (a crash, a missed hook). */
 const OPEN_TOOL_MAX_MS = 3 * 60 * 60_000
 /** The question's heartbeat file that `question ask` touches while it waits. */
 export const QUESTION_HEARTBEAT = "question-heartbeat"
-
-export async function readJson<T>(ctx: Ctx, path: string): Promise<T | null> {
-  try {
-    return JSON.parse(await ctx.fs.readFile(path)) as T
-  } catch {
-    return null
-  }
-}
 
 async function list(ctx: Ctx, dir: string): Promise<string[]> {
   try {

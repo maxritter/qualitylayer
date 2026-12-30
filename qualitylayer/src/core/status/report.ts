@@ -20,6 +20,7 @@ import { FLOW_STEPS, flowStepOf, isAutonomousBuildStage } from "../flow.ts"
 import { type GateFile, readGate } from "../gate/gate.ts"
 import { type Activity, activity } from "../helpers.ts"
 import { openCount } from "../items.ts"
+import { atNow } from "../live/liveness.ts"
 import { readLimit, readRefusal } from "../live/read.ts"
 import { saidLines } from "../live/said.ts"
 import { openNeeds, readNeeds } from "../need/need.ts"
@@ -288,15 +289,12 @@ function needsYouOf(ctx: Ctx, summary: TaskSummary | null): { words: string } | 
 
 const DOING_MAX = 100
 
-/** The item in work on the agent's own list, else the last thing it said since the build began. */
+/** What the agent is at since the build began, as its page says it. */
 async function doingOf(ctx: Ctx, task: Task, summary: TaskSummary | null): Promise<string | null> {
   if (task.stage !== "implement") return null
-  let words = summary?.live?.signals?.todo?.items.find((item) => item.state === "now")?.text
-  if (words === undefined) {
-    const since = (await readEvents(ctx, task)).findLast((event) => event.to === "implement")?.ts
-    const said = await saidLines(ctx, task, Number(since ?? 0)).catch(() => [])
-    words = said.at(-1)?.line
-  }
+  const since = (await readEvents(ctx, task)).findLast((event) => event.to === "implement")?.ts
+  const said = await saidLines(ctx, task, Number(since ?? 0)).catch(() => [])
+  const words = atNow(summary?.live?.signals?.todo, said.at(-1))
   if (words === undefined) return null
   return words.length > DOING_MAX ? `${words.slice(0, DOING_MAX - 1).trimEnd()}…` : words
 }

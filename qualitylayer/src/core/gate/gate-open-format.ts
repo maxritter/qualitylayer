@@ -43,6 +43,13 @@ export function resolveOpenIdentity(input: {
   return { id: randomUUID(), revision, opened: now }
 }
 
+/** `GateFile.before` of the version that opens now under `id`. */
+export function shownBefore(standing: GateFile | null, target: string, id: string) {
+  if (standing === null || standing.target !== target || standing.decision === "approved") return {}
+  const before = standing.before ?? (standing.id === id ? undefined : standing.opened)
+  return before === undefined ? {} : { before }
+}
+
 export function resolveReviewedCoverage(input: {
   standing: GateFile | null
   target: string

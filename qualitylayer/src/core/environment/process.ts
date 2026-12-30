@@ -3,16 +3,17 @@
 // without QualityLayer's mark is never touched, whatever number or port it has.
 
 import { spawn } from "node:child_process"
-import { createHash, randomBytes } from "node:crypto"
+import { randomBytes } from "node:crypto"
 import { closeSync, openSync, rmSync } from "node:fs"
 import * as http from "node:http"
 import * as https from "node:https"
 import { connect, createServer } from "node:net"
 import type { Ctx } from "../../ctx.ts"
 import { sanitizeDiagnosticText } from "../factory/components/diagnostic-text.ts"
+import { tailLines } from "../limits/tail.ts"
 import { killProcessTree, windows } from "../platform.ts"
 import type { ProcessIdentity } from "../run/contracts.ts"
-import { OWNER_ENV } from "../run/processes.ts"
+import { OWNER_ENV, ownerHash } from "../run/processes.ts"
 import { cleanupOwned, identityState, ownedProcesses, processIdentity } from "../run/registry.ts"
 import type { PartState } from "./state.ts"
 
@@ -27,10 +28,7 @@ type Owned = Pick<PartState, "owner" | "process">
 /** A new mark: the secret its processes carry in their environment, and its hash for the file. */
 export function newOwner(): { hash: string; env: Record<string, string> } {
   const secret = randomBytes(32).toString("hex")
-  return {
-    hash: createHash("sha256").update(secret).digest("hex"),
-    env: { [OWNER_ENV]: secret },
-  }
+  return { hash: ownerHash(secret), env: { [OWNER_ENV]: secret } }
 }
 
 /** Whether something QualityLayer started for this part still runs. */
@@ -167,11 +165,8 @@ export async function lastLines(
   log: string,
   secrets: readonly string[],
 ): Promise<string> {
-  const size = (await ctx.fs.stat?.(log))?.size ?? 0
-  const from = Math.max(0, size - 16_384)
-  const read = (await ctx.fs.readRange?.(log, from, 16_384)) ?? ""
-  // A line cut at its start could show the end of a secret.
-  const text = from > 0 ? read.slice(read.indexOf("\n") + 1) : read
+  // Whole lines only: one cut at its start could show the end of a secret.
+  const text = (await tailLines(ctx, log, 16_384)).join("\n")
   const known = secrets.reduce((said, secret) => said.replaceAll(secret, "[REDACTED]"), text)
   return sanitizeDiagnosticText(known, known.length)
     .split("\n")

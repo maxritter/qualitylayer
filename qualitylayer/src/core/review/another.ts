@@ -37,7 +37,7 @@ import { type AnotherRun, anotherRunsPath, readAnotherRuns } from "./findings.ts
 import { reviewerContext } from "./vendors.ts"
 
 /** The reviewer's hard stop; tests shorten it with QUALITYLAYER_ANSWER_TIMEOUT_MS. */
-const BUDGET_MS = 8 * 60_000
+const BUDGET_MS = 12 * 60_000
 
 async function writeRuns(
   ctx: Ctx,

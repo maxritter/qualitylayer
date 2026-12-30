@@ -9,7 +9,8 @@ import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
 import { afterApproval } from "../../core/next/after-approval.ts"
 import { planApprovedReply } from "../../core/next-ship.ts"
 import { typedAs } from "../../core/run/asked-to-loosen.ts"
-import { whoDecides } from "../../core/run/person-asked.ts"
+import { type Said, whoDecides } from "../../core/run/person-asked.ts"
+import { refuse } from "../../core/run/session-caller.ts"
 import { picksFromRecord } from "../../core/task/picker-completion.ts"
 import { approvesInAgent } from "../../core/task/sides.ts"
 import type { Task } from "../../core/task/store.ts"
@@ -67,22 +68,53 @@ async function recordChangesDecision(
   })
 }
 
+type Words = { asked: string | undefined; changed?: string | undefined }
+
+const WHAT_CHANGED =
+  'They wrote this before the Plan changed. If their message asks for this change and lets you go on after it, and you changed nothing else, add `--changed "<what you changed, in one sentence>"`; the App shows it beside their words. If not, show them the Plan as it is now and ask.'
+
+/**
+ * "Make it smaller, then start building": one message asks for a change of the Plan and approves it with that
+ * change. It counts while it is the last thing they said; a bare approval covers only what they were shown.
+ * Null when no such message stands.
+ */
+async function approvedAhead(
+  ctx: Ctx,
+  task: Task,
+  current: gate.GateFile | null,
+  { asked, changed }: Words,
+): Promise<Result<Said | null> | null> {
+  if (!asked || current?.target === gate.FINAL || current?.before === undefined) return null
+  const what = "approves the Plan"
+  const said = await personDecides(ctx, task, {
+    quote: asked,
+    since: current.before,
+    what,
+    latest: true,
+  })
+  if (!said.ok || said.data === null || gate.isApproval(said.data.message)) return null
+  return changed?.trim() ? said : refuse(WHAT_CHANGED)
+}
+
 /** Only the person approves: at a terminal of their own, or in this chat, in whatever words. */
 async function recordApproval(
   ctx: Ctx,
   task: Task,
   current: gate.GateFile | null,
-  asked: string | undefined,
+  { asked, changed }: Words,
 ): Promise<Result<unknown>> {
-  const said = await personDecides(ctx, task, {
+  const now = await personDecides(ctx, task, {
     quote: asked,
     since: current?.opened ?? Number.NEGATIVE_INFINITY,
     what: `approves ${current?.target === gate.FINAL ? "the change" : "the Plan"}`,
     command: "gate decide approve",
   })
+  const early = now.ok ? null : await approvedAhead(ctx, task, current, { asked, changed })
+  const said = early ?? now
   if (!said.ok) return said
   const recorded = await gate.record(ctx, task, "approved", {
     ...(said.data === null ? {} : { asked: said.data.message }),
+    ...(early === null || changed === undefined ? {} : { changed }),
   })
   // The Plan's approval: the stop that honours Settings' handover (here, or a fresh session).
   // A person at a terminal of their own is no session that builds: the record is their reply.
@@ -93,15 +125,22 @@ async function recordApproval(
   return stop === null ? recorded : ok({ ...recorded.data, ...stop })
 }
 
+/** The value of a flag, and the words without both. */
+function taken(words: string[], flag: string): [string | undefined, string[]] {
+  const at = words.indexOf(flag)
+  return at < 0
+    ? [undefined, words]
+    : [words[at + 1] ?? "", words.filter((_, i) => i !== at && i !== at + 1)]
+}
+
 export async function decideGateCmd(
   ctx: Ctx,
   task: Task,
   rest: string[],
 ): Promise<Result<unknown>> {
   // `--asked "<the person's words>"`: the agent records what the person asked for in this chat.
-  const askedAt = rest.indexOf("--asked")
-  const asked = askedAt >= 0 ? (rest[askedAt + 1] ?? "") : undefined
-  const args = askedAt >= 0 ? rest.filter((_, i) => i !== askedAt && i !== askedAt + 1) : rest
+  const [asked, unasked] = taken(rest, "--asked")
+  const [changed, args] = taken(unasked, "--changed")
   const decision = args[0]
   const approving = decision === "approve" || decision === "approved"
   const later = approving && task.stage === "shipped" ? await approveLater(ctx, task, asked) : null
@@ -115,13 +154,13 @@ export async function decideGateCmd(
       code: "bad_args",
       message: 'usage: qualitylayer gate decide approve | changes "<remark>"',
     })
-  return decideOpenGate(ctx, task, { approving, args, asked })
+  return decideOpenGate(ctx, task, { approving, args, asked, changed })
 }
 
 async function decideOpenGate(
   ctx: Ctx,
   task: Task,
-  { approving, args, asked }: { approving: boolean; args: string[]; asked: string | undefined },
+  { approving, args, asked, changed }: Words & { approving: boolean; args: string[] },
 ): Promise<Result<unknown>> {
   const caller = whoDecides(ctx, "decides a gate")
   const atTerminal = isPerson(caller)
@@ -139,6 +178,6 @@ async function decideOpenGate(
   const existing = unsaid ? null : await alreadyDecided(ctx, task, currentGate)
   if (existing !== null) return ok(existing)
   return approving
-    ? recordApproval(ctx, task, currentGate, asked)
+    ? recordApproval(ctx, task, currentGate, { asked, changed })
     : recordChangesDecision(ctx, task, currentGate, { args, asked, caller })
 }

@@ -26,15 +26,12 @@ async function amendCmd(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
   }
   const task = await requireTask(ctx)
   if (!task.ok) return task
-  if (by === "user") {
-    const asked = typeof flags.asked === "string" ? flags.asked : undefined
-    const agreed = await agreedByPerson(ctx, task.data, asked)
-    if (!agreed.ok) return agreed
-  }
-  return amendPlan(ctx, task.data, {
-    by,
-    note,
-  })
+  if (by === "agent") return amendPlan(ctx, task.data, { by, note })
+  const asked = typeof flags.asked === "string" ? flags.asked : undefined
+  const agreed = await agreedByPerson(ctx, task.data, asked)
+  if (!agreed.ok) return agreed
+  const shown = agreed.data === "with-approval" ? { asked } : {}
+  return amendPlan(ctx, task.data, { by, note, ...shown })
 }
 
 const PLAN_SUBS: Record<string, (ctx: Ctx, rest: string[]) => Promise<Result<unknown>>> = {

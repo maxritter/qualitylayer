@@ -19,7 +19,7 @@ import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { pidDomain } from "../../src/core/process-info.ts"
 import { nativeProcess } from "../../src/core/run/processes.ts"
 import { deleteTask, setArchived } from "../../src/core/task/archive.ts"
-import { startEnvironmentWatch } from "../../src/server/environment-watch.ts"
+import { environmentRuns, startEnvironmentWatch } from "../../src/server/environment-watch.ts"
 import { Hub } from "../../src/server/watch.ts"
 import { cleanWorlds, unwrap, type World, world } from "../helpers/stopWorld.ts"
 
@@ -176,14 +176,13 @@ test("the end of a task and a start cut off stop what it started, and never a pr
     cutOff()
 
     // While the task goes on it stays; the end of the task ends it.
-    unwrap(await up(w))
-    const again = await part("panel")
     const hub = new Hub()
     const watch = startEnvironmentWatch(w.ctx, hub)
-    await Bun.sleep(300)
-    expect(runs(again ?? {})).toBe(true)
+    unwrap(await up(w))
+    const again = await part("panel")
     hub.publish({ type: "task-changed", path: join(task.runtimeDir, "environment.json") })
-    await Bun.sleep(300)
+    while (!environmentRuns()) await Bun.sleep(5)
+    expect(runs(again ?? {})).toBe(true)
     await setArchived(w.ctx, task, true)
     hub.publish({ type: "task-changed", path: join(task.runtimeDir, "archived.json") })
     await ended(again)

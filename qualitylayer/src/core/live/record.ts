@@ -29,6 +29,7 @@ import type { EndKind } from "./liveness.ts"
 import { agentProcess, lookupProbe, ownAgentProcess, type ProcessProbe } from "./process-probe.ts"
 import { recordCall } from "./record-call.ts"
 import { recordHookActivity, syncHookProcess } from "./record-hook-state.ts"
+import { readJson, str, write } from "./record-io.ts"
 import { recordTodo } from "./todo.ts"
 import { type PersonWait, shellCommandOf, toolWords } from "./tool-words.ts"
 import { agentOf, ownTranscript } from "./transcript.ts"
@@ -136,8 +137,6 @@ export async function ownStep(ctx: Ctx, task: { runtimeDir: string }): Promise<v
 
 export const sessionDir = (runtimeDir: string, key: string) => join(runtimeDir, LIVE_DIR, key)
 
-const str = (value: unknown): string => (typeof value === "string" ? value : "")
-
 async function activeTask(ctx: Ctx, repo: RepoRef, slug: string): Promise<BoundTask | null> {
   const task = await loadTask(ctx, repo, slug)
   return task && !(await isArchived(ctx, task))
@@ -165,17 +164,6 @@ export async function boundTask(ctx: Ctx, key: string | null): Promise<BoundTask
         : null
   return slug === null ? null : activeTask(ctx, repo.data, slug)
 }
-
-async function readJson<T>(ctx: Ctx, path: string): Promise<T | null> {
-  try {
-    return JSON.parse(await ctx.fs.readFile(path)) as T
-  } catch {
-    return null
-  }
-}
-
-const write = (ctx: Ctx, path: string, value: unknown) =>
-  ctx.fs.atomicWrite(path, `${JSON.stringify(value)}\n`)
 
 function notificationEnd(payload: HookPayload): EndKind | undefined {
   const kind = str(payload.notification_type)

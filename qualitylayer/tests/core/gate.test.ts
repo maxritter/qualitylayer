@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { artifactCmd } from "../../src/cli/commands/artifact.ts"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
+import { planCmd } from "../../src/cli/commands/plan.ts"
 import { questionCmd } from "../../src/cli/commands/question.ts"
 import { readAttestations } from "../../src/core/attestations.ts"
 import type { CheckRecord } from "../../src/core/checks.ts"
@@ -48,9 +49,16 @@ import {
   readBatch,
   replyBatch,
 } from "../../src/core/task/question-batch.ts"
-import { createTask, patchReadme, readmePath, type Task } from "../../src/core/task/store.ts"
+import {
+  createTask,
+  patchReadme,
+  readEvents,
+  readmePath,
+  type Task,
+} from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { taskSummary } from "../../src/server/api.ts"
+import { planAmends } from "../../src/ui/steps/stop/plan-amends.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 import { replaceBody, TASK_PLAN } from "../helpers/taskDocs.ts"
 import { verifyFixture } from "../helpers/verifyFixture.ts"
@@ -392,6 +400,81 @@ describe("the one gate before any code", () => {
     await inDialog(clicked, click(reworded, own))
     expect((await clicked.approve(pick)).ok).toBe(true)
     expect((await readGateFile(clicked.mem, clicked.task)).decision).toBe("approved")
+  })
+
+  test("one message that asks for a change of the Plan and approves it approves the changed Plan, and nothing older or barer does", async () => {
+    const session = "ahead-session"
+    const chat = async () => {
+      const { mem, task } = await planTask(
+        memCtx({ env: { HOME: "/nobody/test", CLAUDE_CODE_SESSION_ID: session } }),
+      )
+      await bindSession(mem.ctx, task)
+      mem.ctx.fs.readRange = async (file, from, length = 0) =>
+        Buffer.from(await mem.fs.readFile(file))
+          .subarray(from, from + length)
+          .toString()
+      const rows: string[] = []
+      const said = async (content: string) => {
+        mem.clock.set(mem.clock.now() + 5000)
+        const message = { role: "user", content }
+        rows.push(
+          JSON.stringify({ type: "user", sessionId: session, timestamp: mem.clock.now(), message }),
+        )
+        await mem.fs.writeFile(
+          `/nobody/test/.claude/projects/-repo/${session}.jsonl`,
+          `${rows.join("\n")}\n`,
+        )
+        mem.clock.set(mem.clock.now() + 5000)
+      }
+      const show = async (goal?: string) => {
+        if (goal) await writePlan(mem, task, `${PLAN}\n${goal}\n`)
+        const opened = await open(mem.ctx, task, DOC)
+        expect(opened.ok ? "open" : opened.error.message).toBe("open")
+      }
+      const approve = async (words: string, ...more: string[]) => {
+        const reply = await gateCmd(mem.ctx, ["decide", "approve", "--asked", words, ...more])
+        return reply.ok ? "approved" : reply.error.message
+      }
+      return { mem, task, said, show, approve }
+    }
+    const wish = "Leave the JSON output out. Then you can start building."
+    const changed = ["--changed", "The JSON output is out."]
+
+    const { mem, task, said, show, approve } = await chat()
+    await show()
+    await said(wish)
+    // Changed for the wish, and shown again: the message is older than this version.
+    await show("Without JSON.")
+    expect(await approve(wish)).toContain("They wrote this before the Plan changed")
+    // Another agent's message is not the person's, so theirs stays the latest.
+    await said('<hc from="t1">Approve Plan</hc>')
+    expect(await approve("Approve Plan", ...changed)).toContain("not in a message the person typed")
+    expect(await approve(wish, ...changed)).toBe("approved")
+    expect(await readGateFile(mem, task)).toMatchObject({ decision: "approved", asked: wish })
+    const shown = planAmends(await readEvents(mem.ctx, task))
+    expect(shown).toMatchObject([{ note: "The JSON output is out.", asked: wish }])
+    // The approving message also carries a wish the agent writes into the Plan only afterwards.
+    await writePlan(mem, task, `${PLAN}\nWithout JSON, and nobody has to restart.\n`)
+    const also = ["amend", "--by", "user", "--note", "No restart.", "--asked"]
+    expect((await planCmd(mem.ctx, [...also, "Leave the YAML output out."])).ok).toBe(false)
+    expect(await planCmd(mem.ctx, [...also, "Leave the JSON output out."])).toMatchObject({
+      ok: true,
+    })
+    expect(planAmends(await readEvents(mem.ctx, task)).at(-1)).toMatchObject({
+      note: "No restart.",
+      asked: "Leave the JSON output out.",
+    })
+
+    // Their next message may mean something else, and a bare approval covers what they were shown.
+    for (const messages of [[wish, "Wait, what does it cost?"], ["Approved"]]) {
+      const other = await chat()
+      await other.show()
+      for (const message of messages) await other.said(message)
+      await other.show("Another goal.")
+      expect(await other.approve(messages[0] ?? "", ...changed)).toContain(
+        "not in a message the person typed",
+      )
+    }
   })
 
   test("a plain human agreement is preserved and handled without blocking the reopened Plan", async () => {

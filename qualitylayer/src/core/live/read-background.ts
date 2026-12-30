@@ -23,14 +23,7 @@ import {
   type OwnerRow,
   type ProcessRow,
 } from "./record.ts"
-
-async function readJson<T>(ctx: Ctx, path: string): Promise<T | null> {
-  try {
-    return JSON.parse(await ctx.fs.readFile(path)) as T
-  } catch {
-    return null
-  }
-}
+import { readJson } from "./record-io.ts"
 
 /**
  * The plan-limit stop of the task's owning session, for a report outside the App (`status`): the

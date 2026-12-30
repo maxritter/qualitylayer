@@ -5,33 +5,29 @@
 import { createHash } from "node:crypto"
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { projectRuntimeDir } from "../paths.ts"
+import { taskRuntimeDirs } from "../paths.ts"
 import type { Task } from "../task/store.ts"
 import { requestName } from "./pr-address.ts"
 import { readPullRequestRecord, recordPath } from "./pr-record.ts"
-import { isRecord, rowsOf } from "./pr-record-rows.ts"
 
 /** When it merges, seen from the task's own request. */
 export type MergeOrder = "before" | "after" | "any"
-const ORDERS: readonly unknown[] = ["before", "after", "any"]
 
 type Kept = { url: string; order: MergeOrder }
-type BesideTask = Task & { beside: { owner: Task; order: MergeOrder } }
+type BesideTask = Task & { beside: Kept & { owner: Task } }
 
 export const isBeside = (task: object): task is BesideTask => "beside" in task
 /** The task itself, also for one of its requests beside its own. */
 export const ownerOf = (task: Task): Task => (isBeside(task) ? task.beside.owner : task)
+/** What a command needs to mean a request beside the task's own: without it, it takes the task's. */
+export const prFlag = (task: Task): string => (isBeside(task) ? ` --pr ${task.beside.url}` : "")
 
 const listPath = (task: Pick<Task, "runtimeDir">) =>
   join(task.runtimeDir, "pull-requests-beside.json")
 
 async function readList(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<Kept[]> {
   try {
-    return rowsOf(
-      JSON.parse(await ctx.fs.readFile(listPath(task))),
-      (row): row is Kept =>
-        isRecord(row) && typeof row.url === "string" && ORDERS.includes(row.order),
-    )
+    return JSON.parse(await ctx.fs.readFile(listPath(task))) as Kept[]
   } catch {
     return []
   }
@@ -41,7 +37,7 @@ function besideTask(owner: Task, { url, order }: Kept): BesideTask {
   const name = createHash("sha256").update(url).digest("hex").slice(0, 12)
   const folder = join(owner.runtimeDir, "pull-requests", name)
   const { branch: _own, ...task } = owner
-  return { ...task, dir: folder, runtimeDir: folder, beside: { owner, order } }
+  return { ...task, dir: folder, runtimeDir: folder, beside: { owner, url, order } }
 }
 
 /** Every request of the task as a task of its own, in the order they merge; those without one come last. */
@@ -113,17 +109,19 @@ export async function addRequest(
   return ok(added)
 }
 
-/** Stop following a request beside the task's own; nothing changes on its host. */
+/** Stop following a request beside the task's own; nothing changes on its host, and added again it starts anew. */
 export async function dropRequest(ctx: Ctx, request: Task): Promise<Result<null>> {
-  const { url } = (await readPullRequestRecord(ctx, request)) ?? {}
   if (!isBeside(request))
     return err({ code: "bad_args", message: "The task's own pull request stays with it." })
-  const { owner } = request.beside
+  const { owner, url } = request.beside
+  const kept = await readList(ctx, owner)
   await writeList(
     ctx,
     owner,
-    (await readList(ctx, owner)).filter((each) => each.url !== url),
+    kept.filter((each) => each.url !== url),
   )
+  // The folder named after the address, never one a caller handed in.
+  await ctx.fs.remove(besideTask(owner, request.beside).runtimeDir)
   return ok(null)
 }
 
@@ -131,14 +129,8 @@ const alike = (url: string) => url.toLowerCase().replace(/\/+$/, "")
 
 /** Every request a task on this computer follows. */
 async function* requestsHere(ctx: Ctx): AsyncGenerator<Task> {
-  const names = (folder: string) => ctx.fs.readdir(folder).catch(() => [])
-  for (const project of await names(projectRuntimeDir(ctx, ""))) {
-    const tasks = join(projectRuntimeDir(ctx, project), "tasks")
-    for (const slug of await names(tasks)) {
-      const runtimeDir = join(tasks, slug)
-      yield* await requestTasks(ctx, { dir: runtimeDir, runtimeDir } as Task)
-    }
-  }
+  for await (const runtimeDir of taskRuntimeDirs(ctx))
+    yield* await requestTasks(ctx, { dir: runtimeDir, runtimeDir } as Task)
 }
 
 /** Why the request at this address may not merge now, from every task on this computer that follows it. */

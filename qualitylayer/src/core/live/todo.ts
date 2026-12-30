@@ -22,6 +22,7 @@ import {
 import { nativePlanReceipt } from "../conversation/native-plan.ts"
 import type { ConversationChecklist } from "../conversation/types.ts"
 import type { LiveSignals } from "./liveness.ts"
+import { str, write } from "./record-io.ts"
 
 /** What a session leaves of its list: when it last changed, and the parsed list with the calls seen. */
 export type TodoRow = {
@@ -31,7 +32,6 @@ export type TodoRow = {
   value: ConversationChecklist
 }
 
-const str = (value: unknown): string => (typeof value === "string" ? value : "")
 const asObject = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -98,9 +98,6 @@ async function readRow(ctx: Ctx, path: string): Promise<TodoRow | null> {
   }
 }
 
-const writeRow = (ctx: Ctx, path: string, row: TodoRow) =>
-  ctx.fs.atomicWrite(path, `${JSON.stringify(row)}\n`)
-
 type RecordTodoArgs = [
   ctx: Ctx,
   dir: string,
@@ -140,7 +137,7 @@ export async function recordTodo(...args: RecordTodoArgs): Promise<void> {
           checklistResult(state, call, checklistToolOk(false, text, result), text, result)
         }
         if (state.value === null || state.value === prior) return
-        await writeRow(ctx, path, {
+        await write(ctx, path, {
           at: now,
           revision: state.revision,
           seen: state.seen,
@@ -159,7 +156,7 @@ export async function recordTodo(...args: RecordTodoArgs): Promise<void> {
         seen: [],
         value: { scope: "session", revision: "0", coverage: "incomplete" as const, items: [] },
       }
-      await writeRow(ctx, path, {
+      await write(ctx, path, {
         ...row,
         at: now,
         value: { ...row.value, coverage: "incomplete" },

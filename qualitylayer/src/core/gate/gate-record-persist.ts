@@ -82,6 +82,7 @@ async function writeDecisionSideRecords(input: {
     by: options.by ?? "chat",
     ...(options.origin !== undefined ? { origin: options.origin } : {}),
     ...(handed !== undefined ? { comments: handed } : {}),
+    ...(options.changed !== undefined ? { changed: options.changed, asked: options.asked } : {}),
   })
   if (decision === "approved" && gate.target === PLAN_TARGET) {
     // Approved without saying where to answer from now on: the next task asks that again.

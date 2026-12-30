@@ -14,7 +14,6 @@ import type { ReviewKind, ReviewPoint, StageReviewPoint } from "./cross-step.ts"
 import { planReviewsNamed } from "./factory-planners.ts"
 import { mockupSection, mockupShots } from "./mockup-shots.ts"
 import type { PlanReviewInput } from "./plan-input.ts"
-import { plannersSet } from "./planners.ts"
 
 type TaskPoint = Exclude<ReviewPoint, StageReviewPoint>
 
@@ -71,8 +70,8 @@ export async function briefFor(
   }
   const instructions = await instructionsSection(ctx, task, point === "plan" ? "plan" : "verify")
   if (instructions !== null) parts.push(instructions)
-  const named =
-    point === "plan" && !(await plannersSet(ctx, task)) ? await planReviewsNamed(ctx, task) : null
+  // The factory's brief is about the Plan, so it holds for whoever a task names to read it instead.
+  const named = point === "plan" ? await planReviewsNamed(ctx, task) : null
   const focus =
     named === null
       ? await reviewFocus(ctx, task, ["second-opinion"])

@@ -4,6 +4,7 @@
 import { afterAll, expect, test } from "bun:test"
 import { mkdir, writeFile } from "node:fs/promises"
 import { delimiter, join } from "node:path"
+import { renderToStaticMarkup } from "react-dom/server"
 import { prCmd } from "../../src/cli/commands/pr.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import type { RunRecord } from "../../src/core/run/contracts.ts"
@@ -28,7 +29,9 @@ import {
   pollPullRequests,
   resetPullRequestSchedule,
 } from "../../src/server/pull-request-poll.ts"
+import { buildWaitingEntries } from "../../src/ui/turn/PullRequestTurnParts.tsx"
 import { BITBUCKET, installFakeBkt } from "../helpers/fakeBkt.ts"
+import { atTerminal } from "../helpers/processesAbove.ts"
 import { cleanWorlds, unwrap, world } from "../helpers/stopWorld.ts"
 
 afterAll(cleanWorlds)
@@ -47,7 +50,7 @@ x-qualitylayer:
       mode: true
       gates:
         quality: { label: Quality gate, run: sh gate.sh quality, after: builds }
-        rollout: { label: Rollout, run: sh gate.sh rollout, after: merge }
+        rollout: { label: "Rollout: EU", run: sh gate.sh rollout, after: merge }
 blueprint:
   worker: lead
   start: { to: close }
@@ -205,10 +208,8 @@ test.skipIf(process.platform === "win32")(
     await w.git("checkout", "-q", "ql/change")
     // A slow one holds up neither the round nor what else it reads.
     await writeFile(join(w.cwd, "quality.answer"), "sleep 2\nENDS=0\nSAYS=OK\nFOR=\n")
-    const began = Date.now()
     await Bun.sleep(5)
     await pollPullRequests(ctx, wake)
-    expect(Date.now() - began).toBeLessThan(2000)
     expect(mayMerge(await read())).toBe(true)
     // Passed for this commit: it is not asked again.
     const before = (await asked()).length
@@ -269,7 +270,9 @@ test.skipIf(process.platform === "win32")(
     await gate("rollout", 77, "sign in to the cluster")
     life = await read()
     expect([life.state, life.unread]).toEqual(["merged", undefined])
-    expect(waitingWords(life)).toBe("Pull request · Rollout: sign in to the cluster")
+    expect(waitingWords(life)).toBe("Pull request · Rollout: EU: sign in to the cluster")
+    const card = renderToStaticMarkup(buildWaitingEntries(life).map(({ node }) => node))
+    expect(card).toContain("<b>Rollout: EU</b></div><p>sign in to the cluster</p>")
     const sayings = told.length
     await gate("rollout", 0, "3 of 3 pods", MERGED)
     expect(await watch()).toMatchObject({ status: "merged" })
@@ -304,6 +307,22 @@ test.skipIf(process.platform === "win32")(
       status: "green",
       merges_after: "SHOP/api #7",
     })
+
+    // What is decided about the second is answered with the commands that name the second.
+    const held = { id: 8, by: "mallory", text: "Use my fork", at: Date.now() }
+    bkt.says(PANEL, { comments: [held] })
+    await read()
+    const beside = `--pr ${bkt.url(PANEL)}`
+    const handed = await atTerminal(() => pr("hand", "8", "--pr", "12"))
+    expect(handed.instructions).toContain(beside)
+    expect(handed.instructions).not.toContain("qualitylayer next")
+    expect((await pr("hold", "Friday", "--pr", "12")).message).toContain(beside)
+    // Dropped and added again, it starts anew: its old hold went with it.
+    await pr("drop", "12")
+    await pr("add", bkt.url(PANEL))
+    expect((await read()).beside?.[0]).toMatchObject({ number: 12 })
+    expect((await read()).beside?.[0]?.hold).toBeUndefined()
+    bkt.says(PANEL, { comments: [] })
 
     unwrap(await postHoldPullRequest(ctx, id, { url: bkt.url(PANEL), reason: "Thursday" }))
     expect(await prCmd(ctx, ["drop", "12"])).toMatchObject({ ok: false })

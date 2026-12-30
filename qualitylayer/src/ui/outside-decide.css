@@ -1,4 +1,4 @@
-/* An answer control read as words: the options it would offer, and where the decision is made. */
+/* Where the decision is made, in place of an answer control. */
 .sp-outside {
   display: inline-flex;
   flex-wrap: wrap;
@@ -7,9 +7,6 @@
   gap: 4px 10px;
   font-size: 12.5px;
   color: var(--ql-text-muted);
-}
-.sp-outside-opts {
-  color: var(--ql-text-dim);
 }
 .sp-outside-note {
   display: inline-flex;

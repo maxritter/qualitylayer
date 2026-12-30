@@ -38,6 +38,14 @@ export type EndKind =
   | "turn-end"
 
 /** Every signal of one task's agent, as the server read it a moment ago. Times are ms epochs. */
+export type Todo = { items: { text: string; state: "done" | "now" | "next" }[]; at: number }
+
+/** What the agent is at: the item in work on its list or its last own words, whichever is newer. */
+export function atNow(todo: Todo | undefined, said: { line: string; at: number } | undefined) {
+  if (todo && said && said.at > todo.at) return said.line
+  return todo?.items.find(({ state }) => state === "now")?.text ?? said?.line
+}
+
 export type LiveSignals = {
   /** `claude-code`, `codex` or another agent's id; null before any signal named one. */
   agent: string | null
@@ -71,7 +79,7 @@ export type LiveSignals = {
    * The task list the owning session reported, only for an agent whose hooks carry one (todo.ts):
    * done, the current item, and what is next. Unset when the agent reports none: never guessed.
    */
-  todo?: { items: { text: string; state: "done" | "now" | "next" }[]; at: number }
+  todo?: Todo
   /**
    * The owning session stopped on its agent's plan limit (limits/stop.ts), read once the record was
    * quiet: when, when the plan resets (null when the agent did not say) and the window that ran out.

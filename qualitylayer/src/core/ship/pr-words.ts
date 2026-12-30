@@ -2,7 +2,7 @@
 // App reads this module too, so Home, the sidebar and the Review page use the same words.
 
 import type { MergeOrder } from "./pr-beside.ts"
-import { type Gated, gateChecks, gatesNow } from "./pr-gate-words.ts"
+import { type Gated, gateChecks, gatesNow, gateWords, type PersonGate } from "./pr-gate-words.ts"
 import type { PrReviewer, PrReviewerState, PrStats, PullRequestRecord } from "./pr-record.ts"
 import { lowered, type PrWatch, speaks, watchWords } from "./pr-watch-words.ts"
 
@@ -22,7 +22,7 @@ export type PrWaiting = {
   /** Commits made after the pull request's head are not on GitHub yet: the fix waits for the push. */
   fixReady: boolean
   /** A gate only the person can get further: its name and why. Absent when there is none. */
-  person?: string
+  person?: PersonGate
   /** The person chose to leave what is there for now; it asks again when something new comes. */
   left: boolean
   /** When what waits first showed on a read; null when nothing waits or it was never read here. */
@@ -103,7 +103,7 @@ export function waitingWords(
     w.changes ? "changes requested" : null,
     w.conflict === true ? "conflict" : null,
     w.fixReady ? "fix ready to push" : null,
-    w.person ?? null,
+    w.person === undefined ? null : gateWords(w.person),
   ].filter((part): part is string => part !== null)
   // Why the agent was not told, where the person looks for what needs them.
   const skipped =

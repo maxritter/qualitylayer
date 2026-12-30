@@ -8,6 +8,7 @@ import {
   RefreshCwIcon,
   SquareTerminalIcon,
 } from "lucide-react"
+import { needsEnvironment } from "../../../core/factory-runtime/stage-map.ts"
 import type { FactorySpec, FactoryStageDef } from "../../../factory-contracts.ts"
 import { approvalSkipped } from "../../new-task-factory.ts"
 import type { DrawnStage, StageMark } from "../draft-marks.ts"
@@ -133,6 +134,7 @@ function StageCard({ spec, drawn, runs, selectedStageId, highlighted, onSelectSt
   const Icon = iconByName(stage.icon, surfaceIcon(stage.surface))
   const blockText = stageBlockSummary(stage)
   const selected = selectedStageId === id
+  const reviews = (stage.parallel ?? []).map((review) => spec.reviews[review])
   return (
     <button
       type="button"
@@ -161,7 +163,7 @@ function StageCard({ spec, drawn, runs, selectedStageId, highlighted, onSelectSt
             <span>{blockText}</span>
           </>
         ) : null}
-        {needsEnvironment(spec, stage) ? (
+        {needsEnvironment(stage, reviews) ? (
           <span className="fac-bp-who">
             <MonitorPlayIcon size={13} aria-hidden="true" />
             Needs the environment
@@ -171,10 +173,6 @@ function StageCard({ spec, drawn, runs, selectedStageId, highlighted, onSelectSt
     </button>
   )
 }
-
-/** The stage, or a review it hands out, looks at the running product. */
-const needsEnvironment = (spec: FactorySpec, stage: FactoryStageDef): boolean =>
-  stage.needs !== undefined || (stage.parallel ?? []).some((id) => spec.reviews[id]?.needs)
 
 /** A stage inside another one: a click selects the stage that holds it. */
 function InnerStage({

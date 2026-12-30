@@ -14,8 +14,9 @@ import { changeIsRisky } from "../done/risk.ts"
 import { readSession, type Task } from "../task/store.ts"
 import { planIsRisky, taskFlow } from "../task-flow.ts"
 import { namesOf } from "./cross-flags.ts"
-import { planReaders } from "./factory-planners.ts"
+import { planReaders, planStandIn } from "./factory-planners.ts"
 import type { PanelSeat } from "./panel.ts"
+import type { ExtraPlanner } from "./planners.ts"
 import { installedAgents, type SelectedReviewer, selectedReviewer } from "./vendors.ts"
 
 const NAMES = AGENT_NAMES
@@ -91,6 +92,18 @@ function stepOf(point: ReviewPoint, task: Task, pick: SelectedReviewer): CrossRe
   }
 }
 
+function namedStep(task: Task, { agent, model, effort }: ExtraPlanner): CrossReviewStep {
+  return {
+    point: "plan",
+    by: agent,
+    name: NAMES[agent],
+    model,
+    ...(effort !== undefined ? { effort } : {}),
+    file: reviewFile(task, "plan"),
+    why: `${NAMES[agent]} was named to read this Plan.`,
+  }
+}
+
 function sameVendorStep(
   task: Task,
   config: Awaited<ReturnType<typeof readConfig>>,
@@ -151,17 +164,7 @@ async function planReviewerStep(ctx: Ctx, task: Task): Promise<CrossReviewStep |
       ...absent,
     }
   const only = extra[0]
-  if (only !== undefined)
-    return {
-      ...absent,
-      point: "plan",
-      by: only.agent,
-      name: NAMES[only.agent],
-      model: only.model,
-      ...(only.effort !== undefined ? { effort: only.effort } : {}),
-      file: reviewFile(task, "plan"),
-      why: `${NAMES[only.agent]} was named to read this Plan.`,
-    }
+  if (only !== undefined) return { ...absent, ...namedStep(task, only) }
   const other = await selectedReviewer(ctx, working, task)
   const usual =
     other !== null && installed.includes(other.agent)
@@ -171,8 +174,9 @@ async function planReviewerStep(ctx: Ctx, task: Task): Promise<CrossReviewStep |
 }
 
 /**
- * What runs when a review could not (D19): the Plan's other-vendor review falls back to a fresh
- * reviewer of the working agent's own vendor (D18); anything else is tried once more as it was.
+ * What runs when a review could not (D19): the Plan's other-vendor review falls back to the agent its
+ * factory names for that, else to a fresh reviewer of the working agent's own vendor (D18); anything
+ * else is tried once more as it was.
  */
 export async function retryStep(
   ctx: Ctx,
@@ -181,6 +185,8 @@ export async function retryStep(
 ): Promise<CrossReviewStep> {
   if (failed.point === "plan" && failed.kind !== "sonnet") {
     const working = await workingAgentOf(ctx, task)
+    const named = await planStandIn(ctx, task, failed.by)
+    if (named !== null && named.agent !== working) return namedStep(task, named)
     const fallback = sameVendorStep(
       task,
       await readConfig(ctx),

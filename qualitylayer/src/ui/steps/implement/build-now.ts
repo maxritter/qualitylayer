@@ -3,7 +3,7 @@
 
 import { stageGateHold } from "../../../core/factory-runtime/stage-hold.ts"
 import { runningHelpers, shellStatus } from "../../../core/interaction-shell/status.ts"
-import { agentName } from "../../../core/live/liveness.ts"
+import { agentName, atNow } from "../../../core/live/liveness.ts"
 import { BUILT_HERE } from "../../../core/pages/lanes.ts"
 import { stopWhy } from "../../../core/run/stop-why.ts"
 import type { TaskDetail } from "../../api.ts"
@@ -101,11 +101,7 @@ export function buildNow(
   const { agent, signals } = status
   const name = agentName(agent)
   const own = wordsOf(place.surface)
-  const said = task.taskProgress?.lines.at(-1)
-  const { todo } = signals ?? {}
-  const step = todo?.items.find(({ state }) => state === "now")?.text
-  // What it wrote last and what its list says it is at: the newer one.
-  const at = todo && said && said.at > todo.at ? said.line : (step ?? said?.line)
+  const at = atNow(signals?.todo, task.taskProgress?.lines.at(-1))
   if (agentsOn(task, place, now).active)
     return {
       agent,

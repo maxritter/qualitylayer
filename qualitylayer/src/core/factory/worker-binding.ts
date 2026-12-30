@@ -13,7 +13,12 @@ import type { Config } from "../config.ts"
 import type { EffortChoice } from "../config-values.ts"
 import { given } from "./document-values.ts"
 import { roleAgent, roleModel } from "./role-agent.ts"
-import { type CandidateContext, type Staffing, tryWorkerBinding } from "./worker-attempt.ts"
+import {
+  type Candidate,
+  type CandidateContext,
+  type Staffing,
+  tryWorkerBinding,
+} from "./worker-attempt.ts"
 
 function effectiveCeiling(
   factoryMax: PermissionCeiling | undefined,
@@ -49,7 +54,8 @@ function offerSwitch(c: CandidateContext, role: FactoryRoleId, binding: LocalRol
   }
 }
 
-function resolveFallbackBinding(c: CandidateContext): LocalRoleBinding | null {
+/** The first of the worker's own fallbacks that can run it, in the order the factory gives. */
+export function resolveFallbackBinding(c: Candidate): LocalRoleBinding | null {
   for (const fb of c.worker.fallback ?? []) {
     if ("uses" in fb) {
       const roleDef = defaultBindingForRole(c.config, fb.uses, c.available)

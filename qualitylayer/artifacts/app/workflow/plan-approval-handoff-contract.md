@@ -34,6 +34,6 @@ A terminal opened beside the task shares its checkout. Only a run bound to the t
 
 ## Changing the approved Plan
 
-- What the person approved is Done means, Out, the repositories, their answers and the page. It changes only with their words: `plan amend --by user --note "<what changed>" --asked "<their words>"`, found in the chat, an answer or a comment since the approval, or a note that went out with it (`src/core/gate/amend-asked.ts`).
+- What the person approved is Done means, Out, the repositories, their answers and the page. It changes only with their words: `plan amend --by user --note "<what changed>" --asked "<their words>"`, found in the chat, an answer or a comment since the approval, a note that went out with it, or another sentence of the message that approved the Plan, which the App then shows beside the change (`src/core/gate/amend-asked.ts`).
 - What the agent decided itself, the project checks included, it changes with `plan amend --by agent --note "<what and why>"`. No approval opens again, and the person sees each change with its reason under Changed after your approval.
 - The person's addition during the build stands in `01-plan.md` as an `> [!ADDED] build · <why>` block.

@@ -171,7 +171,7 @@ export function OriginalLine({
   )
 }
 
-/** What the agent changed in the Plan since the approval, each with its reason. */
+/** What the agent changed in the Plan that the person has not seen, each with its reason or their words for it. */
 export function AmendsLine({ amends }: { amends: readonly PlanAmend[] }) {
   if (amends.length === 0) return null
   return (
@@ -183,9 +183,14 @@ export function AmendsLine({ amends }: { amends: readonly PlanAmend[] }) {
       testId="changed-after-approval"
     >
       <ul className="stop-decided">
-        {amends.map(({ at, note }) => (
+        {amends.map(({ at, note, asked }) => (
           <li key={`${at}:${note}`} className="stop-decided-row">
-            <InlineMarkdown text={note} />
+            <span>
+              {asked === undefined ? null : (
+                <span className="stop-dim block">You wrote “{asked}”</span>
+              )}
+              <InlineMarkdown text={note} />
+            </span>
             <time className="stop-dim" dateTime={new Date(at).toISOString()}>
               {hhmm(at)}
             </time>

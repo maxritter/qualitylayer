@@ -40,11 +40,17 @@ export const gateChecks = (life: Gated): PrCheck[] =>
       : [{ name, result: GATE_RESULT[state], detail: "", ...(reason ? { summary: reason } : {}) }],
   )
 
-/** The first gate only the person can get further, in words: "SonarQube gate: sign in again". */
-export function personGate(life: Gated): string | null {
+export type PersonGate = Pick<PrGate, "name" | "reason">
+
+/** The first gate only the person can get further. */
+export function personGate(life: Gated): PersonGate | null {
   const gate = gatesNow(life).find(({ state }) => state === "person")
-  return gate === undefined ? null : [gate.name, gate.reason].filter(Boolean).join(": ")
+  return gate === undefined ? null : { name: gate.name, reason: gate.reason }
 }
+
+/** "SonarQube gate: sign in again" */
+export const gateWords = ({ name, reason }: PersonGate): string =>
+  reason ? `${name}: ${reason}` : name
 
 /** A gate after the merge is asked for this long; after that only `pr watch` asks it. */
 const AFTER_MERGE_MS = 24 * 3_600_000

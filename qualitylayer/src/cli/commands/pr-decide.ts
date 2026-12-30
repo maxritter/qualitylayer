@@ -5,7 +5,7 @@
 
 import { landingView } from "../../core/ship/landing.ts"
 import { unreadWords } from "../../core/ship/pr-address.ts"
-import { addRequest, requestTask } from "../../core/ship/pr-beside.ts"
+import { addRequest, isBeside, prFlag, requestTask } from "../../core/ship/pr-beside.ts"
 import { handThread } from "../../core/ship/pr-hand.ts"
 import { dropHeld, holdRequest, liftHold } from "../../core/ship/pr-hold.ts"
 import { followPullRequest, leavePullRequest } from "../../core/ship/pr-life.ts"
@@ -59,10 +59,14 @@ async function handCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const { task, request } = named.data
   const handed = await handThread(ctx, request, thread)
   if (!handed.ok) return handed
+  const read = `\`qualitylayer pr read --task ${task.slug}${prFlag(request)}\``
+  const run = isBeside(request)
+    ? `${read} for its words`
+    : `\`qualitylayer next --task ${task.slug}\` for a thread's triage, or ${read} for a comment outside the threads`
   return ok({
     handed: handed.data.thread,
     by: handed.data.by,
-    instructions: `Handed over on the person's word. Run \`qualitylayer next --task ${task.slug}\` for a thread's triage, or \`qualitylayer pr read --task ${task.slug}\` for a comment outside the threads. Hand over only what the person names to you.`,
+    instructions: `Handed over on the person's word. Run ${run}. Hand over only what the person names to you.`,
   })
 }
 
@@ -97,7 +101,9 @@ async function holdCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const { task, request } = named.data
   const held = await holdRequest(ctx, request, { reason: parsed.data.words[0], by })
   if (!held.ok) return held
-  const message = `On hold. Nothing asks, wakes you or merges until \`${UNHOLD}\`.`
+  const words = by === "person" ? ' --asked "<the person\'s words>"' : ""
+  const lift = `qualitylayer pr unhold --task ${task.slug}${prFlag(request)}${words}`
+  const message = `On hold. Nothing asks, wakes you or merges until \`${lift}\`.`
   return ok({ task: task.slug, hold: held.data, message })
 }
 

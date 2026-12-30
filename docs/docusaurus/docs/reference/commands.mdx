@@ -232,7 +232,7 @@ Edits take `--if-match <revision>` from `artifact inspect` or `artifact library 
 
 | Command | What it does |
 | --- | --- |
-| `gate decide approve --asked "<your words>"` · `gate decide changes "<remark>" --asked "<your words>"` | Record what you decided in the chat: on the Plan, a factory's own stage, the result, or a change made after you approved it. [Any words of yours count](../work-in-your-agent.mdx#own-words) |
+| `gate decide approve --asked "<your words>"` · `gate decide changes "<remark>" --asked "<your words>"` | Record what you decided in the chat: on the Plan, a factory's own stage, the result, or a change made after you approved it. [Any words of yours count](../work-in-your-agent.mdx#own-words). If you asked for a change of the Plan and approved it in one message, `--changed "<what changed>"` says what the agent changed for it |
 | `factory retry [<task>] [--back] --asked "<your words>"` | Run a stage again after its last fix round, or with `--back` fix once more |
 | `environment up [--folder <part>=<path>]` · `status` · `down` | Start the [running product](../factories/authoring.mdx#environment) the task's factory declares, on the code in this checkout; show its addresses; stop it |
 | `done [--attempt <id>] [--output <file>] [--not-run "<why>"]` | End a factory's own stage. QualityLayer runs its checks and hands out its reviews; `--not-run` goes on without a required check that cannot run, recorded as not run |

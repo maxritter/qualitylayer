@@ -68,7 +68,7 @@ export async function keepApprovedPage(ctx: Ctx, task: Task): Promise<void> {
   }
 }
 
-async function approvedStamp(ctx: Ctx, task: Task): Promise<PageStamp | null> {
+export async function approvedStamp(ctx: Ctx, task: Task): Promise<PageStamp | null> {
   if (!(await ctx.fs.exists(planPath(task)))) return null
   return readPageStamp(parseDoc(await ctx.fs.readFile(planPath(task))).frontmatter?.[PAGE_FIELD])
 }

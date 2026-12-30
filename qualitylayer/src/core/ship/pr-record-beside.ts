@@ -5,7 +5,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
 import type { PrGate, PrHanded, PrHold } from "./pr-record.ts"
-import { gateRows, isRecord } from "./pr-record-rows.ts"
+import { isRecord } from "./pr-record-rows.ts"
 
 export const handedPath = (task: Pick<Task, "runtimeDir">) =>
   join(task.runtimeDir, "pull-request-handed.json")
@@ -35,41 +35,33 @@ export async function readHanded(
   return handed
 }
 
-export const holdPath = (task: Pick<Task, "runtimeDir">) =>
-  join(task.runtimeDir, "pull-request-hold.json")
-
-/** The hold on the request at this address, which only `pr-hold.ts` writes. */
-export async function readHold(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  url: string,
-): Promise<PrHold | null> {
+/** A file only QualityLayer writes, where it is about the request at this address. */
+async function readAbout<T>(ctx: Ctx, path: string, url: string): Promise<T | null> {
   try {
-    const kept = JSON.parse(await ctx.fs.readFile(holdPath(task))) as unknown
-    if (!isRecord(kept) || kept.url !== url || typeof kept.reason !== "string") return null
-    return {
-      reason: kept.reason,
-      by: kept.by === "agent" ? "agent" : "person",
-      at: typeof kept.at === "number" ? kept.at : 0,
-    }
+    const { url: about, ...kept } = JSON.parse(await ctx.fs.readFile(path)) as { url: string }
+    return about === url ? (kept as T) : null
   } catch {
     return null
   }
 }
 
+export const holdPath = (task: Pick<Task, "runtimeDir">) =>
+  join(task.runtimeDir, "pull-request-hold.json")
+
+/** The hold on the request at this address, which only `pr-hold.ts` writes. */
+export const readHold = (
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  url: string,
+): Promise<PrHold | null> => readAbout(ctx, holdPath(task), url)
+
 export const gatesPath = (task: Pick<Task, "runtimeDir">) =>
   join(task.runtimeDir, "pull-request-gates.json")
 
 /** What the factory's gates last answered for the request at this address; only `pr-gates.ts` writes it. */
-export async function readGates(
+export const readGates = async (
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
   url: string,
-): Promise<PrGate[]> {
-  try {
-    const kept = JSON.parse(await ctx.fs.readFile(gatesPath(task))) as unknown
-    return isRecord(kept) && kept.url === url ? gateRows(kept.gates) : []
-  } catch {
-    return []
-  }
-}
+): Promise<PrGate[]> =>
+  (await readAbout<{ gates: PrGate[] }>(ctx, gatesPath(task), url))?.gates ?? []

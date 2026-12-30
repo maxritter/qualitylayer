@@ -4,20 +4,19 @@
 import { createHash } from "node:crypto"
 import { constants } from "node:fs"
 import { copyFile, mkdir, stat } from "node:fs/promises"
-import { basename, dirname, join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryEnvironmentPart } from "../../factory-contracts.ts"
 import { computeCandidateProofDigest } from "../factory-runtime/candidate-digest.ts"
 import { linkInside, resolveContainedPath } from "../factory-runtime/paths.ts"
+import { mainCheckout } from "../paths.ts"
 import type { PartState } from "./state.ts"
 
 const NOTHING = createHash("sha256").digest("hex")
 
 /** The checkout a worktree belongs to; the folder itself where it is no worktree. */
-export async function projectCheckout(ctx: Ctx, root: string): Promise<string> {
-  const common = await ctx.git.commonDir(root)
-  return common !== null && basename(common) === ".git" ? dirname(common) : root
-}
+export const projectCheckout = async (ctx: Ctx, root: string): Promise<string> =>
+  mainCheckout(await ctx.git.commonDir(root)) ?? root
 
 /** A part's own folder: in the task's checkout, or from the project's for a shared part and `../`. */
 export function ownFolder(part: FactoryEnvironmentPart, repoRoot: string, project: string): string {

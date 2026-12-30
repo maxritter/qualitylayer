@@ -19,20 +19,10 @@ import {
   type OwnerRow,
   type ProcessRow,
 } from "./record.ts"
+import { readJson, write } from "./record-io.ts"
 import { ownsWorkflowStep } from "./record-owner.ts"
 import { cut } from "./tool-words.ts"
 import { ownTranscript, transcriptOf } from "./transcript.ts"
-
-async function readJson<T>(ctx: Ctx, path: string): Promise<T | null> {
-  try {
-    return JSON.parse(await ctx.fs.readFile(path)) as T
-  } catch {
-    return null
-  }
-}
-
-const write = (ctx: Ctx, path: string, value: unknown) =>
-  ctx.fs.atomicWrite(path, `${JSON.stringify(value)}\n`)
 
 /** The variable holding the session id of the agent running a command, else Claude Code's. */
 const sessionOf = (ctx: Ctx, agent: string | null): string | undefined => {

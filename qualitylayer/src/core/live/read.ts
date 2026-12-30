@@ -11,13 +11,7 @@ import { readSession, type Task } from "../task/store.ts"
 import type { EndKind, LiveSignals } from "./liveness.ts"
 import { processGonePath, watchProcess } from "./monitor.ts"
 import { readBackground, readLimit, readRefusal } from "./read-background.ts"
-import {
-  readCliAndQuestion,
-  readHooks,
-  readJson,
-  readOpenTool,
-  readSubagents,
-} from "./read-files.ts"
+import { readCliAndQuestion, readHooks, readOpenTool, readSubagents } from "./read-files.ts"
 import {
   codexTurnOver,
   interruptedIn,
@@ -31,6 +25,7 @@ import {
 } from "./read-limit.ts"
 import { resolveManagedProcess } from "./read-process.ts"
 import { type HookRow, liveDir, type OwnerRow, type ProcessRow } from "./record.ts"
+import { readJson } from "./record-io.ts"
 import { readTodo } from "./todo.ts"
 import { waitOf } from "./tool-words.ts"
 

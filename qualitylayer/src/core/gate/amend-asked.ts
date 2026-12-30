@@ -1,16 +1,16 @@
 // Who may change what the person approved: the person at a terminal of their own, or an agent that
-// quotes what they said since the approval, in its chat or in the App.
+// quotes what they said with the approval or since, in its chat or in the App.
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { wroteOnPage } from "../artifact/page-changes.ts"
 import { aboutTask } from "../run/asked-about.ts"
 import { askedInChat, whoDecides } from "../run/person-asked.ts"
-import { asksBack, saidInFull } from "../task/prompt-words.ts"
+import { asksBack, saidByThem, saidInFull } from "../task/prompt-words.ts"
 import { answeredQuestions } from "../task/question.ts"
 import { readEvents, type Task } from "../task/store.ts"
 import { gateStop, onStop } from "./comment-round.ts"
 import { type Comment, readComments } from "./comments.ts"
-import { PLAN_TARGET } from "./gate-types.ts"
+import { isApproval, PLAN_TARGET, readGate } from "./gate-types.ts"
 
 const WHAT = "changes what they approved"
 
@@ -46,19 +46,32 @@ async function saidOnTask(ctx: Ctx, task: Task, quote: string, since = 0): Promi
   return answers.some(said) || comments.some((words) => wroteOnPage(words, quote) ?? said(words))
 }
 
-/** Whether the person asked for this change of their approved Plan, or how they can. */
+/** "Go ahead, and leave the export out": the message that approved the Plan asks for this change of it. */
+async function saidWithApproval(ctx: Ctx, task: Task, quote: string): Promise<boolean> {
+  const approval = await readGate(ctx, task)
+  if (approval?.target !== PLAN_TARGET || approval.decision !== "approved") return false
+  return !isApproval(quote) && saidByThem(approval.asked ?? "", quote)
+}
+
+/**
+ * Whether the person asked for this change of their approved Plan, or how they can: "with-approval" when
+ * the same message approved the Plan.
+ */
 export async function agreedByPerson(
   ctx: Ctx,
   task: Task,
   quote: string | undefined,
-): Promise<Result<true>> {
+): Promise<Result<"with-approval" | "since">> {
   const caller = whoDecides(ctx, WHAT)
   if (!caller.ok) return caller
-  if (caller.data === null) return ok(true)
+  if (caller.data === null) return ok("since")
   const since = await planApprovedAt(ctx, task)
-  if (quote && !asksBack(quote) && (await saidOnTask(ctx, task, quote, since))) return ok(true)
+  if (quote && !asksBack(quote)) {
+    if (await saidOnTask(ctx, task, quote, since)) return ok("since")
+    if (await saidWithApproval(ctx, task, quote)) return ok("with-approval")
+  }
   const about = aboutTask(ctx, task)
   const wish = { quote, what: WHAT, about, since, judged: true }
   const asked = await askedInChat(ctx, caller.data, wish)
-  return asked.ok ? ok(true) : asked
+  return asked.ok ? ok("since") : asked
 }

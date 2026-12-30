@@ -13,12 +13,7 @@ import type { GhPull } from "./pull-request-gh.ts"
 type In = Pick<Task, "repoRoot">
 type Place = NonNullable<ReturnType<typeof bitbucketPlace>>
 
-const STATES: Record<string, string> = { OPEN: "OPEN", MERGED: "MERGED" }
 const OUTCOMES = { passed: "SUCCESS", failed: "FAILURE", running: "PENDING" }
-const REVIEWS: Partial<Record<string, string>> = {
-  approved: "APPROVED",
-  changes: "CHANGES_REQUESTED",
-}
 
 /** `bkt` asks the server it is set to: another one can have a request of the same name. */
 function mustBeAt(url: string, answered: string): void {
@@ -45,7 +40,7 @@ export async function bitbucketPull(ctx: Ctx, task: In, url: string): Promise<Gh
     title: pull.title,
     body: pull.body,
     url,
-    state: STATES[pull.state] ?? "CLOSED",
+    state: pull.state === "DECLINED" ? "CLOSED" : pull.state,
     isDraft: pull.draft,
     headRefName: pull.branch,
     headRefOid: pull.head,
@@ -57,14 +52,12 @@ export async function bitbucketPull(ctx: Ctx, task: In, url: string): Promise<Gh
       targetUrl: detail,
     })),
     // One verdict is one event, whatever is pushed after it.
-    latestReviews: pull.reviewers.flatMap(({ name, state, commit }) =>
-      REVIEWS[state] === undefined
-        ? []
-        : [{ id: `${name}:${commit}`, author: { login: name }, state: REVIEWS[state] }],
-    ),
-    reviewRequests: pull.reviewers.flatMap(({ name, state }) =>
-      state === "asked" ? [{ login: name }] : [],
-    ),
+    latestReviews: pull.verdicts.map(({ user, status, lastReviewedCommit = "" }) => ({
+      id: `${user.name}:${lastReviewedCommit}`,
+      author: { login: user.name },
+      state: status === "NEEDS_WORK" ? "CHANGES_REQUESTED" : status,
+    })),
+    reviewRequests: pull.asked.map((login) => ({ login })),
     mergeable: pull.conflicted ? "CONFLICTING" : "MERGEABLE",
     vetoes: pull.vetoes,
     ...(pull.mergeCommit === undefined ? {} : { mergeCommit: { oid: pull.mergeCommit } }),

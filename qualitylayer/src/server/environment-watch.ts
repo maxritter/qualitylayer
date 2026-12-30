@@ -2,7 +2,7 @@
 // start was cut off (core/environment/due.ts says when). Without one it costs nothing: it hears of each
 // through the file it is written to, and has one timer per task while something runs.
 
-import { basename, dirname, join } from "node:path"
+import { basename, dirname } from "node:path"
 import { capLogs, environmentDown } from "../core/environment/down.ts"
 import { environmentDue } from "../core/environment/due.ts"
 import {
@@ -11,6 +11,7 @@ import {
   environmentFile,
   readEnvironment,
 } from "../core/environment/state.ts"
+import { taskRuntimeDirs } from "../core/paths.ts"
 import type { Ctx } from "../ctx.ts"
 import type { Hub } from "./watch.ts"
 
@@ -31,12 +32,8 @@ export const environmentRuns = (): boolean => watched.size > 0
 /** The tasks of this home that have an environment on file. */
 async function knownEnvironments(ctx: Ctx): Promise<string[]> {
   const found: string[] = []
-  const projects = join(ctx.home, "projects")
-  for (const project of await ctx.fs.readdir(projects).catch(() => [])) {
-    const tasks = join(projects, project, "tasks")
-    for (const task of await ctx.fs.readdir(tasks).catch(() => []))
-      if (await ctx.fs.exists(environmentFile(join(tasks, task)))) found.push(join(tasks, task))
-  }
+  for await (const dir of taskRuntimeDirs(ctx))
+    if (await ctx.fs.exists(environmentFile(dir))) found.push(dir)
   return found
 }
 

@@ -5,20 +5,15 @@ import type { Ctx } from "../../ctx.ts"
 import type {
   ComponentCheckRecord,
   FactoryReviewDef,
-  FactoryStageDef,
   ResolvedFactoryRun,
 } from "../../factory-contracts.ts"
 import type { EnvironmentState } from "../environment/state.ts"
 import { environmentUp } from "../environment/up.ts"
 import { ranOn, reviewerSection } from "../environment/words.ts"
+import { errorText } from "../factory/plain-record.ts"
 import type { Task } from "../task/store.ts"
 import { keepOnAttempt, reviewRecord } from "./stage-reviews.ts"
 import { pinnedRunOf } from "./stage-text.ts"
-
-export const needsEnvironment = (
-  stage: Pick<FactoryStageDef, "needs">,
-  review?: Pick<FactoryReviewDef, "needs">,
-): boolean => stage.needs !== undefined || review?.needs !== undefined
 
 /** What the reviewers are told of the running product, or why there is none. */
 export type ForReviews =
@@ -46,8 +41,7 @@ export async function environmentForReviews(
         }
       : { down }
   } catch (cause) {
-    const why = cause instanceof Error ? cause.message : String(cause)
-    return { down: `The environment did not start. ${why}` }
+    return { down: `The environment did not start. ${errorText(cause)}` }
   }
 }
 

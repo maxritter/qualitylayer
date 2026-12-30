@@ -12,7 +12,7 @@ import type { Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 
 /** `since`: when the decision opened, for only words from after it count. */
-export type Decision = Pick<Wish, "quote" | "what" | "command"> & { since: number }
+export type Decision = Pick<Wish, "quote" | "what" | "command" | "latest"> & { since: number }
 
 /**
  * The person's message that decides this, null when they are at a terminal of their own; else why the

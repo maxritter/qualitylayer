@@ -3,7 +3,6 @@
 
 import type {
   PrAccess,
-  PrGate,
   PrLatest,
   PrRemarkRow,
   PrReviewer,
@@ -15,7 +14,6 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
 const REVIEWER_STATES = ["asked", "approved", "changes", "commented", "dismissed", "lapsed"]
-const GATE_STATES = ["waiting", "passed", "failed", "person"]
 
 /** The rows of a list in the record that have what a reader needs; the rest are dropped. */
 export const rowsOf = <T>(value: unknown, keep: (row: unknown) => row is T): T[] =>
@@ -49,26 +47,6 @@ export function remarkRows(value: unknown): PrRemarkRow[] {
           heldComments: heldMarks(r.heldComments),
         }
       : {}),
-  }))
-}
-
-export function gateRows(value: unknown): PrGate[] {
-  return rowsOf(
-    value,
-    (row): row is PrGate =>
-      isRecord(row) &&
-      [row.id, row.name].every((word) => typeof word === "string") &&
-      ["builds", "merge"].includes(String(row.after)) &&
-      GATE_STATES.includes(String(row.state)),
-  ).map(({ id, name, after, state, reason, log, commit, since }) => ({
-    id,
-    name,
-    after,
-    state,
-    reason: String(reason ?? ""),
-    ...(typeof log === "string" ? { log } : {}),
-    commit: String(commit ?? ""),
-    since: typeof since === "number" ? since : 0,
   }))
 }
 

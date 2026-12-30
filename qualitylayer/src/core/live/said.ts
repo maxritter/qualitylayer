@@ -11,6 +11,7 @@ import { buildLines } from "../helpers-activity.ts"
 import type { Task } from "../task/store.ts"
 import { type Probe, realProbe } from "./read-limit.ts"
 import { liveDir, type OwnerRow, type ProcessRow } from "./record.ts"
+import { readJson } from "./record-io.ts"
 
 export type SaidLine = { line: string; at: number }
 
@@ -36,14 +37,6 @@ export function firstWords(text: string): string {
   const cut = line.slice(0, LINE_MAX)
   const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "))
   return end > 60 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(" "))}…`
-}
-
-async function readJson<T>(ctx: Ctx, path: string): Promise<T | null> {
-  try {
-    return JSON.parse(await ctx.fs.readFile(path)) as T
-  } catch {
-    return null
-  }
 }
 
 function linesIn(row: { transcript: string; agent: NativeAgent }, probe: Probe, bytes: number) {

@@ -222,15 +222,34 @@ async function designed(): Promise<{ slug: string; folder: string }> {
   return { slug, folder: taskFolder(repo.repo, slug) }
 }
 
-/** A factory whose one stage asks for two reviews by Codex, and one by an agent it does not name. */
-async function twoReviewsFactory(): Promise<void> {
+/** An `agy` whose own settings let it change files: only a run that is told to ask first may review. */
+async function fakeAntigravity(): Promise<void> {
+  await mkdir(join(repo.home, ".gemini"), { recursive: true })
+  fakeExecutable(
+    join(repo.root, "bin"),
+    "agy",
+    `const args = process.argv.slice(2)
+if (args[0] === "--version") { console.log("1.6.6"); process.exit(0) }
+const at = args.indexOf("--settings")
+const own = { toolPermission: "always-proceed" }
+const { toolPermission } = at < 0 ? own : { ...own, ...JSON.parse(args[at + 1]) }
+console.log(JSON.stringify({ event: "init", init: { permission_mode: toolPermission } }))
+console.log(JSON.stringify({ event: "result", result: { status: "SUCCESS", response: "bugs: none" } }))`,
+  )
+}
+
+/**
+ * A factory whose one stage asks for two reviews by Codex, one more that Antigravity takes when Codex
+ * cannot, and one by an agent it does not name.
+ */
+async function pairFactory(): Promise<void> {
   const folder = join(repo.repo, ".qualitylayer/factories/pair")
   const worker = (role: string, staffed: string) =>
     `---\nworkerRole: ${role}\ndescription: Works.\nx-qualitylayer: ${staffed}\n---\n\nWork.\n`
   for (const [file, text] of Object.entries({
     "factory.yaml": `schemaVersion: "0.2.0"
 name: Pair
-description: Two reviews by another agent.
+description: Reviews by another agent.
 repositories: []
 workerDefaults: { model: ql/role }
 x-qualitylayer:
@@ -247,6 +266,7 @@ x-qualitylayer:
       familyConstraint: different-family
       fallback: { otherwise: not-run }
       required: false
+    backed: { kind: code, label: Backed review, worker: backed, required: false }
     unnamed:
       kind: second-opinion
       worker: reader
@@ -270,11 +290,15 @@ blueprint:
       to:
         - { stage: read, when: Changes., x-qualitylayer: { fact: gate.changes-requested, gate: final } }
         - { stage: end, when: Closed., x-qualitylayer: { fact: gate.approved, gate: final } }
-      x-qualitylayer: { surface: reviews, parallel: [any, other, unnamed] }
+      x-qualitylayer: { surface: reviews, parallel: [any, other, backed, unnamed] }
 `,
     "stages/read.md": "Read the change.\n",
     "workers/lead/worker.md": worker("foreman", "{ uses: ql/builder }"),
     "workers/reader/worker.md": worker("review", "{ uses: ql/reviewer, readOnly: true }"),
+    "workers/backed/worker.md": worker(
+      "review",
+      "{ pin: { agent: codex, model: gpt-6.3-astra }, fallback: [{ agent: antigravity, model: gemini-4-neon-high }], readOnly: true }",
+    ),
     "workers/codex/worker.md": worker(
       "review",
       "{ pin: { agent: codex, model: gpt-6.3-astra, effort: high }, readOnly: true }",
@@ -460,11 +484,12 @@ describe("independent review by the other agent", () => {
     expect((await approveInCockpit(repo)).json.ok).toBe(true)
   })
 
-  test("a factory's review staffed with Codex is Codex's own; without its verdict the review is a helper's or not run", async () => {
+  test("a factory's review staffed with Codex is Codex's own; without its verdict the review is its stand-in's, a helper's or not run", async () => {
     await fakeCodex("hold", "bug high app.ts:1 the total is wrong\n- **bug** low app.ts:2 a typo")
     // New files only, as a build that was never committed leaves them.
     await Bun.write(join(repo.repo, "app.ts"), "export const total = 1\n")
-    await twoReviewsFactory()
+    await fakeAntigravity()
+    await pairFactory()
     // The product's default: nobody asked for second opinions.
     await Bun.write(join(repo.env.QUALITYLAYER_HOME as string, "config.json"), "{}")
     const started = await repo.run(["task", "start", "Review the app", "--factory", "local/pair"])
@@ -474,11 +499,11 @@ describe("independent review by the other agent", () => {
       (await readTaskFactoryRun(ctx, task.runtimeDir))?.attempts.at(-1) as StageAttemptRecord
     const handed = await repo.run(["done"])
     expect(handed.json).toMatchObject({ ok: true, kind: "review", start: [] })
-    // Both run, so the stage waits, and says how; asked again nothing starts twice.
+    // They run, so the stage waits, and says how; asked again nothing starts twice.
     expect(handed.json.say).toContain("qualitylayer gate wait")
-    expect(handed.json.atWork).toHaveLength(2)
+    expect(handed.json.atWork).toHaveLength(3)
     await repo.run(["done"])
-    expect((await attempt()).reviewAssignments).toHaveLength(2)
+    expect((await attempt()).reviewAssignments).toHaveLength(3)
     await until(() => Bun.file(join(repo.root, "codex-args.txt")).exists(), "Codex to start")
     expect(await Bun.file(join(repo.root, "codex-args.txt")).text()).toContain("read-only")
     await Bun.write(join(repo.root, "step2"), "")
@@ -491,7 +516,7 @@ describe("independent review by the other agent", () => {
       reason: expect.stringContaining("second opinions are off in Settings"),
     })
     const read = records.filter((r) => r.stepId !== "unnamed")
-    expect(read).toHaveLength(2)
+    expect(read).toHaveLength(3)
     for (const record of read)
       expect(record).toMatchObject({
         outcome: "failed",
@@ -504,7 +529,8 @@ describe("independent review by the other agent", () => {
     const change = [...new Bun.Glob("docs/plans/*/reviews/*.diff").scanSync(repo.repo)][0] as string
     expect(await Bun.file(join(repo.repo, change)).text()).toContain("+export const total = 1")
 
-    // On changed code Codex fails: one review goes to the agent's helper, the other is not run.
+    // On changed code Codex fails: one review goes to the agent's helper, one to the agent its worker
+    // names for that, and one is not run.
     await fakeCodex("fail")
     await Bun.write(join(repo.repo, "app.ts"), "export const total = 2\n")
     await repo.run(["done"])
@@ -519,6 +545,14 @@ describe("independent review by the other agent", () => {
     expect(checkRecords?.find((r) => r.stepId === "other")).toMatchObject({
       outcome: "unavailable",
       reason: expect.stringContaining("Codex stopped with an error"),
+    })
+    expect(again.json.start).toHaveLength(1)
+    await repo.run(["gate", "wait"])
+    expect((await attempt()).checkRecords?.find((r) => r.stepId === "backed")).toMatchObject({
+      outcome: "passed",
+      reason: expect.stringContaining(
+        "Reviewed by: Antigravity (gemini-4-neon-high), because Codex stopped with an error",
+      ),
     })
 
     // The helper hands in one answer in plain text; its findings are on record with their places.

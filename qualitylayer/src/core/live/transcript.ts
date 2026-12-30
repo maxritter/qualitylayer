@@ -21,8 +21,7 @@ import {
 } from "../agents/storage.ts"
 import { homeVariable } from "../platform.ts"
 import type { HookPayload } from "./record.ts"
-
-const str = (value: unknown): string => (typeof value === "string" ? value : "")
+import { str } from "./record-io.ts"
 
 function canonicalTranscript(path: string, root: string): string | null {
   try {

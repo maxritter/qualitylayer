@@ -71,6 +71,8 @@ export type GateFile = {
   finalReview?: { schema: 1; code?: string; basis?: string }
   target: string
   opened: number
+  /** When the version before this one was shown, while no version is approved: a wish typed since then may carry its approval. */
+  before?: number
   decision: "pending" | "approved" | "changes"
   decided?: number
   /** Who decided: chat, cockpit, or policy (the stage is set not to stop). */
@@ -238,6 +240,8 @@ export type RecordOptions = {
   origin?: GateDecisionOrigin
   /** The agent recorded it at the person's request: their words, as their last prompt holds them. */
   asked?: string
+  /** They asked for a change and approved it in one message: what the agent changed for it. */
+  changed?: string
   /** The final approval's ship choice, for an approval saved during a recheck: it is kept with it. */
   ship?: ShipChoice
   /** The change was approved outside (a reviewed pull request) by this named approver, for this commit. */

@@ -87,11 +87,12 @@ You need no fixed phrase. Say it as you would to a colleague, in any language:
 | You say | What happens |
 | --- | --- |
 | "Looks good, go ahead and build it" | Your agent records the approval of what is shown now and goes on |
-| "Why this file?" or "yes, once the title is shorter" | No approval: it answers, or makes the change and asks again |
+| "Make the title shorter, then build it", at the plan | It makes that change and builds. The App shows the change beside your words. If it changes anything else, it asks again |
+| "Why this file?" at any approval, or "yes, once the title is shorter" at the result | No approval: it answers, or makes the change and asks again |
 | "Create a PR for this", after you approved | It commits the approved files, pushes them and [opens the pull request](steps/pull-request.mdx) |
 | "Looks good, create the PR" | Both, one after the other |
 
-QualityLayer checks **whose words** they are and **when** they came: you typed them, as a message in this chat or into your agent's question picker, after the approval was asked for. In Grok, Oh My Pi and GitHub Copilot only a message counts. Words from a helper agent, another session or a text you only quote do not count. It does not check **what they mean**; your agent reads that, and asks you when it is unsure. It passes on whole sentences, never a part, and your message is kept with the approval.
+QualityLayer checks **whose words** they are and **when** they came: you typed them, as a message in this chat or into your agent's question picker, after the approval was asked for. Only a change to the plan that you approve in the same message counts from before, while it is the last thing you wrote. In Grok, Oh My Pi and GitHub Copilot only a message counts. Words from a helper agent, another session or a text you only quote do not count. It does not check **what they mean**; your agent reads that, and asks you when it is unsure. It passes on whole sentences, never a part, and your message is kept with the approval.
 
 This works at every approval, also at a factory's own stages. Deleting for good and [permission settings](reference/settings.mdx) need a full sentence that names what you mean.
 

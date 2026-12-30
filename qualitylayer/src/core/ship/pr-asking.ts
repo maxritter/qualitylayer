@@ -6,7 +6,13 @@ import { byCode } from "../code-order.ts"
 import { readReview } from "../review/threads.ts"
 import { needsTriage } from "../review/triage.ts"
 import type { Task } from "../task/store.ts"
-import { gateChecks, personGate, stillFollowed } from "./pr-gate-words.ts"
+import {
+  gateChecks,
+  gateWords,
+  type PersonGate,
+  personGate,
+  stillFollowed,
+} from "./pr-gate-words.ts"
 import type { PrThreadRow, PullRequestRecord } from "./pr-record.ts"
 
 /** A thread settled on this side: when the last word of the review log on it was said, and which GitHub comments it holds. */
@@ -42,7 +48,7 @@ const signatureOf = (
   failing: string[],
   changes: boolean,
   conflict = false,
-  person: string | null = null,
+  person: PersonGate | null = null,
 ): string =>
   threads.length + failing.length === 0 && !changes && !conflict && person === null
     ? ""
@@ -51,7 +57,7 @@ const signatureOf = (
         [...failing].sort(byCode),
         changes,
         ...(conflict ? [true] : []),
-        ...(person === null ? [] : [person]),
+        ...(person === null ? [] : [gateWords(person)]),
       ])
 
 /** What of a pull request asks for the person right now, before they chose to leave it; a merged one only by its gates. */

@@ -24,18 +24,13 @@ import { changeSection } from "../review/cross-diff.ts"
 import type { Task } from "../task/store.ts"
 import { computeCandidateProofDigest } from "./candidate-digest.ts"
 import { foundBlock } from "./found-block.ts"
+import { environmentForReviews, type ForReviews, notRunWithout } from "./stage-environment.ts"
+import { needsEnvironment } from "./stage-map.ts"
 import {
-  environmentForReviews,
-  type ForReviews,
-  needsEnvironment,
-  notRunWithout,
-} from "./stage-environment.ts"
-import {
+  nextOutside,
   type OutsideReviewer,
-  outsideReviewer,
   outsideRun,
   startOutside,
-  whyEnded,
 } from "./stage-review-outside.ts"
 import {
   keepOnAttempt,
@@ -182,13 +177,13 @@ async function takerOf(
   const given = await outsideRun(ctx, task, assignment)
   if (given?.state === "running")
     return { to: "at-work", said: `${label}: ${given.name} is reading the change.` }
-  // What a factory adds to Verify is read by helpers only.
-  const other = attempt.surface === "verify" ? null : await outsideReviewer(ctx, task, run, review)
-  if (!given && other && "by" in other) {
-    const said = `${label}: ${AGENT_NAMES[other.by]} reads the change, started by QualityLayer.`
+  const other = await nextOutside(ctx, task, { run, attempt }, { review, assignment }, given)
+  if (other && "by" in other) {
+    const instead = other.why ? `${other.why}, so ` : ""
+    const said = `${label}: ${instead}${AGENT_NAMES[other.by]} reads the change, started by QualityLayer.`
     return { to: "outside", reviewer: other, said }
   }
-  const why = given ? whyEnded(given) : other && "why" in other ? other.why : ""
+  const why = other?.why ?? ""
   if (needsOtherFamily(review)) {
     const reason = why || "none was available here"
     return { to: "nobody", why: reason, said: `${label} is not run: ${reason}.` }
@@ -313,7 +308,7 @@ async function standingWithProduct(
   }
   const before = await now()
   const needed = before.standing.some(
-    ({ state, review }) => state !== "settled" && needsEnvironment(stage, review),
+    ({ state, review }) => state !== "settled" && needsEnvironment(stage, [review]),
   )
   if (!needed) return { ...before, running: undefined }
   const running = await environmentForReviews(ctx, task, run)
@@ -333,7 +328,7 @@ export async function handOutReviews(
   const { run, stage, attempt } = at
   const { change, digest, standing, running } = await standingWithProduct(ctx, task, at, wanted)
   const liveFor = (review: FactoryReviewDef) =>
-    needsEnvironment(stage, review) ? running : undefined
+    needsEnvironment(stage, [review]) ? running : undefined
   const handed: Handed = { fresh: [], starts: [], records: [], helpers: [] }
   const takers: Taker[] = []
   const without: ComponentCheckRecord[] = []

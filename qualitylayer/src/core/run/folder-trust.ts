@@ -3,10 +3,11 @@
 // such argument; its documentation names the entry to set instead: `projects["<folder>"].hasTrustDialogAccepted`
 // in `.claude.json` (code.claude.com/docs/en/permissions, "Project allow rules and workspace trust").
 
-import { basename, dirname, join } from "node:path"
+import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { isRecord } from "../config-rules.ts"
 import { readText } from "../install/agent-settings-core.ts"
+import { mainCheckout } from "../paths.ts"
 import { grantedFolders } from "./launch-args.ts"
 import { type LaunchSpecInput, resolvePermission } from "./launch-spec.ts"
 
@@ -17,11 +18,8 @@ type Place = { cwd: string; sourceCheckout?: string | undefined }
 const TRUST = "hasTrustDialogAccepted"
 
 /** The folder Claude Code keys the trust on: the main checkout's root, or the folder itself outside Git. */
-async function trustKey(ctx: Ctx, cwd: string): Promise<string> {
-  const common = await ctx.git.commonDir(cwd)
-  if (common !== null && basename(common) === ".git") return dirname(common)
-  return (await ctx.git.topLevel(cwd)) ?? cwd
-}
+const trustKey = async (ctx: Ctx, cwd: string): Promise<string> =>
+  mainCheckout(await ctx.git.commonDir(cwd)) ?? (await ctx.git.topLevel(cwd)) ?? cwd
 
 /** `text` with the one entry added, everything else byte for byte; null when it answers already or cannot be kept so. */
 function withTrust(text: string, key: string): string | null {

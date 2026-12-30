@@ -12,8 +12,8 @@
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
 import { forgeNameOf, readByGh } from "./pr-address.ts"
-import { mergesAfter, ownerOf } from "./pr-beside.ts"
-import { gateChecks, gatesNow, personGate } from "./pr-gate-words.ts"
+import { mergesAfter, prFlag } from "./pr-beside.ts"
+import { gateChecks, gatesNow, gateWords, personGate } from "./pr-gate-words.ts"
 import { askGates } from "./pr-gates.ts"
 import { recordSeen } from "./pr-life.ts"
 import { type PrCheck, type PrGate, readPullRequestRecord } from "./pr-record.ts"
@@ -217,7 +217,7 @@ async function gatesSettled(
   if (person !== null) {
     await save(r, { state: "person", failing: [] })
     return answer(r, "waits-for-person", snapshot, {
-      say: `${person}. This waits for the person and is no failure: tell them once and stop.`,
+      say: `${gateWords(person)}. This waits for the person and is no failure: tell them once and stop.`,
     })
   }
   return gates.every(({ state }) => state === "passed")
@@ -244,7 +244,7 @@ async function noChecks(r: Round, snapshot: Snapshot): Promise<Result<WatchAnswe
 async function green(r: Round, snapshot: Snapshot): Promise<Result<WatchAnswer>> {
   const said = await reviewersSaid(r.ctx, r.task, r.url, r.w.told)
   await save(r, { state: "green", failing: [], files: [], told: said.told })
-  const say = greenWords(ownerOf(r.task), said.fields)
+  const say = greenWords(r.task, said.fields)
   return answer(r, "green", snapshot, {
     ...said.fields,
     ...inOrder(await mergesAfter(r.ctx, r.task), say),
@@ -265,7 +265,7 @@ async function limitReached(r: Round, snapshot: Snapshot): Promise<Result<WatchA
   return now - r.begun >= r.opts.callLimitMs
     ? answer(r, "pending", snapshot, {
         running,
-        say: "Checks are still running. Run qualitylayer pr watch again.",
+        say: `Checks are still running. Run qualitylayer pr watch${prFlag(r.task)} again.`,
       })
     : null
 }

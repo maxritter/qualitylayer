@@ -133,6 +133,9 @@ function builtInReviewCommand(
     "dontAsk",
     "--allowedTools",
     "Read Grep Glob Bash(git diff:*) Bash(git log:*) Bash(git show:*)",
+    // The person's own allow rules count beside these; a denial wins over them.
+    "--disallowedTools",
+    "Edit Write NotebookEdit",
     "--no-session-persistence",
     // The pictures stand outside the repository: the folder is made readable (last, as it takes a list).
     ...(images.length > 0 ? ["--add-dir", ...new Set(images.map((image) => dirname(image)))] : []),

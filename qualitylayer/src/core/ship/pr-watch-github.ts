@@ -3,7 +3,7 @@ import { detectAgent } from "../agents/detect.ts"
 import { quotedBlock } from "../quoted.ts"
 import { openThreads } from "../review/triage.ts"
 import { type Task, touchSession } from "../task/store.ts"
-import { isBeside, ownerOf } from "./pr-beside.ts"
+import { isBeside, ownerOf, prFlag } from "./pr-beside.ts"
 import { checkOf, type PrCheck, remarkKey, threadWordsKey } from "./pr-record.ts"
 import { type PrRemark, readableConversation, rowOf } from "./pr-threads.ts"
 import { MAX_ATTEMPTS, type WatchRecord } from "./pr-watch-record.ts"
@@ -193,9 +193,13 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`
 
 export function greenWords(task: Task, said: ReviewersSaid): string {
   const parts = ["All checks pass."]
+  // `next` triages the threads of the task's own request alone.
+  const reads = isBeside(task)
+    ? `qualitylayer pr read --task ${task.slug}${prFlag(task)} for their words`
+    : `qualitylayer next --task ${task.slug} for their triage`
   if (said.open_threads !== undefined)
     parts.push(
-      `${count(said.open_threads, "review thread")} ${said.open_threads === 1 ? "waits" : "wait"}: run qualitylayer next --task ${task.slug} for their triage.`,
+      `${count(said.open_threads, "review thread")} ${said.open_threads === 1 ? "waits" : "wait"}: run ${reads}.`,
     )
   if (said.remarks !== undefined)
     parts.push(

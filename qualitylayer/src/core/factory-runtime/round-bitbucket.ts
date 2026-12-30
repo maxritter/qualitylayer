@@ -1,12 +1,7 @@
 // Bitbucket Data Center through the person's own `bkt`: for a round, and for a task's own pull request.
 
 import type { Ctx } from "../../ctx.ts"
-import {
-  cleanCheckName,
-  type PrAccess,
-  type PrCheckResult,
-  type PrReviewer,
-} from "../ship/pr-record.ts"
+import { cleanCheckName, type PrAccess, type PrCheckResult } from "../ship/pr-record.ts"
 import type { PrComment, PrConversation, PrThread } from "../ship/pr-threads.ts"
 import {
   asker,
@@ -136,31 +131,18 @@ function pullOf(
   }
 }
 
-const REVIEWS: Record<string, PrReviewer["state"]> = { APPROVED: "approved", NEEDS_WORK: "changes" }
-
-/** Everyone asked to review, and whoever else gave a verdict. */
-const reviewersIn = ({ reviewers = [], participants = [] }: BbPull): Reviewed[] => [
-  ...reviewers.map(({ user, status = "", lastReviewedCommit: commit = "" }) => ({
-    name: user.name,
-    state: REVIEWS[status] ?? ("asked" as const),
-    commit,
-  })),
-  ...participants.flatMap(({ user, status = "", lastReviewedCommit: commit = "" }) => {
-    const state = REVIEWS[status]
-    return state === undefined ? [] : [{ name: user.name, state, commit }]
-  }),
-]
-
-/** With the commit the verdict was given for. */
-type Reviewed = PrReviewer & { commit: string }
+const judged = ({ status }: BbReviewer): boolean => status === "APPROVED" || status === "NEEDS_WORK"
 
 type Place = Pick<PullRequest, "repo" | "number">
 
 /** A task's own request: what a round reads, and what a person follows it by. */
 type Followed = PullRequest & {
   state: string
-  reviewers: Reviewed[]
-  mergeCommit?: string
+  /** Whoever approved or asked for work, asked to review or not. */
+  verdicts: BbReviewer[]
+  /** Who was asked to review and has given no verdict. */
+  asked: string[]
+  mergeCommit: string | undefined
   conflicted: boolean
   /** Why the server would refuse the merge, each in its own words. */
   vetoes: string[]
@@ -171,12 +153,13 @@ const mergeOf = async (pull: BbPull, ask: () => Promise<BbMerge>): Promise<BbMer
   pull.state === "OPEN" ? ask() : {}
 
 function followedOf(pull: BbPull, read: PullRequest, merge: BbMerge): Followed {
-  const mergeCommit = pull.properties?.mergeCommit?.id
+  const { reviewers = [], participants = [] } = pull
   return {
     ...read,
     state: pull.state,
-    reviewers: reviewersIn(pull),
-    ...(mergeCommit === undefined ? {} : { mergeCommit }),
+    verdicts: [...reviewers, ...participants].filter(judged),
+    asked: reviewers.filter((each) => !judged(each)).map(({ user }) => user.name),
+    mergeCommit: pull.properties?.mergeCommit?.id,
     conflicted: merge.conflicted === true,
     vetoes: (merge.vetoes ?? []).flatMap(
       ({ summaryMessage, detailedMessage }) => summaryMessage || detailedMessage || [],

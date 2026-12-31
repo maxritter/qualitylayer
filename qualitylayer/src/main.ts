@@ -118,6 +118,7 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer ship status   (what Create pull request would commit, push and open, or the pull request and how far it is; reads only)
   qualitylayer ship create [--draft | --ready] [--base <branch>] [--branch <new branch>] [--title "<title>"] [--body-file <file>] [--message-file <file>] [--reviewers <a,b>] [--asked "<the person's words>"]   (without --asked when they picked the pull request in the agent's dialog; commits exactly the approved files, pushes their branch and opens the pull request, as Create pull request in the App does; a factory that waits for it goes on)
   qualitylayer ship create --opened <address> [--asked "<the person's words>"]   (the pull request was opened on its host, by hand or with another tool: the task keeps its address, from the Plan's approval on)
+  qualitylayer review plan   (has the Plan as it stands now read again, once its scope or approach changed after its review; run it in the background)
   qualitylayer review ask [--file <path>] · review findings · review finding <id> --adopt | --dismiss "<reason>" --asked "<the person's words>"   (one more reviewer on the change; the findings on its lines; while the final review waits, take one up as the person's change request or dismiss it with a reason, kept as a lesson)
   qualitylayer ship skip --asked "<the person's words>"   (at a factory's publish step: go on without a pull request)
   qualitylayer task handback "<reason>" --prompt "<prompt>"   (for an active task, available during Plan)

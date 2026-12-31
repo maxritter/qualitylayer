@@ -19,6 +19,9 @@ export type Finding = {
 /** The heading of a review's closing section: `*Not checked:*`, `**Not checked:**` or `*Not checked*`. */
 const NOT_CHECKED_LINE = /^\s*(\*{1,2})Not checked:?\1/i
 
+/** A link as its words: its address alone can be longer than what a line shows. */
+const withoutAddresses = (text: string): string => text.replace(/\[([^\]]+)\]\([^)\s]+\)/g, "$1")
+
 function parseFindingBlock(lines: string[]): Finding {
   const [title, ...details] = lines
   const asked = title === undefined ? [] : [title]
@@ -37,7 +40,7 @@ function parseFindingBlock(lines: string[]): Finding {
     if (said !== null) answer = { ...said, text: plainText(said.text) }
     else asked.push(line)
   }
-  const joined = plainText(asked.join(" "))
+  const joined = plainText(withoutAddresses(asked.join(" ")))
   const first = joined.split(/(?<=[.!?])\s/)[0] ?? joined
   return {
     what: clipText(first, 200),

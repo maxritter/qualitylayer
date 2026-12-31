@@ -128,3 +128,5 @@ explicit choice. An evidence request can carry the owner's redacted error or lin
 requesting credentials. Neither action changes a checklist verdict, marks a need resolved,
 or approves the final change. The actual judge still verifies the evidence and records
 its result.
+
+A decision of the person is asked with `question ask` before the Plan's approval, money and limits too: one that only stands on the drawn page or in the chat text is not asked. The task's text says so, and `next` names the command once more while the approval waits (31 December 2026). These are words, no check.

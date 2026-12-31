@@ -20,8 +20,8 @@ Across projects: list, search, activity, pending, history and open accept --all.
 Open: open [B-1] [--browser|--no-open], ask [B-1] --text <request> [--agent <id>], link-task --ref <project~task>
 Read: next [--label <name>] gives the first idea that waits for nothing, with its context; it starts nothing. list [--state <state>] [--label <name>] [--filter all|blocked|needs-you|high|archived] [--agent <id>] [--machine <id|this>], show B-1, search <text>, activity, history, pending, sources
 Targets: targets [--branch <name>] lists branches here, paired machines and this project's folders on them; targets --machine <id> [--path <folder>] lists folders there
-Edit: create --title <outcome> [--label <version or topic>] [--machine <id|this>] [--branch <name>] [--allow-origin-behind] [--factory <ref|default>] [--param <key>=<value>]..., edit B-1 [--label <name|none>], archive B-1, restore B-1
-Several at once: create --from <file.yaml|file.json>, a list of up to 50 ideas in the Board's order: title, note, priority, label, agent, and after: the id of another entry or a card such as B-7. All are saved, or none.
+Edit: create --title <outcome> [--note <text>] [--label <version or topic>] [--machine <id|this>] [--branch <name>] [--allow-origin-behind] [--factory <ref|default>] [--param <key>=<value>]..., edit B-1 [--label <name|none>], archive B-1, restore B-1
+Several at once: create --from <file.yaml|file.json|->, a list of up to 50 ideas in the Board's order: title, note, priority, label, agent, and after: the id of another entry or a card such as B-7. All are saved, or none.
 Context: link B-1 --kind note --text <text> [--source <name>], link B-1 --ref <source ref>, unlink B-1 --index 0
 Order: assign B-1 [--agent <id>] [--machine <id|this>] [--branch <name|default>] [--folder <path on that machine, for every card of this project>] [--factory <ref|default>] [--param <key>=<value>]..., depend B-1 --depends-on <B-2|none>, reorder B-1 --index 0
 Workflow: archive-task B-1, restore-task B-1, delete-task B-1 --confirm B-1. Missing link: recover B-1 or archive-missing B-1. Delete an archived idea with delete-idea B-1 --confirm B-1. Agents need --asked "<their exact words>" to archive a task, delete a task or idea, or switch a review off with --param.
@@ -35,6 +35,7 @@ const fields = [
   "title",
   "label",
   "from",
+  "note",
   "priority",
   "source",
   "text",
@@ -59,6 +60,7 @@ const ONLY: Record<string, readonly string[]> = {
   factory: ["create", "edit", "assign", "start"],
   folder: ["assign"],
   from: ["create"],
+  note: ["create"],
   label: ["create", "edit", "list", "search", "history", "pending", "next"],
   path: ["targets"],
 }

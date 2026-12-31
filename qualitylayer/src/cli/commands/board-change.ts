@@ -4,14 +4,13 @@
 import { detectAgent } from "../../core/agents/detect.ts"
 import { isNativeAgent } from "../../core/agents/ids.ts"
 import { changeBoard, getCard } from "../../core/board/actions.ts"
-import type { Actor } from "../../core/board/origin.ts"
+import { type Actor, taskNow } from "../../core/board/origin.ts"
 import { boardSources } from "../../core/board/sources.ts"
 import { readLedger, snapshot } from "../../core/board/store.ts"
 import type { BoardAction, BoardCard, BoardContext } from "../../core/board/types.ts"
 import type { RepoRef } from "../../core/paths.ts"
 import { mayLoosen } from "../../core/run/asked-to-loosen.ts"
 import { type PersonAsked, personAsked, type Said } from "../../core/run/person-asked.ts"
-import { isTerminal, resolveBoundTask } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { manageTask } from "../../server/board-tasks.ts"
 import { cardFactory } from "./board-factory.ts"
@@ -52,6 +51,7 @@ function applyActionFlags(action: BoardAction, f: Record<string, string>, flags:
   if (flags["allow-origin-behind"] === true) action.allowOriginBehind = true
   if (f["if-match"]) action.revision = Number(f["if-match"])
   if (f["request-id"]) action.requestId = f["request-id"]
+  if (f.note) action.context = [{ kind: "note", text: f.note }]
   if (f["depends-on"]) action.dependsOn = nullWhen(f["depends-on"], "none")
   if (f.index) action.index = Number(f.index)
 }
@@ -110,15 +110,11 @@ async function applyTarget(
   return said
 }
 
-/** Who runs this; for a new idea with the open workflow task the agent's session works on. */
+/** Who runs this; for a new idea with the workflow task the agent's session works on. */
 export async function actorHere(ctx: Ctx, repo: RepoRef, creates = true): Promise<Actor> {
   const name = detectAgent(ctx.env)
   if (!isNativeAgent(name)) return { name: "CLI" }
-  if (!creates) return { name }
-  const task = await resolveBoundTask(ctx, repo)
-  return task === null || task.type === "chat" || isTerminal(task.stage)
-    ? { name }
-    : { name, task: `${task.repoId}~${task.slug}` }
+  return { name, ...(creates && { task: await taskNow(ctx, repo) }) }
 }
 
 async function send({ ctx, repo }: CardCall, action: BoardAction, elsewhere: boolean) {
@@ -191,5 +187,9 @@ export async function changeCard(call: CardCall): Promise<Result<unknown>> {
   const placed = f.machine || f.factory || f.folder || params.length > 0
   const said = placed ? await applyTarget(call, action) : null
   if (op === "link") action.context = await linkContext(ctx, repo, f)
-  return withWords(await send(call, action, elsewhere), said)
+  const changed = await send(call, action, elsewhere)
+  if (!changed.ok || said !== null) return withWords(changed, said)
+  // The change in its Activity line; the whole Board again would only cost the agent.
+  const [last] = changed.data.activity
+  return { ...changed, terminalText: last?.text ?? "Changed." }
 }

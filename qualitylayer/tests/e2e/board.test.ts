@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { boardFile } from "../../src/core/board/store.ts"
 import type { BoardCard, BoardState } from "../../src/core/board/types.ts"
-import { resolveRepo } from "../../src/core/paths.ts"
+import { resolveRepo, taskRuntimeDir } from "../../src/core/paths.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { fakePtyAgent } from "../helpers/ptyAgent.ts"
@@ -243,8 +243,27 @@ test("agents work from the Board: several ideas at once, the next one, and one s
     })
     const repo = await resolveRepo(realCtx({ env: f.env, cwd: f.repo }))
     if (!repo.ok) throw Error(repo.error.message)
-    const saved = await Bun.file(boardFile(realCtx({ env: f.env, cwd: f.repo }), repo.data)).text()
-    expect(saved).not.toContain('"live"')
+    const ctx = realCtx({ env: f.env, cwd: f.repo })
+    expect(await Bun.file(boardFile(ctx, repo.data)).text()).not.toContain('"live"')
+
+    // Agents often note it last: an idea still names the task shipped just now, never an old one.
+    await Bun.write(
+      plan,
+      (await Bun.file(plan).text()).replace("stage: implement", "stage: shipped"),
+    )
+    const receipt = join(taskRuntimeDir(ctx, repo.data.id, slug), "ship.json")
+    const note = ["board", "create", "--note", "Seen while testing", "--title"]
+    for (const [title, ago] of [
+      ["Found last", 0],
+      ["Another day", 86_400_000],
+    ] as const) {
+      await Bun.write(receipt, JSON.stringify({ shipped: Date.now() - ago }))
+      await f.run([...note, title], winner)
+    }
+    const noted = (await board("list")).cards as BoardCard[]
+    const [last, later] = ["Found last", "Another day"].map((t) => noted.find((c) => c.title === t))
+    expect(last).toMatchObject({ addedFrom: "B-3", context: [{ text: "Seen while testing" }] })
+    expect(later).not.toHaveProperty("addedFrom")
   } finally {
     f.cleanup()
   }

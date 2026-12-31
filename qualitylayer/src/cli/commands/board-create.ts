@@ -5,9 +5,10 @@ import { resolve } from "node:path"
 import { addIdeas, readIdeas } from "../../core/board/ideas-file.ts"
 import { similarIdeas } from "../../core/board/search.ts"
 import type { BoardCard, BoardState } from "../../core/board/types.ts"
-import type { Result } from "../../ctx.ts"
+import type { Ctx, Result } from "../../ctx.ts"
 import { createdLines } from "../plain-lines.ts"
 import { actorHere, type CardCall, changeCard } from "./board-change.ts"
+import { stdinBytes } from "./next.ts"
 
 /** Ideas that say nearly the same as a new one, so the agent can keep one of them. */
 function similarWords(board: BoardState, created: readonly BoardCard[]): string[] {
@@ -36,13 +37,18 @@ function reply(board: BoardState, created: readonly BoardCard[], data: object): 
   }
 }
 
+/** The file's text; `-` reads what the command is given. */
+async function ideasText(ctx: Ctx, from: string): Promise<string> {
+  if (from === "-") return new TextDecoder().decode(await stdinBytes())
+  return readFile(resolve(ctx.env.cwd(), from), "utf8").catch(() => {
+    throw Error(`${from} could not be read. Nothing was saved.`)
+  })
+}
+
 async function createFrom({ ctx, repo, id, flags, params }: CardCall): Promise<Result<unknown>> {
   if (id || params.length > 0 || Object.keys(flags).length > 1)
     throw Error("--from takes everything from the file: leave out the other words.")
-  const path = resolve(ctx.env.cwd(), String(flags.from))
-  const text = await readFile(path, "utf8").catch(() => {
-    throw Error(`${flags.from} could not be read. Nothing was saved.`)
-  })
+  const text = await ideasText(ctx, String(flags.from))
   const added = await addIdeas(ctx, repo, readIdeas(text), await actorHere(ctx, repo))
   if (!added.ok) return added
   const { board, created } = added.data

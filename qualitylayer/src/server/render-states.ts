@@ -42,6 +42,34 @@ const shown = (selector: string, ms: number) => `(async () => {
   return false
 })()`
 
+/** Chrome's words for a page that was left while it was asked. */
+const leftThePage = (cause: unknown): boolean =>
+  cause instanceof Error &&
+  /navigated|context (was destroyed|with specified id)/i.test(cause.message)
+
+const loaded = `new Promise((done) => document.readyState === "complete" ? done(true) : addEventListener("load", () => done(true)))`
+
+/** Asks the page; when a click led to another one, that one, once it is loaded. */
+async function askThere<T>(evaluate: Evaluate, expression: string, deadline: number): Promise<T> {
+  for (;;)
+    try {
+      return await evaluate<T>(expression)
+    } catch (cause) {
+      if (!leftThePage(cause) || Date.now() >= deadline) throw cause
+      await Bun.sleep(40)
+      await evaluate(loaded).catch(() => null)
+    }
+}
+
+/** A page that is left at once was clicked: a form is never sent twice. */
+async function clickOnce(evaluate: Evaluate, selector: string, ms: number): Promise<void> {
+  const clicked = await evaluate<boolean>(click(selector, ms)).catch((cause) => {
+    if (leftThePage(cause)) return true
+    throw cause
+  })
+  if (!clicked) throw new Error(`click selector ${selector} unavailable`)
+}
+
 /** Click through `spec.clicks`; throws naming the first target that is missing, hidden or disabled. */
 export async function openStates(
   evaluate: Evaluate,
@@ -56,14 +84,13 @@ export async function openStates(
   if (clicks.length === 0) return
   const left = () => deadline - Date.now()
   for (const selector of clicks) {
-    if (!(await evaluate<boolean>(click(selector, Math.min(CLICK_WAIT_MS, left())))))
-      throw new Error(`click selector ${selector} unavailable`)
-    await evaluate(nextFrames)
+    await clickOnce(evaluate, selector, Math.min(CLICK_WAIT_MS, left()))
+    await askThere(evaluate, nextFrames, deadline)
   }
   // What a click opens may mount a moment later.
-  if (spec?.waitFor && !(await evaluate<boolean>(shown(spec.waitFor, left()))))
+  if (spec?.waitFor && !(await askThere<boolean>(evaluate, shown(spec.waitFor, left()), deadline)))
     throw new Error(`selector ${spec.waitFor} unavailable after the clicks`)
-  if (spec?.crop) await evaluate(shown(spec.crop, Math.min(3000, left())))
+  if (spec?.crop) await askThere(evaluate, shown(spec.crop, Math.min(3000, left())), deadline)
 }
 
 /** Every `--click <selector>` in the arguments, in the order given. */

@@ -15,6 +15,7 @@ import { resolveRepo } from "../../src/core/paths.ts"
 import { createTask, loadTask, readmePath, type Task } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { findChrome, NO_CHROME } from "../../src/server/render.ts"
+import { openStates } from "../../src/server/render-states.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 import { TASK_PLAN } from "../helpers/taskDocs.ts"
 
@@ -378,4 +379,16 @@ test("a desktop product's page is looked at in two desktop widths, never at a ph
     1440, 1024,
   ])
   expect(widths("<html><head></head></html>")).toEqual([1440, 390])
+})
+
+test("a click that leads to another page is sent once, and the picture waits for that page", async () => {
+  const asked: string[] = []
+  const evaluate = async <T>(expression: string): Promise<T> => {
+    asked.push(expression.includes("e.click()") ? "click" : "ask")
+    if (asked.length <= 2) throw Error("Runtime.evaluate: Inspected target navigated or closed")
+    return true as T
+  }
+  await openStates(evaluate, { clicks: ["button"], waitFor: "h1" }, Date.now() + 5000)
+  expect(asked.filter((each) => each === "click")).toHaveLength(1)
+  expect(asked.length).toBeGreaterThan(3)
 })

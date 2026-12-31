@@ -55,14 +55,14 @@ export async function checkLines(ctx: Ctx, task: Task, facts: StopFacts | null):
     return words === null ? [] : [`- ${nameOf(scan.scanner)}: ${words}`]
   })
   // What was due and never ran (code health, a reviewer nobody could start) is on no list above.
-  const ran = [...checks, ...scans].join("\n")
+  const says = (lines: string[], name: string) =>
+    lines.some((each) => each.startsWith(`- ${name}: `) || each.startsWith(`- \`${name}\`: `))
   const run = await pinnedRunOf(ctx, task)
   const own = (run === null ? [] : passedNames(run))
-    .filter((name) => !ran.includes(name))
+    .filter((name) => !says(scans, name))
     .map((name) => `- ${name}: passed`)
-  const said = [ran, ...own].join("\n")
   const missed = (facts?.notRun ?? [])
-    .filter(({ name }) => !said.includes(name))
+    .filter(({ name }) => !says([...checks, ...scans, ...own], name))
     .map(({ name, why }) => `- ${name}: not run${why ? ` (${line(why)})` : ""}`)
   // The person's own lines that were left open or skipped; a command of theirs is among the checks.
   const asked = (await requiredLimits(ctx, task))

@@ -9,12 +9,6 @@ const QUIET_THINKING_MS = 15_000
 export const asksPermission = ({ live }: Pick<TaskDetail, "live">, now: number): boolean =>
   live?.signals != null && livenessOf(live.signals, now).state === "permission"
 
-/** It waits for the person: for a permission, or for the answer to a question. */
-function waitsForAnswer(task: TaskDetail, now: number): boolean {
-  const question = task.question === undefined ? task.live?.question : task.question
-  return question != null || asksPermission(task, now)
-}
-
 /** A draft names work only while an attached agent is actually working or quietly thinking. */
 export function stepIsWorking(task: TaskDetail, now = Date.now()): boolean {
   const attached =
@@ -23,8 +17,9 @@ export function stepIsWorking(task: TaskDetail, now = Date.now()): boolean {
     task.helpers.some((helper) => helper.state === "running")
   if (!attached) return false
   const status = shellStatus(task, now)
-  // An agent whose turn is over while its reviewers read is at work, as the sidebar says too.
-  if (status.state === "waits-for-you") return !waitsForAnswer(task, now) && agentAtWork(task, now)
+  // An agent whose turn is over while its reviewers read is at work, as the sidebar says too, and so is
+  // one that goes on beside an open question.
+  if (status.state === "waits-for-you") return !asksPermission(task, now) && agentAtWork(task, now)
   if (status.state === "working") return agentAtWork(task, now)
   return (
     status.state === "quiet" && status.doing !== "No active turn" && status.signals?.limit == null

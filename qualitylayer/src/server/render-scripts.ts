@@ -35,15 +35,26 @@ export const VISIBLE_CONTENT_SCRIPT = `${PAGE_PAINT}().shows`
 /** Where the page's content ends: its text, pictures and controls, and boxes with a look of their own. */
 export const CONTENT_END_SCRIPT = `(() => {
   let end = 0;
-  for (const el of document.body?.querySelectorAll("*") ?? []) {
-    const css = getComputedStyle(el);
-    if (css.visibility === "hidden" || css.opacity === "0") continue;
-    const box = el.getBoundingClientRect();
-    if (box.width === 0 || box.height === 0) continue;
-    const says = el.childElementCount === 0 || [...el.childNodes].some(node => node.nodeType === 3 && node.textContent.trim() !== "");
-    const drawn = parseFloat(css.borderBottomWidth) > 0 || css.boxShadow !== "none" || css.backgroundImage !== "none" || !/^(transparent|rgba\\(.*, 0\\))$/.test(css.backgroundColor);
-    if (says || (drawn && box.height < innerHeight * 0.9)) end = Math.max(end, box.bottom + scrollY);
-  }
+  const reach = (box) => { if (box.width > 0 && box.height > 0) end = Math.max(end, box.bottom + scrollY); };
+  const words = document.createRange();
+  const drawnBefore = (el, part) => !/^(none|normal|""|'')$/.test(getComputedStyle(el, part).content);
+  const read = (root) => {
+    for (const node of root.childNodes) {
+      if (node.nodeType === 3 && node.textContent.trim() !== "") { words.selectNodeContents(node); reach(words.getBoundingClientRect()); }
+      if (node.nodeType !== 1) continue;
+      const css = getComputedStyle(node);
+      if (css.display === "none" || css.opacity === "0") continue;
+      if (css.visibility !== "hidden") {
+        const box = node.getBoundingClientRect();
+        const leaf = node.childElementCount === 0 && !node.shadowRoot && node.textContent.trim() === "";
+        const drawn = parseFloat(css.borderBottomWidth) > 0 || css.boxShadow !== "none" || css.backgroundImage !== "none" || !/^(transparent|rgba\\(.*, 0\\))$/.test(css.backgroundColor);
+        if (leaf || drawnBefore(node, "::before") || drawnBefore(node, "::after") || (drawn && box.height < innerHeight * 0.9)) reach(box);
+      }
+      if (node.shadowRoot) read(node.shadowRoot);
+      read(node);
+    }
+  };
+  if (document.body) read(document.body.parentNode);
   return end;
 })()`
 

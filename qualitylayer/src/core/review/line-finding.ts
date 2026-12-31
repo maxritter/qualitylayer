@@ -33,7 +33,9 @@ export function anchorIn(
   for (const m of text.matchAll(cited)) {
     const path = (m[1] as string).replace(/^\.\//, "")
     const line = Number(m[2] ?? m[3] ?? m[4])
-    const file = files.find((f) => f === path || f.endsWith(`/${path}`))
+    // A bare name that two files share says neither: a finding on the wrong file is worse than none.
+    const same = files.filter((f) => f.endsWith(`/${path}`))
+    const file = files.includes(path) ? path : same.length === 1 ? same[0] : undefined
     if (file !== undefined && line > 0) return { file, line }
   }
   return null

@@ -44,8 +44,11 @@ export async function commentHere(page: Page): Promise<void> {
   const tell = page.getByRole("button", { name: /^Tell the agent/ })
   const field = page.getByTestId("quick-ask")
   await expect(tell.or(field).first()).toBeVisible()
-  if (!(await field.isVisible())) await tell.click()
-  await expect(field).toBeVisible()
+  // The tools of the text clicked before may still stand there and go while they are clicked.
+  await expect(async () => {
+    if (!(await field.isVisible())) await tell.click({ timeout: 1000 })
+    await expect(field).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 30_000 })
 }
 
 /** The variations beside the page: the bar's switch once there is one, "Try a variation" before that. */

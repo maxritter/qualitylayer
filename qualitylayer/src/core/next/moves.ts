@@ -17,12 +17,14 @@ export type Move = {
 }
 
 /**
- * Where the Plan's gate stands: none yet, open, its reviewers at work, their review in and waiting
- * for the agent's answers, answered by the person with changes, or approved.
+ * Where the Plan's gate stands: none yet, open, open for an earlier version (`moved`), its reviewers
+ * at work, their review in and waiting for the agent's answers, answered by the person with changes,
+ * or approved.
  */
 export type PlanGate =
   | "none"
   | "open"
+  | "moved"
   | "reviewing"
   | "reviewed"
   | "changes"
@@ -143,6 +145,7 @@ const PLAN_GATE_MOVES: Record<PlanGate, Move[]> = {
     APPROVED_HERE,
     { ...ASK_APPROVAL, does: "ask again after you changed the agreement" },
   ],
+  moved: [{ ...ASK_APPROVAL, does: "ask again once the changed Plan is ready" }, TAKE],
   changes: [
     {
       command: "qualitylayer comments take",

@@ -23,7 +23,7 @@ import {
   pagesToCheck,
   type Where,
 } from "./artifact-shared.ts"
-import { saveSheets } from "./artifact-sheet.ts"
+import { saveSheets, shotCommand } from "./artifact-sheet.ts"
 import { drawViews, matrixViews } from "./artifact-shot.ts"
 import { codeFindings, drawnPage, pictureFindings, taskOfHome } from "./artifact-stop-page.ts"
 
@@ -94,13 +94,14 @@ async function renderCheck<S extends Source>(
     ...(rendered === undefined ? [] : missingTargets(rendered)),
   ]
   const findings = [...source.findings, ...renderIssues]
+  const shot = shotCommand(of.entry)
   const sides = declaresViews(html)
-    ? ` It shows each switch as the page opens; \`qualitylayer artifact shot ${stopPage ?? of.entry.name} --views\` shows every side.`
+    ? ` It shows each switch as the page opens; \`${shot} --views\` shows every side.`
     : ""
   const look =
     sheets.length === 0
-      ? `Look at it with \`qualitylayer artifact shot ${stopPage ?? of.entry.name} --matrix\`.${sides}`
-      : `Look at \`pictures\`: the whole page in both themes and widths.${sides}`
+      ? `Look at it with \`${shot} --matrix\`.${sides}`
+      : `Look at \`pictures\`: the whole page in both themes and widths, scaled down. For small text, \`${shot} --section <id>\` draws one part at full size.${sides}`
   const next = [
     findings.length > 0 ? "Correct the findings. " : "",
     look,

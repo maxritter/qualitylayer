@@ -267,8 +267,14 @@ test.skipIf(findChrome((n) => process.env[n]) === null)(
         `<script>const card = document.createElement("section"); card.id = "built"; card.setAttribute("data-screen-label", "Built at run time"); card.textContent = "Built"; document.body.append(card)</script></body>`,
       ),
     )
+    // Earlier pictures of this page go; another artifact's stay.
+    const shots = join(w.task.runtimeDir, "artifacts", "shots")
+    await w.ctx.fs.mkdir(shots)
+    for (const name of ["list-sheet-3", "list-sheet", "list-two-sheet"])
+      await w.ctx.fs.writeFile(join(shots, `${name}.png`), "old picture")
     const checked = await artifactCmd(checkAsTask(w), ["check", "list", "--render"])
     if (!checked.ok) throw new Error(checked.error.message)
+    expect(await w.ctx.fs.readdir(shots)).toEqual(["list-two-sheet.png"])
     expect((checked.data as { sections: unknown }).sections).toEqual([
       { label: "Start the build", id: "build-card" },
       { label: "Built at run time", id: "built" },

@@ -7,6 +7,7 @@ import { modelName } from "../agents/model-values.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
 import { readRun, reasonOf, reviewFile } from "../review/cross.ts"
 import { unreadOf } from "../review/panel.ts"
+import { planReviewCoverage } from "../review/plan-input.ts"
 import { reviewFindings } from "../task/items.ts"
 import type { Task } from "../task/store.ts"
 
@@ -17,6 +18,8 @@ export type PlanReviewState = {
   state: "running" | "done" | "failed" | "timed_out"
   /** Who was named to read the Plan and did not, each with the reason. */
   without?: string[]
+  /** The Plan changed after this review read it. */
+  earlier?: true
   /** When it failed: why, in plain words. */
   reason?: string
   /** `APPROVE`, `REVISE: 2 items` or `BLOCK: …`, once it answered. */
@@ -77,6 +80,7 @@ export async function planReviewState(ctx: Ctx, task: Task): Promise<PlanReviewS
     label: planReviewLabel(run),
     state: run.state,
     ...(without.length > 0 ? { without } : {}),
+    ...((await planReviewCoverage(ctx, task, run)) === "earlier" ? { earlier: true as const } : {}),
     ...(run.state === "failed" ? { reason: reasonOf(run) } : {}),
     verdict,
     ...(run.state === "running" && run.panel !== undefined ? { round: run.panel.round } : {}),

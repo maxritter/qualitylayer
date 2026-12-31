@@ -92,7 +92,8 @@ function completedReviewText(review: PlanReviewState): string {
       ? "nothing to change"
       : `${count} ${count === 1 ? "finding" : "findings"}: ${taken} taken, ${kept} kept${askedText}`
   const verdict = verdictWords(review.verdict)
-  const head = `**${review.label}** · ${verdict !== null ? `${verdict} · ` : ""}${tally}.`
+  const earlier = review.earlier ? " It read an earlier version of this Plan." : ""
+  const head = `**${review.label}** · ${verdict !== null ? `${verdict} · ` : ""}${tally}.${earlier}`
   if (count === 0) return head
   // A panel's finding says who backs it before the planner's answer, as its review file does.
   const lines = review.findings.map((f) => {

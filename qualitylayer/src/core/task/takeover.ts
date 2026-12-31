@@ -139,13 +139,16 @@ async function resolveTakeoverTask(
     : findSoleOpenTask(ctx, tasks)
 }
 
+const SOURCES =
+  "Before you change the approach, open the sources the Plan rests on; a summary is not the source."
+
 /** What the session that takes a task works by: the task's one text, and where it stands. */
 async function textOf(ctx: Ctx, task: Task, message: string): Promise<Record<string, unknown>> {
   if (flowStepOf(task.stage) === null || task.type === "review")
     return { then_do: `qualitylayer next --json --task ${task.slug}` }
   const { state } = await moveStateOf(ctx, task)
   const stands = (await stageStands(ctx, task)) ?? messageOf(task, state)
-  return taskTextReply(ctx, task, `${message} ${stands}`)
+  return taskTextReply(ctx, task, `${message} ${SOURCES} ${stands}`)
 }
 
 /** Transfer session ownership of an open task to the calling session. */

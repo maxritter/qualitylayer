@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
+import { messageOf, moveStateOf } from "#engine"
 import { artifactCmd } from "../../src/cli/commands/artifact.ts"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { planCmd } from "../../src/cli/commands/plan.ts"
@@ -35,6 +36,7 @@ import {
 } from "../../src/core/gate/revision.ts"
 import { readRefusal } from "../../src/core/live/read.ts"
 import { recordCall } from "../../src/core/live/record.ts"
+import { refreshPlan } from "../../src/core/pages/plan-sections.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { planReviewDigest } from "../../src/core/review/plan-input.ts"
 import { activeAutonomousStep } from "../../src/core/run/autonomous-step.ts"
@@ -730,8 +732,15 @@ describe("the one gate before any code", () => {
     expect((await open(mem.ctx, task, DOC)).ok).toBe(true)
     expect(await before()).toBeUndefined()
     // The planner changes the Plan and opens the gate again: no reviewer read that change.
+    const stands = async () => messageOf(task, (await moveStateOf(mem.ctx, task)).state)
+    expect(await stands()).toContain("the approval is asked for")
     await writePlan(mem, task, `${PLAN}\n`.replace("--version", "--version (short -v)"))
+    // Until it is asked again, `next` says that the request is about an earlier version.
+    expect(await stands()).toContain("changed since you asked")
     const again = await open(mem.ctx, task, DOC)
+    expect(await stands()).toContain("the approval is asked for")
+    await refreshPlan(mem.ctx, task)
+    expect(await mem.ctx.fs.readFile(readmePath(task))).toContain("It read an earlier version")
     expect(again).toMatchObject({
       ok: true,
       data: { message: expect.stringContaining("`qualitylayer review plan`") },

@@ -29,7 +29,7 @@ only for an unresolved spatial arrangement, settled into the product artifact. R
 
 ## Design for the work
 
-For a change to something that exists, show it before and after, side by side and drawn the same way: before is what is really there today, a picture of the running product or the structure, interface or numbers as the code has them. For alternatives, hold the content and constraints constant. Give each direction a stable ID, explain what it makes easier and recommend one. For a flow, show a start, a forward action, a way back and recovery from failure. Give each reachable state a named target so Screen map can open it directly. For a long page, mark sections at meaningful headings and retain the whole page.
+For a change to something that exists, show it before and after, side by side and drawn the same way: before is what is really there today, a picture of the running product or the structure, interface or numbers as the code has them. Mark the weak spots in today's version and name each in a few words. One sign means one thing on the whole page, and no bar has a length nobody measured. For alternatives, hold the content and constraints constant. Give each direction a stable ID, explain what it makes easier and recommend one. For a flow, show a start, a forward action, a way back and recovery from failure. Give each reachable state a named target so Screen map can open it directly. For a long page, mark sections at meaningful headings and retain the whole page.
 
 For a deck, preserve the native slide size, reading order and presenter notes. For data, preserve the units, source and time range. Check a representative large value and the empty case. On a focused revision, preserve the current component, token overrides and unrelated layout.
 
@@ -57,7 +57,11 @@ Mark prototype-only controls (state switches that are not part of the design) `d
 
 One HTML file with inline CSS and JS, embedded `data:` images and fonts, and no network request. A diagram
 needs no library: `<pre class="mermaid">` is drawn by the App, the checks and every export, in the reader's
-theme (no colours of your own), and a `%% <part>: <one line>` in it explains that part on a click. Each
+theme (no colours of your own), and a `%% <part>: <one line>` in it explains that part on a click. It suits a
+path that branches and dependencies in two or three columns; steps in a plain row, bars, goals and answers
+side by side are better as HTML. Before and after are two diagrams in two columns, never two groups in one.
+`:::new`, `:::changed` and `:::removed` mark a part; `:::removed` strikes it through, so what is only
+missing today is a dashed box (`style <part> stroke-dasharray:4 4`). Each
 navigable part carries a stable `id` and `data-screen-label` on the same element. Folder artifacts pack
 statically referenced local scripts, styles, fonts and images into each page; scripts that build markup
 dynamically should read `.src` from a hidden static `<img>` or inline `data:` URLs instead of relative paths.

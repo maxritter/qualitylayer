@@ -59,7 +59,8 @@ One HTML file with inline CSS and JS, embedded `data:` images and fonts, and no 
 needs no library: `<pre class="mermaid">` is drawn by the App, the checks and every export, in the reader's
 theme (no colours of your own), and a `%% <part>: <one line>` in it explains that part on a click. It suits a
 path that branches and dependencies in two or three columns; steps in a plain row, bars, goals and answers
-side by side are better as HTML. Before and after are two diagrams in two columns, never two groups in one.
+side by side are better as HTML. Before and after are two diagrams in two columns, never two groups in one; too wide for
+that, one under the other, not a table instead.
 `:::new`, `:::changed` and `:::removed` mark a part; `:::removed` strikes it through, so what is only
 missing today is a dashed box (`style <part> stroke-dasharray:4 4`). Each
 navigable part carries a stable `id` and `data-screen-label` on the same element. Folder artifacts pack

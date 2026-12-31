@@ -81,6 +81,7 @@ function element(node: Element, style: Style): string {
 function drawnApart(before: Node, line: string, node: Node, text: string): boolean {
   if (/\s$/.test(line) || /^\s/.test(text)) return false
   if (isElement(before) && isElement(node)) return true
+  if (isElement(node) && node.tagName === "small" && /\p{L}$/u.test(line)) return true
   return /[\p{Ll}\p{Nd}.!?”*]$/u.test(line) && /^\*{0,2}\p{Lu}/u.test(text)
 }
 

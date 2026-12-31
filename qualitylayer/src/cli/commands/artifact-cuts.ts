@@ -64,5 +64,5 @@ export function unseenWords(
   if (parts.length === 0) return null
   const named = parts.slice(0, 3).map(({ text, box }) => `${box} ("${text}")`)
   const more = parts.length > 3 ? ` and ${parts.length - 3} more` : ""
-  return `Not looked at, because the page opens with it hidden: ${named.join(", ")}${more}. Mark each side of a switch with data-ql-view="<caption>" and check again; what opens another way, look at yourself.`
+  return `Not looked at, because the page opens with it hidden: ${named.join(", ")}${more}. Mark each side of a switch with data-ql-view="<caption>" and check again; what opens another way, look at yourself; a reason behind a click stays closed.`
 }

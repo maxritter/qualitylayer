@@ -101,7 +101,7 @@ function Now({ task, at, now }: WorkProps) {
   )
 }
 
-/** The slices, with what goes on now at the task it is for, or below them once every task is ticked. */
+/** The slices, with what goes on now at the task it is for, or above them once every task is ticked. */
 function SlicedWork({
   slices,
   at,
@@ -110,12 +110,12 @@ function SlicedWork({
   const open = openTask(slices)
   return (
     <div className="bp-main" data-testid="build-steps">
+      {at && !open ? <Now {...rest} at={at} /> : null}
       <Slices
         slices={slices}
         working={at?.state === "working"}
         now={at && open ? <Now {...rest} at={{ ...at, title: open.title }} /> : null}
       />
-      {at && !open ? <Now {...rest} at={at} /> : null}
     </div>
   )
 }

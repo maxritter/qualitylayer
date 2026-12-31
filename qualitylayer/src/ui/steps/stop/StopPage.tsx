@@ -2,6 +2,7 @@
 // own facts and the decision stand in the task's first row, the page's tools in the second. One component for every stop of every factory and for a review.
 
 import type { ReactElement, ReactNode } from "react"
+import { reviewRechecking } from "../../../core/interaction-shell/status-helpers.ts"
 import { drawsPage } from "../../../core/stop/drawing.ts"
 import type { Api, DocSections, TaskDetail } from "../../api.ts"
 import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
@@ -251,6 +252,7 @@ export function StopPage(props: StopPageProps): ReactElement {
             <StopFactsLine
               facts={facts}
               approved={view.surface === "verify" && finalApproved(task)}
+              rechecking={view.surface === "verify" && reviewRechecking(task)}
               behind={factsPanels({ task, view, now: stop.now })}
             />
           )}

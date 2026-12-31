@@ -184,13 +184,14 @@ const DECIDES: readonly FactKey[] = [
 ]
 
 /** What the first row says: how much is proven, and the worst of what can change the decision. */
-export function headKeys(chips: readonly FactChip[]): ReadonlySet<FactKey> {
+export function headKeys(chips: readonly FactChip[], rechecking = false): ReadonlySet<FactKey> {
   const said = chips.map(({ key }) => key)
   const calm = said.includes("points") ? "points" : "checks"
   const worst = DECIDES.find((key) => said.includes(key))
   // The count was given on the code before it changed: it stands with the proof, not beside this.
   if (worst === "moved") return new Set([worst])
-  return new Set(worst ? [calm, worst] : [calm])
+  const kept: FactKey[] = rechecking ? [] : [calm]
+  return new Set(worst ? [...kept, worst] : kept)
 }
 
 const ICONS: Record<FactKey, LucideIcon> = {
@@ -211,16 +212,19 @@ const TONE = { danger: "bad", warn: "warn" } as const
 export function StopFactsLine({
   facts,
   approved,
+  rechecking,
   behind,
 }: {
   facts: StopFacts
   /** The decision is made: nothing here can change it. */
   approved: boolean
+  /** An agent changes the result: the count was given on what stood before. */
+  rechecking: boolean
   /** A count with nothing behind it is plain text. */
   behind: { proof?: Behind | undefined; checks?: Behind | undefined }
 }): ReactNode {
   const chips = factChips(facts)
-  const head = headKeys(chips)
+  const head = headKeys(chips, rechecking)
   return chips.map(({ key, strong, words, tone, opens, title }, at) => {
     const to = opens === undefined ? undefined : behind[opens]
     return (

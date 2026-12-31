@@ -1,6 +1,6 @@
 ---
 title: Software factories as code
-description: With QualityLayer 16, the way your coding agents work is a file in your repository.
+description: "With QualityLayer 16, you build your own workflow for each kind of work: a YAML file plus Markdown instructions in your repository."
 slug: software-factories-as-code
 date: 2026-12-28
 category: Announcement
@@ -19,46 +19,94 @@ import { FactoryAsCode, Screenshot, Tiles } from "@site/src/components/blog";
   alt="The Standard factory in the QualityLayer App: Plan, Implement and Verify as a drawing with the two approvals, and its settings beside it"
   width={2664}
   height={1824}
-  caption="Change a setting beside the drawing, edit the file, or ask your agent. The drawing follows."
+  caption="Standard is your starting point. Copy it, then change the stages here, in the file or by asking your agent."
 />
+
+Until now, every change in QualityLayer went through the same three steps: Plan, Implement and Verify. But a hotfix needs a different path than a database migration.
+
+Now you build that path yourself. You choose the stages, the checks, the reviewers and where your agents wait for you.
 
 {/* truncate */}
 
-Give a coding agent the same bug twice. On Monday it writes a test and makes a small fix. On Thursday it edits five files, tells you that everything works, and never ran the tests.
+## What a factory is {#file}
 
-A factory gives both days the same path. The file names the stages, the checks between them and where you approve. Your own agents do the work.
+A factory is a YAML file plus Markdown instructions. The YAML sets the stages, checks and approvals. The Markdown tells your agent what to do at each stage, much like a skill. Your own skills keep working too.
 
-<FactoryAsCode caption="The Bugfix factory, shortened, and the path it draws. The agent waits at every stage you approve." />
-
-## You read pages, agents do the work between {#pages}
+The folder sits next to your code, so you can version, review and share it the same way.
 
 <Screenshot
-  name="software-factories-as-code/plan-diagram"
-  alt="The diagram of the sample billing change in the QualityLayer App: how a request is counted and reaches the invoice, with one part open, showing what it does, its file and its connections"
-  width={2256}
-  height={2100}
-  caption="The Plan: one page your agent draws. In the App, a click on a part shows its file."
+  name="software-factories-as-code/anatomy"
+  alt="The Bugfix factory in an editor: its folder, factory.yaml with the Reproduce stage, and reproduce.md with the instructions that stage points to"
+  width={2000}
+  height={696}
+  caption="Two files of the Bugfix factory, shortened."
 />
+
+These are all four stages, and what the App draws from them:
+
+<FactoryAsCode caption="The Bugfix factory, shortened. No code changes until you've confirmed the bug." />
+
+The format is based on the [Open Factory Spec](https://www.warp.dev/open-source/open-factory-spec), an open specification that Warp published in December 2026. What QualityLayer adds stands under `x-qualitylayer`.
+
+## Where it runs {#local}
+
+Many software factories live in the cloud. Yours run where your agents already work, with everything you've set up for them.
+
+<Tiles
+  items={[
+    { icon: "square-terminal", title: "Your agents", line: "Claude Code, Codex, Cursor and six more, each with the login and subscription you already have." },
+    { icon: "shapes", title: "Your plugins and skills", line: "Rules, memories and tools come along with your agent." },
+    { icon: "laptop", title: "Your computer", line: "macOS, Windows or Linux. Plans, pages and records stay in your folders." },
+  ]}
+/>
+
+## The Plan and the result page {#pages}
+
+Before it writes any code, your agent draws how things are today and how they'll be after the change. You approve that page or ask for changes.
 
 <Screenshot
-  name="software-factories-as-code/result-page"
-  alt="The result page of the same sample task: what people can do now, the finished account page as a screenshot, and beside the task's name how much was proven"
-  width={2256}
-  height={2100}
-  caption="The result: what people can do now, and how much was proven."
+  name="software-factories-as-code/plan"
+  alt="A Plan for a payments problem: today a bank timeout and our retry charge a customer €168, after the change we ask the bank first and the customer pays €84; below it three cases that make it hard"
+  width={2376}
+  height={1412}
+  caption="A sample problem: the bank answers too late, and the retry charges the customer again."
 />
 
-## Factories to start from
+At the end you see what's different now and how each point was proven.
+
+<Screenshot
+  name="software-factories-as-code/result"
+  alt="The result page of the same change: customers charged twice from 412 to 0 with November's payments replayed, a chart by day, four failures caused on purpose, and what support sees for one order"
+  width={2376}
+  height={1584}
+  caption="The result of the same change, with a month of payments replayed."
+/>
+
+## 16 built-in factories {#factories}
+
+Standard handles any feature or bug. The others are made for one kind of work, such as a hotfix or a version upgrade. They're all open source, so you can copy the closest one and change it.
 
 <Screenshot
   name="software-factories-as-code/factories"
-  alt="The Factories page in the QualityLayer App with Standard on top and the factories for one kind of work below"
-  width={2256}
-  height={2506}
-  caption="Standard takes any feature or bug, and the others are for one kind of work. Copy one and change it."
+  alt="The built-in factories in the QualityLayer App: Standard on top, and below it six factories for one kind of work, such as Bugfix, Docs and release, and Hotfix"
+  width={2376}
+  height={1284}
+  caption="Standard and the first six of the others."
 />
 
-## New in version 16
+## Scheduled factories {#background}
+
+A factory can also run in the background on a schedule. This one looks after pull requests every hour: it fixes and answers your own, and reviews the ones waiting for you. You see what it may do before you switch it on.
+
+<Screenshot
+  name="software-factories-as-code/background"
+  alt="A factory called Pull request rounds that runs in the background every hour: first your own pull requests, then the reviews that wait for you"
+  width={2376}
+  height={1440}
+  caption="A factory for pull requests, with two stages."
+/>
+
+## Also new in version 16
 
 <Tiles
   items={[
@@ -67,15 +115,17 @@ A factory gives both days the same path. The file names the stages, the checks b
     { icon: "message-square", title: "Edit on the page", line: "Click a text to change it, or tell your agent." },
     { icon: "code-xml", title: "Code beside the page", line: "One approval covers both." },
     { icon: "shield-check", title: "Checks and reviews", line: "Add one for slow SQL, race conditions or accessibility." },
-    { icon: "square-terminal", title: "Works by command", line: "Your agent can do almost everything. Approving stays with you." },
+    { icon: "badge-check", title: "Approve in your words", line: "“Looks good” is enough, in any language." },
   ]}
 />
 
 The [changelog](/docs/changelog) has the full list.
 
-## Pay once {#price}
+## Price and trial {#price}
 
-After 14 days of trying it without a card, QualityLayer costs €149 or $149 once for one person, with a year of updates. The version you have keeps working after that. [See pricing](https://qualitylayer.dev/pricing)
+Until now, QualityLayer was a subscription. With version 16, you can also buy it once: €149 or $149 for one person, with a year of updates. After that year, the version you have keeps working. [See pricing](https://qualitylayer.dev/pricing)
+
+Version 16 also comes with a new 14-day trial for everyone, even if your earlier trial has ended. You don't need a card.
 
 [Download QualityLayer](https://qualitylayer.dev/download) for macOS, Windows or Linux, or start with the [guide to factories](/docs/factories).
 

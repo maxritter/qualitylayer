@@ -109,4 +109,9 @@ function hintsByReason(left: readonly Left[]): OpenThing[] {
   ]
 }
 
-const fileOf = ({ what }: { what: string }) => /(\S+?):\d+/.exec(what)?.[1]?.replace(/^\(/, "")
+const fileOf = ({ what }: { what: string }) =>
+  what
+    .split(/\s/)
+    .find((word) => /\S:\d/.test(word))
+    ?.split(/:\d/)[0]
+    ?.replace(/^\(/, "")

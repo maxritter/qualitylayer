@@ -21,7 +21,7 @@ import {
   taskAtHand,
   toVerify,
 } from "./at-hand.ts"
-import { ledElsewhere } from "./change-place.ts"
+import { ledElsewhere, onlyOthersWork } from "./change-place.ts"
 import { leaveOpen, takeBackUsed } from "./leave.ts"
 import { leaveStageFinding } from "./leave-stage-finding.ts"
 import { findingsNow } from "./missing.ts"
@@ -161,6 +161,8 @@ export async function doneVerb(ctx: Ctx, options: DoneOptions = {}): Promise<Res
   const applied = await applyDecision(ctx, found.data)
   if (!applied.ok) return applied
   const at: At = { task: applied.data.task, options }
+  const others = await onlyOthersWork(ctx, at.task)
+  if (others !== null) behind.push(others)
   for (const step of STEPS) {
     const reply = await step(ctx, at)
     if (reply !== null) return leading(behind, reply)

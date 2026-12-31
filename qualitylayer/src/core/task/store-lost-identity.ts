@@ -63,7 +63,7 @@ async function builtElsewhere(ctx: Ctx, repo: RepoRef): Promise<LostIdentity | n
   return {
     slug,
     path: join(taskDir(checkout, slug), IDENTITY_FILE),
-    message: `Task ${slug} lives in ${checkout}: run its commands there.`,
+    message: `Task ${slug} lives in ${checkout}: run its commands there. If its change is in this checkout, \`qualitylayer task takeover ${slug}\` here brings the task to it.`,
     move: `cd ${shellQuote(checkout)} && qualitylayer next`,
   }
 }

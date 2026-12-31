@@ -222,6 +222,17 @@ describe("build: Implement to shipped", () => {
     expect(await repo.git(["branch", "--show-current"], selected.path)).toBe("selected-build")
     expect(await repo.git(["branch", "--show-current"])).toBe("main")
 
+    // Only other people's commits came in here: `done` says so, and another checkout names the way over.
+    const hooks = join(await runtimeDir(repo, requested.taskSlug), "tool-hooks.json")
+    await Bun.write(hooks, JSON.stringify({ planner: { pre: true, post: true } }))
+    await Bun.write(join(selected.path, "merged.ts"), "export const merged = 1\n")
+    await repo.git(["add", "merged.ts"], selected.path)
+    await repo.git(["commit", "--quiet", "-m", "merged by somebody else"], selected.path)
+    const theirs = await repo.run(["done"], { cwd: selected.path, env: secondSession })
+    expect(String(theirs.json.say)).toContain("did not make (merged.ts)")
+    const away = await repo.run(["next"], { env: secondSession })
+    expect(JSON.stringify(away.json)).toContain(`task takeover ${requested.taskSlug}`)
+
     // The session that planned the other one builds in a worktree of its own: `done` takes it there.
     const bound = await tree("bound-build")
     const own = await repo.run(["done"], { cwd: bound.path, env: firstSession })

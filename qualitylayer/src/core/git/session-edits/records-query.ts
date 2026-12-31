@@ -32,6 +32,12 @@ export async function ownEdits(
   return [...own].sort((a, b) => a.localeCompare(b))
 }
 
+/** Whether a shell command of this task's sessions committed something in this repository. */
+export const committedByTask = async (ctx: Ctx, repoId: string, task: string): Promise<boolean> =>
+  (await readSessionEditFiles(ctx, repoId)).some(
+    (edits) => edits.task === task && Object.keys(edits.commits ?? {}).length > 0,
+  )
+
 /** When this task's sessions last edited each file: what the build is touching, read off its hooks. */
 export async function ownEditTimes(
   ctx: Ctx,

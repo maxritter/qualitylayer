@@ -55,7 +55,9 @@ Mark prototype-only controls (state switches that are not part of the design) `d
 
 ## Format and embedding
 
-One HTML file with inline CSS and JS, embedded `data:` images and fonts, and no network request; each
+One HTML file with inline CSS and JS, embedded `data:` images and fonts, and no network request. A diagram
+needs no library: `<pre class="mermaid">` is drawn by the App, the checks and every export, in the reader's
+theme (no colours of your own), and a `%% <part>: <one line>` in it explains that part on a click. Each
 navigable part carries a stable `id` and `data-screen-label` on the same element. Folder artifacts pack
 statically referenced local scripts, styles, fonts and images into each page; scripts that build markup
 dynamically should read `.src` from a hidden static `<img>` or inline `data:` URLs instead of relative paths.

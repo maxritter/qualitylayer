@@ -210,6 +210,10 @@ describe("the last stop", () => {
     const first = liveNoticesFor(new Set(), [after.row], soon())
     expect(first.notices.map(({ title }) => title)).toEqual([`${task.title} needs your review`])
     expect(liveNoticesFor(first.seen, [after.row], soon()).notices).toEqual([])
+    // It goes on with a small remark and stands still for a permission: that comes before the approval.
+    await agent.asksPermission()
+    const { detail } = await surfaces(w, task, soon())
+    expect(resultLead(inOwnAgent(detail))?.title).toEndWith("asks for your permission")
   })
 
   test.concurrent("while the change is checked again the review stays open and nobody is called", async () => {

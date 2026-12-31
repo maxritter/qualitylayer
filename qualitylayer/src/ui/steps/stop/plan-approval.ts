@@ -10,6 +10,7 @@ import { agentsHold } from "../../../core/stop/drawing.ts"
 import { STANDARD_FACTORY_ID } from "../../../factory-contracts.ts"
 import type { TaskDetail } from "../../api.ts"
 import { pendingGate, personVerify, reviewGate } from "../../model-core.ts"
+import { asksPermission } from "../readiness.ts"
 
 export type PlanApproval = {
   /** open: the gate waits for you. writing: the agent has not opened it. decided: it is behind you. */
@@ -73,9 +74,15 @@ export function resultPending(task: TaskDetail): boolean {
   )
 }
 
-/** An approval that stands is asked now: nobody still writes, reads or checks what it is about. */
+/**
+ * An approval that stands is asked now: nobody still writes, reads or checks what it is about, and its
+ * agent waits for no permission, which comes first.
+ */
 export const approvalAsked = (task: TaskDetail, now: number): boolean =>
-  (reviewGate(task)?.locked ?? null) === null && !planUnwritten(task) && !agentsHold(task, now)
+  (reviewGate(task)?.locked ?? null) === null &&
+  !planUnwritten(task) &&
+  !agentsHold(task, now) &&
+  !asksPermission(task, now)
 
 /**
  * Whether the planner has yet to bring the Plan's text in line with the person's edit of its page: it

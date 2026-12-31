@@ -39,8 +39,10 @@ export type StageProgressProps = {
 /** What the agent does now, in its own words: the first thing on every page of a step it works on. */
 function Lead({ task, view, now }: Pick<StageProgressProps, "task" | "view"> & { now: number }) {
   const at = buildNow(task, view, now, false)
+  const questions = useTurnSnapshot(task.id)?.questions ?? []
+  const there = useAskedThere(task, questions)
   // The question above says who waits for whom: nobody works meanwhile.
-  if (useAskedThere(task, useTurnSnapshot(task.id)?.questions ?? [])) return null
+  if (questions.length > 0 && there) return null
   return at?.state === "working" || at?.asks ? <WorkLead at={at} now={now} /> : null
 }
 

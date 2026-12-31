@@ -225,6 +225,12 @@
     font-size: 13px;
   }
 
+  /* Read to its end, the page's last row still stands above it. */
+  .bd-core:has(> .stop-newer)::after {
+    height: 48px;
+    content: "";
+  }
+
   /* ── The drawn page ──────────────────────────────────────── */
   .stop-drawn {
     position: relative;
@@ -288,6 +294,14 @@
   .stop-document .page img {
     width: auto;
     max-height: 380px;
+  }
+  /* Two that follow each other, before and after, stand side by side. */
+  .stop-document .page p:has(> img:first-child + br):has(+ p > img:first-child + br),
+  .stop-document .page p:has(> img:first-child + br) + p:has(> img:first-child + br) {
+    display: inline-block;
+    width: calc(50% - 12px);
+    margin-right: 12px;
+    vertical-align: top;
   }
   .stop-document :is(.page, .stop-proof-section, .stop-component) h2 {
     margin: 26px 0 6px;

@@ -93,7 +93,7 @@ function PostComment({
   )
 }
 
-function FixWhatFails({ taskId, failing }: { taskId: string; failing: number }) {
+function FixWhatFails({ taskId }: { taskId: string }) {
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle")
   const [problem, setProblem] = useState<string | null>(null)
   const start = async () => {
@@ -123,11 +123,7 @@ function FixWhatFails({ taskId, failing }: { taskId: string; failing: number }) 
         onClick={() => void start()}
       >
         <WrenchIcon className="size-3.5" aria-hidden="true" />
-        {state === "sent"
-          ? "Fixing…"
-          : failing === 1
-            ? "Fix what fails"
-            : `Fix the ${failing} that fail`}
+        {state === "sent" ? "Fixing…" : "Fix what fails"}
       </button>
     </>
   )
@@ -160,7 +156,7 @@ export function ReviewActions({
           </span>
         </button>
       ) : null}
-      {record.mine && failing > 0 ? <FixWhatFails taskId={page.task.id} failing={failing} /> : null}
+      {record.mine && failing > 0 ? <FixWhatFails taskId={page.task.id} /> : null}
       {open && comment !== null ? (
         <PostComment comment={comment} onClose={() => setOpen(false)} {...page} />
       ) : null}

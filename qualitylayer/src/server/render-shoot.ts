@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url"
-import { capturePdf, capturePng, type TargetBox } from "./render-capture.ts"
+import { resolveCaptureBox } from "./render-box.ts"
+import { capturePdf, capturePng } from "./render-capture.ts"
 import type { Send } from "./render-chrome.ts"
 import { ChromeGone } from "./render-chrome-client.ts"
 import {
@@ -11,11 +12,9 @@ import {
 import { loopbackUrl } from "./render-locate.ts"
 import { type EvalFn, probeAfterPicture } from "./render-probes.ts"
 import {
-  decodeAssetsScript,
   RENDERED_DOM_SCRIPT,
   readySelectorScript,
   selectStateScript,
-  targetBoxScript,
   themeSignalsScript,
   VISIBLE_CONTENT_SCRIPT,
 } from "./render-scripts.ts"
@@ -93,48 +92,6 @@ async function waitForPageReady(
       ? `Page unavailable: ${waitFor ? `selector ${waitFor} unavailable` : "loading timed out or navigated away"}`
       : "The artifact navigated away or did not finish loading",
   )
-}
-
-async function resolveCaptureBox(
-  evaluate: EvalFn,
-  spec: ShotSpec,
-  capture: UrlShotSpec | undefined,
-  deadline: number,
-): Promise<TargetBox> {
-  const boxExpression = targetBoxScript(spec.width, spec.section ?? "", capture?.crop ?? "")
-  const initial = await evaluate<TargetBox | "hidden" | "ambiguous" | null>(boxExpression)
-  if (initial === "ambiguous")
-    throw new Error("More than one section matches. Choose a unique section ID.")
-  if (initial === "hidden")
-    throw new Error(`the artifact's part "${spec.section}" is hidden and could not be shown`)
-  if (initial === null) {
-    throw new Error(
-      capture
-        ? `crop selector ${capture.crop} unavailable`
-        : `the artifact has no part "${spec.section}"`,
-    )
-  }
-  const assets = await evaluate<boolean>(
-    decodeAssetsScript(
-      spec.section ?? "",
-      Math.max(1, deadline - Date.now()),
-      capture === undefined,
-    ),
-  )
-  if (!assets) {
-    throw new Error(
-      "A visible artifact image could not be decoded before the picture; no capture was recorded",
-    )
-  }
-  const box = await evaluate<TargetBox | "hidden" | "ambiguous" | null>(boxExpression)
-  if (box === null || box === "hidden" || box === "ambiguous")
-    throw new Error("The selected artifact part changed before its picture")
-  if ((spec.section || capture?.crop) && (box.x < -0.5 || box.y < -0.5)) {
-    throw new Error(
-      "The selected part begins outside the page; use a wider viewport or fix its position instead of recording a clipped picture",
-    )
-  }
-  return box
 }
 
 async function navigateAndLoad(

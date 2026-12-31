@@ -469,7 +469,12 @@ export function DrawnPage({
     onSelection: setSelection,
     // The page hands every wheel on. Left to WebKit, a mouse wheel stays in the frame, where nothing
     // scrolls, as soon as a terminal is open beside it.
-    onScroll: (scroll) => scrollAsAsked(scrollerOf(box.current), scroll),
+    onScroll: (scroll) => {
+      const scroller = scrollerOf(box.current)
+      // The person scrolls: the place they left last time is no longer brought back.
+      scroller?.dispatchEvent(new Event("wheel"))
+      scrollAsAsked(scroller, scroll)
+    },
     onKey: (key) => key === "Escape" && writing.current && ask.handleEscape(),
     ...(ask.onMark !== undefined ? { onMark: ask.onMark } : {}),
   })

@@ -61,11 +61,12 @@ function buildProjectGroup(args: {
   if (filtering && hits.length === 0 && activeRow === undefined) return null
 
   const isFolded = folded.has(project.id) && !searching
-  const pastAll = [...sorted.shipped, ...sorted.archived]
-    .sort((a, b) => historyAt(b) - historyAt(a))
-    .map(rowOf)
-  const showFold = !filtering && !isFolded && pastAll.length > 0
   const foldOpen = doneOpen.has(project.id)
+  // The open task has a row of its own: the closed fold counts the others.
+  const past = (group: readonly TaskSummary[]) => group.filter((t) => foldOpen || t.id !== openId)
+  const [shipped, archived] = [past(sorted.shipped), past(sorted.archived)]
+  const pastAll = [...shipped, ...archived].sort((a, b) => historyAt(b) - historyAt(a)).map(rowOf)
+  const showFold = !filtering && !isFolded && pastAll.length > 0
   const pastShown = showFold && foldOpen ? pastAll.slice(0, PAST_SHOWN) : []
   const rows = isFolded ? [] : [...hits]
   const kept = activeRow === undefined ? undefined : rowOf(activeRow)
@@ -89,10 +90,8 @@ function buildProjectGroup(args: {
     rows,
     pastRows: pastShown,
     pastMore: showFold && foldOpen ? Math.max(0, pastAll.length - PAST_SHOWN) : 0,
-    foldLabel: showFold ? pastLabel(sorted.shipped.length, sorted.archived.length) : null,
-    foldParts: showFold
-      ? foldParts({ shipped: sorted.shipped.length, archived: sorted.archived.length })
-      : [],
+    foldLabel: showFold ? pastLabel(shipped.length, archived.length) : null,
+    foldParts: showFold ? foldParts({ shipped: shipped.length, archived: archived.length }) : [],
     foldOpen: showFold && foldOpen,
     sign: foldedSignOf(allOpen, input.managed, now),
     empty,

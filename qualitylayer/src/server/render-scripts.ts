@@ -32,6 +32,21 @@ export const LIGHT_GROUND_SCRIPT = `(() => {
 
 export const VISIBLE_CONTENT_SCRIPT = `${PAGE_PAINT}().shows`
 
+/** Where the page's content ends: its text, pictures and controls, and boxes with a look of their own. */
+export const CONTENT_END_SCRIPT = `(() => {
+  let end = 0;
+  for (const el of document.body?.querySelectorAll("*") ?? []) {
+    const css = getComputedStyle(el);
+    if (css.visibility === "hidden" || css.opacity === "0") continue;
+    const box = el.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) continue;
+    const says = el.childElementCount === 0 || [...el.childNodes].some(node => node.nodeType === 3 && node.textContent.trim() !== "");
+    const drawn = parseFloat(css.borderBottomWidth) > 0 || css.boxShadow !== "none" || css.backgroundImage !== "none" || !/^(transparent|rgba\\(.*, 0\\))$/.test(css.backgroundColor);
+    if (says || (drawn && box.height < innerHeight * 0.9)) end = Math.max(end, box.bottom + scrollY);
+  }
+  return end;
+})()`
+
 export function targetBoxScript(width: number, section: string, crop: string): string {
   return `(() => {
     const want = ${inCode(section)}

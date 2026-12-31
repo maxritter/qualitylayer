@@ -17,7 +17,7 @@ function wordsOf(cut: PageCut): { rule: string; message: string } {
   return cut.kind === "diagram"
     ? {
         rule: "cut-diagram",
-        message: `the diagram "${cut.text}"${on} ${past}, so a part of it is out of sight; draw it narrower (top to bottom, shorter names, fewer parts side by side)`,
+        message: `the diagram "${cut.text}"${on} ${past}, so a part of it is out of sight; draw it narrower (top to bottom, shorter names, fewer parts side by side) or give it the full width, not a table instead`,
       }
     : {
         rule: "cut-text",

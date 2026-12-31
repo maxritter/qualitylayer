@@ -20,7 +20,7 @@ export type Finding = {
 const NOT_CHECKED_LINE = /^\s*(\*{1,2})Not checked:?\1/i
 
 /** A link as its words: its address alone can be longer than what a line shows. */
-const withoutAddresses = (text: string): string => text.replace(/\[([^\]]+)\]\([^)\s]+\)/g, "$1")
+const withoutAddresses = (text: string): string => text.replace(/\[([^[\]]+)\]\([^()\s]+\)/g, "$1")
 
 function parseFindingBlock(lines: string[]): Finding {
   const [title, ...details] = lines

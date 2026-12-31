@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react"
-import type { BoardAction, BoardCard, BoardContext, BoardReport } from "../../core/board/types.ts"
+import type { BoardAction, BoardCard, BoardContext } from "../../core/board/types.ts"
 import type { FactoryBrowserApi } from "../../factory-contracts.ts"
 import { factoryApi as defaultFactoryApi } from "../api-factories.ts"
 import type { Route } from "../hooks-route.ts"
@@ -15,7 +15,6 @@ export type CardDialogProps = {
   board: DialogBoard
   project: string
   projectName?: string
-  reports: BoardReport[]
   go: (route: Route) => void
   close: () => void
   mutate: (action: BoardAction) => Promise<boolean>
@@ -134,7 +133,7 @@ function useLeave(dismiss: () => void, busy: boolean, hasEdits: boolean) {
 }
 
 export function useCardEditor(props: CardDialogProps, dialog: RefObject<HTMLDialogElement | null>) {
-  const { card, board, project, reports, close, mutate, busy } = props
+  const { card, board, project, close, mutate, busy } = props
   const titleField = useRef<HTMLTextAreaElement>(null)
   const editable = isEditable(card)
   const state = useCardDraft(card, board, props.initialContext)
@@ -161,7 +160,7 @@ export function useCardEditor(props: CardDialogProps, dialog: RefObject<HTMLDial
       return
     }
     const context = pending.value ? [...draft.context, pending.value] : draft.context
-    const fields = edits ? draftFields({ ...draft, context }, card, reports, where.showRow) : {}
+    const fields = edits ? draftFields({ ...draft, context }, card, where.showRow) : {}
     const move = { ...cardMove(op, card), revision: state.revision, index }
     if ((await mutate({ ...move, ...fields })) && op !== "reorder") dismiss()
   }
@@ -175,7 +174,7 @@ export function useCardEditor(props: CardDialogProps, dialog: RefObject<HTMLDial
     where,
     pending,
     hasEdits,
-    canSave: !card || hasEdits || reports.length > 0,
+    canSave: !card || hasEdits,
     submit,
     save: () => void submit(card ? "edit" : "create"),
     order: cardOrder(props, (index) => void submit("reorder", index)),

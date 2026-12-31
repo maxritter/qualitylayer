@@ -165,7 +165,7 @@ export function FactoryStudioHead({
       }
       tabs={
         missing ? null : (
-          <PageTabs label="Factory views" tabs={TABS} active={tab} onSelect={onTab} sections />
+          <PageTabs label="Factory views" tabs={TABS} active={tab} onSelect={onTab} />
         )
       }
     />

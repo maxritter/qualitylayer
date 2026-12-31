@@ -33,7 +33,7 @@ export function matchingCards(
 ) {
   const match = search.trim().toLowerCase()
   return board.cards.filter((card) => {
-    if (!includeArchived && card.state === "archived") return false
+    if (card.state === "archived" && !includeArchived && filter !== "archived") return false
     const targetMachine = cardMachine(card)
     const text = [
       card.id,
@@ -51,6 +51,8 @@ export function matchingCards(
     switch (filter) {
       case "all":
         return true
+      case "archived":
+        return card.state === "archived"
       case "needs-you":
         return card.state === "needs-you" || card.state === "failed"
       case "blocked":

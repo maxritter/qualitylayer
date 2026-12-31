@@ -25,10 +25,6 @@
   padding-block: 0;
   margin-top: -6px;
 }
-/* The view's own controls are a step smaller than the page's, so they clear the line under them. */
-.pg-views :is(.q-btn.sm, .q-field-pick, .pg-pick select) {
-  height: 28px;
-}
 .pg-title {
   min-width: 0;
   margin: 0;
@@ -143,7 +139,7 @@
 .pg-tab:hover {
   color: var(--ql-text);
 }
-.pg-tab:is([aria-pressed="true"], [aria-selected="true"]) {
+.pg-tab[aria-selected="true"] {
   border-bottom-color: var(--ql-text);
   color: var(--ql-text);
 }
@@ -151,11 +147,6 @@
   outline: 2px solid var(--ql-accent);
   outline-offset: -4px;
   border-radius: 8px;
-}
-.pg-tab small {
-  color: var(--ql-text-muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 
 /* A list that adjusts the view, with its mark: the native select keeps its own menu. */
@@ -266,7 +257,7 @@
   }
 }
 @container page-head (max-width: 720px) {
-  .pg-tabs[role="tablist"] .pg-tab[aria-selected="false"] > span {
+  .pg-tab[aria-selected="false"] > span {
     position: absolute;
     width: 1px;
     height: 1px;

@@ -7,7 +7,7 @@ import { useProjectLooks } from "../sidebar/look-context.tsx"
 import { projectFacts } from "../sidebar/project-model.ts"
 import { BoardButton, LANES } from "./BoardParts.tsx"
 import { CardTile } from "./CardTile.tsx"
-import { type LaneDrag, OverviewLane } from "./OverviewLane.tsx"
+import { ArchivedLane, type LaneDrag, OverviewLane } from "./OverviewLane.tsx"
 import { dropAction, type Entry, entries } from "./overview-model.ts"
 import {
   type BoardMachine,
@@ -33,7 +33,6 @@ type OverviewProps = {
   open: (id: string, project?: string) => void
   /** Opens a card's task: a card waiting for the person or running goes straight there. */
   go: (route: Route) => void
-  history: () => void
   mutate: (action: BoardAction, project?: string) => Promise<boolean>
   busy: boolean
   machines?: BoardMachine[]
@@ -50,7 +49,15 @@ function NoMatches({
   controls?: Controls
 }) {
   return (
-    <PageNoMatch title={query ? `No cards match “${query}”` : "No cards match these filters"}>
+    <PageNoMatch
+      title={
+        query
+          ? `No cards match “${query}”`
+          : filter === "archived"
+            ? "No archived ideas"
+            : "No cards match these filters"
+      }
+    >
       {controls && (
         <>
           {query && (
@@ -174,7 +181,6 @@ export function Overview({
   add,
   open,
   go,
-  history,
   mutate,
   busy,
   machines,
@@ -182,7 +188,7 @@ export function Overview({
 }: OverviewProps) {
   const owners = groups ?? (board ? [{ board, project: "", name: "" }] : [])
   const across = !!groups
-  const { count, scheduled, shippedTotal, lanes } = entries(owners, search, filter, across)
+  const { count, scheduled, archived, lanes } = entries(owners, search, filter, across)
   // A card names its project only when the Board shows several: the sidebar's tile and label.
   const looks = useProjectLooks()
   const named = owners.length > 1 ? owners : []
@@ -220,6 +226,7 @@ export function Overview({
     </Fragment>
   )
   if (noMatches) return <NoMatches query={query} filter={filter} controls={controls} />
+  if (filter === "archived") return <ArchivedLane cards={archived} tile={tile} />
   return (
     <div className="bb-columns">
       {LANES.map(([title], index) => (
@@ -228,13 +235,11 @@ export function Overview({
           index={index}
           cards={lanes[index] ?? []}
           scheduled={scheduled}
-          shippedTotal={shippedTotal}
           filtered={filtered}
           across={across}
           busy={busy}
           drag={drag}
           add={add}
-          history={history}
           tile={tile}
         />
       ))}

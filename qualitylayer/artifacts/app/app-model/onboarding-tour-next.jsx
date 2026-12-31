@@ -14,7 +14,7 @@
   };
   const board = {
     id: "board", label: "Board", icon: "columns-3", place: "board", sel: "#onb-board", card: "inside",
-    text: "Rank ideas and feedback, start each as a task, and follow it until it ships.",
+    text: "Rank ideas, start each as a task, and follow it until it ships.",
     enter(app) { app.go({ view: "home" }); app.set({ onbBoardScene: true, navOpen: false, railOpen: false, run: null }); return () => app.set({ onbBoardScene: false }); },
   };
   const settingsScene = (tab) => (app) => { app.set({ navOpen: true, railOpen: false, run: null }); app.go({ view: "settings", tab }); };

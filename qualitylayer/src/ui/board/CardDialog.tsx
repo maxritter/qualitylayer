@@ -86,13 +86,12 @@ function CardRun({ dialog, editor }: EditorProps) {
 }
 
 function CardEvidence({ dialog, editor }: EditorProps) {
-  const { board, project, reports, go } = dialog
+  const { board, project, go } = dialog
   const { draft, edit, editable, pending, leave } = editor
   const { context } = draft
   return (
     <>
       <EvidenceList
-        reports={reports}
         context={context}
         sources={board.sources}
         project={project}

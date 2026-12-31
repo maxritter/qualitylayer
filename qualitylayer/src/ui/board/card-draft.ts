@@ -1,4 +1,4 @@
-import type { BoardCard, BoardContext, BoardReport, BoardState } from "../../core/board/types.ts"
+import type { BoardCard, BoardContext, BoardState } from "../../core/board/types.ts"
 import type { BoardTargetMachine } from "./api.ts"
 import { agentName } from "./presentation.ts"
 
@@ -162,12 +162,7 @@ export function agentOn(target: Target | undefined, local: string[], current: st
 }
 
 /** The fields Save and Start send; the machine's own only where the row for it is shown. */
-export function draftFields(
-  draft: CardDraft,
-  card: BoardCard | undefined,
-  reports: BoardReport[],
-  showMachine: boolean,
-) {
+export function draftFields(draft: CardDraft, card: BoardCard | undefined, showMachine: boolean) {
   const { machine, factoryId } = draft
   const factory = card?.factory?.id === factoryId ? card.factory : {}
   return {
@@ -184,6 +179,5 @@ export function draftFields(
     dependsOn: draft.dependsOn || null,
     factory: factoryId ? { ...factory, id: factoryId } : null,
     context: draft.context,
-    ...(reports.length ? { reports: reports.map((report) => report.id) } : {}),
   }
 }

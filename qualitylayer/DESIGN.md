@@ -87,8 +87,8 @@ The sidebar leads to Home, Board, Artifacts and Factories. Factories shows Stand
 Home, Board, Artifacts and Factories open with the same header (`kit/PageHead.tsx`), so the title and the main action never move between pages. Any other top-level list page takes it too:
 
 - One 56px row on a 24px gutter: the title at 19px/600, what the page is scoped to beside it (the project picker, with the sidebar's tiles) and any page status; on the right the search, quiet actions, and the one filled action last.
-- A page with views has a second 42px row: its tabs (a 14px mark and a word, a text-coloured underline on the open one) on the left, and what adjusts the open view (filter, sort, layout) on the right. The hairline closes the header; it stays while the page scrolls under it.
-- Every control in the first row is 30px high, in the second 28px. Content starts on the same gutter and fills the page; only prose keeps a reading width.
+- A page with views has a second 42px row: its tabs (a 14px mark and a word, a text-coloured underline on the open one). What adjusts the page, such as the Board's card filter, stands beside the search. The hairline closes the header; it stays while the page scrolls under it.
+- Every control in the first row is 30px high. Content starts on the same gutter and fills the page; only prose keeps a reading width.
 - Rare actions go in a ⋯ menu before the side panel's toggle. A page of one record leads with a quiet way back to its list.
 - Nothing yet: the title alone, then `PageEmpty` with a mark, one line and the action that starts it; no search, filter or second copy of that action. Nothing found: `PageNoMatch`, one line with the way out.
 

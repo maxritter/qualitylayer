@@ -23,7 +23,7 @@ export function createDemoBoard(deps: {
   tasks(): readonly TaskDetail[]
   location(project: string): string | undefined
   start(project: string, card: BoardCard): string
-  /** The project whose board holds the example ideas, inbox and activity: acme/payments by default. */
+  /** The project whose board holds the example ideas and activity: acme/payments by default. */
   example?: string
 }) {
   const records = new Map<string, BoardState>()

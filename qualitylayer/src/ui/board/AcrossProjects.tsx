@@ -1,27 +1,25 @@
-import { MessageSquareText, Pause, RotateCcw } from "lucide-react"
+import { Pause, RotateCcw } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
 import type { BoardAction, ProjectBoard } from "../../core/board/types.ts"
 import type { Project } from "../api.ts"
 import type { Route } from "../hooks-route.ts"
-import { AllLists } from "./AllLists.tsx"
 import { writeBoard } from "./api.ts"
+import { AskAgentButton } from "./ask.tsx"
+import { troubleControls } from "./BoardControls.tsx"
 import { BoardHeader } from "./BoardHeader.tsx"
-import { BoardButton, type BoardTab } from "./BoardParts.tsx"
-import { troubleControls } from "./BoardViews.tsx"
+import { BoardButton } from "./BoardParts.tsx"
 import { Overview } from "./Overview.tsx"
 import { type Choice, ProjectDialog } from "./ProjectDialog.tsx"
 import { usePairedMachines } from "./paired-machines.ts"
 import { cardMachine } from "./presentation.ts"
 import { useBoardFilters } from "./use-board-filters.ts"
-import { useBoardTab, useFocusReturn, useOpenedEntry } from "./use-board-page.ts"
+import { useFocusReturn, useOpenedEntry } from "./use-board-page.ts"
 import { useCollection } from "./use-collection.ts"
 
 type Go = (route: Route, replace?: boolean) => void
 type AcrossProjectsProps = {
   projects: Project[]
   go: Go
-  /** `#/board?tab=inbox`: All projects opens on its Inbox. */
-  inbox?: boolean
   /** The card the route opens over All projects, so Back, reload and links keep it. */
   opened?: { project: string; card: string }
 }
@@ -119,45 +117,30 @@ function useAcrossCards({ projects, go, opened }: AcrossProjectsProps, refresh: 
 }
 
 export function AcrossProjects(props: AcrossProjectsProps) {
-  const { projects, go, opened, inbox: inboxRoute } = props
+  const { projects, go } = props
   const { collection, error, machines, groups, refresh } = useBoards(projects)
   const cards = useAcrossCards(props, refresh)
   const { shown, ask, open, busy } = cards
   const filters = useBoardFilters()
-  const [tab, setTab] = useBoardTab(inboxRoute, opened)
-  function showTab(name: BoardTab) {
-    setTab(name)
-    // The address follows Inbox, so Back and reload keep the tab.
-    if ((name === "Inbox") !== Boolean(inboxRoute))
-      go({ view: "board", ...(name === "Inbox" ? { inbox: true } : {}) }, true)
-  }
   const missing = collection?.unavailable.length
     ? `Could not load: ${collection.unavailable.join(", ")}`
     : ""
   const alert = cards.notice || error || missing
   const add = () => ask({ action: "idea" })
-  const view = collection &&
-    tab === "Overview" && {
-      ...{ filters, machines, owners: groups },
-      ...troubleControls(groups, { machines, busy, refresh, go }),
-    }
+  const view = collection && {
+    ...{ filters, machines, owners: groups },
+    ...troubleControls(groups, { machines, busy, refresh, go }),
+  }
   return (
     <main className="bb-page" aria-label="All project boards">
       <BoardHeader
         projects={projects}
         go={go}
         notice={<PausedPill groups={groups.filter((g) => g.board.paused)} go={go} />}
-        ask={
-          <BoardButton icon={MessageSquareText} onClick={() => ask({ action: "ask" })}>
-            Ask agent
-          </BoardButton>
-        }
+        ask={<AskAgentButton onClick={() => ask({ action: "ask" })} />}
         add={add}
-        tab={tab}
-        onTab={showTab}
-        inbox={groups.reduce((n, g) => n + g.board.inbox.length, 0)}
         disabled={busy}
-        view={view || undefined}
+        view={view}
       />
       <div className="bb-surface">
         {!shown && alert && (
@@ -173,7 +156,7 @@ export function AcrossProjects(props: AcrossProjectsProps) {
             Loading boards…
           </p>
         )}
-        {collection && tab === "Overview" && (
+        {collection && (
           <Overview
             groups={groups}
             search={filters.search}
@@ -181,20 +164,10 @@ export function AcrossProjects(props: AcrossProjectsProps) {
             open={open}
             go={go}
             add={add}
-            history={() => setTab("History")}
             mutate={cards.mutate}
             busy={busy}
             machines={machines}
             controls={filters}
-          />
-        )}
-        {collection && tab !== "Overview" && (
-          <AllLists
-            groups={groups}
-            tab={tab}
-            open={open}
-            go={go}
-            add={() => ask({ action: "feedback" })}
           />
         )}
         {shown && (

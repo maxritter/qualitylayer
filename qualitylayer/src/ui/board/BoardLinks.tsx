@@ -167,7 +167,6 @@ export function BoardLinks({
         <CardDialog
           project={project}
           board={board}
-          reports={[]}
           go={go}
           busy={busy}
           mutate={mutate}

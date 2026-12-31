@@ -1,7 +1,9 @@
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { readConfig } from "../config.ts"
 import { BOARD_ACTIVITY_MAX, BOARD_BYTES_MAX } from "../home-caps.ts"
 import { projectRuntimeDir, type RepoRef } from "../paths.ts"
+import { clipText } from "../task/items-helpers.ts"
 import { type BoardCard, type BoardContext, type BoardState, isContextKind } from "./types.ts"
 
 export type Claim = {
@@ -17,7 +19,6 @@ export type Claim = {
 }
 export type Ledger = BoardState & {
   nextCard: number
-  nextReport: number
   claims: Record<string, Claim>
   receipts: Record<string, string>
 }
@@ -34,6 +35,29 @@ function savedContext(item: BoardContext | null): BoardContext[] {
   return [{ kind: "note", text }]
 }
 
+type InboxLedger = Ledger & { inbox?: { text: string; source: string }[]; nextReport?: number }
+
+// Until version 18: the feedback 16.1 and earlier kept in the Board's inbox. Each entry becomes an idea, the
+// oldest first, so every read gives it the same ID until the next change saves it.
+async function inboxAsIdeas(ctx: Ctx, db: InboxLedger) {
+  const { inbox = [] } = db
+  delete db.inbox
+  delete db.nextReport
+  if (!inbox.length) return
+  const { agent } = (await readConfig(ctx)).planning.defaults
+  const updated = db.activity[0]?.at ?? 0
+  for (const { text, source } of inbox.toReversed())
+    db.cards.push({
+      id: `B-${db.nextCard++}`,
+      title: clipText(text.trim().split(/[\r\n]/)[0] ?? "", 200),
+      priority: "normal",
+      agent,
+      context: [{ kind: "note", text, source }],
+      state: "idea",
+      updated,
+    })
+}
+
 export async function readLedger(ctx: Ctx, repo: Pick<RepoRef, "id">): Promise<Ledger> {
   const path = boardFile(ctx, repo)
   if (!(await ctx.fs.exists(path)))
@@ -41,10 +65,8 @@ export async function readLedger(ctx: Ctx, repo: Pick<RepoRef, "id">): Promise<L
       revision: 0,
       paused: false,
       cards: [],
-      inbox: [],
       activity: [],
       nextCard: 1,
-      nextReport: 1,
       claims: {},
       receipts: {},
     }
@@ -52,10 +74,11 @@ export async function readLedger(ctx: Ctx, repo: Pick<RepoRef, "id">): Promise<L
   if (!Array.isArray(parsed.cards) || !Number.isSafeInteger(parsed.revision) || !parsed.claims)
     throw Error("Cannot read the project board. The saved file has been preserved.")
   for (const card of parsed.cards) card.context = card.context.flatMap(savedContext)
+  await inboxAsIdeas(ctx, parsed)
   return parsed
 }
-export function snapshot({ revision, paused, cards, inbox, activity }: Ledger): BoardState {
-  return { revision, paused, cards, inbox, activity }
+export function snapshot({ revision, paused, cards, activity }: Ledger): BoardState {
+  return { revision, paused, cards, activity }
 }
 export function record(db: Ledger, actor: string, text: string, at: number, card?: BoardCard) {
   if (card) card.updated = at

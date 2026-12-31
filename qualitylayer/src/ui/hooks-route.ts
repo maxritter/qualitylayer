@@ -44,7 +44,6 @@ export type Route =
       view: "board"
       project?: string
       card?: string
-      inbox?: boolean
       /** The card is open over All projects, not over its project's own board. */
       all?: boolean
     }
@@ -138,7 +137,6 @@ function queryParam(params: URLSearchParams): string | undefined {
 }
 
 function withBoardParams(route: Extract<Route, { view: "board" }>, params: URLSearchParams): Route {
-  if (params.get("tab") === "inbox") return { ...route, inbox: true }
   const overAll = route.project && route.card && params.get("scope") === "all"
   return overAll ? { ...route, all: true } : route
 }

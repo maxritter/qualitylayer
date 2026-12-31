@@ -3,7 +3,7 @@
 
 import { expect, skipTour, test } from "./fixtures.ts"
 
-test("a drop into another tier names it in Activity, and a drop on the stuck head ranks the card first", async ({
+test("a drop ranks a card in another tier, and an archived idea is found and restored", async ({
   page,
 }) => {
   await skipTour(page)
@@ -45,10 +45,26 @@ test("a drop into another tier names it in Activity, and a drop on the stuck hea
   expect(hint.y + hint.height).toBeLessThanOrEqual(stuck.y + stuck.height)
   await page.mouse.up()
   await expect.poll(async () => (await titles())[0]).toBe("Remember the currency filter")
-  await page.getByRole("button", { name: "Activity" }).click()
-  const activity = page.getByRole("region", { name: "Activity" })
-  // Low onto a Normal card, then onto the head above the High card: two tier changes, each named.
-  await expect(activity.getByText(/Moved B-22 to Normal/)).toHaveCount(1)
-  await expect(activity.getByText(/Moved B-22 to High/)).toHaveCount(1)
-  await expect(activity.getByText(/Reordered B-22/)).toHaveCount(0)
+  // Low onto a Normal card, then onto the head above the High card: it stands in the High tier.
+  await expect(ideas.locator(".bb-tier-sep, [data-card='B-22']").nth(1)).toHaveAttribute(
+    "data-card",
+    "B-22",
+  )
+
+  // An old link to the Inbox opens the lanes. An archived idea is found under the filter and comes back.
+  await page.goto("/app-demo/#/board?tab=inbox")
+  await expect(ideas).toBeVisible()
+  await page.goto("/app-demo/#/board/pay")
+  const idea = /Remember the currency filter/
+  await ideas.getByRole("button", { name: idea }).click()
+  await page.getByRole("button", { name: "Card actions" }).click()
+  await page.getByRole("menuitem", { name: "Archive" }).click()
+  await expect(ideas.getByRole("button", { name: idea })).toHaveCount(0)
+  await page.getByLabel("Filter cards").selectOption("archived")
+  const archived = page.getByRole("region", { name: "Archived" })
+  await archived.getByRole("button", { name: idea }).click()
+  await page.getByRole("button", { name: "Restore idea" }).click()
+  await expect(page.getByRole("heading", { name: "No archived ideas" })).toBeVisible()
+  await page.getByRole("button", { name: "Reset filters" }).click()
+  await expect(ideas.getByRole("button", { name: idea })).toBeVisible()
 })

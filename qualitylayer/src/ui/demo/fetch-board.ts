@@ -15,8 +15,8 @@ const BOARD = /^\/api\/projects\/([^/]+)\/board$/
 function everyBoard(board: DemoBoard): Response {
   const boards = (board.projects?.() ?? []).map(({ id, name }) => {
     const state = board.read(id)
-    const { revision, paused, activity, inbox, cards } = state
-    return { project: id, name, board: { revision, paused, activity, inbox, cards } }
+    const { revision, paused, activity, cards } = state
+    return { project: id, name, board: { revision, paused, activity, cards } }
   })
   return json({ ok: true, boards, unavailable: [], agents: board.read("pay").agents })
 }

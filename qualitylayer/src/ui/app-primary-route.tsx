@@ -48,7 +48,6 @@ const BoardRoute: RoutePage<"board"> = ({ p, route }) =>
       project={route.project}
       projects={p.allProjects}
       card={route.card}
-      inbox={route.inbox}
       all={route.all}
       go={p.go}
     />

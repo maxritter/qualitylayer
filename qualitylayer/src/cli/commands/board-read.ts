@@ -10,16 +10,7 @@ import { ok } from "../../ctx.ts"
 import { boardLines } from "../plain-lines.ts"
 import type { CardCall } from "./board-change.ts"
 
-export const READ_OPS = [
-  "list",
-  "show",
-  "search",
-  "inbox",
-  "activity",
-  "history",
-  "pending",
-  "context",
-]
+export const READ_OPS = ["list", "show", "search", "activity", "history", "pending", "context"]
 
 function matchesMachineFlag(card: BoardState["cards"][number], flag?: string): boolean {
   if (!flag) return true
@@ -70,7 +61,6 @@ export async function readBoard({ ctx, repo, id, flags, typed }: CardCall, op: s
   const state = await readProgress(ctx, repo, snapshot(await readLedger(ctx, repo)))
   if (op === "show" || op === "context")
     return ok({ revision: state.revision, card: getCard(state, id) })
-  if (op === "inbox") return ok({ revision: state.revision, inbox: state.inbox })
   if (op === "activity") return ok({ revision: state.revision, activity: state.activity })
   selectCards(state, op, id, flags as Record<string, string>)
   return { ok: true as const, data: state, terminalText: boardLines(state, typed) }

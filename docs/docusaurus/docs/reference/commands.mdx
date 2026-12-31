@@ -93,8 +93,8 @@ Prefix each with `qualitylayer`, for example `qualitylayer board list`. When an 
 
 | Group | Commands |
 | --- | --- |
-| Look | `board list [--all]` · `board history` · `board targets` lists machines, branches and folders · `board help` |
-| Collect | `board capture --text "Feedback"` · `board dismiss R-1` · `board group --reports R-1,R-2 --title "Export invoices"` |
+| Look | `board list [--all]` · `board history` · `board activity` lists what changed · `board targets` lists machines, branches and folders · `board help` |
+| Collect | `board create --title "Export invoices"` · `board link B-1 --kind note --text "Feedback" [--source <name>]` |
 | Hand over | `board assign B-1 --agent codex [--machine <id\|this>] [--branch <name>] [--folder <path>] [--factory <ref\|default>] [--param <key>=<value>]` · `board start B-1` |
 | Put away | `board archive-task B-1` **\*** · `board restore-task B-1` · `board recover B-1` for a missing workflow. Deleting a task or an archived idea **\*** asks for its own confirmation. A task on another machine needs that machine connected |
 

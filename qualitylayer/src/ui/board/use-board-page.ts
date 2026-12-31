@@ -1,17 +1,4 @@
-import { useEffect, useRef, useState } from "react"
-import type { BoardTab } from "./BoardParts.tsx"
-
-/** The open tab. The address leads: Back from `?tab=inbox` to the plain Board shows Overview again. */
-export function useBoardTab(inbox: boolean | undefined, opened: unknown) {
-  const [tab, setTab] = useState<BoardTab>(inbox ? "Inbox" : "Overview")
-  const wasInbox = useRef(inbox)
-  useEffect(() => {
-    if (inbox) setTab("Inbox")
-    else if (wasInbox.current && !opened) setTab((now) => (now === "Inbox" ? "Overview" : now))
-    wasInbox.current = inbox
-  }, [inbox, opened])
-  return [tab, setTab] as const
-}
+import { useEffect, useRef } from "react"
 
 /** A card opened here is one history entry: closing it goes Back, so Back never reopens it. */
 export function useOpenedEntry(opened: unknown) {

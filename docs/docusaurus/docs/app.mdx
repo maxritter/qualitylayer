@@ -59,9 +59,8 @@ A focused Terminal passes keys to the agent, including **Ctrl+Enter** for Claude
 Decide what to build next and hand it to an agent ([try the invoice example](https://qualitylayer.dev/app-demo/#/board/pay)). Ideas and feedback stay on this computer, outside Git.
 
 <Flow
-  label="A Board card moves from Inbox to Shipped"
+  label="A Board card moves from Ideas to Shipped"
   nodes={[
-    { icon: "messages-square", label: "Inbox", detail: "Reports and feedback" },
     { icon: "lightbulb", label: "Ideas", detail: "By priority" },
     { icon: "code-xml", label: "With agents", detail: "Plan, build, verify", tone: "implement" },
     { icon: "message-square", label: "Needs you", detail: "Answer or approve", tone: "plan" },
@@ -72,24 +71,24 @@ Decide what to build next and hand it to an agent ([try the invoice example](htt
 <Screenshot name="board" alt="Board for a sample payments project: Ideas by priority, work with agents and Up next, cards that need you, and shipped tasks" />
 
 <Steps>
-  <Step title="Collect">In **Inbox**, dismiss noise or group related reports into one idea. Add a note, a saved Chat plan or an artifact, and drag ideas into order. Saving a card never starts an agent.</Step>
+  <Step title="Collect">Press **New idea** to save what to build or what a customer asked for. Add notes, a saved Chat plan or an artifact, and drag ideas into order. Saving a card never starts an agent.</Step>
   <Step title="Hand over">Open a card, choose an agent and press **Start planning**, or drag the card to **With agents**. The agent receives the card's context and may send it to its provider.</Step>
   <Step title="Decide">When the agent asks, needs approval or stops, the card moves to **Needs you**. Click it to open the task, or answer on [Home](#home). Board tasks always wait for your approval of the Plan and in Verify.</Step>
 </Steps>
 
 - **Up next** shows what starts next: one idea plans at a time on each computer. Reorder it, send cards back to Ideas, or **Pause new starts**.
 - **Another [machine](machines.mdx)** starts from `origin/<branch>`. With unpushed commits here, push first or choose **Start from origin/&lt;branch&gt; anyway** (`--allow-origin-behind`).
-- **Ask agent** opens a Chat, for example "Group the invoice reports into one idea and assign it to Codex."
+- **Ask agent** opens a Chat, for example "Merge the invoice ideas into one and assign it to Codex."
 - **Could not start** offers **Retry start**.
 
-Choose a project beside the Board title, or stay on **All projects**. **Activity** shows what changed.
+Choose a project beside the Board title, or stay on **All projects**. The filter beside the search narrows the cards, for example to **Needs you** or one agent.
 
 <details>
 <summary>Archive, restore and delete cards</summary>
 
 A card that needs you or runs with agents opens its task; [archive or delete it there](#stop-archive-or-delete-a-task). A shipped card opens a dialog with the same two choices. A card whose workflow is missing offers **Return to Ideas**, without a task, or **Archive idea**.
 
-**History** keeps everything beyond the latest five shipped cards. Bring a task back with **Restore task**, restore an idea with its feedback, or confirm **Delete idea**.
+**Shipped** starts with the latest five cards; **Show all** opens the rest. Choose **Archived** in the filter to bring a task back with **Restore task**, restore an idea with its context, or confirm **Delete idea**.
 
 </details>
 

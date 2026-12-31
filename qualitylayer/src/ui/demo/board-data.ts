@@ -1,4 +1,4 @@
-// The demo Board's seed: the example project's ideas, sources, feedback and activity.
+// The demo Board's seed: the example project's ideas, sources and activity.
 
 import { lastingDoc } from "../../core/artifact/format.ts"
 import type { BoardCard, BoardContext, BoardState } from "../../core/board/types.ts"
@@ -10,7 +10,7 @@ const SOURCES: BoardContext[] = [
 ]
 const receipt = SOURCES[0] as BoardContext
 const payment = SOURCES[1] as BoardContext
-export const feedback = (text: string, source = "Beta group"): BoardContext => ({
+const feedback = (text: string, source = "Beta group"): BoardContext => ({
   kind: "feedback",
   text,
   source,
@@ -114,25 +114,6 @@ export function seed(project: string, example: string): BoardState {
     agents: ["codex", "claude-code", "cursor", "grok"],
     cards: payments ? structuredClone(EXAMPLE_CARDS) : [],
     sources: payments ? structuredClone(SOURCES) : [],
-    inbox: payments
-      ? [
-          {
-            id: "R-1",
-            source: "Beta group",
-            text: "Can I download all invoices for the quarter in one go?",
-          },
-          {
-            id: "R-2",
-            source: "Support",
-            text: "I need a zip of April receipts for my accountant.",
-          },
-          {
-            id: "R-3",
-            source: "Sales call",
-            text: "Can I send a receipt to more than one address?",
-          },
-        ]
-      : [],
     activity: payments
       ? [
           {

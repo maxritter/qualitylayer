@@ -1,7 +1,7 @@
 // The header every top-level page shares (DESIGN.md › Page header). One 56 px row: the title, what it
 // is scoped to and any page status on the left; search, quiet actions and the one filled action on the
-// right. A page with views has a second 40 px row: its tabs on the left, what adjusts the view on the
-// right. Under it scrolls the page, on the same 24 px gutter.
+// right. A page with views has a second 42 px row with their tabs. Under it scrolls the page, on the
+// same 24 px gutter.
 
 import { LayoutGridIcon, type LucideIcon, SearchIcon, SearchXIcon, XIcon } from "lucide-react"
 import type { ReactNode, Ref } from "react"
@@ -18,7 +18,6 @@ export function PageHead({
   search,
   actions,
   tabs,
-  tools,
   className = "",
 }: {
   title: string
@@ -30,8 +29,6 @@ export function PageHead({
   /** Quiet actions first, the filled one last. */
   actions?: ReactNode
   tabs?: ReactNode
-  /** What adjusts the open view: filter, sort, layout. */
-  tools?: ReactNode
   className?: string
 }) {
   return (
@@ -47,12 +44,7 @@ export function PageHead({
           {actions}
         </div>
       </div>
-      {tabs ? (
-        <div className="pg-row pg-views">
-          {tabs}
-          {tools ? <div className="pg-end">{tools}</div> : null}
-        </div>
-      ) : null}
+      {tabs ? <div className="pg-row pg-views">{tabs}</div> : null}
     </header>
   )
 }
@@ -61,47 +53,37 @@ export type PageTab<T extends string> = {
   id: T
   label: string
   icon: LucideIcon
-  count?: number
 }
 
-/** The page's views. `sections` marks tabs over one record; otherwise they switch what is listed. */
+/** The page's views, over one record. */
 export function PageTabs<T extends string>({
   label,
   tabs,
   active,
   onSelect,
-  sections = false,
-  className = "",
 }: {
   label: string
   tabs: readonly PageTab<T>[]
   active?: T
   onSelect: (id: T) => void
-  sections?: boolean
-  className?: string
 }) {
-  const buttons = tabs.map(({ id, label: name, icon: Icon, count }) => {
-    const on = active === id
-    const state = sections
-      ? { role: "tab", "aria-selected": on, title: name }
-      : { "aria-pressed": on }
-    return (
-      <button key={id} type="button" className="pg-tab" {...state} onClick={() => onSelect(id)}>
-        <Icon size={14} aria-hidden="true" />
-        <span>{name}</span>
-        {count ? <small>{count}</small> : null}
-      </button>
-    )
-  })
-  const names = `pg-tabs ${className}`
-  return sections ? (
-    <div className={names} role="tablist" aria-label={label}>
-      {buttons}
+  return (
+    <div className="pg-tabs" role="tablist" aria-label={label}>
+      {tabs.map(({ id, label: name, icon: Icon }) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          className="pg-tab"
+          aria-selected={active === id}
+          title={name}
+          onClick={() => onSelect(id)}
+        >
+          <Icon size={14} aria-hidden="true" />
+          <span>{name}</span>
+        </button>
+      ))}
     </div>
-  ) : (
-    <nav className={names} aria-label={label}>
-      {buttons}
-    </nav>
   )
 }
 

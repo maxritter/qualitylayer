@@ -14,13 +14,12 @@ import { parseArgs } from "./shared.ts"
 import { splitParams } from "./task-start-words.ts"
 
 const help = `qualitylayer board <action> [B-1] --json
-Across projects: list, search, inbox, activity, pending, history and open accept --all. Run edits in the card’s project.
+Across projects: list, search, activity, pending, history and open accept --all. Run edits in the card’s project.
 Open: open [B-1] [--browser|--no-open], ask [B-1] --text <request> [--agent <id>], link-task --ref <project~task>
-Read: list [--state <state>] [--filter all|blocked|needs-you|high] [--agent <id>] [--machine <id|this>], show B-1, search <text>, inbox, activity, history, pending, sources
+Read: list [--state <state>] [--filter all|blocked|needs-you|high|archived] [--agent <id>] [--machine <id|this>], show B-1, search <text>, activity, history, pending, sources
 Targets: targets [--branch <name>] lists branches here, paired machines and this project's folders on them; targets --machine <id> [--path <folder>] lists folders there
-Capture: capture --text <feedback> --source <name>, dismiss R-1
-Edit: create --title <outcome> [--machine <id|this>] [--branch <name>] [--allow-origin-behind] [--factory <ref|default>] [--param <key>=<value>]..., edit B-1, group [B-1] --reports R-1,R-2 [--title <outcome>], archive B-1, restore B-1
-Context: link B-1 --kind note --text <text>, link B-1 --ref <source ref>, unlink B-1 --index 0
+Edit: create --title <outcome> [--machine <id|this>] [--branch <name>] [--allow-origin-behind] [--factory <ref|default>] [--param <key>=<value>]..., edit B-1, archive B-1, restore B-1
+Context: link B-1 --kind note --text <text> [--source <name>], link B-1 --ref <source ref>, unlink B-1 --index 0
 Order: assign B-1 [--agent <id>] [--machine <id|this>] [--branch <name|default>] [--folder <path on that machine, for every card of this project>] [--factory <ref|default>] [--param <key>=<value>]..., depend B-1 --depends-on <B-2|none>, reorder B-1 --index 0
 Workflow: archive-task B-1, restore-task B-1, delete-task B-1 --confirm B-1. Missing link: recover B-1 or archive-missing B-1. Delete an archived idea with delete-idea B-1 --confirm B-1. Agents need --asked "<their exact words>" to archive a task, delete a task or idea, or switch a review off with --param.
 Planning: start B-1 [--factory <ref|default>] [--param <key>=<value>]..., withdraw B-1, pause, resume, retry B-1
@@ -34,7 +33,6 @@ const fields = [
   "source",
   "text",
   "index",
-  "reports",
   "kind",
   "ref",
   "section",
@@ -62,7 +60,7 @@ async function acrossProjects(ctx: Ctx, { op, id, flags, typed }: Omit<CardCall,
     return flags["no-open"]
       ? ok({ route: "#/board" })
       : appCmd(ctx, [...(flags.browser ? ["pair"] : []), "board"])
-  if (!["list", "search", "history", "inbox", "activity", "pending"].includes(op))
+  if (!["list", "search", "history", "activity", "pending"].includes(op))
     throw Error(
       "Choose one project before opening or changing a card. Run this command in its checkout without --all.",
     )
@@ -73,11 +71,6 @@ async function acrossProjects(ctx: Ctx, { op, id, flags, typed }: Omit<CardCall,
     name,
     revision: board.revision,
   })
-  if (op === "inbox")
-    return ok({
-      unavailable,
-      boards: boards.map((entry) => ({ ...refOf(entry), inbox: entry.board.inbox })),
-    })
   if (op === "activity")
     return ok({
       unavailable,

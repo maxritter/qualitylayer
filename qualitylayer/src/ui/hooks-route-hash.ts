@@ -51,7 +51,6 @@ function boardHash(route: RouteOf<"board">): string {
   const project = route.project || undefined
   const card = (project && route.card) || undefined
   const segments = ["board", project, card]
-  if (route.inbox) return hashOf(segments, { tab: "inbox" })
   return hashOf(segments, { scope: route.all && card ? "all" : undefined })
 }
 

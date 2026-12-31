@@ -37,22 +37,19 @@ function requireActionFlags(op: string, f: Record<string, string>, params: strin
       "Specify --agent <id>, --machine <id|this>, --branch <name|default>, --folder <path>, or --factory <ref|default>.",
     )
   if (op === "depend" && !f["depends-on"]) throw Error("Specify --depends-on <B-2|none>.")
-  if (op === "group" && !f.reports) throw Error("Select feedback with --reports R-1,R-2.")
 }
 
 const nullWhen = (value: string, ...words: string[]) => (words.includes(value) ? null : value)
 
 function applyActionFlags(action: BoardAction, f: Record<string, string>, flags: Flags) {
   if (f.confirm) action.confirm = f.confirm
-  for (const key of ["agent", "priority", "title", "text", "source"] as const)
-    if (f[key]) action[key] = f[key]
+  for (const key of ["agent", "priority", "title"] as const) if (f[key]) action[key] = f[key]
   if (f.branch) action.branch = nullWhen(f.branch, "default", "none")
   if (flags["allow-origin-behind"] === true) action.allowOriginBehind = true
   if (f["if-match"]) action.revision = Number(f["if-match"])
   if (f["request-id"]) action.requestId = f["request-id"]
   if (f["depends-on"]) action.dependsOn = nullWhen(f["depends-on"], "none")
   if (f.index) action.index = Number(f.index)
-  if (f.reports) action.reports = f.reports.split(",")
 }
 
 async function linkContext(

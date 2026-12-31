@@ -7,7 +7,6 @@ const TIER_NAMES = { high: "High", normal: "Normal", low: "Low" } as const
 const VERBS: Record<string, string> = {
   create: "Created",
   edit: "Updated",
-  group: "Grouped feedback on",
   start: "Scheduled",
   archive: "Archived",
   restore: "Restored",
@@ -60,7 +59,7 @@ function rank(_db: Ledger, c: BoardCard, a: BoardAction) {
   if (a.priority !== undefined) c.priority = validatePriority(a.priority)
 }
 
-const IN_PLACE = new Set(["create", "group", "link", "unlink", "edit"])
+const IN_PLACE = new Set(["create", "link", "unlink", "edit"])
 const TRANSITIONS = new Map<string, (db: Ledger, c: BoardCard, a: BoardAction) => void>([
   ["restore", restore],
   ["archive", archive],
@@ -72,28 +71,12 @@ const TRANSITIONS = new Map<string, (db: Ledger, c: BoardCard, a: BoardAction) =
 
 export function transition(db: Ledger, c: BoardCard, a: BoardAction) {
   if (IN_PLACE.has(a.op)) return
-  const change = TRANSITIONS.get(a.op)
-  if (!change) throw Error("Unknown board operation. Run qualitylayer board --help.")
-  change(db, c, a)
+  TRANSITIONS.get(a.op)?.(db, c, a)
   move(db, c, a.index)
 }
 
-/** Changes to the inbox or the whole board; false when the action is about one card. */
+/** Pauses or resumes new starts; false when the action is about one card. */
 function applyToBoard(db: Ledger, a: BoardAction, actor: string, at: number) {
-  if (a.op === "capture") {
-    const text = required(a.text, "feedback")
-    const source = required(a.source ?? "Note", "a source", 256)
-    db.inbox.unshift({ id: `R-${db.nextReport++}`, text, source })
-    record(db, actor, `Captured feedback from ${source}`, at)
-    return true
-  }
-  if (a.op === "dismiss") {
-    const report = db.inbox.find((r) => r.id === a.id)
-    if (!report) throw new Conflict("That feedback has already moved. Refresh the inbox.")
-    db.inbox = db.inbox.filter((r) => r.id !== report.id)
-    record(db, actor, `Dismissed feedback ${report.id}`, at)
-    return true
-  }
   if (a.op !== "pause" && a.op !== "resume") return false
   db.paused = a.op === "pause"
   record(db, actor, db.paused ? "Paused new starts" : "Resumed planning", at)
@@ -134,7 +117,9 @@ function dropRepeatedRank(db: Ledger, c: BoardCard, a: BoardAction, actor: strin
 export function apply(db: Ledger, a: BoardAction, actor: string, at: number) {
   if (a.op === "create" && a.id) throw Error("Use edit to change an existing idea.")
   if (applyToBoard(db, a, actor, at)) return
-  const fresh = !a.id && ["create", "start", "group"].includes(a.op)
+  if (!IN_PLACE.has(a.op) && !TRANSITIONS.has(a.op))
+    throw Error("Unknown board operation. Run qualitylayer board --help.")
+  const fresh = !a.id && ["create", "start"].includes(a.op)
   const c = fresh ? newCard(db, a, at) : getCard(db, a.id)
   assertChangeable(db, c, a)
   if (fresh) db.cards.push(c)

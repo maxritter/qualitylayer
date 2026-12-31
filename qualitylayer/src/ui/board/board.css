@@ -53,10 +53,6 @@
   line-height: 1.55;
   color: var(--ql-text-muted);
 }
-.bb-tools {
-  margin: 0 0 8px;
-  gap: 8px;
-}
 .bb-columns {
   display: grid;
   flex: 1 0 auto;
@@ -176,11 +172,20 @@
   text-align: left;
   padding: 6px 5px 2px;
   font-size: 12px;
-  color: var(--ql-text-muted);
+  color: var(--ql-accent);
   cursor: pointer;
 }
 .bb-shipped-more:hover {
-  color: var(--ql-accent);
+  text-decoration: underline;
+}
+.bb-archived {
+  flex: 1 0 auto;
+}
+.bb-archived-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 0 var(--bb-col-pad);
 }
 .bb-paused-pill {
   display: inline-flex;
@@ -195,6 +200,9 @@
   font-weight: 500;
   cursor: pointer;
 }
+.bb-paused-pill svg {
+  flex: none;
+}
 .bb-paused-pill span {
   max-width: 220px;
   overflow: hidden;
@@ -203,6 +211,43 @@
 }
 .bb-paused-pill:hover {
   border-color: var(--ql-amber-edge);
+}
+/* The header stays one row: a long project name gives way first, then the status, and as the row gets
+   narrower the buttons lose their words, never their names. */
+.bb-head .pg-row {
+  flex-wrap: nowrap;
+}
+.bb-head .pg-title {
+  flex: none;
+}
+.bb-head .bb-paused-pill {
+  flex-shrink: 10000;
+  min-width: 96px;
+}
+.bb-head .pg-scope {
+  flex-shrink: 10000;
+  min-width: 136px;
+  max-width: 260px;
+}
+.bb-head .pg-scope .q-field-pick {
+  max-width: 100%;
+}
+.bb-head .pg-scope [data-slot="select-value"] {
+  display: block;
+}
+.bb-head small {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bb-head .pg-end {
+  flex: 1 0 auto;
+  flex-wrap: nowrap;
+}
+.bb-head:has(.bb-attention) .pg-find {
+  width: 180px;
 }
 .bb-empty {
   padding: 24px 12px;
@@ -251,11 +296,6 @@
   white-space: nowrap;
 }
 .bb-line > span {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.bb-pick-label > span {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -397,28 +437,6 @@
   line-clamp: 3;
   overflow: hidden;
 }
-.bb-box {
-  margin: 20px 0;
-  padding: 16px 18px;
-  border: 1px solid var(--ql-border);
-  border-radius: 10px;
-}
-.bb-surface > section > .bb-box:first-child {
-  margin-top: 0;
-}
-.bb-box p {
-  margin: 6px 0 14px;
-  color: var(--ql-text-muted);
-  overflow-wrap: anywhere;
-}
-.bb-capture {
-  margin-top: 12px;
-}
-.bb-capture textarea {
-  flex: 1;
-  min-width: 180px;
-  resize: vertical;
-}
 .bb-line {
   display: flex;
   align-items: center;
@@ -431,41 +449,10 @@
 .bb-line > svg {
   flex-shrink: 0;
 }
-.bb-line small {
-  display: block;
-}
 button.bb-line:hover,
 .bb-context-link,
 .bb-evidence a {
   color: var(--ql-accent);
-}
-.bb-box .bb-line:last-child {
-  border-bottom: 0;
-}
-.bb-pick {
-  padding-inline: 10px;
-}
-.bb-inbox-row {
-  padding-block: 8px;
-}
-.bb-pick-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-  padding: 6px 0;
-  cursor: pointer;
-}
-.bb-pick:has(:checked) {
-  background: var(--ql-accent-soft);
-}
-.bb-pick input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--ql-accent);
-  margin-inline-end: 5px;
-  flex-shrink: 0;
 }
 .bb-dialog {
   width: min(690px, 94vw);
@@ -958,4 +945,29 @@ button.bb-line:hover,
   padding: 7px 10px;
   color: var(--ql-text-muted);
   font-size: 12.5px;
+}
+@container page-head (max-width: 980px) {
+  .bb-head .bb-fold {
+    display: none;
+  }
+  .bb-head .pg-find {
+    width: 150px;
+  }
+}
+@container page-head (max-width: 900px) {
+  .bb-head:has(.bb-attention, .bb-paused-pill) .bb-fold-last {
+    display: none;
+  }
+  .bb-head .pg-find,
+  .bb-head:has(.bb-attention) .pg-find {
+    width: 120px;
+  }
+  .bb-head .pg-pick select {
+    max-width: 120px;
+  }
+}
+@container page-head (max-width: 720px) {
+  .bb-head .bb-fold-last {
+    display: none;
+  }
 }

@@ -21,17 +21,10 @@ export function entries(groups: ProjectBoard[], search: string, filter: string, 
     active.sort((a, b) => recentFirst(a.card, b.card))
     needs.sort((a, b) => recentFirst(a.card, b.card))
   }
-  return {
-    count: visible.length,
-    scheduled,
-    shippedTotal: shipped.length,
-    lanes: [
-      ideas,
-      active,
-      needs,
-      search.trim() || filter !== "all" ? shipped : shipped.slice(0, 5),
-    ],
-  }
+  const archived = visible
+    .filter(({ card }) => card.state === "archived")
+    .sort((a, b) => recentFirst(a.card, b.card))
+  return { count: visible.length, scheduled, archived, lanes: [ideas, active, needs, shipped] }
 }
 
 /**

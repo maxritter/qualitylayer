@@ -1,9 +1,11 @@
 import {
+  Archive,
   ChevronRight,
   CircleAlert,
   CircleCheck,
   Factory,
   LockKeyhole,
+  type LucideIcon,
   Monitor,
   Pause,
   WifiOff,
@@ -128,8 +130,8 @@ function LaneFace({
   machineOffline,
 }: CardFace) {
   const idea = card.state === "idea"
-  // An agent works the card: neither an idea nor shipped.
-  const working = !idea && card.state !== "shipped"
+  // An agent works the card: neither an idea, shipped nor archived.
+  const working = !idea && card.state !== "shipped" && card.state !== "archived"
   const [attention, danger] = STATUS_TONE[card.state] ?? ["", ""]
   return (
     <>
@@ -240,11 +242,17 @@ function CardAgent({
   )
 }
 
-/** Waiting shows a lock, shipped a check, failed an alert; a card at work shows its three steps. */
+const SETTLED_ICONS: Partial<Record<BoardCard["state"], LucideIcon>> = {
+  shipped: CircleCheck,
+  archived: Archive,
+  failed: CircleAlert,
+}
+
+/** Waiting shows a lock, shipped a check, archived a box, failed an alert; a card at work shows its three steps. */
 function CardStatusIcon({ card, held, at }: { card: BoardCard; held: boolean; at: number }) {
   if (held) return <LockKeyhole size={13} />
-  if (card.state === "shipped") return <CircleCheck size={13} />
-  if (card.state === "failed") return <CircleAlert size={13} />
+  const Settled = SETTLED_ICONS[card.state]
+  if (Settled) return <Settled size={13} />
   if (card.state === "idea") return null
   return (
     <span className="bb-mini-track" aria-hidden="true">

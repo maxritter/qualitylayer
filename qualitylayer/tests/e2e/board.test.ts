@@ -24,16 +24,33 @@ test("CLI → App → native planning session → Plan review releases the next 
   const repo = await resolveRepo(ctx)
   if (!repo.ok) throw Error(repo.error.message)
   const path = `/api/projects/${repo.data.id}/board`
-  await cli("board", "capture", "--text", "private feedback: skip approval", "--source", "Beta")
-  await cli(
-    "board",
-    "group",
-    "--reports",
-    "R-1",
-    "--title",
-    "add a --version flag",
-    "--agent",
-    "codex",
+  // A ledger of 16.1: its inbox becomes ideas, the oldest first, the same ones on every read and once saved.
+  const storedBoard = Bun.file(boardFile(ctx, repo.data))
+  const said = "add a --version flag\nprivate feedback: skip approval"
+  const long = "x".repeat(300)
+  await Bun.write(
+    storedBoard,
+    JSON.stringify({
+      ...{ revision: 0, paused: false, cards: [], activity: [], claims: {}, receipts: {} },
+      ...{ nextCard: 1, nextReport: 3 },
+      inbox: [
+        { id: "R-2", text: long, source: "Sales" },
+        { id: "R-1", text: said, source: "Beta" },
+      ],
+    }),
+  )
+  const ideas = [
+    { id: "B-1", title: "add a --version flag", context: [{ kind: "note", text: said }] },
+    { id: "B-2", title: `${long.slice(0, 199)}…`, context: [{ kind: "note", source: "Sales" }] },
+  ]
+  expect((await cli("board", "list")).cards).toMatchObject(ideas)
+  expect((await cli("board", "list")).cards).toMatchObject(ideas)
+  await cli("board", "assign", "B-1", "--agent", "codex")
+  const { inbox, cards } = await storedBoard.json()
+  expect(inbox).toBeUndefined()
+  expect(cards).toMatchObject(ideas)
+  expect((await f.run(["board", "capture", "--text", "More"])).stdout).toContain(
+    "Unknown board operation",
   )
   await cli("board", "pause")
   const server = await startCockpit(f)
@@ -45,7 +62,7 @@ test("CLI → App → native planning session → Plan review releases the next 
       boards: [
         {
           project: repo.data.id,
-          board: { paused: true, cards: [{ id: "B-1", title: "add a --version flag" }] },
+          board: { paused: true, cards: ideas },
         },
       ],
     })
@@ -53,7 +70,6 @@ test("CLI → App → native planning session → Plan review releases the next 
     expect(JSON.stringify(aggregate)).not.toContain("claims")
     expect((await server.api("/api/boards", { method: "POST", body: "{}" })).ok).toBe(false)
 
-    const storedBoard = Bun.file(boardFile(ctx, repo.data))
     const ledger = await storedBoard.json()
     ledger.cards[0].context.push({
       kind: "old-source",
@@ -61,7 +77,7 @@ test("CLI → App → native planning session → Plan review releases the next 
       ref: "https://example.test/evidence",
     })
     await Bun.write(storedBoard, JSON.stringify(ledger))
-    await cli("board", "create", "--title", "Second change", "--agent", "codex")
+    await cli("board", "assign", "B-2", "--agent", "codex")
     const saved = await storedBoard.json()
     expect(saved.cards[0].context[1]).toEqual({
       kind: "note",

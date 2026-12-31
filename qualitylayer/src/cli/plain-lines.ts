@@ -136,12 +136,7 @@ export function boardLines(board: BoardState, command: string): string {
   return page(
     board.paused ? ["Planning is paused."] : [],
     board.cards.length > 0 ? cardRows(board.cards) : ["No cards."],
-    [
-      ...(board.inbox.length > 0
-        ? [`${count(board.inbox.length, "report")} in the inbox: qualitylayer board inbox`]
-        : []),
-      fullData(command),
-    ],
+    [fullData(command)],
   )
 }
 

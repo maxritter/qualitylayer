@@ -47,7 +47,6 @@ export type BoardCard = {
     parameters?: Readonly<Record<string, string | boolean | number>>
   }
 }
-export type BoardReport = { id: string; text: string; source: string }
 /** Why an agent cannot plan on this computer, or not before its sign-in. */
 export type AgentGap = "not-installed" | "turned-off" | "signed-out"
 /** What it says while a factory's own stage waits for the person's decision. */
@@ -57,7 +56,6 @@ export type BoardState = {
   revision: number
   paused: boolean
   cards: BoardCard[]
-  inbox: BoardReport[]
   activity: { actor: string; text: string; at: number; card?: string }[]
   sources?: BoardContext[]
   agents?: string[]
@@ -74,9 +72,6 @@ export type BoardAction = {
   allowOriginBehind?: boolean
   dependsOn?: string | null
   context?: BoardContext[]
-  reports?: string[]
-  text?: string
-  source?: string
   index?: number
   ref?: string
   revision?: number

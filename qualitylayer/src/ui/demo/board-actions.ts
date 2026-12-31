@@ -31,26 +31,11 @@ const DEMO_VERBS: Record<string, string> = {
   reorder: "Reordered",
 }
 
-/** Pause, resume, capture and dismiss change the board, not a card: the Activity line, or null. */
+/** Pause and resume change the board, not a card: the activity line, or null. */
 function boardWideOp(board: BoardState, action: BoardAction): string | null {
-  if (action.op === "pause" || action.op === "resume") {
-    board.paused = action.op === "pause"
-    return board.paused ? "Paused new starts" : "Resumed planning"
-  }
-  if (action.op === "capture") {
-    const body = action.text?.trim()
-    if (!body) throw new DemoRefusal("feedback-empty")
-    const source = action.source?.trim() || "Note"
-    board.inbox.unshift({ id: `R-${board.revision + 3}`, source, text: body })
-    return `Captured feedback from ${source}`
-  }
-  if (action.op === "dismiss") {
-    const report = board.inbox.find((entry) => entry.id === action.id)
-    if (!report) throw new DemoRefusal("feedback-moved")
-    board.inbox = board.inbox.filter((entry) => entry.id !== report.id)
-    return `Dismissed feedback ${report.id}`
-  }
-  return null
+  if (action.op !== "pause" && action.op !== "resume") return null
+  board.paused = action.op === "pause"
+  return board.paused ? "Paused new starts" : "Resumed planning"
 }
 
 /** What an action needs from the demo session around the board. */

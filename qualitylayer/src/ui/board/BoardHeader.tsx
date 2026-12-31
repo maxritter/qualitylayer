@@ -1,15 +1,15 @@
 import { ChevronDown, Plus, SlidersHorizontal } from "lucide-react"
 import type { ReactNode } from "react"
 import { AGENT_DISPLAY_ORDER } from "../../core/agents/ids.ts"
-import type { BoardCard, BoardState } from "../../core/board/types.ts"
+import type { BoardState } from "../../core/board/types.ts"
 import type { Project } from "../api.ts"
 import type { Route } from "../hooks-route.ts"
-import { PageHead, PageScope, PageSearch, PageTabs } from "../kit/PageHead.tsx"
-import { BOARD_TABS, BoardButton, type BoardTab } from "./BoardParts.tsx"
+import { PageHead, PageScope, PageSearch } from "../kit/PageHead.tsx"
+import { BoardButton } from "./BoardParts.tsx"
 import { agentName, type BoardMachine, cardMachine, visibleCards } from "./presentation.ts"
 import type { BoardFilterState } from "./use-board-filters.ts"
 
-/** The Overview's part of the header: its filters, and what stops cards from starting. */
+/** The lanes' part of the header: their filters, and what stops cards from starting. */
 export type BoardView = {
   filters: BoardFilterState
   owners: { board: BoardState }[]
@@ -36,9 +36,6 @@ export function BoardHeader({
   ask,
   add,
   disabled,
-  inbox,
-  tab,
-  onTab,
   notice,
   view,
 }: {
@@ -48,16 +45,14 @@ export function BoardHeader({
   ask: ReactNode
   add: () => void
   disabled: boolean
-  inbox?: number
-  tab?: BoardTab
-  onTab: (name: BoardTab) => void
   notice?: ReactNode
-  /** Given while the Overview shows its lanes. */
+  /** Given once the lanes show. */
   view?: BoardView
 }) {
   const count = view && matches(view)
   return (
     <PageHead
+      className="bb-head"
       title="Board"
       lead={
         <>
@@ -67,41 +62,32 @@ export function BoardHeader({
             onChange={(id) => go({ view: "board", project: id || undefined })}
           />
           {notice}
+          {count === undefined ? view?.status : <ResultCount count={count} />}
         </>
       }
       search={
         view && (
-          <PageSearch
-            label="Find ideas"
-            field={view.filters.field}
-            value={view.filters.search}
-            onChange={view.filters.setSearch}
-            hideClear={count === 0}
-          />
+          <>
+            <PageSearch
+              label="Find ideas"
+              field={view.filters.field}
+              value={view.filters.search}
+              onChange={view.filters.setSearch}
+              hideClear={count === 0}
+            />
+            <BoardFilter view={view} />
+          </>
         )
       }
       actions={
         <>
+          {view?.action}
           {ask}
-          <BoardButton primary icon={Plus} disabled={disabled} onClick={add}>
-            New idea
+          <BoardButton primary icon={Plus} label="New idea" disabled={disabled} onClick={add}>
+            <span className="bb-fold-last">New idea</span>
           </BoardButton>
         </>
       }
-      tabs={
-        <PageTabs
-          label="Board views"
-          active={tab}
-          onSelect={onTab}
-          tabs={BOARD_TABS.map(([name, icon]) => ({
-            id: name,
-            label: name,
-            icon,
-            count: name === "Inbox" ? inbox : undefined,
-          }))}
-        />
-      }
-      tools={view && <BoardTools view={view} count={count} />}
     />
   )
 }
@@ -113,41 +99,18 @@ function matches({ filters, owners }: BoardView) {
   return owners.reduce((n, { board }) => n + visibleCards(board, search, filter).length, 0)
 }
 
-/** The Overview's row: the result count while filtering, else what stops new starts, then the filter. */
-function BoardTools({ view, count }: { view: BoardView; count?: number }) {
-  const { filters, owners, machines, status, action } = view
+function ResultCount({ count }: { count: number }) {
   return (
-    <>
-      {count === undefined ? (
-        status
-      ) : (
-        <small className="pg-count" role="status">
-          {count} {count === 1 ? "result" : "results"}
-        </small>
-      )}
-      {action}
-      <BoardFilter
-        filter={filters.filter}
-        setFilter={filters.setFilter}
-        machines={machines}
-        cards={owners.flatMap(({ board }) => board.cards.filter((c) => c.state !== "archived"))}
-      />
-    </>
+    <small className="pg-count" role="status">
+      {count} {count === 1 ? "result" : "results"}
+    </small>
   )
 }
 
-export function BoardFilter({
-  filter,
-  setFilter,
-  machines,
-  cards,
-}: {
-  filter: string
-  setFilter: (s: string) => void
-  machines?: { id: string; name: string }[]
-  /** The Board's cards: the filter offers only the agents and machines some card uses. */
-  cards: BoardCard[]
-}) {
+/** Offers only the agents and machines some card uses. */
+function BoardFilter({ view: { filters, owners, machines } }: { view: BoardView }) {
+  const { filter, setFilter } = filters
+  const cards = owners.flatMap(({ board }) => board.cards.filter((c) => c.state !== "archived"))
   const agents = AGENT_DISPLAY_ORDER.filter(
     (id) => filter === id || cards.some((card) => card.agent === id),
   )
@@ -182,6 +145,7 @@ export function BoardFilter({
             {agentName(id)}
           </option>
         ))}
+        <option value="archived">Archived</option>
       </select>
       <ChevronDown size={14} aria-hidden="true" />
     </span>

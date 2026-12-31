@@ -1,5 +1,4 @@
 import {
-  Activity,
   Archive,
   Bot,
   CircleAlert,
@@ -8,8 +7,6 @@ import {
   CircleDot,
   ClipboardList,
   Clock3,
-  Inbox,
-  Layers,
   Lightbulb,
   Link2,
   MessageSquareText,
@@ -19,14 +16,6 @@ import {
 } from "lucide-react"
 import type { ComponentType, ReactNode } from "react"
 import type { BoardContext } from "../../core/board/types.ts"
-
-export const BOARD_TABS = [
-  ["Overview", Layers],
-  ["Inbox", Inbox],
-  ["Activity", Activity],
-  ["History", Clock3],
-] as const
-export type BoardTab = (typeof BOARD_TABS)[number][0]
 
 export const LANES = [
   ["Ideas", Lightbulb, "Save an idea to get started."],

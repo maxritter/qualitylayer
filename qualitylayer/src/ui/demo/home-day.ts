@@ -76,7 +76,7 @@ function dayBoard(base: Demo["board"], fresh: boolean, listed: ReadonlySet<strin
   const started = new Set<string>()
   const read = (project: string) => {
     const board = base.read(project)
-    if (fresh) return { ...board, cards: [], inbox: [], activity: [] }
+    if (fresh) return { ...board, cards: [], activity: [] }
     const cards = board.cards.filter(
       ({ id, state, task }) =>
         state === "idea" || started.has(id) || (task !== undefined && listed.has(task)),

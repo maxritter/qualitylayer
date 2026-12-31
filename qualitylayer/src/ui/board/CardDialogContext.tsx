@@ -1,6 +1,6 @@
 import { Plus, X } from "lucide-react"
 import { useState } from "react"
-import { type BoardContext, type BoardReport, isContextKind } from "../../core/board/types.ts"
+import { type BoardContext, isContextKind } from "../../core/board/types.ts"
 import type { Route } from "../hooks-route.ts"
 import { Disclosure } from "../kit/Fold.tsx"
 import { BoardButton, CONTEXT_ICONS } from "./BoardParts.tsx"
@@ -216,14 +216,12 @@ function Evidence({
 }
 
 export function EvidenceList({
-  reports,
   context,
   sources,
   project,
   go,
   remove,
 }: {
-  reports: BoardReport[]
   context: BoardContext[]
   sources?: BoardContext[]
   project: string
@@ -235,14 +233,6 @@ export function EvidenceList({
     !item.ref || !sources || sources.some(({ kind, ref }) => kind === item.kind && ref === item.ref)
   return (
     <div className="bb-evidence-list">
-      {reports.map((report) => (
-        <Evidence
-          key={report.id}
-          item={{ kind: "feedback", text: report.text, source: report.source }}
-          project={project}
-          go={go}
-        />
-      ))}
       {context.map((item, index) => (
         <Evidence
           // biome-ignore lint/suspicious/noArrayIndexKey: Ordered evidence may contain identical records and has no IDs.

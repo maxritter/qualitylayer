@@ -1,4 +1,4 @@
-// The tour's own Board: the demo's example ideas, inbox and activity on the example's project (jobs,
+// The tour's own Board: the demo's example ideas and activity on the example's project (jobs,
 // acme/platform), the project of the task the tour follows. It lives in the page's memory; nothing is
 // started from it, since the example starts no agents.
 

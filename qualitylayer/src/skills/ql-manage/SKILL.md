@@ -69,6 +69,9 @@ it wrote; it applies from the next task. `qualitylayer instructions` lists them.
 An automation sends a task's events to a URL as signed JSON, or runs a command with the event as
 JSON on its input: `qualitylayer automations --help`.
 
+Feedback for the Board is an idea: `qualitylayer board create --title "<what should change>"`, then its words with
+`qualitylayer board link B-1 --kind note --text "<their words>"`. Link more feedback to an idea that already covers it.
+
 When earlier decisions matter, search the saved lessons, check them against the current code and save
 useful decisions or corrections: `memory_search`, `memory_read`, `memory_save` and `memory_keep`, or
 without these tools `qualitylayer memory --help`.

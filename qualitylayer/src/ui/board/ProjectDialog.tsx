@@ -10,7 +10,7 @@ import { ProjectPicker } from "./ProjectPicker.tsx"
 
 type Go = (route: Route, replace?: boolean) => void
 /** What the person starts from All projects, and where once they picked a project. */
-export type Choice = { action: "idea" | "ask" | "feedback"; project?: string; card?: string }
+export type Choice = { action: "idea" | "ask"; project?: string; card?: string }
 
 export function ProjectDialog({
   choice,
@@ -26,8 +26,7 @@ export function ProjectDialog({
   go: Go
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const title =
-    choice.action === "ask" ? "Ask agent" : choice.action === "idea" ? "New idea" : "Add feedback"
+  const title = choice.action === "ask" ? "Ask agent" : "New idea"
   const project = projects.find((p) => p.id === choice.project)
   useEffect(() => {
     const dialog = ref.current
@@ -54,11 +53,7 @@ export function ProjectDialog({
           title={title}
           projects={projects}
           close={close}
-          pick={(p) =>
-            choice.action === "feedback"
-              ? go({ view: "board", project: p.id, inbox: true })
-              : choose({ ...choice, project: p.id })
-          }
+          pick={(p) => choose({ ...choice, project: p.id })}
         />
       )}
     </dialog>
@@ -95,7 +90,6 @@ function ScopedCard({
       card={card}
       project={project.id}
       projectName={project.name}
-      reports={[]}
       go={go}
       close={close}
       busy={busy}

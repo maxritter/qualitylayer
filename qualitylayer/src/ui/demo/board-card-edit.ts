@@ -1,9 +1,7 @@
-// What an edit from the demo Board does to one card: its words, its place, its dependency and the
-// feedback it takes in.
+// What an edit from the demo Board does to one card: its words, its place, its dependency and its context.
 
 import { isNativeAgent } from "../../core/agents/ids.ts"
 import type { BoardAction, BoardCard, BoardState } from "../../core/board/types.ts"
-import { feedback } from "./board-data.ts"
 import { DemoRefusal } from "./refusal.ts"
 
 /** The card waits for another one; a chain that comes back to it is refused. */
@@ -18,14 +16,6 @@ function dependOn(board: BoardState, idea: BoardCard, dependsOn: string | null) 
   idea.dependsOn = dependsOn ?? undefined
 }
 
-/** The picked feedback leaves the inbox for the card. */
-function takeReports(board: BoardState, idea: BoardCard, reports: readonly string[]) {
-  const picked = board.inbox.filter((report) => reports.includes(report.id))
-  if (picked.length !== new Set(reports).size) throw new DemoRefusal("feedback-some-moved")
-  idea.context.push(...picked.map((report) => feedback(report.text, report.source)))
-  board.inbox = board.inbox.filter((report) => !picked.includes(report))
-}
-
 export function editCard(board: BoardState, idea: BoardCard, action: BoardAction) {
   if (action.title !== undefined) {
     if (!action.title.trim()) throw new DemoRefusal("idea-empty")
@@ -37,7 +27,6 @@ export function editCard(board: BoardState, idea: BoardCard, action: BoardAction
   if (action.dependsOn !== undefined) dependOn(board, idea, action.dependsOn)
   if (action.context)
     idea.context = action.op === "link" ? [...idea.context, ...action.context] : action.context
-  if (action.reports) takeReports(board, idea, action.reports)
 }
 
 export function moveCard(board: BoardState, idea: BoardCard, index?: number) {

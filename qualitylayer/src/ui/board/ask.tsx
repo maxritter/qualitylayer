@@ -57,9 +57,15 @@ export function AskAgent({
 /** The Ask agent button; an open card shows the request in its own dialog instead of a second one. */
 export function AskAgentButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="q-btn sm" onClick={onClick}>
+    <button
+      type="button"
+      className="q-btn sm"
+      aria-label="Ask agent"
+      title="Ask agent"
+      onClick={onClick}
+    >
       <MessageSquareText size={15} />
-      Ask agent
+      <span className="bb-fold">Ask agent</span>
     </button>
   )
 }
@@ -67,7 +73,7 @@ function suggestionsFor(scope: string) {
   if (scope === "Board")
     return [
       "Which ideas are blocked and why?",
-      "Group related feedback into ideas without starting work.",
+      "Merge ideas about the same thing without starting work.",
     ]
   return ["Summarise the evidence on this card.", "Move this idea to the top without starting it."]
 }

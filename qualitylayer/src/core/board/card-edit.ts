@@ -8,7 +8,7 @@ import {
   validatePriority,
   validateSource,
 } from "./card-input.ts"
-import { Conflict, type Ledger } from "./store.ts"
+import type { Ledger } from "./store.ts"
 import type { BoardAction, BoardCard } from "./types.ts"
 
 function dependency(db: Ledger, c: BoardCard, id: string | null) {
@@ -27,7 +27,7 @@ function dependency(db: Ledger, c: BoardCard, id: string | null) {
   }
   c.dependsOn = id
 }
-function addEvidence(db: Ledger, c: BoardCard, a: BoardAction) {
+function addEvidence(c: BoardCard, a: BoardAction) {
   if (a.context !== undefined) {
     if (!Array.isArray(a.context)) throw Error("Context must be a list.")
     const list = a.context.map(validateSource)
@@ -37,19 +37,6 @@ function addEvidence(db: Ledger, c: BoardCard, a: BoardAction) {
     if (!Number.isInteger(a.index) || a.index === undefined || !c.context[a.index])
       throw Error("Choose a context index on this card.")
     c.context.splice(a.index, 1)
-  }
-  if (a.reports) {
-    if (!Array.isArray(a.reports) || !a.reports.length) throw Error("Choose inbox reports.")
-    const ids = new Set(a.reports)
-    const reports = Array.from(ids, (id) => db.inbox.find((r) => r.id === id)).filter(
-      (r) => r !== undefined,
-    )
-    if (reports.length !== ids.size)
-      throw new Conflict("Some feedback has already moved. Refresh the inbox.")
-    c.context.push(
-      ...reports.map((r) => ({ kind: "feedback" as const, text: r.text, source: r.source })),
-    )
-    db.inbox = db.inbox.filter((r) => !ids.has(r.id))
   }
   if (c.context.length > 100) throw Error("Keep at most 100 sources on one idea.")
 }
@@ -84,5 +71,5 @@ export function edit(db: Ledger, c: BoardCard, a: BoardAction) {
   }
   editTarget(c, a)
   if (a.dependsOn !== undefined) dependency(db, c, a.dependsOn)
-  addEvidence(db, c, a)
+  addEvidence(c, a)
 }

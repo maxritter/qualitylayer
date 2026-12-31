@@ -8,12 +8,12 @@ import { openTarget, taskTarget } from "./presentation.ts"
 const confirms = {
   "archive-task": [
     "Archive this task?",
-    "This stops any running agent and moves the task to History. You can restore it later.",
+    "This stops any running agent. To restore the task later, choose Archived in the Board's filter.",
     "Archive task",
   ],
   "delete-task": [
     "Delete this task?",
-    "This stops any running agent and permanently deletes the task documents and local records. The code and branch stay. The idea stays in History.",
+    "This stops any running agent and permanently deletes the task documents and local records. The code and branch stay. The idea stays under Archived.",
     "Delete task",
   ],
   "delete-idea": [

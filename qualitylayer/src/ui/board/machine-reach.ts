@@ -51,7 +51,7 @@ function cardTrouble(card: BoardCard, board: BoardState, machines?: BoardMachine
 }
 
 /**
- * What the Board's tools row says when an agent a queued or running card needs cannot run:
+ * What the Board's header says when an agent a queued or running card needs cannot run:
  * "Codex offline on Studio Mac", "Claude Code not installed", or a count with every name in `title`.
  */
 export function offlineNotice(

@@ -53,7 +53,7 @@ export type PlanReviewCoverage = "current" | "earlier" | "unknown"
 
 export const planReviewCoverageNote = (coverage: PlanReviewCoverage | undefined): string =>
   coverage === "earlier"
-    ? "The second opinion reviewed an earlier Plan. See reviews/plan.md for the review. "
+    ? "The second opinion read an earlier version of this Plan (reviews/plan.md). Nothing is due when you only answered what it found; when the scope or the approach changed, run `qualitylayer review plan` in the background: it reads the Plan as it is now. "
     : coverage === "unknown"
       ? "The second opinion has no saved Plan revision. "
       : ""

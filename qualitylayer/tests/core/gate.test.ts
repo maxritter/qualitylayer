@@ -731,7 +731,11 @@ describe("the one gate before any code", () => {
     expect(await before()).toBeUndefined()
     // The planner changes the Plan and opens the gate again: no reviewer read that change.
     await writePlan(mem, task, `${PLAN}\n`.replace("--version", "--version (short -v)"))
-    expect((await open(mem.ctx, task, DOC)).ok).toBe(true)
+    const again = await open(mem.ctx, task, DOC)
+    expect(again).toMatchObject({
+      ok: true,
+      data: { message: expect.stringContaining("`qualitylayer review plan`") },
+    })
     expect((await readGateFile(mem, task)).reviewed).toEqual(first.reviewed)
     expect(await before()).toBe(true)
   })

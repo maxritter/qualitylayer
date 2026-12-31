@@ -35,6 +35,8 @@ export type EnvironmentState = {
   signIn?: { run?: string; open?: string; folder: string }
   /** Worktrees the task named in place of a part's folder. */
   folders?: Readonly<Record<string, string>>
+  /** The files copied into a worktree for it, each with its hash as copied: gone again when it stops. */
+  copied?: Record<string, string>
   usedAt: number
 }
 

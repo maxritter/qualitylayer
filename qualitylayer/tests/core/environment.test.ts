@@ -133,9 +133,17 @@ test("only the commands the person started the task with run, and a changed tree
   )
   await unlink(join(w.cwd, ".env"))
   await writeFile(join(w.cwd, ".env"), "")
-  unwrap(await upThere())
+  // The copy goes with the product, as it came; one that somebody wrote in stays, and so does the original.
+  const copy = join(fix, ".env")
+  expect(JSON.stringify(unwrap(await upThere()))).toContain(copy)
   expect((await part("panel"))?.process?.pid).not.toBe(second?.process?.pid)
   unwrap(await environmentCmd(w.ctx, ["down"]))
+  const left = () => Promise.all([copy, join(w.cwd, ".env")].map((path) => Bun.file(path).exists()))
+  expect(await left()).toEqual([false, true])
+  unwrap(await upThere())
+  await writeFile(copy, "MINE=1\n")
+  unwrap(await environmentCmd(w.ctx, ["down"]))
+  expect(await left()).toEqual([true, true])
   await expect(seen(first?.open)).rejects.toThrow()
 
   // Somebody else took its port in the meantime, on every address of this computer.

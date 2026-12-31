@@ -70,13 +70,13 @@ async function up(ctx: Ctx, task: Task, run: ResolvedFactoryRun, given: readonly
     return bad([failed ?? "It did not start.", log ? `Its whole log: ${log}` : ""].join("\n"))
   }
   const again = await askAgain(ctx, task)
-  return reply(
-    ctx,
-    state,
+  const copied = Object.keys(state.copied ?? {})
+  const words =
     again.length > 0
       ? `It runs. The next \`qualitylayer done\` asks for ${again.join(", ")} again.`
-      : "It runs on the code as it is now.",
-  )
+      : "It runs on the code as it is now."
+  const until = `Copied for it, and removed when it stops: ${copied.join(", ")}`
+  return reply(ctx, state, copied.length > 0 ? `${words}\n${until}` : words)
 }
 
 async function status(ctx: Ctx, task: Task): Promise<Result<unknown>> {

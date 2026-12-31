@@ -24,8 +24,15 @@ export async function sinceRead(
     .readFile(kept)
     .then(JSON.parse)
     .catch(() => ({}))
-  const now: Files = {}
-  for (const path of paths) now[path] = await fileRevision(ctx, join(task.repoRoot, path))
+  // A file that left the change without a changed byte, as others' merged work does when a build moves to
+  // its worktree, did not change since: what every file read before holds now is looked at, too.
+  const before = Object.values(given).flatMap(({ handed, read = {} }) => [handed, read])
+  const held: Files = {}
+  for (const path of new Set([...paths, ...before.flatMap(Object.keys)]))
+    held[path] = await fileRevision(ctx, join(task.repoRoot, path))
+  const holding = (wanted: Iterable<string>): Files =>
+    Object.fromEntries([...wanted].map((path) => [path, held[path] ?? ""]))
+  const now = holding(paths)
   const readOf = (reviewId: string): Files | undefined => {
     const last = given[reviewId]
     return last && answersOf(run, reviewId) > last.answers ? last.handed : last?.read
@@ -33,7 +40,9 @@ export async function sinceRead(
   return {
     moved: (reviewId: string): string[] | null => {
       const read = readOf(reviewId)
-      return read === undefined ? null : movedFiles(read, now)
+      return read === undefined
+        ? null
+        : movedFiles(read, holding(new Set([...paths, ...Object.keys(read)])))
     },
     keep: async (fresh: readonly FactoryReviewAssignment[]): Promise<void> => {
       if (fresh.length === 0) return

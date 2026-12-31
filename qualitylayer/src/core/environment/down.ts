@@ -1,6 +1,7 @@
 // Stops a task's environment, and keeps its logs small while it runs.
 
 import type { Ctx } from "../../ctx.ts"
+import { removeCopies } from "./place.ts"
 import { capLog, endProcess } from "./process.ts"
 import {
   type EnvironmentState,
@@ -31,6 +32,8 @@ export async function environmentDown(
       delete part.process
       if (part.state !== "failed") part.state = "waiting"
     }
+    await removeCopies(state.copied)
+    delete state.copied
     delete state.starting
     await writeEnvironment(ctx, runtimeDir, state)
   })

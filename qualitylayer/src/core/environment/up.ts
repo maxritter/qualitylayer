@@ -51,7 +51,8 @@ async function startOwn(at: Starting, part: FactoryEnvironmentPart): Promise<str
   const row = rowOf(state, part)
   const folder = await folderOf(at, part)
   row.folder = folder
-  await copyInto(ctx, spec.copy, folder, project)
+  state.copied ??= {}
+  await copyInto(ctx, spec.copy, folder, project, state.copied)
   const tree = await treeOf(ctx, folder)
   const address = filled(part.ready, state, part.id)
   const { runsAs } = commandOf(at, part, folder)
@@ -141,6 +142,7 @@ function beginning(
   return {
     starting: process.pid,
     ...(Object.keys(named).length > 0 ? { folders: named } : {}),
+    ...(before?.copied ? { copied: before.copied } : {}),
     parts: spec.parts.map(({ id, shared }) => {
       const { why: _, ...kept } = before?.parts.find((part) => part.id === id) ?? {}
       return { ...kept, id, ...(shared ? { shared: true as const } : {}), state: "waiting" }

@@ -20,6 +20,7 @@ import { roundLimits } from "../../src/core/factory-runtime/round-contract.ts"
 import { settledRecords } from "../../src/core/factory-runtime/settled.ts"
 import { stageFindingId } from "../../src/core/factory-runtime/stage-findings.ts"
 import { stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
+import { fileRevision } from "../../src/core/git/entry-revision.ts"
 import { stopProof } from "../../src/core/stop/proof.ts"
 import { finalStop } from "../../src/core/stop/stops.ts"
 import { gateKeyOf } from "../../src/core/task/factory-transition.ts"
@@ -478,6 +479,16 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   await Bun.write(join(w.cwd, "tmp/loans.db"), "1\n")
   await Bun.write(answer, "bug high greet.ts:1 greets nobody by name\n")
   unwrap(await handIn(reading))
+  // A file read before that is no part of the change now, and holds the same, did not change: a build
+  // that moved to its worktree leaves other people's merged work behind.
+  await Bun.write(join(w.cwd, ".git/info/exclude"), "theirs.ts\n")
+  await Bun.write(join(w.cwd, "theirs.ts"), "merged()\n")
+  const kept = join((await w.load(slug)).runtimeDir, "review-files.json")
+  const given = await Bun.file(kept).json()
+  const theirs = await fileRevision(w.ctx, join(w.cwd, "theirs.ts"))
+  for (const each of Object.values<{ handed: Record<string, string> }>(given))
+    each.handed["theirs.ts"] = theirs
+  await Bun.write(kept, JSON.stringify(given))
   const reread = await done()
   expect(reread).toMatchObject({ kind: "review", start: [{ name: "Tone review" }] })
   expect(reread.say).toContain("Changed since the last round: tmp/loans.db\n")

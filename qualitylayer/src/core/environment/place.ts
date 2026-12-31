@@ -3,7 +3,7 @@
 
 import { createHash } from "node:crypto"
 import { constants } from "node:fs"
-import { copyFile, mkdir, realpath, stat } from "node:fs/promises"
+import { copyFile, mkdir, readFile, realpath, stat, unlink } from "node:fs/promises"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryEnvironmentPart } from "../../factory-contracts.ts"
@@ -61,6 +61,11 @@ export async function ownFolder(
   return inside(at.root, at.within)
 }
 
+const hashOf = async (path: string): Promise<string> =>
+  createHash("sha256")
+    .update(await readFile(path))
+    .digest("hex")
+
 /** The code a folder holds; undefined outside Git. */
 export async function treeOf(ctx: Ctx, folder: string): Promise<PartState["tree"]> {
   const root = await ctx.git.topLevel(folder)
@@ -77,12 +82,14 @@ export async function treeOf(ctx: Ctx, folder: string): Promise<PartState["tree"
 /**
  * Copies the files Git ignores into a worktree that lacks them, never as a link and never over a file.
  * One the project's checkout lacks too is an error; another repository than `own` may do without.
+ * `copied` takes down what was copied.
  */
 export async function copyInto(
   ctx: Ctx,
   paths: readonly string[],
   folder: string,
   own: string,
+  copied: Record<string, string>,
 ): Promise<void> {
   const root = await ctx.git.topLevel(folder)
   if (root === null || paths.length === 0) return
@@ -106,7 +113,14 @@ export async function copyInto(
       throw new Error(`Git does not ignore ${path}, so a copy of it would end in the change.`)
     await mkdir(dirname(target), { recursive: true })
     await copyFile(source, target, constants.COPYFILE_EXCL)
+    copied[target] = await hashOf(target)
   }
+}
+
+/** Takes the copies away again. One that was changed since is somebody's work and stays. */
+export async function removeCopies(copied: Readonly<Record<string, string>> = {}): Promise<void> {
+  for (const [path, hash] of Object.entries(copied))
+    if ((await hashOf(path).catch(() => null)) === hash) await unlink(path)
 }
 
 const SECRET_MIN = 8

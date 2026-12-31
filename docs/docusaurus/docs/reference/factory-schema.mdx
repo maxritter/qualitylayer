@@ -127,7 +127,7 @@ It checks `benchmarks/` and `scorers/` folders against their schema and does not
 | `parts.<id>.open` | The address to look at. Default: the start page of `ready` |
 | `parts.<id>.shared` | `true` for one that serves every task on this computer, such as containers. QualityLayer starts it where it does not answer and never stops it. Only a shared part names its `port` |
 | `parts.<id>.reloads` | `true` when it takes up changed code by itself. Any other part starts again after a fix |
-| `copy` | Files Git ignores that a new worktree lacks, such as `.env`. They are copied from your project's own checkout, where each has to be a real file and no link |
+| `copy` | Files Git ignores that a new worktree lacks, such as `.env`. They are copied from your project's own checkout, where each has to be a real file and no link, and removed again when the product stops |
 | `signIn` | `run`: a command that prints a token. `open`: the address to sign in at. Reviewers are told both; QualityLayer runs neither. Never write a password or token into the file |
 
 The parts start one after the other, in the order of the file. A factory with `runs: background` cannot have an environment.

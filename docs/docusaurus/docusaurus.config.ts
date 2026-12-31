@@ -13,7 +13,7 @@ const lightCode: typeof prismThemes.github = {
 
 const config: Config = {
   title: "QualityLayer",
-  tagline: "Guides and reference for QualityLayer: source-available software factories as code, with you in the loop",
+  tagline: "Guides and reference for QualityLayer: a source-available software factory as code, with you in the loop",
   favicon: "img/favicon.png",
 
   url: "https://qualitylayer.dev",
@@ -91,7 +91,7 @@ const config: Config = {
       {
         name: "keywords",
         content:
-          "QualityLayer, software factory, source-available, human in the loop, coding agents, SDLC, shift left, planning, QualityLayer App, Claude Code, Codex, independent review",
+          "QualityLayer, software factory, ai software factory, software factory as code, source-available, human in the loop, coding agents, SDLC, shift left, planning, QualityLayer App, Claude Code, Codex, independent review",
       },
       { property: "og:image:alt", content: "QualityLayer, quality by design: software factories as code, with you in the loop. Three steps: Plan, Implement, Verify. You approve the Plan and finished work; agents build, test and check." },
       { name: "twitter:card", content: "summary_large_image" },

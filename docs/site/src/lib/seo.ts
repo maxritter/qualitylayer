@@ -4,7 +4,7 @@ import { FILMS } from "./films.ts";
 import { BUSINESS, formatPrice, INDIVIDUAL, TRIAL_DAYS } from "./pricing.ts";
 
 export const PUBLIC_PAGES = {
-  "/": { title: "QualityLayer | Source-available software factory", description: SHARE_DESCRIPTION },
+  "/": { title: "QualityLayer | Software factory as code for coding agents", description: SHARE_DESCRIPTION },
   "/pricing": {
     title: "QualityLayer pricing: buy it once, or pay per seat",
     description: `QualityLayer costs ${formatPrice(INDIVIDUAL.once)} once for one person, with a year of updates. Companies pay ${formatPrice(BUSINESS.monthly)} a seat a month. Try everything for ${TRIAL_DAYS} days first.`,

@@ -34,7 +34,7 @@ export const SLOGAN = "Software factories as code, with you in the loop";
 /** The brand line, shown with the mark above the slogan (Max, 2026-10-19). Kept out of titles and keywords: alone it does not say what the product is. */
 export const BRAND_LINE = "Quality by design";
 /** The sentence shown when the site is shared or listed in search; also rendered at build time. */
-export const SHARE_DESCRIPTION = "Plan, implement and verify software with Claude Code, Codex and other coding agents. Source-available, with open-source factories.";
+export const SHARE_DESCRIPTION = "Software factory as code for Claude Code, Codex and other coding agents. Runs locally, with you in the loop. Source-available, with open-source factories.";
 /** The long video beside the short film: the hero's second watch action. Facts about it live in deep-dive.ts. */
 export const DEEP_DIVE = { label: "Deep dive", title: "Inside QualityLayer", href: "/inside" };
 

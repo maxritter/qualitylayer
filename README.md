@@ -12,7 +12,7 @@
 
 <h1>QualityLayer<br><sub>Software factories as code, with you in the loop</sub></h1>
 
-**Runs locally, on top of the coding agents and subscriptions you already have.**<br>
+**A software factory that runs locally, on top of the coding agents and subscriptions you already have.**<br>
 You approve the plan and the result. Your agents write, test and review the code in between.
 
 <p><picture>

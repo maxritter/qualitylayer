@@ -1,7 +1,7 @@
 {
   "name": "QualityLayer",
   "short_name": "QualityLayer",
-  "description": "Software factories as code, with you in the loop.",
+  "description": "Software factory as code for coding agents, with you in the loop.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

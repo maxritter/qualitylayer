@@ -45,7 +45,7 @@ const READY_HANDLERS = {
     await page.frameLocator('[data-testid="artifact-page-frame"]').getByText("How a request travels", { exact: true }).waitFor({ state: "visible" });
   },
   board: async (page, phone) => {
-    const idea = page.getByText("Export a month of invoices at once", { exact: true });
+    const idea = page.getByRole("button", { name: /Export a month of invoices at once/ });
     await idea.waitFor({ state: "visible" });
     if (phone) {
       await idea.click();

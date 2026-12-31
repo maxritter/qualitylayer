@@ -80,7 +80,7 @@ A pull request [in a second repository](../steps/pull-request.mdx#two-repositori
 | `sections` | On the `plan` stage: the building blocks and your own sections the Plan shows, as in the example below |
 | `parallel` | Reviews handed to fresh reviewers in this stage. When you or the factory named another agent for a review, QualityLayer starts that agent itself, read-only. With **Second opinion** on in Settings it also does so for a review that asks for another model family. One whose `when` does not hold is not needed; one whose `mode` is `off` is not run |
 | `needs` | `environment`: every review of this stage, and its agent, use the [running product](#environment). On a review of its own it counts for that one. The commands of a `suite` run without it |
-| `loop` | `{ maxRounds: number \| null, onBlocked: "ask" \| "handback" \| "stop" }`. Without it there is no limit; a background factory needs one where a stage leads back by itself |
+| `loop` | `{ maxRounds: number \| null, onBlocked: "ask" \| "handback" \| "stop" }`. It stands on the stage that leads back. Without it there is no limit; a background factory needs one where a stage leads back by itself |
 | `memory` | `"off"` \| `"read-only"` \| `"auto"` \| `{ read, capture, maintain }`: what the agent may do with lessons in this stage. `"auto"` leaves it to Settings; no value allows more than Settings do |
 | `blocks` | [Building blocks](../factories/components.mdx) whose words your agent gets in this stage. A `build-block` or `verify-block` is always your own: a `component.yaml`, and a `prompt.md` when its `description` is not enough |
 
@@ -178,6 +178,19 @@ Look for what the plan misses. Change nothing.
 With two or three readers, each also answers the others' findings once. One that is not set up on this computer is named in the Plan, and the others count. For a single task, `qualitylayer task set planners=<agent:model>,…` names others while it is planned, or the same ones to read a changed Plan again. They read it with the same brief.
 
 A reviewer's worker can name who stands in with `fallback: [{ agent: codex, model: gpt-6.3-astra }]`, next to its `pin`. The stand-in reads when the pinned agent is not set up, is signed out or stops without a verdict, and the review's record says why. The same holds where several read a Plan: without a stand-in, the others count. The Plan names everyone who did not read it, with the reason.
+
+## Where a stage leads {#edges}
+
+`to:` takes the name of the next stage, or a list of entries, each with a `stage`, a `when` in plain words and the `fact` that decides. `end` finishes the run. [A whole example](../factories/index.mdx#branches) shows a branch and a loop.
+
+| `fact` | Taken when |
+| --- | --- |
+| `gate.approved`, `gate.changes-requested`, `gate.skipped` | You approved, asked for changes, or that approval is set to Skip. Name the approval with `gate` |
+| `suite.passed`, `suite.failed` | Every required check of the stage's `suite` passed, or one failed |
+| `suite.incomplete` | A required check could not run. Without this entry the run takes `suite.passed` |
+| `reviews.clear`, `reviews.blocking` | No blocking finding is left, or one needs a fix |
+| `publish.done`, `publish.declined` | You let the pull request open, or left it. Name the approval with `gate` |
+| none | Always |
 
 ## Example: thin overlay extending `ql/standard` {#example-overlay}
 

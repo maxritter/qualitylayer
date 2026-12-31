@@ -5,7 +5,7 @@ mdx:
   format: mdx
 ---
 
-import { Card, CardGroup, Steps, Step, NextSteps } from "@site/src/components/kit";
+import { Card, CardGroup, Screenshot, Steps, Step, NextSteps } from "@site/src/components/kit";
 
 A factory is a YAML file in your repository, or on your computer [for every repository](/docs/factories/authoring#personal). It names the stages a change goes through, the checks and reviews between them, and where you approve. The **Standard factory** (`Plan → Implement → Verify`) needs no file; for anything else, start from a blueprint. Your agent ends every stage the same way, with `qualitylayer done`: QualityLayer then runs that stage's checks and reviews and names the next one.
 
@@ -14,7 +14,7 @@ A factory is a YAML file in your repository, or on your computer [for every repo
 | Feature | Standard factory (`ql/standard`) | Custom factory (`.qualitylayer/factories/<name>/factory.yaml`) |
 | --- | --- | --- |
 | Setup | Works out of the box | YAML file committed in Git |
-| Stages | Plan, Implement, Verify | Any ordered or branching graph |
+| Stages | Plan, Implement, Verify | Your own, with [branches and loops](#branches) |
 | Checks & reviews | Project checks, security scans, auto reviews | Custom suites, parallel reviews |
 | Sharing | Local defaults per computer | Shared automatically on `git pull` |
 | Agent roles | Defaults from **Settings › Models** | Each person binds their own CLIs locally |
@@ -112,6 +112,48 @@ blueprint:
 | `parallel`, `concurrency` | check suite | Run independent checks at once, up to `concurrency.max` |
 
 When the work needs other stages, start from another [blueprint](#blueprints).
+
+## Branches and loops {#branches}
+
+A factory is a graph: each stage names where the work goes next under `to:`. With several entries, the result of the stage decides which one it takes. An entry that names an earlier stage is a loop.
+
+This copy of **Feature delivery** sends a failed check to a small Repair stage instead of back to Implement, and tries a migration only when the change has one:
+
+```yaml
+blueprint:
+  extends: ql/blueprint/delivery
+  stages:
+    simplify:
+      to: migration
+    migration:                    # skipped unless a migration changed
+      displayName: Try the migration
+      worker: lead
+      prompt: Run the migration and its rollback on a scratch database.
+      to: checks
+      x-qualitylayer:
+        surface: stage
+        when: { changed: ["**/migrations/**"] }
+    checks:
+      to:                         # a branch: the result decides
+        - stage: repair
+          when: A required check failed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: reviews
+          when: Every required check passed.
+          x-qualitylayer: { fact: suite.passed }
+    repair:
+      displayName: Repair
+      worker: lead
+      prompt: Fix only what the failed check names.
+      to: checks                  # a loop: the checks run again
+      x-qualitylayer: { surface: stage, loop: { maxRounds: 3, onBlocked: ask } }
+```
+
+<Screenshot name="factory-branches" alt="The Blueprint of this factory: Pre-PR Checks lead to Repair when a check failed and to Parallel Reviews when they pass, and Repair leads back to the checks" />
+
+After three repairs the run waits for you. The App draws every factory like this under **Blueprint**. The words after `when:` in an entry are for people; the `fact` decides ([all facts](/docs/reference/factory-schema#edges)).
+
+One stage runs at a time. Inside a stage, checks and reviews can run at once.
 
 ## Building blocks {#building-blocks}
 

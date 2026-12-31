@@ -128,15 +128,13 @@ type StopAt = {
   step: NonNullable<Awaited<ReturnType<typeof activeAutonomousStep>>>
   slug: string
   work: string
-  /** The turn goes on because this guard sent it on; null where the agent's hook does not say. */
-  again: boolean | null
+  /** The turn goes on because this guard sent it on, as far as the agent's hook says so. */
+  again: boolean
 }
 
 /** Claude Code, Codex, Grok and Copilot send the first of these, Antigravity the second, the others none. */
-function goesOn(payload: Record<string, unknown>): boolean | null {
-  const said = payload.stop_hook_active ?? payload.continuation_active
-  return typeof said === "boolean" ? said : null
-}
+const goesOn = (payload: Record<string, unknown>): boolean =>
+  (payload.stop_hook_active ?? payload.continuation_active) === true
 
 /** The decision inside an unfinished step. An agent that may be waiting is asked once, never called stopped. */
 function decide(state: StopGuardState, at: StopAt): StopGuardDecision {
@@ -145,10 +143,10 @@ function decide(state: StopGuardState, at: StopAt): StopGuardDecision {
     unsure ? { action: "allow", reason: "own-background-work" } : { action: "allow", reason, halt }
   if (state.off !== null)
     return stops(`person-${state.off}`, { kind: state.held ? "asked" : "answered" })
-  // It was asked in this turn whether it waits, and ending the turn again is the answer: what its
-  // command records meanwhile is no reason to ask once more. Where no hook says that the turn goes on,
-  // the agent's own work since then does: a server it forgot never ends a build it went on with.
-  if (unsure && state.askedWait !== null && (again ?? state.askedWait === work))
+  // It was asked whether it waits, and ending the turn again is the answer, in every later turn too:
+  // what its command records meanwhile is no reason to ask once more. Only its own work since then is:
+  // a server it forgot never ends a build it went on with.
+  if (unsure && state.askedWait !== null && (again || state.askedWait === work))
     return stops("waits", { kind: "unfinished" })
   if (state.record !== null && state.record !== record) state.continuations = 0
   if (state.continuations >= MAX_CONTINUATIONS_PER_TURN)
@@ -189,7 +187,7 @@ async function decideInStep(
   // question costs a turn with the whole context.
   if (open === "work" || (unsure && task.factory?.background))
     return { action: "allow", reason: "own-background-work" }
-  const progress = await richWorkflowProgress(ctx, task, unsure)
+  const progress = await richWorkflowProgress(ctx, task)
   return mutateState(ctx, task, session, (state) =>
     decide(state, {
       ...progress,

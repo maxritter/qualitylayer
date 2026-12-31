@@ -66,7 +66,6 @@ async function hashWorkingTree(
   ctx: Ctx,
   repoRoot: string,
   digest: ReturnType<typeof createHash>,
-  counts: (path: string) => boolean,
 ): Promise<void> {
   const [head, status] = await Promise.all([
     ctx.git.run(repoRoot, ["rev-parse", "HEAD"]).catch(() => ({ code: 1, stdout: "" })),
@@ -80,9 +79,8 @@ async function hashWorkingTree(
   if (status.code !== 0 || !status.stdout) return
   const entries = status.stdout.split("\0").filter(Boolean)
   digest.update("status:").update(status.stdout)
-  const changed = entries.map((entry) => entry.slice(3)).filter(counts)
   hashChangedFiles(
-    changed.map((rel) => join(repoRoot, rel)),
+    entries.map((entry) => join(repoRoot, entry.slice(3))),
     digest,
   )
 }
@@ -92,14 +90,12 @@ async function hashWorkingTree(
  * records, gate/question state, and dirty working-tree files. `record` is all of it but the working
  * tree: what the workflow itself knows of the task, and what its sessions edited.
  *
- * With a command of its own still open, a file that only grew may be that command's output: then the
- * files count by name, and by their contents only where the task's sessions edited them. `work` is that
- * part alone, with when they edited: what the agent did, and never what its command recorded.
+ * `work` is only what the task's sessions edited, with when they did: what the agent did, and never
+ * what a command of its own that still runs wrote or recorded.
  */
 export async function richWorkflowProgress(
   ctx: Ctx,
   task: Task,
-  backgroundOpen = false,
 ): Promise<{ record: string; fingerprint: string; work: string }> {
   const [base, verifyMode, gate, question, batch] = await Promise.all([
     intentProgress(ctx, task),
@@ -131,6 +127,6 @@ export async function richWorkflowProgress(
   )
   const work = edits.digest("hex")
   const record = digest.copy().update(`edits:${work}`).digest("hex")
-  await hashWorkingTree(ctx, task.repoRoot, digest, (path) => !backgroundOpen || edited.has(path))
+  await hashWorkingTree(ctx, task.repoRoot, digest)
   return { record, fingerprint: digest.digest("hex"), work }
 }

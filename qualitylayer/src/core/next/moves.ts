@@ -35,8 +35,11 @@ export type MoveState =
   | { stage: "none" }
   | { stage: "chat" }
   | { stage: "plan"; gate: PlanGate }
-  /** `started`: a session builds it; `theirs`: another session than this one; `here`: this one will. */
-  | { stage: "implement"; started: boolean; theirs?: true; here?: true }
+  /**
+   * `started`: a session builds it; `theirs`: another session than this one; `here`: this one will;
+   * `left`: where its checklist stands, while something on it is not ticked. It says, it never holds.
+   */
+  | { stage: "implement"; started: boolean; theirs?: true; here?: true; left?: string }
   | { stage: "verify"; mode: VerifyMode; waiting?: "question"; theirs?: true }
   /** `request`: what the pull request they asked for needs; `done`: nothing is left to run. */
   | { stage: "shipped"; done?: boolean; request?: RequestStep }
@@ -54,7 +57,7 @@ const DONE: Move = {
 }
 const TAKE: Move = {
   command: "qualitylayer task takeover",
-  does: "this session works on the task: its text, where you do not have it",
+  does: "the task's text again, for example after a shortened conversation; a session new to the task takes it on with this",
   by: "agent",
 }
 const wait = (does: string, by: Move["by"] = "person"): Move => ({

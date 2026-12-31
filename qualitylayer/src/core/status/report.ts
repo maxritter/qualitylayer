@@ -140,7 +140,7 @@ export type StatusReport = {
     findings: number | null
     line: string | null
   } | null
-  /** How many items wait for the person in this task. */
+  /** How many items wait for the person in this task, for the band; never what is left to build. */
   open_items: number
   /** Whether the task stands in Home's Needs you, with the App's words for it; null when it does not. */
   needs_you: { words: string } | null

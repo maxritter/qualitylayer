@@ -7,6 +7,8 @@ import { realLocation } from "../install/manifest.ts"
 import { readJson, type Stored } from "./project-config.ts"
 
 const PROJECT_ID_RE = /^[a-f0-9]{24}$/
+/** A checkout that only ever queued edits never wrote where it stands; its queue is dead after a week. */
+const QUEUE_ONLY_MS = 7 * 24 * 60 * 60 * 1000
 const REPORT_FILES = ["structure.json", "duplication.json", "metrics.json", "lint.json"] as const
 
 export class QualityStoreFullError extends Error {
@@ -45,10 +47,9 @@ async function readFolderMeta(
     const at = stored.report.capturedAt ?? 0
     if (at > updatedAt) updatedAt = at
   }
-  if (updatedAt === 0) {
-    const info = await ctx.fs.stat?.(folder).catch(() => null)
-    updatedAt = info?.mtimeMs ?? 0
-  }
+  if (updatedAt === 0)
+    for (const path of [folder, join(folder, "hooks")])
+      updatedAt = Math.max(updatedAt, (await ctx.fs.stat?.(path).catch(() => null))?.mtimeMs ?? 0)
   return { root, updatedAt }
 }
 
@@ -74,7 +75,12 @@ export async function pruneQualityProjects(
       continue
     }
     const { root, updatedAt } = await readFolderMeta(ctx, folder)
-    if (root !== null && !(await ctx.fs.exists(root))) {
+    const gone =
+      root === null
+        ? ctx.clock.now() - updatedAt > QUEUE_ONLY_MS &&
+          !(await ctx.fs.exists(join(folder, "controls.json")))
+        : !(await ctx.fs.exists(root))
+    if (gone) {
       await ctx.fs.remove(folder)
       removedGone++
       continue

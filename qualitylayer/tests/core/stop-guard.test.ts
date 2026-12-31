@@ -180,9 +180,10 @@ test.concurrent("an agent with its own command open is asked once whether it wai
       await Bun.write(checks, `- T1 passed ${JSON.stringify(said)}\n`)
       expect(await stop(true, said), JSON.stringify(said)).toBe("")
     }
-    // A new turn is no answer: with news on record it is asked again.
+    // A later turn that only looked after its command waits as before, whatever was recorded or written.
     await Bun.write(checks, "- T2 passed\n")
-    expect(await stop(true, { stop_hook_active: false })).toContain(asks)
+    await writeFile(join(f.repo, "second-run.log"), "1\n")
+    expect(await stop(true, { stop_hook_active: false })).toBe("")
     // QualityLayer's own checks always end: nothing is asked.
     await writeFile(join(f.repo, "feature.ts"), "export const v = 5\n")
     const own = [{ ...command, command: "qualitylayer check steps" }]

@@ -6,6 +6,8 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { doneCmd } from "../../src/cli/commands/done.ts"
 import { slicesOf } from "../../src/core/docs/slices.ts"
+import { noteBuilder } from "../../src/core/done/build.ts"
+import { compass } from "../../src/core/next/compass.ts"
 import { writeStepFiles } from "../../src/core/stop/step-files.ts"
 import { stepPages } from "../../src/server/step-pages.ts"
 import { approve, cleanWorlds, planned, unwrap, world } from "../helpers/stopWorld.ts"
@@ -59,6 +61,13 @@ test("slices are read however the agent writes them, and stay its own when Quali
   const slices = "## 1. The flag\n\nIt prints  the version.\n\n- [x] Read it\n- [ ] Print it"
   await writeFile(file, slices)
   await writeFile(join(w.cwd, "app.ts"), "export const version = '1.2.3'\n")
+  // `next` says where the list stands, for an agent whose conversation was shortened.
+  await noteBuilder(w.ctx, await w.load(task.slug))
+  const { message, moves } = unwrap(await compass(w.ctx))
+  expect(message).toEndWith(
+    `1 of 2 tasks in \`docs/plans/${task.slug}/02-implement.md\` are not ticked, the first: "Print it" (1. The flag).`,
+  )
+  expect(moves.map(({ command }) => command)).toContain("qualitylayer done")
   // `done` runs with a task still open, says nothing of it and keeps the text.
   const reply = JSON.stringify(unwrap(await doneCmd(w.ctx, [])))
   expect(reply).not.toMatch(/slice|02-implement|Print it/i)

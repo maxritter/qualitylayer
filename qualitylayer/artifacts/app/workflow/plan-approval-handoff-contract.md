@@ -16,7 +16,8 @@ A terminal opened beside the task shares its checkout. Only a run bound to the t
 
 - Only the person. A message that only asks something frees that turn until the agent's next workflow command. A stop, “wait until …” or an interrupt holds until the person sends the agent on, by a message or in the App. What arrives meanwhile stays queued.
 - A turn that ends by itself in the middle of Implement or Verify is sent on (`src/core/run/stop-guard.ts`). Every such message tells the agent to end its turn if the person asked it to stop. The limits: twice for the same state, and six times since the person's last message or since the task's own record last moved.
-- A turn that ends while the agent's own helper or workflow still runs is a wait. For an open command the agent is asked once whether it waits for it. Neither shows the build as stopped.
+- A turn that ends while the agent's own helper or workflow still runs is a wait. For an open command the agent is asked once whether it waits for it, and in later turns again only after it edited something itself: a server left running looks the same as a test run. Neither shows the build as stopped.
+- `next` names the first task of the checklist that is not ticked, and how many there are. Nothing depends on it.
 - A question in the agent's chat, an open need, a running second opinion and the open review are the person's or somebody else's turn: nothing is sent.
 - A planner may stop before the build where its approval goes to a fresh session or the person picks the place.
 

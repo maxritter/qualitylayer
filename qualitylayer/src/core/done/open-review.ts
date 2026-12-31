@@ -81,7 +81,7 @@ function staysOpen(facts: StopFacts | null, opened: boolean): string {
   return [
     also,
     block(
-      'This stays open. Tell them each with its reason, before they decide. One you fixed meanwhile: `qualitylayer done --fixed "<the id you left it by>"`.',
+      'This stays open. Tell them each with its reason, before they decide. One you fixed meanwhile: `qualitylayer done --fixed "<the id you left it by>"`; it is read again before the review opens once more.',
       left,
     ),
     block(

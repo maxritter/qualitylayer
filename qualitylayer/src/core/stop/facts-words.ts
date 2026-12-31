@@ -43,23 +43,11 @@ export function openChecks({
   ]
 }
 
-const MAX = { words: 160, named: 3 }
-const short = (text: string): string =>
-  text.length > MAX.words ? `${text.slice(0, MAX.words).trimEnd()}…` : text
-
 /** Everything that stays open, each with its reason: what is left, and the checks that are still red. */
 export const openThings = ({ left = [], red }: Pick<Counted, "left" | "red">): string[] => [
   ...left.map(withReason),
   ...red.map(({ name, why }) => `\`${name}\` is red. ${why}`),
 ]
-
-/** The same in the one line above a page: the first ones, cut to a line's length. */
-function namedOpen(facts: Counted): string {
-  const all = openThings(facts)
-  const more = all.length - MAX.named
-  const named = all.slice(0, MAX.named).map((each) => `. ${short(each).replace(/\.$/, "")}`)
-  return `${named.join("")}${more > 0 ? `. And ${more} more left open` : ""}`
-}
 
 /** That the checks and proofs ran with files the change does not hold; empty where they did not. */
 export const besideWords = ({ beside = [] }: Pick<Counted, "beside">): string =>
@@ -168,8 +156,8 @@ export function factsWords(
   const beside = [...alsoSaid(facts), ...(smaller > 0 ? [many(smaller, "smaller finding")] : [])]
     .map((each) => `. ${each}`)
     .join("")
-  if (open.length > 0)
-    return `${[...lead, ...open].join(", ")}${changed.join("")}${beside}${namedOpen(facts)}`
+  // What is left open is counted here: the page above says it in the reader's words, the records whole.
+  if (open.length > 0) return `${[...lead, ...open].join(", ")}${changed.join("")}${beside}`
   const passed = checks !== null && checks.passed > 0 ? ["all checks passed"] : []
   return `${[...lead, ...passed].join(" · ")}${beside}`
 }

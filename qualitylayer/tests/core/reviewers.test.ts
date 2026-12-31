@@ -176,9 +176,12 @@ test.concurrent("a review of an empty change says that nothing was changed", asy
 
 test.concurrent("a finding left open and a reviewer that never answers reach the person with their reasons", async () => {
   const w = await built({ independentReview: { enabled: true, mode: "auto" } }, "src/auth/login.ts")
-  const { start = [] } = await w.done()
+  const { start = [], say: due } = await w.done()
   const [first, second] = start
   expect(start.map(({ name }) => name)).toEqual(["Independent review", "Security review"])
+  // The task's text is long gone by now: how the person's page is drawn comes when it is due.
+  const pageDue = "`qualitylayer artifact new page-verify`) is the pull request"
+  expect(due).toContain(pageDue)
   const bug = "bug src/main.ts:4 the greeting is doubled"
   const hole = "bug security src/names.ts:7 the name goes into the SQL as it is"
   // A pass beside words nobody can sort proves nothing.
@@ -199,6 +202,7 @@ test.concurrent("a finding left open and a reviewer that never answers reach the
   expect(waiting).toMatchObject({ kind: "review", start: [] })
   const id = /^(review:\S+) · Security review/.exec(waiting.atWork?.[0] ?? "")?.[1] ?? ""
   expect(waiting.say).toContain("--leave")
+  expect(waiting.say).not.toContain(pageDue)
 
   const found = await w.done("--leave", id, "--why", "The model declined it.")
   const [plainly = "", security = ""] = (found.missing ?? []).map(({ id: open }) => open)
@@ -206,6 +210,7 @@ test.concurrent("a finding left open and a reviewer that never answers reach the
   await w.done("--leave", plainly, "--why", "They asked for it twice.")
   const opened = await w.done("--leave", security, "--why", "The driver has no other way.")
   expect(opened.kind).toBe("ready")
+  expect(opened.say).toContain(pageDue)
   const task = await w.load(w.slug)
   const request = await describeChange(w.ctx, task)
   for (const text of [opened.say, await w.page(), request]) {

@@ -28,6 +28,7 @@ import { appendEvent, type Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { receiptPath, recordProven } from "../verification.ts"
 import { overWithoutThem } from "./over-without-them.ts"
+import { pageToDraw } from "./page-to-draw.ts"
 import { pointStates } from "./points.ts"
 import { BUILT_HERE } from "./reviews.ts"
 import { ownRounds } from "./rounds.ts"
@@ -147,7 +148,9 @@ export async function openReview(
   return ok({
     task: task.slug,
     kind: "ready",
-    say: `${words.join(" ")}${staysOpen(facts, opened)}`,
+    say: [`${words.join(" ")}${staysOpen(facts, opened)}`, opened && (await pageToDraw(ctx, task))]
+      .filter(Boolean)
+      .join("\n\n"),
     ...(outside ? { wait: GATE_WAIT } : {}),
     ...(chat?.chat_questions ? { chat_questions: chat.chat_questions } : {}),
   })

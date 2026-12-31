@@ -7,6 +7,7 @@ import { finalStop } from "../stop/stops.ts"
 import type { Task } from "../task/store.ts"
 import { leftNow } from "./left-open.ts"
 import { missingItems, openPoints } from "./missing.ts"
+import { pageToDraw } from "./page-to-draw.ts"
 import type { Proven } from "./proof.ts"
 import { missingReply, reviewReply, waitingReply } from "./replies.ts"
 import { review, reviewersDue } from "./reviewers.ts"
@@ -47,7 +48,12 @@ export const commandsFound: Step = async (ctx, { task, proven }) => {
 export const reviewed: Step = async (ctx, { task }) => {
   const read = await review(ctx, task)
   if (!read.ok) return read
-  const reading = reviewReply(task, read.data, await pageItem(ctx, task))
+  const reading = reviewReply(
+    task,
+    read.data,
+    await pageItem(ctx, task),
+    await pageToDraw(ctx, task),
+  )
   if (reading !== null) return ok(reading)
   const open = await openPoints(ctx, task, read.data.open)
   return open.length > 0 || (await pageItem(ctx, task)).length > 0 ? missing(ctx, task, open) : null

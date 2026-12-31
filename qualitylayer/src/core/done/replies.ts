@@ -38,6 +38,7 @@ export function reviewReply(
   task: Task,
   { start, atWork, how, why, moved }: ReviewState,
   page: readonly MissingItem[],
+  toDraw: string,
 ): DoneReply | null {
   if (start.length + atWork.length === 0) return null
   const names = start.map(({ name }) => name).join(", ")
@@ -45,11 +46,13 @@ export function reviewReply(
     start.length > 0
       ? `The checks are done. Now the change is reviewed${why ? `: ${why}` : ""}. Start ${start.length > 1 ? "all of these side by side" : "this one"}: ${names}. ${how}`
       : `Still reading. ${NO_ANSWER}`,
-    "Meanwhile finish the result's page where one is worth it, and leave the code alone.",
+    "Meanwhile leave the code alone.",
     ...page.map(({ what }) => what),
     `Once they have ended, run \`${DONE}\` again.`,
   ]
-  const say = [changedSinceRound(moved), words.join(" ")].filter(Boolean).join("\n\n")
+  const say = [changedSinceRound(moved), words.join(" "), start.length > 0 && toDraw]
+    .filter(Boolean)
+    .join("\n\n")
   return { task: task.slug, kind: "review", say, start, atWork, then_do: DONE }
 }
 

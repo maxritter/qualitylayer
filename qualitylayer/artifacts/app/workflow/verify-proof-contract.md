@@ -7,7 +7,7 @@ One command finishes a build: `qualitylayer done` (`src/core/done/done.ts`). It 
 1. **The person's open comments and requests** are named with whatever else is missing; each one needs an answer.
 2. **The project's checks, the scans and code health** run side by side. Then each point whose command is older than the code runs again. What fails goes back to the agent before anyone reads the change.
 3. **The reviewers that are due** start together. `done` waits for all of them and names what they want changed.
-4. **A page that is broken or older than the code** is named, and can be left with a reason. No page is required.
+4. **A page that is broken or older than the code** is named, and can be left with a reason. No page is required; one that is missing on a big or sensitive change is asked for as the reviewers start.
 5. **What only the person can supply** is asked once all else is done.
 6. **The review opens.** `verify_result` is written there and nowhere else (`open-review.ts`), so no other command can open it past an open finding.
 

@@ -1195,7 +1195,7 @@
         "qualitylayer/src/ui/settings/memory.css"
       ],
       "demo": "/app-demo/#/settings/memory",
-      "note": "The page mounts the App with the demo (build.ts), so it shows what is built."
+      "note": "30 December 2026 (16.1.1): After 16.1.1: the export folder is named after the computer, as it is on disk. The page mounts the App with the demo (build.ts), so it shows what is built."
     },
     "settings-notifications.html": {
       "status": "built",

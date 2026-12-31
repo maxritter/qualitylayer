@@ -323,7 +323,7 @@
                   <thead><tr><th scope="col">Scope</th><th scope="col">Location</th><th scope="col">Sharing boundary</th></tr></thead>
                   <tbody>
                     <tr><td><strong>Factories</strong></td><td><code>.qualitylayer/factories/&lt;name&gt;/</code></td><td>Shared process in Git. Sharing a factory never opts into lesson sharing.</td></tr>
-                    <tr><td><strong>Project lessons</strong></td><td><code>docs/memories/&lt;author&gt;/</code></td><td>Shared lessons, controlled by its own per-project sharing switch.</td></tr>
+                    <tr><td><strong>Project lessons</strong></td><td><code>docs/memories/&lt;computer&gt;/</code></td><td>Shared lessons, controlled by its own per-project sharing switch.</td></tr>
                     <tr><td><strong>Yours</strong></td><td><code>Only on this computer</code></td><td>Outside both. Never enters Git, webhooks, PR text or factory exports.</td></tr>
                   </tbody>
                 </table></div>

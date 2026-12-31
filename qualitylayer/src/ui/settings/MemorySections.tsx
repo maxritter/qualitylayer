@@ -207,7 +207,7 @@ export function MemoryGitBoundaryTable() {
                 <strong>Project lessons</strong>
               </td>
               <td>
-                <code>docs/memories/&lt;author&gt;/</code>
+                <code>docs/memories/&lt;computer&gt;/</code>
               </td>
               <td>Shared lessons, controlled by its own per-project sharing switch.</td>
             </tr>

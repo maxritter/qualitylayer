@@ -1,4 +1,4 @@
-// A stage while agents work in it, of any factory: the build's own page (BuildStage), or the list of what
+// A stage while agents work in it, of any factory: the build's own page (BuildPage), or the list of what
 // they do. It asks nothing itself, and shows a card above the body only for what waits on the person: a
 // stage out of rounds.
 

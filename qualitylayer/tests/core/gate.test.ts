@@ -543,7 +543,9 @@ describe("the one gate before any code", () => {
     const page = (title: string) =>
       `<!doctype html><html><head><title>${title}</title></head><body><p>Artifact</p></body></html>`
     await mem.ctx.fs.writeFile(join(task.dir, "artifacts/screen.html"), page("Screen"))
-    await mem.ctx.fs.writeFile(join(task.dir, "artifacts/aside.html"), page("Aside"))
+    const earlier = '<meta name="ql:changed" content="Wait (>6h) shown">'
+    const asideFile = join(task.dir, "artifacts/aside.html")
+    await mem.ctx.fs.writeFile(asideFile, page("Aside").replace("</head>", `${earlier}</head>`))
     const asTask: Ctx = {
       ...mem.ctx,
       env: {
@@ -569,6 +571,9 @@ describe("the one gate before any code", () => {
     const aside = await show("aside", "Moved the note")
     expect(aside.then_do).toBeUndefined()
     expect(aside.message).not.toContain("plan amend")
+    // The whole earlier note is replaced, also one that holds a `>`.
+    const noted = await mem.ctx.fs.readFile(asideFile)
+    expect(noted).toContain('content="Moved the note"></head>')
     // The note in the shown artifact changes what the approval covers: the reply says so now.
     const after = await show("screen", "New header")
     expect(await approvalCurrent(mem.ctx, task, DOC)).toBe(false)

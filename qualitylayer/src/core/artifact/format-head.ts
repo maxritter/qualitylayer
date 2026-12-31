@@ -1,6 +1,6 @@
 // Writing into the head of an artifact's page: its title and the lines it says about itself.
 
-import { firstTag, type Span, spansOf, tagsOf, withoutSpans } from "../spans.ts"
+import { firstTag, type Span, spansOf, tagEnd, tagSpans, withoutSpans } from "../spans.ts"
 import { attr, escapeAttr, escapeText, headOf, metaContent } from "./format-html.ts"
 
 /** Put `tag` into the head: after `<title>…</title>`, else after `<head>`, else at the top. */
@@ -21,24 +21,11 @@ const behind = (html: string, place: Span | null, tag: string): string =>
 export function withMeta(html: string, name: string, value: string): string {
   const tag = `<meta name="${name}" content="${escapeAttr(value)}">`
   const head = headOf(html)
-  for (const found of tagsOf(head, /<meta\b/i)) {
-    if ((attr(found, "name") ?? "").toLowerCase() !== name.toLowerCase()) continue
-    const at = html.indexOf(found)
-    return `${html.slice(0, at)}${tag}${html.slice(at + found.length)}`
+  for (const { from, to } of tagSpans(head, /<meta\b/i)) {
+    if ((attr(head.slice(from, to), "name") ?? "").toLowerCase() !== name.toLowerCase()) continue
+    return `${html.slice(0, from)}${tag}${html.slice(to)}`
   }
   return intoHead(html, tag)
-}
-
-/** Where a tag ends that began at `from`: a `>` inside its quotes is part of a value. */
-function tagEnd(html: string, from: number): number {
-  let quote = ""
-  for (let at = from; at < html.length; at++) {
-    const char = html[at] ?? ""
-    if (quote !== "") quote = char === quote ? "" : quote
-    else if (char === ">") return at + 1
-    else if (char === '"' || char === "'") quote = char
-  }
-  return -1
 }
 
 /** The page's `<title …>` and where its element ends; null when it has none that is whole. */
@@ -55,12 +42,11 @@ function titleElement(head: string): { open: Span; to: number } | null {
  */
 export function withoutDetails(html: string): string {
   const head = headOf(html)
-  const metas = spansOf(head, /<meta\b/i, ">").filter(({ from, to }) => {
+  const gone = tagSpans(head, /<meta\b/i).filter(({ from, to }) => {
     const name = (attr(head.slice(from, to), "name") ?? "").toLowerCase()
     return name === "description" || name.startsWith("ql:")
   })
   const title = titleElement(head)
-  const gone = metas.map(({ from }) => ({ from, to: tagEnd(head, from) }))
   if (title !== null) gone.push({ from: title.open.from, to: title.to })
   gone.sort((a, b) => a.from - b.from)
   // `withMeta` and `withTitle` put a line break beside the tag they add.

@@ -379,6 +379,7 @@ const ENDLESS = [
     '/* left out "',
     "<meta ",
     "<meta x ql:draft-on ",
+    '<meta a="',
     "<title>",
   ],
   ...["<title ", "<title '", "<head ", "<html ", "<!--", "</body><!--", " data-ql-code={", "<p "],

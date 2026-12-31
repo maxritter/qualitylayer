@@ -1,16 +1,14 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { livenessOf } from "../live/liveness.ts"
 import { readLive } from "../live/read.ts"
 import { projectRuntimeDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
-import { type RunRecord, STOPPED_LABEL, stoppedReason } from "../run/contracts.ts"
-import { plannerExited } from "../run/planner-exit.ts"
 import { listRuns } from "../run/registry.ts"
-import { asksInAgent } from "../task/sides.ts"
 import { loadTask, readSession, type Task } from "../task/store.ts"
+import { heldFor } from "./held.ts"
+import { liveOf } from "./live.ts"
 import { revivesFailedPlan, sameProgress } from "./remote-status.ts"
-import { type BoardCard, type BoardState, REVIEW_STAGE } from "./types.ts"
-import { stageCalls, workflowState } from "./workflow-state.ts"
+import type { BoardCard, BoardState } from "./types.ts"
+import { workflowState } from "./workflow-state.ts"
 
 export { workflowState } from "./workflow-state.ts"
 
@@ -65,19 +63,6 @@ export async function updateProgress(ctx: Ctx, repo: RepoRef, card: BoardCard) {
   if (!info.landed) delete card.landed
   return true
 }
-/**
- * What an open task waits on that its records alone do not say, as Home and the sidebar do: a factory's
- * own stage at its gate or out of fix rounds, or an agent that stopped.
- */
-async function heldFor(ctx: Ctx, repo: RepoRef, card: BoardCard): Promise<string | null> {
-  if (card.state !== "active" || !card.task || card.remote) return null
-  const task = await linkedTask(ctx, repo, card.task)
-  if (!task) return null
-  if (await stageCalls(ctx, task)) return REVIEW_STAGE
-  const run = latestRun(ctx, card.task)
-  const ended = stoppedReason(run?.intent) !== null || (await agentEnded(ctx, task, run))
-  return ended ? STOPPED_LABEL : null
-}
 
 /** The agent that works on the task, or did last: by its own signs, else by the session it recorded. */
 export async function taskAgent(ctx: Ctx, task: Task): Promise<string | undefined> {
@@ -85,26 +70,17 @@ export async function taskAgent(ctx: Ctx, task: Task): Promise<string | undefine
   return signals?.agent ?? (await readSession(ctx, task))?.agent
 }
 
-async function agentEnded(ctx: Ctx, task: Task, run: RunRecord | undefined): Promise<boolean> {
-  const signals = await readLive(ctx, task).catch(() => null)
-  const state = signals === null ? "none" : livenessOf(signals, ctx.clock.now()).state
-  if (state === "stopped") return true
-  // A planner that ended before it gave a sign of its own is known by its run alone.
-  if (state === "turn-end" || state === "permission") return false
-  if (run === undefined || task.stage !== "plan" || asksInAgent(task)) return false
-  const agent = signals?.agent ?? (await readSession(ctx, task))?.agent
-  return plannerExited(run, { session: signals?.sessionId, agent })
+/** An open card as it stands now: held for the person, and what its task does. Shown, never saved. */
+async function showLive(ctx: Ctx, repo: RepoRef, card: BoardCard) {
+  const open = card.state === "active" || card.state === "needs-you"
+  if (!open || !card.task || card.remote) return
+  const task = await linkedTask(ctx, repo, card.task)
+  if (task === null) return
+  const held = card.state === "active" ? await heldFor(ctx, task) : null
+  // A held card still keeps its place for the next start.
+  if (held !== null) Object.assign(card, { state: "needs-you", status: held.status })
+  card.live = await liveOf(ctx, task, held?.since)
 }
-
-/** The task a run works for, also one it was started to make. */
-const taskOf = ({ purpose, task }: RunRecord) =>
-  purpose.kind === "task" ? purpose.task : purpose.kind === "new-task" ? task : undefined
-
-/** A newer run of the task supersedes what an earlier one stopped on. */
-const latestRun = (ctx: Ctx, ref: string) =>
-  listRuns(ctx.home)
-    .filter((run) => taskOf(run) === ref)
-    .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0]
 
 export async function readProgress(ctx: Ctx, repo: RepoRef, state: BoardState) {
   for (const card of state.cards) {
@@ -114,11 +90,7 @@ export async function readProgress(ctx: Ctx, repo: RepoRef, state: BoardState) {
       card.status = "Workflow unavailable"
       continue
     }
-    const held = await heldFor(ctx, repo, card)
-    if (held === null) continue
-    // Shown, never saved: the card still holds its place for the next start.
-    card.state = "needs-you"
-    card.status = held
+    await showLive(ctx, repo, card)
   }
   return state
 }

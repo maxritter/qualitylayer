@@ -1,5 +1,5 @@
 import { MessageSquareText, Send, X } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { focusOpened } from "@/components/ui/first-focus"
 import { AGENT_NAMES, isNativeAgent } from "../../core/agents/ids.ts"
 import { chatRequest } from "../../core/board/ask.ts"
@@ -72,8 +72,10 @@ export function AskAgentButton({ onClick }: { onClick: () => void }) {
 function suggestionsFor(scope: string) {
   if (scope === "Board")
     return [
-      "Which ideas are blocked and why?",
-      "Merge ideas about the same thing without starting work.",
+      "Start the next idea that is ready.",
+      "Split a request into ideas, in the order they depend on each other: ",
+      "Which ideas are duplicates or already done? Tell me before you archive one.",
+      "Plan the next version with me: which ideas go in?",
     ]
   return ["Summarise the evidence on this card.", "Move this idea to the top without starting it."]
 }
@@ -107,6 +109,8 @@ export function AgentRequest({
   const agents = board?.agents?.filter(isNativeAgent) ?? []
   const chosen = agent || agents[0] || ""
   const need = agent || !board ? undefined : agentSetupNeed(board)
+  const field = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => focusOpened(field.current), [])
   const attempt = useRef({ key: "", id: "" })
   const suggestions = suggestionsFor(scope)
   const ready = Boolean(chosen && text.trim()) && !working
@@ -161,7 +165,7 @@ export function AgentRequest({
       </label>
       <p>This Chat can read and update the board in this project. Starting Chat uses agent time.</p>
       <textarea
-        ref={focusOpened}
+        ref={field}
         aria-label="Request"
         rows={4}
         value={text}
@@ -169,7 +173,16 @@ export function AgentRequest({
         onChange={(e) => setText(e.target.value)}
       />
       {suggestions.map((s) => (
-        <button type="button" className="q-link" key={s} onClick={() => setText(s)}>
+        <button
+          type="button"
+          className="q-link"
+          key={s}
+          onClick={() => {
+            setText(s)
+            // One of them ends where the person goes on typing.
+            field.current?.focus()
+          }}
+        >
           {s}
         </button>
       ))}

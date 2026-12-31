@@ -15,6 +15,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { stdinBytes } from "./next.ts"
 import { withWords } from "./shared.ts"
 import { type ParsedTaskStart, parseTaskStartArgs } from "./task-start-args.ts"
+import { namesCardFactory, startOnCard, withCard } from "./task-start-card.ts"
 import { launchContext } from "./task-start-factory.ts"
 import { buildLaunch, startManagedTask, startScriptTask } from "./task-start-launch.ts"
 import {
@@ -77,7 +78,7 @@ async function readInput(
  * task; a script or a person's own terminal (no agent, or `--plan`) gets the task's names and it
  * waits on Home, where `--plan` also asks the local server to start the planning agent.
  * `--from-plan <file|->` starts it from the person's own plan, kept as given; `--design <link|file>`
- * keeps a page someone shared as the task's artifact.
+ * keeps a page someone shared as the task's artifact; `--card <id>` is the idea of the Board it is for.
  */
 export async function startTaskCmd(
   ctx: Ctx,
@@ -86,11 +87,14 @@ export async function startTaskCmd(
 ): Promise<Result<unknown>> {
   const read = await readInput(ctx, words, readStdin)
   if (!read.ok) return read
-  const input = read.data
+  const chosen = await withCard(ctx, read.data)
+  if (!chosen.ok) return chosen
+  const input = chosen.data
   const launched = await launchContext(ctx, input)
-  if (!launched.ok) return launched
+  if (!launched.ok)
+    return input.factoryId === read.data.factoryId ? launched : namesCardFactory(launched, input)
   const { ctx: scoped, said } = launched.data
-  const started = await executeStart(scoped, input)
+  const started = await startOnCard(ctx, input.card, () => executeStart(scoped, input))
   if (!started.ok) return started
   await keepWords(ctx, started.data as { task?: string }, { said, finalLetGo: input.finalLetGo })
   return withWords({ ...started, data: { ...(started.data as object), ...leftOut(input) } }, said)

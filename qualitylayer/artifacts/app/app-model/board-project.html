@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="ql:group" content="Home and shell">
+  <title>Board · One project</title>
+  <meta name="description" content="The Board of one project: ideas start from their card, a card at work shows its slice, a waiting card names its next move, and shipped work is one line each. States by ?state=: filter, label, archived, shipped (how far back Shipped goes), older, card (an idea an agent added), paused.">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
+</head>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Board · One project"
+    data-moment="plan-approve"
+    data-route="#/board/pay"
+    data-open-filter="label:Filter"
+    data-open-label="label:Filter,text*:2.4"
+    data-open-archived="label:Filter,text*:Archived"
+    data-open-shipped="label*:Shipped work shown"
+    data-open-older="text*:older"
+    data-open-card="label*:B-25"
+    data-open-paused="label:Pause new starts">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
+</body>
+</html>

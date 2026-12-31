@@ -10,7 +10,7 @@ import { projectLabel } from "../sidebar/project-model.ts"
 import { AcrossProjects } from "./AcrossProjects.tsx"
 import { useBoard, useBoardTargets } from "./api.ts"
 import { AskAgent } from "./ask.tsx"
-import { startsControls } from "./BoardControls.tsx"
+import { troubleControls } from "./BoardControls.tsx"
 import { BoardHeader, type BoardView } from "./BoardHeader.tsx"
 import { BoardButton } from "./BoardParts.tsx"
 import { CardDialog } from "./CardDialog.tsx"
@@ -190,13 +190,14 @@ function useProjectBoard({ project, card: cardId, go }: BoardPageProps) {
 }
 
 function boardView(
-  { board, targets, filters, busy, refresh, mutate }: ProjectBoardState,
+  { board, targets, filters, busy, refresh }: ProjectBoardState,
   go: BoardPageProps["go"],
 ): BoardView | undefined {
   if (!board) return undefined
   const machines = targets?.machines
+  const owners = [{ board }]
   return {
-    ...{ filters, machines, owners: [{ board }] },
-    ...startsControls({ board, machines, busy, refresh, mutate, go }),
+    ...{ filters, machines, owners },
+    ...troubleControls(owners, { machines, busy, refresh, go }),
   }
 }

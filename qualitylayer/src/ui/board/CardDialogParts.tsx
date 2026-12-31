@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Save,
   ShieldCheck,
+  Tag,
 } from "lucide-react"
 import { Fragment, type RefObject } from "react"
 import {
@@ -70,6 +71,13 @@ export function TaskSummary({ card, machineName }: { card: BoardCard; machineNam
       <div className="bb-task-facts">
         <AgentMark agent={card.agent} />
         {agentName(card.agent)} · {card.priority} priority
+        {card.label && (
+          <>
+            {" · "}
+            <Tag size={13} aria-hidden="true" />
+            {card.label}
+          </>
+        )}
         {card.factory ? (
           <>
             {" · "}

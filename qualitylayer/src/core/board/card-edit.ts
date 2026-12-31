@@ -4,6 +4,7 @@ import {
   required,
   validateBranch,
   validateFactoryChoice,
+  validateLabel,
   validateMachine,
   validatePriority,
   validateSource,
@@ -41,7 +42,7 @@ function addEvidence(c: BoardCard, a: BoardAction) {
   if (c.context.length > 100) throw Error("Keep at most 100 sources on one idea.")
 }
 
-function setOrClear<K extends "machine" | "branch" | "allowOriginBehind" | "factory">(
+function setOrClear<K extends "label" | "machine" | "branch" | "allowOriginBehind" | "factory">(
   c: BoardCard,
   key: K,
   value: BoardCard[K] | undefined,
@@ -65,6 +66,7 @@ export function edit(db: Ledger, c: BoardCard, a: BoardAction) {
     if (/[\r\n]/.test(c.title)) throw Error("Use one line for the outcome.")
   }
   if (a.priority !== undefined) c.priority = validatePriority(a.priority)
+  if (a.label !== undefined) setOrClear(c, "label", validateLabel(a.label))
   if (a.agent !== undefined) {
     if (!isNativeAgent(a.agent)) throw Error("Choose a native planning agent.")
     c.agent = a.agent

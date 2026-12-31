@@ -51,6 +51,7 @@ export function createDemoBoard(deps: {
     next.state = "active"
     next.stage = "plan"
     next.status = "Planning"
+    next.live = { since: Date.now() }
   }
   function write(project: string, action: BoardAction) {
     const board = structuredClone(read(project))

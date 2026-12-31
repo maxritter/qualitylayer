@@ -35,6 +35,7 @@ import { createDemoMemory } from "./memory.ts"
 import { demoPlanner } from "./page-edit.ts"
 import { showTasksInRuns } from "./run-tasks.ts"
 import { createDemoSessions } from "./sessions.ts"
+import { isOlderWork } from "./shipped-work.ts"
 import { focusMember } from "./task/batch.ts"
 import { demoBranch } from "./task/branch.ts"
 import { DEMO_TASK_ID, type Moment } from "./task/index.ts"
@@ -252,7 +253,8 @@ export function createDemoApi(...args: DemoApiArgs) {
   const taskReadRoutes = buildTaskReadRoutes({
     tasks: () =>
       tasks.filter(
-        (task) => !boardPlan(task.id) && (variant.home !== "calm" || !CROWD_TASKS.has(task.id)),
+        ({ id }) =>
+          !boardPlan(id) && !isOlderWork(id) && (variant.home !== "calm" || !CROWD_TASKS.has(id)),
       ),
     get,
     moment,

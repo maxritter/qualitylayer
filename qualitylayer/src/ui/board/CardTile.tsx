@@ -1,29 +1,41 @@
+// One card on the Board, drawn for the lane it stands in. The whole card opens it; an idea also has
+// Start and an archived card Restore, as buttons of their own beside the one that opens the card.
+
 import {
   Archive,
-  ChevronRight,
+  ArrowRight,
   CircleAlert,
   CircleCheck,
-  Factory,
   LockKeyhole,
-  type LucideIcon,
-  Monitor,
   Pause,
+  Play,
+  RotateCcw,
   WifiOff,
 } from "lucide-react"
-import type { ReactNode } from "react"
-import type { BoardCard, BoardContext } from "../../core/board/types.ts"
-import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
+import type { ComponentType, ReactNode } from "react"
+import type { BoardCard } from "../../core/board/types.ts"
 import { AgentMark } from "../kit/marks/AgentMark.tsx"
 import { ProjectTile } from "../sidebar/ProjectTile.tsx"
 import type { ProjectFacts } from "../sidebar/project-model.ts"
-import { StepRing } from "../sidebar/StepMark.tsx"
-import { CONTEXT_ICONS } from "./BoardParts.tsx"
-import { agentName, CONTEXT_NAMES, cardStatus, stepIndex } from "./presentation.ts"
+import {
+  CardAgent,
+  FactoryChip,
+  IdeaBadges,
+  LabelChip,
+  MachineChip,
+  SliceBar,
+  StepTrack,
+  type WaitingFor,
+} from "./CardMarks.tsx"
+import { agentName, cardStatus, waitingMove } from "./presentation.ts"
+
+/** The card's own button: Start on an idea, Restore on an archived card. */
+export type CardMove = { title: string; disabled: boolean; run: () => void }
 
 type CardTileProps = {
   card: BoardCard
-  blocked: boolean
-  waitingToLand?: string
+  /** The card this one waits for, to ship or to merge, before an agent can take it. */
+  waiting?: WaitingFor
   paused?: boolean
   /** Why the agent cannot run where the card does, in Setup's words: "Not installed". */
   agentMissing?: string
@@ -33,48 +45,43 @@ type CardTileProps = {
   onOpen: () => void
   onDrag: () => void
   onDragEnd: () => void
+  move?: CardMove
   /** The card's project, drawn only when the Board shows several projects. */
   project?: ProjectFacts
   rank?: number
 }
 
-/** What a card's body draws: the tile's props, its status line and whether it waits. */
-type CardFace = CardTileProps & {
-  status: string
-  /** Waiting for another card or for a merge: the status line shows a lock. */
-  held: boolean
-  tile: ReactNode
+/** What a card's body draws: the tile's props and its project's mark. */
+type CardFace = CardTileProps & { tile: ReactNode }
+
+const LANE_CARD = "bb-card"
+const LINE = "bb-done"
+const FACES: Record<BoardCard["state"], [kind: string, Face: ComponentType<CardFace>]> = {
+  idea: [LANE_CARD, IdeaFace],
+  scheduled: ["bb-next-card", QueuedFace],
+  active: [LANE_CARD, WorkingFace],
+  "needs-you": [LANE_CARD, WaitingFace],
+  failed: [LANE_CARD, WaitingFace],
+  shipped: [LINE, LineFace],
+  archived: [LINE, LineFace],
 }
 
 export function CardTile(props: CardTileProps) {
-  const { card, blocked, waitingToLand, dragging, onOpen, onDrag, onDragEnd, project } = props
-  const scheduled = card.state === "scheduled"
-  const status = blocked
-    ? `Waiting for ${card.dependsOn}`
-    : waitingToLand
-      ? `Waiting for ${waitingToLand} to merge`
-      : cardStatus(card)
-  const face = {
-    ...props,
-    status,
-    held: Boolean(blocked || waitingToLand),
-    tile: project && (
-      <ProjectTile
-        letters={project.letters}
-        color={project.color}
-        size="row"
-        label={project.label}
-        className="bb-card-project"
-      />
-    ),
-  }
+  const { card, waiting, dragging, onOpen, onDrag, onDragEnd, project } = props
+  const [kind, Face] = FACES[card.state]
+  const status = waiting?.words ?? cardStatus(card)
+  const tile = project && (
+    <ProjectTile letters={project.letters} color={project.color} size="row" label={project.label} />
+  )
   return (
-    <button
-      type="button"
-      className={`${scheduled ? "bb-next-card" : "bb-card"} ${dragging ? "bb-dragging" : ""}`}
+    // biome-ignore lint/a11y/useKeyWithClickEvents: a click on a mark with a tooltip opens the card too; the keyboard has the card's own button
+    <article
+      className={`bb-tile ${kind} ${dragging ? "bb-dragging" : ""}`}
       data-card={card.id}
-      onClick={onOpen}
-      draggable={card.state === "idea" || scheduled}
+      draggable={card.state === "idea" || card.state === "scheduled"}
+      onClick={(event) => {
+        if (!(event.target as Element).closest("button")) onOpen()
+      }}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move"
         event.dataTransfer.setData("text/plain", card.id)
@@ -82,8 +89,138 @@ export function CardTile(props: CardTileProps) {
       }}
       onDragEnd={onDragEnd}
     >
-      {scheduled ? <QueuedFace {...face} /> : <LaneFace {...face} />}
+      <button
+        type="button"
+        className="bb-tile-open"
+        aria-label={[card.id, card.title, status].filter(Boolean).join(" · ")}
+        // Only a lane's own cards draw a long title in full.
+        title={kind === LANE_CARD ? undefined : card.title}
+        onClick={onOpen}
+      />
+      <Face {...props} tile={tile} />
+    </article>
+  )
+}
+
+/** The card's first row: project, ID, label, factory and machine, then what stands at its end. */
+function CardMeta({ face, children }: { face: CardFace; children?: ReactNode }) {
+  const { card, tile, machineLabel, machineOffline } = face
+  return (
+    <small className="bb-id">
+      {tile}
+      <span className="bb-id-text">{card.id}</span>
+      <LabelChip name={card.label} />
+      <FactoryChip factory={card.factory} />
+      {machineLabel && <MachineChip label={machineLabel} offline={machineOffline} />}
+      {children}
+    </small>
+  )
+}
+
+function MoveButton({ card, move }: { card: BoardCard; move?: CardMove }) {
+  if (!move) return null
+  const [label, Icon] = card.state === "archived" ? ["Restore", RotateCcw] : ["Start", Play]
+  return (
+    <button
+      type="button"
+      className="bb-start"
+      aria-label={`${label} ${card.id}`}
+      title={move.title}
+      disabled={move.disabled}
+      onClick={move.run}
+    >
+      <Icon size={12} aria-hidden="true" />
+      <span className="bb-start-word">{label}</span>
     </button>
+  )
+}
+
+function IdeaFace(face: CardFace) {
+  const { card, waiting, move } = face
+  return (
+    <>
+      <CardMeta face={face}>
+        <MoveButton card={card} move={move} />
+      </CardMeta>
+      <strong>{card.title}</strong>
+      <IdeaBadges card={card} waiting={waiting} />
+    </>
+  )
+}
+
+/** A card at work: its agent and since when, its step, and the slice being built once it is known. */
+function WorkingFace(face: CardFace) {
+  const { card } = face
+  const { slice, now } = card.live ?? {}
+  const status = cardStatus(card)
+  return (
+    <>
+      <WorkMeta {...face} />
+      <strong>{card.title}</strong>
+      <small className="bb-card-status bb-working">
+        <StepTrack card={card} />
+        <span className="bb-status-text" title={status}>
+          {status}
+        </span>
+        {slice && (
+          <span className="bb-slice" title={`Slice ${slice.at} of ${slice.of}`}>
+            {slice.at} of {slice.of}
+          </span>
+        )}
+      </small>
+      {slice && <SliceBar {...slice} />}
+      {now && (
+        <small className="bb-now" title={now}>
+          {now}
+        </small>
+      )}
+    </>
+  )
+}
+
+/** A card that waits for the person: the move it asks for, after what went wrong if something did. */
+function WaitingFace(face: CardFace) {
+  const { card } = face
+  const { trouble, move } = waitingMove(card)
+  return (
+    <>
+      <WorkMeta {...face} />
+      <strong>{card.title}</strong>
+      {trouble && (
+        <small className="bb-card-status bb-danger">
+          <CircleAlert size={13} aria-hidden="true" />
+          <span className="bb-status-text">{trouble}</span>
+        </small>
+      )}
+      <span className="bb-move">
+        <span className="bb-status-text">{move}</span>
+        <ArrowRight size={14} aria-hidden="true" />
+      </span>
+    </>
+  )
+}
+
+/** An agent that cannot run names its machine in its tooltip, so the row keeps one chip. */
+function WorkMeta(face: CardFace) {
+  const { card, agentMissing, machineLabel } = face
+  return (
+    <CardMeta face={agentMissing ? { ...face, machineLabel: undefined } : face}>
+      <CardAgent card={card} missing={agentMissing} machineLabel={machineLabel} />
+    </CardMeta>
+  )
+}
+
+/** A shipped or archived card asks for nothing: one quiet line. */
+function LineFace({ card, tile, move }: CardFace) {
+  const Icon = card.state === "archived" ? Archive : CircleCheck
+  return (
+    <>
+      <Icon size={14} aria-hidden="true" />
+      <span className="bb-done-title">{card.title}</span>
+      {tile}
+      <small>{card.id}</small>
+      <MoveButton card={card} move={move} />
+    </>
   )
 }
 
@@ -96,17 +233,16 @@ function QueuedFace(face: CardFace) {
         <b>{rank}</b>
         {tile}
         <small>{card.id}</small>
+        <LabelChip name={card.label} />
         {machineLabel && <MachineChip label={machineLabel} offline={machineOffline} />}
         <span className="bb-next-end">
           <AgentMark agent={card.agent} />
           {agentName(card.agent)}
         </span>
       </span>
-      <span className="bb-next-title" title={card.title}>
-        {card.title}
-      </span>
-      <WaitingStatus
-        waiting={face.held ? face.status : undefined}
+      <span className="bb-next-title">{card.title}</span>
+      <QueuedStatus
+        waiting={face.waiting?.words}
         machineLabel={machineOffline ? machineLabel : undefined}
         agent={agentMissing && `${agentName(card.agent)} ${agentMissing.toLowerCase()}`}
         paused={paused ? (project ? `Paused · ${project.label}` : "Paused") : undefined}
@@ -115,70 +251,8 @@ function QueuedFace(face: CardFace) {
   )
 }
 
-const STATUS_TONE: Partial<Record<BoardCard["state"], [attention: string, danger: string]>> = {
-  "needs-you": ["bb-attention", ""],
-  failed: ["", "bb-danger"],
-}
-
-function LaneFace({
-  card,
-  status,
-  held,
-  tile,
-  agentMissing,
-  machineLabel,
-  machineOffline,
-}: CardFace) {
-  const idea = card.state === "idea"
-  // An agent works the card: neither an idea, shipped nor archived.
-  const working = !idea && card.state !== "shipped" && card.state !== "archived"
-  const [attention, danger] = STATUS_TONE[card.state] ?? ["", ""]
-  return (
-    <>
-      <small className="bb-id">
-        {idea && <Priority priority={card.priority} />}
-        {tile}
-        <span className="bb-id-text">{card.id}</span>
-        <FactoryChip factory={card.factory} />
-        {/* An agent that cannot run names its machine in its tooltip, so the row keeps one chip. */}
-        {machineLabel && !(agentMissing && working) && (
-          <MachineChip label={machineLabel} offline={machineOffline} />
-        )}
-        {working && <CardAgent card={card} missing={agentMissing} machineLabel={machineLabel} />}
-        <ChevronRight className="bb-chevron" size={14} />
-      </small>
-      <strong>{card.title}</strong>
-      {idea && <ContextBadges context={card.context} />}
-      {status && (
-        <small
-          className={`bb-card-status ${attention} ${danger} ${card.state === "active" ? "bb-working" : ""}`}
-        >
-          <CardStatusIcon card={card} held={held} at={stepIndex(card)} />
-          <span className="bb-status-text" title={status}>
-            {status}
-          </span>
-        </small>
-      )}
-    </>
-  )
-}
-
-function FactoryChip({ factory }: { factory: BoardCard["factory"] }) {
-  if (!factory || factory.id === STANDARD_FACTORY_ID) return null
-  return (
-    <span
-      className="inline-flex items-center gap-1 rounded-full border border-line bg-sunken px-1.5 text-[11px] text-muted-foreground"
-      title={`Run with ${factory.id}`}
-      data-testid="board-card-factory"
-    >
-      <Factory size={11} aria-hidden="true" />
-      {factory.id.split("/").pop() ?? factory.id}
-    </span>
-  )
-}
-
 /** A queued card's one status line, the first that applies: waiting, machine offline, agent missing, paused. */
-function WaitingStatus({
+function QueuedStatus({
   waiting,
   machineLabel,
   agent,
@@ -205,106 +279,4 @@ function WaitingStatus({
     return line("bb-card-status bb-danger", <CircleAlert size={13} />, agent, false)
   if (paused !== undefined) return line("bb-card-status bb-attention", <Pause size={13} />, paused)
   return null
-}
-
-function MachineChip({ label, offline }: { label: string; offline?: boolean }) {
-  const text = offline ? `${label} · Offline` : label
-  return (
-    <span className={`bb-machine-chip ${offline ? "bb-machine-offline" : ""}`} title={text}>
-      <Monitor size={11} aria-hidden="true" />
-      <span>{text}</span>
-    </span>
-  )
-}
-
-function CardAgent({
-  card,
-  missing,
-  machineLabel,
-}: {
-  card: BoardCard
-  missing?: string
-  machineLabel?: string
-}) {
-  return (
-    <span
-      className="bb-agent"
-      title={
-        missing
-          ? `${agentName(card.agent)} ${missing.toLowerCase()}${machineLabel ? ` on ${machineLabel}` : ""}`
-          : undefined
-      }
-    >
-      <AgentMark agent={card.agent} />
-      {agentName(card.agent)}
-      {missing && <span className="bb-agent-offline">· {missing}</span>}
-    </span>
-  )
-}
-
-const SETTLED_ICONS: Partial<Record<BoardCard["state"], LucideIcon>> = {
-  shipped: CircleCheck,
-  archived: Archive,
-  failed: CircleAlert,
-}
-
-/** Waiting shows a lock, shipped a check, archived a box, failed an alert; a card at work shows its three steps. */
-function CardStatusIcon({ card, held, at }: { card: BoardCard; held: boolean; at: number }) {
-  if (held) return <LockKeyhole size={13} />
-  const Settled = SETTLED_ICONS[card.state]
-  if (Settled) return <Settled size={13} />
-  if (card.state === "idea") return null
-  return (
-    <span className="bb-mini-track" aria-hidden="true">
-      {[0, 1, 2].map((step) => (
-        <span key={step} data-who={step > at ? "todo" : undefined}>
-          <StepRing size={12} fill={step < at ? 1 : step === at ? 0.5 : 0} />
-        </span>
-      ))}
-    </span>
-  )
-}
-
-function Priority({ priority }: { priority: BoardCard["priority"] }) {
-  const filled = { high: 3, normal: 2, low: 1 }[priority]
-  return (
-    <span
-      className="bb-priority"
-      data-priority={priority}
-      role="img"
-      title={`${priority} priority`}
-      aria-label={`${priority} priority`}
-    >
-      {[1, 2, 3].map((level) => (
-        <i key={level} data-filled={level <= filled} style={{ height: 3 + level * 2 }} />
-      ))}
-    </span>
-  )
-}
-
-/** Where a context kind reads shorter on a card than its full name. */
-const BADGE_NAMES: Partial<Record<BoardContext["kind"], string>> = {
-  plan: "Plan",
-}
-
-function ContextBadges({ context }: { context: BoardContext[] }) {
-  return (
-    <small className="bb-context-badges">
-      {(Object.keys(CONTEXT_NAMES) as BoardContext["kind"][]).map((kind) => {
-        const count = context.filter((item) => item.kind === kind).length
-        if (!count) return null
-        const Icon = CONTEXT_ICONS[kind]
-        const label =
-          kind === "feedback"
-            ? `${count} ${count === 1 ? "comment" : "comments"}`
-            : (BADGE_NAMES[kind] ?? CONTEXT_NAMES[kind])
-        return (
-          <span key={kind}>
-            <Icon size={14} />
-            {label}
-          </span>
-        )
-      })}
-    </small>
-  )
 }

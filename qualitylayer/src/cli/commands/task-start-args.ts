@@ -8,6 +8,7 @@ import type { TaskType } from "../../core/task/store.ts"
 import { ok, type Result } from "../../ctx.ts"
 import type { LaunchOptions } from "./launch-options.ts"
 import { parseArgs, splitAsked } from "./shared.ts"
+import { cardFlag } from "./task-start-card.ts"
 import {
   type DesignFlag,
   designFlag,
@@ -23,6 +24,8 @@ export { START_USAGE }
 export type ParsedTaskStart = {
   said: string
   from: string | undefined
+  /** `--card`: the idea of the Board this task is for. */
+  card?: string | undefined
   chosenType: TaskType
   explicitType: boolean
   title: string | undefined
@@ -121,6 +124,7 @@ function validateTaskStartFlags(
   agent: string | undefined
   planners: ExtraPlanner[]
   design: ParsedTaskStart["design"]
+  card: string | undefined
 }> {
   const chosenType = parseTaskType(flags.type)
   if (chosenType === null) return bad(`--type is feature, bug, chat or review. ${START_USAGE}`)
@@ -129,7 +133,9 @@ function validateTaskStartFlags(
   const basic = validateBasicFlags(flags, chosenType)
   if (!basic.ok) return basic
   const planned = parsePlanInput(flags, chosenType)
-  return planned.ok ? ok({ chosenType, ...basic.data, ...planned.data }) : planned
+  if (!planned.ok) return planned
+  const card = cardFlag(flags)
+  return card.ok ? ok({ chosenType, card: card.data, ...basic.data, ...planned.data }) : card
 }
 
 const isFactoryTaskType = (type: string | true | undefined) => type !== "chat" && type !== "review"
@@ -177,6 +183,7 @@ export async function parseTaskStartArgs(
     "planners",
     "gates",
     "factory",
+    "card",
   ])
   const chosen = parseFactoryAndGates(flags)
   if (!chosen.ok) return chosen
@@ -189,6 +196,7 @@ export async function parseTaskStartArgs(
   return ok({
     said,
     from: typeof flags.from === "string" ? flags.from : undefined,
+    card: checked.data.card,
     chosenType: checked.data.chosenType,
     explicitType: flags.type !== undefined,
     title: typeof flags.title === "string" ? flags.title : undefined,

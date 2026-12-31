@@ -2,13 +2,16 @@
 // to this computer's server when the card's task is on another machine.
 
 import { detectAgent } from "../../core/agents/detect.ts"
+import { isNativeAgent } from "../../core/agents/ids.ts"
 import { changeBoard, getCard } from "../../core/board/actions.ts"
+import type { Actor } from "../../core/board/origin.ts"
 import { boardSources } from "../../core/board/sources.ts"
 import { readLedger, snapshot } from "../../core/board/store.ts"
 import type { BoardAction, BoardCard, BoardContext } from "../../core/board/types.ts"
 import type { RepoRef } from "../../core/paths.ts"
 import { mayLoosen } from "../../core/run/asked-to-loosen.ts"
 import { type PersonAsked, personAsked, type Said } from "../../core/run/person-asked.ts"
+import { isTerminal, resolveBoundTask } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { manageTask } from "../../server/board-tasks.ts"
 import { cardFactory } from "./board-factory.ts"
@@ -43,6 +46,7 @@ const nullWhen = (value: string, ...words: string[]) => (words.includes(value) ?
 
 function applyActionFlags(action: BoardAction, f: Record<string, string>, flags: Flags) {
   if (f.confirm) action.confirm = f.confirm
+  if (f.label !== undefined) action.label = nullWhen(f.label, "none")
   for (const key of ["agent", "priority", "title"] as const) if (f[key]) action[key] = f[key]
   if (f.branch) action.branch = nullWhen(f.branch, "default", "none")
   if (flags["allow-origin-behind"] === true) action.allowOriginBehind = true
@@ -106,18 +110,34 @@ async function applyTarget(
   return said
 }
 
+/** Who runs this; for a new idea with the open workflow task the agent's session works on. */
+export async function actorHere(ctx: Ctx, repo: RepoRef, creates = true): Promise<Actor> {
+  const name = detectAgent(ctx.env)
+  if (!isNativeAgent(name)) return { name: "CLI" }
+  if (!creates) return { name }
+  const task = await resolveBoundTask(ctx, repo)
+  return task === null || task.type === "chat" || isTerminal(task.stage)
+    ? { name }
+    : { name, task: `${task.repoId}~${task.slug}` }
+}
+
 async function send({ ctx, repo }: CardCall, action: BoardAction, elsewhere: boolean) {
-  const actor = detectAgent(ctx.env)
   if (elsewhere) {
+    const actor = detectAgent(ctx.env)
     // The server holds the connection to the machine the task is on.
     await askBoardServer(ctx, repo, actor === "unknown" ? "" : `?by=${actor}`, action)
     return ok(snapshot(await readLedger(ctx, repo)))
   }
-  const by = actor === "unknown" ? "CLI" : actor
-  return changeBoard(ctx, repo, action, by, (op, ref, remote) => {
-    if (remote) throw Error("The task moved to another machine. Run the command again.")
-    return manageTask(ctx, op, ref)
-  })
+  return changeBoard(
+    ctx,
+    repo,
+    action,
+    await actorHere(ctx, repo, !action.id),
+    (op, ref, remote) => {
+      if (remote) throw Error("The task moved to another machine. Run the command again.")
+      return manageTask(ctx, op, ref)
+    },
+  )
 }
 
 /** What only the person does with a card. */

@@ -10,6 +10,7 @@ import { NO_FACTORY, ON_STANDARD } from "./identity.ts"
 import { BUG_STATES, BUG_TASK, type DemoVariant, LONG_TASK, SMALL_TASK } from "./items.ts"
 import { ME } from "./person.ts"
 import { resultOf } from "./result.ts"
+import { OLDER_WORK, shippedOn } from "./shipped-work.ts"
 import { agreementText } from "./step-text.ts"
 import { implementStart } from "./task/base.ts"
 import { demoTask, taskSections } from "./task/index.ts"
@@ -477,6 +478,14 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
       })),
       pages: [],
     }),
+    ...OLDER_WORK.map((work) =>
+      task(work.task, work.title, {
+        branch: null,
+        stage: "shipped",
+        closing: { shipped: shippedOn(work.days).shipped, touched: [], how: "shipped" },
+        session: null,
+      }),
+    ),
   ]
 }
 

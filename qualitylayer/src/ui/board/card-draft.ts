@@ -4,8 +4,21 @@ import { agentName } from "./presentation.ts"
 
 export type DialogBoard = BoardState & { sources?: BoardContext[] }
 
+/**
+ * The labels the Board's cards carry, for the filter and as suggestions while one is typed; `chosen`
+ * stays listed after its last card left. As in the core, two labels are the same whatever their case.
+ */
+export function labelsInUse(cards: BoardCard[], chosen?: string) {
+  const used = cards.flatMap(({ label, state }) => (label && state !== "archived" ? label : []))
+  const named = new Map<string, string>()
+  for (const label of chosen ? [chosen, ...used] : used)
+    if (!named.has(label.toLowerCase())) named.set(label.toLowerCase(), label)
+  return [...named.values()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+}
+
 export type CardDraft = {
   title: string
+  label: string
   priority: BoardCard["priority"]
   machine: string
   branch: string
@@ -19,6 +32,7 @@ export type CardDraft = {
 export function newDraft(board: BoardState, context: BoardContext[]): CardDraft {
   return {
     title: "",
+    label: "",
     priority: "normal",
     machine: "",
     branch: "",
@@ -33,6 +47,7 @@ export function newDraft(board: BoardState, context: BoardContext[]): CardDraft 
 export function draftOf(card: BoardCard): CardDraft {
   return {
     title: card.title,
+    label: card.label ?? "",
     priority: card.priority,
     machine: card.machine ?? "",
     branch: card.branch ?? "",
@@ -51,6 +66,7 @@ const CARD_FIELDS = [...NEW_FIELDS, "agent", "allowOriginBehind"] as const
 export function isEdited(draft: CardDraft, saved: CardDraft, isNew: boolean) {
   return (
     draft.title.trim() !== saved.title ||
+    draft.label.trim() !== saved.label ||
     (isNew ? NEW_FIELDS : CARD_FIELDS).some((field) => draft[field] !== saved[field]) ||
     JSON.stringify(draft.context) !== JSON.stringify(saved.context)
   )
@@ -59,18 +75,8 @@ export function isEdited(draft: CardDraft, saved: CardDraft, isNew: boolean) {
 /** Everything about a card that a background change may alter while its dialog is open. */
 export function cardFingerprint(card?: BoardCard) {
   if (!card) return ""
-  const { title, priority, agent, machine, branch, allowOriginBehind, dependsOn, factoryId } =
-    draftOf(card)
   return JSON.stringify({
-    title,
-    priority,
-    agent,
-    machine,
-    branch,
-    allowOriginBehind,
-    dependsOn,
-    factory: factoryId,
-    context: card.context,
+    ...draftOf(card),
     state: card.state,
     task: card.task ?? "",
     stage: card.stage ?? "",
@@ -167,6 +173,7 @@ export function draftFields(draft: CardDraft, card: BoardCard | undefined, showM
   const factory = card?.factory?.id === factoryId ? card.factory : {}
   return {
     title: draft.title.trim(),
+    label: draft.label.trim() || null,
     priority: draft.priority,
     agent: draft.agent,
     ...(showMachine

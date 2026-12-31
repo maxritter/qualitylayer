@@ -94,6 +94,7 @@ function deleteIdea({ ctx, db, actor }: CardChange, card: BoardCard) {
   if (db.cards.some((c) => c.dependsOn === card.id)) throw Error("Remove dependent links first.")
   db.cards = db.cards.filter((c) => c !== card)
   for (const event of db.activity) if (event.card === card.id) delete event.card
+  for (const other of db.cards) if (other.addedFrom === card.id) delete other.addedFrom
   delete db.claims[card.id]
   record(db, actor, `Deleted idea ${card.id}`, ctx.clock.now())
 }

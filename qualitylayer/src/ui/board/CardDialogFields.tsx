@@ -1,11 +1,12 @@
-import { Factory, Flag, GitBranch, Monitor } from "lucide-react"
+import { Factory, Flag, GitBranch, Monitor, Tag } from "lucide-react"
+import { useId } from "react"
 import { AGENT_DISPLAY_ORDER } from "../../core/agents/ids.ts"
 import type { BoardCard, BoardState } from "../../core/board/types.ts"
 import { AgentMark } from "../kit/marks/AgentMark.tsx"
 import { approvalSentence, type useTaskFactory } from "../new-task-factory.ts"
 import { agentGap, gapWords } from "./agent-words.ts"
 import type { BoardTargetMachine } from "./api.ts"
-import { agentOn, type CardDraft, dependencyChoices } from "./card-draft.ts"
+import { agentOn, type CardDraft, dependencyChoices, labelsInUse } from "./card-draft.ts"
 import { agentName } from "./presentation.ts"
 
 type TaskFactory = ReturnType<typeof useTaskFactory>
@@ -100,6 +101,33 @@ function FactoryField({ draft, edit, busy, factory }: FieldsProps) {
   )
 }
 
+function LabelField({ draft, edit, cards }: FieldsProps) {
+  const list = useId()
+  const names = labelsInUse(cards)
+  return (
+    <label>
+      <span>
+        <Tag size={15} />
+        Label
+      </span>
+      <input
+        aria-label="Label"
+        placeholder="Version or topic"
+        maxLength={40}
+        autoComplete="off"
+        list={names.length ? list : undefined}
+        value={draft.label}
+        onChange={(event) => edit({ label: event.target.value })}
+      />
+      <datalist id={list}>
+        {names.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+    </label>
+  )
+}
+
 function DependencyField({ draft, edit, card, cards }: FieldsProps) {
   const { dependsOn } = draft
   return (
@@ -166,6 +194,7 @@ export function CardFields(props: FieldsProps) {
         </select>
       </label>
       <FactoryField {...props} />
+      <LabelField {...props} />
       <DependencyField {...props} />
     </div>
   )

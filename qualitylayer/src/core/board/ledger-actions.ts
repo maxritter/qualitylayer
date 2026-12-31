@@ -83,7 +83,7 @@ function applyToBoard(db: Ledger, a: BoardAction, actor: string, at: number) {
   return true
 }
 
-function newCard(db: Ledger, a: BoardAction, at: number): BoardCard {
+export function newCard(db: Ledger, a: BoardAction, at: number): BoardCard {
   return {
     id: `B-${db.nextCard++}`,
     title: required(a.title, "an outcome", 200),

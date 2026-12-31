@@ -67,11 +67,11 @@ async function waitingNow(ctx: Ctx, task: Task, waits: Parameters<typeof waiting
   return held ? undefined : waitingStatus(task.stage, waits)
 }
 
-/** A factory's own stage waits at its gate or is out of fix rounds, and the person is called for it. */
-export async function stageCalls(ctx: Ctx, task: Task): Promise<boolean> {
+/** Since when a factory's own stage calls the person, at its gate or out of fix rounds; null when none does. */
+export async function stageCalls(ctx: Ctx, task: Task): Promise<number | null> {
   const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
   const hold = stageGateHold(run) ?? stageBlocked(run)
-  return hold !== null && !(await drawing(ctx, task))
+  return run === null || hold === null || (await drawing(ctx, task)) ? null : run.updatedAt
 }
 
 export async function workflowState(ctx: Ctx, task: Task): Promise<WorkflowState> {

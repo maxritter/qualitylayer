@@ -1,5 +1,6 @@
 import { Lightbulb, RotateCcw, X } from "lucide-react"
 import { type RefObject, useRef, useState } from "react"
+import { AgentMark } from "../kit/marks/AgentMark.tsx"
 import { useProjectLooks } from "../sidebar/look-context.tsx"
 import { ProjectTile } from "../sidebar/ProjectTile.tsx"
 import { projectFacts } from "../sidebar/project-model.ts"
@@ -10,6 +11,7 @@ import { CardActions } from "./CardActions.tsx"
 import { AddContext, EvidenceList } from "./CardDialogContext.tsx"
 import { CardFields } from "./CardDialogFields.tsx"
 import { CardMenu, cardHeading, DiscardBar, EditFooter, TaskSummary } from "./CardDialogParts.tsx"
+import { addedWords } from "./CardMarks.tsx"
 import { editHint, remoteStartBlocked } from "./card-draft.ts"
 import { agentName } from "./presentation.ts"
 import { RemoteTargetPreflight } from "./RemoteTargetPreflight.tsx"
@@ -230,6 +232,13 @@ function CardEditor({
           <span className="bb-project">
             <ProjectTile letters={facts.letters} color={facts.color} size="row" />
             {projectName}
+            {card?.addedBy && (
+              <>
+                {" · "}
+                <AgentMark agent={card.addedBy} />
+                {addedWords(card.addedBy, card.addedFrom)}
+              </>
+            )}
           </span>
         )}
         <CardTitle editor={editor} />

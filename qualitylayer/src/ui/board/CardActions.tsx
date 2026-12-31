@@ -3,7 +3,7 @@ import { useState } from "react"
 import type { BoardCard } from "../../core/board/types.ts"
 import type { Route } from "../hooks-route.ts"
 import { BoardButton } from "./BoardParts.tsx"
-import { openTarget, taskTarget } from "./presentation.ts"
+import { openTarget, taskTarget } from "./task-target.ts"
 
 const confirms = {
   "archive-task": [

@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
+import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { boardFile } from "../../src/core/board/store.ts"
-import type { BoardState } from "../../src/core/board/types.ts"
+import type { BoardCard, BoardState } from "../../src/core/board/types.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
@@ -133,6 +134,14 @@ test("CLI → App → native planning session → Plan review releases the next 
     expect(chat.task).toBeTruthy()
     expect((await read()).cards[0]?.agent).toBe("codex")
 
+    // The App cannot say where an idea came from; the label it sets is the filter's.
+    const forged = { addedBy: "codex", addedFrom: "B-1", live: { now: "x" } }
+    const { revision } = await read()
+    await post({ op: "create", title: "Filed", label: " 2.4 ", ...forged, revision })
+    const filed = (await cli("board", "list", "--label", "2.4")).cards as BoardCard[]
+    expect(filed).toMatchObject([{ title: "Filed", label: "2.4" }])
+    expect(JSON.stringify(filed)).not.toMatch(/addedBy|addedFrom|live/)
+
     // A task put on the Board names the agent that works on it, not the Board's own default.
     const session = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: crypto.randomUUID() }
     const own = await f.run(["task", "start", "Print the build date", "--json"], { env: session })
@@ -154,6 +163,89 @@ test("CLI → App → native planning session → Plan review releases the next 
       expect(stopped.ok).toBe(true)
     }
     await server.stop()
+    f.cleanup()
+  }
+})
+
+test("agents work from the Board: several ideas at once, the next one, and one session for each", async () => {
+  const f = await tmpRepo()
+  const agent = (id: string) => ({ env: { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: id } })
+  const board = async (...args: string[]) =>
+    (await f.run(["board", ...args, "--json"], agent("one"))).json
+  const file = join(f.repo, "ideas.yaml")
+  const from = async (text: string) => {
+    await Bun.write(file, text)
+    return board("create", "--from", "ideas.yaml")
+  }
+  try {
+    await board("create", "--title", "Export invoices")
+    // One wrong entry, and nothing of the file is saved.
+    const wrong = await from("- title: One\n- title: Two\n  priority: urgent\n")
+    expect(JSON.stringify(wrong.error)).toContain("Idea 2: Priority must be")
+    expect(await from("- title: One\n  after: nope\n")).toMatchObject({ ok: false })
+    expect(await board("list")).toMatchObject({ revision: 1, cards: [{ id: "B-1" }] })
+
+    const added = await from(
+      `- id: api
+  title: Read the API
+  label: 2.10
+  after: page
+- id: page
+  title: Show an invoice page
+  note: Pages of 100
+  priority: high
+- title: export all invoices
+`,
+    )
+    expect(added).toMatchObject({ revision: 2, created: [{ id: "B-2" }, { id: "B-3" }, {}] })
+    expect(JSON.stringify(added.similar)).toContain("B-4 says nearly the same as B-1")
+    // The label is text: 2.10 is not the number 2.1.
+    expect(await board("list", "--label", "2.10")).toMatchObject({
+      cards: [{ id: "B-2", dependsOn: "B-3" }],
+    })
+
+    // It reads only, also while starts are paused.
+    await board("pause")
+    const next = await board("next")
+    expect(next).toMatchObject({ revision: 3, card: { id: "B-3" } })
+    expect(next.context).toContain("Pages of 100")
+    expect(await board("next", "--label", "2.10")).toMatchObject({
+      waiting: [{ id: "B-2", waits_for: "B-3 · Show an invoice page" }],
+    })
+
+    // Two sessions take the same card: one gets it, the other is told whose it is and makes no task.
+    const take = (id: string) =>
+      f.run(["task", "start", "Show an invoice page", "--card", "B-3", "--json"], agent(id))
+    const both = await Promise.all([take("two"), take("three")])
+    const [won] = both.filter(({ code }) => code === 0)
+    const [lost] = both.filter(({ code }) => code !== 0)
+    expect(lost?.stdout).toContain("B-3 is with agents already")
+    const slug = String(won?.json.task)
+    expect(await readdir(join(f.repo, "docs", "plans"))).toEqual([slug])
+    const winner = agent(won === both[0] ? "two" : "three")
+
+    // What its agent notes on the way says where it came from; another session's does not.
+    await f.run(["board", "create", "--title", "Tidy the pages"], winner)
+    await board("create", "--title", "Unbound")
+    const plan = join(f.repo, "docs", "plans", slug, "01-plan.md")
+    await Bun.write(plan, (await Bun.file(plan).text()).replace("stage: plan", "stage: implement"))
+    await Bun.write(
+      join(f.repo, "docs", "plans", slug, "02-implement.md"),
+      "## 1. Read\n\n- [x] a\n\n## 2. Show it\n\n- [x] b\n- [ ] c\n",
+    )
+    const cards = (await board("list")).cards as BoardCard[]
+    const by = (id: string) => cards.find((card) => card.id === id)
+    expect(by("B-5")).toMatchObject({ addedBy: "claude-code", addedFrom: "B-3" })
+    expect(by("B-6")).not.toHaveProperty("addedBy")
+    expect(by("B-3")).toMatchObject({
+      task: expect.stringContaining(slug),
+      live: { slice: { at: 2, of: 2 }, now: "Show it", since: expect.any(Number) },
+    })
+    const repo = await resolveRepo(realCtx({ env: f.env, cwd: f.repo }))
+    if (!repo.ok) throw Error(repo.error.message)
+    const saved = await Bun.file(boardFile(realCtx({ env: f.env, cwd: f.repo }), repo.data)).text()
+    expect(saved).not.toContain('"live"')
+  } finally {
     f.cleanup()
   }
 })

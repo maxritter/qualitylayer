@@ -9,7 +9,7 @@ import { forgeNameOf } from "../../core/ship/pr-address.ts"
 import { inMergeOrder, mayMerge } from "../../core/ship/pr-merge-order.ts"
 import type { Project, TaskSummary } from "../api.ts"
 import { writeBoard } from "../board/api.ts"
-import { agentName, blocked } from "../board/presentation.ts"
+import { agentName, cardWait } from "../board/presentation.ts"
 import { useCollection } from "../board/use-collection.ts"
 import type { Route } from "../hooks.ts"
 import { AgentMark } from "../kit/marks/index.ts"
@@ -45,7 +45,7 @@ function useIdeas(project: string): Idea[] {
       board.paused
         ? []
         : board.cards
-            .filter((card) => card.state === "idea" && !blocked(board, card.dependsOn))
+            .filter((card) => card.state === "idea" && !cardWait(board, card))
             .map((card) => ({ project: id, name, card })),
     )
     .sort(

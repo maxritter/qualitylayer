@@ -41,7 +41,8 @@
   color: var(--ql-text);
   font-size: 13px;
 }
-:is(.bb-surface, .bb-dialog) select {
+/* A field with suggestions looks and opens like the choices beside it. */
+:is(.bb-surface, .bb-dialog) :is(select, input[list]) {
   appearance: none;
   padding-inline-end: 29px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23808080' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -121,6 +122,29 @@
   color: var(--ql-accent);
   font-size: 12px;
 }
+/* A lane's one control, no taller than its name, so every lane's cards start on one line. */
+.bb-lane-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  margin-block: -2px;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bb-lane-action:hover,
+.bb-lane-action[aria-expanded="true"] {
+  background: var(--ql-surface-2);
+}
+.bb-lane-action[data-paused="true"] {
+  color: var(--ql-amber-ink);
+}
+.bb-lane-action.bb-range {
+  color: var(--ql-text-muted);
+}
 /* Part of the (stuck) head while a card is dragged: under the lane's name, over no card or tier line. */
 .bb-drop-hint {
   margin: -5px 2px 8px;
@@ -159,33 +183,123 @@
   height: 1px;
   background: var(--ql-line);
 }
-.bb-card + .bb-tier-sep {
+:is(.bb-card, .bb-done) + .bb-tier-sep {
   margin-top: 12px;
 }
-.bb-card.bb-dragging,
-.bb-next-card.bb-dragging {
+/* The whole card opens it: this button lies over the card, and what has a button or a tooltip of its
+   own stands above it. */
+.bb-tile {
+  position: relative;
+}
+.bb-tile-open {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: inherit;
+}
+.bb-tile-open:focus-visible {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: 1px;
+}
+.bb-tile [title]:not(button) {
+  position: relative;
+  z-index: 1;
+}
+.bb-tile.bb-dragging {
   opacity: 0.45;
 }
+/* A finished card is one line without a frame. */
+.bb-done,
 .bb-shipped-more {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
+  padding: 7px 5px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.4;
   text-align: left;
-  padding: 6px 5px 2px;
-  font-size: 12px;
-  color: var(--ql-accent);
   cursor: pointer;
 }
+.bb-done:hover,
 .bb-shipped-more:hover {
-  text-decoration: underline;
+  background: var(--ql-surface-2);
+}
+:is(.bb-done, .bb-shipped-more) > svg {
+  flex: none;
+  color: var(--ql-text-dim);
+}
+.bb-done-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.bb-done > small {
+  color: var(--ql-text-dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bb-shipped-more {
+  margin-top: 6px;
+  color: var(--ql-text-muted);
 }
 .bb-archived {
   flex: 1 0 auto;
+  max-width: 640px;
 }
-.bb-archived-cards {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: start;
-  gap: 0 var(--bb-col-pad);
+/* The card's own button: a mark at rest on an idea, with its word once the card is pointed at. */
+.bb-start {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  height: 22px;
+  margin-inline-start: auto;
+  padding: 0 7px;
+  border: 1px solid var(--ql-border);
+  border-radius: 6px;
+  background: var(--ql-surface);
+  color: var(--ql-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+/* In the card's corner, so its word lies over the row's end and moves nothing. */
+.bb-card .bb-start {
+  position: absolute;
+  inset: 9px 8px auto auto;
+}
+.bb-card .bb-id:has(.bb-start) {
+  padding-inline-end: 24px;
+}
+.bb-card:not(:hover, :focus-within) .bb-start {
+  border-color: transparent;
+  background: none;
+}
+.bb-card:not(:hover, :focus-within) .bb-start-word {
+  display: none;
+}
+.bb-card:is(:hover, :focus-within) .bb-start {
+  border-color: var(--ql-accent);
+  color: var(--ql-accent);
+}
+.bb-tile .bb-start:hover:not(:disabled) {
+  border-color: var(--ql-accent);
+  background: var(--ql-accent);
+  color: var(--ql-bg);
+}
+.bb-start:focus-visible {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: 1px;
 }
 .bb-paused-pill {
   display: inline-flex;
@@ -249,6 +363,37 @@
 .bb-head:has(.bb-attention) .pg-find {
   width: 180px;
 }
+/* While a filter is on, its button says which one. */
+.bb-head .bb-filter-on {
+  max-width: 200px;
+  border-color: var(--ql-accent-line);
+  background: var(--ql-accent-soft);
+  color: var(--ql-accent-hover);
+}
+.bb-menu-name {
+  margin: 0;
+  padding: 5px 8px 3px;
+  color: var(--ql-text-dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+.bb-menu-end {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 8px;
+  min-width: 14px;
+  margin-inline-start: auto;
+  padding-inline-start: 12px;
+}
+.bb-menu-end small {
+  color: var(--ql-text-dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.bb-menu-end svg {
+  color: var(--ql-accent);
+}
 .bb-empty {
   padding: 24px 12px;
   margin: 0;
@@ -256,30 +401,26 @@
   font-size: 13px;
 }
 .bb-card {
-  display: block;
-  width: 100%;
-  margin-bottom: 9px;
-  padding: 12px 13px;
+  margin-bottom: 8px;
+  padding: 10px 12px 11px;
   border: 1px solid var(--ql-border);
   border-radius: 9px;
   background: var(--ql-surface);
   color: var(--ql-text);
   box-shadow: 0 1px 2px #00000006;
-  text-align: left;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.bb-card[draggable="true"],
-.bb-next-card {
+.bb-tile[draggable="true"] {
   cursor: grab;
 }
-.bb-card:hover,
-.bb-card:focus-visible {
+.bb-card:is(:hover, :focus-within) {
   border-color: var(--ql-accent);
   background: var(--ql-accent-soft);
 }
 .bb-card strong {
   display: block;
-  margin: 10px 0 0;
+  margin: 6px 0 0;
   font-size: 14px;
   line-height: 1.42;
   font-weight: 600;
@@ -300,7 +441,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.bb-machine-chip > span {
+:is(.bb-machine-chip, .bb-label) > span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -316,18 +457,32 @@
   gap: 5px;
   font-size: 12px;
 }
+/* Chips that do not fit beside the ID take a second line instead of shrinking to a letter. */
 .bb-card .bb-id {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  min-height: 22px;
   color: var(--ql-text-dim);
   font-variant-numeric: tabular-nums;
 }
-.bb-card .bb-chevron {
-  margin-inline-start: auto;
-}
-.bb-card .bb-agent + .bb-chevron {
-  margin-inline-start: 0;
-}
-.bb-agent-offline {
+.bb-agent[data-missing="true"] {
   color: var(--ql-amber-ink);
+}
+/* A label or a factory: a neutral chip that gives way before the ID and the agent. */
+.bb-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 130px;
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--ql-surface-2);
+  color: var(--ql-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 .bb-id-text {
   white-space: nowrap;
@@ -338,17 +493,15 @@
 }
 .bb-card .bb-context-badges {
   flex-wrap: wrap;
-  gap: 7px 12px;
+  gap: 4px 11px;
+  white-space: nowrap;
 }
 .bb-context-badges:empty {
   display: none;
 }
 /* The title keeps no bottom margin: a card without badges or status has even padding. */
 .bb-card strong ~ small:not(:empty) {
-  margin-top: 9px;
-}
-.bb-card-status {
-  padding-top: 2px;
+  margin-top: 8px;
 }
 /* A status stays on one line beside its marks; a narrow lane ends it with an ellipsis. */
 .bb-status-text {
@@ -360,28 +513,61 @@
 .bb-card .bb-working {
   color: var(--ql-accent);
 }
-.bb-card .bb-priority {
-  display: inline-flex;
-  align-items: end;
-  gap: 2px;
-  margin-inline-end: 2px;
+.bb-card:is(:hover, :focus-within) .bb-working {
+  color: var(--ql-accent-hover);
 }
-.bb-priority i {
-  width: 3px;
-  border-radius: 1px;
-  background: var(--ql-border-strong);
-  opacity: 0.28;
+.bb-slice {
+  margin-inline-start: auto;
+  color: var(--ql-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.bb-priority i[data-filled="true"] {
-  opacity: 1;
-  background: var(--ql-text-muted);
+.bb-slices {
+  display: flex;
+  gap: 3px;
+  margin-top: 7px;
 }
-.bb-priority[data-priority="high"] i[data-filled="true"] {
-  background: var(--ql-amber-ink);
+.bb-slices i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ql-border);
 }
-.bb-priority[data-priority="low"] i[data-filled="true"] {
-  background: var(--ql-text-dim);
-  opacity: 0.6;
+.bb-slices i[data-at="done"] {
+  background: var(--ql-accent);
+}
+.bb-slices i[data-at="now"] {
+  background: linear-gradient(90deg, var(--ql-accent) 50%, var(--ql-border) 50%);
+}
+.bb-card .bb-now {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bb-card .bb-slices ~ .bb-now {
+  margin-top: 6px;
+}
+/* The move a waiting card asks for; the card's own button lies over it and opens the page. */
+.bb-move {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 27px;
+  margin-top: 9px;
+  padding: 0 10px;
+  border: 1px solid var(--ql-amber-line);
+  border-radius: 7px;
+  /* The tint is see-through: over its own ground it keeps its colour while the card is pointed at. */
+  background: linear-gradient(var(--ql-amber-soft), var(--ql-amber-soft)), var(--ql-surface);
+  color: var(--ql-amber-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+.bb-card:is(:hover, :focus-within) .bb-move {
+  border-color: var(--ql-amber-edge);
 }
 .bb-card .bb-mini-track {
   flex-shrink: 0;
@@ -405,11 +591,8 @@
   padding-top: 0;
 }
 .bb-next-card {
-  display: block;
   padding: 10px 6px;
-  width: 100%;
   border-radius: 6px;
-  text-align: left;
   font-size: 13px;
   line-height: 1.4;
   font-weight: 500;
@@ -552,7 +735,7 @@ button.bb-line:hover,
 }
 .bb-field-group {
   display: grid;
-  grid-template-columns: 1fr 1.25fr 1.25fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   margin: 13px 0 0;
 }
@@ -561,7 +744,14 @@ button.bb-line:hover,
   color: var(--ql-text-muted);
   font-size: 13px;
 }
-.bb-field-group select {
+/* Without a machine to choose, the last field has its row to itself. */
+.bb-field-group label:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.bb-field-group input::-webkit-calendar-picker-indicator {
+  opacity: 0;
+}
+.bb-field-group :is(select, input) {
   width: 100%;
   margin-top: 6px;
   font-weight: 500;
@@ -709,14 +899,25 @@ button.bb-line:hover,
     font-size: 14px;
   }
   .bb-card .bb-id {
-    flex-wrap: wrap;
     gap: 4px;
   }
-  .bb-card .bb-chevron {
+  .bb-card .bb-context-badges {
+    gap: 4px 8px;
+  }
+  /* The lane's name says shipped, and its head keeps one line. */
+  .bb-column:not(.bb-archived) > .bb-done > svg,
+  .bb-range svg:first-child,
+  .bb-lane-word {
     display: none;
   }
-  .bb-card .bb-context-badges {
-    gap: 5px 8px;
+  .bb-lane-action {
+    gap: 1px;
+    margin-inline-end: -4px;
+    padding: 0 3px;
+  }
+  .bb-done-title {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
 }
 
@@ -771,8 +972,8 @@ button.bb-line:hover,
   margin: 4px 0 0;
   font-size: 13px;
 }
-/* The project's tile on a card's ID row, when the Board shows several projects. */
-.bb-card-project {
+/* The project's tile, when the Board shows several projects. */
+.bb-tile .pj-tile {
   flex-shrink: 0;
 }
 .bb-next-meta .bb-next-end {
@@ -803,9 +1004,6 @@ button.bb-line:hover,
 }
 .bb-confirm strong {
   font-size: 14px;
-}
-.bb-field-group:has(> label:nth-child(4)) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .bb-machine-chip {
   display: inline-flex;
@@ -962,7 +1160,7 @@ button.bb-line:hover,
   .bb-head:has(.bb-attention) .pg-find {
     width: 120px;
   }
-  .bb-head .pg-pick select {
+  .bb-head .bb-filter-on {
     max-width: 120px;
   }
 }

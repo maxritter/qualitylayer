@@ -51,3 +51,9 @@ export async function readPlanners(ctx: Ctx): Promise<Planners> {
 }
 
 export const installedPlanners = async (ctx: Ctx) => (await readPlanners(ctx)).agents
+
+/** The first agent that can plan here; without one, the default the person chose. */
+export async function newCardAgent(ctx: Ctx) {
+  const [first] = await installedPlanners(ctx)
+  return first ?? (await readConfig(ctx)).planning.defaults.agent
+}

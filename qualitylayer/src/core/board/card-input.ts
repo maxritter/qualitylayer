@@ -33,6 +33,14 @@ export function validatePriority(value: string): BoardCard["priority"] {
   return value
 }
 
+/** A version or a topic; an empty one takes the label away. */
+export function validateLabel(value: string | null): string | undefined {
+  const label = value === null ? "" : value
+  if (typeof label !== "string" || label.trim().length > 40 || /[\r\n\0]/.test(label.trim()))
+    throw Error("A label is one line of at most 40 characters.")
+  return label.trim() || undefined
+}
+
 const VALID_MACHINE_ID = /^[A-Za-z0-9._~-]{1,60}$/
 
 export function validateMachine(value: string | null): string | undefined {

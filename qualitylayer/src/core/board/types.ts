@@ -22,6 +22,9 @@ export type RemoteTaskBinding = {
   lastSyncedAt?: number
 }
 
+/** What a card's task does now: its slice ("3 of 6"), that slice's words, and since when it works or waits. */
+export type BoardLive = { slice?: { at: number; of: number }; now?: string; since?: number }
+
 export type BoardCard = {
   id: string
   title: string
@@ -42,6 +45,13 @@ export type BoardCard = {
   shipped?: string
   shippedAt?: number
   landed?: boolean
+  /** A version or a topic, for the filter: "2.4". */
+  label?: string
+  /** The agent that added the idea while it worked on a task, and that task's card. */
+  addedBy?: string
+  addedFrom?: string
+  /** Read from the task on every read, never saved. */
+  live?: BoardLive
   factory?: {
     id: string
     parameters?: Readonly<Record<string, string | boolean | number>>
@@ -65,6 +75,7 @@ export type BoardAction = {
   op: string
   id?: string
   title?: string
+  label?: string | null
   priority?: string
   agent?: string
   machine?: string | null

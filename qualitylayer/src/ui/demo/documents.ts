@@ -4,6 +4,7 @@
 
 import { NAMES, STEPS, type Step } from "../../core/docs/names.ts"
 import { AUDIT_BUILD, auditRows } from "./older-task.ts"
+import { OLDER_WORK } from "./shipped-work.ts"
 import { agreementText, buildText, type DemoSlices, resultText } from "./step-text.ts"
 import { type DemoPoint, proofRow } from "./stops.ts"
 
@@ -89,25 +90,23 @@ const STORIES: Record<string, DemoStory> = {
       "A receiver that answered with a redirect was counted as delivered. I am fixing that with the retries.",
     ],
     slices: [
+      ["Notice a failed delivery", ["Write the failing retry test"]],
       [
-        "A failed delivery is sent again",
-        [
-          "Write the failing retry test",
-          "Send it again after 1, 5 and 30 minutes",
-          "Treat a redirect as a failed delivery",
-          "Keep a 4xx answer final",
-        ],
+        "Send it again",
+        ["Put the retry on the queue as a delayed job", "Treat a redirect as a failed delivery"],
       ],
+      [
+        "Back off between tries",
+        ["Send it again after 1, 5 and 30 minutes", "Keep a 4xx answer final"],
+      ],
+      ["Count the attempts", ["Count the attempts on each delivery"]],
       [
         "Customers see every attempt",
-        [
-          "Count the attempts on each delivery",
-          "List each with its time, status and answer in the delivery log",
-          "Try it with a receiver that fails twice",
-        ],
+        ["List each with its time, status and answer in the delivery log"],
       ],
+      ["Prove it end to end", ["Try it with a receiver that fails twice"]],
     ],
-    ticked: 2,
+    ticked: 3,
     files: [
       ["webhooks/deliver.ts", "M", 31, 9],
       ["webhooks/retry-schedule.ts", "A", 24, 0],
@@ -361,6 +360,13 @@ const REACHED: Record<string, Reached> = {
   "retry-audit": { through: "plan" },
   audit: { through: "verify" },
   importer: { through: "plan" },
+}
+for (const { task, title, problem, summary } of OLDER_WORK) {
+  STORIES[task] = {
+    ...{ title, problem, summary, request: summary, done: [summary] },
+    ...{ out: [], decided: [], shown: ["npm test"] },
+  }
+  REACHED[task] = { through: "verify" }
 }
 
 /** The steps a task has a file for. */

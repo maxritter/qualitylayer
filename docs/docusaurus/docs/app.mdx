@@ -64,31 +64,32 @@ Decide what to build next and hand it to an agent ([try the invoice example](htt
     { icon: "lightbulb", label: "Ideas", detail: "By priority" },
     { icon: "code-xml", label: "With agents", detail: "Plan, build, verify", tone: "implement" },
     { icon: "message-square", label: "Needs you", detail: "Answer or approve", tone: "plan" },
-    { icon: "git-pull-request", label: "Shipped", detail: "Latest five", tone: "verify" },
+    { icon: "git-pull-request", label: "Shipped", detail: "Last 7 days", tone: "verify" },
   ]}
 />
 
 <Screenshot name="board" alt="Board for a sample payments project: Ideas by priority, work with agents and Up next, cards that need you, and shipped tasks" />
 
 <Steps>
-  <Step title="Collect">Press **New idea** to save what to build or what a customer asked for. Add notes, a saved Chat plan or an artifact, and drag ideas into order. Saving a card never starts an agent.</Step>
-  <Step title="Hand over">Open a card, choose an agent and press **Start planning**, or drag the card to **With agents**. The agent receives the card's context and may send it to its provider.</Step>
-  <Step title="Decide">When the agent asks, needs approval or stops, the card moves to **Needs you**. Click it to open the task, or answer on [Home](#home). Board tasks always wait for your approval of the Plan and in Verify.</Step>
+  <Step title="Collect">Press **New idea** to save what to build or what a customer asked for. Add notes, a saved Chat plan, an artifact or a label such as a version, and drag ideas into order. Saving a card never starts an agent.</Step>
+  <Step title="Hand over">Press **Start** on a card, or drag it to **With agents**. To change the agent first, open the card. The agent receives the card's context and may send it to its provider.</Step>
+  <Step title="Decide">When the agent asks, needs approval or stops, the card moves to **Needs you**. Its button names the next move and opens the right page. You can also answer on [Home](#home). Board tasks always wait for your approval of the Plan and in Verify.</Step>
 </Steps>
 
-- **Up next** shows what starts next: one idea plans at a time on each computer. Reorder it, send cards back to Ideas, or **Pause new starts**.
+- **Up next** shows what starts next: one idea plans at a time on each computer. Reorder it, send cards back to Ideas, or pause new starts beside **With agents**.
+- **from B-17** on an idea means an agent added it while it built that card. It waits for you to start it.
 - **Another [machine](machines.mdx)** starts from `origin/<branch>`. With unpushed commits here, push first or choose **Start from origin/&lt;branch&gt; anyway** (`--allow-origin-behind`).
-- **Ask agent** opens a Chat, for example "Merge the invoice ideas into one and assign it to Codex."
-- **Could not start** offers **Retry start**.
+- **Ask agent** opens a Chat, for example "Split this request into ideas, in the order they depend on each other."
+- **Could not start** leads to the reason and **Retry start**.
 
-Choose a project beside the Board title, or stay on **All projects**. The filter beside the search narrows the cards, for example to **Needs you** or one agent.
+Choose a project beside the Board title, or stay on **All projects**. **Filter** narrows every lane to what needs you, what waits for another card, a label, an agent or a machine.
 
 <details>
 <summary>Archive, restore and delete cards</summary>
 
 A card that needs you or runs with agents opens its task; [archive or delete it there](#stop-archive-or-delete-a-task). A shipped card opens a dialog with the same two choices. A card whose workflow is missing offers **Return to Ideas**, without a task, or **Archive idea**.
 
-**Shipped** starts with the latest five cards; **Show all** opens the rest. Choose **Archived** in the filter to bring a task back with **Restore task**, restore an idea with its context, or confirm **Delete idea**.
+**Shipped** shows the last 7 days. Choose 30 days or all in the lane's head, or open the older cards below; nothing is archived by itself. Under **Archived** in the filter, **Restore** brings a task or an idea back. Open an archived idea to delete it.
 
 </details>
 

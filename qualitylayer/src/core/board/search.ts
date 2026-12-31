@@ -21,8 +21,37 @@ export function crossMachineWaiting(board: BoardState, card: BoardCard): BoardCa
   return parent
 }
 
+/** Two labels are the same whatever their case. */
+export const hasLabel = ({ label }: Pick<BoardCard, "label">, wanted: string) =>
+  label?.toLowerCase() === wanted.trim().toLowerCase()
+
 export function blocked(board: BoardState, id?: string) {
   return id !== undefined && dependency(board, id)?.state !== "shipped"
+}
+
+/** The card each idea or queued start waits for, by its own ID. */
+export function waitingFor(board: BoardState): Map<string, string> {
+  const waits = new Map<string, string>()
+  for (const card of board.cards) {
+    if (!card.dependsOn || (card.state !== "idea" && card.state !== "scheduled")) continue
+    if (blocked(board, card.dependsOn) || crossMachineWaiting(board, card))
+      waits.set(card.id, card.dependsOn)
+  }
+  return waits
+}
+
+const titleWords = (title: string) => new Set(title.toLowerCase().match(/[\p{L}\p{N}]+/gu))
+
+/** The ideas not started yet whose title says nearly the same: three in four words are shared. */
+export function similarIdeas(board: BoardState, card: BoardCard): BoardCard[] {
+  const words = titleWords(card.title)
+  return board.cards.filter((other) => {
+    if (other.id === card.id || (other.state !== "idea" && other.state !== "scheduled"))
+      return false
+    const others = titleWords(other.title)
+    const shared = [...words].filter((word) => others.has(word)).length
+    return shared > 0 && (2 * shared) / (words.size + others.size) >= 0.75
+  })
 }
 
 export function matchingCards(
@@ -38,6 +67,7 @@ export function matchingCards(
     const text = [
       card.id,
       card.title,
+      card.label,
       card.agent,
       agentName(card.agent),
       card.status,
@@ -62,6 +92,7 @@ export function matchingCards(
       default:
         if (filter === "machine:local") return targetMachine === undefined
         if (filter.startsWith("machine:")) return targetMachine === filter.slice(8)
+        if (filter.startsWith("label:")) return hasLabel(card, filter.slice(6))
         return card.agent === filter
     }
   })

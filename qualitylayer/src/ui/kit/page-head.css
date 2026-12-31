@@ -149,43 +149,6 @@
   border-radius: 8px;
 }
 
-/* A list that adjusts the view, with its mark: the native select keeps its own menu. */
-.pg-pick {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  color: var(--ql-text-muted);
-}
-.pg-pick > svg {
-  position: absolute;
-  inset-inline-start: 9px;
-  pointer-events: none;
-}
-.pg-pick > svg:last-child {
-  inset-inline: auto 8px;
-}
-.pg-pick select {
-  appearance: none;
-  height: 30px;
-  max-width: 200px;
-  padding: 0 28px 0 30px;
-  border: 1px solid var(--ql-border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ql-text);
-  font-size: 13px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
-.pg-pick select:hover {
-  border-color: var(--ql-border-strong);
-}
-.pg-pick select:focus-visible {
-  outline: 2px solid var(--ql-accent);
-  outline-offset: 1px;
-}
-
 .pg-none {
   display: flex;
   align-items: center;

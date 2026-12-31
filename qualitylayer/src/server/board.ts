@@ -41,7 +41,7 @@ async function postBoardAction(
     ctx,
     repo,
     action,
-    isNativeAgent(by) ? by : "You",
+    { name: isNativeAgent(by) ? by : "You" },
     (op, ref, remote) =>
       remote ? remoteManageTask(machines, op, ref, remote) : manageTask(ctx, op, ref),
   )

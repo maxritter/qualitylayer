@@ -159,6 +159,8 @@
     "can.edit": "pencil", "looks.right": "thumbs-up", "suggest.changes": "message-square-diff", "owner": "crown",
     // Periods in a list's filter: the last 7 days, 30 days, this month
     "period.week": "calendar-days", "period.30days": "calendar-range", "period.month": "calendar",
+    // A Board card: its label (shared with a release: often a version), its priority, the card it waits for, starting it, pausing new starts
+    "card.label": "tag", "card.priority": "flag", "card.waits": "lock-keyhole", "card.start": "play", "starts.pause": "pause",
     // Artifacts: following an artifact, folding it into a base, the frame's height, a commit, finding in a page
     // A prompt the person pastes into their agent (the handed-back card's Ready prompt)
     "prompt": "clipboard",

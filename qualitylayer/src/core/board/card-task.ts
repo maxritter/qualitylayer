@@ -14,7 +14,7 @@ import { factorySelectionOf, pinFactory } from "./card-factory.ts"
 import { type Ledger, record } from "./store.ts"
 import type { BoardCard } from "./types.ts"
 
-function attachTask(c: BoardCard, task: Task) {
+export function attachTask(c: BoardCard, task: Task) {
   c.task = `${task.repoId}~${task.slug}`
   c.stage = task.stage
   c.state = task.stage === "shipped" ? "shipped" : "active"

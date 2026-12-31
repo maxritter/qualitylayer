@@ -7,17 +7,15 @@ import { useProjectLooks } from "../sidebar/look-context.tsx"
 import { projectFacts } from "../sidebar/project-model.ts"
 import { BoardButton, LANES } from "./BoardParts.tsx"
 import { CardTile } from "./CardTile.tsx"
-import { ArchivedLane, type LaneDrag, OverviewLane } from "./OverviewLane.tsx"
-import { dropAction, type Entry, entries } from "./overview-model.ts"
-import {
-  type BoardMachine,
-  blocked,
-  cardReach,
-  crossMachineWaiting,
-  directTarget,
-  openTarget,
-} from "./presentation.ts"
+import { type LaneDrag, OverviewLane } from "./OverviewLane.tsx"
+import { cardMove, dropAction, type Entry, entries } from "./overview-model.ts"
+import { type BoardMachine, cardReach, cardWait } from "./presentation.ts"
+import { ArchivedLane, ShippedLane } from "./SettledLanes.tsx"
+import { directTarget, openTarget } from "./task-target.ts"
 import type { BoardFilterState } from "./use-board-filters.ts"
+
+/** Writes what a card's button or a drop asks for to the card's own project; null asks for nothing. */
+type Write = (owner: ProjectBoard, action: BoardAction | null) => Promise<void>
 
 /** The header's search and filter, for the way out when nothing matches them. */
 type Controls = Pick<BoardFilterState, "setSearch" | "setFilter"> & {
@@ -95,8 +93,10 @@ function EntryTile({
   machines,
   showDropLine,
   dragging,
+  busy,
   open,
   go,
+  write,
   onDrag,
   onDragEnd,
 }: {
@@ -105,8 +105,10 @@ function EntryTile({
   machines?: BoardMachine[]
   showDropLine: boolean
   dragging: boolean
+  busy: boolean
   open: () => void
   go: (route: Route) => void
+  write: Write
   onDrag: () => void
   onDragEnd: () => void
 }) {
@@ -116,20 +118,27 @@ function EntryTile({
   const { machineLabel, machineOffline, agentMissing } = cardReach(card, board, machines)
   const queue = board.cards.filter(({ state }) => state === "scheduled")
   const rank = queue.findIndex(({ id }) => id === card.id) + 1
+  const move = cardMove(entry, machineOffline)
   return (
     <>
       {showDropLine && <div className="bb-drop-line" aria-hidden="true" />}
       <CardTile
         project={facts}
         card={card}
-        blocked={blocked(board, card.dependsOn)}
-        waitingToLand={crossMachineWaiting(board, card)?.id}
+        waiting={cardWait(board, card)}
         paused={board.paused}
         agentMissing={agentMissing || undefined}
         machineLabel={machineLabel}
         machineOffline={machineOffline}
         dragging={dragging}
         rank={card.state === "scheduled" ? rank : undefined}
+        move={
+          move && {
+            title: move.title,
+            disabled: busy,
+            run: () => void write(owner, move.action),
+          }
+        }
         onOpen={() => {
           // As in the card's dialog, a remote task on an unknown (removed) machine is unreachable.
           const target = directTarget(card, !!card.remote && machineOffline)
@@ -173,6 +182,25 @@ function useLaneDrag(
   return { drag, start: setDragged, end }
 }
 
+/** A card names its project only when the Board shows several: the sidebar's tile and label. */
+function useCardProjects(owners: ProjectBoard[]) {
+  const looks = useProjectLooks()
+  const named = owners.length > 1 ? owners : []
+  return new Map(
+    named.map(({ project, name }) => [
+      project,
+      projectFacts({ id: project, name: name || project }, looks),
+    ]),
+  )
+}
+
+/** Pausing new starts is one project's own; over all of them there is no switch. */
+const startsOf = (board: BoardState | undefined, mutate: OverviewProps["mutate"]) =>
+  board && {
+    paused: board.paused,
+    toggle: () => void mutate({ op: board.paused ? "resume" : "pause" }),
+  }
+
 export function Overview({
   groups,
   board,
@@ -189,24 +217,16 @@ export function Overview({
   const owners = groups ?? (board ? [{ board, project: "", name: "" }] : [])
   const across = !!groups
   const { count, scheduled, archived, lanes } = entries(owners, search, filter, across)
-  // A card names its project only when the Board shows several: the sidebar's tile and label.
-  const looks = useProjectLooks()
-  const named = owners.length > 1 ? owners : []
-  const facts = new Map(
-    named.map(({ project, name }) => [
-      project,
-      projectFacts({ id: project, name: name || project }, looks),
-    ]),
-  )
+  const facts = useCardProjects(owners)
   const query = search.trim()
   const filtered = !!query || filter !== "all"
   const noMatches = filtered && count === 0
+  const write: Write = async ({ project }, action) => {
+    if (action) await mutate(action, ...(across ? [project] : []))
+  }
   const { drag, start, end } = useLaneDrag(busy, async (dragged, lane, anchor) => {
     const shown = dragged.card.state === "scheduled" ? scheduled : (lanes[0] ?? [])
-    const action = dropAction(dragged, lane, shown, anchor, across)
-    if (!action) return
-    if (across) await mutate(action, dragged.owner.project)
-    else await mutate(action)
+    await write(dragged.owner, dropAction(dragged, lane, shown, anchor, across))
   })
   const isDragged = ({ card, owner }: Entry) =>
     drag.entry?.card.id === card.id && drag.entry.owner.project === owner.project
@@ -218,8 +238,10 @@ export function Overview({
         machines={machines}
         showDropLine={showDropLine}
         dragging={isDragged(entry)}
+        busy={busy}
         open={() => (across ? open(entry.card.id, entry.owner.project) : open(entry.card.id))}
         go={go}
+        write={write}
         onDrag={() => start(entry)}
         onDragEnd={end}
       />
@@ -229,7 +251,7 @@ export function Overview({
   if (filter === "archived") return <ArchivedLane cards={archived} tile={tile} />
   return (
     <div className="bb-columns">
-      {LANES.map(([title], index) => (
+      {LANES.slice(0, 3).map(([title], index) => (
         <OverviewLane
           key={title}
           index={index}
@@ -240,9 +262,11 @@ export function Overview({
           busy={busy}
           drag={drag}
           add={add}
+          starts={startsOf(board, mutate)}
           tile={tile}
         />
       ))}
+      <ShippedLane cards={lanes[3] ?? []} filtered={filtered} tile={tile} />
     </div>
   )
 }

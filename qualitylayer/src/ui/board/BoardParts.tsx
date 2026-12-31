@@ -19,7 +19,7 @@ import type { BoardContext } from "../../core/board/types.ts"
 
 export const LANES = [
   ["Ideas", Lightbulb, "Save an idea to get started."],
-  ["With agents", Bot, "Drag an idea here to start planning."],
+  ["With agents", Bot, "Start an idea, or drag it here."],
   ["Needs you", UserRound, "No card waits for you."],
   ["Shipped", CircleCheck, "No shipments yet."],
 ] as const

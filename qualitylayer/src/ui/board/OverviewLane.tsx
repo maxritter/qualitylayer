@@ -1,5 +1,5 @@
-import { Archive, Clock3, Plus } from "lucide-react"
-import { Fragment, type ReactNode, useState } from "react"
+import { Clock3, type LucideIcon, Pause, Play, Plus } from "lucide-react"
+import { Fragment, type ReactNode } from "react"
 import type { BoardCard } from "../../core/board/types.ts"
 import { LANES } from "./BoardParts.tsx"
 import { dropHint, type Entry, staysPut } from "./overview-model.ts"
@@ -20,6 +20,9 @@ export type LaneDrag = {
   drop: (lane: number, card?: string) => void
 }
 
+/** Whether new starts wait in the one project on screen, and the switch for it. */
+export type Starts = { paused: boolean; toggle: () => void }
+
 type LaneProps = {
   index: number
   cards: Entry[]
@@ -30,6 +33,7 @@ type LaneProps = {
   busy: boolean
   drag: LaneDrag
   add: () => void
+  starts?: Starts
   tile: (entry: Entry, showDropLine?: boolean) => ReactNode
 }
 
@@ -48,49 +52,63 @@ function reorders(props: LaneProps) {
   return drag.entry?.card.state === (index === 0 ? "idea" : "scheduled")
 }
 
-function LaneHead({
-  index,
+/** A lane's mark, name and count, with its one control at the end. */
+export function LaneHead({
+  lane: [title, Icon],
   count,
   hint,
-  add,
-}: Pick<LaneProps, "index" | "add"> & { count: number; hint?: string }) {
-  const [title, Icon] = LANES[index] ?? LANES[0]
+  children,
+}: {
+  lane: readonly [string, LucideIcon, ...unknown[]]
+  count: number
+  hint?: string
+  children?: ReactNode
+}) {
   return (
     <div className="bb-col-head">
       <h2>
         <Icon size={15} />
         {title}
         <small>{count}</small>
-        {index === 0 && (
-          <button
-            className="bb-lane-action bb-push"
-            type="button"
-            aria-label="Add idea"
-            onClick={add}
-          >
-            <Plus size={15} />
-          </button>
-        )}
+        {children}
       </h2>
       {hint && <div className="bb-drop-hint">{hint}</div>}
     </div>
   )
 }
 
-function LaneCards({
-  lane,
-  cards,
-  reordering,
-}: {
-  lane: LaneProps
-  /** The lane's cards on screen: Shipped starts with its newest. */
-  cards: Entry[]
-  reordering: boolean
-}) {
-  const { index, drag, tile } = lane
+function AddIdea({ add }: { add: () => void }) {
+  return (
+    <button className="bb-lane-action bb-push" type="button" aria-label="Add idea" onClick={add}>
+      <Plus size={15} aria-hidden="true" />
+    </button>
+  )
+}
+
+function PauseStarts({ starts: { paused, toggle }, busy }: { starts: Starts; busy: boolean }) {
+  const label = paused ? "Resume new starts" : "Pause new starts"
+  const Icon = paused ? Play : Pause
+  return (
+    <button
+      className="bb-lane-action bb-push"
+      data-paused={paused}
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={busy}
+      onClick={toggle}
+    >
+      <Icon size={14} aria-hidden="true" />
+      {paused && <span className="bb-lane-word">Paused</span>}
+    </button>
+  )
+}
+
+function LaneCards({ lane, reordering }: { lane: LaneProps; reordering: boolean }) {
+  const { index, cards, drag, tile } = lane
   const { overCard } = drag
   const dragged = drag.entry?.card.id ?? ""
-  const showTiers = index === 0 && new Set(cards.map(({ card }) => card.priority)).size > 1
+  const showTiers = index === 0 && cards.some(({ card }) => card.priority !== "normal")
   const line = reordering && index === 0 && !staysPut(cardsOf(cards), dragged, overCard)
   return (
     <>
@@ -110,7 +128,7 @@ function LaneCards({
   )
 }
 
-/** "Up next" under In progress: a scheduled card dropped above the list lands before its first card. */
+/** "Up next" under With agents: a scheduled card dropped above the list lands before its first card. */
 function UpNext({ lane, reordering }: { lane: LaneProps; reordering: boolean }) {
   const { scheduled, drag, tile } = lane
   const { overCard } = drag
@@ -137,29 +155,10 @@ function LaneEmpty({ index, cards, scheduled, filtered }: LaneProps) {
   return <p className="bb-empty">{LANES[index]?.[2]}</p>
 }
 
-/** Shipped shows its newest cards until the person asks for all; a filter always shows every match. */
-const SHIPPED_SHOWN = 5
-
-/** The archived cards, which stand in no lane: opening one offers to restore or delete it. */
-export function ArchivedLane({ cards, tile }: Pick<LaneProps, "cards" | "tile">) {
-  return (
-    <section aria-label="Archived" className="bb-column bb-archived">
-      <div className="bb-col-head">
-        <h2>
-          <Archive size={15} />
-          Archived
-          <small>{cards.length}</small>
-        </h2>
-      </div>
-      <div className="bb-archived-cards">{cards.map((entry) => tile(entry))}</div>
-    </section>
-  )
-}
-
+/** Ideas, With agents and Needs you; Shipped and Archived are drawn by SettledLanes.tsx. */
 export function OverviewLane(props: LaneProps) {
-  const { index, cards, scheduled, filtered, drag, add } = props
-  const [all, setAll] = useState(false)
-  const folds = index === 3 && !filtered && cards.length > SHIPPED_SHOWN
+  const { index, cards, scheduled, drag, busy, add, starts } = props
+  const lane = LANES[index] ?? LANES[0]
   const canDrop = acceptsDrop(props)
   const reordering = reorders(props)
   // The card under the pointer; on the lane's (stuck) head, the lane's first card, so a
@@ -173,7 +172,7 @@ export function OverviewLane(props: LaneProps) {
   }
   return (
     <section
-      aria-label={LANES[index]?.[0]}
+      aria-label={lane[0]}
       className={`bb-column ${drag.over === index ? "bb-over" : ""}`}
       onDragOver={(event) => {
         if (!canDrop) return
@@ -193,27 +192,15 @@ export function OverviewLane(props: LaneProps) {
       }}
     >
       <LaneHead
-        index={index}
+        lane={lane}
         count={cards.length}
         hint={drag.entry && canDrop ? dropHint(index, drag.entry) : undefined}
-        add={add}
-      />
-      <LaneCards
-        lane={props}
-        cards={folds && !all ? cards.slice(0, SHIPPED_SHOWN) : cards}
-        reordering={reordering}
-      />
+      >
+        {index === 0 && <AddIdea add={add} />}
+        {index === 1 && starts && <PauseStarts starts={starts} busy={busy} />}
+      </LaneHead>
+      <LaneCards lane={props} reordering={reordering} />
       {index === 1 && <UpNext lane={props} reordering={reordering} />}
-      {folds && (
-        <button
-          type="button"
-          className="bb-shipped-more"
-          aria-expanded={all}
-          onClick={() => setAll(!all)}
-        >
-          {all ? "Show fewer" : "Show all"}
-        </button>
-      )}
       <LaneEmpty {...props} />
     </section>
   )

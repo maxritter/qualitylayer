@@ -17,6 +17,8 @@ export const PREF = {
   shipped: "qualitylayer-shipped-open",
   /** Home's Recently finished: `open` (the default) or `folded`. */
   homeShipped: "qualitylayer-home-shipped",
+  /** How far back the Board's Shipped lane goes: `7` days (the default), `30` or `all`. */
+  boardShipped: "qualitylayer-board-shipped",
   /** How the sidebar's list is grouped: by `project` (the default) or by `status`. */
   groupBy: "qualitylayer-group-by",
   /** The ids of the projects the viewer folded, as a JSON array. */

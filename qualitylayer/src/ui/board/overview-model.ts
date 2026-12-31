@@ -1,6 +1,6 @@
 import { priorityFirst, recentFirst } from "../../core/board/order.ts"
 import type { BoardAction, BoardCard, ProjectBoard } from "../../core/board/types.ts"
-import { agentName, startTiming, visibleCards } from "./presentation.ts"
+import { agentName, cardWait, startTiming, visibleCards } from "./presentation.ts"
 
 export type Entry = { card: BoardCard; owner: ProjectBoard }
 
@@ -99,6 +99,22 @@ export function dropAction(
     own.map((entry) => entry.card),
     anchor,
   )
+}
+
+/**
+ * What a card's own button does: an idea starts as if it were dragged to With agents, an archived card
+ * comes back. An idea that waits for another card is only started from its page or by a drag.
+ */
+export function cardMove(entry: Entry, machineOffline: boolean) {
+  const { card, owner } = entry
+  const { id, task: ref } = card
+  const { board } = owner
+  if (card.state === "idea" && !cardWait(board, card))
+    return { title: dropHint(1, entry), action: dropAction(entry, 1, [], undefined, true) }
+  if (card.state !== "archived" || (card.remote && machineOffline)) return undefined
+  const { revision } = board
+  const action = ref ? { op: "restore-task", id, ref, revision } : { op: "restore", id, revision }
+  return { title: ref ? "Restore task" : "Restore idea", action }
 }
 
 /** What a lane says while the dragged card may be dropped on it. */

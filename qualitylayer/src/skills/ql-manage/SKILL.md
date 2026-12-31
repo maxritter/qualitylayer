@@ -72,6 +72,14 @@ JSON on its input: `qualitylayer automations --help`.
 Feedback for the Board is an idea: `qualitylayer board create --title "<what should change>"`, then its words with
 `qualitylayer board link B-1 --kind note --text "<their words>"`. Link more feedback to an idea that already covers it.
 
+For work from the Board, `qualitylayer board next [--label <name>]` gives the first idea that waits for nothing,
+with its notes, and the two ways to go on: `qualitylayer task start "<title>" --card B-1` plans it in this session,
+`qualitylayer board start B-1` has the App start its agent. Start one only when the person asked for work from
+the Board; an idea never starts by itself. A request that holds several ideas goes in at once with
+`qualitylayer board create --from <file.yaml>`: a list in the order to build them, with `after` where one needs
+another. A label (`--label 2.4`) names a version or a topic. What you notice during a task and leave out of it can become an idea too;
+the Board shows which card it came from.
+
 When earlier decisions matter, search the saved lessons, check them against the current code and save
 useful decisions or corrections: `memory_search`, `memory_read`, `memory_save` and `memory_keep`, or
 without these tools `qualitylayer memory --help`.

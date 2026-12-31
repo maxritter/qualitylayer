@@ -21,6 +21,7 @@ export function editCard(board: BoardState, idea: BoardCard, action: BoardAction
     if (!action.title.trim()) throw new DemoRefusal("idea-empty")
     idea.title = action.title.trim()
   }
+  if (action.label !== undefined) idea.label = action.label?.trim() || undefined
   if (action.priority === "high" || action.priority === "normal" || action.priority === "low")
     idea.priority = action.priority
   if (isNativeAgent(action.agent)) idea.agent = action.agent

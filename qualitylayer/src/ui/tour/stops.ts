@@ -182,7 +182,7 @@ export const STOPS: TourStop[] = [
     // The four columns; their last ones leave the lower right corner empty for the card.
     sel: ".bb-columns",
     card: "inside",
-    text: "Rank ideas, start each as a task, and follow it until it ships.",
+    text: "Rank ideas, press Start on one, and follow it until it ships.",
     enter: hold({ nav: true, rail: false }),
   },
   {

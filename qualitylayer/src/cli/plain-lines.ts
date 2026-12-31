@@ -3,7 +3,8 @@
 
 import { AGENT_SETUP, type AgentHealth } from "../core/agents/health-types.ts"
 import { AGENT_NAMES, type NativeAgent } from "../core/agents/ids.ts"
-import type { BoardState } from "../core/board/types.ts"
+import type { NextIdea } from "../core/board/next.ts"
+import type { BoardCard, BoardState } from "../core/board/types.ts"
 import type { IntegrationHealth } from "../core/install/integration.ts"
 import type { QuestionPicker } from "../core/install/question-pickers.ts"
 import type { LicenceStatus } from "../core/licensing-client/contract.ts"
@@ -128,32 +129,74 @@ export function agentsLines(agents: readonly AgentRow[], repaired: NativeAgent |
   )
 }
 
-const cardRows = (cards: BoardState["cards"]) =>
-  columns(cards.map((card) => [card.id, cardStatus(card) || "Idea", card.title]))
+/** Which card each idea waits for, as the whole Board says it. */
+type Waits = ReadonlyMap<string, string>
+
+function cardRows(cards: readonly BoardCard[], waits: Waits | undefined) {
+  const labelled = cards.some(({ label }) => label)
+  return columns(
+    cards.map((card) => {
+      const parent = waits?.get(card.id)
+      const status = `${cardStatus(card) || "Idea"}${parent ? `, waits for ${parent}` : ""}`
+      return [card.id, status, ...(labelled ? [card.label ?? ""] : []), card.title]
+    }),
+  )
+}
 
 /** The cards of one project's board; `command` is the read that was asked for. */
-export function boardLines(board: BoardState, command: string): string {
+export function boardLines(board: BoardState, waits: Waits, command: string): string {
   return page(
     board.paused ? ["Planning is paused."] : [],
-    board.cards.length > 0 ? cardRows(board.cards) : ["No cards."],
+    board.cards.length > 0 ? cardRows(board.cards, waits) : ["No cards."],
     [fullData(command)],
   )
 }
 
 /** The same across projects, each under its name. */
 export function boardsLines(
-  boards: readonly { name: string; cards: BoardState["cards"] }[],
-  unavailable: readonly string[],
-  command: string,
+  boards: readonly { project: string; name: string; cards: BoardState["cards"] }[],
+  waits: ReadonlyMap<string, Waits>,
+  { unavailable, command }: { unavailable: readonly string[]; command: string },
 ): string {
   const filled = boards.filter(({ cards }) => cards.length > 0)
   return page(
     ...(filled.length > 0
-      ? filled.map(({ name, cards }) => [name, ...cardRows(cards)])
+      ? filled.map(({ project, name, cards }) => [name, ...cardRows(cards, waits.get(project))])
       : [["No cards."]]),
     [
       ...(unavailable.length > 0 ? [`Could not be read: ${unavailable.join(", ")}`] : []),
       fullData(command),
     ],
+  )
+}
+
+/** What `board create` added, and what stands there already in nearly the same words. */
+export const createdLines = (created: readonly BoardCard[], similar: readonly string[]): string =>
+  page(
+    created.map(
+      ({ id, title, dependsOn }) =>
+        `Added ${id} · ${title}${dependsOn ? `, waits for ${dependsOn}` : ""}`,
+    ),
+    similar,
+  )
+
+type NextReply =
+  | (Extract<NextIdea, { card: BoardCard }> & { moves: { what: string; move: string }[] })
+  | (Extract<NextIdea, { waiting: unknown }> & { message: string })
+
+/** `board next`: the idea with what it holds, or why none is ready. */
+export function nextLines(reply: NextReply): string {
+  if ("waiting" in reply)
+    return page([
+      reply.message,
+      ...columns(
+        reply.waiting.map(({ id, title, waits_for }) => [id, title, `waits for ${waits_for}`]),
+      ),
+    ])
+  const { card, context, moves } = reply
+  return page(
+    [`${card.id} · ${card.title}`, ...(card.label ? [`Label: ${card.label}`] : [])],
+    context ? [context] : [],
+    moves.map(({ what, move }) => `To ${what}: ${move}`),
   )
 }

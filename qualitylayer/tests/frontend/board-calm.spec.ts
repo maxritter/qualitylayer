@@ -1,7 +1,13 @@
-// The calmer Board in the real App components over the in-browser demo: project tiles on cards,
-// a quiet header, lane heads that stay in view and cards that open their task. App Model: board.html.
+// The Board in the real App components over the in-browser demo: ranking and starting cards, one filter,
+// lane heads that stay in view, shipped work by its age and cards that open their task. App Model: board.html.
 
+import type { Page } from "@playwright/test"
 import { expect, skipTour, test } from "./fixtures.ts"
+
+async function choose(page: Page, menu: string, choice: string | RegExp) {
+  await page.getByRole("button", { name: menu, exact: true }).click()
+  await page.getByRole("menuitemradio", { name: choice }).click()
+}
 
 test("a drop ranks a card in another tier, and an archived idea is found and restored", async ({
   page,
@@ -60,11 +66,50 @@ test("a drop ranks a card in another tier, and an archived idea is found and res
   await page.getByRole("button", { name: "Card actions" }).click()
   await page.getByRole("menuitem", { name: "Archive" }).click()
   await expect(ideas.getByRole("button", { name: idea })).toHaveCount(0)
-  await page.getByLabel("Filter cards").selectOption("archived")
+  await choose(page, "Filter", /^Archived/)
   const archived = page.getByRole("region", { name: "Archived" })
+  // One comes back from its line, the other from its own page.
+  await archived.getByRole("button", { name: "Restore B-3" }).click()
   await archived.getByRole("button", { name: idea }).click()
   await page.getByRole("button", { name: "Restore idea" }).click()
   await expect(page.getByRole("heading", { name: "No archived ideas" })).toBeVisible()
   await page.getByRole("button", { name: "Reset filters" }).click()
   await expect(ideas.getByRole("button", { name: idea })).toBeVisible()
+})
+
+test("an idea starts from its card, a label narrows every lane, and Shipped keeps the chosen days", async ({
+  page,
+}) => {
+  await skipTour(page)
+  await page.goto("/app-demo/#/board/pay")
+  const lane = (name: string) => page.getByRole("region", { name })
+  const [ideas, agents, shipped] = [lane("Ideas"), lane("With agents"), lane("Shipped")]
+  // The one that waits for another card offers no Start; the others start without opening.
+  await expect(ideas.getByRole("button", { name: "Start B-21" })).toHaveCount(0)
+  await ideas.getByRole("button", { name: "Start B-22" }).click()
+  await expect(agents.getByRole("button", { name: /^B-22/ })).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await agents.getByRole("button", { name: "Pause new starts" }).click()
+  await expect(agents.getByRole("button", { name: "Resume new starts" })).toBeVisible()
+  await expect(agents.locator("[data-card=B-22]")).toContainText("Paused")
+
+  await ideas.getByRole("button", { name: /^B-25/ }).click()
+  await page.getByRole("combobox", { name: "Label" }).fill("Webhooks")
+  await page.getByRole("button", { name: "Save", exact: true }).click()
+  await choose(page, "Filter", /^Webhooks/)
+  await expect(page.locator("[data-card]")).toHaveCount(1)
+  await expect(ideas.locator("[data-card=B-25]")).toContainText("Webhooks")
+  await choose(page, "Filter: Webhooks", "All cards")
+
+  await expect(shipped.locator("[data-card]")).toHaveCount(4)
+  await choose(page, "Shipped work shown: 7 days", "30 days")
+  await expect(shipped.locator("[data-card]")).toHaveCount(8)
+  await page.reload()
+  await expect(shipped.locator("[data-card]")).toHaveCount(8)
+  await shipped.getByRole("button", { name: "3 older" }).click()
+  await expect(shipped.locator("[data-card]")).toHaveCount(11)
+
+  // The move of a waiting card opens its page, also with a click on a mark that has a tooltip.
+  await lane("Needs you").getByTitle("Studio Mac").click()
+  await expect(page).toHaveURL(/#\/task\/invoice/)
 })

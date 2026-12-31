@@ -1,6 +1,7 @@
 {
   "$comment": "Off-ramp type the App renders today, reviewed. A new size, weight or line height off DESIGN.md's ramp fails check:overflow. `bun scripts/check-overflow.ts --update-baseline` after a full run only removes entries the App no longer shows; adding one is a reviewed hand edit (candidates: --write-baseline-candidate <file>).",
   "entries": [
+    "article.bb-tile > span.pj-tile 7.5px",
     "button.bd-ll > span.bd-chip 11px",
     "button.cm-card > span.cm-path 11.5px",
     "button.cm-part-head > span.cm-part-badge 11px",
@@ -10,6 +11,7 @@
     "button.ir-file-row > small 11px",
     "button.lib-pt > span.pj-tile 8.5px",
     "button.q-brand > span 14.5px",
+    "button.q-dpick > span.pj-tile 7.5px",
     "button.q-me > span.q-av 11.5px",
     "button.q-memory-item > span.q-memory-item-title 13.5px",
     "button.q-project-trigger > span.pj-tile 7.5px",

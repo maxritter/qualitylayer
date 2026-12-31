@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto"
 import type { Ctx, Result } from "../../ctx.ts"
 import { isNativeAgent } from "../agents/ids.ts"
-import { readConfig } from "../config.ts"
 import { BOARD_RECEIPTS_MAX } from "../home-caps.ts"
 import type { RepoRef } from "../paths.ts"
 import { loadTask, registerProject } from "../task/store.ts"
 import { getCard } from "./card-input.ts"
 import { type CardChange, manageCard, type TaskChange } from "./card-manage.ts"
 import { apply } from "./ledger-actions.ts"
-import { installedPlanners } from "./planners.ts"
+import { type Actor, markOrigin } from "./origin.ts"
+import { newCardAgent } from "./planners.ts"
 import { cardSlug, taskAgent, workflowState } from "./progress.ts"
 import { resolveSources } from "./sources.ts"
 import { Conflict, type Ledger, snapshot, transact } from "./store.ts"
@@ -51,12 +51,6 @@ async function linkTask(input: CardChange, ref: string) {
   return false
 }
 
-/** The first agent that can plan here; without one, the default the person chose. */
-async function newCardAgent(ctx: Ctx) {
-  const [first] = await installedPlanners(ctx)
-  return first ?? (await readConfig(ctx)).planning.defaults.agent
-}
-
 async function applyWithDefaultAgent({ ctx, db, action, actor }: CardChange) {
   const chosen = !action.id && !action.agent ? await newCardAgent(ctx) : undefined
   apply(db, isNativeAgent(chosen) ? { ...action, agent: chosen } : action, actor, ctx.clock.now())
@@ -74,10 +68,11 @@ async function claimStart({ ctx, repo, db }: CardChange, changed: string) {
   await registerProject(ctx, repo)
 }
 
-async function settleChangedCard(input: CardChange) {
+async function settleChangedCard(input: CardChange, by: Actor) {
   const { db, action } = input
   const changed = db.activity[0]?.card
   if (!changed) return
+  if (!action.id && action.op !== "link-task") markOrigin(db, getCard(db, changed), by)
   if (action.op === "start") await claimStart(input, changed)
   if (action.op === "withdraw" || action.op === "archive") delete db.claims[changed]
   if (action.context || action.op === "start" || action.op === "retry")
@@ -94,11 +89,11 @@ export async function changeBoard(
   ctx: Ctx,
   repo: RepoRef,
   action: BoardAction,
-  actor: string,
+  by: Actor,
   change?: TaskChange,
 ): Promise<Result<BoardState>> {
   return transact(ctx, repo, async (db) => {
-    const input: CardChange = { ctx, repo, db, action, actor, change }
+    const input: CardChange = { ctx, repo, db, action, actor: by.name, change }
     const key = action.requestId
     const hash = createHash("sha256").update(JSON.stringify(action)).digest("hex")
     if (replayed(db, key, hash)) return snapshot(db)
@@ -108,7 +103,7 @@ export async function changeBoard(
     else if (action.op === "link-task" && action.ref) {
       if (await linkTask(input, action.ref)) return snapshot(db)
     } else await applyWithDefaultAgent(input)
-    await settleChangedCard(input)
+    await settleChangedCard(input, by)
     keepReceipt(db, key, hash)
     if (db.revision === 1) await registerProject(ctx, repo)
     return snapshot(db)

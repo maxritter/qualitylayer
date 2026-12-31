@@ -4,6 +4,7 @@ import type { BoardCard, BoardContext, BoardState } from "../../core/board/types
 import type { TaskDetail } from "../api.ts"
 import { card } from "./board-data.ts"
 import { DEMO_TASK_ID } from "./identity.ts"
+import { shippedOn } from "./shipped-work.ts"
 
 type NeighbourBoard = {
   idea: () => BoardCard
@@ -44,10 +45,12 @@ const DOING: Record<string, string> = { plan: "Planning", verify: "Verifying" }
 /** A linked card follows its task, as the core's workflow state does. */
 function linkedState(task: TaskDetail): Partial<BoardCard> {
   const base = { task: task.id, stage: task.stage }
-  if (task.stage === "shipped") return { ...base, state: "shipped", shipped: "Today" }
+  if (task.stage === "shipped")
+    return { ...base, ...shippedOn(0), state: "shipped", live: undefined }
+  const live = { since: Math.max(task.gate?.opened ?? 0, task.session?.since ?? 0) }
   const waiting = WAITS_FOR[task.action ?? ""]
-  if (waiting) return { ...base, state: "needs-you", status: waiting }
-  return { ...base, state: "active", status: DOING[task.stage] ?? "Building" }
+  if (waiting) return { ...base, live, state: "needs-you", status: waiting }
+  return { ...base, live, state: "active", status: DOING[task.stage] ?? "Building" }
 }
 
 function cardState(task: TaskDetail): BoardCard["state"] {

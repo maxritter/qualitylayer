@@ -91,3 +91,5 @@ Object.assign(window.QL.icons, {"list-plus":[["path",{"d":"M16 5H3"}],["path",{"
 // Lucide share and import: Share on a page, and Open shared (26 December 2026).
 window.QL.icons["share"] = [["path",{"d":"M12 2v13"}],["path",{"d":"m16 6-4-4-4 4"}],["path",{"d":"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"}]];
 window.QL.icons["import"] = [["path",{"d":"M12 3v12"}],["path",{"d":"m8 11 4 4 4-4"}],["path",{"d":"M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"}]];
+// Lucide lock-keyhole: a Board card that waits for another one (31 December 2026).
+window.QL.icons["lock-keyhole"] = [["circle",{"cx":"12","cy":"16","r":"1"}],["rect",{"x":"3","y":"10","width":"18","height":"12","rx":"2"}],["path",{"d":"M7 10V7a5 5 0 0 1 10 0v3"}]];

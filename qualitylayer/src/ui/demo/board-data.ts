@@ -3,6 +3,7 @@
 import { lastingDoc } from "../../core/artifact/format.ts"
 import type { BoardCard, BoardContext, BoardState } from "../../core/board/types.ts"
 import { DEMO_BOARD_PLANS } from "./board-plans.ts"
+import { OLDER_WORK, shippedOn } from "./shipped-work.ts"
 
 const SOURCES: BoardContext[] = [
   { kind: "artifact", text: "Checkout · Receipt", ref: lastingDoc("checkout", "receipt.html") },
@@ -43,9 +44,15 @@ export function card(id: number, title: string, patch: Partial<BoardCard> = {}):
   }
 }
 
+const minutesAgo = (minutes: number) => Date.now() - minutes * 60_000
+
+const shipped = (id: number, title: string, days: number, patch: Partial<BoardCard>) =>
+  card(id, title, { state: "shipped", ...shippedOn(days), ...patch })
+
 const EXAMPLE_CARDS: BoardCard[] = [
   card(24, "Export a month of invoices at once", {
     priority: "high",
+    label: "2.4",
     context: [
       feedback("I opened 38 invoices one by one to download last month’s PDFs."),
       feedback("Can I download all April invoices in one go?", "Email"),
@@ -55,7 +62,18 @@ const EXAMPLE_CARDS: BoardCard[] = [
   }),
   card(23, "Recover a declined payment", {
     agent: "claude-code",
+    label: "2.4",
     context: [payment, feedback("The bank rejected my card. What can I try next?")],
+  }),
+  card(25, "Say which webhook gave up", {
+    addedBy: "claude-code",
+    addedFrom: "B-17",
+    context: [
+      {
+        kind: "note",
+        text: "Found while building the retries: after the last try nobody is told.",
+      },
+    ],
   }),
   card(22, "Remember the currency filter", {
     priority: "low",
@@ -69,6 +87,7 @@ const EXAMPLE_CARDS: BoardCard[] = [
   card(20, "Send receipts to the billing contact", {
     state: "scheduled",
     priority: "high",
+    label: "2.4",
     context: [receipt, feedback("Please send a second copy to our accounts team.")],
   }),
   card(19, "Retry a payment without retyping the address", {
@@ -82,6 +101,8 @@ const EXAMPLE_CARDS: BoardCard[] = [
     agent: "claude-code",
     stage: "implement",
     status: "Building",
+    label: "2.4",
+    live: { slice: { at: 3, of: 6 }, now: "Back off between tries", since: minutesAgo(22) },
   }),
   card(13, "Invoice PDF totals", {
     state: "needs-you",
@@ -89,6 +110,7 @@ const EXAMPLE_CARDS: BoardCard[] = [
     task: "invoice",
     stage: "implement",
     status: "Start the build",
+    live: { since: minutesAgo(4) },
   }),
   card(16, "Queue retry audit", {
     state: "active",
@@ -96,14 +118,14 @@ const EXAMPLE_CARDS: BoardCard[] = [
     agent: "grok",
     stage: "plan",
     status: "Planning",
+    live: { since: minutesAgo(2) },
   }),
-  card(15, "Cache invoice previews", { state: "shipped", task: "previews", shipped: "Today" }),
-  card(14, "Audit log filters", {
-    state: "shipped",
-    task: "audit",
-    shipped: "2 days ago",
-    agent: "claude-code",
-  }),
+  shipped(15, "Cache invoice previews", 0, { task: "previews", label: "2.4" }),
+  shipped(14, "Audit log filters", 2, { task: "audit", agent: "claude-code" }),
+  ...OLDER_WORK.map(({ id, title, days, task, label }) =>
+    shipped(id, title, days, { task, label }),
+  ),
+  card(3, "Pay with gift cards", { state: "archived" }),
 ]
 
 export function seed(project: string, example: string): BoardState {

@@ -1,0 +1,61 @@
+// `qualitylayer board create`: one idea from its flags, or several from a file, with what the reply says of them.
+
+import { readFile } from "node:fs/promises"
+import { resolve } from "node:path"
+import { addIdeas, readIdeas } from "../../core/board/ideas-file.ts"
+import { similarIdeas } from "../../core/board/search.ts"
+import type { BoardCard, BoardState } from "../../core/board/types.ts"
+import type { Result } from "../../ctx.ts"
+import { createdLines } from "../plain-lines.ts"
+import { actorHere, type CardCall, changeCard } from "./board-change.ts"
+
+/** Ideas that say nearly the same as a new one, so the agent can keep one of them. */
+function similarWords(board: BoardState, created: readonly BoardCard[]): string[] {
+  const own = new Set(created.map(({ id }) => id))
+  const before = { ...board, cards: board.cards.filter(({ id }) => !own.has(id)) }
+  return created.flatMap((card) => {
+    const found = similarIdeas(before, card)
+    if (found.length === 0) return []
+    const names = found.map(({ id, title }) => `${id} "${title}"`).join(", ")
+    return [
+      `${card.id} says nearly the same as ${names}. If it is the same idea, add your note there with qualitylayer board link ${found[0]?.id} --kind note --text "<note>" and run qualitylayer board archive ${card.id}.`,
+    ]
+  })
+}
+
+function reply(board: BoardState, created: readonly BoardCard[], data: object): Result<unknown> {
+  const similar = similarWords(board, created)
+  return {
+    ok: true,
+    data: {
+      ...data,
+      created: created.map(({ id, title }) => ({ id, title })),
+      ...(similar.length > 0 ? { similar } : {}),
+    },
+    terminalText: createdLines(created, similar),
+  }
+}
+
+async function createFrom({ ctx, repo, id, flags, params }: CardCall): Promise<Result<unknown>> {
+  if (id || params.length > 0 || Object.keys(flags).length > 1)
+    throw Error("--from takes everything from the file: leave out the other words.")
+  const path = resolve(ctx.env.cwd(), String(flags.from))
+  const text = await readFile(path, "utf8").catch(() => {
+    throw Error(`${flags.from} could not be read. Nothing was saved.`)
+  })
+  const added = await addIdeas(ctx, repo, readIdeas(text), await actorHere(ctx, repo))
+  if (!added.ok) return added
+  const { board, created } = added.data
+  return reply(board, created, { revision: board.revision })
+}
+
+export async function createCards(call: CardCall): Promise<Result<unknown>> {
+  if (call.flags.from !== undefined) return createFrom(call)
+  const changed = await changeCard(call)
+  if (!changed.ok) return changed
+  const board = changed.data as BoardState
+  // The newest change of the reply is this one; a repeated request created nothing.
+  const [last] = board.activity
+  const card = board.cards.find(({ id }) => last?.text === `Created ${id} · ${call.flags.title}`)
+  return card ? reply(board, [card], board) : changed
+}

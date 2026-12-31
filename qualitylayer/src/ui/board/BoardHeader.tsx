@@ -1,12 +1,12 @@
-import { ChevronDown, Plus, SlidersHorizontal } from "lucide-react"
+import { Plus } from "lucide-react"
 import type { ReactNode } from "react"
-import { AGENT_DISPLAY_ORDER } from "../../core/agents/ids.ts"
 import type { BoardState } from "../../core/board/types.ts"
 import type { Project } from "../api.ts"
 import type { Route } from "../hooks-route.ts"
 import { PageHead, PageScope, PageSearch } from "../kit/PageHead.tsx"
+import { BoardFilter } from "./BoardFilter.tsx"
 import { BoardButton } from "./BoardParts.tsx"
-import { agentName, type BoardMachine, cardMachine, visibleCards } from "./presentation.ts"
+import { type BoardMachine, visibleCards } from "./presentation.ts"
 import type { BoardFilterState } from "./use-board-filters.ts"
 
 /** The lanes' part of the header: their filters, and what stops cards from starting. */
@@ -104,50 +104,5 @@ function ResultCount({ count }: { count: number }) {
     <small className="pg-count" role="status">
       {count} {count === 1 ? "result" : "results"}
     </small>
-  )
-}
-
-/** Offers only the agents and machines some card uses. */
-function BoardFilter({ view: { filters, owners, machines } }: { view: BoardView }) {
-  const { filter, setFilter } = filters
-  const cards = owners.flatMap(({ board }) => board.cards.filter((c) => c.state !== "archived"))
-  const agents = AGENT_DISPLAY_ORDER.filter(
-    (id) => filter === id || cards.some((card) => card.agent === id),
-  )
-  // An unpaired machine a card or the chosen filter names stays listed by its id.
-  const chosen = filter.startsWith("machine:") && filter !== "machine:local" ? filter.slice(8) : ""
-  const named = new Set([...cards.map(cardMachine), chosen].filter((id): id is string => !!id))
-  const paired = [...named].map((id) => machines?.find((m) => m.id === id) ?? { id, name: id })
-  return (
-    <span className="pg-pick">
-      <SlidersHorizontal size={14} aria-hidden="true" />
-      <select
-        aria-label="Filter cards"
-        value={filter}
-        onChange={(event) => setFilter(event.target.value)}
-      >
-        <option value="all">All cards</option>
-        <option value="needs-you">Needs you</option>
-        <option value="blocked">Blocked</option>
-        <option value="high">High priority</option>
-        {(paired.length > 0 || filter.startsWith("machine:")) && (
-          <optgroup label="Machine">
-            <option value="machine:local">This Mac</option>
-            {paired.map((m) => (
-              <option key={m.id} value={`machine:${m.id}`}>
-                {m.name}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {agents.map((id) => (
-          <option key={id} value={id}>
-            {agentName(id)}
-          </option>
-        ))}
-        <option value="archived">Archived</option>
-      </select>
-      <ChevronDown size={14} aria-hidden="true" />
-    </span>
   )
 }

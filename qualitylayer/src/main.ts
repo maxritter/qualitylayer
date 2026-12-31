@@ -237,7 +237,7 @@ installation:
 licence, machines, ideas and reports:
   qualitylayer licence status | activate <key> | refresh | deactivate | portal
   qualitylayer machines list | add <user@host> [--password-stdin] | add --container <name> | containers | snippet | nearby | status | pair | retry | trust | rename | update | sessions | remove <name> [--release] [--keep-key]   (other computers and dev containers, paired over ssh as the App's Add machine does)
-  qualitylayer board list | show <id> | capture --text <feedback> | create --title <idea> [--factory <ref>] | assign <id> [--machine <id>] [--folder <path>] | targets | start <id> | help  (project ideas, evidence and agent planning)
+  qualitylayer board list | next [--label <name>] | show <id> | create --title <idea> [--label <name>] [--factory <ref>] | create --from <file> | assign <id> [--machine <id>] [--folder <path>] | targets | start <id> | help  (project ideas, evidence and agent planning)
   qualitylayer feedback "<description>" --title "<title>" [--idea]   (the address of a prefilled GitHub issue with this machine's App and system details; you submit it on GitHub)
 
 options: --json (machine-readable envelope) · --task <slug> (when several tasks are open)

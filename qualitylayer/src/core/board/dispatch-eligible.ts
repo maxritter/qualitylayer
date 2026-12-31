@@ -3,7 +3,7 @@ import type { RepoRef } from "../paths.ts"
 import { landingState } from "../ship/landing.ts"
 import { linkedTask } from "./progress.ts"
 import type { Ledger } from "./store.ts"
-import type { BoardCard, RemoteTaskBinding } from "./types.ts"
+import type { BoardCard, BoardState, RemoteTaskBinding } from "./types.ts"
 
 export const LOCAL_TARGET = "local"
 
@@ -48,11 +48,11 @@ async function isCrossMachineDependencyLanded(
 async function dependencyReady(
   ctx: Ctx,
   repo: RepoRef,
-  db: Ledger,
+  board: Pick<BoardState, "cards">,
   card: BoardCard,
 ): Promise<boolean> {
   if (!card.dependsOn) return true
-  const parent = db.cards.find((x) => x.id === card.dependsOn)
+  const parent = board.cards.find((x) => x.id === card.dependsOn)
   if (parent?.state !== "shipped") return false
   if (cardTarget(parent) === cardTarget(card)) return true
   return isCrossMachineDependencyLanded(ctx, repo, parent, card.branch)
@@ -70,8 +70,13 @@ function isTargetBlocked(db: Ledger, target: string, missing: Set<string>): bool
   })
 }
 
-async function firstReady(ctx: Ctx, repo: RepoRef, db: Ledger, cards: BoardCard[]) {
-  for (const card of cards) if (await dependencyReady(ctx, repo, db, card)) return card
+export async function firstReady(
+  ctx: Ctx,
+  repo: RepoRef,
+  board: Pick<BoardState, "cards">,
+  cards: BoardCard[],
+) {
+  for (const card of cards) if (await dependencyReady(ctx, repo, board, card)) return card
   return undefined
 }
 

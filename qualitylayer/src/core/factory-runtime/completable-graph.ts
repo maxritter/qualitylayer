@@ -1,6 +1,6 @@
 // What must hold of a factory's graph before it runs: it can finish, and only past the person's approval.
 
-import type { FactoryGateDef, FactorySpec } from "../../factory-contracts.ts"
+import type { FactoryGateDef, FactorySpec, FactoryStageDef } from "../../factory-contracts.ts"
 import { unwatchedCycle } from "../factory/graph.ts"
 
 function isFinalNonSkippableGate(gate: FactoryGateDef): boolean {
@@ -13,6 +13,10 @@ const LOOPBACK_FACTS = new Set<string | undefined>([
   "suite.failed",
   "reviews.blocking",
 ])
+
+/** No edge leads this stage onward: the run is complete after it. */
+export const completesRun = (stage: Pick<FactoryStageDef, "id" | "to">): boolean =>
+  stage.to.every((edge) => edge.stage === stage.id || LOOPBACK_FACTS.has(edge.fact))
 
 const noFinalApproval = (stageId: string): string =>
   `Completing path ending at "${stageId}" does not cross a non-skippable final: true approval gate.`
@@ -39,9 +43,7 @@ function pathProblem(walk: Walk, stageId: string, approvedBefore: boolean): stri
   if (!stage) return `Unknown stage "${stageId}" in blueprint graph.`
   const approved = approvedBefore || Object.values(stage.gates).some(isFinalNonSkippableGate)
   const onward = stage.to.filter((edge) => edge.stage !== stageId)
-  // A stage can complete the run if it has no forward/success outgoing edge.
-  const completes = onward.every((edge) => LOOPBACK_FACTS.has(edge.fact))
-  if (completes && !approved) return noFinalApproval(stageId)
+  if (completesRun({ id: stageId, to: stage.to }) && !approved) return noFinalApproval(stageId)
   return firstProblem(
     walk,
     onward.map((edge) => edge.stage),

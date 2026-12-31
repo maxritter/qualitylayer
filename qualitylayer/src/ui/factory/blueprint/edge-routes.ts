@@ -1,5 +1,6 @@
 // The lines of the blueprint: the spine from stage to stage, the loops back on its left and the
 // skips ahead on its right, as SVG paths between the measured boxes.
+import { completesRun } from "../../../core/factory-runtime/completable-graph.ts"
 import type { FactoryEdgeDef, FactorySpec, FactoryStageDef } from "../../../factory-contracts.ts"
 import { approvalSkipped } from "../../new-task-factory.ts"
 import { edgePillLabel } from "../factory-helpers.ts"
@@ -20,10 +21,13 @@ export type EdgeSvg = {
 type Drawing = { spec: FactorySpec; selectedStageId: string | null; box: BoxOf }
 
 const CORNER = 10
+const END = "__end__"
+/** The node an edge leads to; `end` in the file is the End of the drawing. */
+const targetOf = (edge: FactoryEdgeDef) => (edge.stage === "end" ? END : edge.stage)
 
 /** Every line of the blueprint, in the order it is painted. */
 export function blueprintEdges(drawing: Drawing): EdgeSvg[] {
-  const sequence = ["__start__", ...drawing.spec.blueprint.stageOrder, "__end__"]
+  const sequence = ["__start__", ...drawing.spec.blueprint.stageOrder, END]
   return [
     ...triggerEdge(drawing.box),
     ...spineEdges(drawing, sequence),
@@ -64,7 +68,7 @@ function goesOnAlone(spec: FactorySpec, stage: FactoryStageDef, edge: FactoryEdg
   )
 }
 
-/** Main vertical spine. */
+/** Main vertical spine: from a stage to the one drawn under it, where the factory goes that way. */
 function spineEdges(
   { spec, selectedStageId, box }: Drawing,
   sequence: readonly string[],
@@ -76,6 +80,10 @@ function spineEdges(
     if (!from || !to) return []
     const x = from.x + from.w / 2
     const stage = spec.blueprint.stages[fromId]
+    const goes =
+      stage?.to.some((each) => targetOf(each) === toId) ||
+      (toId === END && stage && completesRun(stage))
+    if (stage && !goes) return []
     const edge = stage?.to.find((each) => each.stage === toId)
     const spoken = stage && edge && !goesOnAlone(spec, stage, edge)
     return [
@@ -105,12 +113,13 @@ function sideEdges({ spec, selectedStageId, box }: Drawing, sequence: readonly s
   let rightLane = 0
   for (const { stageId, edge } of edgesInOrder(spec)) {
     const from = box(stageId)
-    const to = box(edge.stage)
-    const steps = sequence.indexOf(edge.stage) - sequence.indexOf(stageId)
-    if (!sequence.includes(edge.stage) || !from || !to) continue
+    const target = targetOf(edge)
+    const to = box(target)
+    const steps = sequence.indexOf(target) - sequence.indexOf(stageId)
+    if (!sequence.includes(target) || !from || !to) continue
     const side: Side = {
       stageId,
-      target: edge.stage,
+      target,
       from,
       to,
       text: edgePillLabel(edge),

@@ -4,7 +4,12 @@
 import { BLOCK_NAMES, blockId } from "../../core/factory/block-names.ts"
 import { agentName } from "../../core/live/liveness.ts"
 import { ownValue } from "../../core/own-value.ts"
-import type { FactorySpec, FactoryStageDef, LocalRoleBinding } from "../../factory-contracts.ts"
+import type {
+  FactorySpec,
+  FactoryStageDef,
+  LocalRoleBinding,
+  WhenCondition,
+} from "../../factory-contracts.ts"
 import { humanizeKey } from "./standard-config.ts"
 
 /** `ql/check/betterleaks` is Secrets, `local/seat-audit` is Seat audit. */
@@ -48,4 +53,12 @@ export const bindingProblem = (binding: LocalRoleBinding): string | null =>
 export const bindingAgent = (binding: LocalRoleBinding): string | null => {
   const agent = binding.remediation?.targetAgent ?? binding.resolvedAgent
   return agent ? agentName(agent) : null
+}
+
+/** When a stage runs at all: "Only when src/api.ts changed", "Only for bug fixes". */
+export function whenWords({ changed, type }: WhenCondition): string {
+  if (type) return `Only for ${type === "bug" ? "bug fixes" : "features"}`
+  const [first, ...more] = changed ?? []
+  if (!first) return "Only for some changes"
+  return `Only when ${first} changed${more.length > 0 ? ` (+${more.length})` : ""}`
 }

@@ -1,6 +1,7 @@
 // One stage of the blueprint: what it is, who runs it, its approvals, and the runs in it now.
 import {
   BotIcon,
+  FilterIcon,
   MinusIcon,
   MonitorPlayIcon,
   PencilIcon,
@@ -14,7 +15,7 @@ import { approvalSkipped } from "../../new-task-factory.ts"
 import type { DrawnStage, StageMark } from "../draft-marks.ts"
 import { humanGateLabel, plural, type RunTone, stageBlockSummary } from "../factory-helpers.ts"
 import { iconByName, surfaceIcon, surfaceTone } from "../factory-icons.ts"
-import { runsWithoutAgent, stageLine, stageRunner } from "../factory-words.ts"
+import { runsWithoutAgent, stageLine, stageRunner, whenWords } from "../factory-words.ts"
 import { countWaiting, type ShownRun, shownTone, shownWord } from "../run-status.ts"
 
 /** Who runs a stage: an agent in a role, or QualityLayer's own commands. */
@@ -162,6 +163,12 @@ function StageCard({ spec, drawn, runs, selectedStageId, highlighted, onSelectSt
             <span>·</span>
             <span>{blockText}</span>
           </>
+        ) : null}
+        {stage.when ? (
+          <span className="fac-bp-who">
+            <FilterIcon size={13} aria-hidden="true" />
+            {whenWords(stage.when)}
+          </span>
         ) : null}
         {needsEnvironment(stage, reviews) ? (
           <span className="fac-bp-who">

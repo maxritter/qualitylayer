@@ -295,14 +295,6 @@
     width: auto;
     max-height: 380px;
   }
-  /* Two that follow each other, before and after, stand side by side. */
-  .stop-document .page p:has(> img:first-child + br):has(+ p > img:first-child + br),
-  .stop-document .page p:has(> img:first-child + br) + p:has(> img:first-child + br) {
-    display: inline-block;
-    width: calc(50% - 12px);
-    margin-right: 12px;
-    vertical-align: top;
-  }
   .stop-document :is(.page, .stop-proof-section, .stop-component) h2 {
     margin: 26px 0 6px;
     padding: 0;
@@ -482,4 +474,17 @@
 .stop-document .page {
   max-width: none;
   padding: 0;
+}
+/* Two pictures that follow each other, before and after, stand side by side where the page has 560px. */
+.stop-document
+  .page
+  .block:has(> p > img:first-child + br):has(+ .block > p > img:first-child + br),
+.stop-document
+  .page
+  .block:has(> p > img:first-child + br)
+  + .block:has(> p > img:first-child + br) {
+  display: inline-block;
+  width: clamp(50% - 12px, (560px - 100%) * 999, 100%);
+  margin-right: 12px;
+  vertical-align: top;
 }

@@ -1,6 +1,6 @@
 ---
 name: ql-workflow
-description: 'Plan, implement, verify, review (a pull request or branch), or continue a task with QualityLayer or QL in any language, build a page they just saw, handle feedback, or recover a stopped agent; offer once when asked to plan without naming it. Ordinary requests do not start a workflow; not for artifacts or admin.'
+description: 'Plan, implement, verify, review (a pull request or branch), build a page they just saw, or continue a task with QualityLayer or QL, named in any language; handle its feedback, or recover a stopped agent; offer once when asked to plan without naming it. Requests that do not name it, also "build it" after a design, start no workflow; not for artifacts or admin.'
 ---
 
 QualityLayer is commercial software. These workflow instructions are covered by the QualityLayer licence. Source inspection and contributions do not grant complete product build or standalone distribution rights.

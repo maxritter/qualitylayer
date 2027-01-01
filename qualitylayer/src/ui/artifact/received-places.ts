@@ -6,7 +6,7 @@ import type { SharedComment } from "../../core/share/types.ts"
 import type { SharePlace } from "../api-share.ts"
 import { useShareRecord } from "../export/share-record.ts"
 import { PREF, useIdSet } from "../prefs.ts"
-import { besideWords, renamedWords, unsureWords } from "../share-words.ts"
+import { besideWords } from "../share-words.ts"
 import type { ArtifactPlace, LocatedPlace } from "./ArtifactPageFrame.tsx"
 
 const keyOf = (at: number): string => `received-${at}`
@@ -60,24 +60,18 @@ export function notesOf(
 }
 
 const NONE: readonly SharedComment[] = []
-const NAMES: readonly string[] = []
 
-type Files = { renamed: readonly string[]; unsure: readonly string[]; beside: readonly string[] }
-/** What there is to know of files that came with a page. */
-export type FileNote = { id: string; words: string; names: readonly string[]; close: () => void }
+/** What there is to know of the folder a page came into. */
+export type FolderNote = { words: string; close: () => void }
 
-/** The notes about a page's files, each until the person closed the one about exactly these. */
-function useFileNotes(place: SharePlace | null, { renamed, unsure, beside }: Files): FileNote[] {
-  const of = place === null ? null : JSON.stringify(place)
+/** Why a new version stands beside the one before it, until the person closes the note. */
+function useBesideNote(place: SharePlace | null, beside: string | undefined): FolderNote | null {
   const [read, toggle] = useIdSet(PREF.fileNotesRead)
-  const notes = [
-    { id: JSON.stringify([of, ...renamed]), names: renamed, words: renamedWords },
-    { id: JSON.stringify([of, "unsure", ...unsure]), names: unsure, words: unsureWords },
-    { id: JSON.stringify([of, "beside", ...beside]), names: beside, words: besideWords },
-  ]
-  return notes
-    .filter(({ id, names }) => names.length > 0 && !read.has(id))
-    .map(({ id, names, words }) => ({ id, names, words: words(names), close: () => toggle(id) }))
+  const of = place === null ? null : JSON.stringify(place)
+  const id = JSON.stringify([of, "beside", beside])
+  return beside === undefined || read.has(id)
+    ? null
+    : { words: besideWords(beside), close: () => toggle(id) }
 }
 
 /** The page of a folder that is open, by its file name, and the version of the whole as it stands. */
@@ -94,18 +88,14 @@ export function useReceivedComments(
 ): {
   comments: readonly SharedComment[]
   places: readonly ArtifactPlace[]
-  files: readonly FileNote[]
+  note: FolderNote | null
 } {
   const record = useShareRecord(place, version)
   const all = record?.received?.comments ?? NONE
-  const files = useFileNotes(place, {
-    renamed: record?.renamed ?? NAMES,
-    unsure: record?.unsure ?? NAMES,
-    beside: record?.beside === undefined ? NAMES : [record.beside],
-  })
+  const note = useBesideNote(place, record?.beside)
   const shown = useMemo(() => {
     const comments = all.length === 0 ? NONE : commentsOn(all, page)
     return { comments, places: placesOf(comments) }
   }, [all, page])
-  return { ...shown, files }
+  return { ...shown, note }
 }

@@ -54,8 +54,8 @@ type Shares = {
   /** The page is read late, or not at all: `?sharing-look=slow` or `failed`. */
   look: string | null
   late: { comes: boolean; told: boolean }
-  /** Files that came with a page were renamed: `?sharing-renamed`. */
-  renamed: boolean
+  /** The version before a page stayed in a folder beside it: `?sharing-beside`. */
+  beside: boolean
   /** Files beside the page do not go along: `?sharing-omitted`. */
   omitted: boolean
   made: Map<string, NonNullable<ShareState["link"]>>
@@ -122,7 +122,7 @@ export function demoSharesFrom(search: string): Shares {
     received: asked.has("sharing-received"),
     secret: asked.has("sharing-secret"),
     omitted: asked.has("sharing-omitted"),
-    renamed: asked.has("sharing-renamed"),
+    beside: asked.has("sharing-beside"),
     look: asked.get("sharing-look"),
     late: { comes: asked.has("sharing-comment"), told: false },
     made: new Map(),
@@ -168,9 +168,7 @@ export async function shareAnswer(
     return json({
       ok: true,
       received: shares.received ? { at: Date.now() - DAY, comments: RECEIVED } : null,
-      ...(shares.renamed
-        ? { renamed: ["CLAUDE.md", "sub/AGENTS.md"], unsure: ["GEMINI.md"], beside: "tests" }
-        : {}),
+      ...(shares.beside ? { beside: "tests" } : {}),
       live: stateOf(shares, url.pathname.replace(/\/received$/, ""), title).link,
     })
   const asked = method === "POST" ? await body() : null

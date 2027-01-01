@@ -3,6 +3,7 @@ import { readConfig } from "../config.ts"
 import { readGate } from "../gate/gate-types.ts"
 import type { RepoRef } from "../paths.ts"
 import {
+  appendEvent,
   createTask,
   listTasks,
   loadTask,
@@ -33,11 +34,27 @@ async function pinBoardGates(ctx: Ctx, task: Task): Promise<Task> {
   return { ...task, gateMode: "two-gates" }
 }
 
+/**
+ * A part of a large change the person approved with the whole Plan: its own Plan is written and shown,
+ * and asks nobody again. Its final approval stays.
+ */
+export async function coverPlan(ctx: Ctx, task: Task, whole: Task): Promise<Task> {
+  if (task.stage !== "plan" || task.gateMode !== "two-gates") return task
+  await patchReadme(ctx, task, { gate_mode: "verify-only" })
+  const approved_with = `${whole.repoId}~${whole.slug}`
+  await appendEvent(ctx, task, {
+    event: "task_classified",
+    gate_mode: "verify-only",
+    approved_with,
+  })
+  return { ...task, gateMode: "verify-only" }
+}
+
 /** The task an earlier attempt already made for this card, before its start was recorded. */
 async function taskMadeForCard(ctx: Ctx, repo: RepoRef, card: BoardCard) {
   for (const task of await listTasks(ctx, repo)) {
     const fm = await readmeFrontmatter(ctx, task)
-    if (fm.board_card === card.id && fm.gate_mode === "two-gates" && task.title === card.title)
+    if (fm.board_card === card.id && fm.gate_mode !== undefined && task.title === card.title)
       return task
   }
   return null

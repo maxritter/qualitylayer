@@ -4,7 +4,7 @@
 // the wait: the Plan changes once, before the approval, and every later moment keeps it.
 
 import type { TaskDetail } from "../../api.ts"
-import { liveReportOf, signalsOf, todoOf } from "../live-rows.ts"
+import { liveReportOf, signalsOf } from "../live-rows.ts"
 import { agreementText } from "../step-text.ts"
 import type { Area } from "./area.ts"
 import { answeredThrough, LAST_QUESTION, questionOf } from "./batch.ts"
@@ -100,21 +100,11 @@ const ASKS: ReadonlySet<Moment> = new Set([
   "plan-choices",
 ])
 
-/** The agent's own list while it writes the agreement and draws the page. */
+/** The agent while it writes the agreement and draws the page. */
 const drawing = (now: number): TaskDetail["live"] =>
   liveReportOf(
     signalsOf("claude-code", now, {
       tool: { at: now - 2_000, words: "Editing artifacts/page-plan.html" },
-      todo: todoOf(
-        [
-          "Write down what you decided",
-          "Say what done means in seven sentences",
-          "Draw the page",
-          "Look at it once in both themes",
-        ],
-        2,
-        now,
-      ),
     }),
   )
 

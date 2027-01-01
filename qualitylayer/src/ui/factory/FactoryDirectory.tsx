@@ -18,6 +18,7 @@ import {
   type StartFactory,
   THIS_COMPUTER,
 } from "./FactoryCards.tsx"
+import { BuiltinFactories, type StartProps } from "./FactoryDirectoryGroups.tsx"
 import { FactoryScopeMenu, RepoTile, type ScopeSection } from "./FactoryScopeMenu.tsx"
 import { plural, sortBuiltins } from "./factory-helpers.ts"
 import { roleName } from "./factory-words.ts"
@@ -173,51 +174,6 @@ function OwnFactories({ own, startedBy, opensIn, projectId, ...on }: OwnCards & 
   )
 }
 
-/** What New task needs from a card; empty where no task can start. */
-type StartProps = { onNewTask?: StartFactory; projectId?: string }
-
-function BuiltinFactories({
-  cards,
-  usedBy,
-  start,
-  onOpen,
-  onCopy,
-  onAsk,
-}: Pick<FactoryDirectoryProps, "onOpen" | "onCopy" | "onAsk"> & {
-  cards: readonly FactoryDiscoveryEntry[]
-  usedBy: (factoryId: string) => string
-  start: StartProps
-}) {
-  return (
-    <section className="fac-dir-sec" aria-label="Built-in factories">
-      <h2 className="fac-grp-h">For one kind of work</h2>
-      <div className="fac-bpc-grid" data-testid="blueprint-gallery">
-        {cards.map((entry) => (
-          <FactoryCard
-            key={entry.id}
-            entry={entry}
-            usedBy={usedBy(entry.id)}
-            onOpen={() => onOpen(entry.id)}
-            actions={[
-              {
-                label: "Copy to repository…",
-                Icon: CopyIcon,
-                onSelect: () => onCopy(entry),
-              },
-              {
-                label: "Adapt with agent",
-                Icon: BotIcon,
-                onSelect: () => onAsk(entry),
-              },
-            ]}
-            {...start}
-          />
-        ))}
-      </div>
-    </section>
-  )
-}
-
 /** What the scope and the search leave to show. */
 function directoryView(
   { scope, projects, builtins, repoFactories, defaultFor, loading, error }: FactoryDirectoryProps,
@@ -345,7 +301,14 @@ export function FactoryDirectory(props: FactoryDirectoryProps): ReactElement {
           </section>
         ) : null}
         {listed && cards.length > 0 ? (
-          <BuiltinFactories cards={cards} usedBy={usedBy} start={start} {...props} />
+          <BuiltinFactories
+            cards={cards}
+            usedBy={usedBy}
+            start={start}
+            onOpen={(id) => onOpen(id)}
+            onCopy={props.onCopy}
+            onAsk={props.onAsk}
+          />
         ) : null}
         {nothing && listed ? (
           <PageNoMatch title="No factory matches">

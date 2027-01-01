@@ -2,13 +2,15 @@ import { randomUUID } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
 import type { RepoRef } from "../paths.ts"
 import { contextFor, fail } from "./dispatch-context.ts"
+import { planOfPart } from "./dispatch-parts.ts"
+import { repositoryOf } from "./dispatch-place.ts"
 import {
   bindStartedRemote,
   type RemoteBoardBridge,
   type RemoteTargetReady,
 } from "./remote-bridge.ts"
 import { localBranchSyncStatus } from "./repo-match.ts"
-import { type Ledger, record, transact } from "./store.ts"
+import { type Ledger, readLedger, record, transact } from "./store.ts"
 import type { BoardCard } from "./types.ts"
 
 type PreparedRemote = {
@@ -56,6 +58,7 @@ async function prepareRemoteCandidate(
   repo: RepoRef,
   card: BoardCard,
   remote: RemoteBoardBridge,
+  told: () => Promise<string>,
 ): Promise<Candidate> {
   const machine = card.machine
   if (!machine) return refuse("No target machine selected.")
@@ -70,7 +73,7 @@ async function prepareRemoteCandidate(
         `This checkout has ${sync.aheadOfOrigin} unpushed commit${sync.aheadOfOrigin === 1 ? "" : "s"} on ${branch}. Push first or allow starting from origin/${branch}.`,
       )
   }
-  const contextMarkdown = await contextFor(ctx, repo, card)
+  const contextMarkdown = await told()
   return {
     action: "dispatch",
     prepared: {
@@ -132,8 +135,18 @@ export async function claimRemoteCandidates(
   candidates: BoardCard[],
 ) {
   const prepared: PreparedRemote[] = []
+  const board = candidates.length > 0 ? await readLedger(ctx, repo) : { cards: [] }
   for (const candidate of candidates) {
-    const outcome = await prepareRemoteCandidate(ctx, repo, candidate, remote)
+    const place = await repositoryOf(ctx, repo, candidate).catch((cause: Error) => cause)
+    // A part on another machine is approved there as well: its approvals are kept where it is built.
+    const told = async () => {
+      const plan = await planOfPart(ctx, repo, board, candidate)
+      return contextFor(ctx, repo, candidate, { plan, covered: false })
+    }
+    const outcome =
+      place instanceof Error
+        ? refuse(place.message)
+        : await prepareRemoteCandidate(ctx, place, candidate, remote, told)
     const claimed = await transact(ctx, repo, async (db) =>
       claimPrepared(ctx, repo, db, candidate.id, outcome),
     )

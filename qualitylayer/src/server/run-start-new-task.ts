@@ -19,6 +19,18 @@ function validateDesign({ design, from, fromPlan }: NewTask, buildsNothing: bool
     throw new Error("A feature or a bug fix builds from one shared page, without a plan or ticket")
 }
 
+/** "Automatic": a task that is made from words, on the default factory until its agent picks. */
+function validateAutomatic(
+  { allocateTask, factory }: StartRequest,
+  { automatic, fromPlan, design }: NewTask,
+  buildsNothing: boolean,
+): void {
+  if (automatic === undefined) return
+  const unfit = [automatic !== true, !allocateTask, buildsNothing, factory, fromPlan, design]
+  if (unfit.some(Boolean))
+    throw new Error("Only a new feature or bug fix in words leaves the factory to its agent")
+}
+
 export function validateNewTask(v: StartRequest): void {
   if (v.purpose.kind !== "new-task") return
   if (
@@ -35,6 +47,7 @@ export function validateNewTask(v: StartRequest): void {
     throw new Error("The task type must be feature, bugfix, chat or review")
   const buildsNothing = v.purpose.type === "chat" || v.purpose.type === "review"
   validateDesign(v.purpose, buildsNothing)
+  validateAutomatic(v, v.purpose, buildsNothing)
   const ticketCannotLead = v.purpose.fromPlan !== undefined || buildsNothing
   if (v.purpose.from !== undefined && (ticketCannotLead || !isTicketLink(v.purpose.from)))
     throw new Error("Only a feature or a bug fix starts from a ticket link")

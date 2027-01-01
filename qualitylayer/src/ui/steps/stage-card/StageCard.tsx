@@ -125,7 +125,7 @@ export function StageCard({
     <>
       {card}
       {below ? <div className="stop-document sc-below">{below}</div> : null}
-      {state === "waits" ? <StagesBefore place={place} onOpen={onOpenStage} /> : null}
+      {state === "waits" ? <StagesBefore task={task} place={place} onOpen={onOpenStage} /> : null}
     </>
   )
 }

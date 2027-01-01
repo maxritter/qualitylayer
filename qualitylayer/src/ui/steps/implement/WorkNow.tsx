@@ -4,6 +4,7 @@
 import type { ReactNode } from "react"
 import { AgentMark } from "../../kit/marks/AgentMark.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
+import { clockWords } from "../progress/work-facts.ts"
 import type { BuildNow } from "./build-now.ts"
 
 /** The first sentence leads; what the agent said beyond it is text below. */
@@ -38,6 +39,20 @@ export function WorkNow({ at, children }: { at: BuildNow; children?: ReactNode }
         {children}
       </div>
     </>
+  )
+}
+
+/** The agent's last words, where its task or its step leads and not they. */
+export function Said({ at: { said }, now }: { at: BuildNow; now: number }) {
+  const last = said.at(-1)
+  if (last === undefined) return null
+  return (
+    <p className="bp-said" data-testid="build-said">
+      <time>{clockWords(last.at, now)}</time>
+      <span>
+        <InlineMarkdown text={last.line} />
+      </span>
+    </p>
   )
 }
 

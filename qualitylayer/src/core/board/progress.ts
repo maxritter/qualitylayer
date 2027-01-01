@@ -3,14 +3,19 @@ import type { Ctx } from "../../ctx.ts"
 import { readLive } from "../live/read.ts"
 import { projectRuntimeDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
 import { listRuns } from "../run/registry.ts"
+import { readPullRequestRecord } from "../ship/pr-record.ts"
+import { STAGE_ORDER } from "../task/stages.ts"
 import { loadTask, readSession, type Task } from "../task/store.ts"
 import { heldFor } from "./held.ts"
 import { liveOf } from "./live.ts"
+import type { PartLive } from "./progress-pull.ts"
 import { revivesFailedPlan, sameProgress } from "./remote-status.ts"
 import type { BoardCard, BoardState } from "./types.ts"
 import { workflowState } from "./workflow-state.ts"
 
 export { workflowState } from "./workflow-state.ts"
+
+const rank = ({ stage }: Task) => STAGE_ORDER.indexOf(stage)
 
 export function cardSlug(repo: RepoRef, id: string) {
   const [project, slug, ...extra] = id.split("~")
@@ -18,26 +23,45 @@ export function cardSlug(repo: RepoRef, id: string) {
     throw Error("Choose a task in this project.")
   return slug
 }
-// A board is shared by the checkouts. A missing local copy alone does not mean the task is gone.
-export async function linkedTask(ctx: Ctx, repo: RepoRef, ref: string) {
-  const slug = cardSlug(repo, ref)
-  const here = await loadTask(ctx, repo, slug)
-  if (here) return here
-  const file = join(projectRuntimeDir(ctx, repo.id), "project.json")
-  const project = (await ctx.fs.exists(file)) ? JSON.parse(await ctx.fs.readFile(file)) : null
-  for (const root of project?.paths ?? []) {
-    if (typeof root !== "string" || root === repo.root) continue
-    const other = await loadTask(ctx, { ...repo, root }, slug)
-    if (other) return other
+/** The folders a project is checked out in, as `project.json` keeps them. */
+async function checkoutsOf(ctx: Ctx, project: string): Promise<string[]> {
+  const file = join(projectRuntimeDir(ctx, project), "project.json")
+  const saved = (await ctx.fs.exists(file)) ? JSON.parse(await ctx.fs.readFile(file)) : null
+  return (saved?.paths ?? []).filter((root: unknown) => typeof root === "string")
+}
+
+/** The project a card's task is in: a part may build in another repository than its board's. */
+function projectOf(repo: RepoRef, ref: string): RepoRef {
+  const [id = ""] = ref.split("~")
+  if (!/^[a-zA-Z0-9._-]+$/.test(id) || id.startsWith(".")) throw Error("Choose a saved task.")
+  return { ...repo, id }
+}
+
+/**
+ * The card's task, from the checkout where it got furthest: a part builds in a copy of its own, and a merge
+ * brings its documents into the other ones as they were committed. None here does not mean it is gone.
+ */
+export async function linkedTask(ctx: Ctx, repo: RepoRef, ref: string): Promise<Task | null> {
+  const at = projectOf(repo, ref)
+  const slug = cardSlug(at, ref)
+  const roots = new Set([
+    ...(at.id === repo.id ? [repo.root] : []),
+    ...(await checkoutsOf(ctx, at.id)),
+  ])
+  let furthest: Task | null = null
+  for (const root of roots) {
+    const copy = await loadTask(ctx, { ...at, root }, slug)
+    if (copy && (!furthest || rank(copy) > rank(furthest))) furthest = copy
   }
-  return null
+  return furthest
 }
 
 export async function canRecover(ctx: Ctx, repo: RepoRef, ref: string) {
-  const slug = cardSlug(repo, ref)
+  const at = projectOf(repo, ref)
+  const slug = cardSlug(at, ref)
   if (
-    (await ctx.fs.exists(taskDir(repo.root, slug))) ||
-    (await ctx.fs.exists(taskRuntimeDir(ctx, repo.id, slug)))
+    (at.id === repo.id && (await ctx.fs.exists(taskDir(repo.root, slug)))) ||
+    (await ctx.fs.exists(taskRuntimeDir(ctx, at.id, slug)))
   )
     return false
   return !listRuns(ctx.home).some(
@@ -70,16 +94,28 @@ export async function taskAgent(ctx: Ctx, task: Task): Promise<string | undefine
   return signals?.agent ?? (await readSession(ctx, task))?.agent
 }
 
+/** The pull request of a part, which ships alone. */
+async function pullLive(ctx: Ctx, card: BoardCard, task: Task): Promise<PartLive> {
+  const pull = card.partOf ? await readPullRequestRecord(ctx, task) : null
+  return pull ? { pull: { url: pull.url, number: pull.number, state: pull.state } } : {}
+}
+
 /** An open card as it stands now: held for the person, and what its task does. Shown, never saved. */
 async function showLive(ctx: Ctx, repo: RepoRef, card: BoardCard) {
   const open = card.state === "active" || card.state === "needs-you"
-  if (!open || !card.task || card.remote) return
+  if (!(open || card.partOf) || !card.task || card.remote) return
   const task = await linkedTask(ctx, repo, card.task)
   if (task === null) return
+  const pull = await pullLive(ctx, card, task)
+  if (!open) {
+    card.live = pull
+    return
+  }
   const held = card.state === "active" ? await heldFor(ctx, task) : null
   // A held card still keeps its place for the next start.
   if (held !== null) Object.assign(card, { state: "needs-you", status: held.status })
-  card.live = await liveOf(ctx, task, held?.since)
+  const live: PartLive = { ...(await liveOf(ctx, task, held?.since)), ...pull }
+  card.live = live
 }
 
 export async function readProgress(ctx: Ctx, repo: RepoRef, state: BoardState) {

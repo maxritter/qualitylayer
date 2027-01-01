@@ -3,7 +3,11 @@
 
 import { useEffect } from "react"
 import { reviewTarget } from "../core/review/review-only.ts"
-import type { FactoryLaunchSelection, FactorySpec } from "../factory-contracts.ts"
+import {
+  type FactoryLaunchSelection,
+  type FactorySpec,
+  STANDARD_FACTORY_ID,
+} from "../factory-contracts.ts"
 import { factoryApi as defaultFactoryApi } from "./api-factories.ts"
 import { useTaskFactory } from "./new-task-factory.ts"
 import type { useNewTaskFields } from "./new-task-fields.ts"
@@ -45,6 +49,13 @@ function selectionOf(
     overlayRevision: detail.overlayRevision ?? "",
     parameters,
   }
+}
+
+/** Without a default factory of their own, the agent that starts a task in words picks one. */
+function picksItself(factory: ReturnType<typeof useTaskFactory>, fields: Fields): boolean {
+  const inWords = fields.startMode === "plan" && fields.shared === null
+  const usual = factory.catalog != null && factory.defaultId === STANDARD_FACTORY_ID
+  return [fields.chosenWhere === "app", inWords, !choseFactory(fields), usual].every(Boolean)
 }
 
 export function useFactoryChoice({
@@ -92,6 +103,7 @@ export function useFactoryChoice({
   const needsPullRequest = explicit && reviewFactory && !namesPullRequest
   return {
     factoryState,
+    leftToAgent: !chatCard && picksItself(factoryState, fields),
     factorySelection: explicit
       ? selectionOf(factoryState, projectId, fields.factoryParams)
       : undefined,

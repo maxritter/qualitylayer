@@ -4,8 +4,8 @@
 import type { LiveSignals } from "../../../core/live/liveness.ts"
 import type { Need } from "../../../core/need/need.ts"
 import type { TaskDetail } from "../../api.ts"
-import { helperOf, liveReportOf, todoOf } from "../live-rows.ts"
-import { buildText, type DemoSlices } from "../step-text.ts"
+import { helperOf, liveReportOf } from "../live-rows.ts"
+import { buildList, buildText, type DemoSlices } from "../step-text.ts"
 import type { Area } from "./area.ts"
 import { TASK_FILES } from "./documents.ts"
 import { MOMENTS, type Moment } from "./moments.ts"
@@ -97,29 +97,14 @@ export const BANK_KEY: Need = {
   told: false,
 }
 
-const FIRST_TODO = [
-  "Save the key with the order",
-  "Send the same key on a retry",
-  "Refuse a second key for the same order",
-  "Pay one order from two tabs at once",
-  "Run the payment tests",
-]
-export const THIRD_TODO = [
-  "Read every place that closes a payment",
-  "Close a payment by its key from the bank's message",
-  "Write the failing test for an early message",
-  "Lock the payment while it is closed",
-  "Drop the second message",
-  "Run the payment tests",
-]
 /** The helper the lead has sent out meanwhile. */
 export const THIRD_HELPER = "Find every place that closes a payment"
 
-/** How many files a build has written: its agent's own task list says how far it is. */
+/** How many files a build has written: its list says how far it is. */
 export function writtenFiles(task: Pick<TaskDetail, "live">): number {
-  const first = task.live?.signals?.todo?.items[0]?.text
+  const [first] = task.live?.signals?.todo?.items ?? []
   if (first === undefined) return 0
-  return first === FIRST_TODO[0] ? BUILDS.first.files : BUILDS.third.files
+  return first.state === "done" ? BUILDS.third.files : BUILDS.first.files
 }
 
 /** The agent's signs of life at a moment: working a few seconds ago, quiet for seven minutes, or gone. */
@@ -158,7 +143,7 @@ function signalsAt(moment: Moment, now: number): LiveSignals {
           },
         }
       : {}),
-    todo: first ? todoOf(FIRST_TODO, 1, now) : todoOf(THIRD_TODO, 3, now),
+    todo: buildList(SLICES, (first ? BUILDS.first : BUILDS.third).ticked),
   }
 }
 

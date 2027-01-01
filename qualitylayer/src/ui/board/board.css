@@ -1235,3 +1235,105 @@ button.bb-line:hover,
   color: var(--ql-text-dim);
   font-size: 12px;
 }
+/* The parts of a large change: a row each, over the card's own button. */
+.bb-parts {
+  display: grid;
+  gap: 7px;
+  margin: 11px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bb-part {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ql-text);
+  font-size: 13px;
+  line-height: 19px;
+}
+.bb-part > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--ql-text-dim);
+}
+.bb-part[data-mark="shipped"] > svg {
+  color: var(--ql-pass);
+}
+.bb-part[data-mark="work"] > svg {
+  color: var(--ql-accent);
+  animation: bb-part-turn 1.4s linear infinite;
+}
+.bb-part[data-mark="you"] > svg {
+  color: var(--ql-amber-ink);
+}
+.bb-part[data-mark="failed"] > svg {
+  color: var(--ql-danger);
+}
+.bb-part-text {
+  flex: 1;
+  min-width: 0;
+}
+.bb-part button {
+  position: relative;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.bb-part:is([data-mark="waits"], [data-mark="next"]) button {
+  color: var(--ql-text-muted);
+}
+.bb-part :is(button, a):is(:hover, :focus-visible) {
+  color: var(--ql-accent);
+}
+.bb-part-end,
+.bb-part-fact,
+.bb-part-pull {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 19px;
+}
+.bb-part-end {
+  gap: 7px;
+}
+.bb-part-pull {
+  position: relative;
+  z-index: 1;
+  color: var(--ql-text-muted);
+  font-size: 12px;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+.bb-parts-full {
+  gap: 10px;
+  margin: 8px 0 0;
+}
+.bb-parts-full small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: var(--ql-text-muted);
+  font-size: 12px;
+}
+/* A narrow lane keeps the words for the titles: the marks name themselves in their tooltips. */
+@media (max-width: 1200px) {
+  :is(.bb-large, .bb-parts:not(.bb-parts-full) .bb-part-pull) > span {
+    display: none;
+  }
+}
+@keyframes bb-part-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-part[data-mark="work"] > svg {
+    animation: none;
+  }
+}

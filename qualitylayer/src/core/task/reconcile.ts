@@ -19,7 +19,7 @@ import { isCurrentLayout, readEvents, type Task } from "./store.ts"
 export { doctor } from "./doctor.ts"
 
 /** The stages that need the approved Plan: everything after its gate. */
-const BUILD_STAGES: Stage[] = ["implement", "verify"]
+export const BUILD_STAGES: Stage[] = ["implement", "verify"]
 
 /** Null when no mod is installed or its hook matches this binary's shipped version. */
 export async function inspectInstalledMod(ctx: Ctx): Promise<string | null> {
@@ -52,16 +52,18 @@ export const AMEND_HINT =
   "with --by user --asked and their words; anything else in Done means, what stays out or a decision " +
   "of theirs needs them first."
 
+/** Whether an approved Plan stands behind the build: the way chosen at a factory's start may lead past it. */
+export async function buildsOnPlan(ctx: Ctx, task: Task): Promise<boolean> {
+  if (!BUILD_STAGES.includes(task.stage) || !isCurrentLayout(task)) return false
+  if (task.layout !== "factory-v1") return true
+  const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
+  return run?.attempts.some(({ surface }) => surface === "plan") ?? true
+}
+
 /** Null when the stored stage agrees with the documents. */
 export async function inspect(ctx: Ctx, task: Task): Promise<Finding | null> {
-  if (!BUILD_STAGES.includes(task.stage) || !isCurrentLayout(task)) return null
+  if (!(await buildsOnPlan(ctx, task))) return null
   const target = folderDoc("plan")
-  const run =
-    task.layout === "factory-v1"
-      ? await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
-      : null
-  // The way chosen at the factory's start leads past the Plan: there is none to agree with.
-  if (run?.attempts.every(({ surface }) => surface !== "plan")) return null
   if (!(await approvalCurrent(ctx, task, target))) {
     if (await ctx.fs.exists(join(task.dir, target))) {
       // Name what moved: the Plan, its agents' file, an artifact or a picture it shows.
@@ -103,7 +105,7 @@ const NO_LIST = `Done means is still empty in ${folderDoc("plan")}, so nothing s
 export async function reconcile(ctx: Ctx, task: Task): Promise<Result<Task>> {
   const finding = await inspect(ctx, task)
   if (finding === null)
-    return BUILD_STAGES.includes(task.stage) && (await listIsEmpty(ctx, task))
+    return (await buildsOnPlan(ctx, task)) && (await listIsEmpty(ctx, task))
       ? err({ code: "validation_failed", message: NO_LIST, errors: [] })
       : ok(task)
   if (finding.elsewhere === true)

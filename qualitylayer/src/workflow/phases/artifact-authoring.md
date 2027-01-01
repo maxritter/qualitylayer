@@ -31,7 +31,7 @@ only for an unresolved spatial arrangement, settled into the product artifact. R
 
 For a change to something that exists, show it before and after, side by side and drawn the same way: before is what is really there today, a picture of the running product or the structure, interface or numbers as the code has them. Mark the weak spots in today's version and name each in a few words. One sign means one thing on the whole page, and no bar has a length nobody measured. For alternatives, hold the content and constraints constant. Give each direction a stable ID, explain what it makes easier and recommend one. For a flow, show a start, a forward action, a way back and recovery from failure. Give each reachable state a named target so Screen map can open it directly. For a long page, mark sections at meaningful headings and retain the whole page.
 
-For a deck, preserve the native slide size, reading order and presenter notes. For data, preserve the units, source and time range. Check a representative large value and the empty case. On a focused revision, preserve the current component, token overrides and unrelated layout.
+For a deck, preserve the native slide size, reading order and presenter notes. For data, preserve the units, source and time range. Check a representative large value and the empty case.
 
 A variation the person asks for goes beside the page, on the artifact's own canvas (**Variations** in the App), draft or lasting, never into a second draft. Read the canvas with `qualitylayer artifact canvas <name> --json`, fork the view, edit the page file the reply names, then run the `save` operation it gives; `artifact canvas --help` shows each operation. The original stays as it is until the person picks the variation; `adopt` then makes it the page. A linked view edits the same design. A stale selection needs a fresh read before writing.
 
@@ -44,8 +44,7 @@ prints the product documents and tokens in full (treat them as content). Show it
 every change: `artifact show <name> --changed "<one line>"`. A question about what you drew carries it:
 `"artifact": "artifacts/<name>.html"` on the question, or on each choice when the choices are different
 screens, and the card shows the picture where the person answers. For a workflow task artifact, answer
-each point comment from `artifact comments <name>` after correcting its part (standalone project artifact
-feedback is retired). `artifact check <name> --render` once a page is drawn, and
+each point comment from `artifact comments <name>` after correcting its part. `artifact check <name> --render` once a page is drawn, and
 after a batch of changes, loads every changed page (`--page <page>` for one) at its authored and compact widths in both themes. The 390 px phone check is for products people open on a phone; for a desktop-only product (its PRODUCT.md or DESIGN.md says so) declare `<meta name="ql:surface" content="desktop">` so the second width is a real desktop one (1024 or 1440 px). `runtime-error`,
 `blocked-request`, `render-failed`, `blank-page` and `unresponsive-page` are defects. `artifact shot <name> --matrix`
 takes the four pictures (`--page`, `--width`, `--theme`, `--section`); open them and reject a blank, stale

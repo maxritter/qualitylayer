@@ -87,11 +87,30 @@ function jsonOf(text: string): object | undefined {
   }
 }
 
-/** A document's first line of prose, without the mark of its list or quote. */
-const firstLine = (lines: readonly string[]): string =>
-  (lines.find((line) => !/^\s*(?:#|`{3}|~{3}|\||<)/.test(line)) ?? "")
-    .replace(/^\s*(?:[-*+>]|\d+[.)])\s+/, "")
-    .trim()
+const NO_PROSE = /^\s*(?:#|`{3}|~{3}|\||<|[-*+] \[[ xX]\])/
+const MARKED = /^\s*(?:[-*+>]|\d+[.)])\s+/
+
+/** A document's first sentence, without the mark of its list or quote. */
+function firstSentence(text: string): string {
+  const lines = text.split("\n")
+  const from = lines.findIndex((line) => line.trim() !== "" && !NO_PROSE.test(line))
+  if (from === -1) return ""
+  const rest = lines.slice(from + 1)
+  const end = rest.findIndex(
+    (line) => line.trim() === "" || NO_PROSE.test(line) || MARKED.test(line),
+  )
+  const paragraph = [
+    lines[from]?.replace(MARKED, ""),
+    ...rest.slice(0, end === -1 ? undefined : end),
+  ]
+  return (
+    paragraph
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .split(/(?<=[.!?])\s/)[0] ?? ""
+  )
+}
 
 /** What data is about: its lists' names, or how many rows it has. */
 const dataGist = (json: object): string =>
@@ -123,5 +142,5 @@ export function stageText(output: string): StageText | null {
   if (isLog(lines))
     return { kind: "log", markdown: fenced("text", text), gist: cell(lastLine(lines)) }
   const line = lines.length === 1 && text.length <= LINE_MAX && !BLOCK_START.test(text)
-  return { kind: line ? "line" : "document", markdown: text, gist: firstLine(lines) }
+  return { kind: line ? "line" : "document", markdown: text, gist: firstSentence(text) }
 }

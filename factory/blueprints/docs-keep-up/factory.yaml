@@ -1,0 +1,51 @@
+# ql/blueprint/docs-keep-up: the sentences in the docs that the code no longer bears out, corrected in place.
+schemaVersion: "0.2.0"
+name: Docs keep up
+description: Compares the docs with what changed lately and corrects the sentences that are no longer true.
+repositories: []
+workerDefaults: { model: ql/role }
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  icon: book-open
+  pr: { forge: github, create: { gate: publish, confirm: per-run }, merge: never, watch: { mode: true } }
+
+blueprint:
+  worker: lead
+  start: { to: compare }
+  stages:
+    compare:
+      displayName: Compare
+      worker: lead
+      prompt: { file: stages/compare.md }
+      outputs: Each sentence that is no longer true, with the code that says otherwise, or that there is none.
+      to:
+        - { stage: correct, when: A sentence in the docs is no longer true. }
+        - { stage: verify, when: "Nothing to do: the docs still say what the code does." }
+      x-qualitylayer: { icon: file-search, session: { writes: none } }
+    correct:
+      displayName: Correct
+      worker: lead
+      prompt: { file: stages/correct.md }
+      outputs: The same docs with true sentences.
+      to: verify
+      x-qualitylayer: { surface: build, checks: [ql/check/docs-links], rounds: 3 }
+    verify:
+      displayName: Result
+      worker: lead
+      prompt: { file: stages/verify.md }
+      outputs: One change to the docs, or nothing to do.
+      gates:
+        final:
+          prompt: Review each sentence that was wrong, what it says now, and what in the product shows it.
+          outputs: Approve, or say what to change.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show repository, branch, commits, reviewers, and the exact title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - { stage: correct, when: The person asked for a change., x-qualitylayer: { fact: gate.changes-requested, gate: final } }
+        - { stage: end, when: The person approved the result., x-qualitylayer: { fact: gate.approved, gate: final } }

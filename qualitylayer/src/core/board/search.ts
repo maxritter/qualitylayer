@@ -11,8 +11,12 @@ export function cardMachine(card: Pick<BoardCard, "machine" | "remote">): string
   return card.remote?.machine ?? card.machine
 }
 
+/** A part of a large change builds in a copy of its own, or another repository. */
+const apart = ({ partOf, repository }: BoardCard) => (partOf ?? repository) !== undefined
+
 const landedElsewhere = (card: BoardCard, parent: BoardCard) =>
-  (cardMachine(parent) ?? "local") === (cardMachine(card) ?? "local") ||
+  (!apart(card) && (cardMachine(parent) ?? "local") === (cardMachine(card) ?? "local")) ||
+  card.task !== undefined ||
   parent.landed === true ||
   parent.remote?.landed === true
 

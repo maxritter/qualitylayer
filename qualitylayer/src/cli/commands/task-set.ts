@@ -136,9 +136,7 @@ function scopeSetTask(
 ): Result<{ ctx: Ctx; pairs: string[]; asked: string | undefined }> {
   const extracted = extractTaskFlag(rawPairs)
   if (extracted.bad) return err({ code: "bad_args", message: "--task needs a task slug" })
-  const { asked, rest } = splitAsked(extracted.args)
-  // Until version 17: a session started with 16.0 also names a size, which nothing reads any more.
-  const pairs = rest.filter((pair) => !pair.startsWith("profile="))
+  const { asked, rest: pairs } = splitAsked(extracted.args)
   if (pairs.length === 0) return err({ code: "bad_args", message: usage })
   const scoped =
     extracted.slug !== undefined

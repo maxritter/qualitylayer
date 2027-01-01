@@ -8,7 +8,7 @@ import type {
   ResolvedFactoryRun,
 } from "../../factory-contracts.ts"
 import type { Way } from "../engine-client/contract.ts"
-import { pathsWithApprovals } from "../factory/allowed-facts.ts"
+import { pathsWithApprovals } from "../factory/allowed-ways.ts"
 
 export const TO_WAY = '--to <stage> --why "<one sentence>"'
 

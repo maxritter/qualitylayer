@@ -30,7 +30,7 @@ export async function arriving<T>(
   await saveSharedPage(ctx, repoId, {
     ...(before ?? { page, at, content: "", lineage: lineage ?? firstVersion("") }),
     title,
-    received: { ...before?.received, at, comments, vetted: true, opening: true },
+    received: { ...before?.received, at, comments, opening: true },
     ...(from ? { from } : {}),
   })
   const undo = () => (before ? saveSharedPage(ctx, repoId, before) : forgetPage(ctx, repoId, page))

@@ -10,7 +10,7 @@
   justify-content: flex-end;
   pointer-events: none;
 }
-.rcv-layer :is(button, .rcv-say, .rcv-list, .rcv-renamed) {
+.rcv-layer :is(button, .rcv-say, .rcv-list, .rcv-beside) {
   pointer-events: auto;
 }
 .rcv-pin {
@@ -37,7 +37,7 @@
 }
 .rcv-say,
 .rcv-list,
-.rcv-renamed {
+.rcv-beside {
   border: 1px solid var(--ql-border);
   border-radius: 10px;
   background: var(--ql-bg);
@@ -72,7 +72,7 @@
   justify-items: end;
   margin: 14px;
 }
-.rcv-renamed {
+.rcv-beside {
   display: grid;
   grid-template-columns: auto 1fr auto;
   gap: 8px;
@@ -80,11 +80,11 @@
   width: 360px;
   padding: 8px 6px 9px 12px;
 }
-.rcv-renamed > svg {
+.rcv-beside > svg {
   margin-top: 5px;
   color: var(--ql-text-muted);
 }
-.rcv-renamed > span {
+.rcv-beside > span {
   min-width: 0;
   padding-top: 3px;
   overflow-wrap: anywhere;

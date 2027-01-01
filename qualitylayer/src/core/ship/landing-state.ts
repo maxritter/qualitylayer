@@ -30,6 +30,8 @@ export type LandingState = {
   approvedHead: string | null
   /** Commits on the branch after the approved head, newest first, at most 50. */
   since: LandingCommit[]
+  /** Where the branch stands on the remote, as git saw it at its last push or fetch. */
+  pushed?: string
   /** The branch was rewritten after the approval (amend, rebase, force-push); `tip` is its head now. */
   rewritten?: true
   tip?: string
@@ -202,11 +204,17 @@ export async function stateOf(
     tip !== null &&
     tip !== record.approvedHead &&
     !(await isAncestor(ctx, task.repoRoot, record.approvedHead, tip))
+  const since = rewritten ? [] : await ownSince(ctx, task, record, tip)
+  const pushed =
+    since.length === 0
+      ? null
+      : await commitOf(ctx, task.repoRoot, `refs/remotes/origin/${record.branch}`)
   return {
     state: "landing",
     ...base,
     ...standing,
-    since: rewritten ? [] : await ownSince(ctx, task, record, tip),
+    since,
+    ...(pushed === null ? {} : { pushed }),
     ...(rewritten ? { rewritten: true as const, tip } : {}),
   }
 }

@@ -71,11 +71,14 @@ export function sinceOutsidePullRequest(
   const landing = landingOf(task)
   if (landing === null) return []
   if (!prOpen(task)) return landing.since
+  // A push stands in the branch at once; the request itself is read again a little later.
+  const sent = landing.since.findIndex(({ sha }) => sameCommit(sha, landing.pushed ?? null))
+  const waiting = sent < 0 ? landing.since : landing.since.slice(0, sent)
   const head = task.pullRequest?.head ?? ""
   // Not read yet, or still at the approved commit: nothing after the approval is in it.
-  if (head === "" || sameCommit(head, landing.approvedHead)) return landing.since
+  if (head === "" || sameCommit(head, landing.approvedHead)) return waiting
   const pushed = landing.since.findIndex((commit) => sameCommit(commit.sha, head))
-  return pushed < 0 ? [] : landing.since.slice(0, pushed)
+  return pushed < 0 ? [] : waiting.slice(0, pushed)
 }
 
 /**

@@ -20,7 +20,11 @@ export async function cardFactory(
   /** Throws unless the person asked for what the given parameters take away. */
   agreed: (less: string[]) => Promise<void>,
 ): Promise<BoardAction["factory"]> {
-  if (named === undefined && params.length === 0) return undefined
+  // A start on the card's own factory gives up what that factory asks less than the usual one.
+  if (named === undefined && params.length === 0) {
+    await agreed(await launchLoosens(ctx, repo, { factoryId: card?.factory?.id }))
+    return undefined
+  }
   if (named === "default" && params.length === 0) return null
   const own = named === undefined ? card?.factory : undefined
   const id =

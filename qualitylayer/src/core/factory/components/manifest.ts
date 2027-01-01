@@ -182,6 +182,7 @@ export function validateComponentTree(input: ComponentTreeInput): ParsedComponen
     version: stringOr(manifest.version, "0.0.0"),
     title: stringOr(manifest.title, name),
     ...fieldsOfType(manifest, "string", ["description", "icon", "preview"]),
+    ...(fieldsOfType(manifest, "string", ["group"]) as Pick<ComponentDescriptor, "group">),
     license: stringOr(manifest.license, "UNLICENSED"),
     relDir: input.relDir,
     digest,

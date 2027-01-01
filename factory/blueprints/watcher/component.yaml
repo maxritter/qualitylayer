@@ -5,6 +5,7 @@ version: 1.0.0
 title: Pull request watcher
 description: "Every five minutes, a report when one of your own open pull requests changed: what is new and what needs you. It only reads."
 icon: eye
+group: requests
 preview: Its real rounds so far read a stand-in for GitHub; it has not run against a real repository yet.
 license: Apache-2.0
 compat:

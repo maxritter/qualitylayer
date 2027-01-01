@@ -6,6 +6,7 @@ import type { TaskDetail } from "../api.ts"
 import { storyOf } from "./documents.ts"
 import { BUG_TASK, LONG_TASK } from "./items.ts"
 import { helperOf, liveReportOf, signalsOf, todoOf } from "./live-rows.ts"
+import { buildList } from "./step-text.ts"
 
 type Work = {
   tool: string
@@ -18,17 +19,6 @@ const WORK: Record<string, Work> = {
   webhook: {
     tool: "Editing webhooks/deliver.ts",
     helper: "Read how each receiver answers today",
-    todo: {
-      items: [
-        "Write the failing retry test",
-        "Send a failed delivery again after 1, 5 and 30 minutes",
-        "Count the attempts on each delivery",
-        "Treat a redirect as a failed delivery",
-        "List every attempt in the delivery log",
-        "Try it with a receiver that fails twice",
-      ],
-      done: 3,
-    },
   },
   // GitHub Copilot reports no task list: its page leads with what it said last.
   tokens: { tool: "Running npm test -- tests/tokens" },
@@ -84,7 +74,12 @@ export function atWork<T extends Pick<TaskDetail, "id" | "stage" | "session">>(
   const work = WORK[task.id]
   if (work === undefined || task.stage !== "implement" || task.session?.state !== "busy")
     return task
-  const { tool, todo, helper, said: lines = storyOf(task.id)?.said ?? [] } = work
+  const story = storyOf(task.id)
+  const { tool, todo, helper, said: lines = story?.said ?? [] } = work
+  // A build cut into slices is counted by them; the agent's own list stands in where there are none.
+  const list = story?.slices
+    ? buildList(story.slices, story.ticked ?? 0)
+    : todo && todoOf(todo.items, todo.done, now)
   return {
     ...task,
     taskProgress: { lines: said(lines, now) },
@@ -92,7 +87,7 @@ export function atWork<T extends Pick<TaskDetail, "id" | "stage" | "session">>(
       signalsOf(task.session.agent, now, {
         tool: { at: now - 2_000, words: tool },
         agents: helper === undefined ? [] : [helperOf(helper, now)],
-        ...(todo ? { todo: todoOf(todo.items, todo.done, now) } : {}),
+        ...(list ? { todo: list } : {}),
       }),
     ),
   }

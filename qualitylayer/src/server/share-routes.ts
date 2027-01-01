@@ -4,9 +4,9 @@
 import { exportName } from "../core/export/prepare.ts"
 import type { ExportFile } from "../core/export/types.ts"
 import { sha256 } from "../core/share/digest.ts"
-import { vetReceived } from "../core/share/disarm.ts"
 import { onForeignPage } from "../core/share/foreign.ts"
 import { withoutKeys } from "../core/share/keys.ts"
+import { sharedPage } from "../core/share/records.ts"
 import { shareRefused } from "../core/share/refusal.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate } from "./api-locate.ts"
@@ -60,15 +60,12 @@ const isDays = (value: unknown): value is number | null | undefined =>
 
 /** What came with a page and how long its newest link works, from its record: the page is not gathered. */
 async function recorded(ctx: Ctx, { repoId, page }: ShareTarget) {
-  // The page is shown now: what an earlier version of QualityLayer let into its folder goes first.
-  const record = await vetReceived(ctx, { repoId, page })
+  const record = await sharedPage(ctx, repoId, page)
   const link = record?.links.find(({ deleting }) => !deleting)
-  const { at, comments, renamed, unsure, beside } = record?.received ?? {}
+  const { at, comments, beside } = record?.received ?? {}
   return {
     received: at === undefined ? null : { at, comments: comments ?? [] },
     live: link ? { ends: link.ends } : null,
-    ...(renamed ? { renamed } : {}),
-    ...(unsure ? { unsure } : {}),
     ...(beside ? { beside } : {}),
   }
 }

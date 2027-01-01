@@ -5,7 +5,7 @@ import { boardFile } from "../../src/core/board/store.ts"
 import type { BoardCard, BoardState } from "../../src/core/board/types.ts"
 import { resolveRepo, taskRuntimeDir } from "../../src/core/paths.ts"
 import { realCtx } from "../../src/ctx.ts"
-import { startCockpit } from "../helpers/cockpit.ts"
+import { approveInCockpit, startCockpit } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { fakePtyAgent } from "../helpers/ptyAgent.ts"
 import { writePlanBody } from "../helpers/scriptedAgent.ts"
@@ -336,3 +336,106 @@ test("sorting: a 16.2 card keeps its dependency, a question is answered, an issu
     f.cleanup()
   }
 })
+
+test("a large change: one approval opens its parts in order, each in a copy of its own, also in another repository", async () => {
+  const f = await tmpRepo()
+  f.env.SHELL = "/bin/sh"
+  f.env.QUALITYLAYER_CODEX_BIN = fakePtyAgent(f.root)
+  f.env.QL_FAKE_EVENTS = join(f.root, "events.jsonl")
+  f.env.QUALITYLAYER_TEAM_POLL_MS = "200"
+  const ctx = realCtx({ env: f.env, cwd: f.repo })
+  const session = { env: { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "overseer" } }
+  const cli = async (...args: string[]) => {
+    const r = await f.run([...args, "--json"], session)
+    if (r.code !== 0) throw Error(`${r.stdout} ${r.stderr}`)
+    return r.json
+  }
+  const website = join(f.root, "website")
+  await f.git(["clone", "--quiet", f.repo, website], f.root)
+  await cli("projects", "add", website)
+  await Bun.write(join(f.repo, "parts.yaml"), PARTS)
+  const server = await startCockpit(f)
+  const part = async (id: string) =>
+    ((await cli("board", "list")).cards as BoardCard[]).find((card) => card.id === id)
+  /** The part's task once it opened: where its copy is, and its Plan as the App made it. */
+  const opened = async (id: string) => {
+    for (const until = Date.now() + 45_000; Date.now() < until; await Bun.sleep(100)) {
+      const card = await part(id)
+      if (card?.state === "failed") throw Error(card.error)
+      const [project, slug] = card?.task?.split("~") ?? []
+      if (!project || !slug) continue
+      const { paths } = await Bun.file(join(ctx.home, "projects", project, "project.json")).json()
+      for (const root of paths as string[]) {
+        const plan = Bun.file(join(root, "docs", "plans", slug, "01-plan.md"))
+        if (await plan.exists()) return { project, slug, root, plan, text: await plan.text() }
+      }
+    }
+    throw Error(`${id} did not open: ${JSON.stringify(await part(id))}`)
+  }
+  try {
+    const whole = String((await cli("task", "start", "Move to the new bank", "--app")).task)
+    const { projects } = await cli("projects", "list")
+    const home = (projects as { id: string; name: string }[]).find(({ name }) => name === "repo")
+    await cli("board", "link-task", "--ref", `${home?.id}~${whole}`)
+    await cli("board", "create", "--from", "parts.yaml")
+    await writePlanBody(f.repo, whole, TASK_PLAN)
+    await cli("gate", "open", "plan", "--task", whole)
+    await Bun.sleep(500)
+    expect((await part("B-2"))?.state).toBe("idea")
+
+    await approveInCockpit(f, { slug: whole })
+    const bank = await opened("B-2")
+    expect(bank.root).not.toBe(f.repo)
+    expect(bank.text).toContain("gate_mode: verify-only")
+    for (const id of ["B-3", "B-4", "B-5"])
+      expect(await part(id)).toMatchObject({ state: "scheduled" })
+    await writePlanBody(bank.root, bank.slug, TASK_PLAN)
+    const own = await f.run(["gate", "open", "plan", "--task", bank.slug], { cwd: bank.root })
+    expect(own.json).toMatchObject({ autoApproved: true })
+
+    // The person approved the first part: its commit is where the next one of this repository starts.
+    const ship = async ({ root, project, slug, plan }: typeof bank) => {
+      await Bun.write(join(root, `${slug}.ts`), "export {}\n")
+      await f.git(["add", `${slug}.ts`], root)
+      await f.git(["commit", "--quiet", "-m", slug], root)
+      const approvedHead = await f.git(["rev-parse", "HEAD"], root)
+      const branch = await f.git(["branch", "--show-current"], root)
+      await Bun.write(plan, (await plan.text()).replace(/^stage: .*$/m, "stage: shipped"))
+      const change = { committed: true, open: {} }
+      const landing = { approvedHead, base: "main", branch, approvals: [], landed: null, change }
+      const dir = taskRuntimeDir(ctx, project, slug)
+      await Bun.write(join(dir, "ship.json"), JSON.stringify({ shipped: Date.now() }))
+      await Bun.write(join(dir, "landing.json"), JSON.stringify(landing))
+      return { approvedHead, branch }
+    }
+    const first = await ship(bank)
+    const both = await opened("B-3")
+    expect(await f.git(["log", "--format=%H"], both.root)).toContain(first.approvedHead)
+    expect((await part("B-4"))?.state).toBe("scheduled")
+
+    // Another repository starts once it landed, and the part that waits for both of them last.
+    await f.git(["merge", "--quiet", "--ff-only", first.branch])
+    const page = await opened("B-4")
+    expect(page.project).toStartWith("website-")
+    await ship(both)
+    await ship(page)
+    await Bun.sleep(800)
+    expect((await part("B-5"))?.state).toBe("scheduled")
+
+    // A part nobody saw when the whole was approved is the person's decision.
+    await Bun.write(join(f.repo, "late.yaml"), "- { title: Delete the old data, partOf: B-1 }\n")
+    await cli("board", "create", "--from", "late.yaml")
+    await cli("board", "start", "B-6")
+    expect((await opened("B-6")).text).toContain("gate_mode: two-gates")
+  } finally {
+    await server.kill()
+    f.cleanup()
+  }
+}, 120_000)
+
+const PARTS = `
+- { id: bank, title: Speak to the new bank, partOf: B-1 }
+- { id: both, title: Write each payment to both, after: bank, partOf: B-1 }
+- { id: page, title: Show the new bank, after: bank, repository: website, partOf: B-1 }
+- { title: Switch the old bank off, after: [both, page], partOf: B-1 }
+`

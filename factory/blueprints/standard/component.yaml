@@ -5,6 +5,7 @@ version: 1.0.0
 title: Standard
 description: For everyday features and bug fixes. You approve the Plan before any code, and the checked change before it ships.
 icon: workflow
+group: build
 license: Apache-2.0
 compat:
   ofs: "0.2.0"

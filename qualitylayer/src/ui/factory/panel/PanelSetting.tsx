@@ -147,6 +147,7 @@ export function Setting({ row, model }: Props) {
   return (
     <Row
       id={def.id}
+      yaml={def.id}
       icon={<Icon size={15} aria-hidden="true" />}
       name={rowName(def)}
       hint={rowHint(def)}

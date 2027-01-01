@@ -21,10 +21,11 @@ function sinceAnswer(
   const spoke = at.said.at(-1)?.at ?? 0
   // An answer of an earlier round says nothing of this one.
   if (answered < since || spoke >= answered) return at
-  const found = items.some(({ state }) => state === "fixing")
+  const fixing = items.filter(({ state }) => state === "fixing")
+  const what = fixing.some(({ key }) => READS.test(key)) ? "the review" : "the checks"
   return {
     ...at,
-    title: `${agentName(at.agent)} ${found ? "is fixing what the review found" : "is preparing your review"}`,
+    title: `${agentName(at.agent)} ${fixing.length > 0 ? `is fixing what ${what} found` : "is preparing your review"}`,
     words: "",
   }
 }

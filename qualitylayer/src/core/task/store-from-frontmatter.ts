@@ -39,6 +39,7 @@ function storedLayout(frontmatter: Frontmatter): Pick<Task, "layout" | "factory"
       runId,
       ...(typeof digest === "string" ? { definitionDigest: digest } : {}),
       ...(frontmatter.factory_background === true ? { background: true as const } : {}),
+      ...(typeof frontmatter.factory_why === "string" ? { why: frontmatter.factory_why } : {}),
     },
   }
 }

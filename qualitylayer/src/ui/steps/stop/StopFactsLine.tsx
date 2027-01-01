@@ -19,6 +19,7 @@ import {
   redBefore,
   secretWords,
 } from "../../../core/stop/facts-words.ts"
+import { smallerCount } from "../../../core/stop/smaller-words.ts"
 import type { StopFacts } from "../../../core/stop/types.ts"
 import { BarFact } from "../../shell/bar-slots.tsx"
 
@@ -87,20 +88,18 @@ function movedChips(facts: StopFacts): FactChip[] {
   ]
 }
 
-/** What a reader found, in its own words; the numbers a linter counts are the agents'. */
+/** What was found, without who found it. */
 export const smallerFindings = ({ smaller = [] }: Pick<StopFacts, "smaller">): string[] =>
-  smaller.flatMap(({ what }) =>
-    /^(?:\d+ )?code health\b/i.test(what) ? [] : [what.replace(/^[\w ]+ review: /, "")],
-  )
+  smaller.map(({ what }) => what.replace(/^(?:[\w ]+ review|Code health): /, ""))
 
-/** What a reviewer found and nobody has to wait for: it stands under the page with the checks. */
+/** What was found and nobody has to wait for: it stands under the page with the checks. */
 function smallerChips(facts: StopFacts): FactChip[] {
-  const { length } = smallerFindings(facts)
-  if (length === 0) return []
+  const count = smallerCount(facts)
+  if (count === 0) return []
   return [
     {
       key: "smaller",
-      strong: plural(length, "smaller finding"),
+      strong: plural(count, "smaller finding"),
       words: "left open",
       opens: "smaller",
     },

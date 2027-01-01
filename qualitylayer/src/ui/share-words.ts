@@ -42,23 +42,13 @@ function someOf(names: readonly string[]): string {
   return listed(rest > 1 ? [...names.slice(0, OMITTED_SHOWN), `${rest} more`] : names)
 }
 
-/** Files an agent takes for instructions that may be somebody else's. */
-export const unsureWords = (names: readonly string[]): string =>
-  `${someOf(names)} in this folder may have come with the page. Check ${names.length === 1 ? "it" : "them"} before an agent works here.`
-
 /** Why a new version stands beside the one before it. */
-export const besideWords = ([folder]: readonly string[]): string =>
+export const besideWords = (folder: string): string =>
   `The version before is still in “${folder}”. Test runners look into a folder of that name, so this one has a folder of its own.`
 
 /** What is not in the page that opens, whether its sender or this App kept it out. */
 export const omittedWords = (omitted: readonly string[]): string | null =>
   omitted.length === 0 ? null : `Not included: ${someOf(omitted)}`
-
-/** Files of somebody else's page that got another name, and why. */
-export function renamedWords(names: readonly string[]): string {
-  const one = names.length === 1
-  return `${several(names.length, "file")} that came with this page now ${one ? "ends" : "end"} in .txt: ${someOf(names)}. An agent could have taken ${one ? "it" : "them"} for your instructions.`
-}
 
 export const commentsWords = (n: number): string => several(n, "open comment")
 export const linksWords = (n: number): string => several(n, "link")

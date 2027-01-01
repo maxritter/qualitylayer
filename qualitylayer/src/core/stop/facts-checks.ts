@@ -54,6 +54,17 @@ export async function projectChecks(
   return found
 }
 
+/** The commands that checked a change built past the Plan: the person reads of them here first. */
+export function ranUnplanned(
+  run: ResolvedFactoryRun | null,
+  records: readonly CheckRecord[],
+): Pick<StopFacts, "ran"> {
+  if (run?.attempts.some(({ surface }) => surface === "plan") ?? true) return {}
+  const all = latestRuns(records.filter((record) => record.scope === "all"))
+  const ran = all.filter((record) => record.ran).map(({ command }) => `\`${command}\``)
+  return ran.length > 0 ? { ran: `The project's checks that ran: ${ran.join(", ")}` } : {}
+}
+
 /** Code health hints nothing waits for are no failed check: the smaller findings name them (facts.ts). */
 const onlyHints = (
   run: ResolvedFactoryRun,

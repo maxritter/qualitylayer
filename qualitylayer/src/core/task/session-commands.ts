@@ -4,7 +4,7 @@
 import type { Ctx } from "../../ctx.ts"
 import { mapOpencodeRows, type OpencodeRow } from "../conversation/opencode.ts"
 import { eventsInLines } from "../conversation/service.ts"
-import type { CallerSession } from "../run/session-caller.ts"
+import { type CallerSession, sessionCaller } from "../run/session-caller.ts"
 import { readSessionRecords } from "./session-proof-records.ts"
 import { asObject, parseStamp, type Row } from "./session-proof-types.ts"
 
@@ -47,9 +47,30 @@ export async function answersTo(
         asked.set(event.callId, command)
     }
     const command = event.kind === "tool-result" ? asked.get(event.callId) : undefined
-    if (event.kind !== "tool-result" || !event.ok || command === undefined) return []
+    // Its words, not its exit code: another command on the same line may have failed after it.
+    if (event.kind !== "tool-result" || command === undefined) return []
     const at = parseStamp(event.at)
     const text = event.output ?? ""
     return at !== null && says.test(text) ? [{ at, command, text }] : []
   })
+}
+
+/** QualityLayer and the chat write down the same command a moment apart. */
+const SAME_MOMENT_MS = 60_000
+
+/**
+ * The session that asks, when a command of its own did this, at the moment `at` where one is known; null
+ * for every other, and where its record cannot tell.
+ */
+export async function didItself(
+  ctx: Ctx,
+  did: { asks: RegExp; says: RegExp; at?: number },
+): Promise<CallerSession | null> {
+  const caller = sessionCaller(ctx)
+  if (!caller.ok || caller.data === null) return null
+  const { at: moment } = did
+  const own = (await answersTo(ctx, caller.data, did)).some(
+    ({ at }) => moment === undefined || Math.abs(at - moment) < SAME_MOMENT_MS,
+  )
+  return own ? caller.data : null
 }

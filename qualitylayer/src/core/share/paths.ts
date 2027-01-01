@@ -120,11 +120,6 @@ export function travelName(path: string): string | null {
   return mayTravel(name) ? name : null
 }
 
-/** Files an agent reads as its instructions; until version 16 a page could bring one. */
-const INSTRUCTIONS =
-  /^(?:claude|agents?|gemini|codex|copilot-instructions|cursor|windsurf|cline|grok|qwen|warp|crush|conventions|rules|skill|memory|instructions)(?:[._-][\w.-]*)?\.mdc?$/i
-export const isInstructions = (path: string): boolean => INSTRUCTIONS.test(basename(path))
-
 /** Two names a Mac or Windows would store as one file have the same key. */
 export const pathKey = (path: string): string => path.normalize("NFC").toLowerCase()
 

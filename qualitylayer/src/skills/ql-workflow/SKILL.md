@@ -15,10 +15,11 @@ The person approves a short plan, you build and test in your own way, `qualityla
 
 When the person asks QualityLayer or QL to carry work, in any language, or names this skill. A question about it, an ordinary edit or work on QualityLayer itself starts nothing.
 
-Asked to plan without a mention of QualityLayer, and `qualitylayer settings get offerWorkflow` is `true`: ask once, alone, "Plan this with QualityLayer?" (**Yes, plan it with QualityLayer**, recommended / **No, just answer**). Never for a small edit or a question.
+Asked to plan without a mention of QualityLayer, and `qualitylayer settings get offerWorkflow` is `true`: ask once, alone, "Plan this with QualityLayer?" (**Yes, plan it with QualityLayer**, recommended / **No, just answer**).
 
 - **A page they just saw:** you opened the last version of an artifact for them here (`artifact open <name> --browser`; `artifact show` only lists it) and they say to build it with QualityLayer: `qualitylayer task start --from-plan <artifact> --asked "<their words>"`. That version is the approved plan: no second page, no second question.
-- **New:** `qualitylayer task start "<request>" --title "<short name>"`. Add `--type bug` for a bug, `--type review` for a pull request or branch to review, `--from <link>` for a ticket, `--from-plan <file>` for a plan they have, `--design <link|file.html>` for a page someone shared, `--factory <id>` when they name one (`qualitylayer factory list`), `--gates verify-only` when they want no approval of the plan or `none` when they want none at all, with `--asked "<their words>"`, `--terminal` when headless or to answer here.
+- **New:** `qualitylayer task start "<request>" --title "<short name>"`. Add `--type bug` for a bug, `--type review` for a pull request or branch to review, `--from <link>` for a ticket, `--from-plan <file>` for a plan they have, `--design <link|file.html>` for a page someone shared, `--factory <id>` when they name one, `--gates verify-only` when they want no approval of the plan or `none` when they want none at all, with `--asked "<their words>"`, `--terminal` when headless or to answer here.
+- **Which factory:** Standard fits most work. Where the request is plainly of another kind (urgent, slow, about numbers, docs, security, an upgrade, several repositories) and they have no default of their own, pick from `qualitylayer factory list --brief`: `--factory <id> --why "<sentence>"`.
 - **An idea from the Board:** `qualitylayer board next`, then the command it gives.
 - **Open task, feedback, an approval:** `qualitylayer next --task <task>` says what comes next.
 - **A task another session had:** `qualitylayer task takeover <task>`, when the person asks for it.

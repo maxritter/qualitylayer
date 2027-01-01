@@ -158,7 +158,7 @@ async function checkoutTask(ctx: Ctx, session: string): Promise<Task | null> {
   try {
     const checkout = probeCheckout(ctx.env.cwd(), HOOK_GIT_WAIT_MS)
     if (checkout === null) return null
-    return (await liveTaskFor(ctx, checkout, session, { boundOnly: true }))?.task ?? null
+    return await liveTaskFor(ctx, checkout, session, { boundOnly: true })
   } catch (cause) {
     if (cause instanceof GitSilent) return null
     throw cause

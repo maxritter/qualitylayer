@@ -1,6 +1,4 @@
-import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { buildStarted } from "../done/build.ts"
 import { readDecided } from "../gate/decided.ts"
 import { type GateFile, readGate } from "../gate/gate.ts"
 import type { Activity } from "../helpers.ts"
@@ -21,13 +19,6 @@ export type DecisionSummary = {
   at: number
   by: string | null
   ship_choice: ShipChoice | null
-}
-
-export async function awaitingBuildStart(ctx: Ctx, task: Task): Promise<boolean> {
-  if (task.stage !== "implement") return false
-  return (
-    (await ctx.fs.exists(join(task.runtimeDir, "handoff.json"))) && !(await buildStarted(ctx, task))
-  )
 }
 
 async function latestDecision(
@@ -90,7 +81,6 @@ export async function managerStatus(
     needs,
     session,
     activities,
-    awaitingBuildStart,
   })
   return {
     question: question?.question ?? null,

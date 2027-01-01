@@ -3,7 +3,6 @@
 import type { RepoRef } from "../core/paths.ts"
 import { arriving } from "../core/share/arrival.ts"
 import type { Bundle } from "../core/share/bundle.ts"
-import { vetReceived } from "../core/share/disarm.ts"
 import { onForeignPage } from "../core/share/foreign.ts"
 import type { SharedArtifact } from "../core/share/gather.ts"
 import { firstVersion } from "../core/share/lineage.ts"
@@ -32,7 +31,7 @@ import { targetOfFile } from "./share-target.ts"
 type Came = {
   title: string
   bundle: Bundle | null
-  before?: Pick<NonNullable<SharedPage["received"]>, "renamed" | "unsure" | "beside">
+  before?: Pick<NonNullable<SharedPage["received"]>, "beside">
 }
 
 /**
@@ -42,7 +41,6 @@ type Came = {
 export async function rememberOpened(
   ctx: Ctx,
   target: ShareTarget,
-  /** `before`: what the version before came with. What was found in its folder still holds for this one. */
   { title, bundle, before = {} }: Came,
 ): Promise<void> {
   const version = await currentVersion(ctx, target)
@@ -52,13 +50,9 @@ export async function rememberOpened(
     page: target.page,
     ...{ title, at, content },
     lineage: bundle?.lineage ?? firstVersion(content),
-    // Only what a page is made of was written, so its folder needs no look later on.
     received: {
       at,
       comments: bundle?.comments ?? [],
-      vetted: true,
-      ...(before.renamed ? { renamed: before.renamed } : {}),
-      ...(before.unsure ? { unsure: before.unsure } : {}),
       ...(before.beside ? { beside: before.beside } : {}),
     },
   })
@@ -199,7 +193,7 @@ export async function openPageOver(
   const { artifact, page: here } = found.data
   const { task } = over
   const id = task ?? repo.id
-  const before = await vetReceived(ctx, { repoId: repo.id, page: here })
+  const before = await sharedPage(ctx, repo.id, here)
   const changedHere = before !== undefined && (await changedSince(ctx, found.data, before))
   const was = await pageNow(ctx, artifact)
   const theirs = before?.received

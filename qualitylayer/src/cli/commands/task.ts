@@ -9,7 +9,6 @@ import { applyOverrides } from "../../core/scaling.ts"
 import { saveOverrides } from "../../core/task/overrides.ts"
 import { isTerminal } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { oldCommand } from "./old-commands.ts"
 import { parseArgs, requireTask, splitAsked, withWords } from "./shared.ts"
 import { commentsCmd } from "./task-comments.ts"
 import { lifecycleCmd } from "./task-lifecycle.ts"
@@ -80,8 +79,6 @@ const TASK_SUBS: Record<string, (ctx: Ctx, pairs: string[]) => Promise<Result<un
   "jira-sync": jiraSyncCmd,
   wake: wakeCmd,
   takeover: takeoverCmd,
-  // Until version 17: sessions started with 16.0 still report a snag with it.
-  friction: oldCommand("friction"),
   override: overrideCmd,
 }
 

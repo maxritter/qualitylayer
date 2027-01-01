@@ -5,7 +5,7 @@
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import type { FactorySpec, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import type { Config } from "../config-values.ts"
-import { pathsWithApprovals } from "../factory/allowed-facts.ts"
+import { pathsWithApprovals } from "../factory/allowed-ways.ts"
 import { harmonize, standardFromSettings } from "../factory/overlay-defaults.ts"
 import { chosenParameters } from "../factory/task-settings.ts"
 import type { GateMode } from "../flow.ts"

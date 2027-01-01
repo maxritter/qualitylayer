@@ -174,9 +174,10 @@ export function quietOrIdleStatus(opts: {
   liveness: Liveness
   resume: string
   make: StatusMaker
+  held: boolean
 }): Status | null {
-  const { task, name, liveness, resume, make } = opts
-  if (liveness.state === "turn-end") {
+  const { task, name, liveness, resume, make, held } = opts
+  if (liveness.state === "turn-end" && !held) {
     return make({
       state: "your-move",
       row: { mark: "you", words: `Open ${name}`, tone: "amb", group: "you" },

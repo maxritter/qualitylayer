@@ -5,6 +5,7 @@ version: 1.0.0
 title: Performance fix
 description: For an endpoint, query or job that is too slow. Your agent tries up to three fixes and shows what each one gains; you pick one.
 icon: gauge
+group: quality
 license: Apache-2.0
 compat:
   ofs: "0.2.0"

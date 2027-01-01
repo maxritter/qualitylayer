@@ -627,3 +627,32 @@
     padding-left: 16px;
   }
 }
+/* The key in the factory's file, to read and to copy. */
+.fac-pan-key {
+  color: var(--ql-text-dim);
+  font: 11.5px / 1 var(--font-mono);
+  font-weight: 400;
+  user-select: all;
+}
+.fac-pan-link.fac-pan-way {
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 9px;
+  height: auto;
+  min-height: 36px;
+  padding-block: 8px;
+  text-align: left;
+  line-height: 1.4;
+}
+.fac-pan-link.fac-pan-way > svg:first-child {
+  margin-top: 2px;
+}
+.fac-pan-link.fac-pan-way span > svg {
+  display: inline;
+  margin: 0 6px;
+  vertical-align: -2px;
+  color: var(--ql-text-dim);
+}
+.fac-pan-link.fac-pan-way b {
+  font-weight: 600;
+}

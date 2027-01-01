@@ -100,10 +100,10 @@ export async function terminalQuestions(ctx: Ctx, questions: Question[], how: Ch
 
 /**
  * Whether `question ask` waits for the answer. In Plan it does, and in Verify once it turns to the
- * person or nothing is left without them. In Implement and Verify's checks no question holds the build.
+ * person. In Implement and Verify's checks no question holds the build.
  */
 export const askWaits = (task: Pick<Host, "stage" | "verifyMode">) =>
-  task.verifyMode === "asked" || !isAutonomousBuildStage(task.stage, task.verifyMode ?? undefined)
+  !isAutonomousBuildStage(task.stage, task.verifyMode ?? undefined)
 
 export function chatAsk(task: Host, questions: readonly unknown[], again = false): ChatAsk {
   if (askWaits(task) || questions.length === 0) return "waits"

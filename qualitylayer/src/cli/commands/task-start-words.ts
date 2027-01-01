@@ -40,3 +40,12 @@ export function splitWords(words: string[], usage: string) {
   const split = splitParams(taken.data.rest)
   return split.ok ? ok({ launch: taken.data.options, ...split.data }) : split
 }
+
+/** `--why "<sentence>"` says why `--factory` was chosen. */
+export function whyFlag(flags: Record<string, string | true>): Result<string | undefined> {
+  const { why, factory } = flags
+  if (why === undefined) return ok(undefined)
+  if (factory === undefined) return bad("--why goes with --factory.")
+  const line = typeof why === "string" ? why.replace(/\s+/g, " ").trim() : ""
+  return line ? ok(line.slice(0, 300)) : bad("--why takes the sentence.")
+}

@@ -60,6 +60,37 @@ window.FACTORIES = [
   ]
  },
  {
+  "name": "Browser walkthrough",
+  "stages": [
+   {
+    "name": "Walk Through",
+    "surface": "stage",
+    "kind": "work",
+    "ask": "Each step with its picture, and what went wrong there.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Result",
+    "surface": "verify",
+    "kind": "stop",
+    "ask": "Click through what a person sees, and review what is wrong on the way.",
+    "rows": [],
+    "always": [],
+    "back": [
+     "Walk Through"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   }
+  ]
+ },
+ {
   "name": "Bugfix",
   "stages": [
    {
@@ -111,7 +142,7 @@ window.FACTORIES = [
     "kind": "stop",
     "ask": "Review the fix, the reproduction before and after, and how it was proven.",
     "rows": [
-     "Regression test present",
+     "Regression test",
      "Project checks",
      "Secrets",
      "Dependencies",
@@ -120,8 +151,8 @@ window.FACTORIES = [
      "Code health",
      "Root-cause review",
      "Security review",
-     "Races",
-     "Sql"
+     "Timing conflicts",
+     "Database queries"
     ],
     "always": [],
     "back": [
@@ -275,7 +306,7 @@ window.FACTORIES = [
      "Old against new",
      "Project checks",
      "Recalculation",
-     "Sql"
+     "Database queries"
     ],
     "always": [],
     "back": [
@@ -383,11 +414,72 @@ window.FACTORIES = [
      "Workflows",
      "Risky code",
      "Sonar",
-     "Second opinion"
+     "Second opinion",
+     "Security review"
     ],
     "always": [],
     "back": [
      "Implement"
+    ],
+    "publishes": true,
+    "skips": false,
+    "rounds": null
+   }
+  ]
+ },
+ {
+  "name": "Dependency updates",
+  "stages": [
+   {
+    "name": "Find Updates",
+    "surface": "stage",
+    "kind": "work",
+    "ask": "The updates to try and the major versions left out, or that everything is current.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Update",
+    "surface": "build",
+    "kind": "work",
+    "ask": "The updated versions and lockfile, with every check green.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Checks",
+    "surface": "checks",
+    "kind": "work",
+    "ask": "The project's checks on the change.",
+    "rows": [
+     "Project checks",
+     "Dependencies"
+    ],
+    "always": [],
+    "back": [
+     "Update"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": 3
+   },
+   {
+    "name": "Result",
+    "surface": "verify",
+    "kind": "stop",
+    "ask": "Review what was updated and what was left out, and why.",
+    "rows": [],
+    "always": [],
+    "back": [
+     "Update"
     ],
     "publishes": true,
     "skips": false,
@@ -473,6 +565,65 @@ window.FACTORIES = [
     "always": [],
     "back": [
      "Update Docs & Changelog"
+    ],
+    "publishes": true,
+    "skips": false,
+    "rounds": null
+   }
+  ]
+ },
+ {
+  "name": "Docs keep up",
+  "stages": [
+   {
+    "name": "Compare",
+    "surface": "stage",
+    "kind": "work",
+    "ask": "Each sentence that is no longer true, with the code that says otherwise, or that there is none.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Correct",
+    "surface": "build",
+    "kind": "work",
+    "ask": "The same docs with true sentences.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Checks",
+    "surface": "checks",
+    "kind": "work",
+    "ask": "The project's checks on the change.",
+    "rows": [
+     "Links in the docs"
+    ],
+    "always": [],
+    "back": [
+     "Correct"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": 3
+   },
+   {
+    "name": "Result",
+    "surface": "verify",
+    "kind": "stop",
+    "ask": "Review each sentence that was wrong, what it says now, and what in the product shows it.",
+    "rows": [],
+    "always": [],
+    "back": [
+     "Correct"
     ],
     "publishes": true,
     "skips": false,
@@ -601,6 +752,56 @@ window.FACTORIES = [
   ]
  },
  {
+  "name": "Issue sorting",
+  "stages": [
+   {
+    "name": "Sort",
+    "surface": "stage",
+    "kind": "report",
+    "ask": "One short answer the person can send, in this factory's Runs tab.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   }
+  ]
+ },
+ {
+  "name": "Large change",
+  "stages": [
+   {
+    "name": "Plan the Parts",
+    "surface": "plan",
+    "kind": "stop",
+    "ask": "Review the parts, where each one builds and what it waits for.",
+    "rows": [],
+    "always": [],
+    "back": [
+     "Plan the Parts"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "The Parts",
+    "surface": "verify",
+    "kind": "stop",
+    "ask": "Every part has shipped. Close the large change.",
+    "rows": [],
+    "always": [],
+    "back": [
+     "The Parts"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   }
+  ]
+ },
+ {
   "name": "Zero-downtime migration",
   "stages": [
    {
@@ -692,6 +893,66 @@ window.FACTORIES = [
   ]
  },
  {
+  "name": "Missing tests",
+  "stages": [
+   {
+    "name": "Find the Gap",
+    "surface": "stage",
+    "kind": "work",
+    "ask": "The one place where a real fault would get through, or that there is none.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Write the Tests",
+    "surface": "build",
+    "kind": "work",
+    "ask": "Tests that fail with the fault and pass without it.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Checks",
+    "surface": "checks",
+    "kind": "work",
+    "ask": "The project's checks on the change.",
+    "rows": [
+     "Regression test",
+     "Project checks"
+    ],
+    "always": [],
+    "back": [
+     "Write the Tests"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": 3
+   },
+   {
+    "name": "Result",
+    "surface": "verify",
+    "kind": "stop",
+    "ask": "Review which faults nobody would have noticed, and that the new tests catch them.",
+    "rows": [],
+    "always": [],
+    "back": [
+     "Write the Tests"
+    ],
+    "publishes": true,
+    "skips": false,
+    "rounds": null
+   }
+  ]
+ },
+ {
   "name": "Performance fix",
   "stages": [
    {
@@ -746,7 +1007,7 @@ window.FACTORIES = [
      "Old against new",
      "Project checks",
      "Measurement review",
-     "Sql"
+     "Database queries"
     ],
     "always": [],
     "back": [
@@ -876,6 +1137,65 @@ window.FACTORIES = [
   ]
  },
  {
+  "name": "Red check",
+  "stages": [
+   {
+    "name": "Find the Cause",
+    "surface": "stage",
+    "kind": "work",
+    "ask": "The cause of the failed check, with the line of its log that shows it.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Fix",
+    "surface": "build",
+    "kind": "work",
+    "ask": "One change after which the failed check passes here.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Checks",
+    "surface": "checks",
+    "kind": "work",
+    "ask": "The project's checks on the change.",
+    "rows": [
+     "Project checks"
+    ],
+    "always": [],
+    "back": [
+     "Fix"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": 3
+   },
+   {
+    "name": "Result",
+    "surface": "verify",
+    "kind": "stop",
+    "ask": "Review why the check failed and what fixes it.",
+    "rows": [],
+    "always": [],
+    "back": [
+     "Fix"
+    ],
+    "publishes": true,
+    "skips": false,
+    "rounds": null
+   }
+  ]
+ },
+ {
   "name": "Security hardening",
   "stages": [
    {
@@ -963,6 +1283,122 @@ window.FACTORIES = [
     "always": [],
     "back": [
      "Implement"
+    ],
+    "publishes": true,
+    "skips": false,
+    "rounds": null
+   }
+  ]
+ },
+ {
+  "name": "Security review",
+  "stages": [
+   {
+    "name": "Look for Ways In",
+    "surface": "stage",
+    "kind": "work",
+    "ask": "Each way in with the line that lets it through and what somebody gains, or that there is none.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Try to Disprove",
+    "surface": "reviews",
+    "kind": "work",
+    "ask": "For each finding, whether it holds.",
+    "rows": [
+     "Try to disprove"
+    ],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Write the Report",
+    "surface": "stage",
+    "kind": "work",
+    "ask": "The findings that hold, on one page.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Result",
+    "surface": "verify",
+    "kind": "stop",
+    "ask": "Review what somebody could do today, the line that lets them, and the fix.",
+    "rows": [],
+    "always": [],
+    "back": [
+     "Look for Ways In"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   }
+  ]
+ },
+ {
+  "name": "Small cleanups",
+  "stages": [
+   {
+    "name": "Pick One",
+    "surface": "stage",
+    "kind": "work",
+    "ask": "The one cleanup that is most certain, and what shows that nothing uses it, or that there is none.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Clean Up",
+    "surface": "build",
+    "kind": "work",
+    "ask": "The cleanup, with the same behaviour before and after.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Checks",
+    "surface": "checks",
+    "kind": "work",
+    "ask": "The project's checks on the change.",
+    "rows": [
+     "Project checks"
+    ],
+    "always": [],
+    "back": [
+     "Clean Up"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": 3
+   },
+   {
+    "name": "Result",
+    "surface": "verify",
+    "kind": "stop",
+    "ask": "Review what goes, why nothing needs it, and that everything still does the same.",
+    "rows": [],
+    "always": [],
+    "back": [
+     "Clean Up"
     ],
     "publishes": true,
     "skips": false,

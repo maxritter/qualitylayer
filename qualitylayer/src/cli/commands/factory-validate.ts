@@ -1,8 +1,6 @@
 // `qualitylayer factory validate [id|path]`: one factory, or every one this checkout sees.
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { byCode } from "../../core/code-order.ts"
-import { canonicalFactoryId } from "../../core/factory/discovery.ts"
-import { readFactoryDraft } from "../../core/factory/draft.ts"
 import {
   discoverFactoriesForCheckout,
   loadFactoryForCheckout,
@@ -21,7 +19,6 @@ import {
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
 import {
-  bad,
   badCause,
   type CheckoutScope,
   formatTable,
@@ -29,7 +26,7 @@ import {
   resolveScope,
   validationFailed,
 } from "./factory-cli-shared.ts"
-import { draftFolder, noDraft } from "./factory-draft-cmds.ts"
+import { draftNamed } from "./factory-draft-named.ts"
 
 export const VALIDATE_USAGE =
   "qualitylayer factory validate [<ref|path>] [--json] | validate <ref> --draft   (--draft: the draft of it, before it is saved)"
@@ -171,12 +168,8 @@ export async function handleValidate(ctx: Ctx, args: string[]): Promise<Result<u
   const scope = await resolveScope(ctx)
   const target = positionalArgs(args, [])[0]
   if (args.includes("--draft")) {
-    if (!target) return bad(`usage: ${VALIDATE_USAGE}`)
-    const factory = canonicalFactoryId(target)
-    const drafted = !factory.startsWith("ql/") && (await readFactoryDraft(ctx, scope, factory))
-    return drafted
-      ? validateSingleFactoryTarget(ctx, scope, draftFolder(ctx, scope, factory))
-      : noDraft(factory)
+    const draft = await draftNamed(ctx, target, VALIDATE_USAGE)
+    return draft.ok ? validateSingleFactoryTarget(ctx, scope, draft.data) : draft
   }
   if (target) return validateSingleFactoryTarget(ctx, scope, target)
 

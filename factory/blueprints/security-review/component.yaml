@@ -1,0 +1,12 @@
+protocol: 1
+kind: blueprint
+name: security-review
+version: 1.0.0
+title: Security review
+description: Looks for ways into the code you already have, and reports only what a second agent could not disprove.
+icon: shield
+group: security
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

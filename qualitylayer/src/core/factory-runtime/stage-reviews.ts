@@ -67,6 +67,13 @@ function whyIdle(
   return due ? null : "Auto: a small change that touches nothing sensitive."
 }
 
+/** Whether the review has nothing to do on these files, switched off or not. */
+export const reviewIdle = (
+  run: ResolvedFactoryRun,
+  review: FactoryReviewDef,
+  files: readonly string[],
+): boolean => offIn(run, review) !== null || whyIdle(run, review, files) !== null
+
 /**
  * Where a review stands on the code as it is. `open` needs a reviewer; `at-work` has one that
  * recorded nothing yet; `settled` has the record that counts, its own or one that says it is idle.

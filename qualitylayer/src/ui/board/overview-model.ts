@@ -1,12 +1,17 @@
 import { priorityFirst, recentFirst } from "../../core/board/order.ts"
 import type { BoardAction, BoardCard, ProjectBoard } from "../../core/board/types.ts"
+import { rowOnly } from "./large-change.ts"
 import { agentName, cardWait, startTiming, visibleCards } from "./presentation.ts"
 
 export type Entry = { card: BoardCard; owner: ProjectBoard }
 
 export function entries(groups: ProjectBoard[], search: string, filter: string, all: boolean) {
+  // A search or filter finds a part itself; else its large change shows it.
+  const whole = !search.trim() && filter === "all"
   const visible = groups.flatMap((owner) =>
-    visibleCards(owner.board, search, filter).map((card) => ({ card, owner })),
+    visibleCards(owner.board, search, filter)
+      .filter((card) => !whole || !rowOnly(owner.board, card))
+      .map((card) => ({ card, owner })),
   )
   const shipped = visible
     .filter(({ card }) => card.state === "shipped")

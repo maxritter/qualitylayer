@@ -193,6 +193,7 @@ export function StagePage(props: StagePageProps): ReactElement {
         api={api}
         reload={reload}
         live={live}
+        onOpenStage={props.onOpenStage}
         frame={{
           ...frame,
           facts: workFacts(task, view, now, startingRun(task, runs) !== undefined),
@@ -209,7 +210,7 @@ export function StagePage(props: StagePageProps): ReactElement {
           ),
           lines: memory,
           banner: preparing?.request ? (
-            <OriginalRequest key={task.id} request={preparing.request} />
+            <OriginalRequest key={task.id} request={preparing.request} ticket={task.ticket} />
           ) : (
             frame.banner
           ),

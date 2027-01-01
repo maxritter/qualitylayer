@@ -1,5 +1,5 @@
 # Verify & PR
 
-The result's page shows the versions before and after, the table from the first page with each old result marked kept or its new one accepted, the code that had to change, and how to go back. It names any use of the package that the inputs do not reach, and what the two scans found, with whether the upgrade brought it. If nothing could be compared, it says so at the top. Where differences were accepted, `.qualitylayer/compare/` holds the old and the new output.
+The result's page shows the versions before and after, each changed result marked kept or accepted, what the person would notice in the code, and how to go back. Name what the inputs do not reach, and a scan finding only if the upgrade brought it. If nothing could be compared, say so at the top. Accepted differences have both outputs in `.qualitylayer/compare/`.
 
-The pull request takes its text from the page and waits for the person's confirmation.
+The pull request takes its text from the page and waits for confirmation.

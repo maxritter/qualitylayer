@@ -3,6 +3,7 @@
 // factory and starts work with it; everything else waits in its menu.
 import {
   ActivityIcon,
+  BookOpenIcon,
   BotIcon,
   BugIcon,
   CalendarClockIcon,
@@ -12,6 +13,7 @@ import {
   EllipsisIcon,
   FileTextIcon,
   FlameIcon,
+  FlaskConicalIcon,
   FolderGit2Icon,
   GaugeIcon,
   GitPullRequestIcon,
@@ -25,8 +27,10 @@ import {
   ScaleIcon,
   ScanEyeIcon,
   ShieldCheckIcon,
+  ShieldIcon,
   SlidersHorizontalIcon,
   ThumbsUpIcon,
+  WrenchIcon,
   ZapIcon,
 } from "lucide-react"
 import { Fragment } from "react"
@@ -62,6 +66,11 @@ const BLUEPRINT_ICONS: Readonly<Record<string, LucideIcon>> = {
   watcher: CalendarClockIcon,
   "quick-change": ZapIcon,
   "health-check": ActivityIcon,
+  "missing-tests": FlaskConicalIcon,
+  "small-cleanups": WrenchIcon,
+  "security-review": ShieldIcon,
+  "browser-walkthrough": MonitorIcon,
+  "docs-keep-up": BookOpenIcon,
 }
 
 export function blueprintName(id: string): string {
@@ -254,6 +263,9 @@ function CardPlace({ places, usedBy }: { places: readonly FactoryPlace[]; usedBy
   )
 }
 
+/** What a built-in is for, in its first sentence; its own page has the rest. */
+const inOneSentence = (text: string): string => /^.*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text
+
 /** One factory. One of a person's or a repository's own names where it lies, also to a screen reader. */
 export function FactoryCard({
   entry,
@@ -306,7 +318,9 @@ export function FactoryCard({
         </button>
         <CardMenu label={label} actions={actions} />
       </header>
-      {entry.description ? <p>{entry.description}</p> : null}
+      {entry.description ? (
+        <p>{own ? entry.description : inOneSentence(entry.description)}</p>
+      ) : null}
       <StageStrip stages={entry.stages} />
       <footer>
         <CardPlace usedBy={usedBy} places={places} />

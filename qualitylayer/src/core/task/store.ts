@@ -72,7 +72,14 @@ export type Task = {
   /** Task layout version (`three` for v15 tasks, `factory-v1` for pinned factory runs). */
   layout?: "three" | "factory-v1"
   /** Pinned factory metadata for `layout: "factory-v1"` tasks. */
-  factory?: { id: string; runId: string; definitionDigest?: string; background?: true }
+  factory?: {
+    id: string
+    runId: string
+    definitionDigest?: string
+    background?: true
+    /** Why the agent took it (`task start --why`). */
+    why?: string
+  }
   created: number
   repoRoot: string
   repoId: string
@@ -147,6 +154,19 @@ export async function patchReadme(
         : {}),
     }),
     { followSymlink: true },
+  )
+}
+
+/** Why the agent took the task's factory, kept with the factory in the Plan's front matter. */
+export async function writeFactoryWhy(
+  ctx: Ctx,
+  task: Pick<Task, "dir">,
+  why: string,
+): Promise<void> {
+  const path = readmePath(task)
+  await ctx.fs.atomicWrite(
+    path,
+    patchFrontmatter(await ctx.fs.readFile(path), { factory_why: why }),
   )
 }
 

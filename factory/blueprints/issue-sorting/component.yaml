@@ -1,0 +1,12 @@
+protocol: 1
+kind: blueprint
+name: issue-sorting
+version: 1.0.0
+title: Issue sorting
+description: "When an issue gets the label needs-sorting, a short answer you can send: what kind it is, whether it is a double, what is missing. Nothing is posted."
+icon: message-square-reply
+group: requests
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

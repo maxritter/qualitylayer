@@ -1,7 +1,6 @@
-// The task toggle of a live row: on the row's third line, the agent's own task list as one bar per item
-// (drawn like the step strip), done of total, and its helpers; a click lists them under the row. Closed
-// by default and always the row's third line, so a live row stays three lines high. The list comes from
-// the agent's hooks only; an agent that reports none gets no toggle.
+// The toggle of a live row: on the row's third line, how many steps of the build are done, as its page counts
+// them, and the helpers; a click lists them under the row. Closed by default and always the row's third
+// line, so a live row stays three lines high.
 
 import { cn } from "cn"
 import { BotIcon, CheckIcon, ChevronDownIcon, CircleIcon, ListTodoIcon } from "lucide-react"
@@ -26,13 +25,13 @@ const TONE: Record<LiveRowState, RowTone> = {
 
 type Todo = NonNullable<LiveRow["todo"]>
 
-/** Whether the agent reported anything to list: a task list or helpers at work. */
+/** Whether there is anything to list: the build's steps or helpers at work. */
 export const hasLiveCard = (row: LiveRow): boolean => row.todo !== null || row.helpers.length > 0
 
 function words(row: LiveRow): string {
   const done = row.todo?.filter((i) => i.state === "done").length ?? 0
   const helpers = row.helpers.reduce((n, h) => n + h.n, 0)
-  const tasks = row.todo !== null ? `${done} of ${row.todo.length} tasks done` : ""
+  const tasks = row.todo !== null ? `${done} of ${row.todo.length} steps done` : ""
   const bots = helpers > 0 ? `${helpers} ${helpers === 1 ? "helper" : "helpers"}` : ""
   return [tasks, bots].filter(Boolean).join(", ")
 }
@@ -143,7 +142,7 @@ export function LiveCard({ row, children }: { row: LiveRow; children: React.Reac
   useTogglePadding(card, sum)
   const helpers = row.helpers.reduce((n, h) => n + h.n, 0)
   const summary = words(row)
-  const label = row.todo !== null ? "tasks" : "helpers"
+  const label = row.todo !== null ? "steps" : "helpers"
   return (
     <div
       ref={card}
@@ -159,7 +158,7 @@ export function LiveCard({ row, children }: { row: LiveRow; children: React.Reac
           aria-expanded={open}
           aria-controls={id}
           aria-label={`${open ? "Hide" : "Show"} ${label} · ${summary}`}
-          title={`${open ? "Hide" : "Show"} ${row.todo !== null ? "the agent's own list" : label} · ${summary}`}
+          title={`${open ? "Hide" : "Show"} ${label} · ${summary}`}
           onClick={() => setOpen(!open)}
         >
           {row.todo !== null ? <TodoSummary todo={row.todo} /> : null}

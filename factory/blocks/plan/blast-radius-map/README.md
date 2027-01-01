@@ -1,6 +1,6 @@
 # Blast radius map
 
-`ql/plan/blast-radius-map` adds a Plan section that shows how far a change reaches and how each part rolls back.
+`ql/plan/blast-radius-map` adds a Plan section that shows how far a change reaches and how it rolls back.
 
 | Shows | From |
 | --- | --- |

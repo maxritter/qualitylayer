@@ -5,6 +5,7 @@ version: 1.0.0
 title: Security hardening
 description: For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off.
 icon: shield-half
+group: security
 license: Apache-2.0
 compat:
   ofs: "0.2.0"

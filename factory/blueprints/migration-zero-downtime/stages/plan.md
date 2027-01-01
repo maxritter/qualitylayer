@@ -1,3 +1,3 @@
 # Schema & Rollback Plan
 
-Split the change into expand and contract steps so old and new code both run against every intermediate schema. For each step give the migration, the deploy order, the exact rollback, and how long locks are held. Plan the backfill: batch size, throttle, resumability, and the performance budget it must stay within. Say which parity test proves old and new columns agree. This task ships the expand step, the dual-write and the backfill; the contract step (dropping the old shape) is a later task, so name when it becomes safe.
+Plan expand and contract steps so old and new code run against every intermediate schema, each with its rollback and lock time, and the backfill: batch size, throttle, resumability, budget and parity test. This task ships expand, dual-write and backfill; name when dropping the old shape becomes safe. Draw the deploy order; say nothing twice.

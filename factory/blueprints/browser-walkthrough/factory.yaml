@@ -1,0 +1,33 @@
+# ql/blueprint/browser-walkthrough: the running product, used as a person would, with a picture of each step.
+schemaVersion: "0.2.0"
+name: Browser walkthrough
+description: Walks through a feature in the running product and shows you, picture by picture, what a person sees.
+repositories: []
+workerDefaults: { model: ql/role }
+
+x-qualitylayer: { profile: 1, kind: task, icon: globe }
+
+blueprint:
+  worker: lead
+  start: { to: walk }
+  stages:
+    walk:
+      displayName: Walk Through
+      worker: lead
+      prompt: { file: stages/walk.md }
+      outputs: Each step with its picture, and what went wrong there.
+      to: verify
+      x-qualitylayer: { icon: globe, session: { writes: none } }
+    verify:
+      displayName: Result
+      worker: lead
+      prompt: { file: stages/verify.md }
+      outputs: The walk to click through, with what is wrong on it, or that all of it works.
+      gates:
+        final:
+          prompt: Click through what a person sees, and review what is wrong on the way.
+          outputs: Approve the report, or ask for another walk.
+          x-qualitylayer: { kind: approve, final: true }
+      to:
+        - { stage: walk, when: The person asked for another walk., x-qualitylayer: { fact: gate.changes-requested, gate: final } }
+        - { stage: end, when: The person approved the report., x-qualitylayer: { fact: gate.approved, gate: final } }

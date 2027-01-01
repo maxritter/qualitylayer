@@ -1,7 +1,7 @@
 // The three files of a demo task as QualityLayer keeps them: the short agreement the agent writes, and the two
 // files QualityLayer writes from its records, in the words the server uses (`core/stop/step-files.ts`).
 
-import { OWN_HEADINGS, OWN_PART } from "../../core/docs/slices.ts"
+import { countedSlices, OWN_HEADINGS, OWN_PART, slicesOf } from "../../core/docs/slices.ts"
 import { PROOF_MARKS } from "../../core/proof-words.ts"
 import type { ProofRow } from "../../core/stop/types.ts"
 
@@ -71,6 +71,12 @@ function checklist(slices: DemoSlices, done = Number.POSITIVE_INFINITY): string[
     ),
   )
 }
+
+/** What the sidebar counts of such a build. */
+export const buildList = (slices: DemoSlices, ticked: number) => ({
+  at: 0,
+  items: countedSlices(slicesOf(checklist(slices, ticked).join("\n"))),
+})
 
 /** `02-implement.md`: the agent's slices, then what it said while it built. */
 export const buildText = (

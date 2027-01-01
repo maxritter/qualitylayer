@@ -12,6 +12,6 @@ compat:
 engine: ql/plan/migration-rollback
 planBlock:
   after: approach
-  hint: Document the forward migration, compatibility window, and concrete rollback step.
+  hint: The migration steps, what old code can still do meanwhile, and how to go back.
 data:
   source: markdown

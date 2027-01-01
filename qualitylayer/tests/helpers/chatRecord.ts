@@ -11,8 +11,8 @@ export type Chat = {
   ctx: Ctx
   types(words: string): Promise<void>
   says(words: string): Promise<void>
-  /** A command the agent ran, and what it printed. */
-  runs(command: string, output: string): Promise<void>
+  /** A command line the agent ran, and what it printed; `failed` when its last command did. */
+  runs(command: string, output: string, failed?: boolean): Promise<void>
 }
 
 export async function chatRecord(root: string, cwd: string, session = SESSION): Promise<Chat> {
@@ -31,10 +31,11 @@ export async function chatRecord(root: string, cwd: string, session = SESSION): 
     ctx: await agentChat(root, cwd, [], { CLAUDE_CODE_SESSION_ID: session }),
     types: (words) => record("user", words),
     says: (text) => record("assistant", [{ type: "text", text }]),
-    runs: async (command, output) => {
+    runs: async (command, output, failed = false) => {
       const id = `toolu_${rows.length}`
       await record("assistant", [{ type: "tool_use", id, name: "Bash", input: { command } }])
-      await record("user", [{ type: "tool_result", tool_use_id: id, content: output }])
+      const result = { type: "tool_result", tool_use_id: id, content: output, is_error: failed }
+      await record("user", [result])
     },
   }
 }

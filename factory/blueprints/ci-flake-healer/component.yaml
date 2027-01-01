@@ -5,6 +5,7 @@ version: 1.0.0
 title: Flaky test fix
 description: For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row.
 icon: activity
+group: quality
 license: Apache-2.0
 compat:
   ofs: "0.2.0"

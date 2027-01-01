@@ -33,6 +33,9 @@ const markOf = ({ proof }: ProofRow): string =>
     ? ""
     : `${PROOF_MARKS[proof.by](proof.command)}${proof.old ? TAKEN_BEFORE : ""}`
 
+/** What a result is about; its rules stand in the Plan. */
+const shortTitle = (title: string): string => line(title).split(/(?<=[.!?])\s/)[0] ?? ""
+
 /** One result with what came of it. */
 function pointLine(row: ProofRow): string {
   const { point, title, state, words, otherwise } = row
@@ -42,15 +45,14 @@ function pointLine(row: ProofRow): string {
     mark === "" && state !== "proven" && state !== "confirmed"
       ? ` · ${why ? line(why).replace(LEFT_OPEN, LEFT_OPEN.toLowerCase()) : words.toLowerCase()}`
       : ""
-  return `${point}. ${line(title)}${mark}${open}`
+  return `${point}. ${shortTitle(title)}${mark}${open}`
 }
 
-/** The results; what all of them have in common stands once, above them. */
+/** The results where they differ: what all of them have in common is one line, and the Plan has their words. */
 function pointLines(rows: readonly ProofRow[]): string[] {
   const [mark = "", ...others] = new Set(rows.map(markOf))
   if (rows.length < 2 || mark === "" || others.length > 0) return rows.map(pointLine)
-  const titles = rows.map(({ point, title }) => `${point}. ${line(title)}`)
-  return [`All ${rows.length}${mark.replace(" · ", " ")}.`, "", ...titles]
+  return [`All ${rows.length}${mark.replace(" · ", " ")}.`]
 }
 
 /** Each picture with its name under it (`withoutPictures` takes both away). */

@@ -8,6 +8,22 @@ export type SliceTask = { title: string; done: boolean }
 /** `title` is empty for tasks that stand under no heading. */
 export type Slice = { n: number; title: string; tasks: SliceTask[] }
 
+type Counted = { text: string; state: "done" | "now" | "next" }
+
+/** The one list every count of a build is of: its slices, or the tasks of a build that is one slice. */
+export function countedSlices(slices: readonly Slice[]): Counted[] {
+  const [only, ...others] = slices
+  const rows =
+    only !== undefined && others.length === 0
+      ? only.tasks
+      : slices.map(({ title, tasks }) => ({ title, done: tasks.every(({ done }) => done) }))
+  const now = rows.findIndex(({ done }) => !done)
+  return rows.map(({ title, done }, at) => ({
+    text: title,
+    state: done ? "done" : at === now ? "now" : "next",
+  }))
+}
+
 /** What a page can still show; the rest of an absurd file is left out. */
 const MOST = { text: 400_000, slices: 60, tasks: 100, title: 300 }
 
@@ -40,8 +56,6 @@ export const OWN_PART = "<!-- QualityLayer writes this part from its records. --
 /** Its headings; under them stand plain bullets only. */
 export const OWN_HEADINGS = { said: "What was done", files: "Changed files" } as const
 
-// Until version 17: a file the beta of 16.1 wrote says "this file".
-const OPENS = /^<!-- QualityLayer writes this (?:part|file) from its records\. -->$/
 const OWN_LINES: ReadonlySet<string> = new Set([
   "",
   ...Object.values(OWN_HEADINGS).map((heading) => `## ${heading}`),
@@ -52,7 +66,7 @@ const isOwn = (line: string): boolean =>
 /** The file without QualityLayer's part, wherever the agent wrote around it. */
 export function agentsPart(text: string): string {
   const lines = text.split(/\r?\n/)
-  const start = lines.findIndex((line) => OPENS.test(line.trim()))
+  const start = lines.findIndex((line) => line.trim() === OWN_PART)
   if (start === -1) return text
   const rest = lines.slice(start + 1)
   const end = rest.findIndex((line) => !isOwn(line))

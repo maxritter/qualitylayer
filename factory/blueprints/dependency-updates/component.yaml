@@ -1,0 +1,12 @@
+protocol: 1
+kind: blueprint
+name: dependency-updates
+version: 1.0.0
+title: Dependency updates
+description: Every Monday, one change with the updates that pass every check. Major versions are named and left out.
+icon: package
+group: upkeep
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

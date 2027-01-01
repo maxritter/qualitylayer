@@ -11,10 +11,9 @@ import type { RunRecord } from "../../core/run/contracts.ts"
 import { listedRun } from "../../core/run/listed-run.ts"
 import { type PersonAsked, personAsked, type Wish } from "../../core/run/person-asked.ts"
 import { listRuns, readRun } from "../../core/run/registry.ts"
-import { sessionCaller } from "../../core/run/session-caller.ts"
 import { wordsId } from "../../core/run/session-words.ts"
 import type { StopOutcome } from "../../core/run/sessions-view.ts"
-import { answersTo } from "../../core/task/session-commands.ts"
+import { didItself } from "../../core/task/session-commands.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { describeRun } from "../../server/agent-sessions.ts"
 import { askServer } from "./local-server.ts"
@@ -99,30 +98,16 @@ async function boardStart(ctx: Ctx, run: RunRecord): Promise<{ card: string; at:
   return card && told ? { card, at: told.at } : null
 }
 
-/** The Board and the chat write down the same command a moment apart. */
-const SAME_MOMENT_MS = 60_000
-
 /**
  * The session that asks, when its own `build start` or `board start` opened this one: its chat record
  * says so. Null for every other, and where that record cannot tell.
  */
 async function starterOf(ctx: Ctx, run: RunRecord): Promise<PersonAsked["by"]> {
-  const caller = sessionCaller(ctx)
-  if (!caller.ok || caller.data === null) return null
-  const builds = await answersTo(ctx, caller.data, {
-    asks: /\bbuild start\b/,
-    says: new RegExp(run.id),
-  })
-  if (builds.length > 0) return caller.data
-  const told = await boardStart(ctx, run)
-  if (!told) return null
-  const starts = await answersTo(ctx, caller.data, { asks: /\bboard start\b/, says: /scheduled/i })
-  const own = new RegExp(`\\b${told.card}(?!\\d)`)
-  return starts.some(
-    ({ command, at }) => own.test(command) && Math.abs(at - told.at) < SAME_MOMENT_MS,
-  )
-    ? caller.data
-    : null
+  const built = await didItself(ctx, { asks: /\bbuild start\b/, says: new RegExp(run.id) })
+  const told = built ? null : await boardStart(ctx, run)
+  if (!told) return built
+  const asks = new RegExp(`\\bboard start\\b[^]*\\b${told.card}(?!\\d)`)
+  return didItself(ctx, { asks, says: /scheduled/i, at: told.at })
 }
 
 const command = (ctx: Ctx, action: string, body: object) =>
@@ -290,6 +275,6 @@ const SUBS: Record<string, (ctx: Ctx, args: string[]) => Promise<Result<unknown>
 
 export async function sessionsCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub = "", ...rest] = args
-  const run = Object.hasOwn(SUBS, sub) ? SUBS[sub] : undefined
+  const run = ownValue(SUBS, sub)
   return run ? run(ctx, rest) : bad(`usage: ${Object.values(SESSIONS_USAGE).join(" · ")}`)
 }

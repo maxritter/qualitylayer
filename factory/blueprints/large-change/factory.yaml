@@ -1,0 +1,44 @@
+# ql/blueprint/large-change: one Plan cut into parts that each ship alone; this task builds nothing.
+schemaVersion: "0.2.0"
+name: Large change
+description: For a wish too big for one change. You approve one Plan; each part ships alone and has its own final approval.
+repositories: []
+workerDefaults: { model: ql/role }
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  icon: network
+
+blueprint:
+  worker: lead
+  start: { to: plan }
+  stages:
+    plan:
+      displayName: Plan the Parts
+      worker: lead
+      prompt: { file: stages/plan.md }
+      outputs: The parts on the Board, and the Plan that names them.
+      gates:
+        plan:
+          prompt: Review the parts, where each one builds and what it waits for.
+          outputs: Approve, or say what to change.
+          x-qualitylayer: { kind: approve }
+      to:
+        - { stage: plan, when: The person asked for a change., x-qualitylayer: { fact: gate.changes-requested, gate: plan } }
+        - { stage: parts, when: The person approved the Plan., x-qualitylayer: { fact: gate.approved, gate: plan } }
+      x-qualitylayer: { surface: plan }
+    parts:
+      displayName: The Parts
+      worker: lead
+      prompt: { file: stages/parts.md }
+      outputs: Every part shipped.
+      gates:
+        final:
+          prompt: Every part has shipped. Close the large change.
+          outputs: Close it, or say what is missing.
+          x-qualitylayer: { kind: approve, final: true }
+      to:
+        - { stage: parts, when: The person said something is missing., x-qualitylayer: { fact: gate.changes-requested, gate: final } }
+        - { stage: end, when: The person closed it., x-qualitylayer: { fact: gate.approved, gate: final } }
+      x-qualitylayer: { surface: verify, session: { writes: none } }

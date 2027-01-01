@@ -1,0 +1,51 @@
+# ql/blueprint/small-cleanups: one clean-up, small enough to read at once, that changes nothing anybody sees.
+schemaVersion: "0.2.0"
+name: Small cleanups
+description: Makes one small cleanup, such as unused code or an outdated call, and proves that nothing else changed.
+repositories: []
+workerDefaults: { model: ql/role }
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  icon: wrench
+  pr: { forge: github, create: { gate: publish, confirm: per-run }, merge: never, watch: { mode: true } }
+
+blueprint:
+  worker: lead
+  start: { to: look }
+  stages:
+    look:
+      displayName: Pick One
+      worker: lead
+      prompt: { file: stages/look.md }
+      outputs: The one cleanup that is most certain, and what shows that nothing uses it, or that there is none.
+      to:
+        - { stage: clean, when: One cleanup is certain and small. }
+        - { stage: verify, when: "Nothing to do: no cleanup is certain enough." }
+      x-qualitylayer: { icon: scan-search, session: { writes: none } }
+    clean:
+      displayName: Clean Up
+      worker: lead
+      prompt: { file: stages/clean.md }
+      outputs: The cleanup, with the same behaviour before and after.
+      to: verify
+      x-qualitylayer: { surface: build, checks: [project-checks], rounds: 3 }
+    verify:
+      displayName: Result
+      worker: lead
+      prompt: { file: stages/verify.md }
+      outputs: One small change, or nothing to do.
+      gates:
+        final:
+          prompt: Review what goes, why nothing needs it, and that everything still does the same.
+          outputs: Approve, or say what to change.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show repository, branch, commits, reviewers, and the exact title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - { stage: clean, when: The person asked for a change., x-qualitylayer: { fact: gate.changes-requested, gate: final } }
+        - { stage: end, when: The person approved the result., x-qualitylayer: { fact: gate.approved, gate: final } }

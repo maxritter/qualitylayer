@@ -1,0 +1,51 @@
+# ql/blueprint/missing-tests: one gap in the tests, closed by tests that were seen to catch the fault.
+schemaVersion: "0.2.0"
+name: Missing tests
+description: Finds the code with the weakest tests and writes the ones that would catch a real fault.
+repositories: []
+workerDefaults: { model: ql/role }
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  icon: flask-conical
+  pr: { forge: github, create: { gate: publish, confirm: per-run }, merge: never, watch: { mode: true } }
+
+blueprint:
+  worker: lead
+  start: { to: look }
+  stages:
+    look:
+      displayName: Find the Gap
+      worker: lead
+      prompt: { file: stages/look.md }
+      outputs: The one place where a real fault would get through, or that there is none.
+      to:
+        - { stage: write, when: A fault somebody would notice gets past the tests here. }
+        - { stage: verify, when: "Nothing to do: the faults tried are all caught." }
+      x-qualitylayer: { icon: scan-search, session: { writes: none } }
+    write:
+      displayName: Write the Tests
+      worker: lead
+      prompt: { file: stages/write.md }
+      outputs: Tests that fail with the fault and pass without it.
+      to: verify
+      x-qualitylayer: { surface: build, checks: [regression-test, project-checks], rounds: 3 }
+    verify:
+      displayName: Result
+      worker: lead
+      prompt: { file: stages/verify.md }
+      outputs: One change with the new tests, or nothing to do.
+      gates:
+        final:
+          prompt: Review which faults nobody would have noticed, and that the new tests catch them.
+          outputs: Approve, or say what to change.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show repository, branch, commits, reviewers, and the exact title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - { stage: write, when: The person asked for a change., x-qualitylayer: { fact: gate.changes-requested, gate: final } }
+        - { stage: end, when: The person approved the result., x-qualitylayer: { fact: gate.approved, gate: final } }

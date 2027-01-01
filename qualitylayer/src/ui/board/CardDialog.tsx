@@ -1,5 +1,6 @@
 import { Lightbulb, RotateCcw, X } from "lucide-react"
 import { type RefObject, useRef, useState } from "react"
+import type { BoardCard } from "../../core/board/types.ts"
 import { AgentMark } from "../kit/marks/AgentMark.tsx"
 import { useProjectLooks } from "../sidebar/look-context.tsx"
 import { ProjectTile } from "../sidebar/ProjectTile.tsx"
@@ -13,8 +14,11 @@ import { CardFields } from "./CardDialogFields.tsx"
 import { CardMenu, cardHeading, DiscardBar, EditFooter, TaskSummary } from "./CardDialogParts.tsx"
 import { addedWords } from "./CardMarks.tsx"
 import { editHint, remoteStartBlocked } from "./card-draft.ts"
+import { partsOf } from "./large-change.ts"
+import { PartRows } from "./PartRows.tsx"
 import { agentName } from "./presentation.ts"
 import { RemoteTargetPreflight } from "./RemoteTargetPreflight.tsx"
+import { openTarget, taskTarget } from "./task-target.ts"
 import { type CardDialogProps, type CardEditorState, useCardEditor } from "./use-card-editor.ts"
 
 type EditorProps = { dialog: CardDialogProps; editor: CardEditorState }
@@ -85,6 +89,19 @@ function CardRun({ dialog, editor }: EditorProps) {
       )}
     </>
   )
+}
+
+/** The parts of a large change: a click opens the part's task, or its card while it has none. */
+function CardParts({ dialog, editor }: EditorProps) {
+  const { board, card, project, go } = dialog
+  const parts = card ? partsOf(board, card.id) : []
+  const open = (part: BoardCard) =>
+    editor.leave(() => {
+      const target = taskTarget(part)
+      if (target) openTarget(target, go)
+      else go({ view: "board", project, card: part.id })
+    })
+  return <PartRows full parts={{ board, cards: parts, open }} />
 }
 
 function CardEvidence({ dialog, editor }: EditorProps) {
@@ -243,6 +260,7 @@ function CardEditor({
         )}
         <CardTitle editor={editor} />
         <CardRun dialog={dialog} editor={editor} />
+        <CardParts dialog={dialog} editor={editor} />
         <CardEvidence dialog={dialog} editor={editor} />
         <CardNotices dialog={dialog} editor={editor} />
       </div>

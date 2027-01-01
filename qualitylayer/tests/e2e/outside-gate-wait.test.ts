@@ -85,7 +85,7 @@ test("the open gate waits with gate wait outside the App and with next in an App
 })
 
 test("a wait that wakes before the approval has moved the task starts the build all the same", async () => {
-  writeGate({ decision: "approved", decided: 2, settled: true, settledAt: 2, by: "cockpit" })
+  writeGate({ decision: "approved", decided: 2, settled: true, by: "cockpit" })
   const env = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "builder" }
   const heard = await repo.run(["gate", "wait", "--task", task.slug], { env })
   expect(heard.json).toMatchObject({ decision: "approved", then_do: "qualitylayer done" })

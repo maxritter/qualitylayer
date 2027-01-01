@@ -6,12 +6,12 @@ import type { LaneRow } from "../../../core/pages/lanes.ts"
 import type { Flow } from "../../../core/scaling.ts"
 import type { ProofRow } from "../../../core/stop/types.ts"
 import type { TaskDetail } from "../../api.ts"
-import { liveReportOf, signalsOf, todoOf } from "../live-rows.ts"
+import { liveReportOf, signalsOf } from "../live-rows.ts"
 import type { DemoPageKey } from "../pages/index.ts"
 import { ACCEPTANCE_OUTPUT } from "../pictures.ts"
 import { screenFile } from "../recorded-screens.ts"
 import { checksPassed } from "../result.ts"
-import { agreementText, buildText, resultText } from "../step-text.ts"
+import { agreementText, buildList, buildText, type DemoSlices, resultText } from "../step-text.ts"
 import { type DemoPoint, proofRow } from "../stops.ts"
 import type { Area } from "./area.ts"
 import { TASK_FILES } from "./documents.ts"
@@ -78,6 +78,7 @@ const TODO = [
   "Show it on the invoice page",
   "Keep it with a test for Tokyo, Berlin and no time zone",
 ]
+const SLICES: DemoSlices = [["The date where the customer is", TODO]]
 const SAID = [
   "The page, the PDF and the email each format the date themselves. One function can serve all three.",
   "The PDF says 1 November for the Tokyo invoice now.",
@@ -88,7 +89,7 @@ const building = (now: number): Pick<TaskDetail, "live" | "taskProgress"> => ({
   live: liveReportOf(
     signalsOf("claude-code", now, {
       tool: { at: now - 2_000, words: "Editing apps/web/src/invoices/InvoicePage.tsx" },
-      todo: todoOf(TODO, 2, now),
+      todo: buildList(SLICES, 2),
     }),
   ),
 })
@@ -113,7 +114,7 @@ function filesAt(moment: Moment): Record<string, string> {
   return {
     [TASK_FILES.plan]: PLAN,
     [TASK_FILES.implement]: buildText(TITLE, {
-      slices: [["The date where the customer is", TODO]],
+      slices: SLICES,
       ticked: moment === "impl-light" ? 2 : undefined,
       said: SAID,
     }),

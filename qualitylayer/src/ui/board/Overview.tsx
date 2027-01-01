@@ -1,12 +1,13 @@
 import { RotateCcw, X } from "lucide-react"
 import { Fragment, useState } from "react"
-import type { BoardAction, BoardState, ProjectBoard } from "../../core/board/types.ts"
+import type { BoardAction, BoardCard, BoardState, ProjectBoard } from "../../core/board/types.ts"
 import type { Route } from "../hooks-route.ts"
 import { PageNoMatch } from "../kit/PageHead.tsx"
 import { useProjectLooks } from "../sidebar/look-context.tsx"
 import { projectFacts } from "../sidebar/project-model.ts"
 import { BoardButton, LANES } from "./BoardParts.tsx"
 import { CardTile } from "./CardTile.tsx"
+import { partsOf } from "./large-change.ts"
 import { type LaneDrag, OverviewLane } from "./OverviewLane.tsx"
 import { cardMove, dropAction, type Entry, entries } from "./overview-model.ts"
 import { type BoardMachine, cardReach, cardWait } from "./presentation.ts"
@@ -106,7 +107,7 @@ function EntryTile({
   showDropLine: boolean
   dragging: boolean
   busy: boolean
-  open: () => void
+  open: (id: string) => void
   go: (route: Route) => void
   write: Write
   onDrag: () => void
@@ -127,6 +128,15 @@ function EntryTile({
   const move = asks || kept ? undefined : cardMove(entry, machineOffline)
   const change = (action: { op: string; answer?: string }) =>
     void write(owner, { id: card.id, revision: board.revision, ...action })
+  const parts = partsOf(board, card.id)
+  const openCard = (one: BoardCard, offline: boolean) => {
+    // As in the card's dialog, a remote task on an unknown (removed) machine is unreachable.
+    const target = directTarget(one, !!one.remote && offline)
+    if (target) openTarget(target, go)
+    else open(one.id)
+  }
+  const openPart = (part: BoardCard) =>
+    openCard(part, cardReach(part, board, machines).machineOffline)
   return (
     <>
       {showDropLine && <div className="bb-drop-line" aria-hidden="true" />}
@@ -149,12 +159,13 @@ function EntryTile({
             run: () => void write(owner, move.action),
           }
         }
-        onOpen={() => {
-          // As in the card's dialog, a remote task on an unknown (removed) machine is unreachable.
-          const target = directTarget(card, !!card.remote && machineOffline)
-          if (target) openTarget(target, go)
-          else open()
-        }}
+        parts={parts.length > 0 ? { board, cards: parts, open: openPart } : undefined}
+        // A large change opens on its parts, unless it asks for something itself.
+        onOpen={() =>
+          parts.length > 0 && card.state === "active"
+            ? open(card.id)
+            : openCard(card, machineOffline)
+        }
         onDrag={onDrag}
         onDragEnd={onDragEnd}
       />
@@ -249,7 +260,7 @@ export function Overview({
         showDropLine={showDropLine}
         dragging={isDragged(entry)}
         busy={busy}
-        open={() => (across ? open(entry.card.id, entry.owner.project) : open(entry.card.id))}
+        open={(id) => (across ? open(id, entry.owner.project) : open(id))}
         go={go}
         write={write}
         onDrag={() => start(entry)}

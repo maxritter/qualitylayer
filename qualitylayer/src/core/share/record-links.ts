@@ -14,8 +14,6 @@ export type KeptLink = ShareLink & {
   deleting?: true
 }
 
-type Stored = { links?: unknown; link?: unknown; linked?: unknown }
-
 const isLink = (value: unknown): value is KeptLink => {
   const link = value as Partial<KeptLink> | null
   return (
@@ -26,12 +24,9 @@ const isLink = (value: unknown): value is KeptLink => {
   )
 }
 
-/** The links a record holds that still work. Until version 16 a page had one: `link`, with `linked`. */
-export function linksOf({ links, link, linked = "" }: Stored, now: number): KeptLink[] {
-  const one = typeof link === "object" && link !== null ? [{ ...link, holds: linked }] : []
-  const stored: unknown[] = Array.isArray(links) ? links : one
-  return stored.filter(isLink).filter((each) => stillWorks(each, now))
-}
+/** The links a record holds that still work. */
+export const linksOf = (links: unknown, now: number): KeptLink[] =>
+  Array.isArray(links) ? links.filter(isLink).filter((each) => stillWorks(each, now)) : []
 
 /** Both lists as one, the newest first; the same address counts once. */
 export function joined(links: readonly KeptLink[], more: readonly KeptLink[] = []): KeptLink[] {

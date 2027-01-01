@@ -4,6 +4,7 @@ import type { PassJudgedOn } from "../proof-words.ts"
 import type { RedStanding } from "../red-checks.ts"
 import { names } from "../ship/commit-stopped.ts"
 import { LEFT_OPEN, withReason } from "./point-words.ts"
+import { smallerCount } from "./smaller-words.ts"
 import type { ProofRow, StopFacts } from "./types.ts"
 
 type Counted = Omit<StopFacts, "words">
@@ -77,15 +78,19 @@ export function changedWords({ changed = [] }: Pick<Counted, "changed">): string
 }
 
 /** What the person has to know beside the counts, a sentence each. */
-export const alsoSaid = (
-  facts: Pick<Counted, "beside" | "changed" | "empty" | "secrets" | "unread">,
-): string[] =>
+export const alsoSaid = ({
+  ran = "",
+  secrets = [],
+  unread = [],
+  ...facts
+}: Pick<Counted, "beside" | "changed" | "empty" | "ran" | "secrets" | "unread">): string[] =>
   [
     facts.empty ? "Nothing was changed: no file differs from before the task" : "",
     changedWords(facts),
-    facts.unread?.length ? `Changed after the review: ${facts.unread.join(", ")}` : "",
-    secretWords(facts.secrets ?? []),
+    unread.length > 0 ? `Changed after the review: ${unread.join(", ")}` : "",
+    secretWords(secrets),
     besideWords(facts),
+    ran,
   ].filter(Boolean)
 
 /** A point that failed and was left with a reason is told once, as left open. */
@@ -153,7 +158,7 @@ export function factsWords(
   const changed = facts.notRun
     .filter(({ name }) => name === CHANGED)
     .map(({ name, why }) => `. ${name}: ${why}`)
-  const smaller = facts.smaller?.length ?? 0
+  const smaller = smallerCount(facts)
   const beside = [...alsoSaid(facts), ...(smaller > 0 ? [many(smaller, "smaller finding")] : [])]
     .map((each) => `. ${each}`)
     .join("")

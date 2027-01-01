@@ -421,12 +421,12 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
     expect(stageItemsOf(paged(at), page, now).items).toMatchObject([
       { title: "Tone review", agent: "codex" },
     ])
-    return buildNow(paged(at), page, now, false)?.title
+    return buildNow(paged(at), page, now, false)
   }
-  expect(led(startedAt - 1)).toBe(
-    `Codex is working on “${pinned.pinnedSpec.blueprint.stages.read?.displayName}”`,
-  )
-  expect(led(startedAt)).toBe("The build is done.")
+  const title = `Codex is working on “${pinned.pinnedSpec.blueprint.stages.read?.displayName}”`
+  // What the agent said before this stage is about the one before.
+  expect(led(startedAt - 1)).toMatchObject({ title, said: [] })
+  expect(led(startedAt)).toMatchObject({ title, said: [{ line: "The build is done." }] })
   // Its turn is over while commands of its own still run: the page says so, and since when.
   const end = { at: now - 3 * 60_000, kind: "turn-end" as const }
   const signals = {

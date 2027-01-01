@@ -35,7 +35,7 @@ beforeAll(async () => {
 afterAll(() => w.cleanup())
 
 const types = (said: string) => words.types(said)
-const runs = (command: string, output: string) => words.runs(command, output)
+const runs = (...ran: Parameters<Chat["runs"]>) => words.runs(...ran)
 
 const draft = (name: string) => `docs/artifacts/${name}.html`
 const page = (words: string) =>
@@ -49,7 +49,9 @@ const opened = (name: string) =>
     },
     message: "Opened the requested artifact page. The viewer jumps to an exact section match",
   })
-const opens = (name: string) => runs(`qualitylayer artifact open ${name}`, opened(name))
+/** Opened for them, and a look for the demo's port that found none ended the line with an error. */
+const opens = (name: string) =>
+  runs(`qualitylayer artifact open ${name}; lsof -ti :4170`, opened(name), true)
 
 const said = (result: Result<unknown>) =>
   result.ok ? JSON.stringify(result.data) : result.error.message

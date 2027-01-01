@@ -5,6 +5,7 @@ version: 1.0.0
 title: Bugfix
 description: For a bug you want to see proven first. No code changes until you confirm the reproduction; the fix comes with a test that failed before it.
 icon: bug
+group: build
 license: Apache-2.0
 compat:
   ofs: "0.2.0"

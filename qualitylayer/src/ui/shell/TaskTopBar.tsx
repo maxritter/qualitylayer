@@ -10,7 +10,7 @@ import { flowStepOf } from "../../core/flow.ts"
 import { useTerminalLayout } from "../agent-window/layout.tsx"
 import { useApprovedThere, useAskedThere } from "../asked-there.ts"
 import { type TaskCards, useTaskCards } from "../board/use-task-card.ts"
-import { stepFileOf } from "../docs/StepFiles.tsx"
+import { writtenFiles } from "../docs/StepFiles.tsx"
 import { agentName } from "../focus-question-model.ts"
 import { useNow } from "../hooks.ts"
 import { parseRoute } from "../hooks-route.ts"
@@ -324,7 +324,7 @@ export function TaskTopBar(given: OwnerBarProps) {
   const files = useTaskCode(id)?.files ?? 0
   const showCode = useCallback(() => openReviewWorkspace(id), [id])
   // The file of the step in view, or the last one there is before it.
-  const written = task.files.filter(({ name, exists }) => exists && stepFileOf(name) !== null)
+  const written = writtenFiles(task)
   const own = written.find(({ name }) => name === NAMES[step ?? "plan"]) ?? written.at(-1)
   return (
     <div className="tb-bars" data-testid="interaction-topbar">

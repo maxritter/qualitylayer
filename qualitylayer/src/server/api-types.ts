@@ -179,6 +179,8 @@ export type TaskSummary = TaskFactoryIdentity & {
     stageId?: string
     stageLabel?: string
     surface?: StageSurface
+    /** Why the agent took this factory (`task start --why`). */
+    why?: string
     /** The person's decision the run waits on at a gate its stage's own page takes. */
     gate?: { id: string; kind: "approve" | "publish" | "choice"; prompt: string }
   }
@@ -288,6 +290,8 @@ export type TaskDetail = TaskSummary & {
   settledRecords?: readonly string[]
   /** The check suite at work now, check by check; absent while none runs. */
   suiteProgress?: SuiteProgress
+  /** The checks and reviews of the stage at work that have nothing to do on this change. */
+  notDue?: readonly string[]
   /** The running product, where the task's factory declares one and it was started. */
   environment?: EnvironmentView
   componentSections?: readonly ComponentSectionView[]

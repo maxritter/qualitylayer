@@ -1,0 +1,55 @@
+# ql/blueprint/security-review: ways into the code that is already there. It reports and changes nothing.
+schemaVersion: "0.2.0"
+name: Security review
+description: Looks for ways into the code you already have, and reports only what a second agent could not disprove.
+repositories: []
+workerDefaults: { model: ql/role }
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  icon: shield
+  reviews:
+    disprove: { kind: code, label: Try to disprove, mode: always, worker: skeptic, required: true }
+
+blueprint:
+  worker: lead
+  start: { to: look }
+  stages:
+    look:
+      displayName: Look for Ways In
+      worker: lead
+      prompt: { file: stages/look.md }
+      outputs: Each way in with the line that lets it through and what somebody gains, or that there is none.
+      to:
+        - { stage: disprove, when: There is a finding to disprove. }
+        - { stage: verify, when: "Nothing to do: every way in that was followed is closed." }
+      x-qualitylayer: { icon: scan-search, session: { writes: none } }
+    disprove:
+      displayName: Try to Disprove
+      worker: lead
+      prompt: A fresh reader tries to prove each finding wrong.
+      outputs: For each finding, whether it holds.
+      to:
+        - { stage: report, when: The reader has answered., x-qualitylayer: { fact: always } }
+      x-qualitylayer: { surface: reviews, parallel: [disprove] }
+    report:
+      displayName: Write the Report
+      worker: lead
+      prompt: { file: stages/report.md }
+      outputs: The findings that hold, on one page.
+      to: verify
+      x-qualitylayer: { icon: pen-line, session: { writes: none } }
+    verify:
+      displayName: Result
+      worker: lead
+      prompt: { file: stages/verify.md }
+      outputs: What somebody could do today, or that nothing was found.
+      gates:
+        final:
+          prompt: Review what somebody could do today, the line that lets them, and the fix.
+          outputs: Approve the report, or ask for another look.
+          x-qualitylayer: { kind: approve, final: true }
+      to:
+        - { stage: look, when: The person asked for another look., x-qualitylayer: { fact: gate.changes-requested, gate: final } }
+        - { stage: end, when: The person approved the report., x-qualitylayer: { fact: gate.approved, gate: final } }

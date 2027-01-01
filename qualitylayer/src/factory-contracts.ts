@@ -1119,6 +1119,7 @@ export type FactoryDiscoveryEntry = {
   background?: true
   /** A built-in that is a preview: what is not proven yet, in one sentence. */
   preview?: string
+  group?: FactoryGroup
   extendsRef?: string
   kind: FactorySpec["kind"]
   /** The kinds of work it takes; one alone decides what a task on it is. */
@@ -1422,6 +1423,9 @@ export const isSwitchedOff = ({
 
 export type ComponentCapability = "commands" | "view" | "prompt"
 
+/** Where a built-in stands on the Factories page. */
+export type FactoryGroup = "build" | "quality" | "security" | "upkeep" | "requests"
+
 export type ComponentDescriptor = {
   ref: ComponentRef
   origin: ComponentOrigin
@@ -1433,6 +1437,7 @@ export type ComponentDescriptor = {
   icon?: string
   /** What is not proven yet, in one sentence; set while it is a preview. */
   preview?: string
+  group?: FactoryGroup
   license: string
   relDir: string | null
   digest: string

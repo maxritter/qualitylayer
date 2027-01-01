@@ -1,0 +1,12 @@
+protocol: 1
+kind: blueprint
+name: browser-walkthrough
+version: 1.0.0
+title: Browser walkthrough
+description: Walks through a feature in the running product and shows you, picture by picture, what a person sees.
+icon: globe
+group: quality
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

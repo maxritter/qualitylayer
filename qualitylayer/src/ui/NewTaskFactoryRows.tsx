@@ -42,6 +42,10 @@ const chooseFactory = (m: NewTaskModel) => (id: string) => {
 function factoryOptions(m: NewTaskModel): PickOption[] {
   const f = m.factoryState
   const icon = <FactoryIcon size={14} />
+  if (m.automatic) {
+    const picks = { id: FOLLOW, name: "Automatic: your agent picks the one that fits", icon }
+    return [picks, ...f.entries.map(entryOption(m))]
+  }
   const follow = f.catalog
     ? { id: FOLLOW, name: f.defaultName, note: "Project default", icon }
     : { id: FOLLOW, name: "Project default", icon }
@@ -157,7 +161,11 @@ export function FactoryRow({ props, m }: RowProps) {
           Browse factories
         </a>
       </div>
-      <FactoryLine m={m} />
+      {m.automatic ? (
+        <p className="q-nt-hint">You see its choice and the reason before the plan starts</p>
+      ) : (
+        <FactoryLine m={m} />
+      )}
     </LaunchRow>
   )
 }

@@ -2,13 +2,16 @@ import { randomUUID } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
 import { isNativeAgent } from "../agents/ids.ts"
 import { readConfig } from "../config.ts"
-import { type RepoRef, resolveRepo } from "../paths.ts"
+import type { RepoRef } from "../paths.ts"
 import type { RunRecord, StartRequest } from "../run/contracts.ts"
 import { listRuns } from "../run/registry.ts"
+import type { Task } from "../task/store.ts"
 import { factorySelectionOf } from "./card-factory.ts"
-import { provision } from "./card-task.ts"
+import { coverPlan, provision } from "./card-task.ts"
 import { contextFor, fail } from "./dispatch-context.ts"
+import { pinnedCheckout, provisionPart, setUpCopy } from "./dispatch-copy.ts"
 import { cardTarget, eligiblePerMachine, LOCAL_TARGET } from "./dispatch-eligible.ts"
+import { coversPart, isPart, planOfPart, queueApproved } from "./dispatch-parts.ts"
 import { reconcileRemoteCards } from "./dispatch-reconcile.ts"
 import { claimRemoteCandidates, launchRemote } from "./dispatch-remote.ts"
 import { updateProgress } from "./progress.ts"
@@ -31,6 +34,8 @@ type PreparedLocal = {
   context: string
   key: string
   id: string
+  /** A part's task, in the copy of the repository made for it. */
+  copy?: Task
 }
 
 async function prepareLocal(
@@ -50,21 +55,18 @@ async function prepareLocal(
     record(db, "QualityLayer", `Recovered ${card.id}`, ctx.clock.now(), card)
     return
   }
-  if (existing?.root && existing.root !== repo.root) {
-    const pinned = await resolveRepo({
-      ...ctx,
-      env: { cwd: () => existing.root, get: (key) => ctx.env.get(key) },
-    })
-    if (!pinned.ok || pinned.data.id !== repo.id)
-      throw Error("The selected checkout is no longer available. Restore it and retry.")
-    repo = pinned.data
-  }
   const config = await readConfig(ctx)
   if (!config.agents[card.agent].enabled)
     throw Error("Enable this agent in Settings before retrying.")
-  const context = await contextFor(ctx, repo, card)
+  const chosen = existing?.root && existing.root !== repo.root ? existing : undefined
+  // A part has no checkout before its copy is made, whatever folder its start was asked from.
+  const fresh = isPart(card) && !chosen?.key
+  const place = chosen && !fresh ? await pinnedCheckout(ctx, repo, card, chosen.root) : repo
+  const plan = await planOfPart(ctx, repo, db, card)
+  const covered = coversPart(plan, card)
+  const context = await contextFor(ctx, isPart(card) ? repo : place, card, { plan, covered })
   const claim: Claim = {
-    root: repo.root,
+    root: place.root,
     key: `board:${randomUUID()}`,
     agent: card.agent,
     attempted: false,
@@ -72,12 +74,15 @@ async function prepareLocal(
   db.claims[card.id] = claim
   record(db, "QualityLayer", `Preparing ${card.id}`, ctx.clock.now(), card)
   await save()
-  const task = await provision(ctx, repo, card, db, !!existing?.key)
+  const made = fresh
+    ? await provisionPart(ctx, repo, { db, card, claim, save })
+    : await provision(ctx, place, card, db, !!existing?.key)
+  const task = covered ? await coverPlan(ctx, made, plan.task) : made
   if (task.stage !== "plan") {
     record(db, "QualityLayer", `Reused ${card.id}`, ctx.clock.now(), card)
     return
   }
-  if (task.gateMode !== "two-gates")
+  if (!covered && task.gateMode !== "two-gates")
     throw Error(
       "This task keeps the approval cadence it started with, and the board plans only with both approvals. Continue it from its task page.",
     )
@@ -95,11 +100,14 @@ async function prepareLocal(
   record(db, "QualityLayer", `Starting ${card.id}`, ctx.clock.now(), card)
   await save()
   const defaults = config.planning.defaults[card.agent]
-  const factorySelection = factorySelectionOf(repo, card)
+  const factorySelection = factorySelectionOf(
+    { ...place, id: task.repoId, root: task.repoRoot },
+    card,
+  )
   const request: StartRequest = {
     agent: card.agent,
     purpose: { kind: "task", task: `${task.repoId}~${task.slug}`, phase: "planning" },
-    cwd: repo.root,
+    cwd: task.repoRoot,
     idempotencyKey: claim.key,
     works: "checkout",
     mode: "plain",
@@ -109,7 +117,7 @@ async function prepareLocal(
       ...(card.agent === "pi" ? {} : { model: defaults.model, effort: defaults.effort }),
     },
   }
-  return { request, context, key: claim.key, id: card.id }
+  return { request, context, key: claim.key, id: card.id, ...(isPart(card) ? { copy: task } : {}) }
 }
 
 async function launchLocal(
@@ -118,11 +126,15 @@ async function launchLocal(
   start: PreparedLocal,
   launch: Launcher,
 ): Promise<void> {
-  const outcome = await launch(start.request, start.context).catch((error: unknown) => ({
-    error: error instanceof Error ? error.message : "Could not start agent.",
-    status: "failed" as const,
-    id: "",
-  }))
+  const { copy, key } = start
+  const ready = copy ? setUpCopy(ctx, copy, key) : Promise.resolve()
+  const outcome = await ready
+    .then(() => launch(start.request, start.context))
+    .catch((error: unknown) => ({
+      error: error instanceof Error ? error.message : "Could not start agent.",
+      status: "failed" as const,
+      id: "",
+    }))
   const recorded = await transact(ctx, repo, async (db) => {
     const claim = db.claims[start.id],
       card = db.cards.find((c) => c.id === start.id)
@@ -177,6 +189,7 @@ async function prepareStarts(
   agents?: string[],
 ) {
   const missing = await refreshCards(ctx, repo, db)
+  await queueApproved(ctx, repo, db, save)
   const candidates = await eligiblePerMachine(ctx, repo, db, missing, agents)
   const locals: PreparedLocal[] = []
   const remotes: BoardCard[] = []

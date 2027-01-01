@@ -41,7 +41,7 @@ x-qualitylayer:
         concurrency: { max: 3 }
         steps:
           # Reproduce-first proof on the final tree: the change must add or edit a test.
-          - { use: regression-test, label: Regression test present, required: true, onFail: loop-to-implement, onUnavailable: fail }
+          - { use: regression-test, label: Regression test, required: true, onFail: loop-to-implement, onUnavailable: fail }
           - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
           - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }
           - use: osv-scanner

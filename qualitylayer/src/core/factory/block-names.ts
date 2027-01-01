@@ -22,6 +22,8 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   independent: "Independent review",
   security: "Security review",
   "sql-query-plan": "SQL queries",
+  sql: "Database queries",
+  races: "Timing conflicts",
 }
 
 /** `ql/check/betterleaks` → `betterleaks`. */

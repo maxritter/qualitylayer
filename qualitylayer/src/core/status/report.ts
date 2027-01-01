@@ -16,7 +16,7 @@ import { statusOf } from "../../ui/live-status.ts"
 import { homeNeedsYou } from "../../ui/model.ts"
 import type { Answers } from "../config-values.ts"
 import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
-import { FLOW_STEPS, flowStepOf, isAutonomousBuildStage } from "../flow.ts"
+import { FLOW_STEPS, flowStepOf } from "../flow.ts"
 import { type GateFile, readGate } from "../gate/gate.ts"
 import { type Activity, activity } from "../helpers.ts"
 import { openCount } from "../items.ts"
@@ -25,12 +25,12 @@ import { readLimit, readRefusal } from "../live/read.ts"
 import { saidLines } from "../live/said.ts"
 import { openNeeds, readNeeds } from "../need/need.ts"
 import { readRun } from "../review/cross.ts"
+import { autonomousNow } from "../review/in-review.ts"
 import type { AnswerModeInfo } from "../task/answer-mode.ts"
 import { taskItems } from "../task/items.ts"
 import type { Stage } from "../task/machine.ts"
 import { approvalsOf } from "../task/sides.ts"
 import { readEvents, type Task } from "../task/store.ts"
-import { readVerifyMode } from "../task/verify-mode.ts"
 import { type Checkout, GitSilent, liveTaskFor, probeCheckout } from "./checkout.ts"
 import { type DecisionSummary, managerStatus, type WaitingOn } from "./manager.ts"
 
@@ -118,6 +118,8 @@ export type StatusReport = {
     stage: Stage
     answers: Answers
     approvals: Answers
+    /** The factory an agent chose for this task, and why. */
+    factory?: { id: string; why: string }
   }
   /** The steps (a custom factory's stages) grouped Plan, Build and Check, with where the task stands. */
   track: TrackStage[]
@@ -229,6 +231,7 @@ function taskSummaryHeader(task: Task, kind: string): StatusReport["task"] {
     title: task.title,
     kind,
     stage: task.stage,
+    ...(task.factory?.why ? { factory: { id: task.factory.id, why: task.factory.why } } : {}),
   }
 }
 
@@ -242,11 +245,8 @@ export async function statusFor(
   sessionId = "",
   options: { boundOnly?: boolean; task?: Task } = {},
 ): Promise<StatusReport | null> {
-  const live = options.task
-    ? { task: options.task }
-    : await liveTaskFor(ctx, checkout, sessionId, options)
-  if (live === null) return null
-  const { task } = live
+  const task = options.task ?? (await liveTaskFor(ctx, checkout, sessionId, options))
+  if (task === null) return null
   const gateFile = await readGate(ctx, task)
   const activities = await activity(ctx, task, { remember: false })
   const management = await managerStatus(ctx, task, activities, gateFile)
@@ -335,8 +335,7 @@ async function openItemsOf(ctx: Ctx, task: Task, gate: Awaited<ReturnType<typeof
   const here = gate?.decision === "pending" || task.stage === "plan"
   // In the agents' steps nothing waits for the person, whatever gate file was left behind: the
   // same rule as the App's Needs you, so the band and Home never count differently.
-  if (!here || isAutonomousBuildStage(task.stage, (await readVerifyMode(ctx, task)) ?? undefined))
-    return 0
+  if (!here || (await autonomousNow(ctx, task))) return 0
   try {
     return openCount(await taskItems(ctx, task, gate))
   } catch {

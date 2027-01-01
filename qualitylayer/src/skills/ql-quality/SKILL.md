@@ -40,16 +40,13 @@ checks and required commit/release gates.
   only lowers it; never edit it to make a check pass.
 - `quality metrics <paths...> --json` returns Qlty's function metrics as native
   text with capture metadata. Use `--all` for a deliberate project review.
-  Metrics identify hotspots; a high count is not proof of a defect. Avoid adding
-  directory rollups to produce a total.
+  Metrics identify hotspots; a high count is not proof of a defect.
 - `quality lint <paths...> --json` runs the project's enabled Qlty plugins.
   Configure the project's chosen linters in `.qlty/qlty.toml`; existing lint
   commands remain valid. Manual lint may need the plugins' installed runtimes.
   Review plugin findings with the project's own linter controls. QualityLayer
   acknowledgments cover built-in structure and duplication findings; plugin
   policies can depend on configuration outside the checked files.
-  Automatic feedback runs local structure checks, without plugin bootstrap,
-  external model calls or autofixes.
 
 ## Security scans
 
@@ -74,5 +71,4 @@ scan on edited files; `qualitylayer done` runs all four on the task's changes.
 files, older ones included; one acknowledged as a misreading does not count.
 
 `quality off` pauses checks for this project; `quality on` resumes them.
-Reports and reasons stay local. Use the existing native client hooks and plugins;
-another watcher or MCP server is unnecessary.
+Reports and reasons stay local.

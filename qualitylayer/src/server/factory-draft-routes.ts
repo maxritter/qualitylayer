@@ -99,6 +99,21 @@ async function draftTargets(
   return { conflicts, resolvedTargets }
 }
 
+/** What the draft makes of the factory, once it is valid and whoever saves it may. */
+async function draftToSave(
+  deps: FactoryRouteDeps,
+  draft: FactoryDraftPayload,
+  place: FactoryRef & { root: string },
+  factory: string,
+) {
+  const { valid, spec, diagnostics } = await factoryEngine.validateFactoryDraft(deps.ctx, draft)
+  if (!valid || !spec) {
+    return errJson(422, "validation_failed", "Factory draft failed validation.", { diagnostics })
+  }
+  const { looser } = allowedBy(await liveDefinition(deps.ctx, place, factory), { spec })
+  return theirsToSave(deps, factory, looser) ?? { spec, takesSomething: givenUp(looser).length > 0 }
+}
+
 export async function handleCommitDraft(
   deps: FactoryRouteDeps,
   request: Request,
@@ -109,20 +124,11 @@ export async function handleCommitDraft(
   if (factory instanceof Response) return factory
   const { ref } = factory
 
-  const validated = await factoryEngine.validateFactoryDraft(deps.ctx, { ...draft, ref })
-  if (!validated.valid || !validated.spec) {
-    return errJson(422, "validation_failed", "Factory draft failed validation.", {
-      diagnostics: validated.diagnostics,
-    })
-  }
-
   const factoryName = ref.factoryId.replace(/^local\//, "")
   assertValidRepoItemName(factoryName)
   const place = { ...ref, root: factory.root }
-  const before = await liveDefinition(deps.ctx, place, factoryName)
-  const { looser } = allowedBy(before, { spec: validated.spec })
-  const refused = theirsToSave(deps, factoryName, looser)
-  if (refused) return refused
+  const made = await draftToSave(deps, { ...draft, ref }, place, factoryName)
+  if (made instanceof Response) return made
   const folder = await draftedFolder(deps.ctx, factory.root, draft)
   const { conflicts, resolvedTargets } = await draftTargets(deps.ctx, folder, draft.files)
 
@@ -139,7 +145,7 @@ export async function handleCommitDraft(
   }
   if (ref.projectId !== "") {
     await followLiveFactory(deps.ctx, place, factoryName)
-    if (givenUp(looser).length > 0) await noteAccepted(deps.ctx, ref, validated.spec)
+    if (made.takesSomething) await noteAccepted(deps.ctx, ref, made.spec)
   }
 
   const reloaded = await factoryEngine.loadFactory(deps.ctx, ref)

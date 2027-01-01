@@ -1,3 +1,3 @@
 # Verify & PR
 
-The page says what the reviews found and what was done about it. The pull request waits for the person's confirmation in every run.
+The page shows review findings only where the person has to judge them. The pull request waits for their confirmation.

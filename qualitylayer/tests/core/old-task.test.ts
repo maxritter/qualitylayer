@@ -1,10 +1,12 @@
 // A task that 16.0 left in the build, with its headed points, its agents' files and its cards, goes on
-// here, also from an open review; and a session that still knows only 16.0's commands is led on by each.
+// here, also from an open review; and a session that still types 16.0's commands is told today's.
 
 import { afterAll, expect, test } from "bun:test"
 import { cp, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildCmd } from "../../src/cli/commands/build.ts"
+import { doneCmd } from "../../src/cli/commands/done.ts"
+import { addEvidenceCmd } from "../../src/cli/commands/evidence-add.ts"
 import { oldCommand, verifyCmd } from "../../src/cli/commands/old-commands.ts"
 import { record } from "../../src/core/gate/gate.ts"
 import { buildRevision, gateRevision } from "../../src/core/gate/revision.ts"
@@ -16,7 +18,7 @@ import { approve, cleanWorlds, planned, unwrap, world } from "../helpers/stopWor
 const OLD = join(import.meta.dir, "../fixtures/standard-16/task")
 afterAll(cleanWorlds)
 
-test("a task of 16.0 goes on, an old session's commands lead it on, and a check that ended is not run again", async () => {
+test("a task of 16.0 goes on, an old session is told today's commands, and a check that ended is not run again", async () => {
   const w = await world()
   const { task } = await planned(w, await Bun.file(join(OLD, "01-plan.md")).text())
   await cp(join(OLD, "agents"), join(task.dir, "agents"), { recursive: true })
@@ -31,23 +33,23 @@ test("a task of 16.0 goes on, an old session's commands lead it on, and a check 
   await writeFile(join(w.cwd, "app.ts"), "export const version = '1.2.3'\n")
   type Said = { kind: string; missing: { id: string }[] }
   const say = async (given: ReturnType<typeof verifyCmd>) => unwrap(await given) as Said
-  const old = (name: string, ...args: string[]) => say(oldCommand(name)(w.ctx, args))
+  const done = () => say(doneCmd(w.ctx, []))
+  const prove = (point: number, command: string) =>
+    say(addEvidenceCmd(w.ctx, ["--point", String(point), "--", command]))
 
-  for (const [name, ...args] of [
-    ["card", "T1"],
-    ["brief", "--slice", "1"],
-    ["check", "task", "T1"],
+  for (const old of [
+    oldCommand("check")(w.ctx, ["step", "A1", "--", "true"]),
+    buildCmd(w.ctx, ["start"]),
+    verifyCmd(w.ctx, ["judge"]),
   ])
-    expect(JSON.stringify(await old(name as string, ...args))).toContain("qualitylayer done")
-  expect(JSON.stringify(await say(buildCmd(w.ctx, ["start"])))).toContain(task.slug)
-  // The step proves the point it stood for.
-  await old("check", "step", "A1", "--", "grep -q 1.2.3 app.ts")
-  const first = await say(buildCmd(w.ctx, ["done"]))
+    expect(JSON.stringify(await say(old))).toContain("qualitylayer done")
+  await prove(1, "grep -q 1.2.3 app.ts")
+  const first = await done()
   expect(first).toMatchObject({ kind: "missing" })
   expect(first.missing.map(({ id }) => id)).toEqual(["check:test -f ../ready", "point:2"])
-  await old("check", "step", "A2", "--", "test -f app.ts")
+  await prove(2, "test -f app.ts")
   await writeFile(join(w.root, "ready"), "")
-  expect(await say(verifyCmd(w.ctx, ["judge"]))).toMatchObject({ kind: "ready" })
+  expect(await done()).toMatchObject({ kind: "ready" })
   expect(await Bun.file(join(w.root, "first")).text()).toBe("ran\n")
 
   // The same review as 16.0 opened it: its reviewer's receipt instead of what `done` recorded.
@@ -66,9 +68,8 @@ test("a task of 16.0 goes on, an old session's commands lead it on, and a check 
   unwrap(await record(w.ctx, await load(), "changes", { by: "cockpit", remark: "Name it better" }))
   await writeFile(join(w.cwd, "app.ts"), "export const appVersion = '1.2.3'\n")
   expect((await passStanding(w.ctx, await load())).stands).toBe(false)
-  for (const step of ["A1", "A2"])
-    await old("check", "step", step, "--", "grep -q appVersion app.ts")
-  expect(await say(buildCmd(w.ctx, ["done"]))).toMatchObject({ kind: "ready" })
+  for (const point of [1, 2]) await prove(point, "grep -q appVersion app.ts")
+  expect(await done()).toMatchObject({ kind: "ready" })
   // Its text is of this round too; what 16.0 wrote is kept beside the records.
   expect(await Bun.file(page).text()).toContain("`test -f ../ready`: passed")
   expect(await Bun.file(join(task.dir, "records/verify-16.0.md")).text()).toBe(

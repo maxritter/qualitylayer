@@ -1,0 +1,12 @@
+protocol: 1
+kind: blueprint
+name: red-check
+version: 1.0.0
+title: Red check
+description: When a pull request's checks failed, the cause is found and fixed in one change, or you read why it is not the code.
+icon: circle-x
+group: quality
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

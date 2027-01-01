@@ -10,7 +10,7 @@ import { commentPlace } from "../share-words.ts"
 import type { LocatedPlace } from "./ArtifactPageFrame.tsx"
 import type { ReceivedComments } from "./artifact-page-props.ts"
 import {
-  type FileNote,
+  type FolderNote,
   notesOf,
   type OpenPage,
   type ReceivedNote,
@@ -96,12 +96,12 @@ function Notes({ notes, onClose }: { notes: readonly ReceivedNote[]; onClose: ()
 /** `open`: the number whose words are shown, `list` for all of them. */
 type Open = number | "list" | null
 
-/** Told until it is closed: what there is to know of files that came with somebody else's page. */
-function FilesNote({ note: { names, words, close } }: { note: FileNote }) {
+/** Told until it is closed: why the version before is still there. */
+function BesideNote({ note: { words, close } }: { note: FolderNote }) {
   return (
-    <div className="rcv-renamed" role="note" data-testid="received-renamed">
+    <div className="rcv-beside" role="note" data-testid="received-beside">
       <FilePenIcon size={15} aria-hidden="true" />
-      <span title={names.join("\n")}>{words}</span>
+      <span>{words}</span>
       <Button variant="ghost" size="icon-sm" aria-label="Close the note" onClick={close}>
         <XIcon aria-hidden="true" />
       </Button>
@@ -113,12 +113,12 @@ export function ReceivedPins({
   comments,
   located,
   scale,
-  files = [],
+  beside,
 }: {
   comments: readonly SharedComment[]
   located: readonly LocatedPlace[]
   scale: number
-  files?: readonly FileNote[]
+  beside: FolderNote | null
 }) {
   const [open, setOpen] = useState<Open>(null)
   const notes = notesOf(comments, located)
@@ -145,9 +145,7 @@ export function ReceivedPins({
         />
       ))}
       <div className="rcv-foot">
-        {files.map((note) => (
-          <FilesNote key={note.id} note={note} />
-        ))}
+        {beside === null ? null : <BesideNote note={beside} />}
         {open === "list" ? <Notes notes={notes} onClose={() => setOpen(null)} /> : null}
         {comments.length > 0 ? (
           <button
@@ -170,12 +168,12 @@ export function useReceived(
   place: SharePlace | null,
   open?: OpenPage,
 ): ReceivedComments | undefined {
-  const { comments, places, files } = useReceivedComments(place, open)
-  if (comments.length === 0 && files.length === 0) return undefined
+  const { comments, places, note } = useReceivedComments(place, open)
+  if (comments.length === 0 && note === null) return undefined
   return {
     places,
     draw: ({ located, scale }) => (
-      <ReceivedPins comments={comments} located={located} scale={scale} files={files} />
+      <ReceivedPins comments={comments} located={located} scale={scale} beside={note} />
     ),
   }
 }

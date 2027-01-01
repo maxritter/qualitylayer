@@ -14,6 +14,7 @@ import { agentName, atNow } from "../../../core/live/liveness.ts"
 import { stopWhy } from "../../../core/run/stop-why.ts"
 import { agentsHold } from "../../../core/stop/drawing.ts"
 import { approvedThere } from "../../../core/task/asked-there.ts"
+import type { FactoryStageDef } from "../../../factory-contracts.ts"
 import type { TaskDetail } from "../../api.ts"
 import { metaLine } from "../meta-line.ts"
 import { agentsOn, isCurrent, type StagePlace } from "../progress/place.ts"
@@ -92,12 +93,18 @@ const WORDS = {
   },
 } as const
 
+/** What the person decides when the stage is done. Its author's words tell the agent what to hand over. */
+const decidesAfter = ({ gateOrder }: FactoryStageDef): string =>
+  gateOrder.length > 0 ? "It asks for your approval at the end" : ""
+
 /** Until the agent says something: Verify also takes up what the person asked to change. */
 function wordsOf({ surface, run, stage }: StagePlace) {
   const kind = surface in WORDS ? WORDS[surface as keyof typeof WORDS] : WORDS.stage
   const own = {
     ...kind,
-    ...(kind === WORDS.stage && stage ? { works: `is working on “${stage.displayName}”` } : {}),
+    ...(kind === WORDS.stage && stage
+      ? { works: `is working on “${stage.displayName}”`, below: decidesAfter(stage) }
+      : {}),
   }
   const sent = surface === "verify" && run ? sentBackByPerson(run) : null
   if (sent === null) return own
@@ -105,6 +112,9 @@ function wordsOf({ surface, run, stage }: StagePlace) {
   const below = remark && remark !== UNSAID_REQUEST ? `You asked: ${remark}` : own.below
   return { ...own, works: "is working on what you asked for", below }
 }
+
+/** A stage only this factory has. */
+const isOwn = ({ surface }: StagePlace): boolean => !(surface in WORDS) || surface === "stage"
 
 /** What a gate of the factory on this very stage asks of the person. */
 function asksApproval({ run, stage }: StagePlace): Pick<BuildNow, "title" | "words"> | null {
@@ -134,16 +144,15 @@ export function buildNow(
   const own = wordsOf(place)
   const since = Math.max(place.attempt?.startedAt ?? 0, lastAnswer(task))
   const said = (task.taskProgress?.lines ?? []).filter((each) => each.at >= since)
-  // The agent's list is the build's: while the change is checked only its own words say what it does.
-  const todo = place.surface === "verify" ? undefined : signals?.todo
-  const at = atNow(todo, said.at(-1), since)
+  const at = atNow(signals?.todo, said.at(-1), since)
   if (agentsOn(task, place, now).active)
     return {
       agent,
       said,
       state: "working",
-      title: at ?? `${name} ${own.works}`,
-      words: quietWords(task, now) ?? (at === undefined ? own.below : ""),
+      // A stage of the factory's own leads with its name: the agent's words alone would not say where it is.
+      title: isOwn(place) || at === undefined ? `${name} ${own.works}` : at,
+      words: quietWords(task, now) ?? (at === undefined || isOwn(place) ? own.below : ""),
     }
   if (asksPermission(task, now))
     return {

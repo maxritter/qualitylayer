@@ -116,7 +116,7 @@ export function questionOf(task: StatusInput): NonNullable<LiveReport["question"
  */
 export function statusOf(current: StatusInput, now = Date.now()): Status {
   const task = beforeCall(current, now)
-  const status = liveStatusOf(task, now)
+  const status = liveStatusOf(task, now, task !== current)
   const question = questionOf(task)
   const there =
     status.target?.kind === "question"
@@ -155,7 +155,8 @@ function livenessForTask(task: StatusInput, now: number): Liveness {
   return signals !== null ? agentLiveness(task, signals, now) : NO_SIGNALS
 }
 
-function liveStatusOf(task: StatusInput, now: number): Status {
+/** `held`: the open stop is still the agents', so a turn that ended calls nobody. */
+function liveStatusOf(task: StatusInput, now: number, held: boolean): Status {
   const name = agentName(task.session?.agent ?? task.live?.signals?.agent ?? null)
   const liveness = livenessForTask(task, now)
   const base: Defaults = { target: null, command: null, liveness }
@@ -168,7 +169,7 @@ function liveStatusOf(task: StatusInput, now: number): Status {
       ? null
       : stoppedOrBlockedStatus({ task, name, liveness, resume, now, make })) ??
     needsOrWaitingStatus({ task, name, liveness, now, resume, make }) ??
-    quietOrIdleStatus({ task, name, liveness, resume, make }) ??
+    quietOrIdleStatus({ task, name, liveness, resume, make, held }) ??
     workingStatus(task, now, make)
   )
 }

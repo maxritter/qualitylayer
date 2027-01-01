@@ -84,9 +84,11 @@ async function finishLiveEvent(
     ? await stopHook(at, payload, event)
     : { blocked: false, continueReason: null }
   // Code health speaks to the agent alone, by continuing its turn; the person never sees it.
+  // From Verify on, `done` checks the whole change: a hint here would change what the person reads or approved.
+  const checked = ended?.task.stage === "verify" || ended?.task.stage === "shipped"
   const goesOn = stopping ? isCleanStopPayload(payload) : HELPER_CONTINUES.has(agent)
   const health =
-    blocked || ended?.held || !goesOn
+    blocked || ended?.held || checked || !goesOn
       ? null
       : await qualityTurnContinuation(at, payload, PROCESS_START).catch(() => null)
   if (ended && health === null) await continueRunIntent(at, event, ended.task, ended.halt)

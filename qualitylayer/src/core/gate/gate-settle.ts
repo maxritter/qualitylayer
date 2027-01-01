@@ -82,7 +82,6 @@ async function commitAndApplyGate(
     ? {
         ...gate,
         settled: true,
-        settledAt: gate.settledAt ?? ctx.clock.now(),
         ...(planUnheard ? { settledByApp: true as const } : {}),
       }
     : gate

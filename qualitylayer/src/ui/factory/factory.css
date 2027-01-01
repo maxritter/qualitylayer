@@ -1625,6 +1625,56 @@
   font-weight: 600;
 }
 
+/* The built-in ones in groups: a row that narrows them, then each group under its heading. */
+.fac-group-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fac-group-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--ql-border);
+  border-radius: 999px;
+  background: var(--ql-bg);
+  color: var(--ql-text-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.fac-group-btn:hover {
+  border-color: var(--ql-border-strong);
+  color: var(--ql-text);
+}
+.fac-group-btn[aria-pressed="true"] {
+  background: var(--ql-surface-2);
+  color: var(--ql-text);
+  font-weight: 500;
+}
+.fac-group-btn:focus-visible {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: 1px;
+}
+.fac-group-btn > span {
+  color: var(--ql-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.fac-group {
+  margin-top: 22px;
+}
+.fac-group > h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  color: var(--ql-text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
 /* Standard: the one to start with, so it stands above the cards and is the only filled surface. */
 .fac-std {
   display: flex;

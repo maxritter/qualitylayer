@@ -83,8 +83,6 @@ export type GateFile = {
   commentIds?: string[]
   requestChanges?: FormalRequestChanges
   settled?: boolean
-  /** When this gate decision was atomically committed as settled (epoch ms). */
-  settledAt?: number
   /** The drawn page as the person had it when they decided; null when they decided without one. */
   page?: PageStamp | null
   /** Its task went back to the build after this approval, so the approval covers an earlier version. */

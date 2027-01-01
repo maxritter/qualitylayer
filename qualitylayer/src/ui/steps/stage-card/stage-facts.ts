@@ -1,8 +1,8 @@
-// What a factory says of one of its own stages, as the rows of its card: what it has to deliver, who works
+// What a factory says of one of its own stages, as the rows of its card: what it does, who works
 // on it, what checks it, whether it waits for the person and what comes next. Read from the pinned
 // factory and the run's records, for a built-in, a repository's and a personal factory alike. Pure.
 
-import { BadgeCheckIcon, BotIcon, type LucideIcon, PencilLineIcon, TargetIcon } from "lucide-react"
+import { BadgeCheckIcon, BotIcon, type LucideIcon, PencilLineIcon } from "lucide-react"
 import { agentName } from "../../../core/live/liveness.ts"
 import type {
   DeterministicEdgeFact,
@@ -113,7 +113,7 @@ function checkFacts(place: FactoryPlace, checks: readonly FactoryStageDef[]): St
 }
 
 /**
- * The rows of a stage. What it has to deliver is a promise: it goes once the result stands above it. Who
+ * The rows of a stage. What it does goes once the result stands above it; what it has to deliver is told to the agent. Who
  * worked and the approval are said by the card's heading and the header then, and the way on always by the tabs.
  */
 export function stageFacts(
@@ -130,7 +130,6 @@ export function stageFacts(
     words ? [{ key, icon, label, words }] : []
   return [
     ...(written ? [] : line("does", PencilLineIcon, "Work", stage.description)),
-    ...(written ? [] : line("delivers", TargetIcon, "To deliver", stage.outputs)),
     // Once it began, the page leads with who works.
     ...(state === "ahead" && attempt === undefined ? [workerFact(place, agent)] : []),
     ...checkFacts(place, checks),

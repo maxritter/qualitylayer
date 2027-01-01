@@ -63,7 +63,11 @@ export async function nextCmd(ctx: Ctx, args: string[]): Promise<Result<Compass>
   const changed = current.ok ? await factoryChanged(ctx, current.data) : null
   const said =
     changed === null ? read.data : { ...read.data, message: `${read.data.message}\n\n${changed}` }
-  const data = local > 0 ? withComments(said, local) : said
+  const factory = current.ok ? current.data.factory : undefined
+  const data = {
+    ...(local > 0 ? withComments(said, local) : said),
+    ...(factory?.why ? { factory: { id: factory.id, why: factory.why } } : {}),
+  }
   return ok(meant !== null ? { ...data, meant } : data)
 }
 

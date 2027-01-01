@@ -8,8 +8,8 @@ import { type RepoRef, repoIdFrom } from "../paths.ts"
 import { canonicalPath } from "../platform.ts"
 import { isArchived } from "../task/archive.ts"
 import { boundSlug, keyOf, outsideAgentSession, sessionKey } from "../task/binding.ts"
-import { isTerminal, listTasks, readSession, type Session, type Task } from "../task/store.ts"
-import { awaitingBuildStart } from "./manager.ts"
+import { isTerminal, listTasks, readSession, type Task } from "../task/store.ts"
+import { stageWait } from "./waiting-on.ts"
 
 /** A task nobody touched for a day stops taking a line, unless it waits for the user. */
 const LIVE_MS = 24 * 60 * 60_000
@@ -70,31 +70,16 @@ export function probeCheckout(cwd: string, waitMs = GIT_WAIT_MS): Checkout | nul
   }
 }
 
-/** What the user has to do for the task, if anything. */
-export type Attention =
-  | { kind: "review"; doc: string }
-  | { kind: "final" }
-  /** The Plan is approved: the user starts Implement in a fresh session. */
-  | { kind: "implement" }
-  /** Decided in the App after the agent stopped waiting: the agent needs a nudge. */
-  | { kind: "continue" }
-
-export async function attentionFor(ctx: Ctx, task: Task): Promise<Attention | null> {
+/** Whether the task waits for the user: a decision, one the agent did not take up, its stage or its build. */
+async function waitsForUser(ctx: Ctx, task: Task): Promise<boolean> {
   const gate = await readGate(ctx, task)
   if (gate !== null && gate.settled !== true) {
-    if (gate.decision === "pending") {
-      if (gate.target === "final") return { kind: "final" }
-      return { kind: "review", doc: gate.target }
-    }
     // A waiting agent settles a decision within a poll; one still unsettled after
     // a few seconds was made after the agent stopped waiting.
-    if (ctx.clock.now() - (gate.decided ?? gate.opened) > UNSETTLED_MS) return { kind: "continue" }
+    if (gate.decision === "pending") return true
+    if (ctx.clock.now() - (gate.decided ?? gate.opened) > UNSETTLED_MS) return true
   }
-  // Approved, and no build started yet: the user's next move is the Implement prompt.
-  if (await awaitingBuildStart(ctx, task)) {
-    return { kind: "implement" }
-  }
-  return null
+  return (await stageWait(ctx, task)) !== null
 }
 
 /**
@@ -109,12 +94,7 @@ export async function liveTaskFor(
   checkout: Checkout,
   sessionId: string,
   options: { boundOnly?: boolean } = {},
-): Promise<{
-  task: Task
-  tasks: Task[]
-  attention: Attention | null
-  session: Session | null
-} | null> {
+): Promise<Task | null> {
   const { repo, branch } = checkout
   const tasks: Task[] = []
   for (const task of await listTasks(ctx, repo)) {
@@ -137,10 +117,7 @@ export async function liveTaskFor(
         [...tasks].sort((a, b) => b.created - a.created || b.slug.localeCompare(a.slug))[0]))
   if (task === undefined) return null
 
-  const attention = await attentionFor(ctx, task)
-  const session = await readSession(ctx, task)
-  const touched = session?.heartbeat ?? task.created
-  const checkedOut = branchTask !== undefined && branchTask.slug === task.slug
-  if (attention === null && !checkedOut && ctx.clock.now() - touched > LIVE_MS) return null
-  return { task, tasks, attention, session }
+  const touched = (await readSession(ctx, task))?.heartbeat ?? task.created
+  if (ctx.clock.now() - touched <= LIVE_MS || branchTask?.slug === task.slug) return task
+  return (await waitsForUser(ctx, task)) ? task : null
 }

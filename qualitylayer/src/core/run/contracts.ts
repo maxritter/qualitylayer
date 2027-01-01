@@ -60,6 +60,8 @@ export type RunPurpose =
        * task keeps it as an artifact of its own (server/task-design.ts).
        */
       design?: string
+      /** No factory is chosen: the agent puts the new task on the one that fits (`task start --why`). */
+      automatic?: true
     }
   | {
       kind: "artifact"

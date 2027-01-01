@@ -3,6 +3,7 @@
 import { getCard } from "../../core/board/actions.ts"
 import { sessionOf } from "../../core/board/card-session.ts"
 import { readProgress } from "../../core/board/progress.ts"
+import { pullOf } from "../../core/board/progress-pull.ts"
 import { unmet } from "../../core/board/search.ts"
 import { readLedger, snapshot } from "../../core/board/store.ts"
 import type { BoardCard, BoardState } from "../../core/board/types.ts"
@@ -13,14 +14,15 @@ import type { CardCall } from "./board-change.ts"
 
 const partsOf = (board: BoardState, id: string) => board.cards.filter((card) => card.partOf === id)
 
-const atWork = (card: BoardCard) => card.state === "scheduled" || card.state === "active"
+const open = (card: BoardCard) => card.state === "scheduled" || card.state === "active"
+const stops = (card: BoardCard) => card.state === "needs-you" || card.state === "failed"
 
-/** Whether anything will still happen to the card without somebody's move. */
+/** Whether anything will still happen to the card, or to a part of it, without somebody's move. */
 function running(board: BoardState, card: BoardCard) {
-  if (atWork(card)) return true
   const parts = partsOf(board, card.id)
-  const stuck = parts.some((part) => part.state === "needs-you" || part.state === "failed")
-  return card.state === "idea" && !stuck && parts.some(atWork)
+  // Its own task stays open while its parts are built, so the parts say when there is nothing left.
+  const building = parts.length > 0 && card.stage !== "plan" ? parts : [card]
+  return ![card, ...parts].some(stops) && building.some(open)
 }
 
 const MOVES: Record<BoardCard["state"], (card: BoardCard) => string | null> = {
@@ -46,9 +48,8 @@ export async function showCard({ ctx, repo, id, flags }: CardCall): Promise<Resu
   let now = await read()
   if (flags.wait && running(now.board, now.card)) {
     const slug = now.card.task?.split("~")[1]
-    const dir = slug ? taskRuntimeDir(ctx, repo.id, slug) : projectRuntimeDir(ctx, repo.id)
     const settled = await waitForRuntimeChange(
-      dir,
+      [projectRuntimeDir(ctx, repo.id), ...(slug ? [taskRuntimeDir(ctx, repo.id, slug)] : [])],
       async () => {
         const next = await read()
         return running(next.board, next.card) ? null : next
@@ -60,14 +61,28 @@ export async function showCard({ ctx, repo, id, flags }: CardCall): Promise<Resu
   const { board, card, claimed } = now
   const waits = unmet(board, card)
   const held = card.state === "idea" && waits.length > 0
+  const parts = partsOf(board, card.id)
+  const stuck = stops(card) ? undefined : parts.find(stops)
   return ok({
     id: card.id,
     title: card.title,
     state: card.state,
     waits_for: waits,
-    parts: partsOf(board, card.id).map(({ id, title, state }) => ({ id, title, state })),
+    parts: parts.map((part) => ({
+      id: part.id,
+      title: part.title,
+      state: part.state,
+      waits_for: unmet(board, part),
+      ...(part.repository ? { repository: part.repository } : {}),
+      task: part.task ?? null,
+      pull_request: pullOf(part)?.url ?? null,
+    })),
     task: card.task ?? null,
     session: sessionOf(ctx, card, claimed),
-    next: held ? `qualitylayer board show ${waits[0]} --wait` : MOVES[card.state](card),
+    next: held
+      ? `qualitylayer board show ${waits[0]} --wait`
+      : stuck
+        ? MOVES[stuck.state](stuck)
+        : MOVES[card.state](card),
   })
 }

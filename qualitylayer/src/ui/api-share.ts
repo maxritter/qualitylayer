@@ -66,10 +66,6 @@ export const shareApi = {
     call<{
       received: NonNullable<ShareState["received"]> | null
       live?: { ends: number | null } | null
-      /** The names files had that came with the page and were renamed here. */
-      renamed?: string[]
-      /** Files an agent takes for instructions that may have come with it and still stand there. */
-      unsure?: string[]
       /** The folder the version before stayed in, beside this one. */
       beside?: string
     }>(`${shareUrl(place)}/received`, {

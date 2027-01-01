@@ -15,12 +15,23 @@ export type EdgeSvg = {
   arrow: string
   kind: "spine" | "loop" | "branch" | "dash"
   active: boolean
-  pill?: { x: number; y: number; text: string; kind: "spine" | "loop" | "gate"; stageId: string }
+  /** `way`: one of several ways in words, whoever ends the stage names one. */
+  pill?: {
+    x: number
+    y: number
+    text: string
+    kind: "spine" | "loop" | "gate"
+    stageId: string
+    way?: "down" | "side"
+  }
 }
 
-type Drawing = { spec: FactorySpec; selectedStageId: string | null; box: BoxOf }
+type Drawing = { spec: FactorySpec; selectedStageId: string | null; box: BoxOf; width: number }
 
 const CORNER = 10
+/** Half the widest words beside the stages, and half the gap between two of them (factory.css). */
+const WAY_HALF = 52
+const GAP_HALF = 17
 const END = "__end__"
 /** The node an edge leads to; `end` in the file is the End of the drawing. */
 const targetOf = (edge: FactoryEdgeDef) => (edge.stage === "end" ? END : edge.stage)
@@ -68,6 +79,31 @@ function goesOnAlone(spec: FactorySpec, stage: FactoryStageDef, edge: FactoryEdg
   )
 }
 
+/** The words on a spine line, and whether they are one of several ways. */
+function spinePill(
+  spec: FactorySpec,
+  [fromId, toId]: readonly [string, string],
+): Pick<NonNullable<EdgeSvg["pill"]>, "text" | "kind" | "stageId" | "way"> {
+  const stage = spec.blueprint.stages[fromId]
+  // The ways into the first stage are the blueprint's own.
+  const ways = fromId === "__start__" ? spec.blueprint.start : stage?.to
+  const edge = ways?.find((each) => each.stage === toId)
+  const spoken = edge && (stage ? !goesOnAlone(spec, stage, edge) : edge.choice)
+  return {
+    text: spoken ? edgePillLabel(edge) : "",
+    kind: edge?.fact === "gate.approved" ? "gate" : "spine",
+    stageId: fromId === "__start__" ? toId : fromId,
+    ...(edge?.choice ? { way: "down" as const } : {}),
+  }
+}
+
+/** Whether the factory goes from a stage to the one drawn under it. */
+function goesDown({ blueprint }: FactorySpec, fromId: string, toId: string): boolean {
+  const stage = blueprint.stages[fromId]
+  if (!stage) return true
+  return stage.to.some((each) => targetOf(each) === toId) || (toId === END && completesRun(stage))
+}
+
 /** Main vertical spine: from a stage to the one drawn under it, where the factory goes that way. */
 function spineEdges(
   { spec, selectedStageId, box }: Drawing,
@@ -77,15 +113,8 @@ function spineEdges(
     const fromId = sequence[index] ?? ""
     const from = box(fromId)
     const to = box(toId)
-    if (!from || !to) return []
+    if (!from || !to || !goesDown(spec, fromId, toId)) return []
     const x = from.x + from.w / 2
-    const stage = spec.blueprint.stages[fromId]
-    const goes =
-      stage?.to.some((each) => targetOf(each) === toId) ||
-      (toId === END && stage && completesRun(stage))
-    if (stage && !goes) return []
-    const edge = stage?.to.find((each) => each.stage === toId)
-    const spoken = stage && edge && !goesOnAlone(spec, stage, edge)
     return [
       {
         id: `spine-${fromId}-${toId}`,
@@ -96,9 +125,7 @@ function spineEdges(
         ...pillWith({
           x,
           y: Math.round((from.y + from.h + to.y) / 2),
-          text: spoken ? edgePillLabel(edge) : "",
-          kind: edge?.fact === "gate.approved" ? "gate" : "spine",
-          stageId: fromId === "__start__" ? toId : fromId,
+          ...spinePill(spec, [fromId, toId]),
         }),
       },
     ]
@@ -106,7 +133,7 @@ function spineEdges(
 }
 
 /** Left-side amber dashed loop-back edges and right-side branch skips, each in a lane of its own. */
-function sideEdges({ spec, selectedStageId, box }: Drawing, sequence: readonly string[]) {
+function sideEdges({ spec, selectedStageId, box, width }: Drawing, sequence: readonly string[]) {
   const built: EdgeSvg[] = []
   let selfLane = 0
   let leftLane = 0
@@ -124,18 +151,21 @@ function sideEdges({ spec, selectedStageId, box }: Drawing, sequence: readonly s
       to,
       text: edgePillLabel(edge),
       active: touches(selectedStageId, stageId, edge.stage),
+      ...(edge.choice ? { way: "side" as const } : {}),
     }
     if (steps === 0) built.push(selfLoop(side, selfLane++))
     if (steps < 0) built.push(loopBack(side, leftLane++))
-    if (steps > 1) built.push(branchAhead(side, rightLane++))
+    if (steps > 1) built.push(branchAhead(side, rightLane++, width))
   }
   return built
 }
 
-const edgesInOrder = ({ blueprint }: FactorySpec): { stageId: string; edge: FactoryEdgeDef }[] =>
-  blueprint.stageOrder.flatMap((stageId) =>
+const edgesInOrder = ({ blueprint }: FactorySpec): { stageId: string; edge: FactoryEdgeDef }[] => [
+  ...blueprint.start.filter(({ choice }) => choice).map((edge) => ({ stageId: "__start__", edge })),
+  ...blueprint.stageOrder.flatMap((stageId) =>
     (blueprint.stages[stageId]?.to ?? []).map((edge) => ({ stageId, edge })),
-  )
+  ),
+]
 
 type Side = {
   stageId: string
@@ -144,6 +174,7 @@ type Side = {
   to: Box
   text: string
   active: boolean
+  way?: "side"
 }
 
 /** A line out of the left side of one box, up a lane, and into the left side of another. */
@@ -182,18 +213,29 @@ function loopBack(side: Side, lane: number): EdgeSvg {
   })
 }
 
-function branchAhead({ stageId, target, from, to, text, active }: Side, lane: number): EdgeSvg {
+function branchAhead(side: Side, lane: number, width: number): EdgeSvg {
+  const { stageId, target, from, to, text, active, way } = side
   const r = CORNER
   const x = from.x + from.w + 46 + lane * 44
   const startY = from.y + from.h / 2
   const endY = to.y + to.h / 2
   const right = to.x + to.w
+  // Where the words of a way would leave the drawing, they stand in the gap under its stage.
+  const tight = way !== undefined && x + WAY_HALF > width
   return {
     id: `branch-${stageId}-${target}-${lane}`,
     d: `M${from.x + from.w} ${startY} H${x - r} Q${x} ${startY} ${x} ${startY + r} V${endY - r} Q${x} ${endY} ${x - r} ${endY} H${right + 6}`,
     arrow: `M${right + 8} ${endY - 4} L${right + 1} ${endY} L${right + 8} ${endY + 4} Z`,
     kind: "branch",
     active,
-    ...pillWith({ x, y: Math.round((startY + endY) / 2), text, kind: "spine", stageId }),
+    ...pillWith({
+      x: tight ? width - WAY_HALF : x,
+      y: tight ? from.y + from.h + GAP_HALF : Math.round((startY + endY) / 2),
+      text,
+      kind: "spine",
+      // A skip from Start is picked by the stage it leads to.
+      stageId: stageId === "__start__" ? target : stageId,
+      ...(way ? { way } : {}),
+    }),
   }
 }

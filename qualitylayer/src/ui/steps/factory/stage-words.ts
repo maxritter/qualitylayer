@@ -46,8 +46,24 @@ function skippedWords(spec: Spec, why: string): string {
   return switchWords(spec, why) ?? (REPEATS.test(why) ? "" : firstClause(why))
 }
 
+/** Whether what it found holds nothing up: a check nobody requires, or a review without a serious finding. */
+export function onlySmaller(
+  spec: Spec,
+  { point, stepId, outcome, findings }: ComponentCheckRecord,
+) {
+  if (outcome !== "failed" || findings.length === 0) return false
+  if (point === "review") {
+    const review = spec.reviews?.[stepId]
+    return review !== undefined && blockingFindings(review, findings).length === 0
+  }
+  const steps = Object.values(spec.suites ?? {}).flatMap((suite) => suite.steps)
+  return steps.some(({ id, required }) => id === stepId && !required)
+}
+
 /** `4 serious · 33 smaller`: only the serious ones made the review fail. */
-function foundWords(spec: Spec, { stepId, findings }: ComponentCheckRecord): string {
+function foundWords(spec: Spec, record: ComponentCheckRecord): string {
+  const { stepId, findings } = record
+  if (onlySmaller(spec, record)) return plural(findings.length, "smaller finding")
   const review = spec.reviews?.[stepId]
   const serious = review ? blockingFindings(review, findings).length : 0
   if (serious === 0 || serious === findings.length) return plural(findings.length, "finding")
@@ -59,9 +75,10 @@ export function gistOf(spec: Spec, record: ComponentCheckRecord): string {
   const { outcome, findings, summary, reason = "" } = record
   if (outcome === "not-needed") return skippedWords(spec, reason || summary)
   if (outcome === "failed" && findings.length > 0) return foundWords(spec, record)
+  // Its mark says it; how a reviewer went about it is behind the row.
+  if (outcome === "passed") return ""
   const didNotRun = outcome === "unavailable" || outcome === "unverified"
   if (didNotRun || (record.point === "review" && reason)) return firstClause(reason)
-  // The words of a row, like those QualityLayer's own checks end with: "nothing found".
   return REPEATS.test(summary) ? "" : summary.replace(/^[A-Z](?=[a-z])/, (a) => a.toLowerCase())
 }
 

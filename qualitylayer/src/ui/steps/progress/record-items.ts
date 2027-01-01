@@ -2,6 +2,7 @@
 // for from the start, filled in as its record arrives; the checks of its suite are in suite-items.ts.
 // A tool that is not here and a result nobody can trust both read "Not run".
 
+import { hintWords } from "../../../core/stop/smaller-words.ts"
 import {
   type CheckOutcome,
   type ComponentCheckRecord,
@@ -9,7 +10,7 @@ import {
   type StageAttemptRecord,
 } from "../../../factory-contracts.ts"
 import type { TaskDetail } from "../../api.ts"
-import { checkName, detailOf, gistOf } from "../factory/stage-words.ts"
+import { checkName, detailOf, gistOf, onlySmaller } from "../factory/stage-words.ts"
 import { filledDetail, type StageItem, type StageItemState } from "./items.ts"
 import { type FactoryPlace, stageAgent } from "./place.ts"
 
@@ -55,12 +56,15 @@ export function recordItem(spec: Spec, record: ComponentCheckRecord, key: string
   return {
     key,
     title: checkName(spec, record),
-    state: OUTCOME_STATE[record.outcome],
+    state: onlySmaller(spec, record) ? "done" : OUTCOME_STATE[record.outcome],
     // Switched off, it holds nothing up and counts for nothing, but it was not run.
     ...(isSwitchedOff(record) ? { word: "Not run" } : {}),
     gist: gistOf(spec, record),
     detail: filledDetail({
-      findings: record.findings,
+      findings:
+        record.component === "ql/check/qlty"
+          ? record.findings.map((found) => ({ ...found, message: hintWords(found.message) }))
+          : record.findings,
       ...(said === null ? {} : review ? { text: said } : { output: said }),
       ...(missed.length > 0
         ? {
@@ -79,6 +83,13 @@ export const isSettled = (
   attempt: StageAttemptRecord | undefined,
   { stepId }: ComponentCheckRecord,
 ): boolean => task.settledRecords?.includes(`${attempt?.attemptId}/${stepId}`) === true
+
+/** A check or review of the round at work that has nothing to do on this change. */
+export const idleHere = (
+  { notDue = [] }: Pick<TaskDetail, "notDue">,
+  { run, attempt }: Pick<FactoryPlace, "run" | "attempt">,
+  id: string,
+): boolean => attempt?.attemptId === run.executingAttemptId && notDue.includes(id)
 
 /** Who read it: a verdict carried over from an earlier round is still its reader's. */
 const readerOf = (run: FactoryPlace["run"], id: string, record?: ComponentCheckRecord) =>
@@ -112,7 +123,8 @@ export function reviewItems(
   const records = attempt?.checkRecords?.filter((record) => record.point === "review") ?? []
   // A review is run by a helper of the agent at work, or by the agent it was handed to.
   const working = stageAgent(task, place) ?? undefined
-  return ids.map((id): StageItem => {
+  const due = ids.filter((id) => !idleHere(task, place, id))
+  return due.map((id): StageItem => {
     const key = `review-${id}`
     const record = records.findLast((each) => each.stepId === id)
     const handed = attempt?.reviewAssignments?.findLast((each) => each.reviewId === id)

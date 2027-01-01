@@ -1,17 +1,19 @@
 import { folderDoc } from "../core/docs/names.ts"
+import { countedSlices, slicesOf } from "../core/docs/slices.ts"
 import { buildStarted } from "../core/done/build.ts"
 import { FINAL, type GateFile, lateAnswerAt, lateAnswerLock, readGate } from "../core/gate/gate.ts"
 import type { readStart } from "../core/handoff/start.ts"
+import type { LiveSignals } from "../core/live/liveness.ts"
 import { readBackground, readLive, readRefusal } from "../core/live/read.ts"
 import { readNeeds } from "../core/need/need.ts"
 import { planUnwritten } from "../core/plan-proof.ts"
 import { lockReason, readRun } from "../core/review/cross.ts"
 import { type CheckoutBusy, checkoutBusy } from "../core/run/checkout-busy.ts"
-import { listRuns } from "../core/run/registry.ts"
 import { openQuestion, type Question, questionsAhead } from "../core/task/question.ts"
-import { isCurrentLayout, type Task } from "../core/task/store.ts"
+import { isCurrentLayout, readEvents, type Task, taskDocPath } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
 import type { LiveReport, TaskSummary } from "./api-types.ts"
+import { docCache } from "./doc-cache.ts"
 
 export {
   EARLIER_AGENT_NAME,
@@ -56,27 +58,6 @@ export async function planGateWritten(
   return (await planUnwritten(ctx, task)) ? { unwritten: true } : {}
 }
 
-const LIVE_BUILD_STATUSES = new Set(["starting", "running", "validated"])
-
-function isLiveBuildRun(run: ReturnType<typeof listRuns>[number], id: string): boolean {
-  if (run.purpose.kind !== "task" || run.purpose.phase === "planning") return false
-  if (run.task !== id && run.purpose.task !== id) return false
-  if (!LIVE_BUILD_STATUSES.has(run.status)) return false
-  return !run.pendingHandover?.error
-}
-
-export function buildRunLive(ctx: Ctx, id: string): boolean {
-  return listRuns(ctx.home).some((run) => isLiveBuildRun(run, id))
-}
-
-export function freshHandoverPending(ctx: Ctx, id: string): boolean {
-  return listRuns(ctx.home).some((run) => {
-    if (run.status !== "running") return false
-    const pending = run.pendingHandover
-    return pending?.mode === "fresh" && pending.task === id && !pending.error
-  })
-}
-
 export function startChoice(
   start: Awaited<ReturnType<typeof readStart>>,
 ): Pick<TaskSummary, "start"> {
@@ -95,12 +76,37 @@ export function startChoice(
 const lookingInto = (question: Question): boolean =>
   question.more?.taken !== undefined && question.more.cancelled === undefined
 
+type Todo = NonNullable<LiveSignals["todo"]>
+
+/** An agent keeps its way through the workflow on its list too: nobody follows a build by that. */
+const OWN_WAY = /\bqualitylayer\b|\bfactory\b/i
+
+/** The list of a build: its slices, and where it keeps none what the agent noted since the build began. */
+async function buildList(ctx: Ctx, task: Task, own: Todo | undefined): Promise<Todo | undefined> {
+  if (task.stage !== "implement") return undefined
+  const slices = await docCache.read(ctx, taskDocPath(task, "implement"), "slices", slicesOf)
+  // A file is no sign of life: what the agent says now stays the newer word.
+  if (slices?.length) return { at: 0, items: countedSlices(slices) }
+  const began = (await readEvents(ctx, task)).findLast((event) => event.to === "implement")?.ts
+  if (own === undefined || own.at < Number(began ?? 0)) return undefined
+  const items = own.items.filter(({ text }) => !OWN_WAY.test(text))
+  return items.length > 1 ? { ...own, items } : undefined
+}
+
+async function signalsOf(ctx: Ctx, task: Task): Promise<LiveSignals | null> {
+  const signals = await readLive(ctx, task).catch(() => null)
+  if (signals === null || task.type === "chat" || task.type === "review") return signals
+  const { todo: own, ...others } = signals
+  const todo = await buildList(ctx, task, own)
+  return todo === undefined ? others : { ...others, todo }
+}
+
 export async function liveReport(ctx: Ctx, task: Task): Promise<LiveReport> {
   let question = await openQuestion(ctx, task).catch(() => null)
   if (task.stage === "plan" && question?.gate === folderDoc("plan") && question.item === undefined)
     question = null
   return {
-    signals: await readLive(ctx, task).catch(() => null),
+    signals: await signalsOf(ctx, task),
     backgroundRunning: await readBackground(ctx, task).catch(() => false),
     needs: await readNeeds(ctx, task),
     refusal: await readRefusal(ctx, task),

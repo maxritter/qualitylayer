@@ -626,6 +626,13 @@ button.tb-fact:is([aria-expanded="true"], [data-popup-open]) {
   opacity: 0.6;
   content: "";
 }
+.tb-steps[data-tight] nav > .tb-step + .tb-step:not(.tb-code) {
+  margin-left: 12px;
+}
+.tb-steps[data-tight] nav > .tb-step + .tb-step:not(.tb-code)::before {
+  left: -10px;
+  width: 8px;
+}
 .tb-steps nav > .tb-code + .tb-code,
 .tb-steps nav > .tb-step + .tb-code {
   margin-left: 29px;

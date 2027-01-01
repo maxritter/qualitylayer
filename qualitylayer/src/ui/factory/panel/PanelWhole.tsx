@@ -9,6 +9,7 @@ import { FactoryPagesContext } from "../factory-pages.ts"
 import { Who } from "./PanelAgents.tsx"
 import { Setting } from "./PanelSetting.tsx"
 import { RunsRow } from "./PanelStage.tsx"
+import { PanelWays } from "./PanelWays.tsx"
 import type { PanelModel } from "./panel-model.ts"
 import { asksPerson, stageLists, stageRows, stagesOf, wholeRows } from "./panel-rows.ts"
 
@@ -99,6 +100,7 @@ export function PanelWhole({ model, onSaved }: { model: PanelModel; onSaved: () 
           {[spec.description, preview ? `Preview: ${preview}` : ""].filter(Boolean).join(" ")}
         </p>
       ) : null}
+      <PanelWays model={model} ways={spec.blueprint.start} />
       <Who model={model} stage={null} onSaved={onSaved} />
       <section className="fac-pan-group" aria-label="For every stage">
         {wholeRows(spec).map((row) => (

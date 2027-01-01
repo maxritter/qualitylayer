@@ -1,0 +1,12 @@
+protocol: 1
+kind: blueprint
+name: large-change
+version: 1.0.0
+title: Large change
+description: For a wish too big for one change. You approve one Plan; each part ships alone and has its own final approval.
+icon: network
+group: build
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

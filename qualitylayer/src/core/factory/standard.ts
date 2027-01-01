@@ -21,6 +21,15 @@ export const BUILTIN_BLUEPRINT_NAMES = [
   "health-check",
   "bugfix",
   "continuous-pr-maintainer",
+  "missing-tests",
+  "small-cleanups",
+  "security-review",
+  "browser-walkthrough",
+  "docs-keep-up",
+  "dependency-updates",
+  "issue-sorting",
+  "red-check",
+  "large-change",
 ] as const
 export type BuiltinBlueprintName = (typeof BUILTIN_BLUEPRINT_NAMES)[number]
 

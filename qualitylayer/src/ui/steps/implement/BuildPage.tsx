@@ -13,14 +13,13 @@ import type { StepDocument } from "../../step-page/document.ts"
 import type { StepLive } from "../../step-page/live.ts"
 import { spanWords } from "../progress/items.ts"
 import type { StagePlace } from "../progress/place.ts"
-import { clockWords } from "../progress/work-facts.ts"
 import { StopDocument } from "../stop/StopDocument.tsx"
 import { ApprovedPage } from "./ApprovedPage.tsx"
 import { BuildCost } from "./BuildCost.tsx"
 import { type BuildNow, buildNow, helpersNow } from "./build-now.ts"
 import { ChangedFiles } from "./ChangedFiles.tsx"
 import { openTask, Slices } from "./Slices.tsx"
-import { WorkNow } from "./WorkNow.tsx"
+import { Said, WorkNow } from "./WorkNow.tsx"
 
 type Step = { key: string; text: string; state: "done" | "now" | "next" }
 
@@ -90,20 +89,6 @@ function Helpers({ task, now }: { task: TaskDetail; now: number }) {
 }
 
 type WorkProps = { task: TaskDetail; at: BuildNow; now: number }
-
-/** The agent's last words, where a task of its list leads and not they. */
-function Said({ at: { said }, now }: Pick<WorkProps, "at" | "now">) {
-  const last = said.at(-1)
-  if (last === undefined) return null
-  return (
-    <p className="bp-said" data-testid="build-said">
-      <time>{clockWords(last.at, now)}</time>
-      <span>
-        <InlineMarkdown text={last.line} />
-      </span>
-    </p>
-  )
-}
 
 /** What goes on now. It stands beside other steps, or by itself. */
 function Now({ task, at, now, children }: WorkProps & { children?: ReactNode }) {

@@ -1,0 +1,12 @@
+protocol: 1
+kind: blueprint
+name: missing-tests
+version: 1.0.0
+title: Missing tests
+description: Finds the code with the weakest tests and writes the ones that would catch a real fault.
+icon: flask-conical
+group: quality
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

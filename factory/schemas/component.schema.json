@@ -49,6 +49,11 @@
     "icon": {
       "$ref": "x-qualitylayer.schema.json#/$defs/icon"
     },
+    "group": {
+      "type": "string",
+      "enum": ["build", "quality", "security", "upkeep", "requests"],
+      "description": "The group a built-in blueprint stands in on the Factories page."
+    },
     "preview": {
       "type": "string",
       "minLength": 1,

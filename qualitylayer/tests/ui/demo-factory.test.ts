@@ -10,6 +10,7 @@ import {
   readFactoryDraft,
 } from "../../src/core/factory/draft.ts"
 import { factoryEngine, validateFactoryDraftPayload } from "../../src/core/factory/index.ts"
+import { BUILTIN_BLUEPRINT_NAMES } from "../../src/core/factory/standard.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { registerProject } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
@@ -186,23 +187,17 @@ describe("the demo's built-in blueprints", () => {
     if (process.env.QL_WRITE_DEMO_FACTORIES === "1")
       await writeFile(FIXTURE, `${JSON.stringify(live, null, 2)}\n`)
     else expect(catalog as unknown as DemoFactoryCatalog).toEqual(live)
-    expect(live.entries.map((e) => e.id).sort()).toEqual([
-      "ql/bugfix",
-      "ql/ci-flake-healer",
-      "ql/continuous-pr-maintainer",
-      "ql/data-logic-change",
-      "ql/delivery",
-      "ql/docs-and-release",
-      "ql/health-check",
-      "ql/hotfix",
-      "ql/migration-zero-downtime",
-      "ql/performance-fix",
-      "ql/pr-review-triage",
-      "ql/quick-change",
-      "ql/security-hardening",
-      "ql/standard",
-      "ql/version-upgrade",
-      "ql/watcher",
-    ])
+    // The demo lists what ships: every one is valid, has a group and can be finished.
+    expect(live.entries.map(({ id }) => id.slice(3)).sort()).toEqual(
+      [...BUILTIN_BLUEPRINT_NAMES].sort(),
+    )
+    for (const { id, valid, errorCount, warningCount, group } of live.entries)
+      expect([id, valid, errorCount, warningCount, typeof group]).toEqual([
+        id,
+        true,
+        0,
+        0,
+        "string",
+      ])
   })
 })

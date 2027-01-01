@@ -1,7 +1,7 @@
 // The panel beside the drawing, for the whole factory or one stage of it: one title, where a change
 // goes, the settings, what is not finished yet, and one place to ask an agent.
 import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, LayoutListIcon } from "lucide-react"
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode, useEffect, useMemo, useState } from "react"
 import type { FactoryStageDef } from "../../../factory-contracts.ts"
 import {
   DropdownMenu,
@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.tsx"
+import { foldShortForm, holderOf } from "../blueprint/fold.ts"
 import "./factory-panel.css"
 import { PanelEnd } from "./PanelEnd.tsx"
 import { PanelStage } from "./PanelStage.tsx"
@@ -77,8 +78,8 @@ function useSavedWord(saves: number): boolean {
 }
 
 export function FactoryPanel({
-  model,
-  stage,
+  model: written,
+  stage: shown,
   toAgent,
   draft,
   ask,
@@ -91,6 +92,10 @@ export function FactoryPanel({
   ask: ReactNode
 }) {
   const [roles, setRoles] = useState(0)
+  // As the drawing: a short form's checks and review are the stage's own.
+  const spec = useMemo(() => foldShortForm(written.spec), [written.spec])
+  const model = { ...written, spec }
+  const stage = shown ? (spec.blueprint.stages[holderOf(written.spec, shown.id)] ?? shown) : null
   const { values, own } = model
   const waits = own !== undefined && (own.unsaved > 0 || own.typed)
   const stored = !values.saving && values.refused.length === 0 && !waits

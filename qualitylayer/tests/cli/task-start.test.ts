@@ -13,10 +13,13 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
+import { factoryCmd } from "../../src/cli/commands/factory.ts"
 import { taskCmd } from "../../src/cli/commands/task.ts"
 import { projectRuntimeDir, resolveRepo } from "../../src/core/paths.ts"
+import { launchPrompt } from "../../src/core/run/launch-prompts.ts"
 import { listRuns } from "../../src/core/run/registry.ts"
 import { loadTask, planDetailsText, readEvents, readmePath } from "../../src/core/task/store.ts"
+import { parseRunStart } from "../../src/server/run-start-request.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { memCtx } from "../helpers/memCtx.ts"
@@ -118,7 +121,7 @@ describe("task start", () => {
     expect(await onRecord(started.reply.task)).toBe(true)
   })
 
-  test("--type bug makes a bug fix and --title names the task", async () => {
+  test("--type bug makes a bug fix, --title names the task, and --why stands on it", async () => {
     const repo = await repoOf()
     const { reply } = await cli.json([
       "task",
@@ -128,13 +131,36 @@ describe("task start", () => {
       "bug",
       "--title",
       "Pager crash",
+      "--factory",
+      "ql/hotfix",
+      "--why",
+      "It crashes for everyone.",
     ])
     expect(reply).toMatchObject({ ok: true, title: "Pager crash", step: "plan" })
     const task = await loadTask(mem.ctx, repo, String(reply.task))
     expect(task).toMatchObject({ type: "bugfix", title: "Pager crash" })
+    expect(task?.factory).toMatchObject({ id: "ql/hotfix", why: "It crashes for everyone." })
+    // What an agent picks from: a line for each factory, with what it asks the person.
+    const brief = await factoryCmd(mem.ctx, ["list", "--brief"])
+    const lines = brief.ok ? String(brief.terminalText).split("\n") : []
+    expect(lines).toContain(
+      "ql/standard (default): For everyday features and bug fixes. Asks you at Plan, Verify.",
+    )
+    expect(lines.some((line) => line.startsWith("ql/watcher"))).toBe(false)
     expect(await mem.ctx.fs.readFile(readmePath(task as NonNullable<typeof task>))).toContain(
       "The pager crashes when the list is empty",
     )
+  })
+
+  // New task's "Automatic": the task is made from the words, and its agent picks the factory for it.
+  test("an App start that leaves the factory to its agent tells it how to pick", () => {
+    const purpose = { kind: "new-task", request: "Wrong tax", type: "bugfix", automatic: true }
+    const start = { agent: "claude-code", purpose, idempotencyKey: "a", allocateTask: true }
+    const read = parseRunStart(start)
+    const prompt = launchPrompt({ agent: "claude-code", purpose: read.purpose } as never)
+    expect(prompt).toContain("qualitylayer factory list --brief")
+    expect(prompt).toContain('task start "<the request>" --type bug --app --factory <id> --why')
+    expect(() => parseRunStart({ ...start, allocateTask: false })).toThrow("to its agent")
   })
 
   test("--planners keeps each extra planner's agent, model and effort with the task", async () => {

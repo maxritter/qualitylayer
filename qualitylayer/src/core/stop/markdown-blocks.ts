@@ -100,13 +100,25 @@ function own(element: Element, options: BlockOptions): string[] {
   return [...blocks(element.childNodes, options), ...pictureOf(element, options)]
 }
 
+/** A line that opens a file of the change: some of them below each other are a list. */
+const opensCode = (node: Node): boolean =>
+  isElement(node) && node.tagName === "p" && attrOf(node, "data-ql-code") !== undefined
+
 /** Blocks one after the other; the words between two of them are a paragraph. */
 export function blocks(nodes: readonly Node[], options: BlockOptions): string[] {
   const parts: string[] = []
   let line: Node[] = []
+  let rows: string[] = []
   const close = () => {
-    parts.push(paragraph(line))
+    const words = paragraph(line)
     line = []
+    if (words.trim() === "") return
+    closeRows()
+    parts.push(words)
+  }
+  const closeRows = () => {
+    parts.push(rows.length > 1 ? rows.map((row) => `- ${row}`).join("\n") : rows.join(""))
+    rows = []
   }
   for (const node of nodes) {
     if (!isBlock(node) && !(isElement(node) && viewOf(node) !== undefined)) {
@@ -114,8 +126,15 @@ export function blocks(nodes: readonly Node[], options: BlockOptions): string[] 
       continue
     }
     close()
-    if (isRead(node as Element)) parts.push(...block(node as Element, options))
+    if (!isRead(node as Element)) continue
+    const own = block(node as Element, options)
+    if (opensCode(node)) rows.push(...own)
+    else {
+      closeRows()
+      parts.push(...own)
+    }
   }
   close()
+  closeRows()
   return parts.filter((part) => part.trim() !== "")
 }

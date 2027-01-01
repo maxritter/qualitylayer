@@ -40,6 +40,18 @@ const READERS = [
   { id: "agents" as const, label: "For agents", icon: <BotIcon aria-hidden="true" /> },
 ]
 
+/** A build without slices leaves a line or two, which the result says as well: no file to read. */
+function isStub({ pages }: Pick<TaskDetail, "pages">, { role }: TaskFile): boolean {
+  const page = role === "implement" ? pages?.find(({ step }) => step === role) : undefined
+  if (page === undefined || (page.slices?.length ?? 0) > 0) return false
+  const text = page.body.replace(/<!--[\s\S]*?-->/g, "").trim()
+  return text.length < 600 && !/^#{2,6} /m.test(text)
+}
+
+/** The steps' files worth opening. */
+export const writtenFiles = (task: Pick<TaskDetail, "files" | "pages">): TaskFile[] =>
+  task.files.filter((file) => file.exists && stepFileOf(file.name) !== null && !isStub(task, file))
+
 export function StepFiles({
   task,
   name,
@@ -60,7 +72,7 @@ export function StepFiles({
   if (shown === null) return null
   const { step, whose } = shown
   const there = (wanted: Step): TaskFile | undefined =>
-    task.files.find(({ role, exists }) => role === wanted && exists)
+    writtenFiles(task).find(({ role }) => role === wanted)
   const written = FILES.filter(({ id }) => there(id) !== undefined)
   const file = there(step)
   return (

@@ -51,6 +51,8 @@ type NewTaskStartOptions = {
   fromPlan: string | undefined
   chosenPlanners: PlannerPick[]
   factory?: FactoryLaunchSelection
+  /** The agent picks the factory. */
+  automatic: boolean
   remembered: PlanningLaunch | undefined
   fileRevision: number
   attempt: React.RefObject<{ key: string; id: string }>
@@ -104,6 +106,7 @@ function newTaskRequest(
     ...(opts.fromPlan !== undefined ? { fromPlan: opts.fromPlan } : {}),
     planners: opts.chosenPlanners,
     ...(opts.factory !== undefined ? { factory: opts.factory } : {}),
+    ...(opts.automatic ? { automatic: true } : {}),
   })
   if (opts.remembered?.agent === opts.own)
     Object.assign(request.settings, {

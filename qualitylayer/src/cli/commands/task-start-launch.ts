@@ -14,6 +14,7 @@ import { withTaskMemory } from "../../task-memory.ts"
 import { textWithLine } from "../output.ts"
 import { withTaskExtras } from "./next.ts"
 import type { ParsedTaskStart } from "./task-start-args.ts"
+import { pickForRunTask } from "./task-start-pick.ts"
 import { requireTaskNamed } from "./task-start-place.ts"
 import { boundRunRefusal, startPlanning } from "./task-start-plan.ts"
 
@@ -87,6 +88,8 @@ export async function startManagedTask(ctx: Ctx, launch: StartLaunch): Promise<R
     ctx,
     [],
     async (bound) => {
+      const picked = await pickForRunTask(bound, launch.input)
+      if (picked !== null) return picked
       // A run bound to a task refuses a new request before any folder is written.
       if (launch.input.source === undefined) {
         const refusal = await boundRunRefusal(bound, launch.request)

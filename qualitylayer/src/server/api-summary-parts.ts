@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { buildStarted } from "../core/done/build.ts"
+import { buildWaits } from "../core/done/build.ts"
 import { ownStageActive } from "../core/factory-runtime/stage-hold.ts"
 import { readDecided } from "../core/gate/decided.ts"
 import { planEdit } from "../core/gate/edit-told.ts"
@@ -13,13 +13,7 @@ import { approvalsOf } from "../core/task/sides.ts"
 import { isTerminal, readmePath, readSession, type Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
 import type { ResolvedFactoryRun } from "../factory-contracts.ts"
-import {
-  buildRunLive,
-  freshHandoverPending,
-  liveReport,
-  planGateLock,
-  planGateWritten,
-} from "./api-summary-helpers.ts"
+import { liveReport, planGateLock, planGateWritten } from "./api-summary-helpers.ts"
 import { closedHow } from "./api-summary-ship.ts"
 import type { Project, TaskSummary } from "./api-types.ts"
 import { cachedDoc, cachedFrontmatter } from "./doc-cache.ts"
@@ -113,7 +107,6 @@ export async function buildReviewGateSummary(
 
 export async function resolveTaskAction(
   ctx: Ctx,
-  project: Project,
   task: Task,
   reviewGate: TaskSummary["gate"],
   factoryRun: ResolvedFactoryRun | null = null,
@@ -127,16 +120,12 @@ export async function resolveTaskAction(
       action: reviewGate.target === "final" ? "final" : reviewGate.locked ? null : "review",
     }
   }
-  const taskKey = `${project.id}~${task.slug}`
   const isApprovedPlanGate =
     reviewGate !== null && reviewGate.target !== "final" && reviewGate.decision === "approved"
   if (task.stage !== "implement" && !(task.stage === "plan" && isApprovedPlanGate)) {
     return { pending, action: null }
   }
-  if (buildRunLive(ctx, taskKey) || freshHandoverPending(ctx, taskKey)) {
-    return { pending, action: null }
-  }
-  return { pending, action: (await buildStarted(ctx, task)) ? null : "implement" }
+  return { pending, action: (await buildWaits(ctx, task)) ? "implement" : null }
 }
 
 export async function buildClosingSummary(ctx: Ctx, task: Task): Promise<TaskSummary["closing"]> {

@@ -8,11 +8,18 @@ import { checkName } from "../factory/stage-words.ts"
 import { excusedChecks, executingCheck } from "../verify/checks.ts"
 import type { StageItem } from "./items.ts"
 import type { FactoryPlace } from "./place.ts"
-import { isSettled, OUTCOME_STATE, recordItem, recordsOf, type Spec } from "./record-items.ts"
+import {
+  idleHere,
+  isSettled,
+  OUTCOME_STATE,
+  recordItem,
+  recordsOf,
+  type Spec,
+} from "./record-items.ts"
 
 type SuiteTask = Pick<
   TaskDetail,
-  "suiteProgress" | "checkProgress" | "stops" | "verifyActivity" | "settledRecords"
+  "suiteProgress" | "checkProgress" | "stops" | "verifyActivity" | "settledRecords" | "notDue"
 >
 
 /** `12 of 40 test files`, while the project's own tests run. */
@@ -59,7 +66,8 @@ function liveItem(
   if (at.outcome)
     return {
       ...row,
-      state: OUTCOME_STATE[at.outcome],
+      // One nobody requires holds nothing up; how much it found stands here with its record.
+      state: at.outcome === "failed" && !step.required ? "done" : OUTCOME_STATE[at.outcome],
       since: at.started,
       ...(at.off ? { word: "Not run" } : {}),
     }
@@ -81,25 +89,21 @@ export function checkItems(task: SuiteTask, { run, stage, attempt }: FactoryPlac
   const steps = (spec.suites?.[stage.suite ?? ""]?.steps ?? []).filter(
     (step) => step.enabled !== false,
   )
-  // One that holds nothing up may not apply here at all: it stands in the list once it reports.
-  const listed = ({ state }: StageItem, step: FactorySuiteStep | undefined) =>
-    state !== "waiting" || step?.onFail !== "evidence-only"
+  // What has nothing to do on this change never stands in the list, so no row of it goes again.
+  const listed = (step: FactorySuiteStep) => !idleHere(task, { run, attempt }, step.id)
   if (live) {
     const running = executingCheck(task.checkProgress)
-    return steps
-      .map((step) => liveItem(spec, step, live, running))
-      .filter((item, at) => listed(item, steps[at]))
+    return steps.filter(listed).map((step) => liveItem(spec, step, live, running))
   }
   // What is known of the latest checks says nothing about an earlier round.
   const newest = run.attempts.findLast((each) => each.stageId === stage.id)
   const excused = newest?.attemptId === attempt?.attemptId ? excusedChecks(task) : null
-  const all = steps.map((step) => {
+  const planned = steps.filter(listed).map((step) => {
     const record = records.findLast((each) => each.stepId === step.id)
     return record
       ? recordedItem(spec, step, record, excused, isSettled(task, attempt, record))
       : liveItem(spec, step, undefined, null)
   })
-  const planned = all.filter((item, at) => listed(item, steps[at]))
   // A record of a check the pinned suite does not name (an older run) is never dropped.
   const known = new Set(steps.map((step) => step.id))
   const rest = records.filter((record) => !known.has(record.stepId))

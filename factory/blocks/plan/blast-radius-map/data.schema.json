@@ -12,14 +12,13 @@
       "maxItems": 24,
       "items": {
         "type": "object",
-        "required": ["surface", "kind", "owner", "effect", "rollback"],
+        "required": ["surface", "kind", "owner", "effect"],
         "additionalProperties": false,
         "properties": {
           "surface": { "type": "string", "minLength": 1, "maxLength": 120 },
           "kind": { "enum": ["service", "consumer", "job", "data", "ui", "config", "external"] },
           "owner": { "type": "string", "minLength": 1, "maxLength": 80 },
-          "effect": { "type": "string", "minLength": 1, "maxLength": 300 },
-          "rollback": { "type": "string", "minLength": 1, "maxLength": 300 }
+          "effect": { "type": "string", "minLength": 1, "maxLength": 300 }
         }
       }
     },

@@ -170,6 +170,44 @@ async function startPinnedRun(ctx: Ctx, task: Task, launchId: string): Promise<v
   if (!started.ok) throw new Error(started.message)
 }
 
+/**
+ * The agent's pick for a task New task left to it: the same task, pinned to that factory. Only before
+ * any work: its Plan file is written anew for the factory.
+ */
+export async function repinTask(
+  ctx: Ctx,
+  repo: RepoRef,
+  task: Task,
+  options: Parameters<typeof resolveTaskLaunch>[2],
+): Promise<Task> {
+  const run = (await resolveTaskLaunch(ctx, repo, options)).factoryRun
+  if (run.factoryId === task.factory?.id) return task
+  const next: NewTask = {
+    ...task,
+    ...pinnedLayout(run),
+    type: factoryTaskType(run, task.type),
+    stage: firstStage(run, false),
+    gateMode: pinnedGateMode(run),
+  }
+  const staged = await stageFactoryPin(ctx, run)
+  const kept = parseDoc(await ctx.fs.readFile(readmePath(task))).frontmatter ?? {}
+  await writeNewPlan(ctx, repo, next, {
+    factory: run.pinnedSpec,
+    frontmatter: {
+      ...kept,
+      type: next.type,
+      stage: next.stage,
+      gate_mode: next.gateMode,
+      ...factoryFields(next.factory),
+    },
+    request: typeof kept.request === "string" ? kept.request : task.title,
+    kind: plansNothing(run) ? "checks" : "agreement",
+  })
+  await startPinnedRun(ctx, next, staged.launchId)
+  await appendEvent(ctx, next, { event: "factory_chosen", factoryId: run.factoryId })
+  return next
+}
+
 export async function createTask(
   ctx: Ctx,
   repo: RepoRef,

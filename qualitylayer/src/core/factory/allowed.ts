@@ -4,7 +4,8 @@
 import type { FactorySpec } from "../../factory-contracts.ts"
 import { byCode } from "../code-order.ts"
 import { ownValue } from "../own-value.ts"
-import { type Definition, type Facts, factsOf, type Held } from "./allowed-facts.ts"
+import { type Definition, type Facts, factsOf } from "./allowed-facts.ts"
+import type { Held } from "./allowed-held.ts"
 
 export type { Definition, Facts } from "./allowed-facts.ts"
 export { factsOf } from "./allowed-facts.ts"

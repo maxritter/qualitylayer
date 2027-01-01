@@ -18,7 +18,7 @@ import {
   validateTypeSources,
 } from "./task-start-sources.ts"
 import { bad, START_USAGE } from "./task-start-usage.ts"
-import { splitWords } from "./task-start-words.ts"
+import { splitWords, whyFlag } from "./task-start-words.ts"
 
 export { START_USAGE }
 
@@ -32,6 +32,8 @@ export type ParsedTaskStart = {
   title: string | undefined
   answers: "terminal" | "app" | undefined
   factoryId?: string
+  /** `--why`: why the agent took this factory; it stands on the task. */
+  why?: string
   /** `--param <key>=<value>`, repeatable: this task's own factory parameters. */
   params: string[]
   gateMode: GateMode | undefined
@@ -144,6 +146,7 @@ function validateTaskStartFlags(
 const isFactoryTaskType = (type: string | true | undefined) => type !== "chat" && type !== "review"
 
 function parseFactoryAndGates(flags: Record<string, string | true>): Result<{
+  why: string | undefined
   factoryId: string | undefined
   gateMode: GateMode | undefined
   finalLetGo: boolean
@@ -161,7 +164,10 @@ function parseFactoryAndGates(flags: Record<string, string | true>): Result<{
   if (rawGates !== undefined && !TASK_GATES.includes(String(rawGates)))
     return bad(`--gates must be one of ${TASK_GATES.join(", ")}. ${START_USAGE}`)
   const finalLetGo = rawGates === "none"
+  const why = whyFlag(flags)
+  if (!why.ok) return why
   return ok({
+    why: why.data,
     factoryId: typeof factoryId === "string" ? factoryId : undefined,
     gateMode: finalLetGo ? "autonomous" : (rawGates as GateMode | undefined),
     finalLetGo,
@@ -186,11 +192,12 @@ export async function parseTaskStartArgs(
     "planners",
     "gates",
     "factory",
+    "why",
     "card",
   ])
   const chosen = parseFactoryAndGates(flags)
   if (!chosen.ok) return chosen
-  const { factoryId, gateMode, finalLetGo } = chosen.data
+  const { factoryId, why, gateMode, finalLetGo } = chosen.data
   const said = positional.join(" ").trim()
   const checked = validateTaskStartFlags(said, flags)
   if (!checked.ok) return checked
@@ -209,6 +216,7 @@ export async function parseTaskStartArgs(
     asked,
     typed,
     ...(factoryId ? { factoryId: factoryId.trim() } : {}),
+    ...(why ? { why } : {}),
     params,
     planners: checked.data.planners,
     plan: flags.plan === true,

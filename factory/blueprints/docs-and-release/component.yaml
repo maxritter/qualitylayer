@@ -5,6 +5,7 @@ version: 1.0.0
 title: Docs and release
 description: For docs and a changelog that match a change. Copy, links and pictures are checked before you sign off.
 icon: book-open-check
+group: upkeep
 license: Apache-2.0
 compat:
   ofs: "0.2.0"

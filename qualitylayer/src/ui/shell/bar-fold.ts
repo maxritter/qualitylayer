@@ -8,8 +8,8 @@ export type Piece = { from: number; to: number; words: string | null }
 
 type Step = Pick<StageTab, "tone" | "skipped">
 
-/** The line between two steps, and the room a counted menu takes. */
-export const LINK = 22
+/** The line between two steps, shorter before any of them gives up its name, and the room a counted menu takes. */
+export const LINK = { wide: 22, tight: 12 }
 const CHIP = 92
 
 const over = ({ tone, skipped }: Step) => tone === "done" || skipped === true
@@ -36,7 +36,7 @@ function piecesOf(steps: readonly Step[], folded: ReadonlySet<number>): Piece[] 
 
 const widthOf = (pieces: readonly Piece[], widths: readonly number[]) =>
   pieces.reduce((sum, { from, words }) => sum + (words === null ? (widths[from] ?? 0) : CHIP), 0) +
-  Math.max(0, pieces.length - 1) * LINK
+  Math.max(0, pieces.length - 1) * LINK.tight
 
 /** One folded step alone is shown by its name again, where that fits. */
 function withoutSingles(
@@ -76,5 +76,5 @@ export function foldSteps(
   return withoutSingles(steps, folded, widths, room)
 }
 
-export const fitsWhole = (widths: readonly number[], room: number) =>
-  widths.reduce((a, b) => a + b, 0) + Math.max(0, widths.length - 1) * LINK <= room
+export const fitsWhole = (widths: readonly number[], room: number, link: number) =>
+  widths.reduce((a, b) => a + b, 0) + Math.max(0, widths.length - 1) * link <= room

@@ -26,6 +26,7 @@ import { Choice, type Option } from "./PanelControls.tsx"
 import { PageRow } from "./PanelPage.tsx"
 import { Differs, Refused, Row, Words } from "./PanelParts.tsx"
 import { Setting } from "./PanelSetting.tsx"
+import { PanelWays } from "./PanelWays.tsx"
 import type { PanelModel } from "./panel-model.ts"
 import { asksPerson, goesOn, stageRows, startsFresh } from "./panel-rows.ts"
 import { memoryLines } from "./panel-words.ts"
@@ -36,7 +37,7 @@ function Session({ model, stage }: Props) {
   const { session } = stageRows(model.spec, stage.id)
   if (session) return <Setting row={session} model={model} />
   return startsFresh(stage) ? (
-    <Row icon={<RefreshCwIcon size={15} aria-hidden="true" />} name="Session">
+    <Row icon={<RefreshCwIcon size={15} aria-hidden="true" />} name="Session" yaml="session">
       <Words>Fresh</Words>
     </Row>
   ) : null
@@ -46,7 +47,11 @@ function Stops({ model, stage }: Props) {
   const { approval } = stageRows(model.spec, stage.id)
   if (approval) return <Setting row={approval} model={model} />
   return (
-    <Row icon={<HandIcon size={15} aria-hidden="true" />} name="Your approval">
+    <Row
+      icon={<HandIcon size={15} aria-hidden="true" />}
+      name="Your approval"
+      yaml={asksPerson(stage) ? "gates" : undefined}
+    >
       <Words>{asksPerson(stage) ? "Always" : goesOn(model.spec, stage)}</Words>
     </Row>
   )
@@ -114,6 +119,7 @@ function Memory({ model, stage }: Props) {
     <Row
       icon={<BrainIcon size={15} aria-hidden="true" />}
       name="Memory"
+      yaml="memory"
       hint={summary}
       extra={
         rule ? (
@@ -173,6 +179,7 @@ export function PanelStage({ model, stage, onSaved }: Props & { onSaved: () => v
   const shown = { model, stage }
   return (
     <>
+      <PanelWays model={model} ways={stage.to} />
       <Who {...shown} onSaved={onSaved} />
       <section className="fac-pan-group" aria-label="Session and approval">
         <Session {...shown} />

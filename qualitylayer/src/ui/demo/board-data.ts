@@ -1,6 +1,7 @@
 // The demo Board's seed: the example project's ideas, sources and activity.
 
 import { lastingDoc } from "../../core/artifact/format.ts"
+import type { PartLive } from "../../core/board/progress-pull.ts"
 import type { BoardCard, BoardContext, BoardState } from "../../core/board/types.ts"
 import { DEMO_BOARD_PLANS } from "./board-plans.ts"
 import { OLDER_WORK, shippedOn } from "./shipped-work.ts"
@@ -48,6 +49,35 @@ const minutesAgo = (minutes: number) => Date.now() - minutes * 60_000
 
 const shipped = (id: number, title: string, days: number, patch: Partial<BoardCard>) =>
   card(id, title, { state: "shipped", ...shippedOn(days), ...patch })
+
+const part = (id: number, title: string, patch: Partial<BoardCard>) =>
+  card(id, title, { partOf: "B-30", state: "scheduled", ...patch })
+
+const merged: PartLive = {
+  pull: { url: "https://github.com/acme/payments/pull/431", number: 431, state: "merged" },
+}
+
+/** The parts of one large change, one of them in another repository. */
+const NEW_BANK: BoardCard[] = [
+  part(31, "Speak to the new bank", {
+    ...shippedOn(1),
+    state: "shipped",
+    landed: true,
+    live: merged,
+  }),
+  part(32, "Write each payment to both", {
+    ...{ state: "active", stage: "implement", status: "Building" },
+    agent: "claude-code",
+    dependsOn: ["B-31"],
+  }),
+  part(33, "Show the new bank at checkout", {
+    ...{ state: "active", stage: "implement", status: "Building" },
+    repository: "web",
+    dependsOn: ["B-31"],
+  }),
+  part(34, "Compare both for a week", { dependsOn: ["B-32", "B-33"] }),
+  part(35, "Switch the old bank off", { dependsOn: ["B-34"] }),
+]
 
 const EXAMPLE_CARDS: BoardCard[] = [
   card(24, "Export a month of invoices at once", {
@@ -109,6 +139,13 @@ const EXAMPLE_CARDS: BoardCard[] = [
     agent: "claude-code",
     context: [payment, ...DEMO_BOARD_PLANS.slice(1)],
   }),
+  card(30, "Move payments to the new bank", {
+    state: "active",
+    agent: "claude-code",
+    stage: "implement",
+    status: "Building",
+  }),
+  ...NEW_BANK,
   card(17, "Webhook retries", {
     state: "active",
     task: "webhook",

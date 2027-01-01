@@ -11,6 +11,7 @@ export function Row({
   extra,
   under,
   id,
+  yaml,
   children,
 }: {
   icon: ReactNode
@@ -22,6 +23,8 @@ export function Row({
   under?: ReactNode
   /** The parameter the row sets. */
   id?: string
+  /** The key that says the same in the factory's file. */
+  yaml?: string | undefined
   children?: ReactNode
 }) {
   return (
@@ -29,6 +32,7 @@ export function Row({
       <span className="fac-pan-name">
         {icon}
         <span>{name}</span>
+        {yaml ? <code className="fac-pan-key">{yaml}</code> : null}
         {hint ? <InfoHint text={hint} label={name} /> : null}
         {extra}
       </span>

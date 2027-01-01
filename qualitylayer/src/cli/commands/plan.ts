@@ -17,8 +17,7 @@ const USAGE =
   'usage: qualitylayer plan amend --by agent --note "<what changed and why>" · plan amend --by user --asked "<the person\'s exact words>" [--note "<the same as a sentence somebody can check>"] (a change the person asked for or agreed to, in this chat or in the App, is approved with that)'
 
 async function amendCmd(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
-  // Until version 17: `--for` and `--because` of a session started with 16.0 are read and not used.
-  const { flags } = parseArgs(rest, ["by", "note", "for", "because", "asked"])
+  const { flags } = parseArgs(rest, ["by", "note", "asked"])
   const by = flags.by
   const asked = by === "user" && typeof flags.asked === "string" ? flags.asked : undefined
   // A wish needs no other words than the person's own.

@@ -1,6 +1,6 @@
 // The factory drawn as a column of stages between Start and End, with the lines between them.
 import { CheckCircle2Icon, LaptopIcon, PlusIcon } from "lucide-react"
-import { useRef } from "react"
+import { useMemo, useRef } from "react"
 import type { FactorySpec } from "../../../factory-contracts.ts"
 import type { DrawnStage } from "../draft-marks.ts"
 import { plural, stageActiveTriggers } from "../factory-helpers.ts"
@@ -8,7 +8,9 @@ import { triggerIcon } from "../factory-icons.ts"
 import type { ShownRun } from "../run-status.ts"
 import { BlueprintStage } from "./BlueprintStage.tsx"
 import type { EdgeSvg } from "./edge-routes.ts"
+import { foldShortForm, heldWords, holderOf } from "./fold.ts"
 import { useBlueprintEdges } from "./use-blueprint-edges.ts"
+import "./blueprint.css"
 
 function collectRunsByStage(
   spec: FactorySpec,
@@ -21,8 +23,9 @@ function collectRunsByStage(
       doneCount += 1
       continue
     }
-    const target = run.executingStageId ?? spec.blueprint.stageOrder[0]
-    if (!target) continue
+    const at = run.executingStageId ?? spec.blueprint.stageOrder[0]
+    if (!at) continue
+    const target = holderOf(spec, at)
     const list = byStage.get(target) ?? []
     list.push(run)
     byStage.set(target, list)
@@ -99,12 +102,14 @@ function EdgeLines({
             d={e.d}
             data-kind={e.kind}
             data-active={e.active ? "true" : undefined}
+            data-way={e.kind === "branch" ? e.pill?.way : undefined}
           />
           <path
             className="fac-bp-arrow"
             d={e.arrow}
             data-kind={e.kind === "loop" ? "loop" : undefined}
             data-active={e.active ? "true" : undefined}
+            data-way={e.kind === "branch" ? e.pill?.way : undefined}
           />
         </g>
       ))}
@@ -129,6 +134,8 @@ function EdgePills({
             type="button"
             className="fac-bp-epill"
             data-kind={pill.kind}
+            data-way={pill.way}
+            title={pill.way ? pill.text : undefined}
             style={{ left: pill.x, top: pill.y }}
             onClick={() => onSelectStage(pill.stageId)}
           >
@@ -213,8 +220,20 @@ export function BlueprintGraph({
   onOpenAutomations: () => void
 }) {
   const graphRef = useRef<HTMLDivElement | null>(null)
-  const { edges, width, height } = useBlueprintEdges(graphRef, spec, selectedStageId)
+  // A short form's checks and review stand on their stage, as the factory's file writes them.
+  const folded = useMemo(() => foldShortForm(spec), [spec])
+  const selected = selectedStageId === null ? null : holderOf(spec, selectedStageId)
+  const { edges, width, height } = useBlueprintEdges(graphRef, folded, selected)
   const { byStage, doneCount } = collectRunsByStage(spec, runs)
+  const drawnOwn = stages.filter(({ id }) => holderOf(spec, id) === id)
+  /** What a draft does to a stage's checks is a change of that stage. */
+  const drawn = drawnOwn.map((entry): DrawnStage => {
+    const held = stages.some(
+      (part) => part.id !== entry.id && part.mark && holderOf(spec, part.id) === entry.id,
+    )
+    const stage = folded.blueprint.stages[entry.id] ?? entry.stage
+    return { ...entry, stage, ...(held && !entry.mark ? { mark: "changed" as const } : {}) }
+  })
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: background click mirrors "All stages"; every node stays a button
@@ -222,6 +241,8 @@ export function BlueprintGraph({
       className="fac-bp"
       role="presentation"
       ref={graphRef}
+      // A way that skips ahead runs beside the stages and needs the room.
+      data-side={edges.some(({ kind }) => kind === "branch") || undefined}
       data-testid="factory-blueprint-graph"
       onClick={(e) => {
         const hit = (e.target as HTMLElement).closest("button, a, input, textarea, select")
@@ -234,14 +255,15 @@ export function BlueprintGraph({
 
       <ol className="fac-bp-list">
         <StartNode />
-        {stages.map((drawn) => (
+        {drawn.map((entry) => (
           <BlueprintStage
-            key={drawn.id}
-            spec={spec}
-            drawn={drawn}
-            runs={byStage.get(drawn.id) ?? []}
-            selectedStageId={selectedStageId}
-            highlighted={highlightedStageId === drawn.id}
+            key={entry.id}
+            spec={folded}
+            drawn={entry}
+            goes={heldWords(spec, folded, entry.id)}
+            runs={byStage.get(entry.id) ?? []}
+            selectedStageId={selected}
+            highlighted={highlightedStageId === entry.id}
             onSelectStage={onSelectStage}
           />
         ))}

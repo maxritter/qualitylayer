@@ -1,0 +1,25 @@
+# ql/blueprint/issue-sorting: one short answer to a labelled issue; nothing is posted.
+schemaVersion: "0.2.0"
+name: Issue sorting
+description: "When an issue gets the label needs-sorting, a short answer you can send: what kind it is, whether it is a double, what is missing. Nothing is posted."
+repositories: []
+workerDefaults: { model: ql/role }
+
+x-qualitylayer:
+  profile: 1
+  kind: automation
+  icon: message-square-reply
+  triggers: { missed: coalesce, overlap: skip, minPlanLeftPercent: 10, dispatchMode: run-log }
+
+blueprint:
+  worker: lead
+  start: { to: sort }
+  stages:
+    sort:
+      displayName: Sort
+      worker: lead
+      prompt: { file: stages/sort.md }
+      inputs: The labelled issue.
+      outputs: One short answer the person can send, in this factory's Runs tab.
+      to: end
+      x-qualitylayer: { icon: message-square-reply, session: { start: fresh, writes: none }, memory: read-only }

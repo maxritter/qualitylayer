@@ -74,8 +74,13 @@ function newTaskPrompt(input: LaunchSpecInput, purpose: NewTaskPurpose): string 
   const invocation = agentInvocation(input.agent, input.answers)
   if (purpose.type === "review")
     return `${invocation} start review: ${request === "" ? "the current branch" : request}`
-  return `${invocation} ${purpose.type === "chat" ? "start chat:" : "plan"} ${request}`
+  const asked = `${invocation} ${purpose.type === "chat" ? "start chat:" : "plan"} ${request}`
+  return purpose.automatic ? `${asked}\n\n${pickFactory(purpose)}` : asked
 }
+
+/** What an agent does where New task left the factory to it: its task stands on the default until then. */
+const pickFactory = ({ type, from }: NewTaskPurpose): string =>
+  `No factory is chosen yet. Before anything else, pick the one that fits from \`qualitylayer factory list --brief\` and put the task on it with \`qualitylayer task start "<the request>"${type === "bugfix" ? " --type bug" : ""}${from ? ` --from ${from}` : ""} --app --factory <id> --why "<one sentence: why this one>"\`.`
 
 /** The prompt for the run's purpose alone, before any attached files. */
 function purposePrompt(input: LaunchSpecInput): string {

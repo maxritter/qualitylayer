@@ -24,16 +24,9 @@ export type SharedPage = LastVersion & {
   opened?: string
   /** The shared plan that brought this design, by the plan's lineage. */
   from?: string
-  /**
-   * `vetted`: its folder was looked through for files an agent takes instructions from. `renamed`: those
-   * that came with it, by their name then; `unsure`: those that may have, and stand there still.
-   */
   received?: {
     at: number
     comments: SharedComment[]
-    vetted?: true
-    renamed?: string[]
-    unsure?: string[]
     /** The folder of the version before, whose name no version is put under any more. */
     beside?: string
     /** It is being written now, or that broke off. */
@@ -75,7 +68,7 @@ export async function sharingProjects(ctx: Ctx): Promise<string[]> {
 
 const TEXTS = ["page", "title", "content"] as const
 
-type StoredPage = Omit<SharedPage, "links"> & { links?: unknown; link?: unknown; linked?: unknown }
+type StoredPage = Omit<SharedPage, "links"> & { links?: unknown }
 
 const isPage = (value: unknown): value is StoredPage => {
   const page = value as Partial<SharedPage> | null
@@ -84,11 +77,6 @@ const isPage = (value: unknown): value is StoredPage => {
     typeof page?.at === "number" &&
     typeof page.lineage?.id === "string"
   )
-}
-
-function readPage(stored: StoredPage, now: number): SharedPage {
-  const { link: _link, linked: _linked, ...page } = stored
-  return { ...page, links: linksOf(stored, now) }
 }
 
 export async function sharedPages(ctx: Ctx, repoId: string): Promise<SharedPage[]> {
@@ -100,7 +88,7 @@ export async function sharedPages(ctx: Ctx, repoId: string): Promise<SharedPage[
     .catch(() => null)
   if (saved?.v !== 1 || !Array.isArray(saved.pages)) return []
   const now = ctx.clock.now()
-  return saved.pages.filter(isPage).map((page) => readPage(page, now))
+  return saved.pages.filter(isPage).map((page) => ({ ...page, links: linksOf(page.links, now) }))
 }
 
 export const sharedPage = async (ctx: Ctx, repoId: string, page: string) =>
@@ -186,24 +174,6 @@ export const markDeleting = (ctx: Ctx, repoId: string, id: string): Promise<void
 
 export const forgetLink = (ctx: Ctx, repoId: string, id: string): Promise<void> =>
   eachLink(ctx, repoId, id, () => [])
-
-/** The folder of a received page was looked through, with this result. */
-export const markVetted = (
-  ctx: Ctx,
-  repoId: string,
-  name: string,
-  { renamed, unsure }: { renamed: readonly string[]; unsure: readonly string[] },
-): Promise<void> =>
-  change(ctx, repoId, (pages) =>
-    pages.map((page) => {
-      if (page.page !== name || page.received === undefined) return page
-      const more = {
-        ...(renamed.length > 0 ? { renamed: [...renamed] } : {}),
-        ...(unsure.length > 0 ? { unsure: [...unsure] } : {}),
-      }
-      return { ...page, received: { ...page.received, vetted: true, ...more } }
-    }),
-  )
 
 const linksAt = (pages: SharedPage[], name: string) =>
   pages.find((each) => each.page === name)?.links

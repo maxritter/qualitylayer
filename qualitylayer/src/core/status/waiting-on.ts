@@ -1,8 +1,9 @@
 import type { Ctx } from "../../ctx.ts"
 import { folderDoc } from "../docs/names.ts"
+import { buildWaits } from "../done/build.ts"
 import { HELPER_FRESH_MS } from "../estimate.ts"
 import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
-import { stageBlocked, stageGateHold } from "../factory-runtime/stage-hold.ts"
+import { ownStageActive, stageBlocked, stageGateHold } from "../factory-runtime/stage-hold.ts"
 import { isAutonomousBuildStage } from "../flow.ts"
 import type { GateFile } from "../gate/gate.ts"
 import type { Activity } from "../helpers.ts"
@@ -109,20 +110,23 @@ function sessionWait(ctx: Ctx, session: Session | null): WaitingOn | null {
   return waiting("agent", session.state === "busy" ? "working" : "continuation", session.since)
 }
 
-async function buildPrerequisiteWait(
-  ctx: Ctx,
-  task: Task,
-  needs: NeedsList,
-  awaitingBuildStart: (ctx: Ctx, task: Task) => Promise<boolean>,
-): Promise<WaitingOn | null> {
+/** The stage itself waits for the person: for the decision of a factory's own stage, or for a build nobody took. */
+export async function stageWait(ctx: Ctx, task: Task): Promise<WaitingOn | null> {
+  const run =
+    task.layout === "factory-v1"
+      ? await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
+      : null
+  if (stageGateHold(run) ?? stageBlocked(run))
+    return waiting("person", "stage_decision", run?.updatedAt ?? null)
+  const builds = task.stage === "implement" && !ownStageActive(run)
+  return builds && (await buildWaits(ctx, task)) ? waiting("person", "build_start") : null
+}
+
+async function prerequisiteWait(ctx: Ctx, task: Task, needs: NeedsList): Promise<WaitingOn | null> {
   if (task.stage === "abandoned") return waiting("none", "stopped")
   if (task.stage === "shipped") return null
-  if (task.layout === "factory-v1") {
-    const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
-    if (stageGateHold(run) ?? stageBlocked(run))
-      return waiting("person", "stage_decision", run?.updatedAt ?? null)
-  }
-  if (await awaitingBuildStart(ctx, task)) return waiting("person", "build_start")
+  const stage = await stageWait(ctx, task)
+  if (stage !== null) return stage
   const need = openNeeds(needs).find((one) => one.waiting !== null)
   return need ? waiting("person", "prerequisite", need.waiting) : null
 }
@@ -136,10 +140,8 @@ export async function resolveWaitingOn(params: {
   needs: NeedsList
   session: Session | null
   activities: Activity[]
-  awaitingBuildStart: (ctx: Ctx, task: Task) => Promise<boolean>
 }): Promise<WaitingOn> {
-  const { ctx, task, archived, gate, question, needs, session, activities, awaitingBuildStart } =
-    params
+  const { ctx, task, archived, gate, question, needs, session, activities } = params
   if (archived) return waiting("none", "archived")
   if (question === null && openNeeds(needs).length === 0) {
     const due = await pageDue(ctx, task, session)
@@ -147,7 +149,7 @@ export async function resolveWaitingOn(params: {
   }
   const pre =
     (await gateOrQuestionWait(ctx, task, gate, question, session)) ??
-    (await buildPrerequisiteWait(ctx, task, needs, awaitingBuildStart)) ??
+    (await prerequisiteWait(ctx, task, needs)) ??
     (await permissionWait(ctx, task))
   if (pre) return pre
   if (task.stage === "shipped") return waiting("none", "workflow_complete")

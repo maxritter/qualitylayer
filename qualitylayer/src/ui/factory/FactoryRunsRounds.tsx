@@ -1,6 +1,6 @@
 // An opened run: who started it, what built, what each round of a check or review found, and how it
 // ended. A card each, in the order of the factory's stages.
-import { FlagIcon, PlayIcon } from "lucide-react"
+import { ArrowRightIcon, FlagIcon, PlayIcon } from "lucide-react"
 import type { CSSProperties, ReactElement, ReactNode } from "react"
 import { roundReason, sentBack } from "../../core/factory-runs/rounds.ts"
 import type { FactoryRunRow, FactorySpec, StageAttemptRecord } from "../../factory-contracts.ts"
@@ -43,6 +43,32 @@ function Card({
         <span>{name}</span>
       </div>
       {children}
+    </div>
+  )
+}
+
+const nameOf = (spec: FactorySpec, id: string): string =>
+  spec.blueprint.stages[id]?.displayName ?? (id === "__end__" ? "End" : roleName(id))
+
+/** The way in words this attempt was ended with; null for a way the factory takes by itself. */
+function wayOf(spec: FactorySpec, { stageId, transitionTaken }: StageAttemptRecord) {
+  if (!transitionTaken) return null
+  const { to, reason } = transitionTaken
+  const taken = spec.blueprint.stages[stageId]?.to.find(
+    (edge) => edge.choice && (edge.stage === "end" ? "__end__" : edge.stage) === to,
+  )
+  return taken ? { to, reason } : null
+}
+
+/** Which way was taken, and the sentence recorded for it. */
+function Way({ spec, to, reason }: { spec: FactorySpec; to: string; reason: string }) {
+  return (
+    <div data-testid="way-taken">
+      <p className="fac-cell-inline">
+        <ArrowRightIcon size={13} role="img" aria-label="Way taken to" />
+        <strong>{nameOf(spec, to)}</strong>
+      </p>
+      <p className="fac-note">{reason}</p>
     </div>
   )
 }
@@ -124,15 +150,22 @@ function StageCard({
           <p className="fac-note">{ms > 0 ? formatDuration(ms) : "Running"}</p>
         </>
       )}
+      {own.map((index) => {
+        const attempt = run.attempts[index]
+        const way = attempt && wayOf(spec, attempt)
+        return way ? <Way key={attempt.attemptId} spec={spec} {...way} /> : null
+      })}
     </Card>
   )
 }
 
-/** The stages worth a card: the one that built, and every one that sent work back. */
+/** The stages worth a card: the one that built, and every one that sent work back or picked a way. */
 function shownStages(spec: FactorySpec, { attempts }: FactoryRunRow): string[] {
   const worth = attempts.filter(
     (attempt, index) =>
-      spec.blueprint.stages[attempt.stageId]?.surface === "build" || sentBack(attempts, index),
+      spec.blueprint.stages[attempt.stageId]?.surface === "build" ||
+      sentBack(attempts, index) ||
+      wayOf(spec, attempt) !== null,
   )
   return [...new Set(worth.map((attempt) => attempt.stageId))]
 }
@@ -161,6 +194,7 @@ export function FactoryRunsRounds({
           <strong>{by}</strong>
         </p>
         <p className="fac-note">{formatDateTimeLocal(run.createdAt)}</p>
+        {run.startTaken ? <Way spec={spec} {...run.startTaken} /> : null}
       </Card>
       {shownStages(spec, run).map((stageId) => (
         <StageCard key={stageId} spec={spec} run={run} stageId={stageId} />

@@ -15,15 +15,17 @@ import { useTurnSnapshot } from "../../turn/projection.ts"
 import { useStepsNow } from "../context.ts"
 import { StageBlockedCard } from "../factory/StageBlockedCard.tsx"
 import { BuildPage } from "../implement/BuildPage.tsx"
-import { buildNow } from "../implement/build-now.ts"
+import { type BuildNow, buildNow } from "../implement/build-now.ts"
+import { checkNow } from "../implement/check-now.ts"
 import { WorkLead } from "../implement/WorkNow.tsx"
 import { StageFrame, type StageFrameProps } from "../StageFrame.tsx"
 import { StageCard } from "../stage-card/StageCard.tsx"
-import { CheckPage } from "./CheckPage.tsx"
+import { StagesBefore } from "../stage-card/StagesBefore.tsx"
 import type { StageItems } from "./items.ts"
 import { agentsOn, factoryPlace, isCurrent, placeKey, type StagePlace } from "./place.ts"
 import { StageList } from "./StageList.tsx"
 import { stageItemsOf } from "./stage-items.ts"
+import { WorkPage } from "./WorkPage.tsx"
 
 export type StageProgressProps = {
   task: TaskDetail
@@ -35,16 +37,18 @@ export type StageProgressProps = {
   api?: Api | undefined
   reload?: (() => void) | undefined
   live?: StepLive | undefined
+  /** Opens another step of the task. */
+  onOpenStage?: ((stageId: string) => void) | undefined
 }
 
 /** What the agent does now, in its own words: the first thing on every page of a step it works on. */
-function Lead({ task, view, now }: Pick<StageProgressProps, "task" | "view"> & { now: number }) {
+function useLead(task: TaskDetail, view: StagePlace, now: number): BuildNow | null {
   const at = buildNow(task, view, now, false)
   const questions = useTurnSnapshot(task.id)?.questions ?? []
   const there = useAskedThere(task, questions)
   // The question above says who waits for whom: nobody works meanwhile.
   if (questions.length > 0 && there) return null
-  return at?.state === "working" || at?.asks ? <WorkLead at={at} /> : null
+  return at?.state === "working" || at?.asks ? at : null
 }
 
 /** A session that stopped has its one line with Continue, where no other column draws it. */
@@ -78,15 +82,29 @@ function StageItemsBody({
   task,
   view,
   now,
-}: Pick<StageProgressProps, "task" | "view"> & { now: number }) {
+  onOpenStage,
+}: Pick<StageProgressProps, "task" | "view" | "onOpenStage"> & { now: number }) {
   const { title, items } = useSteadyItems(task, view, now)
+  const lead = useLead(task, view, now)
   if (view.surface === "verify")
-    return <CheckPage task={task} place={view} list={{ title, items }} now={now} />
-  const place = view.surface === "stage" ? factoryPlace(view) : null
-  if (place !== null)
+    return (
+      <WorkPage
+        task={task}
+        at={checkNow(task, view, items, now)}
+        list={{ title, items }}
+        now={now}
+      />
+    )
+  const place = factoryPlace(view)
+  if (place !== null && lead !== null && view.surface !== "plan")
+    return (
+      <WorkPage task={task} at={lead} list={{ title, items }} now={now} own>
+        <StagesBefore task={task} place={place} last={3} onOpen={onOpenStage} />
+      </WorkPage>
+    )
+  if (place !== null && view.surface === "stage")
     return (
       <>
-        <Lead task={task} view={view} now={now} />
         <StageList title={title} items={items} now={now} />
         <StageCard task={task} view={view} place={place} />
       </>
@@ -101,7 +119,7 @@ function StageItemsBody({
     )
   return (
     <>
-      <Lead task={task} view={view} now={now} />
+      {lead === null ? null : <WorkLead at={lead} />}
       <StageList title={title} items={items} now={now} />
     </>
   )
@@ -146,7 +164,7 @@ export function StageProgress(props: StageProgressProps): ReactElement {
       {view.surface === "build" ? (
         <BuildPage task={task} place={view} now={now} document={document} live={live} />
       ) : (
-        <StageItemsBody task={task} view={view} now={now} />
+        <StageItemsBody task={task} view={view} now={now} onOpenStage={props.onOpenStage} />
       )}
     </StageFrame>
   )

@@ -34,7 +34,10 @@ export function factoryFacts(task: TaskDetail) {
   return {
     name,
     note: standard ? name : [name, ...stages].join(", "),
-    about: [originOf(task, standard), ...stages].join(" · "),
+    // Why the agent took it (`task start --why`), ahead of where it comes from.
+    about: [task.factory?.why?.replace(/[.\s]+$/, ""), originOf(task, standard), ...stages]
+      .filter(Boolean)
+      .join(" · "),
     classic: false,
     address,
   }

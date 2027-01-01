@@ -35,13 +35,13 @@ import { DRAFT_USAGE, handleDraft } from "./factory-draft-cmds.ts"
 import { handleCheckIgnore, handleMigrate } from "./factory-maintain.ts"
 import { handlePlan, PLAN_USAGE } from "./factory-plan.ts"
 import { handleRuns } from "./factory-runs.ts"
-import { handleShow } from "./factory-show.ts"
+import { handleBrief, handleShow } from "./factory-show.ts"
 import { handleTriggers, TRIGGERS_USAGE } from "./factory-trigger-cmds.ts"
 import { handleValidate, VALIDATE_USAGE } from "./factory-validate.ts"
 import { RETRY_USAGE, retryStageCmd } from "./stage-decide.ts"
 
 const SUB_USAGES: Readonly<Record<string, string>> = {
-  list: "qualitylayer factory list [--scope all|builtin|repo] [--json]",
+  list: "qualitylayer factory list [--brief | --scope all|builtin|repo] [--json]",
   show: "qualitylayer factory show [ref] [--json]",
   defaults:
     'qualitylayer factory defaults get | set <key>=<value>... | reset [--project <path>] [--asked "<the person\'s words>"] [--json]',
@@ -85,6 +85,7 @@ function formatFactoryListTable(entries: readonly FactoryDiscoveryEntry[]): stri
  * person's and every registered repository's (`all`).
  */
 async function handleList(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  if (args.includes("--brief")) return handleBrief(ctx)
   const listScope = flagValue(args, "--scope")
   if (listScope !== undefined && !["all", "builtin", "repo"].includes(listScope))
     return bad(`--scope must be all, builtin or repo (got "${listScope}")`)

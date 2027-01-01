@@ -1,0 +1,51 @@
+# ql/blueprint/red-check: a failed check on a pull request, fixed at its cause or explained.
+schemaVersion: "0.2.0"
+name: Red check
+description: "When a pull request's checks failed, the cause is found and fixed in one change, or you read why it is not the code."
+repositories: []
+workerDefaults: { model: ql/role }
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  icon: circle-x
+  pr: { forge: github, create: { gate: publish, confirm: per-run }, merge: never, watch: { mode: true } }
+
+blueprint:
+  worker: lead
+  start: { to: look }
+  stages:
+    look:
+      displayName: Find the Cause
+      worker: lead
+      prompt: { file: stages/look.md }
+      outputs: The cause of the failed check, with the line of its log that shows it.
+      to:
+        - { stage: fix, when: The code causes the failure. }
+        - { stage: verify, when: "Nothing to do: the failure is not the code's." }
+      x-qualitylayer: { icon: scan-search, session: { writes: none } }
+    fix:
+      displayName: Fix
+      worker: lead
+      prompt: { file: stages/fix.md }
+      outputs: One change after which the failed check passes here.
+      to: verify
+      x-qualitylayer: { surface: build, checks: [project-checks], rounds: 3 }
+    verify:
+      displayName: Result
+      worker: lead
+      prompt: { file: stages/verify.md }
+      outputs: One change that fixes the check, or why it is not the code.
+      gates:
+        final:
+          prompt: Review why the check failed and what fixes it.
+          outputs: Approve, or say what to change.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show repository, branch, commits, reviewers, and the exact title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - { stage: fix, when: The person asked for a change., x-qualitylayer: { fact: gate.changes-requested, gate: final } }
+        - { stage: end, when: The person approved the result., x-qualitylayer: { fact: gate.approved, gate: final } }

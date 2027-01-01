@@ -5,6 +5,7 @@ version: 1.0.0
 title: Feature delivery
 description: For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change.
 icon: rocket
+group: build
 license: Apache-2.0
 compat:
   ofs: "0.2.0"

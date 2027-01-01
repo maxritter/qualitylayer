@@ -16,6 +16,7 @@ import { checkoutIdOf } from "../factory-runtime/paths.ts"
 import { computeRecordTreeDigest, type RawTreeFile, readRepoFolder } from "./components/digest.ts"
 import { builtinComponentMap, repoFolderNames } from "./components/resolve.ts"
 import { contentDigestOf, withComponents } from "./content-digest.ts"
+import { given } from "./document-values.ts"
 import { computeGitVisibility } from "./git-visibility.ts"
 import {
   type FactoryFolder,
@@ -167,7 +168,7 @@ export async function discoverFactoriesForCheckout(
       checkoutRoot,
       scope,
     })
-    const preview = builtinComponentMap().get(`ql/blueprint/${name}`)?.descriptor.preview
+    const { preview, group } = builtinComponentMap().get(`ql/blueprint/${name}`)?.descriptor ?? {}
     entries.push({
       id: `ql/${name}`,
       name: standardValidated.spec.name,
@@ -175,7 +176,7 @@ export async function discoverFactoriesForCheckout(
         ? { description: standardValidated.spec.description }
         : {}),
       builtIn: true,
-      ...(preview ? { preview } : {}),
+      ...given({ preview, group }),
       kind: standardValidated.spec.kind,
       ...(standardValidated.spec.background ? { background: true as const } : {}),
       taskTypes: standardValidated.spec.taskTypes,

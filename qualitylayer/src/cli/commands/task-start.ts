@@ -10,7 +10,7 @@ import { validatePlanners } from "../../core/review/planners.ts"
 import { installedAgents } from "../../core/review/vendors.ts"
 import type { Said } from "../../core/run/person-asked.ts"
 import { outsideAgentSession } from "../../core/task/binding.ts"
-import { appendEvent } from "../../core/task/store.ts"
+import { appendEvent, writeFactoryWhy } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { stdinBytes } from "./next.ts"
 import { withWords } from "./shared.ts"
@@ -21,6 +21,7 @@ import { buildLaunch, startManagedTask, startScriptTask } from "./task-start-lau
 import {
   type LaunchChoice,
   launchChoice,
+  requireTaskNamed,
   serverStart,
   startInNewPlace,
 } from "./task-start-place.ts"
@@ -98,6 +99,7 @@ export async function startTaskCmd(
   const started = await startOnCard(ctx, input.card, () => executeStart(scoped, input))
   if (!started.ok) return started
   await keepWords(ctx, started.data as { task?: string }, { said, finalLetGo: input.finalLetGo })
+  await keepWhy(ctx, started.data as { task?: string }, input.why)
   return withWords({ ...started, data: { ...(started.data as object), ...leftOut(input) } }, said)
 }
 
@@ -120,6 +122,17 @@ async function keepWords(
       ...(said === null ? {} : { asked: said.message, said_at: said.at }),
     },
   )
+}
+
+/** Why the agent took this factory, on the task it started. */
+async function keepWhy(
+  ctx: Ctx,
+  { task }: { task?: string },
+  why: string | undefined,
+): Promise<void> {
+  if (why === undefined || task === undefined) return
+  const named = await requireTaskNamed(ctx, task)
+  if (named !== null) await writeFactoryWhy(ctx, named, why)
 }
 
 /** What of a shared page stayed out of the task, by name. The names are somebody else's words. */

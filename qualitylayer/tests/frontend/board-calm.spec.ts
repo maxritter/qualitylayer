@@ -93,6 +93,12 @@ test("an idea starts from its card, a label narrows every lane, and Shipped keep
   await expect(agents.getByRole("button", { name: "Resume new starts" })).toBeVisible()
   await expect(agents.locator("[data-card=B-22]")).toContainText("Paused")
 
+  // The parts of a large change are rows on its card, and its dialog says what each waits for.
+  await expect(shipped.locator("[data-card=B-31]")).toHaveCount(0)
+  await agents.locator("[data-card=B-30]").getByText("1 of 5").click()
+  await expect(page.getByRole("dialog")).toContainText("After Compare both for a week")
+  await page.getByRole("button", { name: "Close card" }).click()
+
   // A question and a repeated idea are each settled with one click on the card.
   const asking = ideas.locator("[data-card=B-27]")
   await asking.getByRole("button", { name: "The day of the payment" }).click()

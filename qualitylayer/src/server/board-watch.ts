@@ -21,9 +21,20 @@ const BOARD_EVENT =
 
 const awaitsDispatch = (card: BoardCard) =>
   DISPATCH_STATES.includes(card.state) ||
+  // The approval of its whole queues a part.
+  (card.state === "idea" && card.partOf !== undefined) ||
   (card.state === "shipped" && !!card.remote && card.remote.landed !== true)
 
-type Dispatched = { path: string; changed: boolean; pendingRemote?: boolean }
+/** The other repositories the Board's parts build in: what happens there opens the next one here. */
+const elsewhere = (cards: BoardCard[], id: string) =>
+  new Set(cards.flatMap(({ task }) => task?.split("~")[0] ?? []).filter((each) => each !== id))
+
+type Dispatched = {
+  path: string
+  changed: boolean
+  pendingRemote?: boolean
+  elsewhere: Set<string>
+}
 
 async function dispatchProject(
   ctx: Ctx,
@@ -46,6 +57,7 @@ async function dispatchProject(
     path: boardFile(ctx, repo),
     changed: updated.revision !== state.revision,
     pendingRemote: dispatched.pendingRemote,
+    elsewhere: elsewhere(updated.cards, id),
   }
 }
 
@@ -54,6 +66,8 @@ class BoardWatcher {
   readonly followUpAttempts = new Map<string, number>()
   readonly running = new Set<string>()
   readonly again = new Set<string>()
+  /** Each Board's other repositories, as its last pass found them. */
+  readonly builds = new Map<string, Set<string>>()
   stopped = false
 
   constructor(
@@ -89,6 +103,7 @@ class BoardWatcher {
   }
 
   settle(id: string, outcome: Dispatched) {
+    this.builds.set(id, outcome.elsewhere)
     if (outcome.changed) {
       this.followUpAttempts.delete(id)
       this.hub.publishClients({ type: "task-changed", path: outcome.path })
@@ -121,7 +136,11 @@ class BoardWatcher {
   observe(path: string | undefined) {
     if (!path) return
     const match = BOARD_EVENT.exec(path.replaceAll("\\", "/"))
-    if (match?.[1]) this.schedule(match[1], 120, true)
+    const project = match?.[1]
+    if (!project) return
+    this.schedule(project, 120, true)
+    for (const [board, others] of this.builds)
+      if (others.has(project)) this.schedule(board, 120, true)
   }
 
   stop() {

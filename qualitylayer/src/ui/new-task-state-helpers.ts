@@ -88,6 +88,8 @@ export function startRequest(choice: {
   /** The ticket link the task starts from; `prompt` is then the words beside it. */
   from?: string
   title?: string
+  /** The agent picks the task's factory. */
+  automatic?: boolean
   /** A feature's extra planners, kept with the task the server makes (review/planners.ts). */
   planners?: readonly { agent: NativeAgent; model: string; effort: string }[]
   /** Optional v16 factory selection when launching on a custom factory or with explicit parameters. */
@@ -124,6 +126,7 @@ export function startRequest(choice: {
       ...(choice.from !== undefined ? { from: choice.from } : {}),
       ...(choice.fromPlan !== undefined ? { fromPlan: choice.fromPlan } : {}),
       ...(choice.design !== undefined ? { design: choice.design } : {}),
+      ...(choice.automatic ? { automatic: true as const } : {}),
     },
     allocateTask: true,
     cwd: choice.cwd,

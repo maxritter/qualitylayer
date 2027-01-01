@@ -1,5 +1,6 @@
 // A factory with several ways in words: the run waits until its agent names one, takes only a declared
-// one, keeps why, and stops at the final approval whichever way it took.
+// one, keeps why, runs the project's checks also without a Plan, and stops at the final approval
+// whichever way it took.
 
 import { afterAll, expect, test } from "bun:test"
 import { rm } from "node:fs/promises"
@@ -71,6 +72,9 @@ blueprint:
 async function started(yaml = WAYS) {
   const w = await world()
   await installFakeQlty(w.ctx)
+  await Bun.write(join(w.cwd, "package.json"), '{ "scripts": { "test": "node --version" } }\n')
+  await w.git("add", "-A")
+  await w.git("commit", "-qm", "a test command")
   const own = join(w.ctx.home, "factories", "ways")
   await Bun.write(join(own, "factory.yaml"), yaml)
   const worker = (name: string, role: string, uses: string) =>
@@ -126,7 +130,11 @@ test.concurrent("a small fix goes past the Plan with a reason, a red check comes
   expect(await done(...back)).toMatchObject({ stage: "Implement" })
   await done()
   expect(await done(...back)).toContain("is used up")
-  expect(await done(...on)).toMatchObject({ kind: "ready" })
+  // Nobody approved a command beforehand: the project's own run, and the review names them.
+  const ran = expect.stringContaining("The project's checks that ran: `npm run test`.")
+  expect(await done(...on)).toMatchObject({ kind: "ready", say: ran })
+  const result = Bun.file(join((await w.load(slug)).dir, "03-verify.md"))
+  expect(await result.text()).toContain("- `npm run test`: passed")
   expect((await run()).attempts.flatMap((each) => each.transitionTaken?.reason ?? [])).toEqual([
     "Routed via always",
     "Routed via suite.failed",

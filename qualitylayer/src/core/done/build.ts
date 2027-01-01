@@ -13,8 +13,10 @@ import { recordApproval, recordHandoff } from "../next/implement.ts"
 import { refused } from "../next/refusal.ts"
 import type { RepoRef } from "../paths.ts"
 import { managed } from "../run/bind.ts"
+import type { RunRecord } from "../run/contracts.ts"
 import { dropWakes } from "../run/pending-wake.ts"
 import { clearPendingHandover, tryPromoteForImplement } from "../run/promote-build.ts"
+import { listRuns } from "../run/registry.ts"
 import {
   appendEvent,
   loadTask,
@@ -53,6 +55,25 @@ export async function noteBuilder(ctx: Ctx, task: Task): Promise<void> {
 /** Whether a session took the build. The approval alone starts none. */
 export async function buildStarted(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<boolean> {
   return (await readBuildLead(ctx, task)) !== null
+}
+
+const COMING_UP = new Set(["starting", "running", "validated"])
+
+/** A session of the App builds the task or comes up to, or its planner hands the build to a fresh one. */
+const buildComesUp = (run: RunRecord, id: string): boolean => {
+  const { purpose, status, pendingHandover } = run
+  if (pendingHandover?.error) return false
+  if (status === "running" && pendingHandover?.mode === "fresh" && pendingHandover.task === id)
+    return true
+  const builds = purpose.kind === "task" && purpose.phase !== "planning"
+  return builds && COMING_UP.has(status) && (run.task === id || purpose.task === id)
+}
+
+/** Nobody took the approved Plan's build and no session comes up for it: it waits for the person. */
+export async function buildWaits(ctx: Ctx, task: Task): Promise<boolean> {
+  const id = `${task.repoId}~${task.slug}`
+  if (listRuns(ctx.home).some((run) => buildComesUp(run, id))) return false
+  return !(await buildStarted(ctx, task))
 }
 
 /**

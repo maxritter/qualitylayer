@@ -1,4 +1,4 @@
-// The page the person approved, small, beside what is being built from it; it opens the Plan.
+// The top of the page the person approved, beside what is being built from it; it opens the Plan.
 
 import { useContext, useEffect, useRef, useState } from "react"
 import { skipsPlanGate } from "../../../core/flow.ts"
@@ -9,8 +9,8 @@ import { routeHash } from "../../hooks.ts"
 import { stepView } from "../../model-core.ts"
 import { inAppLook, usePageLook } from "../stop/page-look.ts"
 
-/** The width the page is laid out at, how much of its top shows, and the space around it. */
-const PAGE = { width: 900, height: 620 }
+/** Laid out narrow, so its words can be read at this size: its headline and what stands first under it. */
+const PAGE = { width: 560, height: 420 }
 const PADDING = 14
 
 function planPage(task: TaskDetail): string | null {

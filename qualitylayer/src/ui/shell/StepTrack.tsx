@@ -21,7 +21,7 @@ import {
 import type { FlowStepId } from "../../core/flow.ts"
 import { FileIcon } from "../kit/marks/FileIcon.tsx"
 import type { StageTab as Step } from "../model.ts"
-import { fitsWhole, foldSteps, type Piece, wholeRow } from "./bar-fold.ts"
+import { fitsWhole, foldSteps, LINK, type Piece, wholeRow } from "./bar-fold.ts"
 import { useTaskBar } from "./bar-slots.tsx"
 import { StageMark, StageTab, standsAt } from "./StageTab.tsx"
 import { moveAlongSteps, showCurrentStep } from "./step-keys.ts"
@@ -191,8 +191,9 @@ function usePieces(tabs: readonly Step[], current: number) {
     // The tabs after the steps, each with the room before it.
     const code = all.slice(tabs.length).reduce((sum, width) => sum + width + 30, 0)
     const room = (compact: boolean) => el.clientWidth - code - takenBeside(el, nav.current, compact)
-    const whole = fitsWhole(widths, room(false))
-    const pieces = whole ? wholeRow(tabs) : foldSteps(tabs, widths, current, room(true))
+    const wide = fitsWhole(widths, room(false), LINK.wide)
+    const pieces = wide ? wholeRow(tabs) : foldSteps(tabs, widths, current, room(true))
+    el.toggleAttribute("data-tight", !wide)
     const key = JSON.stringify(pieces)
     setState((was) => (was.key === key ? was : { pieces, key }))
   })

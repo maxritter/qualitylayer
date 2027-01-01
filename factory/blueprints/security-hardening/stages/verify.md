@@ -1,3 +1,3 @@
 # Human Security Sign-Off
 
-Prove each mitigation on the final tree: run its test, and exercise the boundary as an attacker would where it is safe to do so locally. The page shows the threat matrix with each row's proof, the scan results and the audit verdicts. The pull request is pushed only after the person confirms.
+Prove each mitigation: run its test and, where safe, attack it locally. The page shows per threat what now stops it, and the findings left for the person. The pull request waits for their confirmation.

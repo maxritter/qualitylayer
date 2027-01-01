@@ -14,8 +14,6 @@ export type TaskEvent =
   | "plan_adopted"
   | "gate_approved"
   | "tasks_complete"
-  /** The agent says the build is ready; unticked cards become open items in Verify. */
-  | "work_deferred"
   | "user_abandoned"
   /**
    * A follow-up fix on a shipped task whose pull request is still open: the build reopens at Implement
@@ -65,7 +63,7 @@ type Table = Record<Stage, Partial<Record<TaskEvent, Stage>>>
 export const transitions: Table = {
   chat: { workflow_started: "plan", plan_adopted: "plan", user_abandoned: "abandoned" },
   plan: { gate_approved: "implement", handed_back: "abandoned", user_abandoned: "abandoned" },
-  implement: { tasks_complete: "verify", work_deferred: "verify", user_abandoned: "abandoned" },
+  implement: { tasks_complete: "verify", user_abandoned: "abandoned" },
   verify: { gate_approved: "shipped", user_abandoned: "abandoned" },
   shipped: { follow_up: "implement" },
   abandoned: {},

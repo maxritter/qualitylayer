@@ -27,9 +27,10 @@ import type { Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { taskFlow } from "../task-flow.ts"
 import { countProven } from "./count.ts"
-import { factoryChecks, nameOf, none, projectChecks } from "./facts-checks.ts"
+import { factoryChecks, nameOf, none, projectChecks, ranUnplanned } from "./facts-checks.ts"
 import { factsWords } from "./facts-words.ts"
 import { LEFT_OPEN } from "./point-words.ts"
+import { hintWords } from "./smaller-words.ts"
 import { hasResults, type Stop } from "./stops.ts"
 import type { ProofRow, StopFacts } from "./types.ts"
 
@@ -106,7 +107,7 @@ async function shownHints(
   const [first] = hints
   if (first === undefined) return []
   return hints.length === 1
-    ? [{ what: `Code health: ${first.path}:${first.line} ${first.message}` }]
+    ? [{ what: `Code health: ${hintWords(first.message, first.path)}` }]
     : [{ what: hintsWords(hints.map(({ path }) => path)) }]
 }
 
@@ -186,6 +187,7 @@ export async function stopFacts(
     // Nobody has ruled on any result yet: "0 of 3" would read as a failure.
     points: proof.some(({ state }) => state !== "checking") ? countProven(proof) : null,
     checks: passed + failed > 0 ? { passed, failed } : null,
+    ...ranUnplanned(run, records),
     notRun: [...recorded, ...(verified ? unsaid(await verifyNotRun(ctx, task), recorded) : [])],
     red: [...project.red, ...factory.red],
     ...(left.length > 0 ? { left } : {}),

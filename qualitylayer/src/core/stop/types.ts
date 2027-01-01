@@ -57,6 +57,8 @@ export type ProofRowStep = {
 export type StopFacts = {
   points: { proven: number; total: number; failed: number; yours: number } | null
   checks: { passed: number; failed: number } | null
+  /** Which of the project's commands ran, said where no Plan named them to the person before. */
+  ran?: string
   /** What was due and did not run; what a setting turned off is not listed. */
   notRun: { name: string; why?: string }[]
   /** Red, and no agent could fix it: `why` says since when and the reason. */

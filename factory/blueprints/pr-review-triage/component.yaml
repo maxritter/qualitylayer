@@ -5,6 +5,7 @@ version: 1.0.0
 title: Pull request review
 description: For a pull request someone else wrote. You get draft comments on its lines, ready to copy. None of its code runs, and nothing is posted.
 icon: message-square-code
+group: requests
 license: Apache-2.0
 compat:
   ofs: "0.2.0"

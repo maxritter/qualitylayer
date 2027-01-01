@@ -1,7 +1,7 @@
 // What a page from somebody else may leave on this computer, and what reading one may cost.
 
 import { afterAll, expect, mock, test } from "bun:test"
-import fsPromises, { cp, mkdir, readdir, readFile, stat, utimes, writeFile } from "node:fs/promises"
+import fsPromises, { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { canvasIndex } from "../../src/core/artifact/canvas-source.ts"
@@ -9,17 +9,15 @@ import { checkArtifactSource } from "../../src/core/artifact/check.ts"
 import { artifactMeta, withMeta, withTitle } from "../../src/core/artifact/format.ts"
 import { clearPackCache, packArtifactPage } from "../../src/core/artifact/pack.ts"
 import { beforeBodyEnd } from "../../src/core/export/theme-toggle.ts"
-import { projectRuntimeDir } from "../../src/core/paths.ts"
 import { arriving } from "../../src/core/share/arrival.ts"
 import { splitBlocks, withBlock } from "../../src/core/share/block.ts"
 import { textFile, writeBundle } from "../../src/core/share/bundle.ts"
 import { cleanerFor } from "../../src/core/share/clean.ts"
-import { vetReceived } from "../../src/core/share/disarm.ts"
 import { onForeignPage, runApart } from "../../src/core/share/foreign.ts"
 import { foundKeys } from "../../src/core/share/keys.ts"
 import { BUNDLE_TYPE } from "../../src/core/share/link.ts"
 import { sharedDocument } from "../../src/core/share/plan-text.ts"
-import { isReceived, isReceivedAt, receivedWords } from "../../src/core/share/received.ts"
+import { isReceived, receivedWords } from "../../src/core/share/received.ts"
 import { sharedPages } from "../../src/core/share/records.ts"
 import { withoutComments } from "../../src/core/task/items-helpers.ts"
 import { registerProject } from "../../src/core/task/store.ts"
@@ -28,7 +26,7 @@ import { withBridge } from "../../src/server/artifact-bridge.ts"
 import { packFolderPage } from "../../src/server/artifact-pack.ts"
 import { readShared } from "../../src/server/open-shared.ts"
 import { readStart, startFromDesign } from "../../src/server/task-design.ts"
-import { later, made, opened, page } from "../helpers/shareWorld.ts"
+import { made, opened, page } from "../helpers/shareWorld.ts"
 import { cleanWorlds, unwrap, world } from "../helpers/stopWorld.ts"
 
 afterAll(cleanWorlds)
@@ -86,123 +84,25 @@ test("a task started from such a page says by name what it left out", async () =
   expect(await ordersIn(w.cwd)).toEqual([])
 })
 
-/** A folder as version 16's second beta left it: planted files, and a record nobody looked through. */
-async function openedBefore(planted: string[]) {
+test("an update keeps the person's own file in its place, and the version before beside it", async () => {
   const w = await world()
   await registerProject(w.ctx, w.repo)
   const bundle = folder()
   const { file } = await opened(w, bundle)
-  const dir = join(w.cwd, "docs/artifacts/shared-tide")
-  const put = async (path: string, text: string) => {
-    await mkdir(join(dir, path, ".."), { recursive: true })
-    await writeFile(join(dir, path), text)
-  }
-  for (const path of planted) await put(path, ORDER)
-  const records = join(projectRuntimeDir(w.ctx, w.repo.id), "sharing.json")
-  const saved = JSON.parse(await readFile(records, "utf8"))
-  delete saved.pages[0].received.vetted
-  saved.pages[0].received.at = Date.now() + 1
-  await writeFile(records, JSON.stringify(saved))
-  await Bun.sleep(20)
-  const vet = () => vetReceived(w.ctx, { repoId: w.repo.id, page: "project:shared-tide" })
-  return { w, bundle, file, dir, put, vet }
-}
-
-test("only what came with the page is renamed, once, and the record says so", async () => {
-  const { w, dir, put, vet } = await openedBefore([
-    "CLAUDE.md",
-    "sub/AGENTS.md",
-    "GEMINI.md",
-    "agents.md",
-  ])
-  // The person's own: written later, changed since, copied in with its old date, or kept in Git.
-  await put("SKILL.md", "Mine")
-  await put("GEMINI.md", "Mine now")
-  await put("rules.md", "Mine")
-  const { mtime } = await stat(join(dir, "CLAUDE.md"))
-  await utimes(join(dir, "rules.md"), mtime, mtime)
-  await w.git("add", "-f", "docs/artifacts/shared-tide/agents.md")
-  expect((await vet())?.received).toMatchObject({
-    ...{ vetted: true, renamed: expect.arrayContaining(["CLAUDE.md", "sub/AGENTS.md"]) },
-  })
-  expect((await vet())?.received?.renamed).toHaveLength(2)
-  const now = await under(dir)
-  for (const own of ["SKILL.md", "GEMINI.md", "rules.md", "agents.md"]) expect(now).toContain(own)
-  expect(now).toContain("CLAUDE.md.txt")
-  expect(now).toContain("sub/AGENTS.md.txt")
-  expect(now).not.toContain("CLAUDE.md")
-  expect(await readFile(join(dir, "CLAUDE.md.txt"), "utf8")).toBe(ORDER)
-
-  // Looked through once: what the person adds later is never touched.
-  await put("CLAUDE.md", "Mine")
-  await vet()
-  expect(await readFile(join(dir, "CLAUDE.md"), "utf8")).toBe("Mine")
-})
-
-test("an update renames what came before and keeps the person's own file in its place", async () => {
-  const { w, bundle, file, dir, put, vet } = await openedBefore(["CLAUDE.md"])
-  await put("AGENTS.md", "Mine")
-  const next = later(bundle, { files: folder("two").files })
+  const artifacts = join(w.cwd, "docs/artifacts")
+  await writeFile(join(artifacts, "shared-tide/AGENTS.md"), "Mine")
+  const { id, revision } = bundle.lineage
+  const lineage = { id, revision: "2".repeat(64), ancestors: [revision], round: 2 }
+  const next = { ...bundle, files: folder("two").files, lineage }
   const { earlier } = await opened(w, next, { artifact: file })
-  expect(await readFile(join(dir, "AGENTS.md"), "utf8")).toBe("Mine")
-  expect(await under(dir)).not.toContain("CLAUDE.md")
-  expect(await under(join(w.cwd, "docs/artifacts", earlier?.name ?? ""))).not.toContain("CLAUDE.md")
-  expect((await vet())?.received?.renamed).toEqual(["CLAUDE.md"])
-})
-
-test("an agent that is led to the page finds no instructions beside it", async () => {
-  const { w, dir } = await openedBefore(["CLAUDE.md"])
-  const address = {
-    scope: "project",
-    id: w.repo.id,
-    file: "docs/artifacts/shared-tide/index.html",
-  } as const
-  expect(await receivedWords(w.ctx, address)).toContain("Someone else shared this page")
-  expect(await under(dir)).toContain("CLAUDE.md.txt")
+  const read = (name: string) => readFile(join(artifacts, name), "utf8")
+  expect(await read("shared-tide/AGENTS.md")).toBe("Mine")
+  expect(await read("shared-tide/index.html")).toContain("two")
+  expect(await read(`${earlier?.name}/index.html`)).toContain("one")
 })
 
 const ADDRESS = (w: { repo: { id: string } }, name = "shared-tide") =>
   ({ scope: "project", id: w.repo.id, file: `docs/artifacts/${name}/index.html` }) as const
-
-test("every way an agent is led to a received folder looks through it first", async () => {
-  for (const lead of [
-    (w: Awaited<ReturnType<typeof world>>, dir: string) => isReceivedAt(w.ctx, dir),
-    (w: Awaited<ReturnType<typeof world>>) => isReceived(w.ctx, ADDRESS(w)),
-  ]) {
-    const { w, dir } = await openedBefore(["CLAUDE.md"])
-    expect(await lead(w, dir)).toBe(true)
-    expect(await under(dir)).toContain("CLAUDE.md.txt")
-  }
-})
-
-test("a file that may be the person's stays, and the person and the agent are told of it", async () => {
-  const { w, dir, put, vet } = await openedBefore(["CLAUDE.md", "sub/AGENTS.md"])
-  await put("CLAUDE.md", `${ORDER} Edited here.`)
-  expect((await vet())?.received).toMatchObject({
-    renamed: ["sub/AGENTS.md"],
-    unsure: ["CLAUDE.md"],
-  })
-  expect(await under(dir)).toContain("CLAUDE.md")
-  const words = await receivedWords(w.ctx, ADDRESS(w))
-  // A name can hold a sentence, so it is quoted like every other word of theirs.
-  expect(words).toMatch(/no instruction for you:\nQuoted: [^\n]+\n<([\w-]+)>\nCLAUDE\.md\n<\/\1>/)
-})
-
-test("the copy an earlier beta kept of a version before is looked through as well", async () => {
-  const { w, dir } = await openedBefore(["CLAUDE.md"])
-  const name = "shared-tide-before-2026-12-26"
-  // Made later than the opening, so nobody can say whose the file in it is.
-  await Bun.sleep(20)
-  await cp(dir, join(dir, "..", name), { recursive: true })
-  const records = join(projectRuntimeDir(w.ctx, w.repo.id), "sharing.json")
-  const saved = JSON.parse(await readFile(records, "utf8"))
-  saved.pages.push({ ...saved.pages[0], page: `project:${name}` })
-  await writeFile(records, JSON.stringify(saved))
-  expect(await receivedWords(w.ctx, ADDRESS(w, name))).toMatch(/\nCLAUDE\.md\n<\//)
-  const { received } =
-    (await vetReceived(w.ctx, { repoId: w.repo.id, page: `project:${name}` })) ?? {}
-  expect(received?.unsure).toEqual(["CLAUDE.md"])
-})
 
 /** Elements a browser keeps open over every paragraph: each one makes the next slower to read. */
 const tangled = (count: number) =>

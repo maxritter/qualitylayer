@@ -1,5 +1,5 @@
 # Verify & PR
 
-The result's page shows old and new as one chart, over time where the rows have a date, with the totals before and after, the difference split by reason with the number of rows and one real example each, the largest single changes, and that everything else stayed the same. `.qualitylayer/compare/result.json` has these figures, with both outputs beside it. If nothing could be compared, the page says so at the top.
+The result's page charts old against new (over time where rows have a date), with the totals, the difference by reason with one real row each, and the largest changes. The figures are in `.qualitylayer/compare/result.json`. If nothing could be compared, it says so at the top.
 
-If stored history has to be recalculated, name it as separate work: this task writes to no production data. The pull request takes its text from the page, with the totals before and after, and waits for the person's confirmation.
+Recalculating stored history is separate work, which the page names: this task writes to no production data. The pull request takes its text from the page and waits for confirmation.

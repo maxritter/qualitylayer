@@ -16,7 +16,11 @@ import { readJson } from "./record-io.ts"
 export type SaidLine = { line: string; at: number }
 
 const LINES_KEPT = 4
-const LINE_MAX = 220
+/** Two lines on the page of a step. A longer sentence is left out whole: half a one tells nothing. */
+const LINE_MAX = 150
+/** What an agent says of its way through the workflow: the page shows that itself. */
+const OWN_WAY =
+  /\bqualitylayer\b|\bfactory\b|\b(?:fresh|independent) (?:helper|reviewer)s?\b|\breviewers\b/i
 /** An agent speaks between tool calls whose output can be long. */
 const TAIL_BYTES = 256 * 1024
 /** Read once more, this far back, when pictures it opened fill the end of its record. */
@@ -25,18 +29,25 @@ const LONG_TAIL_BYTES = 8 * TAIL_BYTES
 const SEEN_MAX = 32
 const seen = new Map<string, { stamp: string; lines: SaidLine[] }>()
 
-/** A message's first paragraph as one line, without its call to the person: the rest is in the conversation. */
+/** The first sentences about the work, whole; empty where there are none. The rest is in the conversation. */
 export function firstWords(text: string): string {
   const paragraph =
     text
       .split(/\n\s*\n/)
       .map((part) => part.trim())
       .find((part) => part !== "" && !/^(?:```|[|#>]|🔔)/u.test(part)) ?? ""
-  const line = paragraph.replace(/\s+/g, " ").replace(/:$/, ".")
-  if (line.length <= LINE_MAX) return line
-  const cut = line.slice(0, LINE_MAX)
-  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "))
-  return end > 60 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(" "))}…`
+  const line = paragraph
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\s+/g, " ")
+    .replace(/:$/, ".")
+  let shown = ""
+  for (const sentence of line.split(/(?<=[.!?])\s+(?=[\p{Lu}\d`“"*])/u)) {
+    if (OWN_WAY.test(sentence)) continue
+    const longer = shown === "" ? sentence : `${shown} ${sentence}`
+    if (longer.length > LINE_MAX) break
+    shown = longer
+  }
+  return shown
 }
 
 function linesIn(row: { transcript: string; agent: NativeAgent }, probe: Probe, bytes: number) {
@@ -78,8 +89,12 @@ export async function saidLines(
   const dir = liveDir(task.runtimeDir)
   const owner = await readJson<OwnerRow>(ctx, join(dir, "owner.json"))
   const row = owner && (await readJson<ProcessRow>(ctx, join(dir, owner.key, "process.json")))
-  return [...(await buildLines(ctx, task)), ...(row ? spoken(row, probe) : [])]
-    .filter(({ at }) => at >= since)
+  const reported = (await buildLines(ctx, task)).map(({ line, at }) => ({
+    line: firstWords(line),
+    at,
+  }))
+  return [...reported, ...(row ? spoken(row, probe) : [])]
+    .filter(({ line, at }) => line !== "" && at >= since)
     .sort((a, b) => a.at - b.at)
     .slice(-LINES_KEPT)
 }

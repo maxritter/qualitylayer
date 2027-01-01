@@ -85,6 +85,14 @@ export function ticketRequest(ticket: Ticket, words = ""): string {
   ].join("\n\n")
 }
 
+/** Of such a request what a person wrote and the ticket's title, without what it tells the agent. */
+export function askedIn(request: string): { words: string; title: string } {
+  const at = /(?:^|\n\n)From the [^\n:]+: \S+\n\n/.exec(request)
+  if (at === null) return { words: request, title: "" }
+  const rest = request.slice(at.index + at[0].length)
+  return { words: request.slice(0, at.index), title: /^> (.+)/.exec(rest)?.[1] ?? "" }
+}
+
 /** The ticket as a file of the task: what it said at `readAt`, quoted as data. */
 export function ticketDocument(ticket: Ticket, readAt: number): string {
   const parts = [

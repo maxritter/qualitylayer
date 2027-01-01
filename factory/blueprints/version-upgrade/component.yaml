@@ -5,6 +5,7 @@ version: 1.0.0
 title: Version upgrade
 description: For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks.
 icon: package
+group: upkeep
 license: Apache-2.0
 compat:
   ofs: "0.2.0"

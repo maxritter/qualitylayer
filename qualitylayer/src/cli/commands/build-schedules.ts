@@ -4,8 +4,8 @@
 import { taskNames } from "../../core/run/asked-about.ts"
 import type { ScheduledBuildSummary } from "../../core/run/build-schedule.ts"
 import { personAsked } from "../../core/run/person-asked.ts"
-import { sessionCaller } from "../../core/run/session-caller.ts"
-import { answersTo } from "../../core/task/session-commands.ts"
+import { didItself } from "../../core/task/session-commands.ts"
+import { escapeRegExp } from "../../core/text-boundaries.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { type BuildLaunch, buildLaunch } from "./build-launch.ts"
 import { LAUNCH_USAGE, takeLaunchOptions } from "./launch-options.ts"
@@ -145,21 +145,15 @@ const scheduleNames = (row: ScheduledBuildSummary): string[] =>
   taskNames({ repoId: row.repoId, slug: row.taskSlug, title: row.taskTitle })
 
 const SET = "The build starts then by itself"
-/** The server and the chat write down the same command a moment apart. */
-const SAME_MOMENT_MS = 60_000
 
 /** Whether this very chat set the schedule, by its own record; one the App touched since is the person's. */
-async function setHere(ctx: Ctx, row: ScheduledBuildSummary): Promise<boolean> {
-  const caller = sessionCaller(ctx)
-  if (!caller.ok || caller.data === null || row.changedBy !== "command") return false
-  const own = await answersTo(ctx, caller.data, {
+const setHere = async (ctx: Ctx, { changedBy, createdAt: at, taskSlug }: ScheduledBuildSummary) =>
+  changedBy === "command" &&
+  (await didItself(ctx, {
     asks: /\bbuild schedule\b/,
-    says: new RegExp(SET),
-  })
-  return own.some(
-    ({ at, text }) => text.includes(row.taskSlug) && Math.abs(at - row.createdAt) < SAME_MOMENT_MS,
-  )
-}
+    says: new RegExp(`${escapeRegExp(taskSlug)}[^]*${SET}`),
+    at,
+  })) !== null
 
 /** A schedule another session or the person set is the person's: changing it takes their words about it. */
 const allowChange = async (

@@ -174,7 +174,8 @@ export async function changeCard(call: CardCall): Promise<Result<unknown>> {
   applyActionFlags(action, f, flags)
   applySortFlags(action, f, flags)
   if (call.options?.length) action.options = call.options
-  const placed = f.machine || f.factory || f.folder || params.length > 0
+  // A start takes the card's factory as it stands, which may ask the person less.
+  const placed = [op === "start", f.machine, f.factory, f.folder, params.length].some(Boolean)
   const said = placed ? await applyTarget(call, action) : null
   if (op === "link") action.context = await linkContext(ctx, repo, f)
   const changed = await send(call, action, elsewhere)

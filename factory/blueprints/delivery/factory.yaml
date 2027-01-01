@@ -214,5 +214,5 @@ blueprint:
       x-qualitylayer:
         surface: verify
         suite: pre-pr
-        parallel: [second-opinion]
+        parallel: [second-opinion, security]
         memory: { read: true, capture: true, maintain: true }

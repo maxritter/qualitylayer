@@ -341,6 +341,7 @@
     display: block;
     margin: 14px 14px 0;
     overflow: hidden;
+    mask-image: linear-gradient(#000 80%, transparent);
   }
   .bp-page iframe {
     position: absolute;
@@ -390,6 +391,9 @@
   }
   .bp .sl-mark {
     width: 36px;
+  }
+  .bp .sl-no {
+    margin: 0 5px;
   }
   .bp .sl-title {
     flex-shrink: 0;

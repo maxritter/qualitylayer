@@ -3,14 +3,12 @@
 
 import { AGENT_NAMES } from "../../core/agents/ids.ts"
 import { givenUp } from "../../core/factory/allowed.ts"
-import { canonicalFactoryId } from "../../core/factory/discovery.ts"
 import {
   beginFactoryDraft,
   type DraftBegun,
   type DraftPlace,
   discardFactoryDraft,
   draftBegun,
-  factoryDraftDirOf,
   followLiveFactory,
   readFactoryDraft,
   savedDraftAllows,
@@ -19,38 +17,18 @@ import { agentWorksOnDraft, saveWaitingDraft } from "../../core/factory/draft-wa
 import { mayLoosen } from "../../core/run/asked-to-loosen.ts"
 import { isOwnSession, personAsked, type Said } from "../../core/run/person-asked.ts"
 import { sessionCaller } from "../../core/run/session-caller.ts"
-import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { type Ctx, ok, type Result } from "../../ctx.ts"
 import type {
   FactoryDiagnostic,
   FactoryDraftFile,
   FactoryDraftState,
 } from "../../factory-contracts.ts"
-import { validationFailed } from "./factory-cli-shared.ts"
-import { repoAt } from "./factory-control-cmds.ts"
+import { bad, badCause, validationFailed } from "./factory-cli-shared.ts"
+import { draftable, draftFolder, noDraft } from "./factory-draft-named.ts"
 import { strictArgs, withWords } from "./shared.ts"
-
-const bad = (message: string) => err({ code: "bad_args", message })
 
 const ASKED = `--asked "<the person's words>"`
 export const DRAFT_USAGE = `qualitylayer factory draft begin <ref> | draft show <ref> | draft save <ref> [--merged | --over] [${ASKED}] | draft discard <ref> [${ASKED}] [--json]   (begin: a folder with the factory's files, to edit; save: takes their words where an approval or a review goes; --merged: you brought the factory's newer changes into the draft; --over ${ASKED}: replace them; discard: your own draft needs no words)`
-
-/** Where a draft of this factory lies. */
-export const draftFolder = (ctx: Ctx, place: DraftPlace, factory: string): string =>
-  factoryDraftDirOf(ctx, {
-    kind: "factory",
-    project: place.projectId,
-    checkout: place.checkoutId,
-    factory,
-    request: "",
-  }) ?? ""
-
-/** Why there is no draft to work on, with the command that helps. */
-export const noDraft = (factory: string) =>
-  bad(
-    factory.startsWith("ql/")
-      ? `${factory} is built in and has no draft. Copy it first: qualitylayer factory copy ${factory} --as <name>`
-      : `There is no draft of ${factory}. Begin one: qualitylayer factory draft begin ${factory}`,
-  )
 
 const problemLine = (d: FactoryDiagnostic) => `  ${d.file}:${d.line ?? 1} ${d.message}`
 const changeOf = ({ before, after }: FactoryDraftFile) =>
@@ -195,15 +173,13 @@ export async function handleDraft(ctx: Ctx, args: string[]): Promise<Result<unkn
   const action = ACTIONS.get(name)
   const given: Given = { asked: values.asked, over: on("over"), merged: on("merged") }
   const misplaced = given.over ? given.merged || name !== "save" : given.merged && name !== "save"
-  if (!action || !ref || misplaced) return bad(`usage: ${DRAFT_USAGE}`)
-  const here = await repoAt(ctx)
-  if (!here.ok) return here
-  const place = here.data
-  const factory = canonicalFactoryId(ref)
-  if (factory.startsWith("ql/")) return noDraft(factory)
+  if (!action || misplaced) return bad(`usage: ${DRAFT_USAGE}`)
+  const named = await draftable(ctx, ref, DRAFT_USAGE)
+  if (!named.ok) return named
+  const { place, factory } = named.data
   try {
     return await action({ ctx, place, factory, folder: draftFolder(ctx, place, factory), ...given })
   } catch (cause) {
-    return bad(cause instanceof Error ? cause.message : String(cause))
+    return badCause(cause)
   }
 }

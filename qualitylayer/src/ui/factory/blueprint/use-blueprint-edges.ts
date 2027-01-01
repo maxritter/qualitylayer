@@ -23,7 +23,7 @@ export function useBlueprintEdges(
       return r ? { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height } : null
     }
     setDrawn({
-      edges: blueprintEdges({ spec, selectedStageId, box }),
+      edges: blueprintEdges({ spec, selectedStageId, box, width: base.width }),
       width: Math.ceil(base.width),
       height: Math.ceil(base.height),
     })

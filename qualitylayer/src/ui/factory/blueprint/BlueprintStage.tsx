@@ -6,6 +6,7 @@ import {
   MonitorPlayIcon,
   PencilIcon,
   PlusIcon,
+  ShieldCheckIcon,
   SquareTerminalIcon,
 } from "lucide-react"
 import { needsEnvironment } from "../../../core/factory-runtime/stage-map.ts"
@@ -123,13 +124,23 @@ function GatePills({ labels }: { labels: readonly string[] }) {
 type StageProps = {
   spec: FactorySpec
   drawn: DrawnStage
+  /** The checks and reviews written on the stage itself, in words. */
+  goes: string
   runs: readonly ShownRun[]
   selectedStageId: string | null
   highlighted: boolean
   onSelectStage: (stageId: string | null) => void
 }
 
-function StageCard({ spec, drawn, runs, selectedStageId, highlighted, onSelectStage }: StageProps) {
+function StageCard({
+  spec,
+  drawn,
+  goes,
+  runs,
+  selectedStageId,
+  highlighted,
+  onSelectStage,
+}: StageProps) {
   const { id, stage, mark } = drawn
   const Icon = iconByName(stage.icon, surfaceIcon(stage.surface))
   const blockText = stageBlockSummary(stage)
@@ -157,6 +168,12 @@ function StageCard({ spec, drawn, runs, selectedStageId, highlighted, onSelectSt
       <GatePills labels={gateSummariesFor(spec, stage)} />
       <div className="fac-bp-sub">
         <StageRunner stage={stage} spec={spec} />
+        {goes ? (
+          <span className="fac-bp-who">
+            <ShieldCheckIcon size={13} aria-hidden="true" />
+            {goes}
+          </span>
+        ) : null}
         {blockText ? (
           <>
             <span>·</span>

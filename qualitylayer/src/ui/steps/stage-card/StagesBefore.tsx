@@ -1,16 +1,14 @@
-// What the person approves where a stage waits for them: the steps that led to it, each with the one line of
-// what came out of it. A click opens the step.
+// The steps that led to this one, each with the one line of what came out of it: where a stage waits for the
+// person, and what an agent at work goes on from. A click opens the step.
 
 import { ChevronRightIcon, HistoryIcon } from "lucide-react"
 import type { FactoryStageDef, StageAttemptRecord } from "../../../factory-contracts.ts"
+import type { TaskDetail } from "../../api.ts"
 import { iconByName, surfaceIcon } from "../../factory/factory-icons.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
-import { decisionWords, settledGates } from "../factory/stage-words.ts"
 import type { FactoryPlace } from "../progress/place.ts"
 import { recordsOf } from "../progress/record-items.ts"
 import { stageText } from "./stage-text.ts"
-
-const ROWS = 8
 
 type Done = { stage: FactoryStageDef; attempt: StageAttemptRecord }
 
@@ -30,30 +28,46 @@ function doneBefore({ run, stage, attempt }: FactoryPlace): Done[] {
   })
 }
 
-/** `3 of 3 checks`, `2 of 2 reviews`, or the line its text begins with. */
-function resultWords({ stage, attempt }: Done): string {
+/** What a build made, by its slices. */
+const builtWords = (task: TaskDetail): string =>
+  (task.pages?.find(({ step }) => step === "implement")?.slices ?? [])
+    .map(({ title }) => title)
+    .filter(Boolean)
+    .join(" · ")
+
+/** `passed`, `2 of 3 checks passed`, the slices it built, or the sentence its text begins with. */
+function resultWords(task: TaskDetail, { stage, attempt }: Done): string {
+  if (stage.surface === "build") return builtWords(task)
   const reviews = stage.surface === "reviews"
   if (reviews || stage.surface === "checks") {
     const needed = recordsOf(attempt).filter(
       ({ point, outcome }) => (point === "review") === reviews && outcome !== "not-needed",
     )
     const passed = needed.filter(({ outcome }) => outcome === "passed").length
-    return needed.length === 0
-      ? ""
-      : `${passed} of ${needed.length} ${reviews ? "reviews" : "checks"}`
+    if (needed.length === 0) return ""
+    if (passed === needed.length) return "passed"
+    return `${passed} of ${needed.length} ${reviews ? "reviews" : "checks"} passed`
   }
-  const decided = settledGates(attempt).map(decisionWords).at(-1)
-  return stageText(attempt.output ?? "")?.gist || decided || ""
+  return stageText(attempt.output ?? "")?.gist ?? ""
 }
 
 export function StagesBefore({
+  task,
   place,
+  last = 8,
   onOpen,
 }: {
+  task: TaskDetail
   place: FactoryPlace
+  /** So many of them, the newest. */
+  last?: number
   onOpen?: ((stageId: string) => void) | undefined
 }) {
-  const done = doneBefore(place).slice(-ROWS)
+  // The steps' names stand in the row above: one without a line of its own says nothing here.
+  const done = doneBefore(place)
+    .map((each) => ({ ...each, words: resultWords(task, each) }))
+    .filter(({ words }) => words !== "")
+    .slice(-last)
   if (done.length === 0) return null
   return (
     <section className="bd-part" aria-label="Before this" data-testid="stages-before">
@@ -62,10 +76,9 @@ export function StagesBefore({
         <span>Before this</span>
       </h2>
       <ol className="sl">
-        {done.map((each) => {
-          const { id, displayName, icon, surface } = each.stage
+        {done.map(({ stage, words }) => {
+          const { id, displayName, icon, surface } = stage
           const Icon = iconByName(icon, surfaceIcon(surface))
-          const words = resultWords(each)
           return (
             <li key={id} className="sl-item" data-state="done">
               <div className="sl-row">
@@ -74,11 +87,9 @@ export function StagesBefore({
                     <Icon className="size-3.5" aria-hidden="true" />
                   </span>
                   <span className="sl-title">{displayName}</span>
-                  {words === "" ? null : (
-                    <span className="sl-end">
-                      <InlineMarkdown text={words} />
-                    </span>
-                  )}
+                  <span className="sl-end">
+                    <InlineMarkdown text={words} />
+                  </span>
                 </button>
                 <span className="sl-chev" aria-hidden="true">
                   <ChevronRightIcon className="size-4" />

@@ -5,6 +5,7 @@ version: 1.0.0
 title: Quick change
 description: For a small change your agent makes on its own. It is built, checked and read by a fresh reviewer in the background, and stays on your computer.
 icon: zap
+group: build
 license: Apache-2.0
 compat:
   ofs: "0.2.0"

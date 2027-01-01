@@ -15,7 +15,7 @@ import { factoryLocalStatePath } from "./paths.ts"
 
 export type { LocalAutomationToggleRecord } from "./local-state-shape.ts"
 
-/** Read checkout-scoped `factories.local.json` (auto-upgrading schema v1 in memory). */
+/** Read checkout-scoped `factories.local.json`. */
 export async function readFactoriesLocalState(
   ctx: Ctx,
   projectId: string,
@@ -31,10 +31,7 @@ export async function readFactoriesLocalState(
       )) {
         out.checkouts[checkoutId] = sanitizeCheckout(entry)
       }
-      return out
     }
-    // Until version 18: the first shape of the file, one flat entry without a checkout.
-    if (parsed.schemaVersion === 1) out.checkouts.default = sanitizeCheckout(parsed)
     return out
   } catch {
     return emptyFileState()

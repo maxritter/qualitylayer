@@ -1,0 +1,12 @@
+protocol: 1
+kind: blueprint
+name: small-cleanups
+version: 1.0.0
+title: Small cleanups
+description: Makes one small cleanup, such as unused code or an outdated call, and proves that nothing else changed.
+icon: wrench
+group: upkeep
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

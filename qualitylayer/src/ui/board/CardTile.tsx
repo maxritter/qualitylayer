@@ -30,6 +30,7 @@ import {
   StepTrack,
   type WaitingFor,
 } from "./CardMarks.tsx"
+import { LargeChangeChip, PartOfChip, PartRows, type Parts, PartsCount } from "./PartRows.tsx"
 import { agentName, cardStatus, waitingMove } from "./presentation.ts"
 
 /** The card's own button: Start on an idea, Restore on an archived card. */
@@ -56,6 +57,8 @@ type CardTileProps = {
   /** The card's project, drawn only when the Board shows several projects. */
   project?: ProjectFacts
   rank?: number
+  /** The parts of a large change. */
+  parts?: Parts
 }
 
 /** What a card's body draws: the tile's props and its project's mark. */
@@ -87,7 +90,7 @@ export function CardTile(props: CardTileProps) {
       data-card={card.id}
       draggable={card.state === "idea" || card.state === "scheduled"}
       onClick={(event) => {
-        if (!(event.target as Element).closest("button")) onOpen()
+        if (!(event.target as Element).closest("button, a")) onOpen()
       }}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move"
@@ -116,6 +119,8 @@ function CardMeta({ face, children }: { face: CardFace; children?: ReactNode }) 
     <small className="bb-id">
       {tile}
       <span className="bb-id-text">{card.id}</span>
+      {face.parts && <LargeChangeChip />}
+      <PartOfChip id={card.partOf} />
       <IssueChip issue={card.issue} />
       <LabelChip name={card.label} />
       <FactoryChip factory={card.factory} why={card.factoryWhy} />
@@ -153,6 +158,7 @@ function IdeaFace(face: CardFace) {
       <strong>{card.title}</strong>
       <CardQuestion card={card} answer={face.answer} />
       <SameAs id={card.overlaps} merge={face.merge} />
+      <PartRows parts={face.parts} />
       <IdeaBadges card={card} waiting={waiting} />
     </>
   )
@@ -160,9 +166,20 @@ function IdeaFace(face: CardFace) {
 
 /** A card at work: its agent and since when, its step, and the slice being built once it is known. */
 function WorkingFace(face: CardFace) {
-  const { card } = face
+  const { card, parts } = face
   const { slice, now } = card.live ?? {}
   const status = cardStatus(card)
+  // A large change is at work in its parts; what its own task does is nothing to look at.
+  if (parts && card.stage !== "plan")
+    return (
+      <>
+        <CardMeta face={face}>
+          <PartsCount cards={parts.cards} />
+        </CardMeta>
+        <strong>{card.title}</strong>
+        <PartRows parts={parts} />
+      </>
+    )
   return (
     <>
       <WorkMeta {...face} />
@@ -184,6 +201,7 @@ function WorkingFace(face: CardFace) {
           {now}
         </small>
       )}
+      <PartRows parts={parts} />
     </>
   )
 }
@@ -206,6 +224,7 @@ function WaitingFace(face: CardFace) {
         <span className="bb-status-text">{move}</span>
         <ArrowRight size={14} aria-hidden="true" />
       </span>
+      <PartRows parts={face.parts} />
     </>
   )
 }

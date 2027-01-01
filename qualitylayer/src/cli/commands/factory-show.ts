@@ -1,10 +1,20 @@
 // `qualitylayer factory show <ref>`: stages, effective parameters by stage and the overrides in force.
-import { canonicalFactoryId, loadFactoryForCheckout } from "../../core/factory/discovery.ts"
+import { approvalsAt, pathsWithApprovals } from "../../core/factory/allowed-ways.ts"
+import {
+  canonicalFactoryId,
+  discoverFactoriesForCheckout,
+  loadFactoryForCheckout,
+} from "../../core/factory/discovery.ts"
 import { effectiveStandard } from "../../core/factory/overlay-defaults.ts"
 import { skippedPageText } from "../../core/factory/page-files.ts"
 import { pageSourcesOf, withSharedPages } from "../../core/factory/page-sources.ts"
 import type { Ctx, Result } from "../../ctx.ts"
-import { type FactorySpec, STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
+import {
+  type FactoryDiscoveryEntry,
+  type FactorySpec,
+  STANDARD_FACTORY_ID,
+} from "../../factory-contracts.ts"
+import { defaultFactoryFor } from "../../server/factory-control.ts"
 import { badCause, positionalArgs } from "./factory-cli-shared.ts"
 import { repoAt } from "./factory-control-cmds.ts"
 import { groupsText, stageGroups } from "./factory-parameters.ts"
@@ -45,6 +55,89 @@ const PAGE_OWNER: Record<ShownPage["from"], string> = {
 
 const pageLine = (spec: FactorySpec, { stage, file, from }: ShownPage): string =>
   `page of ${spec.blueprint.stages[stage]?.displayName ?? stage}: ${file}${PAGE_OWNER[from]}`
+
+/** The stages whose approvals stop the person, on the way that stops them most. */
+function asksOf(spec: FactorySpec): string[] {
+  const ways = pathsWithApprovals(spec)
+  const most = ways.reduce<string[]>(
+    (found, { approvals }) => (approvals.length > found.length ? approvals : found),
+    [],
+  )
+  const named = Object.values(spec.blueprint.stages).flatMap((stage) =>
+    approvalsAt(spec, stage).some((gate) => most.includes(gate))
+      ? [stage.displayName || stage.id]
+      : [],
+  )
+  return [...new Set(named)]
+}
+
+/** The first sentence of a description: when to take the factory. */
+const firstSentence = (text: string): string => /^.*?[.!?](?=\s|$)/.exec(text.trim())?.[0] ?? text
+
+/** A factory a request can start: a task's or a pull request's, worked beside the person. */
+const startable = ({ kind, background, valid }: FactoryDiscoveryEntry) =>
+  valid && !background && kind !== "automation"
+
+type Brief = {
+  id: string
+  name: string
+  group?: string
+  for: string
+  starts_with: string
+  asks: string[]
+  stages: number
+  default?: true
+}
+
+const briefLine = ({ id, for: when, asks, default: own }: Brief): string =>
+  `${id}${own ? " (default)" : ""}: ${when} ${asks.length > 0 ? `Asks you at ${asks.join(", ")}.` : "Asks you nothing."}`
+
+/** `factory list --brief`: what an agent needs to pick one, a line for each. */
+export async function handleBrief(ctx: Ctx): Promise<Result<unknown>> {
+  const { root, projectId, checkoutId, inRepository } = await shownFrom(ctx)
+  const usual = canonicalFactoryId(await defaultFactoryFor(ctx, projectId || undefined))
+  const { entries } = await discoverFactoriesForCheckout(ctx, root, projectId)
+  const factories = await Promise.all(
+    entries.filter(startable).map(async (entry): Promise<Brief> => {
+      const { spec } = await loadFactoryForCheckout(ctx, root, {
+        projectId,
+        checkoutId,
+        factoryId: entry.id,
+      })
+      const asked =
+        spec.id === STANDARD_FACTORY_ID
+          ? (
+              await effectiveStandard(
+                ctx,
+                spec,
+                projectId || undefined,
+                inRepository ? root : undefined,
+              )
+            ).spec
+          : spec
+      const first = spec.blueprint.stageOrder[0] ?? ""
+      return {
+        id: entry.id,
+        name: entry.name,
+        ...(entry.group ? { group: entry.group } : {}),
+        for: firstSentence(entry.description || entry.name),
+        starts_with: spec.blueprint.stages[first]?.displayName ?? first,
+        asks: asksOf(asked),
+        stages: entry.stageCount,
+        ...(entry.id === usual ? { default: true as const } : {}),
+      }
+    }),
+  )
+  return {
+    ok: true,
+    data: {
+      factories,
+      then_do:
+        'qualitylayer task start "<request>" --factory <id> --why "<one sentence: why this one>"',
+    },
+    terminalText: factories.map(briefLine).join("\n"),
+  }
+}
 
 export async function handleShow(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const { root, projectId, checkoutId, inRepository } = await shownFrom(ctx)

@@ -16,7 +16,7 @@ named project, task, lesson, setting or installation. Find and
 clarify an ambiguous target before mutating it. Keep task runtime, event,
 approval and configuration writes behind the CLI; preserve unrelated work.
 
-`<group> --help` lists what each group can do; read only the group you need:
+`<group> --help` lists what each group can do; read only the group you need. `factory list --brief` says when to take each factory and where it asks the person.
 
 | The person wants to | Command groups |
 | --- | --- |
@@ -54,6 +54,10 @@ default for new tasks with `factory default-for <global|project> <ref>`;
 every repository; and runs with `factory runs [ref] [--all-repos]`: start with the list, then `--run <id>`,
 whose `why` says what sent the work back; `<ref> --problems` shows what repeats. `--run <id> --wait` and
 `tasks --wait [<task>...]` return when one ends or needs somebody: wait with them, never by asking again.
+
+For a large change, put its task on the Board (`board link-task`), then write its parts with `board create --from`
+(`partOf`, `after`, `repository`) before the Plan is opened. The approval covers those parts and they open by
+themselves; then only run the `wait_on` command each `tasks --wait` answers with.
 
 To improve a factory from its runs: take the problem that repeats most, `factory draft begin <ref>`, change one
 sentence in the draft's files, `factory plan <ref>` and show the person every line under `looser`, then

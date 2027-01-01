@@ -106,7 +106,7 @@ export async function summarise(
     readSession(ctx, task),
     cachedFrontmatter(ctx, task),
     readConfig(ctx),
-    resolveTaskAction(ctx, project, task, gate, factoryRun),
+    resolveTaskAction(ctx, task, gate, factoryRun),
   ])
   const effectiveGateMode = task.gateMode ?? config.gateMode
   const allWaiting =

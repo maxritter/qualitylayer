@@ -20,7 +20,7 @@ import {
   takeLaunchOptions,
 } from "./launch-options.ts"
 import { askServer } from "./local-server.ts"
-import { buildDone, buildStart } from "./old-commands.ts"
+import { gone } from "./old-commands.ts"
 import { strictArgs } from "./shared.ts"
 
 const LAUNCH_FLAGS = [
@@ -94,11 +94,11 @@ function startRefusal(refused: Extract<Result<unknown>, { ok: false }>): Result<
 }
 
 const start = (ctx: Ctx, args: string[]): Promise<Result<unknown>> =>
-  args.length > 0 ? startElsewhere(ctx, args) : buildStart(ctx, args)
+  args.length > 0 ? startElsewhere(ctx, args) : gone()
 
 const SUBS: Record<string, (ctx: Ctx, args: string[]) => Promise<Result<unknown>>> = {
   start,
-  done: buildDone,
+  done: gone,
   schedule,
   schedules: listSchedules,
   reschedule,

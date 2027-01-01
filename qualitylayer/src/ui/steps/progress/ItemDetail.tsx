@@ -55,7 +55,9 @@ function Findings({ findings }: { findings: readonly QlCheckFinding[] }) {
         const place = placeOf(finding)
         return (
           <li key={finding.id}>
-            <span>{finding.message}</span>
+            <span>
+              <InlineMarkdown text={finding.message} />
+            </span>
             <small>
               {finding.severity}
               {place ? <code>{place}</code> : null}

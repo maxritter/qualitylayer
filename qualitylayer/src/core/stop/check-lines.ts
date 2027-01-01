@@ -86,7 +86,7 @@ export async function checkLines(ctx: Ctx, task: Task, facts: StopFacts | null):
     .map(({ text }) => `- ${line(text)}`)
   const { out } = await taskFiles(ctx, task)
   const beside = out.map((each) => `- \`${each.path}\`: ${line(leftOutReason(each))}`)
-  const { unread, ...others } = facts ?? {}
+  const { unread, ran: _listed, ...others } = facts ?? {}
   const read = await reviewLine(ctx, task, { ...(unread ? { unread } : {}) })
   const also = alsoSaid(others).map((each) => `- ${each}`)
   const found = (facts?.smaller ?? []).map(({ what }) => `  - ${line(what)}`)

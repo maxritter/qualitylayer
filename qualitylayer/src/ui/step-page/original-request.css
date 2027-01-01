@@ -35,6 +35,9 @@
     color: var(--ql-text);
     font-weight: 500;
   }
+  .sp-original-request a {
+    color: var(--ql-accent);
+  }
   .sp-original-action {
     color: var(--ql-accent);
     font-size: 12px;

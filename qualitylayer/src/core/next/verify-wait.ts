@@ -27,8 +27,7 @@ export async function verifyWait(
   question: Question | null,
   findings: number,
 ): Promise<"question" | null> {
-  if (mode === "asked" || mode === "yours" || question === null || question.gate === "final")
-    return null
+  if (mode === "yours" || question === null || question.gate === "final") return null
   // Until version 17: what 16.0.1 or earlier asked at an exit, such as a red check, waits for nobody.
   if (question.id.startsWith("verify-exit-")) return null
   // The person can ask for more detail about any member of an open batch.

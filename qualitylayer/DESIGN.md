@@ -286,7 +286,7 @@ track and thumb enough contrast in the native App.
 
 Clicking a preview enlarges it in a dismissible overlay above the same
 place, preserving its location and rendered previews. Open full size is the
-separate navigation action. Artifact pages start with their right sidebar closed;
+separate navigation action. Artifact pages, and tasks whose agent the person did not start in the App, start with their right sidebar closed;
 the person opens an agent view or Files explicitly. Preview titles describe
 the screen being rendered rather than an internal artifact name. Library update
 times reflect the newest relevant source or registration edit or recorded

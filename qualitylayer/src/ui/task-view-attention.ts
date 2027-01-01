@@ -2,6 +2,7 @@
 // or wake the agent, open the step, stage or session that asks.
 
 import { toast } from "sonner"
+import { hasLiveTaskRun } from "./chat/use-chat-archive.ts"
 import { viewedStep } from "./model.ts"
 import { factoryStageDoc } from "./model-tabs.ts"
 import { openReviewWorkspace } from "./review-workspace/open.ts"
@@ -107,7 +108,8 @@ export function useTaskAttention(props: TaskViewProps, c: Controller, startBuild
     taskId: c.task.id,
     visibleTask: c.visibleTask,
     compact: c.compact,
-    outsideTask: c.outsideTask,
+    // Its prompt has a terminal here only while this App runs the session.
+    outsideTask: !hasLiveTaskRun(c.windows?.runs ?? [], c.task.id),
     hasInlineApproval: pendingApproval !== null,
     setPanel: c.terminalLayout?.setPanel,
     onRail: props.onRail,

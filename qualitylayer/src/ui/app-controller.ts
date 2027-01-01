@@ -11,6 +11,7 @@ import {
   useNewTaskControls,
   useTaskImplementFollow,
 } from "./app-workspace.ts"
+import { hasLiveTaskRun } from "./chat/use-chat-archive.ts"
 import {
   OutsideConversationInterestContext,
   type Route,
@@ -25,8 +26,9 @@ import { viewedFactoryStage } from "./model-tabs-factory.ts"
 import { useMotion } from "./motion.ts"
 import { PREF, stored, usePref } from "./prefs.ts"
 import type { AgentLaunchValue } from "./run/AgentLaunchFields.tsx"
+import { attachedAgent } from "./run/attached-agent.ts"
 import { type RunWindow, useOptionalRuns } from "./run-context.tsx"
-import { buildRunsVersion } from "./runs-api.ts"
+import { buildRunsVersion, runTaskId } from "./runs-api.ts"
 import type { LookApi } from "./sidebar/look-api.ts"
 import { useUiFont } from "./text-look.ts"
 import { useTourEnding } from "./tour/ending.ts"
@@ -73,21 +75,20 @@ function useAppAppearanceAndEffects(opts: {
   return { subagents, saveSetting, changeConfig, theme, toggleTheme }
 }
 
-function isExternalAgentTask(
-  isDefaultApi: boolean,
-  openTask: ReturnType<typeof useAppQueries>["open"]["data"],
-  runs: readonly { task?: string; purpose: { kind: string; task?: string } }[] | undefined,
+/** The person did not start the task's agent here, or nobody knows yet: the sidebar stays shut. */
+function worksElsewhere(
+  id: string,
+  task: ReturnType<typeof useAppQueries>["open"]["data"],
+  runs: readonly RunWindow[],
 ): boolean {
-  if (!isDefaultApi || openTask === null) return false
-  const hasInAppRun = Boolean(
-    runs?.some(
-      (run) =>
-        run.task === openTask.id ||
-        (run.purpose.kind === "task" && run.purpose.task === openTask.id),
-    ),
-  )
-  if (hasInAppRun) return false
-  return Boolean(openTask.outside || openTask.session?.agent)
+  const own = runs.filter((run) => runTaskId(run) === id)
+  // `qualitylayer task start --plan` began it, from a terminal or another agent.
+  if (own.some((run) => run.idempotencyKey.startsWith("task-start:"))) return true
+  if (hasLiveTaskRun(own, id)) return false
+  if (task?.id !== id || task.outside) return true
+  const agent = attachedAgent(task, Date.now())
+  if (agent && !agent.stopped) return true
+  return Boolean(task.session?.agent ?? agent) && own.length === 0
 }
 
 export function useAppPageController(opts: { api: Api; look?: LookApi; events: boolean }) {
@@ -132,11 +133,10 @@ export function useAppPageController(opts: { api: Api; look?: LookApi; events: b
     route.view === "task" ? route.id : null,
     q.liveShellNotifications,
   )
-  const externalAgentTask = isExternalAgentTask(
-    api === defaultApi,
-    route.view === "task" ? q.open.data : null,
-    runs?.runs,
-  )
+  const externalAgentTask =
+    api === defaultApi &&
+    route.view === "task" &&
+    worksElsewhere(route.id, q.open.data, runs?.runs ?? [])
   const layout = useAppLayout({
     route,
     config: q.config.data,

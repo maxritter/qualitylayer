@@ -478,7 +478,7 @@
         "qualitylayer/src/workflow/native/opencode.ts.tmpl"
       ],
       "demo": "/app-demo/?moment=plan-approve&run=plan-ready#/task/demo",
-      "note": "30 December 2026 (16.1.1): Start here is plain while a question or decision of the person stands elsewhere, and once the change is approved. The demo moment verify-plain has no result page: the result reads as text. The page mounts the App with the demo (build.ts), so it shows what is built."
+      "note": "30 December 2026 (16.1.1): Start here is plain while a question or decision of the person stands elsewhere, and once the change is approved. The demo moment verify-plain has no result page: the result reads as text. The page mounts the App with the demo (build.ts), so it shows what is built. 1 January 2027 (16.3): the right sidebar opens by itself only beside an agent started in the App and beside a task nobody works on; a task begun by a command or in the agent's own window opens with it shut, also while it loads and while that agent waits."
     },
     "conversation-markdown.html": {
       "status": "built",

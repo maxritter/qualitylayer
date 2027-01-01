@@ -8,6 +8,7 @@ import type { CheckedSource } from "./checks-keys.ts"
 import { failedLine, notRunReason, runOutcome } from "./checks-messages.ts"
 import type { RunLoopState } from "./checks-records.ts"
 import { checkTimeoutMs, type Ran } from "./checks-runner.ts"
+import { ranBeside } from "./git/beside.ts"
 import { leftRunningWords } from "./left-running.ts"
 import type { Task } from "./task/store.ts"
 
@@ -27,6 +28,7 @@ type AttemptResult = {
   moved: boolean
   /** What the checkout held from start to end; null where it changed or a clean copy was judged. */
   content: string | null
+  foreign: string
 }
 
 async function runSingleAttempt(
@@ -81,6 +83,7 @@ async function runSingleAttempt(
       ran.isolated === undefined && before?.content === after?.content
         ? (before?.content ?? null)
         : null,
+    foreign: ranBeside(before?.foreign ?? "", after?.foreign),
   }
 }
 
@@ -174,7 +177,7 @@ function buildExecutedRecord(
     ms: ran.ms,
     log,
     ...timeout,
-    ...(ran.isolated !== undefined ? { leftOut: ran.isolated } : {}),
+    ...(ran.isolated !== undefined ? { leftOut: ran.isolated } : { foreign: run.foreign }),
     ...(ran.isolated === undefined && state.beside.length > 0 ? { beside: state.beside } : {}),
     ...(ran.strays !== undefined ? { strays: ran.strays } : {}),
     ...(notRun !== null ? { notRun } : {}),

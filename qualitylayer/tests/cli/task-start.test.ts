@@ -11,18 +11,22 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs"
+import { appendFile, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { factoryCmd } from "../../src/cli/commands/factory.ts"
 import { taskCmd } from "../../src/cli/commands/task.ts"
+import { pickForRunTask } from "../../src/cli/commands/task-start-pick.ts"
 import { projectRuntimeDir, resolveRepo } from "../../src/core/paths.ts"
 import { launchPrompt } from "../../src/core/run/launch-prompts.ts"
-import { listRuns } from "../../src/core/run/registry.ts"
+import { createRun, listRuns } from "../../src/core/run/registry.ts"
 import { loadTask, planDetailsText, readEvents, readmePath } from "../../src/core/task/store.ts"
+import { createTask } from "../../src/core/task/store-create.ts"
 import { parseRunStart } from "../../src/server/run-start-request.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { memCtx } from "../helpers/memCtx.ts"
+import { cleanWorlds, world } from "../helpers/stopWorld.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 type Reply = { ok: boolean; [key: string]: unknown }
@@ -52,6 +56,7 @@ beforeEach(() => {
 /** A machine where Codex and Cursor are set up: their folders in HOME, their programs named. */
 const bin = mkdtempSync(join(tmpdir(), "ql-task-start-agents-"))
 afterAll(() => rmSync(bin, { recursive: true, force: true }))
+afterAll(cleanWorlds)
 function withCodexAndCursor(): void {
   mem = memCtx({
     env: {
@@ -153,7 +158,7 @@ describe("task start", () => {
   })
 
   // New task's "Automatic": the task is made from the words, and its agent picks the factory for it.
-  test("an App start that leaves the factory to its agent tells it how to pick", () => {
+  test("an App start that leaves the factory to its agent takes the pick, and keeps a Plan somebody wrote in", async () => {
     const purpose = { kind: "new-task", request: "Wrong tax", type: "bugfix", automatic: true }
     const start = { agent: "claude-code", purpose, idempotencyKey: "a", allocateTask: true }
     const read = parseRunStart(start)
@@ -161,6 +166,31 @@ describe("task start", () => {
     expect(prompt).toContain("qualitylayer factory list --brief")
     expect(prompt).toContain('task start "<the request>" --type bug --app --factory <id> --why')
     expect(() => parseRunStart({ ...start, allocateTask: false })).toThrow("to its agent")
+
+    const w = await world()
+    const run = createRun(w.ctx.home, {
+      ...{ agent: "claude-code", cwd: w.cwd, purpose, idempotencyKey: "a" },
+    } as Parameters<typeof createRun>[1])
+    const pick = async (title: string, wrote: string) => {
+      const task = await createTask(w.ctx, w.repo, title, { type: "bugfix" })
+      const plan = readmePath(task)
+      await appendFile(plan, wrote)
+      const own = { QUALITYLAYER_RUN: run.id, QUALITYLAYER_TASK: task.slug }
+      const get = (name: string) => ({ ...own })[name] ?? w.ctx.env.get(name)
+      const bound = { ...w.ctx, env: { ...w.ctx.env, get }, managedRunPurpose: "new-task" as const }
+      const reply = await pickForRunTask(bound, { factoryId: "ql/hotfix" } as never)
+      const { factory } = await w.load(task.slug)
+      return { reply, factory: factory?.id, text: await readFile(plan, "utf8") }
+    }
+    expect(await pick("Wrong tax", "")).toMatchObject({
+      reply: { ok: true },
+      factory: "ql/hotfix",
+      text: expect.stringContaining("# Wrong tax"),
+    })
+    const wrote = await pick("Wrong total", "\nA refund of 0 EUR stays 0 EUR.\n")
+    expect(wrote).toMatchObject({ factory: "ql/standard", reply: { ok: false } })
+    expect(wrote.text).toContain("A refund of 0 EUR stays 0 EUR.")
+    expect(JSON.stringify(wrote.reply)).toContain("--factory ql/hotfix")
   })
 
   test("--planners keeps each extra planner's agent, model and effort with the task", async () => {

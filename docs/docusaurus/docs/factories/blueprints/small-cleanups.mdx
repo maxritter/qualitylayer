@@ -1,0 +1,56 @@
+---
+title: "Small cleanups"
+description: "Makes one small cleanup, such as unused code or an outdated call, and proves that nothing else changed."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/small-cleanups. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+Makes one small cleanup, such as unused code or an outdated call, and proves that nothing else changed.
+
+## What starts it {#starts}
+
+You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/small-cleanups`.
+
+## What it asks you {#asks}
+
+- **Result:** Review what goes, why nothing needs it, and that everything still does the same.
+- **Pull request:** only when you choose to open one. You see the title and text first.
+
+## What you get {#get}
+
+One small change, or nothing to do.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: Pick One, Clean Up, Result"
+  nodes={[{"icon":"search","label":"Pick One"},{"icon":"code-xml","tone":"implement","label":"Clean Up"},{"icon":"badge-check","tone":"verify","label":"Result","detail":"You approve"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| Pick One | The one cleanup that is most certain, and what shows that nothing uses it, or that there is none. |
+| Clean Up | The cleanup, with the same behaviour before and after. |
+| Result | One small change, or nothing to do. |
+
+When there is nothing to do, it says so and changes nothing.
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-small-cleanups/`:
+
+```sh
+qualitylayer factory init my-small-cleanups --template small-cleanups --mode custom
+```
+
+- **What each stage does:** `stages/clean.md`, `stages/look.md`, `stages/verify.md`
+- **Checks:** `project-checks`
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

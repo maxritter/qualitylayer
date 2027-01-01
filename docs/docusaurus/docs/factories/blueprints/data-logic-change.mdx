@@ -1,0 +1,58 @@
+---
+title: "Data logic change"
+description: "For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/data-logic-change. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference.
+
+## What starts it {#starts}
+
+You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/data-logic-change`.
+
+## What it asks you {#asks}
+
+- **Agree on the Numbers:** Are these the right numbers? Review the old and the new rule, the worked examples, who reads this output and what must stay the same. No code has changed yet.
+- **Verify & PR:** May the published numbers move like this? Review old against new, the reason for every difference and the largest changes.
+- **Pull request:** only when you choose to open one. You see the title and text first.
+
+## What you get {#get}
+
+The comparison on the final tree, the recalculated rows and the drafted pull request.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: Agree on the Numbers, Build, Old Against New, Verify & PR"
+  nodes={[{"icon":"file-text","tone":"plan","label":"Agree on the Numbers","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Build"},{"icon":"square-terminal","tone":"verify","label":"Old Against New"},{"icon":"badge-check","tone":"verify","label":"Verify & PR","detail":"You approve"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| Agree on the Numbers | The old and the new rule, real rows with today's value and the agreed one, what must not move, who reads the output, and Done means. |
+| Build | The agreed rows as tests, the changed logic, and compare.json with the rows expected to move and why. |
+| Old Against New | Every difference between the old and the new rows on the same input, grouped by its reason. |
+| Verify & PR | The comparison on the final tree, the recalculated rows and the drafted pull request. |
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-data-logic-change/`:
+
+```sh
+qualitylayer factory init my-data-logic-change --template data-logic-change --mode custom
+```
+
+- **What each stage does:** `stages/build.md`, `stages/compare.md`, `stages/plan.md`, `stages/verify.md`
+- **Checks:** `regression-test`, `compare-with-base`, `project-checks`
+- **Reviews:** `independent`, `sql`
+- **Settings for one task:** Pull request
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

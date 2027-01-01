@@ -1,0 +1,59 @@
+---
+title: "Bugfix"
+description: "For a bug you want to see proven first. No code changes until you confirm the reproduction; the fix comes with a test that failed before it."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/bugfix. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+For a bug you want to see proven first. No code changes until you confirm the reproduction; the fix comes with a test that failed before it.
+
+## What starts it {#starts}
+
+You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/bugfix`.
+
+## What it asks you {#asks}
+
+- **Reproduce:** Review the reproduction and its red output. No code has changed yet.
+- **Root cause:** Review the root cause and the fix.
+- **Verify & PR:** Review the fix, the reproduction before and after, and how it was proven.
+- **Pull request:** only when you choose to open one. You see the title and text first.
+
+## What you get {#get}
+
+The reproduction red before and green after, check results, review verdicts and the drafted pull request.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: Reproduce, Root cause, Fix, Verify & PR"
+  nodes={[{"icon":"search","label":"Reproduce","detail":"You approve"},{"icon":"file-text","tone":"plan","label":"Root cause","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Fix"},{"icon":"badge-check","tone":"verify","label":"Verify & PR","detail":"You approve"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| Reproduce | The exact command or failing test, its red output on the unchanged code, and expected versus actual behaviour. |
+| Root cause | The root cause with file and line, why it produces the symptom, the smallest fix, and Done means. |
+| Fix | A regression test that was red before the fix and is green after it, and the smallest fix. |
+| Verify & PR | The reproduction red before and green after, check results, review verdicts and the drafted pull request. |
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-bugfix/`:
+
+```sh
+qualitylayer factory init my-bugfix --template bugfix --mode custom
+```
+
+- **What each stage does:** `stages/fix.md`, `stages/reproduce.md`, `stages/root-cause.md`, `stages/verify.md`
+- **Checks:** `regression-test`, `project-checks`, `betterleaks`, `osv-scanner`, `opengrep`, `openapi-breaking-diff`, `qlty`
+- **Reviews:** `code`, `security`, `races`, `sql`
+- **Settings for one task:** Root-cause approval, Security scans
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

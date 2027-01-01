@@ -15,6 +15,7 @@ import type { Helper } from "../briefs.ts"
 import { leftNow } from "../done/left-open.ts"
 import { readEnvironment } from "../environment/state.ts"
 import { withoutSection } from "../environment/words.ts"
+import { besideDigest } from "../git/beside.ts"
 import type { OpenItem } from "../open-items.ts"
 import { quotedBlock } from "../quoted.ts"
 import type { Task } from "../task/store.ts"
@@ -76,10 +77,10 @@ export async function runVerifySuite(
   const at = await verifyStage(ctx, task)
   const suite = at?.run.pinnedSpec.suites[at.stage.suite ?? ""]
   if (!at || !suite) return ok(null)
-  // What an earlier stage proved on this very code (five soak runs, say) is not run again.
+  // What an earlier stage proved in this very checkout (five soak runs, say) is not run again.
   const { digest: candidate } = await taskCandidate(ctx, task)
   const inputs = await suiteInputs(ctx, task, at.run, at.stage)
-  const on = { digest: candidate.combinedDigest, inputs }
+  const on = { digest: candidate.combinedDigest, inputs, beside: await besideDigest(ctx, task) }
   const { suite: proven } = await suiteOnRun(ctx, task, at, on)
   const ran =
     proven?.fact === "suite.passed"

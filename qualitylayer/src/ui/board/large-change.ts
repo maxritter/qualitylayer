@@ -34,6 +34,7 @@ function waitWords(board: BoardState, part: BoardCard): string | undefined {
   const open = ids.filter((id) => dependency(board, id)?.state !== "shipped")
   const names = (open.length ? open : ids).map((id) => dependency(board, id)?.title ?? id)
   if (names.length) return `After ${names.join(" and ")}${open.length ? "" : " merged"}`
+  if (part.state === "scheduled") return part.status
   return part.state === "idea" ? "After the Plan is approved" : undefined
 }
 

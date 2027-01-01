@@ -93,12 +93,14 @@ Prefix each with `qualitylayer`, for example `qualitylayer board list`. When an 
 
 | Group | Commands |
 | --- | --- |
-| Look | `board list [--all] [--label <name>]` · `board next [--label <name>]` gives the first idea that waits for nothing, with its notes · `board history` · `board activity` lists what changed · `board targets` lists machines, branches and folders · `board help` |
-| Collect | `board create --title "Export invoices" [--note "Feedback"] [--label 2.4]` · `board create --from ideas.yaml` adds several ideas at once · `board edit B-1 --label <name\|none>` · `board link B-1 --kind note --text "Feedback" [--source <name>]` |
+| Look | `board list [--all] [--label <name>]` · `board show B-1` · `board show B-1 --parts` lists the parts of a large change · `board show B-1 --wait` returns once it needs somebody, fails or ends · `board next [--label <name>]` gives the first idea that waits for nothing, with its notes · `board history` · `board activity` lists what changed · `board targets` lists machines, branches and folders · `board help` |
+| Collect | `board create --title "Export invoices" [--note "Feedback"] [--label 2.4]` · `board create --from ideas.yaml` adds several ideas at once · `board edit B-1 --label <name\|none>` · `board link B-1 --kind note --text "Feedback" [--source <name>]` · `board issues --label <name> --sync` takes your open GitHub issues with that label over as ideas, with your `gh` |
+| Sort | `board sort` gives the next unsorted idea · `board sort B-1 --question "<text>" --option "<a>" --option "<b>"` puts a question on the card, `--answer` answers it · `--overlaps B-2`, then `board merge B-1`, marks and merges a repeat · `--ready` · `--factory <ref> --why "<sentence>"` · `board sort --new on\|off` |
+| Order | `board depend B-3 --depends-on B-1,B-2` · `board reorder B-1 --index 0` |
 | Hand over | `board assign B-1 --agent codex [--machine <id\|this>] [--branch <name>] [--folder <path>] [--factory <ref\|default>] [--param <key>=<value>]` · `board start B-1` starts its agent in the App · `task start "<title>" --card B-1` takes the idea into the agent's own session |
 | Put away | `board archive-task B-1` **\*** · `board restore-task B-1` · `board recover B-1` for a missing workflow. Deleting a task or an archived idea **\*** asks for its own confirmation. A task on another machine needs that machine connected |
 
-A file for `board create --from` is a YAML or JSON list of up to 50 ideas, in the order they get on the Board. Each has a `title` and, where it helps, a `note`, `priority`, `label` and `agent`. `after` names the idea it waits for: the `id` of another entry, or a card such as `B-7`. If one entry is wrong, none is saved.
+A file for `board create --from` is a YAML or JSON list of up to 50 ideas, in the order they get on the Board. Each has a `title` and, where it helps, a `note`, `priority`, `label` and `agent`. `after` names what it waits for: the `id` of another entry or a card such as `B-7`, one or a list. For the parts of a [large change](../app.mdx#large-change), `partOf` names its card and `repository` a repository from `projects list`. If one entry is wrong, none is saved.
 
 ```yaml
 - id: page
@@ -114,6 +116,7 @@ A file for `board create --from` is a YAML or JSON list of up to 50 ideas, in th
 | Group | Commands |
 | --- | --- |
 | Find | `find` · `tasks`, both with archived tasks only on `--all` · `status` |
+| Wait | `tasks --wait [<task>...]` returns when one of them needs somebody, fails or ends, so an agent that looks after several never polls |
 | Tasks | `task start` · `task set` · `task override` · `task rename <task> "<title>"` · `task restore\|takeover\|wake` · `task jira-sync` · `branch new` |
 | Put away | `task archive` **\*** · `task delete <task> --confirm <task>` **\*** removes an archived task for good |
 | Start planning | `task start "<request>" --plan` |
@@ -225,7 +228,8 @@ Edits take `--if-match <revision>` from `artifact inspect` or `artifact library 
 
 | Command | What it does |
 | --- | --- |
-| `factory list [--scope all\|builtin\|repo] [--json]` | List built-in factories, yours and this repository's, with stage counts and Git status |
+| `factory list [--scope all\|builtin\|repo] [--json]` · `factory list --brief` | List built-in factories, yours and this repository's, with stage counts and Git status; `--brief` says in one line each when to take a factory and where it asks you |
+| `task start "<request>" --factory <ref> --why "<sentence>"` | Start on a factory; the reason stands on the task. One that asks you less often than your usual one needs your words |
 | `factory show [ref]` | Show a factory's stages and its settings by stage, with your overrides |
 | `factory defaults get\|set <key>=<value>…\|reset [--project <path>]` | Read or change Standard's defaults for you or one project |
 | `factory default-for <global\|project> <ref\|default>` | Choose the factory **New task** starts with; `default` takes the choice back |
@@ -233,7 +237,9 @@ Edits take `--if-match <revision>` from `artifact inspect` or `artifact library 
 | `factory draft begin\|show\|save\|discard <ref>` | Change a factory in a draft: `begin` names its folder. Saving takes your words where an approval or a review goes. When the factory changed meanwhile, save with `--merged` or, on your words, `--over`. An agent discards its own draft without your words |
 | `factory plan <ref>` | What the draft newly allows, such as a way past an approval, a new command or an event that starts it. Without a draft: what your files allow beside the last commit |
 | `task start "<request>" --param <key>=<value>` | Set one of the factory's settings for this task only, such as `--param scanSecrets=false` |
-| `factory runs [ref] [--all-repos]` | List factory runs here or in every repository |
+| `factory runs [ref] [--all-repos] [--status <s>] [--limit <n>]` | List factory runs, one short line each, here or in every repository |
+| `factory runs --run <id> [--wait] [--raw]` | One run with its rounds and why each went back. `--wait` returns once it ends or needs somebody; `--raw` gives the full record |
+| `factory runs <ref> --problems [--since <version\|date>]` | What keeps going wrong: the reasons that repeat, and how often a run passed first time |
 | `factory validate [id\|path] [--draft] [--json]` | Validate OFS v0.2.0 and Profile v1 rules with line-level hints |
 | `factory schema [name \| --list]` | Print a pinned JSON Schema bundled with the binary |
 | `factory init <name> [--template <blueprint>] [--extends \| --mode overlay\|custom\|eject] [--personal] [--force]` | Start from a built-in blueprint. Without a template you get Standard; `--personal` makes it [yours, for every repository](../factories/authoring.mdx#personal) |

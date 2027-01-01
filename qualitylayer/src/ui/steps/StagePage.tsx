@@ -22,6 +22,8 @@ import { EnvironmentLine } from "./EnvironmentLine.tsx"
 import { ReviewDrafts } from "./factory/ReviewDrafts.tsx"
 import { parseDrafts } from "./factory/review-drafts.ts"
 import { StageMemory } from "./factory/StageMemory.tsx"
+import { PartsPage } from "./large-change/PartsPage.tsx"
+import { usePartsOf } from "./large-change/parts-now.ts"
 import { StageProgress } from "./progress/StageProgress.tsx"
 import { workFacts } from "./progress/work-facts.ts"
 import { endedAlone, RunResult, resultFacts } from "./RunResult.tsx"
@@ -148,6 +150,8 @@ export function StagePage(props: StagePageProps): ReactElement {
   // Its words change with time while agents work, and while a stop's page may still be drawn.
   const now = useNow(view.body === "list" || view.stop?.state === "open", 30_000)
   const idle = nobodyWorks(task, runs)
+  const asked = view.surface === "build" || view.surface === "verify"
+  const whole = usePartsOf(task, asked && view.body !== "page")
   const text = useStageText(task, view, api)
   const closed = task.archived || task.stage === "shipped" || task.stage === "abandoned"
   const decided = decidedRows(task, live !== undefined && !closed && !approvesOutside(task))
@@ -193,6 +197,14 @@ export function StagePage(props: StagePageProps): ReactElement {
       </StageFrame>
     )
 
+  const parts = whole === null ? null : <PartsPage task={task} whole={whole} />
+  if (view.body === "list" && asked && (parts !== null || task.largeChange !== undefined))
+    return (
+      <StageFrame {...frame} facts={[]} lines={memory}>
+        {parts}
+      </StageFrame>
+    )
+
   if (view.body === "list")
     return (
       <StageProgress
@@ -228,6 +240,7 @@ export function StagePage(props: StagePageProps): ReactElement {
     )
 
   const drafts = draftsOf(view)
+  const instead = drafts === null ? parts : <ReviewDrafts task={task} drafts={drafts} api={api} />
   return (
     <StopPage
       task={task}
@@ -237,7 +250,7 @@ export function StagePage(props: StagePageProps): ReactElement {
         facts: standing(task, view, idle),
       }}
       host={host}
-      markdown={drafts === null ? markdown : ""}
+      markdown={instead === null ? markdown : ""}
       reading={text === null}
       document={document}
       sections={sections}
@@ -258,7 +271,7 @@ export function StagePage(props: StagePageProps): ReactElement {
           <DocumentRevisions task={task} markdown={document.markdown} api={api} />
         ) : null
       }
-      instead={drafts === null ? undefined : <ReviewDrafts task={task} drafts={drafts} api={api} />}
+      instead={instead ?? undefined}
       below={
         <StopComponents
           sections={componentsOf(task, view)}

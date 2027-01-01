@@ -110,6 +110,27 @@ ${stage("build", "end", "{ checks: [test, size], reviewed_by: [code], rounds: 4 
     ["size", "passed"],
   ])
   expect((await run()).executingStageId).toBe("review")
+
+  // A name both already taken is refused, in whichever order the stages stand: nothing is replaced.
+  const short = stage("build", "checks", "{ surface: stage, checks: [project-checks] }")
+  const written = [stage("checks", "build-checks"), stage("build-checks", "end")]
+  const taken = (kind: string) => [
+    expect.stringContaining(`"build-checks" is a ${kind} of its own here, and "build" needs that`),
+  ]
+  for (const stages of [
+    [short, ...written],
+    [...written, short],
+  ])
+    expect(await problems("", `start: { to: build }\n  stages:\n${stages.join("\n")}`)).toEqual(
+      taken("stage"),
+    )
+  const suites = ["build", "build-checks"].map((name) => `${name}: { steps: [{ use: qlty }] }`)
+  expect(
+    await problems(
+      `  checks: { suites: { ${suites.join(", ")} } }`,
+      `start: { to: build }\n  stages:\n${short.replace("to: checks", "to: end")}`,
+    ),
+  ).toEqual(taken("suite"))
 })
 
 test("a factory that extends keeps the texts of its base, and its own files alone say whether it changed", async () => {
@@ -188,6 +209,11 @@ test.each([
     "must be array",
   ],
 ])("%s is refused in one sentence", async (_name, own, blueprint, sentence) => {
+  expect(await problems(own, blueprint)).toEqual([expect.stringContaining(sentence)])
+})
+
+/** What is wrong with a factory of these lines; it has to be refused. */
+async function problems(own: string, blueprint: string): Promise<string[]> {
   const files = { ...WORKERS, "factory.yaml": yaml(own, blueprint) }
   const { valid, diagnostics } = await validateFactoryFiles({
     id: "one",
@@ -201,8 +227,8 @@ test.each([
     ),
   })
   expect(valid).toBe(false)
-  expect(diagnostics.map(({ message }) => message)).toEqual([expect.stringContaining(sentence)])
-})
+  return diagnostics.map(({ message }) => message)
+}
 
 test("a factory saved by 16.2 still starts: one line for what nothing reads, one for what protects nothing", async () => {
   const w = await world()

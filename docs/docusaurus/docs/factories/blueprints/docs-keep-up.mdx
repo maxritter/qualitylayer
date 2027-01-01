@@ -1,0 +1,56 @@
+---
+title: "Docs keep up"
+description: "Compares the docs with what changed lately and corrects the sentences that are no longer true."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/docs-keep-up. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+Compares the docs with what changed lately and corrects the sentences that are no longer true.
+
+## What starts it {#starts}
+
+You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/docs-keep-up`.
+
+## What it asks you {#asks}
+
+- **Result:** Review each sentence that was wrong, what it says now, and what in the product shows it.
+- **Pull request:** only when you choose to open one. You see the title and text first.
+
+## What you get {#get}
+
+One change to the docs, or nothing to do.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: Compare, Correct, Result"
+  nodes={[{"icon":"search","label":"Compare"},{"icon":"code-xml","tone":"implement","label":"Correct"},{"icon":"badge-check","tone":"verify","label":"Result","detail":"You approve"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| Compare | Each sentence that is no longer true, with the code that says otherwise, or that there is none. |
+| Correct | The same docs with true sentences. |
+| Result | One change to the docs, or nothing to do. |
+
+When there is nothing to do, it says so and changes nothing.
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-docs-keep-up/`:
+
+```sh
+qualitylayer factory init my-docs-keep-up --template docs-keep-up --mode custom
+```
+
+- **What each stage does:** `stages/compare.md`, `stages/correct.md`, `stages/verify.md`
+- **Checks:** `docs-links`
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

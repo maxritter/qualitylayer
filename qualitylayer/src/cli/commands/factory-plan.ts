@@ -46,6 +46,7 @@ export async function handlePlan(ctx: Ctx, args: string[]): Promise<Result<unkno
     data: {
       ...{ factory, changed: [...files, ...unknown], looser, stricter },
       ...{ needs_words: needsWords, valid, digest, next },
+      ...(problems.length > 0 ? { problems } : {}),
     },
     terminalText: [
       `${factory}: compared ${compared}.`,

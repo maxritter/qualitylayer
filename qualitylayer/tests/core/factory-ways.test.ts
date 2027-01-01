@@ -171,6 +171,52 @@ test.concurrent("the other way stops at the Plan's approval, and a task nobody b
   expect((await other.run()).status).toBe("cancelled")
 })
 
+test.concurrent("a check counts for the checkout it ran on: another session's file brings it once more, and never in a circle", async () => {
+  // The change uses a file another session works on. While `hold` lies there, the check waits in the middle.
+  const uses = `echo x >> ../runs; while [ -f ../hold ]; do touch ../waits; sleep 0.05; done; ! grep -q broken theirs.ts`
+  const { w, done } = await started(
+    WAYS.replace('"test ! -f red.txt"', JSON.stringify(uses)).replace(
+      "x-qualitylayer: { surface: verify }",
+      "x-qualitylayer: { surface: verify, suite: simple }",
+    ),
+  )
+  const theirs = async (text: string) => {
+    await Bun.write(join(w.cwd, "theirs.ts"), text)
+    const edit = { repo: w.repo, key: "s2", task: "another", cwd: w.cwd, paths: ["theirs.ts"] }
+    await recordEdits(w.ctx, edit)
+  }
+  const lines = async (name: string) => (await Bun.file(join(w.root, name)).text()).length / 2
+  const runs = () => lines("runs")
+  // The project's own test goes by the same rule.
+  const test = `echo x >> ${join(w.root, "tests")}`
+  await Bun.write(join(w.cwd, "package.json"), JSON.stringify({ scripts: { test } }))
+  await theirs("good()\n")
+  await done("--to", "implement", "--why", "One line in app.ts.")
+  await Bun.write(join(w.cwd, "app.ts"), "export const one = 2\n")
+  await done()
+  const opened = await done("--to", "verify", "--why", "It is one line.")
+  expect(opened).toMatchObject({ kind: "ready", say: expect.stringContaining("theirs.ts") })
+  expect(await done()).toMatchObject({ kind: "ready" })
+  expect([await runs(), await lines("tests")]).toEqual([1, 1])
+
+  await theirs("broken()\n")
+  expect(JSON.stringify(await done())).toContain("fix what short found")
+  expect(await lines("tests")).toBe(2)
+  await theirs("good(2)\n")
+  await Bun.write(join(w.root, "hold"), "")
+  const reply = done()
+  while (!(await Bun.file(join(w.root, "waits")).exists())) await Bun.sleep(50)
+  // It moves again in the middle of the run: what this very call found still counts.
+  await theirs("good(3)\n")
+  await rm(join(w.root, "hold"))
+  expect(await reply).toMatchObject({ kind: "ready" })
+  expect(await runs()).toBe(3)
+  await done()
+  const tests = await lines("tests")
+  await done()
+  expect([await runs(), await lines("tests")]).toEqual([4, tests])
+}, 60_000)
+
 test.concurrent("another session's file and a change elsewhere start no reader again and take back no check", async () => {
   const reading = WAYS.replace(
     "  checks: {",

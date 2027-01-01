@@ -127,5 +127,5 @@ test("A step says what its agent does, and questions it asks elsewhere are never
   await expect(page.getByTestId("decide-outside").first()).toHaveText("Approve in Codex")
 
   await page.getByTestId("task-runs-on").click()
-  await expect(page).toHaveURL(/#\/factories\/ql%2Fstandard/)
+  await expect(page).toHaveURL(/#\/factories\/payments/)
 })

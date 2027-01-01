@@ -11,6 +11,7 @@ import type {
   StageAttemptRecord,
 } from "../../factory-contracts.ts"
 import { leftNow } from "../done/left-open.ts"
+import { besideDigest } from "../git/beside.ts"
 import { type Missing, refused } from "../next/refusal.ts"
 import { quotedBlock } from "../quoted.ts"
 import type { Task } from "../task/store.ts"
@@ -115,9 +116,9 @@ export async function suiteResult(
   const { run, stage } = at
   const { digest: candidate } = await taskCandidate(ctx, task)
   if (!stage.suite) return ok({ records: [], candidate, fact: "suite.passed" })
-  // Results that stand on this very code are not run twice; a red or held one is.
+  // Results that stand on this very checkout are not run twice; a red or held one is.
   const inputs = await suiteInputs(ctx, task, run, stage)
-  const on = { digest: candidate.combinedDigest, inputs }
+  const on = { digest: candidate.combinedDigest, inputs, beside: await besideDigest(ctx, task) }
   const { suite: kept } = await suiteOnRun(ctx, task, at, on)
   if (kept && kept.fact !== "suite.failed" && kept.held.length === 0)
     return ok({ records: kept.records, candidate, fact: kept.fact })

@@ -48,9 +48,11 @@ async function readLockInputs(ctx: Ctx, repoRoot: string): Promise<[string, unkn
   return locks
 }
 
-/** What a command runs on: its proof of freshness, and the whole checkout as `content`. */
+/** What a command runs on: its proof of freshness, the whole checkout as `content`, and what lies beside the change. */
 export type CheckedSource = NonNullable<Awaited<ReturnType<typeof checkKeys>>> & {
   content: string | null
+  /** `besideDigest`: `key` leaves these files out, so a rerun asks for both. */
+  foreign: string
 }
 
 /**
@@ -77,7 +79,7 @@ export async function checkKeys(
   let locks: [string, unknown][]
   let program: string | null = null
   try {
-    // Another session's unfinished file is not this task's code: saving it expires nothing here.
+    // Another session's unfinished file is not this task's code: whether a pass stands beside it is `foreign`'s.
     const others = external ? [] : (await taskFiles(ctx, task)).others
     contents = await repositoryInputs(ctx, task.repoRoot, new Set(others))
     locks = await readLockInputs(ctx, task.repoRoot)

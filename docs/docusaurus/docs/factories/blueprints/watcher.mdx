@@ -1,0 +1,53 @@
+---
+title: "Pull request watcher"
+description: "Every five minutes, a report when one of your own open pull requests changed: what is new and what needs you. It only reads."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/watcher. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+Every five minutes, a report when one of your own open pull requests changed: what is new and what needs you. It only reads.
+
+<Note>**Preview.** Its real rounds so far read a stand-in for GitHub; it has not run against a real repository yet.</Note>
+
+## What starts it {#starts}
+
+Every five minutes. It arrives switched off. You switch it on for your computer under the factory's **Automations**, or tell your agent ([triggers](../triggers.mdx)).
+
+## What it asks you {#asks}
+
+Nothing. It reports, and you decide what to do with the report.
+
+## What you get {#get}
+
+One line per pull request with what changed and what needs you, in this factory's Runs tab.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: Triage"
+  nodes={[{"icon":"search","label":"Triage"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| Triage | One line per pull request with what changed and what needs you, in this factory's Runs tab. |
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-watcher/`:
+
+```sh
+qualitylayer factory init my-watcher --template watcher --mode custom
+```
+
+- **What each stage does:** `stages/triage.md`
+- **When it starts:** `automations/watch/automation.md`
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

@@ -1,4 +1,4 @@
-import { CheckIcon, TerminalIcon } from "lucide-react"
+import { CheckIcon } from "lucide-react"
 import { useState } from "react"
 import type { AnsweredQuestion } from "../core/task/question.ts"
 import type { TaskDetail } from "./api.ts"
@@ -177,55 +177,7 @@ function KeptAnswerCard({
   )
 }
 
-function NonAppAnsweredReceipt({
-  taskId,
-  last,
-  who,
-  more,
-  change,
-}: {
-  taskId: string
-  last: AnsweredQuestion
-  who: string
-  more: boolean
-  change?: () => void
-}) {
-  const inChat = last.via === "chat"
-  const chosen = inChat
-    ? `“${last.choice}”`
-    : last.kind === "unsure"
-      ? `Not sure · ${last.choice}`
-      : last.choice
-  return (
-    <div className="q-body pb-0 fq-page" data-testid="focus-page">
-      <ReceiptLine
-        icon={inChat ? <TerminalIcon aria-hidden="true" /> : undefined}
-        lineTestId="focus-answered"
-        chosenTestId="focus-chosen"
-        label={<InlineMarkdown text={last.question} />}
-        chosen={chosen}
-        state={inChat ? `answered in ${who}` : undefined}
-        action={
-          change !== undefined ? (
-            <button type="button" className="q-link" onClick={change}>
-              Change
-            </button>
-          ) : undefined
-        }
-      >
-        <AnswerFiles taskId={taskId} answer={last} />
-      </ReceiptLine>
-      {more ? (
-        <p className="fq-next" data-testid="focus-next">
-          <span className="fq-spin" aria-hidden="true" />
-          Next question · {who} is writing it
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
-/** The answer that closed a question: sent, kept for the agent, or given in the agent's chat. */
+/** The answer that closed a question: sent, or kept for the agent. */
 export function Answered({
   task,
   last,
@@ -262,23 +214,18 @@ export function Answered({
       />
     )
   const more = (last.ahead ?? 0) > 0 && now - last.at < ANSWERED_STAYS_MS
-  if (last.via === "app") {
-    return (
-      <SentReceipt
-        number={last.number}
-        taskId={task.id}
-        answer={last}
-        who={who}
-        chosen={last.choice}
-        pickedUp={last.delivered === true}
-        reading={readsItself(task, last, now)}
-        {...(more ? { next: `Next question · ${who} is writing it` } : {})}
-        {...(cardRef !== undefined ? { cardRef } : {})}
-        {...(change !== undefined ? { onChange: change } : {})}
-      />
-    )
-  }
   return (
-    <NonAppAnsweredReceipt taskId={task.id} last={last} who={who} more={more} change={change} />
+    <SentReceipt
+      number={last.number}
+      taskId={task.id}
+      answer={last}
+      who={who}
+      chosen={last.choice}
+      pickedUp={last.delivered === true}
+      reading={readsItself(task, last, now)}
+      {...(more ? { next: `Next question · ${who} is writing it` } : {})}
+      {...(cardRef !== undefined ? { cardRef } : {})}
+      {...(change !== undefined ? { onChange: change } : {})}
+    />
   )
 }

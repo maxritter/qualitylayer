@@ -1,9 +1,16 @@
 // The task and the agent session behind a card, and what a refusal says about a card at work.
 
 import type { Ctx } from "../../ctx.ts"
+import type { RunRecord } from "../run/contracts.ts"
 import { listRuns } from "../run/registry.ts"
 import { Conflict, type Ledger } from "./store.ts"
 import type { BoardAction, BoardCard } from "./types.ts"
+
+/** The Board and the card that started a session, which its start's key names. */
+export function boardStartOf({ idempotencyKey }: Pick<RunRecord, "idempotencyKey">) {
+  const [, project, card] = /^board:(.+)~(B-\d+):/.exec(idempotencyKey) ?? []
+  return project && card ? { project, card } : null
+}
 
 const ENDED: readonly string[] = ["stopped", "failed"]
 

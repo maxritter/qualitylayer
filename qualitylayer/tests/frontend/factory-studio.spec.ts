@@ -531,6 +531,7 @@ test.describe("Factory Studio", () => {
     await page.goto("/app-demo/#/factories/platform/acme-delivery")
     const ask = page.getByTestId("factory-ask")
     const draft = page.getByTestId("factory-draft")
+    await expect(page.locator('[data-bp-node="verify"]')).toContainText("3 checks")
     const request = "Run our clients' contract tests before the reviews and drop Simplify."
     // Words already typed stay while the field is closed.
     await ask.getByRole("textbox").fill(request)

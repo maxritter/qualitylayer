@@ -63,7 +63,7 @@ async function draftPlan(
     compared: "the draft with the factory as it is",
     draft: true,
     files: draft.files.map(({ relPath }) => relPath),
-    valid: draft.valid && allows !== null,
+    valid: draft.valid,
     problems: draft.problems,
     allows: allows ?? NOTHING,
     needsWords: givenUp(allows?.looser ?? []).length > 0,

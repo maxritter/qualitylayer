@@ -1,5 +1,6 @@
 // Sorting a new idea: one question for the person, the card it may repeat, or nothing to ask.
 
+import { assertReachable } from "./card-edit.ts"
 import { getCard, required } from "./card-input.ts"
 import type { Ledger } from "./store.ts"
 import type { BoardAction, BoardCard, CardQuestion } from "./types.ts"
@@ -56,6 +57,8 @@ export function mergeCard(db: Ledger, card: BoardCard) {
   kept.context = [...kept.context, title, ...card.context].slice(0, 100)
   kept.issue ??= card.issue
   for (const other of db.cards) repoint(other, card.id, kept.id)
+  // What waited for this card waits for the other one now, which may itself wait for it.
+  assertReachable(db, kept.id, kept.dependsOn ?? [])
   delete card.issue
   delete card.overlaps
   card.state = "archived"

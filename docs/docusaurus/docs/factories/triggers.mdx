@@ -86,6 +86,8 @@ The [schema reference](/docs/reference/factory-schema) lists every key. Runs and
 
 Both have one stage, `triage`, and no gate. Neither acts on a pull request; you do.
 
+[`dependency-updates`](blueprints/dependency-updates.mdx) has a schedule too: every Monday at 07:00 UTC it opens a task with the updates that pass every check, and you approve the result.
+
 ## Move a Claude Code scheduled task {#migrate-scheduled-tasks}
 
 A scheduled prompt that only reports becomes an automation factory; one that pushes, posts or merges becomes a [background factory](#act).

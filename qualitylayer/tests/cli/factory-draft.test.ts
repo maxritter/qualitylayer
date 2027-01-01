@@ -99,6 +99,22 @@ test("a draft goes round by command, and takes the person's words only where an 
   const words = ["--asked", "Small fixes may skip the plan in our factory."]
   dataOf(await factory(mine.ctx, "draft", "save", "ours", ...words))
   expect(await live()).toContain("A small fix")
+
+  // The factory broke meanwhile: plan, validate and save read what a save would leave, and say the same.
+  const { folder } = dataOf<{ folder: string }>(await factory(mine.ctx, "draft", "begin", "ours"))
+  await Bun.write(join(folder, "stages/simplify.md"), "Keep it short.\n")
+  await appendFile(join(repo.dir, FILE), "  worker: [\n")
+  const plan = await factory(mine.ctx, "plan", "ours")
+  const [problem] = dataOf<{ problems: { message: string }[] }>(plan).problems
+  expect(plan.ok && plan.terminalText).toContain(problem?.message ?? "nothing")
+  for (const args of [
+    ["validate", "ours", "--draft"],
+    ["draft", "save", "ours"],
+  ]) {
+    const refusal = await factory(mine.ctx, ...args)
+    expect(JSON.stringify(refusal)).toContain(JSON.stringify(problem?.message).slice(1, -1))
+  }
+  dataOf(await factory(mine.ctx, "draft", "discard", "ours"))
 })
 
 test("an edit of the live factory that leads past an approval stops the next start of an agent", async () => {

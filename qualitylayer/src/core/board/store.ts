@@ -7,19 +7,24 @@ import { clipText } from "../task/items-helpers.ts"
 import { type BoardCard, type BoardContext, type BoardState, isContextKind } from "./types.ts"
 
 export type Claim = {
+  /** The one run of this start, which also names its Board and card: what goes on after a stop goes on with it. */
   key: string
   root: string
   run?: string
+  /** The start is under way: a server that stopped in it goes on with it. */
   attempted?: boolean
-  slug?: string
   agent: string
   machine?: string
   branch?: string
   checkout?: string
 }
+/** What an approval of a whole Plan covered: when it was given, and each part as it stood then. */
+export type Covered = { approved: number; parts: Record<string, string> }
 export type Ledger = BoardState & {
   nextCard: number
   claims: Record<string, Claim>
+  /** By the card of the large change. */
+  covered?: Record<string, Covered>
   receipts: Record<string, string>
 }
 export class Conflict extends Error {}
@@ -81,7 +86,7 @@ export async function readLedger(ctx: Ctx, repo: Pick<RepoRef, "id">): Promise<L
   await inboxAsIdeas(ctx, parsed)
   return parsed
 }
-export function snapshot({ nextCard, claims, receipts, ...board }: Ledger): BoardState {
+export function snapshot({ nextCard, claims, covered, receipts, ...board }: Ledger): BoardState {
   return board
 }
 export function record(db: Ledger, actor: string, text: string, at: number, card?: BoardCard) {

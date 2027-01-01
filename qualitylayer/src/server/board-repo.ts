@@ -1,14 +1,12 @@
-import { type RepoRef, resolveRepo } from "../core/paths.ts"
+import { checkoutOf } from "../core/board/dispatch-place.ts"
+import type { RepoRef } from "../core/paths.ts"
 import { type Ctx, err } from "../ctx.ts"
 import { registeredProjects } from "./api-projects.ts"
 import { json } from "./http-result.ts"
 
 export async function repoFor(ctx: Ctx, id: string) {
   const project = (await registeredProjects(ctx)).find((p) => p.id === id)
-  const root = project?.paths[0]
-  if (!root) return
-  const repo = await resolveRepo({ ...ctx, env: { cwd: () => root, get: (k) => ctx.env.get(k) } })
-  return repo.ok && repo.data.id === id ? repo.data : undefined
+  return project === undefined ? undefined : ((await checkoutOf(ctx, project)) ?? undefined)
 }
 
 /** The project checkout behind a board request, or the reply that refuses it. */

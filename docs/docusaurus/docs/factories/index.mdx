@@ -14,7 +14,7 @@ A factory is a YAML file in your repository, or on your computer [for every repo
 | Feature | Standard factory (`ql/standard`) | Custom factory (`.qualitylayer/factories/<name>/factory.yaml`) |
 | --- | --- | --- |
 | Setup | Works out of the box | YAML file committed in Git |
-| Stages | Plan, Implement, Verify | Your own, with [branches and loops](#branches) |
+| Stages | Plan, Implement, Verify | Your own, with [branches, loops and choices](#branches) |
 | Checks & reviews | Project checks, security scans, auto reviews | Custom suites, parallel reviews |
 | Sharing | Local defaults per computer | Shared automatically on `git pull` |
 | Agent roles | Defaults from **Settings › Models** | Each person binds their own CLIs locally |
@@ -28,28 +28,59 @@ Your agent does each stage, and at each amber point you read one page and decide
 ![A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request](pathname:///img/diagrams/factory-blueprint-light.svg)
 ![A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request](pathname:///img/diagrams/factory-blueprint-dark.svg)
 
-## 16 blueprints {#blueprints}
+## 25 blueprints {#blueprints}
 
-Start from one, then extend it; all are open source (Apache-2.0) in [`factory/blueprints/`](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints). Writing, checking and previewing a factory needs no licence; running one needs a trial or a [licence](../reference/settings.mdx#licence).
+Start from one, then extend it; all are open source (Apache-2.0) in [`factory/blueprints/`](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints). Each name below opens its stages, what it asks you and the command that copies it. Writing, checking and previewing a factory needs no licence; running one needs a trial or a [licence](../reference/settings.mdx#licence).
+
+**Build**
 
 | Blueprint | What it is for | Kind |
 | --- | --- | --- |
-| `standard` | Everyday features and bug fixes | task |
-| `delivery` | A feature with a clean-up, checks and reviews before Verify | task |
-| `bugfix` | A bug you confirm before any code changes | task |
-| `hotfix` | An urgent fix in few steps | task |
-| `security-hardening` | A change to access, secrets or untrusted input, with a threat Plan and a separate audit | task |
-| `migration-zero-downtime` | A database change, tried on a scratch database first | task |
-| `data-logic-change` | A change to how numbers are calculated, with old and new results side by side | task |
-| `ci-flake-healer` | A test that fails now and then, fixed and proven with five green runs in a row | task |
-| `version-upgrade` | A new major version of a library, framework or runtime: you see what really breaks | task |
-| `performance-fix` | Slow code: your agent tries up to three fixes, you pick one | task |
-| `docs-and-release` | Docs and a changelog that match a change | task |
-| `pr-review-triage` | Someone else's pull request: you get draft comments, and none of its code runs | review |
-| `continuous-pr-maintainer` | An hourly report on open pull requests that changed, in this repository or the ones you list | automation |
-| `watcher` | A report every five minutes when one of your own open pull requests changed | automation |
-| `quick-change` | A small change your agent makes alone: built, checked and read by a fresh reviewer | task, background |
-| `health-check` | A round of checks and scans, with a report on what broke since last time | review, background |
+| [`standard`](blueprints/standard.mdx) | Everyday features and bug fixes | task |
+| [`delivery`](blueprints/delivery.mdx) | A feature with a clean-up, checks and reviews before Verify | task |
+| [`bugfix`](blueprints/bugfix.mdx) | A bug you confirm before any code changes | task |
+| [`hotfix`](blueprints/hotfix.mdx) | An urgent fix in few steps | task |
+| [`data-logic-change`](blueprints/data-logic-change.mdx) | A change to how numbers are calculated, with old and new results side by side | task |
+| [`migration-zero-downtime`](blueprints/migration-zero-downtime.mdx) | A database change, tried on a scratch database first | task |
+| [`large-change`](blueprints/large-change.mdx) | A wish too big for one change: one Plan, parts that each ship alone | task |
+| [`quick-change`](blueprints/quick-change.mdx) | A small change your agent makes alone: built, checked and read by a fresh reviewer | task, background |
+
+**Quality**
+
+| Blueprint | What it is for | Kind |
+| --- | --- | --- |
+| [`browser-walkthrough`](blueprints/browser-walkthrough.mdx) | A feature used in the running product, with a picture of each step | task |
+| [`missing-tests`](blueprints/missing-tests.mdx) | Tests for the places where a real fault would go unnoticed | task |
+| [`red-check`](blueprints/red-check.mdx) | The checks of a pull request failed: fixed at the cause, or why it is not the code | task |
+| [`ci-flake-healer`](blueprints/ci-flake-healer.mdx) | A test that fails now and then, fixed and proven with five green runs in a row | task |
+| [`performance-fix`](blueprints/performance-fix.mdx) | Slow code: your agent tries up to three fixes, you pick one | task |
+
+**Security**
+
+| Blueprint | What it is for | Kind |
+| --- | --- | --- |
+| [`security-hardening`](blueprints/security-hardening.mdx) | A change to access, secrets or untrusted input, with a threat Plan and a separate audit | task |
+| [`security-review`](blueprints/security-review.mdx) | Ways into the code you already have, each tried to disprove first | task |
+
+**Upkeep**
+
+| Blueprint | What it is for | Kind |
+| --- | --- | --- |
+| [`dependency-updates`](blueprints/dependency-updates.mdx) | Every Monday, the updates that pass every check, in one change | task |
+| [`docs-keep-up`](blueprints/docs-keep-up.mdx) | Sentences in the docs that are no longer true, corrected | task |
+| [`docs-and-release`](blueprints/docs-and-release.mdx) | Docs and a changelog that match a change | task |
+| [`small-cleanups`](blueprints/small-cleanups.mdx) | One small cleanup, with proof that nothing else changed | task |
+| [`version-upgrade`](blueprints/version-upgrade.mdx) | A new major version of a library, framework or runtime: you see what really breaks | task |
+| [`health-check`](blueprints/health-check.mdx) | A round of checks and scans, with a report on what broke since last time | review, background |
+
+**Issues and pull requests**
+
+| Blueprint | What it is for | Kind |
+| --- | --- | --- |
+| [`issue-sorting`](blueprints/issue-sorting.mdx) | A labelled issue gets a drafted answer; nothing is posted | automation |
+| [`pr-review-triage`](blueprints/pr-review-triage.mdx) | Someone else's pull request: you get draft comments, and none of its code runs | review |
+| [`continuous-pr-maintainer`](blueprints/continuous-pr-maintainer.mdx) | An hourly report on open pull requests that changed, in this repository or the ones you list | automation |
+| [`watcher`](blueprints/watcher.mdx) | A report every five minutes when one of your own open pull requests changed | automation |
 
 Every factory runs in one of two ways, set with **Runs** in its panel or `runs:` in its file:
 
@@ -59,6 +90,8 @@ Every factory runs in one of two ways, set with **Runs** in its panel or `runs:`
 | **Background** | Only under the factory's **Runs** | None: your agent works through the stages alone. Only on a [schedule you switched on](/docs/factories/triggers#act) can it push, answer or merge |
 
 A background factory gives your agent steps to follow for work it handles itself, such as looking after your pull requests. Your agent starts it by name (`qualitylayer task start "<request>" --factory ql/health-check`), or a schedule does; it can't be the default for new tasks.
+
+Where you name no factory and have no default of your own, **New task** offers **Automatic**: your agent picks the one that fits and says why. It never takes one that asks you less often than your usual one.
 
 In a command, a blueprint's name starts with `ql/`, as in `ql/bugfix`; only `factory init --template` takes the bare name. **Preview** in Factories marks one still being tested, and says what is missing.
 
@@ -152,6 +185,22 @@ blueprint:
 <Screenshot name="factory-branches" alt="The Blueprint of this factory: Pre-PR Checks lead to Repair when a check failed and to Parallel Reviews when they pass, and Repair leads back to the checks" />
 
 After three repairs the run waits for you. The App draws every factory like this under **Blueprint**. The words after `when:` in an entry are for people; the `fact` decides ([all facts](/docs/reference/factory-schema#edges)).
+
+### Leave the way to your agent {#choices}
+
+Several entries with a `when:` and no `fact` are a choice. The agent takes one and says why: `qualitylayer done --to implement --why "A small fix in one place"`. At the start, the run waits before its first stage until the way is named.
+
+```yaml
+blueprint:
+  start:
+    to:
+      - stage: implement
+        when: A small fix in one place
+      - stage: plan
+        when: Everything else
+```
+
+A way that passes an approval says so, and such a factory counts as one that asks you less often. Put a choice on a stage your agent ends itself, not on one with checks, a gate or a page.
 
 One stage runs at a time. Inside a stage, checks and reviews can run at once.
 

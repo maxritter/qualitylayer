@@ -14,11 +14,11 @@ export function cardMachine(card: Pick<BoardCard, "machine" | "remote">): string
 /** A part of a large change builds in a copy of its own, or another repository. */
 const apart = ({ partOf, repository }: BoardCard) => (partOf ?? repository) !== undefined
 
-const landedElsewhere = (card: BoardCard, parent: BoardCard) =>
-  (!apart(card) && (cardMachine(parent) ?? "local") === (cardMachine(card) ?? "local")) ||
-  card.task !== undefined ||
-  parent.landed === true ||
-  parent.remote?.landed === true
+function landedElsewhere(card: BoardCard, parent: BoardCard) {
+  const together = (cardMachine(parent) ?? "local") === (cardMachine(card) ?? "local")
+  if (card.task !== undefined || (together && !apart(card))) return true
+  return parent.landed === true || parent.remote?.landed === true
+}
 
 /** Two labels are the same whatever their case. */
 export const hasLabel = ({ label }: Pick<BoardCard, "label">, wanted: string) =>

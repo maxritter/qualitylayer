@@ -13,7 +13,11 @@ import type { Answers } from "../config-values.ts"
 import { type Frontmatter, parseDoc, withFrontmatter } from "../docs/frontmatter.ts"
 import { FACTORY_LAYOUT } from "../docs/names.ts"
 import { checksSection, newPlan } from "../docs/plan-file.ts"
-import { bindStagedFactoryPin, stageFactoryPin } from "../factory-runtime/pin-store.ts"
+import {
+  bindStagedFactoryPin,
+  readTaskFactoryRun,
+  stageFactoryPin,
+} from "../factory-runtime/pin-store.ts"
 import { advanceFactoryRun } from "../factory-runtime/reducer.ts"
 import { type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
 import { answerModeStamp, approvalModeStamp } from "./answer-mode.ts"
@@ -85,31 +89,27 @@ function quoteRequest(request: string): string {
     .join("\n")
 }
 
-/** The Plan's file: the agreement to fill in, or the request alone where nobody writes one. */
-async function writeNewPlan(
+type Untouched = { request: string; kind: NewFile; factory?: FactorySpec | undefined }
+
+/** A new Plan's words: the agreement to fill in, or the request alone where nobody writes one. */
+async function newBody(
   ctx: Ctx,
   repo: RepoRef,
-  task: Task,
-  {
-    frontmatter,
-    request,
-    kind,
-    factory,
-  }: {
-    frontmatter: Frontmatter
-    request: string
-    kind: NewFile
-    factory?: FactorySpec | undefined
-  },
-): Promise<void> {
+  { title }: Pick<Task, "title">,
+  { request, kind, factory }: Untouched,
+): Promise<string> {
   const checks = kind === "words" ? [] : await knownChecks(ctx, repo, factory)
-  const words = `# ${task.title}\n\n## Your request\n\n${quoteRequest(request)}\n`
-  const body =
-    kind === "agreement"
-      ? newPlan(task.title, checks)
-      : `${words}${kind === "checks" ? `\n${checksSection(checks)}` : ""}`
-  await ctx.fs.writeFile(readmePath(task), withFrontmatter(frontmatter, body))
+  if (kind === "agreement") return newPlan(title, checks)
+  const words = `# ${title}\n\n## Your request\n\n${quoteRequest(request)}\n`
+  return `${words}${kind === "checks" ? `\n${checksSection(checks)}` : ""}`
 }
+
+/** What a task on this run starts with. */
+const startOf = (run: ResolvedFactoryRun, request: string): Untouched => ({
+  request,
+  kind: plansNothing(run) ? "checks" : "agreement",
+  factory: run.pinnedSpec,
+})
 
 /** A Chat that becomes a task gets the agreement in place of its words; the front matter stays. */
 export async function writeAgreement(ctx: Ctx, task: Task): Promise<void> {
@@ -171,17 +171,23 @@ async function startPinnedRun(ctx: Ctx, task: Task, launchId: string): Promise<v
 }
 
 /**
- * The agent's pick for a task New task left to it: the same task, pinned to that factory. Only before
- * any work: its Plan file is written anew for the factory.
+ * The agent's pick for a task New task left to it: the same task, pinned to that factory. Its Plan file is
+ * written anew for the factory, so only while nobody wrote in it; null where somebody did.
  */
 export async function repinTask(
   ctx: Ctx,
   repo: RepoRef,
   task: Task,
   options: Parameters<typeof resolveTaskLaunch>[2],
-): Promise<Task> {
+): Promise<Task | null> {
   const run = (await resolveTaskLaunch(ctx, repo, options)).factoryRun
   if (run.factoryId === task.factory?.id) return task
+  const before = await readTaskFactoryRun(ctx, task.runtimeDir)
+  const path = readmePath(task)
+  const { frontmatter: kept, body } = parseDoc(await ctx.fs.readFile(path))
+  const request = typeof kept?.request === "string" ? kept.request : task.title
+  const words = before && (await newBody(ctx, repo, task, startOf(before, request)))
+  if (body.replaceAll("\r\n", "\n").trim() !== words?.trim()) return null
   const next: NewTask = {
     ...task,
     ...pinnedLayout(run),
@@ -190,19 +196,15 @@ export async function repinTask(
     gateMode: pinnedGateMode(run),
   }
   const staged = await stageFactoryPin(ctx, run)
-  const kept = parseDoc(await ctx.fs.readFile(readmePath(task))).frontmatter ?? {}
-  await writeNewPlan(ctx, repo, next, {
-    factory: run.pinnedSpec,
-    frontmatter: {
-      ...kept,
-      type: next.type,
-      stage: next.stage,
-      gate_mode: next.gateMode,
-      ...factoryFields(next.factory),
-    },
-    request: typeof kept.request === "string" ? kept.request : task.title,
-    kind: plansNothing(run) ? "checks" : "agreement",
-  })
+  const frontmatter = {
+    ...kept,
+    type: next.type,
+    stage: next.stage,
+    gate_mode: next.gateMode,
+    ...factoryFields(next.factory),
+  }
+  const fresh = await newBody(ctx, repo, next, startOf(run, request))
+  await ctx.fs.writeFile(path, withFrontmatter(frontmatter, fresh))
   await startPinnedRun(ctx, next, staged.launchId)
   await appendEvent(ctx, next, { event: "factory_chosen", factoryId: run.factoryId })
   return next
@@ -262,12 +264,14 @@ export async function createTask(
   if (background) await ctx.fs.writeFile(join(dir, ".gitignore"), "*\n")
   await ctx.fs.mkdir(runtimeDir)
   await registerProject(ctx, repo)
-  await writeNewPlan(ctx, repo, task, {
-    factory: run?.pinnedSpec,
-    frontmatter: newTaskFrontmatter(ctx, task, request, options),
-    request,
-    kind: oneStep ? "words" : plansNothing(run) ? "checks" : "agreement",
-  })
+  const start = run ? startOf(run, request) : { request, kind: "words" as const }
+  await ctx.fs.writeFile(
+    readmePath(task),
+    withFrontmatter(
+      newTaskFrontmatter(ctx, task, request, options),
+      await newBody(ctx, repo, task, start),
+    ),
+  )
   if (staged !== null) await startPinnedRun(ctx, task, staged.launchId)
   const { factory } = task
   await appendEvent(ctx, task, {

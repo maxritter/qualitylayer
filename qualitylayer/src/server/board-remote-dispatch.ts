@@ -212,7 +212,11 @@ async function runRemoteDispatchJob(
     const defaults = config.planning.defaults[input.agent]
     const request: StartRequest = {
       agent: input.agent,
-      purpose: { kind: "task", task: taskRef, phase: "planning" },
+      purpose: {
+        kind: "task",
+        task: taskRef,
+        ...(task.stage === "plan" ? { phase: "planning" } : {}),
+      },
       cwd: wtRepo.root,
       idempotencyKey: input.idempotencyKey,
       works: "checkout",

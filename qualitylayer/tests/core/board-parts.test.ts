@@ -1,0 +1,252 @@
+// What a large change on the Board holds on to: a start goes on where the server stopped, and a part starts
+// only from code that is there, in a checkout that is there.
+
+import { afterAll, expect, test } from "bun:test"
+import { readdir } from "node:fs/promises"
+import { join } from "node:path"
+import { changeBoard } from "../../src/core/board/actions.ts"
+import { boardStartOf } from "../../src/core/board/card-session.ts"
+import { dispatchBoard, type Launcher } from "../../src/core/board/dispatch.ts"
+import { addIdeas, readIdeas } from "../../src/core/board/ideas-file.ts"
+import { linkedTask } from "../../src/core/board/progress.ts"
+import { readLedger } from "../../src/core/board/store.ts"
+import type { BoardAction } from "../../src/core/board/types.ts"
+import type { RunRecord } from "../../src/core/run/contracts.ts"
+import { createRun, updateRun } from "../../src/core/run/registry.ts"
+import { appendEvent, patchReadme, registerProject } from "../../src/core/task/store.ts"
+import type { Ctx } from "../../src/ctx.ts"
+import { type Repo, type World, world } from "../helpers/lastingWorld.ts"
+
+const worlds: World[] = []
+afterAll(() => Promise.all(worlds.map((w) => w.cleanup())))
+
+const LEAD =
+  "---\nworkerRole: foreman\ndescription: Builds.\nx-qualitylayer: { uses: ql/builder, allowOverride: true }\n---\nYou build.\n"
+const FACTORY = (setup: string) => `schemaVersion: "0.2.0"
+name: Ours
+repositories: []
+workerDefaults: { model: ql/role }
+x-qualitylayer: { profile: 1, kind: task, setup: 'echo ${setup} >> setup.log' }
+blueprint:
+  worker: lead
+  start: { to: implement }
+  stages:
+    implement: { worker: lead, prompt: Build it., outputs: The change., to: verify, x-qualitylayer: { surface: build } }
+    verify:
+      worker: lead
+      prompt: Prove it.
+      outputs: The proof.
+      gates: { final: { prompt: Look at it., outputs: Approve., x-qualitylayer: { kind: approve, final: true } } }
+      to:
+        - { stage: implement, when: Changes., x-qualitylayer: { fact: gate.changes-requested, gate: final } }
+        - { stage: end, when: Approved., x-qualitylayer: { fact: gate.approved, gate: final } }
+      x-qualitylayer: { surface: verify }
+`
+
+const change = async ({ ctx, ref }: Repo, action: BoardAction) => {
+  const changed = await changeBoard(ctx, ref, action, { name: "You" })
+  if (!changed.ok) throw Error(changed.error.message)
+  return changed.data
+}
+
+/** A whole with its parts on the Board of `repo`, and the person's approval of its Plan. */
+async function approvedWhole(repo: Repo, parts: string) {
+  const whole = await repo.task("Move to the new bank")
+  await change(repo, { op: "link-task", ref: `${repo.ref.id}~${whole.slug}` })
+  const added = await addIdeas(repo.ctx, repo.ref, readIdeas(parts), { name: "codex" })
+  if (!added.ok) throw Error(added.error.message)
+  return async () => {
+    await patchReadme(repo.ctx, whole, { stage: "implement" })
+    const decided = { event: "gate_decided", target: "01-plan.md", decision: "approved" }
+    await appendEvent(repo.ctx, whole, decided)
+  }
+}
+
+/** An agent start as the run registry keeps it; one key is one run. `fails` says why a start did not work. */
+function launcher({ ctx }: Repo, fails: () => string | undefined = () => undefined) {
+  const runs = new Map<string, RunRecord>()
+  const launch: Launcher = async ({ agent, purpose, cwd = "", idempotencyKey }) => {
+    const made = createRun(ctx.home, { agent, purpose, cwd, sourceCheckout: cwd, idempotencyKey })
+    const error = fails()
+    const run = updateRun(ctx.home, made.id, made.generation, {
+      ...(error ? { status: "failed", error } : { status: "running" }),
+    })
+    runs.set(run.idempotencyKey, run)
+    return run
+  }
+  return { runs, launch }
+}
+
+/** What each step of a start leaves behind: the Board saved, a part's copy, its task, its setup. */
+const STEPS = [/board\.json$/, /workspace\.json$/, /"event":"task_created"/, /setup-done$/]
+
+/** The server stops for good right after this step: nothing else reaches the disk. */
+function stopping(ctx: Ctx, step: RegExp) {
+  const power = { off: false }
+  const guard =
+    <A extends unknown[], R>(action: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      if (power.off) throw Error("stopped")
+      const done = await action(...args)
+      if (args.some((arg) => typeof arg === "string" && step.test(arg.trim()))) power.off = true
+      return done
+    }
+  const { fs, git } = ctx
+  const stops: Ctx = {
+    ...ctx,
+    git: { ...git, run: guard(git.run.bind(git)) },
+    fs: {
+      ...fs,
+      writeFile: guard(fs.writeFile.bind(fs)),
+      append: guard(fs.append.bind(fs)),
+      mkdir: guard(fs.mkdir.bind(fs)),
+      atomicWrite: guard(fs.atomicWrite.bind(fs)),
+    },
+  }
+  return { ctx: stops, power }
+}
+
+const card = async ({ ctx, ref }: Repo, id: string) => {
+  const found = (await readLedger(ctx, ref)).cards.find((each) => each.id === id)
+  if (!found) throw Error(`no ${id}`)
+  return found
+}
+
+test("a part's start goes on where the server stopped: one copy, one setup, one agent, no second approval", async () => {
+  const w = await world({ offline: true })
+  worlds.push(w)
+  const app = await w.repo("app")
+  const own = (setup: string) => ({
+    ".qualitylayer/factories/ours/factory.yaml": FACTORY(setup),
+    ".qualitylayer/factories/ours/workers/lead/worker.md": LEAD,
+  })
+  await app.write(own("main"))
+  await app.commit("factory")
+  await app.git("switch", "-q", "-c", "release")
+  await app.write(own("release"))
+  await app.commit("another setup")
+  await app.git("switch", "-q", "main")
+  const parts =
+    "- { title: Speak to the new bank, partOf: B-1 }\n- { title: Write to both, partOf: B-1 }"
+  const approve = await approvedWhole(app, parts)
+  await change(app, { op: "edit", id: "B-2", branch: "release", factory: { id: "local/ours" } })
+  await approve()
+
+  let broken: string | undefined = "no agent"
+  const { runs, launch } = launcher(app, () => broken)
+  for (const step of STEPS) {
+    const { ctx, power } = stopping(app.ctx, step)
+    const none: Launcher = () => Promise.reject(Error("stopped"))
+    await dispatchBoard(ctx, app.ref, none).catch(() => {})
+    expect(power.off).toBe(true)
+  }
+  await dispatchBoard(app.ctx, app.ref, launch)
+  expect(await card(app, "B-2")).toMatchObject({ state: "failed", error: "no agent" })
+  expect(runs.size).toBe(1)
+
+  // The next one plans meanwhile. It was approved with the other one, whatever stopped in between.
+  broken = undefined
+  await change(app, { op: "retry", id: "B-2" })
+  // Its agent is up when the server stops: the same run is found again.
+  const { ctx, power } = stopping(app.ctx, /never/)
+  const up: Launcher = async (...start) => {
+    const run = await launch(...start)
+    power.off = true
+    return run
+  }
+  await dispatchBoard(ctx, app.ref, up).catch(() => {})
+  await dispatchBoard(app.ctx, app.ref, launch)
+  expect(runs.size).toBe(2)
+  const next = await linkedTask(app.ctx, app.ref, (await card(app, "B-3")).task ?? "")
+  if (!next) throw Error("no task")
+  expect(next).toMatchObject({ stage: "plan", gateMode: "verify-only" })
+  await patchReadme(app.ctx, next, { stage: "implement" })
+
+  // Then the same copy, with what its setup made, takes the agent that did not start before.
+  await dispatchBoard(app.ctx, app.ref, launch)
+  const part = await card(app, "B-2")
+  expect(part).toMatchObject({ state: "active", stage: "implement", status: "Building" })
+  const task = await linkedTask(app.ctx, app.ref, part.task ?? "")
+  const copies = (await app.git("worktree", "list", "--porcelain")).match(/^worktree /gm)
+  expect(copies).toHaveLength(3)
+  const copy = task?.repoRoot ?? ""
+  expect(await Bun.file(join(copy, "setup.log")).text()).toBe("release\n")
+  expect(await readdir(join(copy, "docs", "plans"))).toHaveLength(1)
+  const run = [...runs.values()].find(({ cwd }) => cwd === copy)
+  expect(run && boardStartOf(run)).toEqual({ project: app.ref.id, card: "B-2" })
+  await dispatchBoard(app.ctx, app.ref, launch)
+  expect(runs.size).toBe(3)
+}, 60_000)
+
+test("a part waits for code that is not here yet, and builds in a checkout that is", async () => {
+  const w = await world({ offline: true })
+  worlds.push(w)
+  const [app, web] = [await w.repo("app"), await w.repo("web")]
+  // The first checkout of the other repository is gone, and the shared one is registered by several at once.
+  const gone = join(w.root, "web-old")
+  await web.git("worktree", "add", "-q", gone)
+  const roots = [gone, web.dir, ...["a", "b", "c", "d"].map((name) => join(w.root, name))]
+  await registerProject(web.ctx, { ...web.ref, root: gone })
+  await web.git("worktree", "remove", gone)
+  await Promise.all(roots.map((root) => registerProject(web.ctx, { ...web.ref, root })))
+  const { paths } = await Bun.file(join(w.home, "projects", web.ref.id, "project.json")).json()
+  expect(paths.toSorted()).toEqual(roots.toSorted())
+
+  const approve = await approvedWhole(
+    app,
+    `
+- { id: bank, title: Speak to the new bank, partOf: B-1 }
+- { title: Write to both, after: bank, partOf: B-1 }
+- { title: Show it, repository: ${web.ref.id}, partOf: B-1 }
+`,
+  )
+  await approve()
+  const { launch } = launcher(app)
+  await dispatchBoard(app.ctx, app.ref, launch)
+  const page = await card(app, "B-4")
+  expect(page.state).toBe("active")
+  expect(page.task).toStartWith(`${web.ref.id}~`)
+
+  // The bank part was merged on the host; the host cannot be reached, so nothing here holds it.
+  const bank = await linkedTask(app.ctx, app.ref, (await card(app, "B-2")).task ?? "")
+  if (!bank) throw Error("no task")
+  const git = (...args: string[]) => app.ctx.git.run(bank.repoRoot, args)
+  await Bun.write(join(bank.repoRoot, "bank.ts"), "export {}\n")
+  await git("add", "bank.ts")
+  await git("commit", "-q", "-m", "bank")
+  const approvedHead = (await git("rev-parse", "HEAD")).stdout.trim()
+  await app.git("remote", "add", "origin", join(w.root, "unreachable.git"))
+  await app.git("update-ref", "refs/remotes/origin/main", "main")
+  await patchReadme(app.ctx, bank, { stage: "shipped" })
+  const landing = {
+    ...{ approvedHead: "0".repeat(40), base: "main", branch: null, approvals: [] },
+    ...{ change: { committed: true, open: {} }, landed: { how: "pull-request", at: Date.now() } },
+  }
+  await Bun.write(join(bank.runtimeDir, "landing.json"), JSON.stringify(landing))
+  await dispatchBoard(app.ctx, app.ref, launch)
+  expect(await card(app, "B-3")).toMatchObject({
+    state: "scheduled",
+    status: "Waits for Speak to the new bank on main",
+  })
+  // Merged as another commit, and its copy is removed: the request's own commit says that it is here.
+  await app.git("merge", "-q", "--ff-only", approvedHead)
+  const url = "https://github.com/acme/app/pull/1"
+  const pull = { url, state: "merged", base: "main", mergeCommit: approvedHead }
+  await Bun.write(join(bank.runtimeDir, "pull-request.json"), JSON.stringify(pull))
+  await app.git("worktree", "remove", "--force", bank.repoRoot)
+  await dispatchBoard(app.ctx, app.ref, launch)
+  const both = await linkedTask(app.ctx, app.ref, (await card(app, "B-3")).task ?? "")
+  expect(await readdir(both?.repoRoot ?? "")).toContain("bank.ts")
+
+  // A merge brought the shipped document along; the copy its agent works in says it is open again.
+  const shown = await linkedTask(app.ctx, app.ref, page.task ?? "")
+  if (!shown) throw Error("no task")
+  await patchReadme(app.ctx, shown, { stage: "shipped" })
+  const plan = `docs/plans/${shown.slug}/01-plan.md`
+  await web.write({ [plan]: await Bun.file(join(shown.repoRoot, plan)).text() })
+  await patchReadme(app.ctx, shown, { stage: "implement" })
+  const session = { agent: "codex", phase: "implement", state: "busy", checkout: shown.repoRoot }
+  await Bun.write(join(shown.runtimeDir, "session.json"), JSON.stringify(session))
+  await dispatchBoard(app.ctx, app.ref, launch)
+  expect(await card(app, "B-4")).toMatchObject({ stage: "implement" })
+}, 60_000)

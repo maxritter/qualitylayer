@@ -186,14 +186,15 @@ test.concurrent("an agent with its own command open is asked once whether it wai
     expect(await stop(true, { stop_hook_active: false })).toBe("")
     // QualityLayer's own checks always end: nothing is asked.
     await writeFile(join(f.repo, "feature.ts"), "export const v = 5\n")
-    const own = [{ ...command, command: "qualitylayer check steps" }]
-    expect(await stop(true, { background_tasks: own })).toBe("")
+    const done =
+      "cd repo; QL=/home/me/.qualitylayer/bin/qualitylayer\n$QL done --prove '1: bun test' > log"
+    for (const own of ["qualitylayer check steps", done, "qualitylayer tasks --wait orders"])
+      expect(await stop(true, { background_tasks: [{ ...command, command: own }] })).toBe("")
 
     // Nothing open: the guard as always, up to the pause it tells the person.
     const alone = await stop(false)
     expect(alone).toContain(CONTINUATION_MARKER)
     expect(alone).not.toContain(asks)
-    expect(await stop(false)).toContain(CONTINUATION_MARKER)
     expect(await stop(false)).toContain("Claude Code stopped before this step was finished.")
 
     // A build asks nothing by itself; the question QualityLayer handed to this chat may be asked, in
@@ -477,12 +478,12 @@ describe("a person's stop and the caps hold", () => {
         return (await stop()).includes(CONTINUATION_MARKER)
       }
       expect(await goesOn("check.log", "ok\n")).toBe(true)
-      expect(await goesOn("check.log", "ok\n")).toBe(true)
       expect(await goesOn("check.log", "ok\n")).toBe(false)
       await say(report)
       expect(await goesOn("check.log", "ok\n")).toBe(false)
       // Files that change without the task's record moving: up to the cap of six in all.
-      for (const n of [3, 4, 5, 6]) expect(await goesOn("part.ts", `${n}\n`), String(n)).toBe(true)
+      for (const n of [2, 3, 4, 5, 6])
+        expect(await goesOn("part.ts", `${n}\n`), String(n)).toBe(true)
       expect(await goesOn("part.ts", "7\n")).toBe(false)
       await say(report)
       expect(await goesOn("part.ts", "8\n")).toBe(false)
@@ -591,11 +592,8 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
         expect(dAfterApprove.reason).toContain(CONTINUATION_MARKER)
       }
 
-      // 3. Second stop with the same fingerprint -> still continues (budget = 2)
+      // 3. Ending the turn again without any work is the answer, such as the person's own "wait".
       const taskImpl = await load()
-      const dImpl2 = await evaluateStopGuard(ctx, taskImpl, "conv-agy-1", cleanStop)
-      expect(dImpl2.action).toBe("continue")
-      // Third stop with zero progress -> hits no-progress cap -> ALLOW!
       const dImplCap = await evaluateStopGuard(ctx, taskImpl, "conv-agy-1", cleanStop)
       expect(dImplCap.action).toBe("allow")
       expect(dImplCap.reason).toBe("no-progress-or-oscillation")
@@ -781,6 +779,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
       // Settings prefer fresh, but this approval chose to continue in this session.
       await settings("fresh")
       await pick("continue")
+      await writeFile(join(f.repo, "started.ts"), "export const v = 1\n")
       expect(await decide()).toBe("continue")
       // No pick: Settings' fresh handover sends the build to a fresh session.
       await pick(undefined)

@@ -37,6 +37,9 @@ export const CROWD_TASKS: ReadonlySet<string> = new Set([
   "header",
 ])
 
+/** The large change of the demo Board: its card opens it, and no list names it. */
+export const BANK_TASK = "bank"
+
 /**
  * The address's own first look: calm, unless it asks for every task (`?tasks=all`). `everything` is
  * the browser suite's server, whose specs open every task; there `?tasks=calm` asks for the first look.

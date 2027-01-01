@@ -143,7 +143,8 @@ export function useFocus(task: TaskDetail, view: string): Focus | null {
   if (task.question != null) return { kind: "asking", question: task.question }
   const approved = view === fileOf(task, "plan") ? approvedPlan(task) : null
   if (approved !== null) return approved
-  if (last === undefined || stripAnswered(task)) return null
+  // An answer given in the agent's window was confirmed there; the Plan lists all of them.
+  if (last?.via !== "app" || stripAnswered(task)) return null
   // Beside an open approval only an answer nobody has read yet is worth a word.
   const recent = pendingGate(task) === null && now - last.at < ANSWERED_STAYS_MS
   return recent || unread(last, task, now) ? { kind: "answered", last } : null

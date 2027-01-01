@@ -48,7 +48,7 @@ You approve the plan and the result. Your agents write, test and review the code
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2027010101.webp">
-  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2027010101.webp" alt="A payments idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." width="804">
+  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2027010101.webp" alt="A software factory as code: two lines add checks and a security review, then a payments task runs on it through Plan, Implement and Verify into a pull request." width="804">
 </picture>
 
 <sub>Watch the [full-resolution video](https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2027010101.mp4) or [try the demo](https://qualitylayer.dev/app-demo/?story&guide) in your browser. Fictional project.</sub>
@@ -94,23 +94,23 @@ Using QualityLayer, add a dark mode that follows the system setting.
 
 <h2 id="factories">Software factories as code</h2>
 
-A factory is a YAML file in your repository, or on your computer for every repository. It names the stages a change goes through, the checks between them and where you approve. [Factories guide](https://qualitylayer.dev/docs/factories)
+A factory is a YAML file in your repository, or on your computer for every repository. It names the stages, checks, reviews and your approvals, and can let your agent choose the way. [Factories guide](https://qualitylayer.dev/docs/factories)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/factories-dark.webp">
   <img src="docs/site/public/product/factories-light.webp" alt="The Standard factory in the App: Plan, Implement and Verify as a drawing, beside its settings." width="1000">
 </picture>
 
-The building blocks are open source under Apache-2.0, in [`factory/`](https://github.com/maxritter/qualitylayer/tree/main/factory/). You can use them without a QualityLayer licence:
+The building blocks are open source under Apache-2.0, in [`factory/`](https://github.com/maxritter/qualitylayer/tree/main/factory/). They need no licence:
 
 | | |
 | --- | --- |
-| [**Blueprints**](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/) | 16 factories, such as Standard, Bugfix, Hotfix, Zero-downtime migration and Pull request review |
+| [**Blueprints**](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/) | 25 factories in five groups, such as Bugfix or Dependency updates |
 | [**Checks**](https://github.com/maxritter/qualitylayer/tree/main/factory/checks/) | Commands that cost no model tokens: [`qlty`](https://github.com/qltysh/qlty), [`betterleaks`](https://github.com/betterleaks/betterleaks), [`osv-scanner`](https://github.com/google/osv-scanner), [`zizmor`](https://github.com/zizmorcore/zizmor), [`opengrep`](https://github.com/opengrep/opengrep) and more |
 | [**Reviews**](https://github.com/maxritter/qualitylayer/tree/main/factory/reviews/) | Reviews by agents: plan, security, independent, design and more |
 | [**Blocks**](https://github.com/maxritter/qualitylayer/tree/main/factory/blocks/) and [**stages**](https://github.com/maxritter/qualitylayer/tree/main/factory/stages/) | Plan sections and whole stages. The [protocol](https://github.com/maxritter/qualitylayer/blob/main/factory/protocol/PROTOCOL.md) says how a block plugs in |
 
-Add your own with `qualitylayer component init`, or ask your agent to write one. [Building blocks guide](https://qualitylayer.dev/docs/factories/components) · [Factory schema](https://qualitylayer.dev/docs/reference/factory-schema)
+Add your own with `qualitylayer component init` or your agent. [Building blocks guide](https://qualitylayer.dev/docs/factories/components) · [Factory schema](https://qualitylayer.dev/docs/reference/factory-schema)
 
 ---
 
@@ -163,7 +163,7 @@ Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) c
 
 | | |
 | --- | --- |
-| [**Board**](https://qualitylayer.dev/docs/app#board) | Rank ideas and drag a card to **With agents** to start planning. |
+| [**Board**](https://qualitylayer.dev/docs/app#board) | Rank ideas, answer on a card and start it. Big changes ship in parts. |
 | [**Home**](https://qualitylayer.dev/docs/app#home) | See the questions and pages waiting for you, with desktop notifications. |
 | [**Artifacts**](https://qualitylayer.dev/docs/artifacts) | Click through a mockup, change it, share it or start a task from it. |
 | [**Schedules**](https://qualitylayer.dev/docs/factories/triggers) | Have an agent look after your pull requests every hour, within the limits you switched on. |

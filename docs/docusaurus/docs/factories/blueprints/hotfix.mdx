@@ -1,0 +1,58 @@
+---
+title: "Hotfix"
+description: "For an urgent fix in few steps. The problem is reproduced, fixed, checked and reviewed before you approve it."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/hotfix. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+For an urgent fix in few steps. The problem is reproduced, fixed, checked and reviewed before you approve it.
+
+## What starts it {#starts}
+
+You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/hotfix`.
+
+## What it asks you {#asks}
+
+- **Triage & Plan:** Review what breaks, the root cause and the fix.
+- **Verify & PR:** Review the fix, the reproduction before and after, and how it was proven.
+- **Pull request:** only when you choose to open one. You see the title and text first.
+
+## What you get {#get}
+
+Proof before and after the fix, review findings, and drafted pull request.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: Triage & Plan, Implement, Pre-PR Checks, Verify & PR"
+  nodes={[{"icon":"file-text","tone":"plan","label":"Triage & Plan","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Implement"},{"icon":"square-terminal","tone":"verify","label":"Pre-PR Checks"},{"icon":"badge-check","tone":"verify","label":"Verify & PR","detail":"You approve"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| Triage & Plan | What breaks, root cause, reproduction, and Done means before and after the fix. |
+| Implement | Minimal targeted fix plus a regression test that fails without the fix. |
+| Pre-PR Checks | Recorded deterministic check results for the candidate tree. |
+| Verify & PR | Proof before and after the fix, review findings, and drafted pull request. |
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-hotfix/`:
+
+```sh
+qualitylayer factory init my-hotfix --template hotfix --mode custom
+```
+
+- **What each stage does:** `stages/checks.md`, `stages/implement.md`, `stages/triage-plan.md`, `stages/verify.md`
+- **Checks:** `project-checks`, `betterleaks`, `osv-scanner`, `opengrep`, `qlty`
+- **Reviews:** `code`, `security`
+- **Settings for one task:** Approval cadence, Security scans
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

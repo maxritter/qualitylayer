@@ -45,28 +45,59 @@ A condition that does not hold records the step as `not needed`, never as passed
 
 Reach for a specialised blueprint when the shape of the work differs, not just the checks.
 
-## 16 blueprints
+## 25 blueprints
 
-**Preview** in Factories marks a blueprint still being tested, and says what is missing.
+**Preview** in Factories marks a blueprint still being tested, and says what is missing. Everything that starts by itself arrives switched off.
+
+### Build
 
 | Blueprint | What it is for | Kind |
 | :--- | :--- | :--- |
 | [`standard`](blueprints/standard/) | For everyday features and bug fixes. You approve the Plan before any code, and the checked change before it ships. | task |
-| [`delivery`](blueprints/delivery/) | For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change. | task |
 | [`bugfix`](blueprints/bugfix/) | For a bug you want to see proven first. No code changes until you confirm the reproduction; the fix comes with a test that failed before it. | task |
-| [`hotfix`](blueprints/hotfix/) | For an urgent fix in few steps. The problem is reproduced, fixed, checked and reviewed before you approve it. | task |
-| [`security-hardening`](blueprints/security-hardening/) | For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off. | task |
-| [`migration-zero-downtime`](blueprints/migration-zero-downtime/) | For a database change without downtime. You sign off the schema and rollback Plan, and the migration runs on a scratch database first. | task |
 | [`data-logic-change`](blueprints/data-logic-change/) | For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference. | task |
+| [`delivery`](blueprints/delivery/) | For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change. | task |
+| [`hotfix`](blueprints/hotfix/) | For an urgent fix in few steps. The problem is reproduced, fixed, checked and reviewed before you approve it. | task |
+| [`large-change`](blueprints/large-change/) | For a wish too big for one change. You approve one Plan; each part ships alone and has its own final approval. | task |
+| [`migration-zero-downtime`](blueprints/migration-zero-downtime/) | For a database change without downtime. You sign off the schema and rollback Plan, and the migration runs on a scratch database first. | task |
+| [`quick-change`](blueprints/quick-change/) | For a small change your agent makes on its own. It is built, checked and read by a fresh reviewer in the background, and stays on your computer. | task, background |
+
+### Quality
+
+| Blueprint | What it is for | Kind |
+| :--- | :--- | :--- |
+| [`browser-walkthrough`](blueprints/browser-walkthrough/) | Walks through a feature in the running product and shows you, picture by picture, what a person sees. | task |
 | [`ci-flake-healer`](blueprints/ci-flake-healer/) | For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row. | task |
-| [`version-upgrade`](blueprints/version-upgrade/) | For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks. | task |
+| [`missing-tests`](blueprints/missing-tests/) | Finds the code with the weakest tests and writes the ones that would catch a real fault. | task |
 | [`performance-fix`](blueprints/performance-fix/) | For an endpoint, query or job that is too slow. Your agent tries up to three fixes and shows what each one gains; you pick one. | task |
+| [`red-check`](blueprints/red-check/) | When a pull request's checks failed, the cause is found and fixed in one change, or you read why it is not the code. | task |
+
+### Security
+
+| Blueprint | What it is for | Kind |
+| :--- | :--- | :--- |
+| [`security-hardening`](blueprints/security-hardening/) | For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off. | task |
+| [`security-review`](blueprints/security-review/) | Looks for ways into the code you already have, and reports only what a second agent could not disprove. | task |
+
+### Upkeep
+
+| Blueprint | What it is for | Kind |
+| :--- | :--- | :--- |
+| [`dependency-updates`](blueprints/dependency-updates/) | Every Monday, one change with the updates that pass every check. Major versions are named and left out. | task |
 | [`docs-and-release`](blueprints/docs-and-release/) | For docs and a changelog that match a change. Copy, links and pictures are checked before you sign off. | task |
-| [`pr-review-triage`](blueprints/pr-review-triage/) | For a pull request someone else wrote. You get draft comments on its lines, ready to copy. None of its code runs, and nothing is posted. | review |
+| [`docs-keep-up`](blueprints/docs-keep-up/) | Compares the docs with what changed lately and corrects the sentences that are no longer true. | task |
+| [`health-check`](blueprints/health-check/) | Your agent runs the project's checks and scans in the background and reports what broke since last time. It changes no code. | review, background |
+| [`small-cleanups`](blueprints/small-cleanups/) | Makes one small cleanup, such as unused code or an outdated call, and proves that nothing else changed. | task |
+| [`version-upgrade`](blueprints/version-upgrade/) | For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks. | task |
+
+### Issues and pull requests
+
+| Blueprint | What it is for | Kind |
+| :--- | :--- | :--- |
 | [`continuous-pr-maintainer`](blueprints/continuous-pr-maintainer/) | Every hour, a report on all open pull requests in this repository or the ones you list: what changed and what needs you. It only reads. | automation |
+| [`issue-sorting`](blueprints/issue-sorting/) | When an issue gets the label needs-sorting, a short answer you can send: what kind it is, whether it is a double, what is missing. Nothing is posted. | automation |
+| [`pr-review-triage`](blueprints/pr-review-triage/) | For a pull request someone else wrote. You get draft comments on its lines, ready to copy. None of its code runs, and nothing is posted. | review |
 | [`watcher`](blueprints/watcher/) | Every five minutes, a report when one of your own open pull requests changed: what is new and what needs you. It only reads. | automation |
-| [`quick-change`](blueprints/quick-change/) | Your agent makes a small change, runs checks and gets a fresh review. The change stays on your computer. | task, background |
-| [`health-check`](blueprints/health-check/) | Your agent runs project checks and scans, then reports what broke since the last round. | review, background |
 
 Background runs appear only in the factory's **Runs** tab. The agent handles each stage itself.
 

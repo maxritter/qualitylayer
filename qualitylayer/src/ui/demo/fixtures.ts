@@ -7,7 +7,14 @@ import type { Project, TaskDetail } from "../api.ts"
 import { bugAt } from "./bug-task.ts"
 import { PR_DESCRIPTION, storyDocuments, writtenSteps } from "./documents.ts"
 import { NO_FACTORY, ON_STANDARD } from "./identity.ts"
-import { BUG_STATES, BUG_TASK, type DemoVariant, LONG_TASK, SMALL_TASK } from "./items.ts"
+import {
+  BANK_TASK,
+  BUG_STATES,
+  BUG_TASK,
+  type DemoVariant,
+  LONG_TASK,
+  SMALL_TASK,
+} from "./items.ts"
 import { ME } from "./person.ts"
 import { resultOf } from "./result.ts"
 import { OLDER_WORK, shippedOn } from "./shipped-work.ts"
@@ -387,6 +394,12 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
         since: Date.now() - 40 * 60_000,
         checkout: "/demo/tools/cli",
       },
+    }),
+    task(BANK_TASK, "Move payments to the new bank", {
+      branch: null,
+      stage: "implement",
+      ...building(2 * 1440),
+      session: waitingSession("claude-code", "implement", "/demo/acme/payments"),
     }),
     task("retry-audit", "Queue retry audit", {
       branch: null,

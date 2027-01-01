@@ -1,3 +1,4 @@
+import { beforeTask } from "./factory-typed.ts"
 import { DEMO_TASK_ID } from "./identity.ts"
 // The demo story's world (`?story`, docs/artifacts/demo-story.md): the same demo, with only what one
 // person's QualityLayer holds on an ordinary day. Home shows what waits for them (the payments task
@@ -42,8 +43,7 @@ const read = <T extends TaskSummary>(task: T, now = Date.now()): T =>
 
 export function storyWorldApi(api: WalkthroughApi): WalkthroughApi {
   // `?before`: the day before the payments task was created, as New task starts it.
-  const before =
-    typeof location !== "undefined" && new URLSearchParams(location.search).has("before")
+  const before = beforeTask()
   // The demo's own tasks at load: the story keeps its five of them, and every task made since (New task).
   let seeded: Set<string> | undefined
   const kept = (id: string) =>

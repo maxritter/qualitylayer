@@ -1,8 +1,8 @@
 // The factory a draft command names, and where its draft lies.
 
 import { canonicalFactoryId } from "../../core/factory/discovery.ts"
-import { type DraftPlace, factoryDraftDirOf, readFactoryDraft } from "../../core/factory/draft.ts"
-import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { type DraftPlace, factoryDraftDirOf } from "../../core/factory/draft.ts"
+import { type Ctx, ok } from "../../ctx.ts"
 import { bad } from "./factory-cli-shared.ts"
 import { repoAt } from "./factory-control-cmds.ts"
 
@@ -31,17 +31,4 @@ export async function draftable(ctx: Ctx, ref: string | undefined, usage: string
   if (factory.startsWith("ql/")) return noDraft(factory)
   const here = await repoAt(ctx)
   return here.ok ? ok({ place: here.data, factory }) : here
-}
-
-/** The folder of the draft a command names. */
-export async function draftNamed(
-  ctx: Ctx,
-  ref: string | undefined,
-  usage: string,
-): Promise<Result<string>> {
-  const named = await draftable(ctx, ref, usage)
-  if (!named.ok) return named
-  const { place, factory } = named.data
-  const draft = await readFactoryDraft(ctx, place, factory)
-  return draft ? ok(draftFolder(ctx, place, factory)) : noDraft(factory)
 }

@@ -5,7 +5,7 @@
       "name": "Payments",
       "description": "For every change that moves money.",
       "builtIn": false,
-      "contentDigest": "6d24c65382d74f1343a6508d8fe64495cf41e90feedd26edf15e39501a70cde1",
+      "contentDigest": "58c1fa64e260b775f534919545306ede96e3c5b1ef6328965b8a405bac552658",
       "kind": "task",
       "taskTypes": ["feature", "bugfix"],
       "relDir": ".qualitylayer/factories/payments",
@@ -319,7 +319,7 @@
                   "span": {
                     "file": "factory.yaml",
                     "startLine": 37,
-                    "endLine": 39
+                    "endLine": 40
                   }
                 }
               ],
@@ -338,7 +338,7 @@
               "span": {
                 "file": "factory.yaml",
                 "startLine": 23,
-                "endLine": 40
+                "endLine": 41
               }
             },
             "implement": {
@@ -368,8 +368,8 @@
               "memory": "auto",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 42,
-                "endLine": 47
+                "startLine": 43,
+                "endLine": 48
               }
             },
             "verify": {
@@ -387,8 +387,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 55,
-                    "endLine": 57
+                    "startLine": 56,
+                    "endLine": 58
                   }
                 }
               },
@@ -401,8 +401,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 59,
-                    "endLine": 62
+                    "startLine": 60,
+                    "endLine": 63
                   }
                 },
                 {
@@ -412,8 +412,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 63,
-                    "endLine": 65
+                    "startLine": 64,
+                    "endLine": 67
                   }
                 }
               ],
@@ -433,8 +433,8 @@
               "parallel": ["code", "second-opinion", "security"],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 49,
-                "endLine": 69
+                "startLine": 50,
+                "endLine": 71
               }
             }
           },
@@ -481,11 +481,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "6d24c65382d74f1343a6508d8fe64495cf41e90feedd26edf15e39501a70cde1",
+      "treeDigest": "58c1fa64e260b775f534919545306ede96e3c5b1ef6328965b8a405bac552658",
       "files": {
         "factory.yaml": {
-          "content": "schemaVersion: \"0.2.0\"\nname: Payments\ndescription: For every change that moves money.\nrepositories: []\nworkerDefaults: { model: ql/role }\n\nx-qualitylayer:\n  profile: 1\n  reviews:\n    code: { kind: independent, worker: reviewer }\n    second-opinion:\n      { kind: second-opinion, worker: second-opinion }\n    security: { kind: security, worker: reviewer }\n\nblueprint:\n  worker: builder\n  start:\n    to:\n      - { stage: implement, when: Small fix }\n      - { stage: plan, when: Everything else }\n  stages:\n    plan:\n      displayName: Plan\n      worker: planner\n      prompt: { file: stages/plan.md }\n      outputs: One page with everything that changes.\n      gates:\n        plan:\n          prompt: Review the Plan before code starts.\n          outputs: Approve, or ask for changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: You asked for changes.\n          x-qualitylayer:\n            { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: You approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer: { surface: plan }\n    implement:\n      displayName: Implement\n      worker: builder\n      prompt: { file: stages/implement.md }\n      outputs: The change, with its tests.\n      to: verify\n      x-qualitylayer: { surface: build }\n    verify:\n      displayName: Verify\n      worker: builder\n      prompt: { file: stages/verify.md }\n      outputs: The result, and how it was proven.\n      gates:\n        final:\n          prompt: Review the result and its proof.\n          outputs: Approve, or ask for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n      to:\n        - stage: implement\n          when: You asked for a fix.\n          x-qualitylayer:\n            { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        checks: [project-checks, betterleaks, opengrep]\n        reviewed_by: [code, second-opinion, security]\n",
-          "sha256": "8f2dfbef1844a0e5406769a2a9b0aea62599a70e3273531dce561d95894ecefc"
+          "content": "schemaVersion: \"0.2.0\"\nname: Payments\ndescription: For every change that moves money.\nrepositories: []\nworkerDefaults: { model: ql/role }\n\nx-qualitylayer:\n  profile: 1\n  reviews:\n    code: { kind: independent, worker: reviewer }\n    second-opinion:\n      { kind: second-opinion, worker: second-opinion }\n    security: { kind: security, worker: reviewer }\n\nblueprint:\n  worker: builder\n  start:\n    to:\n      - { stage: implement, when: Small fix }\n      - { stage: plan, when: Everything else }\n  stages:\n    plan:\n      displayName: Plan\n      worker: planner\n      prompt: { file: stages/plan.md }\n      outputs: One page with everything that changes.\n      gates:\n        plan:\n          prompt: Review the Plan before code starts.\n          outputs: Approve, or ask for changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: You asked for changes.\n          x-qualitylayer:\n            { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: You approved the Plan.\n          x-qualitylayer:\n            { fact: gate.approved, gate: plan }\n      x-qualitylayer: { surface: plan }\n    implement:\n      displayName: Implement\n      worker: builder\n      prompt: { file: stages/implement.md }\n      outputs: The change, with its tests.\n      to: verify\n      x-qualitylayer: { surface: build }\n    verify:\n      displayName: Verify\n      worker: builder\n      prompt: { file: stages/verify.md }\n      outputs: The result, and how it was proven.\n      gates:\n        final:\n          prompt: Review the result and its proof.\n          outputs: Approve, or ask for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n      to:\n        - stage: implement\n          when: You asked for a fix.\n          x-qualitylayer:\n            { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You approved the change.\n          x-qualitylayer:\n            { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        checks: [project-checks, betterleaks, opengrep]\n        reviewed_by: [code, second-opinion, security]\n",
+          "sha256": "d232c0d8f06e38f412735af48f530b1b273870cc1a1bef6a4a2c6f0bd3af2e3e"
         },
         "stages/implement.md": {
           "content": "# Implement\n\nBuild the change in your own order, with a failing test before each part. Never call the real bank in a test.\n",

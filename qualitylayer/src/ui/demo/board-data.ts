@@ -144,6 +144,7 @@ const EXAMPLE_CARDS: BoardCard[] = [
     agent: "claude-code",
     stage: "implement",
     status: "Building",
+    task: "bank",
   }),
   ...NEW_BANK,
   card(17, "Webhook retries", {

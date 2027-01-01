@@ -25,7 +25,6 @@ import {
   type StopGuardState,
 } from "./stop-guard-state.ts"
 
-const MAX_REVISITS_PER_FINGERPRINT = 2
 export const MAX_CONTINUATIONS_PER_TURN = 6
 
 export type StopGuardDecision =
@@ -151,9 +150,10 @@ function decide(state: StopGuardState, at: StopAt): StopGuardDecision {
   if (state.record !== null && state.record !== record) state.continuations = 0
   if (state.continuations >= MAX_CONTINUATIONS_PER_TURN)
     return stops("per-turn-cap", { kind: "unfinished" })
+  // Asked once at this point already: ending the turn again without work since is the answer, such as
+  // the person's own "wait".
   const visits = state.seenFingerprints[fingerprint] ?? 0
-  if (visits >= (unsure ? 1 : MAX_REVISITS_PER_FINGERPRINT))
-    return stops("no-progress-or-oscillation", { kind: "unfinished" })
+  if (visits > 0) return stops("no-progress-or-oscillation", { kind: "unfinished" })
   state.continuations += 1
   state.record = record
   state.askedWait = unsure ? work : null

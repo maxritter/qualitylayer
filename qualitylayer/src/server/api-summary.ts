@@ -39,6 +39,7 @@ import { pullRequestOfSummary } from "./api-summary-ship.ts"
 import { pendingWakeOf } from "./api-summary-wake.ts"
 import type { Project, TaskSummary } from "./api-types.ts"
 import { cachedFrontmatter } from "./doc-cache.ts"
+import { largeChangeOf } from "./large-change.ts"
 
 async function buildSummaryExtras(
   ctx: Ctx,
@@ -155,6 +156,7 @@ export async function summarise(
     waitingSince,
     closing: await buildClosingSummary(ctx, task),
     ...extras,
+    ...(await largeChangeOf(ctx, project.id, task)),
     ...(await pageDueField(ctx, task, { waits, session, signals: extras.live?.signals })),
   }
 }

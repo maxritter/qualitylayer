@@ -1,0 +1,58 @@
+---
+title: "Performance fix"
+description: "For an endpoint, query or job that is too slow. Your agent tries up to three fixes and shows what each one gains; you pick one."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/performance-fix. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+For an endpoint, query or job that is too slow. Your agent tries up to three fixes and shows what each one gains; you pick one.
+
+## What starts it {#starts}
+
+You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/performance-fix`.
+
+## What it asks you {#asks}
+
+- **Measure & Try:** Pick the fix. Compare the measured fixes with today and the target, and what each one costs.
+- **Verify & PR:** Decide whether the gain is worth the added code. Review old against new on the same workload.
+- **Pull request:** only when you choose to open one. You see the title and text first.
+
+## What you get {#get}
+
+Old against new on the final tree, the review verdicts and the drafted pull request.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: Measure & Try, Build, Compare, Verify & PR"
+  nodes={[{"icon":"file-text","tone":"plan","label":"Measure & Try","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Build"},{"icon":"square-terminal","tone":"verify","label":"Compare"},{"icon":"badge-check","tone":"verify","label":"Verify & PR","detail":"You approve"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| Measure & Try | The workload, its baseline and profile, the measured result of each tried fix, the recommended one and Done means. |
+| Build | The fix, a test that its result equals the old one, and compare.json. |
+| Compare | The time and the output of the old and the new code on the same workload. |
+| Verify & PR | Old against new on the final tree, the review verdicts and the drafted pull request. |
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-performance-fix/`:
+
+```sh
+qualitylayer factory init my-performance-fix --template performance-fix --mode custom
+```
+
+- **What each stage does:** `stages/build.md`, `stages/compare.md`, `stages/measure.md`, `stages/verify.md`
+- **Checks:** `compare-with-base`, `project-checks`
+- **Reviews:** `independent`, `sql`
+- **Settings for one task:** Pull request
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

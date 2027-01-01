@@ -1,0 +1,58 @@
+---
+title: "Flaky test fix"
+description: "For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/ci-flake-healer. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row.
+
+## What starts it {#starts}
+
+You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/ci-flake-healer`.
+
+## What it asks you {#asks}
+
+- **Collect Logs & Reproduce:** Review the reproduction and the root cause before the fix.
+- **Verify & Draft Fix PR:** Review the root cause, the fix and the five green runs.
+- **Pull request:** only when you choose to open one. You see the title and text first.
+
+## What you get {#get}
+
+The root cause, the fix and the soak runs on the final tree, and the drafted pull request.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: Collect Logs & Reproduce, Root-Cause Fix, Soak Proof (5 runs), Verify & Draft Fix PR"
+  nodes={[{"icon":"file-text","tone":"plan","label":"Collect Logs & Reproduce","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Root-Cause Fix"},{"icon":"square-terminal","tone":"verify","label":"Soak Proof (5 runs)"},{"icon":"badge-check","tone":"verify","label":"Verify & Draft Fix PR","detail":"You approve"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| Collect Logs & Reproduce | The failing CI logs, a local reproduction command, the root cause and Done means. |
+| Root-Cause Fix | The fix, with a test that fails reliably without it. |
+| Soak Proof (5 runs) | Five consecutive run results on the candidate tree. |
+| Verify & Draft Fix PR | The root cause, the fix and the soak runs on the final tree, and the drafted pull request. |
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-ci-flake-healer/`:
+
+```sh
+qualitylayer factory init my-ci-flake-healer --template ci-flake-healer --mode custom
+```
+
+- **What each stage does:** `stages/fix.md`, `stages/reproduce.md`, `stages/soak.md`, `stages/verify.md`
+- **Checks:** `flake-soak`, `project-checks`
+- **Reviews:** `independent`
+- **Settings for one task:** Plan approval, Pull request
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

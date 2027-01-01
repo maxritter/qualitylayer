@@ -1,0 +1,52 @@
+---
+title: "Large change"
+description: "For a wish too big for one change. You approve one Plan; each part ships alone and has its own final approval."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/large-change. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+For a wish too big for one change. You approve one Plan; each part ships alone and has its own final approval.
+
+## What starts it {#starts}
+
+You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/large-change`.
+
+## What it asks you {#asks}
+
+- **Plan the Parts:** Review the parts, where each one builds and what it waits for.
+- **The Parts:** Every part has shipped. Close the large change.
+
+## What you get {#get}
+
+Every part shipped.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: Plan the Parts, The Parts"
+  nodes={[{"icon":"file-text","tone":"plan","label":"Plan the Parts","detail":"You approve"},{"icon":"badge-check","tone":"verify","label":"The Parts","detail":"You approve"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| Plan the Parts | The parts on the Board, and the Plan that names them. |
+| The Parts | Every part shipped. |
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-large-change/`:
+
+```sh
+qualitylayer factory init my-large-change --template large-change --mode custom
+```
+
+- **What each stage does:** `stages/parts.md`, `stages/plan.md`
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

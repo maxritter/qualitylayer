@@ -1,0 +1,60 @@
+---
+title: "Feature delivery"
+description: "For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/delivery. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change.
+
+## What starts it {#starts}
+
+You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/delivery`.
+
+## What it asks you {#asks}
+
+- **Plan:** Review what will be built, what changes and for whom, and how it works.
+- **Verify & PR:** Review what was built, what is different from the Plan, the review verdicts and how it was proven.
+- **Pull request:** only when you choose to open one. You see the title and text first.
+
+## What you get {#get}
+
+Proof of each Done means point on the final tree and the drafted pull request.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: Plan, Implement, Simplify, Pre-PR Checks, Parallel Reviews, Verify & PR"
+  nodes={[{"icon":"file-text","tone":"plan","label":"Plan","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Implement"},{"icon":"search","label":"Simplify"},{"icon":"square-terminal","tone":"verify","label":"Pre-PR Checks"},{"icon":"shield-check","tone":"verify","label":"Parallel Reviews"},{"icon":"badge-check","tone":"verify","label":"Verify & PR","detail":"You approve"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| Plan | The agreement with Done means, the page the person decides on, and the project checks. |
+| Implement | Built change in the task workspace with passing local checks. |
+| Simplify | Diff-scoped cleanup without changing behavior. |
+| Pre-PR Checks | Recorded deterministic check results on this exact tree. |
+| Parallel Reviews | Verified findings with file, line, and disposition. |
+| Verify & PR | Proof of each Done means point on the final tree and the drafted pull request. |
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-delivery/`:
+
+```sh
+qualitylayer factory init my-delivery --template delivery --mode custom
+```
+
+- **What each stage does:** `stages/checks.md`, `stages/implement.md`, `stages/plan.md`, `stages/reviews.md`, `stages/simplify.md`, `stages/verify.md`
+- **Checks:** `project-checks`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`
+- **Reviews:** `code`, `security`, `adversarial`, `second-opinion`
+- **Settings for one task:** Approval cadence, Extra second opinion, Security scans, Risky change
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

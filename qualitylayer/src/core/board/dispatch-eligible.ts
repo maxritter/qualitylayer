@@ -1,9 +1,8 @@
 import type { Ctx } from "../../ctx.ts"
 import type { RepoRef } from "../paths.ts"
 import { landingState } from "../ship/landing.ts"
-import type { Task } from "../task/store.ts"
+import { partStart } from "./dispatch-from.ts"
 import { isPart, planOfPart } from "./dispatch-parts.ts"
-import { partStart } from "./dispatch-place.ts"
 import { linkedTask } from "./progress.ts"
 import type { Ledger } from "./store.ts"
 import type { BoardCard, BoardState, RemoteTaskBinding } from "./types.ts"
@@ -52,13 +51,17 @@ async function isCrossMachineDependencyLanded(
   return landing?.state === "landed"
 }
 
+/** Told what a part waits for when everything it names has shipped, and it still cannot start. */
+type Waits = (card: BoardCard, words: string) => void
+
 async function dependencyReady(
   ctx: Ctx,
   repo: RepoRef,
   board: Pick<BoardState, "cards">,
   card: BoardCard,
+  waits: Waits,
 ): Promise<boolean> {
-  if (isPart(card) && !(await partReady(ctx, repo, board, card))) return false
+  if (isPart(card) && !(await partReady(ctx, repo, board, card, waits))) return false
   for (const id of card.dependsOn ?? [])
     if (!(await parentReady(ctx, repo, board, card, id))) return false
   return true
@@ -70,32 +73,15 @@ async function partReady(
   repo: RepoRef,
   board: Pick<BoardState, "cards">,
   card: BoardCard,
+  waits: Waits,
 ): Promise<boolean> {
   if ((await planOfPart(ctx, repo, board, card)) === "open") return false
   // On another machine it starts from its remote: what it waits for has to be landed there.
   if (cardTarget(card) !== LOCAL_TARGET) return true
-  const tasks = await shippedParents(ctx, repo, board, card)
+  const start = await partStart(ctx, repo, board, card).catch((cause: Error) => cause)
+  if (start !== null && "waits" in start) waits(card, start.waits)
   // A repository that is not here fails the start, which says so.
-  return tasks !== null && (await partStart(ctx, repo, card, tasks).catch(() => true)) !== null
-}
-
-/** The tasks a card waits for, once all of them are shipped; one whose folder is gone counts when it landed. */
-export async function shippedParents(
-  ctx: Ctx,
-  repo: RepoRef,
-  board: Pick<BoardState, "cards">,
-  card: BoardCard,
-): Promise<Task[] | null> {
-  const tasks: Task[] = []
-  for (const id of card.dependsOn ?? []) {
-    const parent = board.cards.find((one) => one.id === id)
-    if (parent?.state !== "shipped") return null
-    const task =
-      parent.task && !parent.remote ? await linkedTask(ctx, repo, parent.task) : undefined
-    if (task?.stage === "shipped") tasks.push(task)
-    else if (!(await isCrossMachineDependencyLanded(ctx, repo, parent, card.branch))) return null
-  }
-  return tasks
+  return start !== null && !("waits" in start)
 }
 
 async function parentReady(
@@ -128,8 +114,9 @@ export async function firstReady(
   repo: RepoRef,
   board: Pick<BoardState, "cards">,
   cards: BoardCard[],
+  waits: Waits = () => {},
 ) {
-  for (const card of cards) if (await dependencyReady(ctx, repo, board, card)) return card
+  for (const card of cards) if (await dependencyReady(ctx, repo, board, card, waits)) return card
   return undefined
 }
 
@@ -137,8 +124,11 @@ export async function eligiblePerMachine(
   ctx: Ctx,
   repo: RepoRef,
   db: Ledger,
-  missing: Set<string>,
-  localAgents?: string[],
+  {
+    missing,
+    waits,
+    localAgents,
+  }: { missing: Set<string>; waits: Waits; localAgents: string[] | undefined },
 ): Promise<BoardCard[]> {
   if (db.paused) return []
   const scheduled = db.cards.filter((c) => c.state === "scheduled")
@@ -149,7 +139,7 @@ export async function eligiblePerMachine(
     const waiting = scheduled.filter(
       (c) => placeKey(c) === place && (cardTarget(c) !== LOCAL_TARGET || installed(c)),
     )
-    const card = await firstReady(ctx, repo, db, waiting)
+    const card = await firstReady(ctx, repo, db, waiting, waits)
     if (card) picked.push(card)
   }
   return picked

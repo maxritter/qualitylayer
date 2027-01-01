@@ -38,22 +38,21 @@ function projectOf(repo: RepoRef, ref: string): RepoRef {
 }
 
 /**
- * The card's task, from the checkout where it got furthest: a part builds in a copy of its own, and a merge
- * brings its documents into the other ones as they were committed. None here does not mean it is gone.
+ * The card's task, as the checkout it is worked on in has it: a merge brings its documents into the other ones
+ * as they were committed. Without one on record, where it got furthest. None here does not mean it is gone.
  */
 export async function linkedTask(ctx: Ctx, repo: RepoRef, ref: string): Promise<Task | null> {
   const at = projectOf(repo, ref)
   const slug = cardSlug(at, ref)
-  const roots = new Set([
-    ...(at.id === repo.id ? [repo.root] : []),
-    ...(await checkoutsOf(ctx, at.id)),
-  ])
-  let furthest: Task | null = null
-  for (const root of roots) {
-    const copy = await loadTask(ctx, { ...at, root }, slug)
-    if (copy && (!furthest || rank(copy) > rank(furthest))) furthest = copy
-  }
-  return furthest
+  const own = at.id === repo.id ? [repo.root] : []
+  const roots = [...new Set([...own, ...(await checkoutsOf(ctx, at.id))])]
+  const read = await Promise.all(roots.map((root) => loadTask(ctx, { ...at, root }, slug)))
+  const copies = read.filter((copy) => copy !== null)
+  const [first] = copies
+  if (!first || copies.length === 1) return first ?? null
+  const session = await readSession(ctx, first)
+  const worked = copies.find(({ repoRoot }) => repoRoot === session?.checkout)
+  return worked ?? copies.reduce((one, other) => (rank(other) > rank(one) ? other : one))
 }
 
 export async function canRecover(ctx: Ctx, repo: RepoRef, ref: string) {

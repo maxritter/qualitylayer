@@ -14,6 +14,7 @@ import {
   awaitsApproval,
   doingWords,
   PLAN_UNWRITTEN,
+  partsGoOn,
   planUnwritten,
   runningHelpers,
   stoppedResume,
@@ -55,7 +56,7 @@ function activeStatus(params: {
 }): AgentStatus {
   const { task, base, helperCount, verifying, life, now } = params
   const doing = doingWords(task, now)
-  if (helperCount > 0) return { ...base, state: "working", doing }
+  if (helperCount > 0 || partsGoOn(task)) return { ...base, state: "working", doing }
   // A Chat and a review are one step: when the agent's turn is over, nothing runs in them. In Verify a
   // command of its own may, whose end starts the next turn.
   const over = task.stage === "chat" || (verifying && !wakesItself(task))

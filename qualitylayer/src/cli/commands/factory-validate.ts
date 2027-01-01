@@ -1,6 +1,7 @@
 // `qualitylayer factory validate [id|path]`: one factory, or every one this checkout sees.
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { byCode } from "../../core/code-order.ts"
+import { draftAsSaved } from "../../core/factory/draft.ts"
 import {
   discoverFactoriesForCheckout,
   loadFactoryForCheckout,
@@ -26,7 +27,7 @@ import {
   resolveScope,
   validationFailed,
 } from "./factory-cli-shared.ts"
-import { draftNamed } from "./factory-draft-named.ts"
+import { draftable, noDraft } from "./factory-draft-named.ts"
 
 export const VALIDATE_USAGE =
   "qualitylayer factory validate [<ref|path>] [--json] | validate <ref> --draft   (--draft: the draft of it, before it is saved)"
@@ -113,30 +114,50 @@ function relDirOf(root: string, dir: string): string {
   return rel === "" || rel.startsWith("..") || isAbsolute(rel) ? dir : rel.split(sep).join("/")
 }
 
+async function validated(
+  ctx: Ctx,
+  scope: CheckoutScope,
+  { label, spec, treeDigest }: { label: string; spec: FactorySpec; treeDigest?: string },
+): Promise<Result<unknown>> {
+  const pages = await sharedPageProblems(ctx, scope.root, scope, spec)
+  return toFactoryValidateResult({
+    label,
+    valid: isValid(spec) && pages.length === 0,
+    factoryId: spec.id,
+    ...(treeDigest ? { treeDigest } : {}),
+    diagnostics: [...spec.diagnostics, ...pages],
+    stages: spec.blueprint.stageOrder,
+    components: Object.keys(spec.components).sort(byCode),
+  })
+}
+
+/** The draft as its save would leave the factory, as `factory plan` and `draft save` read it. */
+async function validateDraft(
+  ctx: Ctx,
+  scope: CheckoutScope,
+  ref: string | undefined,
+): Promise<Result<unknown>> {
+  const named = await draftable(ctx, ref, VALIDATE_USAGE)
+  if (!named.ok) return named
+  const { place, factory } = named.data
+  const read = await draftAsSaved(ctx, place, factory)
+  return read
+    ? validated(ctx, scope, { label: factory, spec: read.checked.spec })
+    : noDraft(factory)
+}
+
 async function validateSingleFactoryTarget(
   ctx: Ctx,
   scope: CheckoutScope,
   target: string,
 ): Promise<Result<unknown>> {
-  const result = async (label: string, spec: FactorySpec, treeDigest?: string) => {
-    const pages = await sharedPageProblems(ctx, scope.root, scope, spec)
-    return toFactoryValidateResult({
-      label,
-      valid: isValid(spec) && pages.length === 0,
-      factoryId: spec.id,
-      ...(treeDigest ? { treeDigest } : {}),
-      diagnostics: [...spec.diagnostics, ...pages],
-      stages: spec.blueprint.stageOrder,
-      components: Object.keys(spec.components).sort(byCode),
-    })
-  }
   const candidatePath = await resolveFactoryTargetDir(ctx, scope.root, target)
   if (await ctx.fs.exists(join(candidatePath, "factory.yaml"))) {
     const tree = await readTreeFilesSafe(ctx, candidatePath)
     const folderName = candidatePath.split(/[\\/]/).filter(Boolean).at(-1) ?? "factory"
     const isShippedStandard = isShippedStandardBlueprintPath(candidatePath, tree.files)
     const personal = await personalAt(ctx, scope.root, candidatePath)
-    const validated = await validateFactoryFiles({
+    const { spec } = await validateFactoryFiles({
       id: isShippedStandard ? STANDARD_FACTORY_ID : folderName,
       builtIn: isShippedStandard,
       relDir: isShippedStandard ? null : (personal?.relDir ?? relDirOf(scope.root, candidatePath)),
@@ -149,16 +170,16 @@ async function validateSingleFactoryTarget(
         ...(personal ? { personal: personal.dir } : {}),
       },
     })
-    return result(folderName, validated.spec)
+    return validated(ctx, scope, { label: folderName, spec })
   }
 
   try {
-    const loaded = await loadFactoryForCheckout(ctx, scope.root, {
+    const { spec, treeDigest } = await loadFactoryForCheckout(ctx, scope.root, {
       projectId: scope.projectId,
       checkoutId: scope.checkoutId,
       factoryId: target,
     })
-    return await result(target, loaded.spec, loaded.treeDigest)
+    return await validated(ctx, scope, { label: target, spec, treeDigest })
   } catch (cause) {
     return badCause(cause)
   }
@@ -167,10 +188,7 @@ async function validateSingleFactoryTarget(
 export async function handleValidate(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const scope = await resolveScope(ctx)
   const target = positionalArgs(args, [])[0]
-  if (args.includes("--draft")) {
-    const draft = await draftNamed(ctx, target, VALIDATE_USAGE)
-    return draft.ok ? validateSingleFactoryTarget(ctx, scope, draft.data) : draft
-  }
+  if (args.includes("--draft")) return validateDraft(ctx, scope, target)
   if (target) return validateSingleFactoryTarget(ctx, scope, target)
 
   const discovered = await discoverFactoriesForCheckout(ctx, scope.root, scope.projectId)

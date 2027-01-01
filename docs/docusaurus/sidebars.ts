@@ -1,4 +1,6 @@
 import type { SidebarsConfig } from "@docusaurus/plugin-content-docs";
+// Written by scripts/blueprint-pages.mjs: the five groups of blueprints.
+import blueprints from "./blueprint-sidebar.json";
 
 const sidebars: SidebarsConfig = {
   docsSidebar: [
@@ -8,6 +10,7 @@ const sidebars: SidebarsConfig = {
     { type: "category", label: "Workflow", collapsed: false, items: [
       "steps/plan", "steps/implement", "steps/verify", "steps/pull-request",
       "factories/index", "factories/components", "factories/authoring", "factories/triggers",
+      { type: "category", label: "Blueprints", items: blueprints as SidebarsConfig[string] },
     ] },
     { type: "category", label: "App", collapsed: false, items: [
       "app", "chat", "artifacts", "reference/code-health", "memory", "automations",

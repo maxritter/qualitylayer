@@ -5,6 +5,7 @@ import { firstReady } from "./dispatch-eligible.ts"
 import { coversPart, planOfPart } from "./dispatch-parts.ts"
 import { priorityFirst } from "./order.ts"
 import { dependency, hasLabel } from "./search.ts"
+import { readLedger } from "./store.ts"
 import type { BoardCard, BoardState } from "./types.ts"
 
 export type NextIdea =
@@ -13,7 +14,8 @@ export type NextIdea =
 
 /** What the card holds; a source that is gone is said, so the idea stays readable. */
 async function contextOf(ctx: Ctx, repo: RepoRef, board: BoardState, card: BoardCard) {
-  const plan = await planOfPart(ctx, repo, board, card)
+  const { covered } = await readLedger(ctx, repo)
+  const plan = await planOfPart(ctx, repo, { ...board, covered }, card)
   return contextFor(ctx, repo, card, { plan, covered: coversPart(plan, card) }).catch(
     (cause: Error) => `${cause.message}\n${JSON.stringify(card.context, null, 2)}`,
   )

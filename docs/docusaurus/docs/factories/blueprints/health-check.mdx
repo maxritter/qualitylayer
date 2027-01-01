@@ -1,0 +1,53 @@
+---
+title: "Project health check"
+description: "Your agent runs the project's checks and scans in the background and reports what broke since last time. It changes no code."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/health-check. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+Your agent runs the project's checks and scans in the background and reports what broke since last time. It changes no code.
+
+## What starts it {#starts}
+
+Your agent starts it: `qualitylayer task start "<request>" --factory ql/health-check`.
+
+## What it asks you {#asks}
+
+Nothing. Your agent works through it alone, and it never pushes or publishes.
+
+## What you get {#get}
+
+What is broken now, what is new since last time, and what to do first.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: What Changed, Checks & Scans, Report"
+  nodes={[{"icon":"search","label":"What Changed"},{"icon":"square-terminal","tone":"verify","label":"Checks & Scans"},{"icon":"search","label":"Report"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| What Changed | The commits since the last health check, and the project's own check commands. |
+| Checks & Scans | The result of every check and scan. |
+| Report | What is broken now, what is new since last time, and what to do first. |
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-health-check/`:
+
+```sh
+qualitylayer factory init my-health-check --template health-check --mode custom
+```
+
+- **What each stage does:** `stages/checks.md`, `stages/look.md`, `stages/report.md`
+- **Checks:** `project-checks`, `betterleaks`, `osv-scanner`, `zizmor`
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

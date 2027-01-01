@@ -271,6 +271,17 @@ const STORIES: Record<string, DemoStory> = {
     out: ["The page size and the key bindings"],
     decided: [["Is the page size part of this?", "No"]],
   },
+  bank: {
+    title: "Move payments to the new bank",
+    request: "Move all payments from the old bank to the new one without a day of downtime.",
+    problem: "The contract with the old bank ends in March.",
+    done: [
+      "Every payment of a week is the same at both banks.",
+      "Customers pay through the new bank and notice nothing.",
+    ],
+    out: ["Payouts to shops"],
+    decided: [["How long do both banks run side by side?", "One week"]],
+  },
   "retry-audit": {
     title: "Queue retry audit",
     request: "Find out how every queue retry behaves today, before we change the queue client.",
@@ -357,6 +368,7 @@ const REACHED: Record<string, Reached> = {
   tokens: { through: "implement" },
   reindex: { through: "plan" },
   pager: { through: "plan", bug: true },
+  bank: { through: "plan" },
   "retry-audit": { through: "plan" },
   audit: { through: "verify" },
   importer: { through: "plan" },

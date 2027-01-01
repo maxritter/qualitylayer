@@ -14,7 +14,7 @@ Read the task on the left and work with your agent on the right. From a terminal
 <CardGroup cols={2}>
   <Card title="Sidebar" icon="list-todo" href="#sidebar">Home, Board, Factories, Artifacts and your tasks by project.</Card>
   <Card title="Board" icon="lightbulb" href="#board">Decide what to build next and hand ideas to your agents.</Card>
-  <Card title="Factories" icon="spline" href="/docs/factories">Each factory's Blueprint beside your agent or its YAML, and **Runs** with the time and tokens of every stage.</Card>
+  <Card title="Factories" icon="spline" href="/docs/factories">Each factory's Blueprint beside your agent or its YAML, and **Runs** with the time and tokens of every stage and why one went back.</Card>
   <Card title="Task page" icon="network" href="/docs/steps/plan">Answer questions, read the page your agent drew and look into the code.</Card>
 </CardGroup>
 
@@ -77,10 +77,17 @@ Decide what to build next and hand it to an agent ([try the invoice example](htt
 </Steps>
 
 - **Up next** shows what starts next: one idea plans at a time on each computer. Reorder it, send cards back to Ideas, or pause new starts beside **With agents**.
+- **A question on a card** is the agent asking about an idea. Click an answer. With **Sort new ideas** on under **Filter** (off by default, uses agent time), an agent reads each idea you add: it asks, names the idea it repeats, or marks it ready.
 - **from B-17** on an idea means an agent added it while it built that card. It waits for you to start it.
 - **Another [machine](machines.mdx)** starts from `origin/<branch>`. With unpushed commits here, push first or choose **Start from origin/&lt;branch&gt; anyway** (`--allow-origin-behind`).
 - **Ask agent** opens a Chat, for example "Split this request into ideas, in the order they depend on each other."
 - **Could not start** leads to the reason and **Retry start**.
+
+### Large changes {#large-change}
+
+A wish too big for one change starts on the [Large change](factories/blueprints/large-change.mdx) factory. Your agent cuts it into parts on the Board and you approve one Plan. Each part then ships alone, with its own checks, final approval and pull request, also in another repository.
+
+A part starts once what it waits for is approved and committed in the same repository, or landed in another one. A part you changed after approving asks you again in its own Plan.
 
 Choose a project beside the Board title, or stay on **All projects**. **Filter** narrows every lane to what needs you, what waits for another card, a label, an agent or a machine.
 
@@ -128,7 +135,7 @@ Answer questions, review plans and see what's running, including tasks from [Boa
 
 ## The page of a stage {#stage-page}
 
-Every stage of every factory looks the same, whatever it is called.
+Every stage of every factory looks the same, whatever it is called. A stage that got its work back says which stage sent it, and why.
 
 <CardGroup cols={2}>
   <Card title="While agents work" icon="list-todo">The slices of the build, what your agent [is doing now](steps/implement.mdx#while-the-agent-builds) and the files it changed, or a short list of the checks and reviews, each closed until you open it.</Card>

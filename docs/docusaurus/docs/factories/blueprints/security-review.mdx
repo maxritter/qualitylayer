@@ -1,0 +1,56 @@
+---
+title: "Security review"
+description: "Looks for ways into the code you already have, and reports only what a second agent could not disprove."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/security-review. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+Looks for ways into the code you already have, and reports only what a second agent could not disprove.
+
+## What starts it {#starts}
+
+You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/security-review`.
+
+## What it asks you {#asks}
+
+- **Result:** Review what somebody could do today, the line that lets them, and the fix.
+
+## What you get {#get}
+
+What somebody could do today, or that nothing was found.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: Look for Ways In, Try to Disprove, Write the Report, Result"
+  nodes={[{"icon":"search","label":"Look for Ways In"},{"icon":"shield-check","tone":"verify","label":"Try to Disprove"},{"icon":"search","label":"Write the Report"},{"icon":"badge-check","tone":"verify","label":"Result","detail":"You approve"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| Look for Ways In | Each way in with the line that lets it through and what somebody gains, or that there is none. |
+| Try to Disprove | For each finding, whether it holds. |
+| Write the Report | The findings that hold, on one page. |
+| Result | What somebody could do today, or that nothing was found. |
+
+When there is nothing to do, it says so and changes nothing.
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-security-review/`:
+
+```sh
+qualitylayer factory init my-security-review --template security-review --mode custom
+```
+
+- **What each stage does:** `stages/look.md`, `stages/report.md`, `stages/verify.md`
+- **Reviews:** `disprove`
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

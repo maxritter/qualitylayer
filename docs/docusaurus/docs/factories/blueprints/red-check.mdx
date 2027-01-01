@@ -1,0 +1,57 @@
+---
+title: "Red check"
+description: "When a pull request's checks failed, the cause is found and fixed in one change, or you read why it is not the code."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/red-check. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+When a pull request's checks failed, the cause is found and fixed in one change, or you read why it is not the code.
+
+## What starts it {#starts}
+
+The checks of a pull request fail. It arrives switched off. You switch it on for your computer under the factory's **Automations**, or tell your agent ([triggers](../triggers.mdx)).
+
+## What it asks you {#asks}
+
+- **Result:** Review why the check failed and what fixes it.
+- **Pull request:** only when you choose to open one. You see the title and text first.
+
+## What you get {#get}
+
+One change that fixes the check, or why it is not the code.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: Find the Cause, Fix, Result"
+  nodes={[{"icon":"search","label":"Find the Cause"},{"icon":"code-xml","tone":"implement","label":"Fix"},{"icon":"badge-check","tone":"verify","label":"Result","detail":"You approve"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| Find the Cause | The cause of the failed check, with the line of its log that shows it. |
+| Fix | One change after which the failed check passes here. |
+| Result | One change that fixes the check, or why it is not the code. |
+
+When there is nothing to do, it says so and changes nothing.
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-red-check/`:
+
+```sh
+qualitylayer factory init my-red-check --template red-check --mode custom
+```
+
+- **What each stage does:** `stages/fix.md`, `stages/look.md`, `stages/verify.md`
+- **Checks:** `project-checks`
+- **When it starts:** `automations/failed/automation.md`
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

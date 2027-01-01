@@ -220,25 +220,6 @@ export async function liveDefinition(
   return place.projectId === "" ? null : lastAccepted(ctx, ref)
 }
 
-/** What the draft holds now, and what it allows that the factory does not; null without one. */
-export async function readFactoryDraft(
-  ctx: Ctx,
-  place: DraftPlace,
-  factory: string,
-): Promise<FactoryDraftState | null> {
-  const draft = await openDraft(ctx, place, factory)
-  if (!draft) return null
-  const read = await validateDraft(ctx, place, factory, draft.now)
-  const { valid, diagnostics, spec } = read
-  const live = valid ? await liveDefinition(ctx, place, factory) : null
-  return {
-    files: draft.files,
-    valid,
-    problems: diagnostics.filter((d) => d.severity === "error"),
-    ...(valid ? { spec, looser: allowedBy(live, definitionOf(read)).looser } : {}),
-  }
-}
-
 /** Files that no longer read as they did when the draft began. */
 function movedOn(files: readonly FactoryDraftFile[], base: Files, live: Files): string[] {
   return files
@@ -258,19 +239,54 @@ async function savedFiles(ctx: Ctx, place: DraftPlace, factory: string, draft: O
   return { files, moved }
 }
 
+const errorsOf = ({ diagnostics }: ValidatedFactory) =>
+  diagnostics.filter(({ severity }) => severity === "error")
+
+/** The draft as its save would leave the factory: the one reading behind plan, validate, show and save. */
+export async function draftAsSaved(ctx: Ctx, place: DraftPlace, factory: string) {
+  const draft = await openDraft(ctx, place, factory)
+  if (!draft) return null
+  const { files, moved } = await savedFiles(ctx, place, factory, draft)
+  const checked = await validateDraft(ctx, place, factory, files)
+  const problems = errorsOf(checked)
+  const { root, dir } = await liveFolder(ctx, place, factory)
+  const own = new Set(draft.files.map(({ relPath }) => relPath))
+  // One in a file the draft leaves alone is nowhere to be found in the draft's folder.
+  for (const each of problems) {
+    const [file = ""] = each.file.split("#")
+    if (files[file] && !own.has(file))
+      each.hint = `It is not in the draft: ${join(root, dir, file)}`
+  }
+  return { draft, moved, checked, problems }
+}
+
 /** What a save of the draft would allow from then on; null while it cannot be saved. */
 export async function savedDraftAllows(
   ctx: Ctx,
   place: DraftPlace,
   factory: string,
 ): Promise<(Allowed & { after: FactorySpec }) | null> {
-  const draft = await openDraft(ctx, place, factory)
-  if (!draft) return null
-  const { files } = await savedFiles(ctx, place, factory, draft)
-  const read = await validateDraft(ctx, place, factory, files)
-  if (!read.valid) return null
+  const read = await draftAsSaved(ctx, place, factory)
+  if (!read?.checked.valid) return null
   const live = await liveDefinition(ctx, place, factory)
-  return { ...allowedBy(live, definitionOf(read)), after: read.spec }
+  return { ...allowedBy(live, definitionOf(read.checked)), after: read.checked.spec }
+}
+
+/** What the draft holds now, and what it allows that the factory does not; null without one. */
+export async function readFactoryDraft(
+  ctx: Ctx,
+  place: DraftPlace,
+  factory: string,
+): Promise<FactoryDraftState | null> {
+  const read = await draftAsSaved(ctx, place, factory)
+  if (!read) return null
+  const { draft, checked, problems } = read
+  const { valid, spec } = checked
+  const live = valid ? await liveDefinition(ctx, place, factory) : null
+  return {
+    ...{ files: draft.files, valid, problems },
+    ...(valid ? { spec, looser: allowedBy(live, definitionOf(checked)).looser } : {}),
+  }
 }
 
 /**
@@ -283,12 +299,11 @@ export async function saveFactoryDraft(
   factory: string,
   over: boolean,
 ): Promise<FactoryDraftSaved | null> {
-  const draft = await openDraft(ctx, place, factory)
-  if (!draft) return null
-  const { files, moved } = await savedFiles(ctx, place, factory, draft)
+  const read = await draftAsSaved(ctx, place, factory)
+  if (!read) return null
+  const { draft, moved, checked, problems } = read
   if (moved.length > 0 && !over) return { moved }
-  const checked = await validateDraft(ctx, place, factory, files)
-  if (!checked.valid) return { problems: checked.diagnostics.filter((d) => d.severity === "error") }
+  if (!checked.valid) return { problems }
   const { root, dir } = await liveFolder(ctx, place, factory)
   for (const { relPath, after } of draft.files) await putFile(ctx, root, `${dir}/${relPath}`, after)
   await keepBase(ctx, draft.holder, draft.now)

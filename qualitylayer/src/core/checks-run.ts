@@ -21,6 +21,7 @@ import {
   shellRunner,
 } from "./checks-runner.ts"
 import { isolatedRunner, noCommandsError, prepareLockedCheckContext } from "./checks-setup.ts"
+import { besideDigest } from "./git/beside.ts"
 import { checkoutContent } from "./git/checkout-content.ts"
 import { currentBranch } from "./git/repo.ts"
 import { besideChange } from "./git/task-change.ts"
@@ -141,11 +142,12 @@ async function runCheckInsideLock(
       return saveCheckReceipt(ctx, task, checkId, rows, state.lines)
     },
     keysOf: async (command: string) => {
-      const [keys, content] = await Promise.all([
+      const [keys, content, foreign] = await Promise.all([
         checkKeys(ctx, task, command, { unavailable: (reason) => unavailableInputs.add(reason) }),
         checkoutContent(ctx, task.repoRoot),
+        besideDigest(ctx, task),
       ])
-      return keys && { ...keys, content }
+      return keys && { ...keys, content, foreign }
     },
     judge: await isolatedRunner(ctx, task, runner),
   }

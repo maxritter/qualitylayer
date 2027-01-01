@@ -1,0 +1,25 @@
+/* The parts of a large change on its task's own page (PartsPage.tsx), over the rows the Board draws (board.css), which
+   stand outside every layer. Imported by step-page/pages.css. */
+.parts-move {
+  margin-top: 12px;
+}
+.sp-doc .parts-list h3 {
+  padding-left: 50px;
+}
+.parts-list .bb-parts-full {
+  gap: 16px;
+  margin-top: 14px;
+}
+.parts-list .bb-part {
+  gap: 24px;
+  padding-left: 11px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.parts-list .bb-part-text > button {
+  font-weight: 500;
+}
+.parts-list .bb-parts-full small {
+  margin-top: 2px;
+  font-size: 13px;
+}

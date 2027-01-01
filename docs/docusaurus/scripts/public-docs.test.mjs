@@ -145,7 +145,7 @@ test("Plan, Implement and Verify explain the current questions, approvals and re
   const plan = text("steps/plan/");
   for (const phrase of ["Your turn", "one question at a time", "Use all recommended", "your own answer", "Send", "Tell me more", "Approve Plan", "Choose where to build", "Answering a question does not approve the Plan", "one page", "Edit", "Compare", "you read the agreement itself"]) assert.ok(plan.includes(phrase), `Plan: ${phrase}`);
   const implement = text("steps/implement/");
-  for (const phrase of ["Approve Plan", "Start the build", "Approve & start", "Approve and copy", "Copy prompt", "Build model", "effort", "Subagent model", "Workspace", "In my own agent", "What it does now"]) assert.ok(implement.includes(phrase), `Implement: ${phrase}`);
+  for (const phrase of ["Approve Plan", "Start the build", "Approve & start", "Approve and copy", "Copy prompt", "Build model", "effort", "Subagent model", "Workspace", "In my own agent", "what the agent does now"]) assert.ok(implement.includes(phrase), `Implement: ${phrase}`);
   assert.doesNotMatch(implement, /Start with (?:Codex|Claude Code)|Hand over|hand it to a teammate/);
   const verify = text("steps/verify/");
   for (const phrase of ["reads like the pull request", "Checked", "How it was proven", "QualityLayer's records", "One approval covers", "Create pull request"]) assert.ok(verify.includes(phrase), `Verify: ${phrase}`);

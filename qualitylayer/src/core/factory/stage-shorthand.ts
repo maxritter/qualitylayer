@@ -5,7 +5,12 @@
 import type { FactoryDiagnostic } from "../../factory-contracts.ts"
 import { EXT, extensionOf, type Fields, isText, listOf } from "./document-values.ts"
 import { isRecord, recordOrEmpty } from "./plain-record.ts"
-import { addSuite, type ShortFactory as Factory, type StageParts } from "./stage-checks.ts"
+import {
+  addSuite,
+  type ShortFactory as Factory,
+  freeName,
+  type StageParts,
+} from "./stage-checks.ts"
 import { runsAlone, stagesIn } from "./stage-surfaces.ts"
 import { addDiag } from "./validation/diagnostics.ts"
 
@@ -19,9 +24,6 @@ export const hasShorthand = (doc: Fields): boolean =>
   Object.values(stagesIn(doc)).some((stage) =>
     SHORT_KEYS.some((key) => extensionOf(stage)[key] !== undefined),
   )
-
-const freeName = (taken: Fields, name: string, stage: string): string =>
-  Object.hasOwn(taken, name) ? `${stage}-${name}` : name
 
 /** The one stage a stage leads to, or null when the way on has to be decided. */
 function onlyWay(to: unknown): string | null {
@@ -111,10 +113,13 @@ function expandStage(factory: Factory, key: string, stages: Fields): Fields {
   const own = (alone: number) =>
     typeof ext.rounds === "number" ? ext.rounds : factory.background ? alone : undefined
   const next = onlyWay(stage.to) ?? "end"
-  const review = reviewers === undefined ? null : freeName(stages, "review", key)
-  const check = checks === undefined ? null : freeName(stages, "checks", key)
+  const named = (name: string) =>
+    freeName(factory, stages, { name, other: `${key}-${name}`, stage: key, kind: "stage" })
+  const review = reviewers === undefined ? undefined : named("review")
+  const check = checks === undefined ? undefined : named("checks")
+  if (review === null || check === null) return { [key]: stage }
   const made: Fields = { [key]: { ...stage, to: check ?? review } }
-  if (check !== null)
+  if (check !== undefined)
     made[check] = childStage(factory, key, {
       name: check,
       rounds: own(ALONE.checks),
@@ -130,7 +135,7 @@ function expandStage(factory: Factory, key: string, stages: Fields): Fields {
       },
       ext: { surface: "checks", suite: addSuite(factory, key, listOf(checks)), memory: "off" },
     })
-  if (review !== null)
+  if (review !== undefined)
     made[review] = childStage(factory, key, {
       name: review,
       rounds: own(ALONE.reviews),

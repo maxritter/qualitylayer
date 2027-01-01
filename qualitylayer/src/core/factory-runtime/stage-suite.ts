@@ -12,6 +12,7 @@ import { commandsFor } from "../checks-commands.ts"
 import { leftNow } from "../done/left-open.ts"
 import { personalDir } from "../factory/personal-dir.ts"
 import { chosenParameters } from "../factory/task-settings.ts"
+import { besideDigest, ranBeside } from "../git/beside.ts"
 import { secondCode } from "../git/second-code.ts"
 import type { Task } from "../task/store.ts"
 import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
@@ -61,24 +62,30 @@ type SuiteOnRun = {
   changed: string[]
 }
 
+/** A record's inputs, and behind them what lay beside the change while it ran; that part is empty where it moved. */
+const withBeside = (inputs: string, beside: string): string => `${inputs}:${beside}`
+
 /**
  * The stage's suite as an earlier run on this very code with these very inputs left it; null when a
- * check has no such result, and it runs again.
+ * check has no such result, and it runs again. A check runs in the whole checkout: before it is taken for
+ * another call, `beside` has to be the same too. What the current call found counts whatever others save.
  */
 export async function suiteOnRun(
   ctx: Ctx,
   task: Task,
   { run, stage }: { run: ResolvedFactoryRun; stage: FactoryStageDef },
-  on: { digest: string; inputs: string },
+  on: { digest: string; inputs: string; beside?: string },
 ): Promise<SuiteOnRun> {
   const steps = run.pinnedSpec.suites[stage.suite ?? ""]?.steps ?? []
+  const ranWith = ({ inputsDigest = "" }: ComponentCheckRecord): boolean =>
+    on.beside === undefined
+      ? inputsDigest.startsWith(withBeside(on.inputs, ""))
+      : inputsDigest === withBeside(on.inputs, on.beside)
   const kept = run.attempts
     .flatMap((attempt) => attempt.checkRecords ?? [])
     .filter(
       (record) =>
-        record.point === "suite" &&
-        record.candidateDigest === on.digest &&
-        record.inputsDigest === on.inputs,
+        record.point === "suite" && record.candidateDigest === on.digest && ranWith(record),
     )
   const records = steps.flatMap(
     (step) => kept.findLast((record) => record.stepId === step.id) ?? [],
@@ -106,7 +113,8 @@ export async function runStageSuite(
     throw new Error(
       `${stage.displayName} names the suite "${stage.suite}", which is not in this factory.`,
     )
-  const inputsDigest = await suiteInputs(ctx, task, run, stage)
+  const inputs = await suiteInputs(ctx, task, run, stage)
+  const beside = await besideDigest(ctx, task)
   const personal = personalDir(run.pinnedSpec.relDir)
   const ran = await runFactorySuite(ctx, {
     scope: {
@@ -137,9 +145,9 @@ export async function runStageSuite(
     ...(run.executingAttemptId ? { watch: suiteWatch(ctx, task, run.executingAttemptId) } : {}),
   })
   // Results of a suite the code changed under are kept to be read, and never count again.
-  return ran.treeDrifted
-    ? ran
-    : { ...ran, records: ran.records.map((record) => ({ ...record, inputsDigest })) }
+  if (ran.treeDrifted) return ran
+  const inputsDigest = withBeside(inputs, ranBeside(beside, await besideDigest(ctx, task)))
+  return { ...ran, records: ran.records.map((record) => ({ ...record, inputsDigest })) }
 }
 
 /** Keeps the suite's results on the round; what the App showed of the run is over with them. */

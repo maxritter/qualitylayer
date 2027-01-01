@@ -36,7 +36,8 @@ blueprint:
             { fact: gate.changes-requested, gate: plan }
         - stage: implement
           when: You approved the Plan.
-          x-qualitylayer: { fact: gate.approved, gate: plan }
+          x-qualitylayer:
+            { fact: gate.approved, gate: plan }
       x-qualitylayer: { surface: plan }
     implement:
       displayName: Implement
@@ -62,7 +63,8 @@ blueprint:
             { fact: gate.changes-requested, gate: final }
         - stage: end
           when: You approved the change.
-          x-qualitylayer: { fact: gate.approved, gate: final }
+          x-qualitylayer:
+            { fact: gate.approved, gate: final }
       x-qualitylayer:
         surface: verify
         checks: [project-checks, betterleaks, opengrep]

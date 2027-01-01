@@ -7,5 +7,6 @@
 @import "../steps/environment-line.css";
 @import "../steps/stage-card/stage-card.css";
 @import "../steps/implement/implement.css";
+@import "../steps/large-change/parts.css";
 @import "../steps/stop/stop.css";
 @import "../steps/verify/pull-request.css";

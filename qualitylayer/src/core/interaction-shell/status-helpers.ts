@@ -76,14 +76,18 @@ export function awaitsApproval(task: StatusInput): boolean {
   return task.action === "final"
 }
 
+/** Parts of a large change are still to ship: they open and run as tasks of their own, whatever its agent does. */
+export const partsGoOn = ({ largeChange }: Pick<StatusInput, "largeChange">): boolean =>
+  largeChange !== undefined && largeChange.shipped < largeChange.of
+
 /**
  * Where the task's agent stands, for every surface that says so. An agent whose process ended while
- * the approval is open has not stopped: it had nothing left to do, so its turn is over.
+ * the approval is open, or while the parts go on, has not stopped: it had nothing left to do.
  */
 export function agentLiveness(task: StatusInput, signals: LiveSignals, now: number): Liveness {
   const life = livenessOf(signals, now)
   // One that ended after the change moved on left its recheck undone: it stopped early.
-  const finished = awaitsApproval(task) && task.verifyMode !== "rechecking"
+  const finished = partsGoOn(task) || (awaitsApproval(task) && task.verifyMode !== "rechecking")
   if (life.state !== "stopped" || !finished) return life
   return { state: "turn-end", at: life.at, last: life.last }
 }
@@ -142,6 +146,8 @@ const planDoingWords = (task: StatusInput): string =>
 
 /** What the agent does in the task's step, in a few words that stay the same while the step goes on. */
 export function doingWords(task: StatusInput, now = Date.now()): string {
+  const { largeChange } = task
+  if (largeChange !== undefined) return `${largeChange.shipped} of ${largeChange.of} shipped`
   const own = workEnded(task) ? null : ownStageName(task.factory)
   if (own !== null) return `working on ${own}`
   const words = stepDoingWords(task, now)

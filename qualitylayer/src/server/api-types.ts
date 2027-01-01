@@ -144,6 +144,8 @@ export type TaskSummary = TaskFactoryIdentity & {
    * an agent is at work: the person is called once it stands (core/stop/drawing.ts).
    */
   pageDue?: { since: number }
+  /** Once its Plan is approved: how many parts of a large change have shipped, by its card on the Board. */
+  largeChange?: { shipped: number; of: number }
   pendingWake?: {
     count: number
     since: number

@@ -26,6 +26,8 @@ qualitylayer factory inspect ql/delivery
 
 The built-in `factory-authoring` skill has your agent read the pinned schemas first, with `qualitylayer factory schema --list`.
 
+To improve a factory that runs, ask in plain words: *"Using QualityLayer, find out what keeps going wrong in our delivery factory, and fix it."* `factory runs delivery --problems` shows why stages went back. The agent changes a draft (`factory draft begin`), `factory plan` lists what the draft newly allows, and `factory draft save` puts it into use.
+
 ## Let a stage check its own work {#checks}
 
 Name your commands once, then say on a stage what has to pass and who reads the result:

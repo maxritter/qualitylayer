@@ -3,9 +3,9 @@
 // started itself. All else is the person's: it takes their words, read in that agent's own record.
 
 import { AGENT_NAMES } from "../../core/agents/ids.ts"
+import { boardStartOf } from "../../core/board/card-session.ts"
 import { readLedger } from "../../core/board/store.ts"
 import { ownValue } from "../../core/own-value.ts"
-import { resolveRepo } from "../../core/paths.ts"
 import { type Subject, taskNames } from "../../core/run/asked-about.ts"
 import type { RunRecord } from "../../core/run/contracts.ts"
 import { listedRun } from "../../core/run/listed-run.ts"
@@ -86,16 +86,15 @@ async function aboutSession(ctx: Ctx, run: RunRecord): Promise<Subject> {
 
 /** When the Board was last told to start the card this session works for, and that card. */
 async function boardStart(ctx: Ctx, run: RunRecord): Promise<{ card: string; at: number } | null> {
-  const cwd = run.sourceCheckout ?? run.cwd
-  const repo = await resolveRepo({ ...ctx, env: { ...ctx.env, cwd: () => cwd } })
-  if (!repo.ok) return null
-  const { claims, activity } = await readLedger(ctx, repo.data)
-  const card = Object.keys(claims).find((id) => claims[id]?.run === run.id)
+  const from = boardStartOf(run)
+  if (from === null) return null
+  const { card } = from
+  const { activity } = await readLedger(ctx, { id: from.project })
   const began = Date.parse(run.startedAt)
   const told = activity.find(
     (each) => each.card === card && each.at <= began && /^(?:Scheduled|Retried) /.test(each.text),
   )
-  return card && told ? { card, at: told.at } : null
+  return told ? { card, at: told.at } : null
 }
 
 /**

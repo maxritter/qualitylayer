@@ -19,7 +19,7 @@ export function dependencyIds(value: BoardAction["dependsOn"]): string[] {
 }
 
 /** Refuses a chain that leads back to the card, or through an archived one. */
-function assertReachable(db: Ledger, card: string, ids: string[]) {
+export function assertReachable(db: Ledger, card: string, ids: string[]) {
   const seen = new Set<string>()
   const walk = (id: string) => {
     if (id === card) throw Error("That dependency creates a cycle.")

@@ -3,14 +3,20 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import type { FactorySuiteStep, ResolvedFactoryRun } from "../../factory-contracts.ts"
+import type {
+  FactoryStageDef,
+  FactorySuiteStep,
+  ResolvedFactoryRun,
+} from "../../factory-contracts.ts"
 import { scanTargets } from "../code-quality/scanners/scan.ts"
 import { chosenParameters } from "../factory/task-settings.ts"
 import { SCAN_OF } from "../factory-runtime/builtin-checks.ts"
 import { taskCandidate } from "../factory-runtime/candidate-digest.ts"
 import { skipReason } from "../factory-runtime/conditions.ts"
 import { reviewIdle, stageChange } from "../factory-runtime/stage-reviews.ts"
+import { suiteInputs, suiteOnRun } from "../factory-runtime/stage-suite.ts"
 import { stepOff } from "../factory-runtime/switched-off.ts"
+import { besideDigest } from "../git/beside.ts"
 import type { Task } from "../task/store.ts"
 
 /** Whether one of QualityLayer's own checks finds nothing to read in this change. */
@@ -28,25 +34,29 @@ async function readsNothing(
   return scan !== undefined && scanTargets(files)[scan].length === 0
 }
 
-/** The checks of this suite that passed earlier in the run on the code as it is. */
+/** The checks of this stage that passed earlier in the run and are not run again now. */
 async function passedBefore(
   ctx: Ctx,
   task: Task,
   run: ResolvedFactoryRun,
-  suite: string | undefined,
+  stage: FactoryStageDef,
 ): Promise<string[]> {
   const { stages } = run.pinnedSpec.blueprint
-  const earlier = run.attempts.flatMap(({ attemptId, stageId, checkRecords = [] }) =>
-    suite !== undefined && attemptId !== run.executingAttemptId && stages[stageId]?.suite === suite
-      ? checkRecords.filter(({ point }) => point === "suite")
-      : [],
+  const attempts = run.attempts.filter(
+    ({ attemptId, stageId, checkRecords = [] }) =>
+      attemptId !== run.executingAttemptId &&
+      stages[stageId]?.suite === stage.suite &&
+      checkRecords.some(({ point }) => point === "suite"),
   )
-  if (earlier.length === 0) return []
-  const { digest } = await taskCandidate(ctx, task)
-  const last = new Map(earlier.map((record) => [record.stepId, record]))
-  return [...last.values()].flatMap(({ stepId, outcome, candidateDigest }) =>
-    outcome === "passed" && candidateDigest === digest.combinedDigest ? [stepId] : [],
-  )
+  if (stage.suite === undefined || attempts.length === 0) return []
+  const on = {
+    digest: (await taskCandidate(ctx, task)).digest.combinedDigest,
+    inputs: await suiteInputs(ctx, task, run, stage),
+    beside: await besideDigest(ctx, task),
+  }
+  const { suite } = await suiteOnRun(ctx, task, { run: { ...run, attempts }, stage }, on)
+  if (suite?.fact !== "suite.passed") return []
+  return suite.records.flatMap(({ stepId, outcome }) => (outcome === "passed" ? [stepId] : []))
 }
 
 type Ahead = { notDue: string[]; passedBefore: string[] }
@@ -71,6 +81,6 @@ export async function knownAhead(ctx: Ctx, task: Task, run: ResolvedFactoryRun):
   const unread = reviews.filter((each) => reviewIdle(run, each, files)).map(({ id }) => id)
   return {
     notDue: [...idle, ...unread],
-    passedBefore: await passedBefore(ctx, task, run, stage?.suite),
+    passedBefore: stage ? await passedBefore(ctx, task, run, stage) : [],
   }
 }

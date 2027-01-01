@@ -93,10 +93,15 @@ test("an idea starts from its card, a label narrows every lane, and Shipped keep
   await expect(agents.getByRole("button", { name: "Resume new starts" })).toBeVisible()
   await expect(agents.locator("[data-card=B-22]")).toContainText("Paused")
 
-  // The parts of a large change are rows on its card, and its dialog says what each waits for.
+  // The parts of a large change are rows on its card, and the content of its own page: one that has no
+  // task yet opens its card.
   await expect(shipped.locator("[data-card=B-31]")).toHaveCount(0)
   await agents.locator("[data-card=B-30]").getByText("1 of 5").click()
-  await expect(page.getByRole("dialog")).toContainText("After Compare both for a week")
+  await expect(page.getByRole("heading", { name: "1 of 5 shipped" })).toBeVisible()
+  const last = page.getByRole("button", { name: "Switch the old bank off" })
+  await expect(page.getByRole("listitem").filter({ has: last })).toContainText("After Compare both")
+  await last.click()
+  await expect(page.getByRole("dialog")).toBeVisible()
   await page.getByRole("button", { name: "Close card" }).click()
 
   // A question and a repeated idea are each settled with one click on the card.

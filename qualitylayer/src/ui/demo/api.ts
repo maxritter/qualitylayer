@@ -30,7 +30,7 @@ import { addDemoBoardPlans, boardPlan } from "./board-plans.ts"
 import type { DemoPages } from "./fetch-artifacts.ts"
 import { PROJECTS, QUIET_TASKS } from "./fixtures.ts"
 import { FLAGSHIP_MOMENT, type FlagshipStage } from "./flagship.ts"
-import { CROWD_TASKS, type DemoVariant } from "./items.ts"
+import { BANK_TASK, CROWD_TASKS, type DemoVariant } from "./items.ts"
 import { createDemoMemory } from "./memory.ts"
 import { demoPlanner } from "./page-edit.ts"
 import { showTasksInRuns } from "./run-tasks.ts"
@@ -254,7 +254,10 @@ export function createDemoApi(...args: DemoApiArgs) {
     tasks: () =>
       tasks.filter(
         ({ id }) =>
-          !boardPlan(id) && !isOlderWork(id) && (variant.home !== "calm" || !CROWD_TASKS.has(id)),
+          id !== BANK_TASK &&
+          !boardPlan(id) &&
+          !isOlderWork(id) &&
+          (variant.home !== "calm" || !CROWD_TASKS.has(id)),
       ),
     get,
     moment,

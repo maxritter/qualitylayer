@@ -73,10 +73,14 @@ function isOriginalPass(record: CheckRecord, command: string, now: CheckedSource
 const reusableIn = (state: RunLoopState) =>
   state.records.filter((record) => record.repository === undefined)
 
-/** It ran beside the same files that are not in the change, or on a checkout that is the same whole. */
+/**
+ * It ran beside the same files that are not in the change, or on a checkout that is the same whole. A clean
+ * copy held no file of another session, so none of them takes its pass back.
+ */
 const besideTheSame = (record: CheckRecord, now: CheckedSource, beside: string[]): boolean =>
   (now.content !== null && record.content === now.content) ||
-  (record.beside ?? []).join("\n") === beside.join("\n")
+  ((record.leftOut !== undefined || record.foreign === now.foreign) &&
+    (record.beside ?? []).join("\n") === beside.join("\n"))
 
 /** The command's last run where it passed on these very inputs: it need not run again. */
 export function previousPass(state: RunLoopState, command: string, now: CheckedSource) {
@@ -113,7 +117,7 @@ export function tryReusePrevious(
   const { display: _display, beside: _beside, ...passed } = previous
   state.records.push({
     ...passed,
-    ...{ key: now.key, inputs: now.inputs },
+    ...{ key: now.key, inputs: now.inputs, foreign: now.foreign },
     ...(state.beside.length > 0 ? { beside: state.beside } : {}),
     ...(state.head !== undefined ? { head: state.head } : {}),
     scope: state.name,

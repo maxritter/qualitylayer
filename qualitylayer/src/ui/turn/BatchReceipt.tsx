@@ -11,7 +11,6 @@ import { AnswerFiles } from "./AnswerFiles.tsx"
  * answer, what the agent did with it, and Change. Every card that asks draws its receipts with it.
  */
 export function ReceiptLine({
-  icon = <CheckIcon aria-hidden="true" />,
   label,
   chosen,
   title,
@@ -23,7 +22,6 @@ export function ReceiptLine({
   lineRef,
   children,
 }: {
-  icon?: ReactNode
   label: ReactNode
   chosen?: ReactNode
   /** The whole answer, for the tooltip of a clipped one. */
@@ -47,7 +45,7 @@ export function ReceiptLine({
         ref={lineRef}
         data-testid={lineTestId}
       >
-        {icon}
+        <CheckIcon aria-hidden="true" />
         <span>{label}</span>
         {chosen !== undefined ? (
           <b title={title} data-testid={chosenTestId}>

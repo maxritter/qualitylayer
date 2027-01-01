@@ -3,12 +3,13 @@
 import type { FactorySpec } from "../../factory-contracts.ts"
 import { ON_PAYMENTS } from "./identity.ts"
 
-const TYPED = /\n {8}checks: .*\n {8}reviewed_by: .*(?=\n$)/
+const TYPED = /\n {8}checks: .*\n {8}reviewed_by: .*(?=\n*$)/
 
-const early = (factoryId: string): boolean =>
-  factoryId === ON_PAYMENTS.factoryId &&
-  typeof location !== "undefined" &&
-  new URLSearchParams(location.search).has("before")
+/** Whether the payments task does not exist yet. */
+export const beforeTask = (): boolean =>
+  typeof location !== "undefined" && new URLSearchParams(location.search).has("before")
+
+const early = (factoryId: string): boolean => factoryId === ON_PAYMENTS.factoryId && beforeTask()
 
 /** The factory's file as it stands on that day. */
 export const fileBefore = (factoryId: string, relPath: string, content: string): string =>

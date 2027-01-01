@@ -104,6 +104,8 @@ export type CheckRecord = {
   leftOut?: string[]
   /** Files that lay in the checkout while it ran and are not in the change (git/left-out.ts). */
   beside?: string[]
+  /** What other sessions' files held then (git/beside.ts); absent for a run on a clean copy, which has none. */
+  foreign?: string
   strays?: string[]
   display?: { version: 1; lines: string[] }
 }

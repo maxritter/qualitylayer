@@ -4,6 +4,7 @@ import type { AutomationState } from "../../core/factory-runtime/round-terms.ts"
 import type { AutomationRun, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import type { TaskDetail } from "../api.ts"
 import { checkoutOf, notFound, repoFactory, standardSpec } from "./factory-catalog.ts"
+import { beforeTask } from "./factory-typed.ts"
 import { PROJECTS } from "./fixtures.ts"
 import { DEMO_TASK_ID, REPORT_RUN } from "./identity.ts"
 import { roundsRuns, roundsTrigger } from "./pr-rounds.ts"
@@ -265,12 +266,14 @@ export const demoRuns = (): readonly ResolvedFactoryRun[] => [
   ...REPORTS.map(reportRun),
   ...roundsRuns(checkoutOf("pay"), PROJECTS.find((p) => p.id === "pay")?.name ?? "pay"),
   ...DELIVERED.map((run, index) => deliveredRun(run, index)),
-  ...demoRun(
-    "demo-run-payments",
-    DEMO_TASK_ID,
-    { started: 36, updated: 2 },
-    repoFactory("platform", "payments")?.spec,
-  ),
+  ...(beforeTask()
+    ? []
+    : demoRun(
+        "demo-run-payments",
+        DEMO_TASK_ID,
+        { started: 36, updated: 2 },
+        repoFactory("platform", "payments")?.spec,
+      )),
   ...demoRun("demo-run-export", "export", { started: 48, updated: 4 }),
   ...demoRun("demo-run-webhook", "webhook", { started: 22, updated: 1 }),
 ]

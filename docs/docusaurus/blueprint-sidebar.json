@@ -1,0 +1,57 @@
+[
+  {
+    "type": "category",
+    "label": "Build",
+    "items": [
+      "factories/blueprints/bugfix",
+      "factories/blueprints/data-logic-change",
+      "factories/blueprints/delivery",
+      "factories/blueprints/hotfix",
+      "factories/blueprints/large-change",
+      "factories/blueprints/migration-zero-downtime",
+      "factories/blueprints/quick-change",
+      "factories/blueprints/standard"
+    ]
+  },
+  {
+    "type": "category",
+    "label": "Quality",
+    "items": [
+      "factories/blueprints/browser-walkthrough",
+      "factories/blueprints/ci-flake-healer",
+      "factories/blueprints/missing-tests",
+      "factories/blueprints/performance-fix",
+      "factories/blueprints/red-check"
+    ]
+  },
+  {
+    "type": "category",
+    "label": "Security",
+    "items": [
+      "factories/blueprints/security-hardening",
+      "factories/blueprints/security-review"
+    ]
+  },
+  {
+    "type": "category",
+    "label": "Upkeep",
+    "items": [
+      "factories/blueprints/dependency-updates",
+      "factories/blueprints/docs-and-release",
+      "factories/blueprints/docs-keep-up",
+      "factories/blueprints/health-check",
+      "factories/blueprints/small-cleanups",
+      "factories/blueprints/version-upgrade"
+    ]
+  },
+  {
+    "type": "category",
+    "label": "Issues and pull requests",
+    "items": [
+      "factories/blueprints/continuous-pr-maintainer",
+      "factories/blueprints/issue-sorting",
+      "factories/blueprints/pr-review-triage",
+      "factories/blueprints/watcher"
+    ]
+  }
+]

@@ -6601,19 +6601,19 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "f3cd6e8f51ffb69984fac84478c964e26799b3eb93639ac56f4ab5b6c0050811",
+      "treeDigest": "7c803dea51cd48650dd0d3e51d09dc46a2592917fbbbe14fe11ad8ee08e36efc",
       "files": {
         "factory.yaml": {
           "content": "# ql/blueprint/large-change: one Plan cut into parts that each ship alone; this task builds nothing.\nschemaVersion: \"0.2.0\"\nname: Large change\ndescription: For a wish too big for one change. You approve one Plan; each part ships alone and has its own final approval.\nrepositories: []\nworkerDefaults: { model: ql/role }\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  icon: network\n\nblueprint:\n  worker: lead\n  start: { to: plan }\n  stages:\n    plan:\n      displayName: Plan the Parts\n      worker: lead\n      prompt: { file: stages/plan.md }\n      outputs: The parts on the Board, and the Plan that names them.\n      gates:\n        plan:\n          prompt: Review the parts, where each one builds and what it waits for.\n          outputs: Approve, or say what to change.\n          x-qualitylayer: { kind: approve }\n      to:\n        - { stage: plan, when: The person asked for a change., x-qualitylayer: { fact: gate.changes-requested, gate: plan } }\n        - { stage: parts, when: The person approved the Plan., x-qualitylayer: { fact: gate.approved, gate: plan } }\n      x-qualitylayer: { surface: plan }\n    parts:\n      displayName: The Parts\n      worker: lead\n      prompt: { file: stages/parts.md }\n      outputs: Every part shipped.\n      gates:\n        final:\n          prompt: Every part has shipped. Close the large change.\n          outputs: Close it, or say what is missing.\n          x-qualitylayer: { kind: approve, final: true }\n      to:\n        - { stage: parts, when: The person said something is missing., x-qualitylayer: { fact: gate.changes-requested, gate: final } }\n        - { stage: end, when: The person closed it., x-qualitylayer: { fact: gate.approved, gate: final } }\n      x-qualitylayer: { surface: verify, session: { writes: none } }\n",
           "sha256": "d19ef1560510b654f2e2effbb396f0a0154b7ac830adf08234b46ded6a60bbb0"
         },
         "stages/parts.md": {
-          "content": "# The Parts\n\nAfter the approval build nothing yourself: wait with `qualitylayer tasks --wait`. Change a part's card before `qualitylayer plan amend --by user`. Done when every part has shipped.\n",
-          "sha256": "fdf9ff155773dfa3a328219d04aa0b021ed86e2ffd728d410aad8c69192c4282"
+          "content": "# The Parts\n\nThe parts open by themselves, each with an agent, checks, a final approval and a pull request of its own. Build nothing here. Run the `wait_on` command each `qualitylayer tasks --wait` answers with, in the background, and tell the person in a sentence when a part needs them.\n\nWhen the wish changes, change the card of the part first (`qualitylayer board edit`), then `qualitylayer plan amend --by user`. Done when every part has shipped: the page then shows what people can do now that they could not before.\n",
+          "sha256": "c784443aea80ee4790eeae69857f0d925af48e490bb906a6d372042c9374bad2"
         },
         "stages/plan.md": {
-          "content": "# Plan the Parts\n\nCut the wish into parts that each ship alone. Write them on the Board before you open the Plan; the page names each part, its repository and what it waits for.\n",
-          "sha256": "074018ab80183194f39ca051c1b787168c87026d7ab2f480bb18dc4b6c05166d"
+          "content": "# Plan the Parts\n\nCut the wish into parts that each ship alone: somebody can use each one before the next exists. Three good parts beat seven.\n\nBefore you open the Plan, put it on the Board. Its one approval covers the parts only when they belong to this task's card:\n\n1. `qualitylayer board link-task --ref <project>~<this task>` gives the card, such as B-7 (`qualitylayer status --json` names both).\n2. `qualitylayer board create --from parts.yaml`, one entry per part:\n\n   ```yaml\n   - id: store\n     title: Payments survive a restart\n     note: What it has to do, and what it must not touch.\n     partOf: B-7\n     repository: payments\n   - id: plans\n     title: A payment can be split into three\n     partOf: B-7\n     after: store\n   ```\n\nThe page shows the parts as a picture: each with what people can do once it is there, its repository, and what it waits for.\n",
+          "sha256": "b39262fcb74f9df1eb46bf8528ac20c282d9748900755f34c82c5b91bf293311"
         },
         "workers/lead/worker.md": {
           "content": "---\nworkerRole: foreman\ndescription: Plans a large change and watches its parts.\nx-qualitylayer:\n  uses: ql/builder\n  allowOverride: true\n---\n\nYou plan and watch. The parts are built by their own tasks.\n",

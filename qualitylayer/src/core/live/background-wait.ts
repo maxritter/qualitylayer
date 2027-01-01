@@ -12,8 +12,14 @@ export type BackgroundWait = "work" | "unsure" | "none"
 const ENDED = new Set(["completed", "failed", "killed", "stopped"])
 /** Tasks that always report back. */
 const REPORTS = new Set(["subagent", "workflow", "monitor"])
-/** QualityLayer's own checks always end, and their end wakes the agent. */
-const CHECKS = /^\s*qualitylayer\s+(?:check|done|verify)\b/
+/**
+ * QualityLayer's own checks, and its wait for other tasks, always end, and their end wakes the agent. Agents call them by the path the
+ * skill names, often through a variable and after a `cd`: `QL=…/bin/qualitylayer; $QL done`.
+ */
+const CHECKS = /(?:\bqualitylayer|\$\{?\w+\}?)["']?\s+(?:check|done|verify)\b/
+const WAITS = /\b(?:tasks|factory runs|board show)\b.*\s--wait\b/
+const isOwn = (command: string): boolean =>
+  command.includes("qualitylayer") && (CHECKS.test(command) || WAITS.test(command))
 /** A command that waits for the person, however long they take: it is no work in progress. */
 const PERSON_WAIT = /\bqualitylayer\b.*\b(?:question poll|gate wait)\b/
 
@@ -29,7 +35,7 @@ export async function backgroundWait(
   const open = (payload.background_tasks as Record<string, unknown>[]).filter(
     (one) => !ENDED.has(String(one?.status)) && !PERSON_WAIT.test(String(one?.command)),
   )
-  if (open.some((one) => REPORTS.has(String(one?.type)) || CHECKS.test(String(one?.command))))
+  if (open.some((one) => REPORTS.has(String(one?.type)) || isOwn(String(one?.command))))
     return "work"
   return open.length > 0 ? "unsure" : "none"
 }

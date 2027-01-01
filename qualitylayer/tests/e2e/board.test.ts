@@ -300,6 +300,14 @@ test("sorting: a 16.2 card keeps its dependency, a question is answered, an issu
     const ledger = { revision: 1, paused: false, activity: [], claims: {}, receipts: {} }
     await Bun.write(file, JSON.stringify({ ...ledger, nextCard: 4, cards }))
     expect(await board("show", "B-2", "--parts")).toMatchObject({ waits_for: ["B-1"] })
+    // A card does not go into one that waits for what waits for it: the two would wait for each other.
+    await board("depend", "B-3", "--depends-on", "B-2")
+    await board("sort", "B-1", "--overlaps", "B-3")
+    expect((await board("merge", "B-1")).error).toMatchObject({
+      message: expect.stringContaining("creates a cycle"),
+    })
+    await board("sort", "B-1", "--ready")
+    await board("depend", "B-3", "--depends-on", "none")
     expect(await board("depend", "B-2", "--depends-on", "B-1,B-3")).toMatchObject({
       card: { dependsOn: ["B-1", "B-3"] },
     })

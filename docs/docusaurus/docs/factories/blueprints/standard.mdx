@@ -1,0 +1,57 @@
+---
+title: "Standard"
+description: "For everyday features and bug fixes. You approve the Plan before any code, and the checked change before it ships."
+mdx:
+  format: mdx
+---
+
+{/* Written by scripts/blueprint-pages.mjs from factory/blueprints/standard. Do not edit. */}
+
+import { Flow, Note, NextSteps } from "@site/src/components/kit";
+
+For everyday features and bug fixes. You approve the Plan before any code, and the checked change before it ships.
+
+## What starts it {#starts}
+
+You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/standard`.
+
+## What it asks you {#asks}
+
+- **Plan:** Review what will be built, what changes and for whom, and how it works.
+- **Verify:** Review what was built, what is different from the Plan and how it was proven.
+- **Pull request:** only when you choose to open one. You see the title and text first.
+
+## What you get {#get}
+
+Every Done means point proven or stated as unverified, with the record of what ran.
+
+## Stages {#stages}
+
+<Flow
+  label="The stages: Plan, Implement, Verify"
+  nodes={[{"icon":"file-text","tone":"plan","label":"Plan","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Implement"},{"icon":"badge-check","tone":"verify","label":"Verify","detail":"You approve"}]}
+/>
+
+| Stage | What it hands on |
+| --- | --- |
+| Plan | The agreement with Done means and the project checks, and the page the person decides on. |
+| Implement | The built and tested change in the working tree. |
+| Verify | Every Done means point proven or stated as unverified, with the record of what ran. |
+
+## What to adapt {#adapt}
+
+Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-standard/`:
+
+```sh
+qualitylayer factory init my-standard --template standard --mode custom
+```
+
+- **What each stage does:** `stages/implement.md`, `stages/plan.md`, `stages/verify.md`
+- **Checks:** `project-checks`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `qlty`, `tla-ts`, `sonar`
+- **Reviews:** `security`, `independent`, `second-opinion`
+- **Settings for one task:** Plan approval, Build session, Final approval, Independent review, Second opinion, Security scans, Secrets, Dependencies, Workflows, Risky code, SonarQube, Pull request, Watch pull requests
+
+<NextSteps items={[
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+]} />

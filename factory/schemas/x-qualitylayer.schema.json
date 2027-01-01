@@ -551,7 +551,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 64,
-          "description": "The time zone its schedules are written in, such as Europe/Berlin. Omitted: UTC, which is also how another Open Factory Spec tool reads the same `cron`."
+          "description": "The time zone its schedules are written in, such as Europe/Berlin. A time the clock skips comes at the next one that exists; one it shows twice counts once. Omitted: UTC, which is also how another Open Factory Spec tool reads the same `cron`."
         },
         "setup": {
           "$ref": "#/$defs/command",
@@ -2569,6 +2569,14 @@
             "skip",
             "queue-one"
           ]
+        },
+        "from": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string"
+          },
+          "description": "GitHub logins whose acts start it: who set the label, whose pull request fails its checks, who pushed or merged. Omitted: only the person signed in to gh on this machine."
         },
         "pullRequests": {
           "type": "string",

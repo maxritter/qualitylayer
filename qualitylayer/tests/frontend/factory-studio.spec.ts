@@ -188,13 +188,24 @@ test.describe("Factory Studio", () => {
             enabledInDefinition: true,
             target: { kind: "stage", stage: "verify" },
             triggers: [
-              { provider: "github", event: "pull_request", schedule: { cronUtc: "13 * * * *" } },
+              { provider: "github", event: "pull_request", schedule: { cron: "13 * * * *" } },
             ],
             missed: "coalesce",
             overlap: "skip",
             taskMode: "link-existing",
             grants: [],
             automationFile: "automations/pr-watcher/automation.md",
+          },
+          weekly: {
+            id: "weekly",
+            enabledInDefinition: true,
+            target: { kind: "stage", stage: "verify" },
+            triggers: [
+              { provider: "schedule", event: "cron_fired", schedule: { cron: "0 15 * * 5" } },
+            ],
+            missed: "coalesce",
+            overlap: "skip",
+            automationFile: "automations/weekly/automation.md",
           },
         },
         components: {},
@@ -407,6 +418,26 @@ test.describe("Factory Studio", () => {
               missedTicksCoalesced: 3,
               expiredSlotsSkipped: 0,
             },
+            {
+              ref: {
+                projectId: "proj-1",
+                checkoutId: "chk-1",
+                factoryId: "local/feature-delivery",
+              },
+              automationId: "weekly",
+              enabledLocally: true,
+              consentedDefinitionDigest: "tree-1",
+              consentStale: false,
+              hostRunning: true,
+              nextRunAt: now + 3_600_000,
+              timezone: "Europe/Berlin",
+              waitsFor: { task: "weekly-due", pullRequest: 9, due: true },
+              lastTickAt: now - 300_000,
+              lastOutcome: "dispatched",
+              noOpCountSinceLastDispatch: 0,
+              missedTicksCoalesced: 0,
+              expiredSlotsSkipped: 0,
+            },
           ],
         }),
         setAutomationEnabled: async (_ref: unknown, _id: string, enabled: boolean) => {
@@ -510,9 +541,20 @@ test.describe("Factory Studio", () => {
     // Automations tab shows human cron, untrusted-input shield, local switch, and dry-run Test trigger.
     await page.getByRole("tab", { name: "Automations", exact: true }).click()
     const autoTab = page.getByTestId("factory-automations-tab")
-    await expect(autoTab).toContainText("Hourly at :13 UTC")
+    await expect(autoTab).toContainText("Hourly at :13, UTC")
     await expect(autoTab).toContainText("Text from others")
-    await autoTab.getByRole("button", { name: "Try without changes" }).click()
+    // One that waits stands first, and says what for before anything else.
+    const first = autoTab.locator("[data-automation-id]").first()
+    await expect(first).toHaveAttribute("data-automation-id", "weekly")
+    await expect(first.locator(".fac-card-row").first()).toContainText(
+      "Waits for pull request #9It was due and starts once its last pull request, #9, is closed.",
+    )
+    await expect(first.getByRole("link", { name: "Open task" })).toHaveAttribute(
+      "href",
+      "#/task/proj-1~weekly-due",
+    )
+    const watcher = autoTab.locator('[data-automation-id="pr-watcher"]')
+    await watcher.getByRole("button", { name: "Try without changes" }).click()
     await expect(page.getByTestId("dry-run-pr-watcher")).toContainText(
       "It would start now. Nothing was changed.",
     )

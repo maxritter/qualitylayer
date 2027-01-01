@@ -4,9 +4,8 @@
 import { createHash } from "node:crypto"
 import type { Ctx, Result } from "../../ctx.ts"
 import { wrapUntrustedInboundEvent } from "../factory-runtime/untrusted-event.ts"
-import { signedOutWords } from "../integrations/tickets.ts"
+import { ghJson } from "../gh-json.ts"
 import type { RepoRef } from "../paths.ts"
-import { run } from "../ship/pull-request-run.ts"
 import { clipText } from "../task/items-helpers.ts"
 import { registerProject } from "../task/store.ts"
 import { newCard } from "./ledger-actions.ts"
@@ -20,16 +19,7 @@ export type IssueCounts = { added: number; updated: number; skipped: number }
 const LIMIT = 200
 const BODY_MAX = 20_000
 
-async function gh(ctx: Ctx, root: string, args: string[]): Promise<unknown> {
-  const done = await run(ctx, root, ["gh", ...args])
-  if (!done)
-    throw Error("gh is not installed. Install it (https://cli.github.com), then gh auth login.")
-  if (done.code !== 0) {
-    const said = done.stderr.trim().split("\n")[0]?.slice(0, 300) ?? ""
-    throw Error(signedOutWords("gh", said, "issues") ?? `gh could not read the issues: ${said}`)
-  }
-  return JSON.parse(done.stdout)
-}
+const gh = (ctx: Ctx, root: string, args: string[]) => ghJson(ctx, root, args, "issues")
 
 export async function readIssues(ctx: Ctx, root: string, label: string) {
   const view = (await gh(ctx, root, ["repo", "view", "--json", "nameWithOwner"])) as {

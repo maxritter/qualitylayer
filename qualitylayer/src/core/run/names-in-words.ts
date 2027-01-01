@@ -21,6 +21,14 @@ function holdsName(text: string, name: string): boolean {
 export const mentions = (words: string, name: string): boolean =>
   holdsName(plainName(words), plainName(name))
 
+/** What words must hold: one of each group, and none that makes them a refusal or ask for something else. */
+export type Says = { each: readonly (readonly string[])[]; not?: readonly string[] }
+
+export function saysIt(words: string, { each, not = [] }: Says): boolean {
+  const holds = (names: readonly string[]) => names.some((name) => mentions(words, name))
+  return each.every(holds) && !holds(not)
+}
+
 /** The names nothing else goes by. */
 export function ownNames(names: readonly string[], others: readonly string[]): string[] {
   const theirs = new Set(others.map(plainName))

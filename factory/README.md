@@ -103,7 +103,7 @@ Background runs appear only in the factory's **Runs** tab. The agent handles eac
 
 ## Continuous automation
 
-An `automation` factory runs on a schedule while QualityLayer runs. The two built in only read: an agent (Codex or Claude Code) gets the pull requests that changed and writes down what changed and what needs you, in the factory's **Runs** tab. The hourly report ends in a page; the five-minute watcher keeps its short lines, so it stays fast and cheap. They push, post and merge nothing, and open no Task. `dispatchMode: task` opens a Task per change instead, for work items such as a flaky test.
+An `automation` factory runs on schedules, in the time zone of its `factory.yaml` or UTC, or on a GitHub event (`issue.labeled`, `pull_request.checks_failed`, `push`) by the people its file names under `from`, while QualityLayer runs. The two built in only read: an agent (Codex or Claude Code) gets the pull requests that changed and writes down what changed and what needs you, in the factory's **Runs** tab. The hourly report ends in a page; the five-minute watcher keeps its short lines, so it stays fast and cheap. They push, post and merge nothing, and open no Task. `dispatchMode: task` opens a Task per change instead, for work items such as a flaky test.
 
 ```yaml
 x-qualitylayer:
@@ -114,7 +114,7 @@ x-qualitylayer:
     delta: { heads: true, comments: true, builds: true, approvals: true }
 ```
 
-Changes are found by comparing with the last check through your own `gh`: nothing new costs no tokens. Every schedule stays off until you switch it on for this machine on the factory's **Automations** tab.
+Changes are found by comparing with the last check through your own `gh`: nothing new costs no tokens. Every schedule and event stays off until you switch it on for this machine on the factory's **Automations** tab.
 
 A review factory starts when you name it: `qualitylayer task start "<pull request link>" --factory ql/pr-review-triage`.
 

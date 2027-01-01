@@ -568,6 +568,7 @@
     const [stopped, setStopped] = useState({});
     const [result, setResult] = useState(null);
     const [idle, setIdle] = useState("8h");
+    const [awake, setAwake] = useState(true);
     const [ask, setAsk] = useState(false);
     const live = SESSIONS.filter((x) => !stopped[x.task]);
     const total = live.reduce((n, x) => n + x.mb, 0);
@@ -605,6 +606,7 @@
           <div className="st-r"><div className="st-l"><b><RowIcon m="rule.idle" />Stop agents that sit idle</b><span>A stopped agent keeps its conversation; Continue resumes it. Never while a question, approval, turn or helper is open.</span></div><Select label="Stop agents that sit idle" value={idle} options={[{ value: "never", label: "Never" }, { value: "2h", label: "After 2 hours" }, { value: "8h", label: "After 8 hours", note: "Default" }, { value: "24h", label: "After a day" }]} onChange={setIdle} /></div>
           <div className="st-r"><div className="st-l"><b><RowIcon m="rule.typing" />Who can type in a session</b><span>Every paired browser can stop a run. Typing and starting stay with the App unless you allow more.</span></div><Select label="Who can type in a session" value={app.s.config.typeFrom || "keyPaired"} options={[{ value: "keyPaired", label: "The App and its browsers", note: "Default", icon: QL.ICON["type.app"] }, { value: "anyPaired", label: "Also other paired browsers", icon: QL.ICON["type.browsers"] }]} onChange={(v) => app.set({ config: Object.assign({}, app.s.config, { typeFrom: v }) })} /></div>
           <div className="st-r"><div className="st-l"><b><RowIcon m="rule.quit" />When you quit the App</b><span>What happens to agents that are running.</span></div><Select label="When you quit the App" value={app.s.config.onQuit} options={[{ value: "keep", label: "Agents keep running", note: "Default", icon: QL.ICON["quit.keep"] }, { value: "stop", label: "Stop agents", icon: QL.ICON["quit.stop"] }]} onChange={(v) => app.set({ config: Object.assign({}, app.s.config, { onQuit: v }) })} /></div>
+          <div className="st-r"><div className="st-l"><b><RowIcon m="rule.awake" />Keep the computer awake while an agent works</b><span>Only on a Mac. It may sleep again when no agent works, and a closed lid still puts it to sleep.</span></div><Switch on={awake} onChange={setAwake} label="Keep the computer awake while an agent works" /></div>
         </section>
       </div>
     );

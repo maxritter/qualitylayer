@@ -13,6 +13,7 @@ import type {
   FactoryTeammateReadiness,
   LocalAutomationRuntimeState,
   MigrationStatusView,
+  RunNowResult,
   SharedPageView,
 } from "../factory-contracts.ts"
 import { createComponentBrowserApi, type DraftCheck, draftVerdict } from "./api-components.ts"
@@ -281,6 +282,24 @@ export function createFactoryBrowserApi(baseUrl = ""): FactoryBrowserApi {
         },
       )
       return r.item
+    },
+
+    runAutomation: async (ref, automationId, definitionDigest) => {
+      const { result, item } = await call<{
+        ok: true
+        result: RunNowResult
+        item: LocalAutomationRuntimeState
+      }>(url("/api/factories/automations/run"), {
+        method: "POST",
+        body: JSON.stringify({
+          projectId: ref.projectId,
+          checkoutId: ref.checkoutId,
+          factoryId: ref.factoryId,
+          automationId,
+          definitionDigest,
+        }),
+      })
+      return { result, item }
     },
 
     testTrigger: async (ref, automationId, sampleEvent) => {

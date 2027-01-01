@@ -1,6 +1,7 @@
 // The Studio of one factory: its header, and the tab that is open.
 import { InfoIcon } from "lucide-react"
 import { type ReactElement, useEffect } from "react"
+import type { LocalAutomationRuntimeState } from "../../../factory-contracts.ts"
 import { Button } from "../../components/ui/button.tsx"
 import { FactoryAuthorDrawer } from "../FactoryAuthorDrawer.tsx"
 import { FactoryAutomationsTab } from "../FactoryAutomationsTab.tsx"
@@ -78,13 +79,23 @@ function AutomationsTab({ props, studio, loaded }: TabProps) {
     if (only !== undefined) navigate({ ...nav, project: only, tab: "automations" }, true)
   }, [only, nav, navigate])
 
-  async function setEnabled(automationId: string, enabled: boolean, digest: string) {
-    const updated = await api.setAutomationEnabled(activeRef, automationId, enabled, digest)
+  function show(updated: LocalAutomationRuntimeState) {
+    const { automationId } = updated
     detail.setAutomations((prev) =>
       prev.some((a) => a.automationId === automationId)
         ? prev.map((a) => (a.automationId === automationId ? updated : a))
         : [...prev, updated],
     )
+  }
+
+  async function setEnabled(automationId: string, enabled: boolean, digest: string) {
+    show(await api.setAutomationEnabled(activeRef, automationId, enabled, digest))
+  }
+
+  async function runNow(automationId: string, digest: string) {
+    const { result, item } = await api.runAutomation(activeRef, automationId, digest)
+    show(item)
+    return result
   }
 
   return (
@@ -107,6 +118,7 @@ function AutomationsTab({ props, studio, loaded }: TabProps) {
       }}
       onToggleEnabled={setEnabled}
       onTestTrigger={(automationId) => api.testTrigger(activeRef, automationId)}
+      onRunNow={runNow}
       onHighlightStage={view.setHighlightedStageId}
       onOpenDefinitionFile={studio.openDefinitionFile}
       onOpenRefine={studio.askAgent}

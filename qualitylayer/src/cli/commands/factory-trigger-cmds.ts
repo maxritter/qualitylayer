@@ -1,4 +1,4 @@
-// `qualitylayer factory triggers [<ref>] | on | off | try <ref> <id>`: what a factory does by itself on
+// `qualitylayer factory triggers [<ref>] | on | off | run | try <ref> <id>`: what a factory does by itself on
 // this computer.
 
 import { resolve } from "node:path"
@@ -12,25 +12,27 @@ import {
   setAutomationLocallyEnabled,
   simulateAutomationTrigger,
 } from "../../core/factory-runtime/inbound-scheduler.ts"
+import { timeWords } from "../../core/factory-runtime/schedule-words.ts"
+import { waitWords } from "../../core/factory-runtime/trigger-rows.ts"
 import { ownValue } from "../../core/own-value.ts"
 import { resolveRepo } from "../../core/paths.ts"
 import { personAsked } from "../../core/run/person-asked.ts"
 import { registerProject } from "../../core/task/store.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
-import type { LocalAutomationRuntimeState } from "../../factory-contracts.ts"
+import type { LocalAutomationRuntimeState, TriggerRow } from "../../factory-contracts.ts"
 import { liveLock } from "../../server/lock.ts"
 import { repoAt } from "./factory-control-cmds.ts"
 import { askForRound } from "./factory-trigger-round.ts"
+import { runNow } from "./factory-trigger-run.ts"
+import { sayingIt } from "./factory-trigger-words.ts"
 import { strictArgs } from "./shared.ts"
 
 const bad = (message: string) => err({ code: "bad_args", message })
 
 export const TRIGGERS_USAGE =
-  'qualitylayer factory triggers [<ref>] | triggers on <ref> <id> --asked "<the person\'s words>" | triggers off <ref> <id> | triggers try <ref> <id> [--event <file>] [--json]   (on shows first what a background factory does without asking and switches it on once the person said yes to that; for any other, the words name the trigger. try is a dry run and changes nothing)'
+  'qualitylayer factory triggers [<ref>] | triggers on <ref> <id> --asked "<the person\'s words>" | triggers off <ref> <id> | triggers run <ref> <id> [--asked "<the person\'s words>"] | triggers try <ref> <id> [--event <file>] [--json]   (on shows first what a background factory does without asking and switches it on once the person said yes to that; for any other, the words name the trigger. run starts one round now: one that is on needs no words, one that is off needs the person\'s, and stays off. try is a dry run and changes nothing)'
 
 const NOT_RUNNING = "QualityLayer is not running, so none runs now: qualitylayer app ensure"
-/** What people call one, in the App and in triggers.mdx. */
-const TRIGGER_WORDS = ["trigger", "triggers", "automation", "automations", "schedule"]
 
 type Place = { projectId: string; checkoutId: string; root: string }
 
@@ -54,12 +56,23 @@ function stateLine(state: LocalAutomationRuntimeState): string {
     : state.lastTickAt === null
       ? "never ran here"
       : `last checked ${at(state.lastTickAt)} (${state.lastOutcome})`
-  return [
+  const waits = waitWords(state)
+  const head = [
     `${state.ref.factoryId}  ${state.automationId}  ${switched}`,
     last,
-    ...(state.nextRunAt === null ? [] : [`next ${at(state.nextRunAt)}`]),
     ...(state.lastError ? [state.lastError] : []),
     ...(state.overlapWarning ? [state.overlapWarning.detail] : []),
+    ...(waits === null ? [] : [waits]),
+  ].join(" · ")
+  return [head, ...state.triggers.map((row) => `  ${rowLine(row, state.timezone)}`)].join("\n")
+}
+
+/** One schedule or event: its words, when it comes next there, and who may start it. */
+function rowLine({ words, nextRunAt, who }: TriggerRow, timeZone: string): string {
+  return [
+    words,
+    ...(nextRunAt === null ? [] : [`next ${timeWords(nextRunAt, timeZone)}`]),
+    ...(who ? [who] : []),
   ].join(" · ")
 }
 
@@ -139,15 +152,11 @@ async function triggerOn(named: Named): Promise<Result<unknown>> {
     const reply = await askForRound(ctx, { ...loaded, checkoutRoot: place.root }, asked)
     return reply ?? switchTo(named, true, loaded)
   }
-  const factory = ref.factoryId.split("/").at(-1) ?? ref.factoryId
   const alone = Object.keys(spec.automations).length === 1
   const allowed = await personAsked(ctx, {
     quote: asked,
     what: "switches a trigger on",
-    says: {
-      each: [TRIGGER_WORDS, alone ? [id, factory] : [id]],
-      such: `Switch on the trigger ${id} of ${factory}.`,
-    },
+    says: sayingIt("on", { id, factoryId: ref.factoryId, alone }),
   })
   return allowed.ok ? switchTo(named, true, loaded) : allowed
 }
@@ -177,6 +186,15 @@ async function switchTo(
 const ACTIONS = new Map([
   ["on", triggerOn],
   ["off", async (named: Named) => switchTo(named, false, await withTrigger(named))],
+  [
+    "run",
+    async (named: Named) =>
+      runNow(
+        named.ctx,
+        { ...(await withTrigger(named)), checkoutRoot: named.place.root },
+        named.asked,
+      ),
+  ],
   ["try", tryTrigger],
 ])
 
@@ -189,7 +207,8 @@ export async function handleTriggers(ctx: Ctx, args: string[]): Promise<Result<u
   const action = ACTIONS.get(first)
   const complete = action ? Boolean(ref && id) : words.length < 2
   const misplaced =
-    (event !== undefined && first !== "try") || (asked !== undefined && first !== "on")
+    (event !== undefined && first !== "try") ||
+    (asked !== undefined && first !== "on" && first !== "run")
   if (!complete || misplaced) return bad(`usage: ${TRIGGERS_USAGE}`)
   const here = await repoAt(ctx)
   if (!here.ok) return here

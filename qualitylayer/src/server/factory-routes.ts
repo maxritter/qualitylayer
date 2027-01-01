@@ -15,6 +15,7 @@ import {
 import { handleDraftRead, handleDraftWrite } from "./factory-ask-routes.ts"
 import {
   handleAutomationReport,
+  handleAutomationRun,
   handleAutomationsList,
   handleAutomationTest,
   handleAutomationToggle,
@@ -276,6 +277,7 @@ const FACTORY_ROUTES: Readonly<
   "GET /api/factories/runs/report": (deps, _req, url) => handleAutomationReport(deps, url),
   "GET /api/factories/automations": (deps, _req, url) => handleAutomationsList(deps, url),
   "PUT /api/factories/automations/enabled": (deps, req) => handleAutomationToggle(deps, req),
+  "POST /api/factories/automations/run": (deps, req) => handleAutomationRun(deps, req),
   "POST /api/factories/automations/test": (deps, req) => handleAutomationTest(deps, req),
   "GET /api/factories/migration": (deps) => handleMigrationGet(deps),
   "POST /api/factories/migration/dismiss": (deps) => handleMigrationDismiss(deps),

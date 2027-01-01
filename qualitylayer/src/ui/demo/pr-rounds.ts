@@ -3,7 +3,7 @@
 // the runs it made.
 
 import type { AutomationState, RoundTerms } from "../../core/factory-runtime/round-terms.ts"
-import { humanCronSchedule, nextUtcOccurrence } from "../../core/factory-runtime/utc-cron.ts"
+import { triggerRows } from "../../core/factory-runtime/trigger-rows.ts"
 import type {
   FactoryDiscoveryEntry,
   FactorySpec,
@@ -26,6 +26,7 @@ x-qualitylayer:
   profile: 1
   kind: review
   runs: background
+  timezone: Europe/Berlin
   triggers:
     minPlanLeftPercent: 20
     repositories: [acme/payments, acme/payments-web]
@@ -81,10 +82,25 @@ enabled: true
 stage: mine
 triggers:
   - { provider: schedule, event: cron_fired, schedule: { name: hourly, cron: "13 * * * *" } }
+  - { provider: schedule, event: cron_fired, schedule: { name: friday, cron: "0 15 * * 5" } }
+  - { provider: github, event: pull_request.checks_failed }
 x-qualitylayer: { enabledLocally: false, missed: coalesce, overlap: skip }
 ---
 
-At minute 13 of every hour (UTC). When nothing is new, no agent starts.
+At minute 13 of every hour, before the weekend, and when a check fails. When nothing is new, no agent starts.
+`
+
+const TEAM = `---
+displayName: The team asks
+enabled: true
+stage: mine
+triggers:
+  - { provider: github, event: issue.labeled, filter: { labels: [agent] } }
+  - { provider: github, event: push, filter: { branches: [main] } }
+x-qualitylayer: { enabledLocally: false, from: [dana-k, kit-lowe] }
+---
+
+When dana-k or kit-lowe label an issue or change main.
 `
 
 const file = (content: string) => ({ content, sha256: "" })
@@ -129,8 +145,8 @@ const STAGES = {
       suite: "mine-done",
       guardrails: { maxAttempts: 2, maxMinutes: 30, onExceed: "skip" },
     },
-    31,
-    46,
+    32,
+    47,
   ),
   reviews: stage(
     {
@@ -142,10 +158,26 @@ const STAGES = {
       to: [{ stage: "end" }],
       work: REVIEW_WORK,
     },
-    48,
-    57,
+    49,
+    58,
   ),
 }
+
+const POLICY = {
+  dispatchMode: "task",
+  repositories: REPOSITORIES,
+  minPlanLeftPercent: 20,
+  prPolicy: {
+    ownPrs: { push: "auto", reply: "auto", merge: "when-approved" },
+    teammatePrs: { review: "auto", approve: "auto" },
+  },
+  commands: OWN_COMMANDS,
+  read: READ,
+  enabledInDefinition: true,
+  target: { kind: "stage", stage: "mine" },
+  missed: "coalesce",
+  overlap: "skip",
+} as const
 
 const SPEC: FactorySpec = {
   id: ID,
@@ -174,7 +206,7 @@ const SPEC: FactorySpec = {
           timeoutSeconds: 120,
           onUnavailable: "warn",
           onFail: "loop-to-implement",
-          span: { file: "factory.yaml", startLine: 25, endLine: 25 },
+          span: { file: "factory.yaml", startLine: 26, endLine: 26 },
         },
       ],
     },
@@ -197,30 +229,31 @@ const SPEC: FactorySpec = {
     },
   },
   dispatchMode: "task",
+  timezone: "Europe/Berlin",
   automations: {
     hourly: {
+      ...POLICY,
       id: "hourly",
-      dispatchMode: "task",
-      repositories: REPOSITORIES,
-      minPlanLeftPercent: 20,
-      prPolicy: {
-        ownPrs: { push: "auto", reply: "auto", merge: "when-approved" },
-        teammatePrs: { review: "auto", approve: "auto" },
-      },
-      commands: OWN_COMMANDS,
-      read: READ,
-      enabledInDefinition: true,
-      target: { kind: "stage", stage: "mine" },
       triggers: [
+        { provider: "schedule", event: "cron_fired", schedule: { name: "hourly", cron: CRON } },
         {
           provider: "schedule",
           event: "cron_fired",
-          schedule: { name: "hourly", cronUtc: CRON },
+          schedule: { name: "friday", cron: "0 15 * * 5" },
         },
+        { provider: "github", event: "pull_request.checks_failed" },
       ],
-      missed: "coalesce",
-      overlap: "skip",
       automationFile: "automations/hourly/automation.md",
+    },
+    team: {
+      ...POLICY,
+      id: "team",
+      triggers: [
+        { provider: "github", event: "issue.labeled", filter: { labels: ["agent"] } },
+        { provider: "github", event: "push", filter: { branches: ["main"] } },
+      ],
+      from: ["dana-k", "kit-lowe"],
+      automationFile: "automations/team/automation.md",
     },
   },
   components: {},
@@ -234,6 +267,7 @@ export const ROUNDS_FACTORY: DemoFactoryCatalog["factories"][string] = {
   treeDigest: "sha256:demo-pr-rounds",
   files: {
     "automations/hourly/automation.md": file(AUTOMATION),
+    "automations/team/automation.md": file(TEAM),
     "factory.yaml": file(YAML),
     "stages/mine.md": file(
       "Go through each open pull request. Fix what is red, answer every comment, merge what is approved and green. Report one line for each.\n",
@@ -274,7 +308,7 @@ export const ROUNDS_ENTRY: FactoryDiscoveryEntry = {
 const COPY = { head: "4f1c9ae27b30", edited: false, at: Date.now() - 6 * 24 * 3_600_000 }
 
 const TERMS: RoundTerms = {
-  when: humanCronSchedule(CRON),
+  when: [],
   repositories: REPOSITORIES,
   own: ["push fixes", "reply", "merge once someone else approved and every check is green"],
   others: ["review", "approve"],
@@ -289,22 +323,42 @@ const TERMS: RoundTerms = {
 const HOUR = 3_600_000
 const NOW = Date.now()
 
-export const roundsTrigger = (checkoutId: string): AutomationState => ({
-  ref: { projectId: ROUNDS_PROJECT, checkoutId, factoryId: ID },
-  automationId: "hourly",
-  enabledLocally: true,
-  consentedDefinitionDigest: "demo",
-  consentStale: false,
-  hostRunning: true,
-  nextRunAt: nextUtcOccurrence(CRON, NOW),
-  timezone: "UTC",
-  lastTickAt: NOW - 14 * 60_000,
-  lastOutcome: "no-op",
-  noOpCountSinceLastDispatch: 1,
-  missedTicksCoalesced: 0,
-  expiredSlotsSkipped: 0,
-  round: TERMS,
-})
+/** The person the demo's `gh` is signed in as. */
+const ME = "mara-acme"
+
+/** A trigger with its schedules and events, as its factory and its switch stand. */
+export function withDemoTimes(state: AutomationState, spec: FactorySpec): AutomationState {
+  const { timezone = "UTC", automations } = spec
+  const { automationId, enabledLocally: enabled } = state
+  const def = automations[automationId]
+  const triggers = def ? triggerRows(def, { timezone, now: Date.now(), enabled, login: ME }) : []
+  const times = triggers.flatMap(({ nextRunAt }) => nextRunAt ?? [])
+  return {
+    ...state,
+    nextRunAt: times.length > 0 ? Math.min(...times) : null,
+    timezone,
+    triggers,
+  }
+}
+
+export const roundsTriggers = (checkoutId: string): AutomationState[] =>
+  Object.keys(SPEC.automations).map((automationId) => ({
+    ref: { projectId: ROUNDS_PROJECT, checkoutId, factoryId: ID },
+    automationId,
+    enabledLocally: automationId === "hourly",
+    nextRunAt: null,
+    timezone: "UTC",
+    triggers: [],
+    consentedDefinitionDigest: "demo",
+    consentStale: false,
+    hostRunning: true,
+    lastTickAt: NOW - 14 * 60_000,
+    lastOutcome: "no-op",
+    noOpCountSinceLastDispatch: 1,
+    missedTicksCoalesced: 0,
+    expiredSlotsSkipped: 0,
+    round: TERMS,
+  }))
 
 const used = (seconds: number, fresh: number, cached: number, output: number) => ({
   ms: seconds * 1000,
@@ -356,6 +410,7 @@ export const roundsRuns = (checkoutId: string, projectName: string): ResolvedFac
       attempts: Object.entries(stageUsage).map(([stageId, { ms }]) => ({
         stageId,
         durationMs: ms,
+        gates: [],
         resolvedAgent: ms > 0 ? "claude-code" : null,
         telemetry: { checkOutcomes: {} },
       })),

@@ -7,6 +7,7 @@ import type {
   FactoryStageDef,
   OutwardAction,
 } from "../../factory-contracts.ts"
+import { eventsOf } from "./allowed-events.ts"
 import { type Ways, waysOf } from "./allowed-held.ts"
 
 type Listed = Readonly<Record<string, { where: string; words: string }>>
@@ -65,24 +66,6 @@ function scriptsOf({ spec, files = {} }: Definition): [string, { where: string; 
     `${path} ${digest}`,
     { where: path, words: `Run ${kind} \`${path}\` as it is now` },
   ])
-}
-
-function eventsOf(spec: FactorySpec): [string, { where: string; words: string }][] {
-  return Object.values(spec.automations)
-    .filter((each) => each.enabledInDefinition)
-    .flatMap((each) =>
-      each.triggers.map((trigger): [string, { where: string; words: string }] => {
-        const cron = trigger.schedule?.cronUtc
-        const when = cron
-          ? `on the schedule \`${cron}\``
-          : `at ${trigger.provider} ${trigger.event.replaceAll("_", " ")}`
-        const { provider, event, filter = {} } = trigger
-        return [
-          JSON.stringify([each.id, provider, event, filter, cron, cron && spec.timezone]),
-          { where: each.id, words: `Start by itself ${when}` },
-        ]
-      }),
-    )
 }
 
 type Outward = [key: string, words: string, unasked: boolean]

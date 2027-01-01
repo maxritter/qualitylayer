@@ -9,19 +9,25 @@ import type {
   FactorySpec,
   LocalAutomationRuntimeState,
 } from "../../factory-contracts.ts"
+import { given } from "../factory/document-values.ts"
 import { ownValue } from "../own-value.ts"
 import { detectAutomationOverlap, onlyReports } from "./automation-overlap.ts"
 import { readAutomationRuns } from "./automation-runs.ts"
+import { schedulesOf } from "./automation-tick.ts"
+import { nextSlot } from "./due-slots.ts"
+import { githubEventOf } from "./github-event-names.ts"
+import { signedInLogin } from "./github-events.ts"
 import {
   type LocalAutomationToggleRecord,
   readLocalAutomationRecord,
   setLocalAutomationRecord,
 } from "./local-state.ts"
 import type { FrozenCopy } from "./local-state-shape.ts"
+import { openChange } from "./open-change.ts"
 import { dropLeftCopies, holdingCopies } from "./round-copies.ts"
 import { freeze } from "./round-frozen.ts"
 import { entryKey, readSchedulerState, type StoredAutomationEntry } from "./scheduler-state.ts"
-import { nextUtcOccurrence } from "./utc-cron.ts"
+import { triggerRows } from "./trigger-rows.ts"
 
 /** A factory as one checkout holds it now; `definitionDigest` is the digest of its own files. */
 export type FactoryAtCheckout = {
@@ -42,10 +48,29 @@ function effectiveOutcome(
   return last ?? "idle"
 }
 
-/** When its schedule fires next; null when it has none or is switched off here. */
-function nextRunOf(auto: FactoryAutomationDef, enabledLocally: boolean, now: number) {
-  const cronUtc = auto.triggers.find((t) => t.schedule?.cronUtc)?.schedule?.cronUtc
-  return enabledLocally && cronUtc ? nextUtcOccurrence(cronUtc, now) : null
+/** Whether anyone but the person signed in to `gh` is left out of its events. */
+const asksForLogin = ({ from, triggers }: FactoryAutomationDef): boolean =>
+  from === undefined && triggers.some((trigger) => githubEventOf(trigger) !== null)
+
+/** Its schedules and events here, and when the next one is due; null while it is switched off. */
+async function whenOf(
+  ctx: Ctx,
+  auto: FactoryAutomationDef,
+  {
+    checkoutRoot,
+    spec,
+    enabled,
+  }: Pick<FactoryAtCheckout, "checkoutRoot" | "spec"> & { enabled: boolean },
+) {
+  const now = ctx.clock.now()
+  const { timezone = "UTC" } = spec
+  const login = asksForLogin(auto) ? await signedInLogin(ctx, checkoutRoot, true) : undefined
+  const schedules = schedulesOf(auto, timezone)
+  return {
+    timezone,
+    nextRunAt: enabled && schedules ? nextSlot(schedules, now) : null,
+    triggers: triggerRows(auto, { timezone, now, enabled, login }),
+  }
 }
 
 /** The switch as this computer holds it, and whether the person's yes was for an earlier definition. */
@@ -66,11 +91,12 @@ function consentOf(
 }
 
 function countersOf(stored: StoredAutomationEntry | undefined) {
+  const errors = [stored?.events?.error, stored?.lastError].filter(Boolean)
   return {
     noOpCountSinceLastDispatch: stored?.noOpCountSinceLastDispatch ?? 0,
     missedTicksCoalesced: stored?.missedTicksCoalesced ?? 0,
     expiredSlotsSkipped: stored?.expiredSlotsSkipped ?? 0,
-    ...(stored?.lastError ? { lastError: stored.lastError } : {}),
+    ...(errors.length > 0 ? { lastError: errors.join("\n") } : {}),
   }
 }
 
@@ -85,7 +111,6 @@ export async function listAutomationRuntimeStates(
   { ref, checkoutRoot, spec, definitionDigest }: FactoryAtCheckout,
   hostRunning = true,
 ): Promise<LocalAutomationRuntimeState[]> {
-  const now = ctx.clock.now()
   const schedulerState = await readSchedulerState(ctx, ref.projectId)
   const items: LocalAutomationRuntimeState[] = []
   const runs = (await readAutomationRuns(ctx, ref.projectId)).reverse()
@@ -104,10 +129,18 @@ export async function listAutomationRuntimeStates(
       latestRun: runs.find((run) => isRunOf(run, ref, auto.id)),
       ...consent,
       hostRunning,
-      nextRunAt: nextRunOf(auto, consent.enabledLocally, now),
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      ...(await whenOf(ctx, auto, { checkoutRoot, spec, enabled: consent.enabledLocally })),
+      ...given({
+        waitsFor:
+          stored && consent.enabledLocally && schedulesOf(auto)
+            ? await openChange(ctx, checkoutRoot, stored)
+            : undefined,
+      }),
       lastTickAt: stored?.lastTickAt ?? null,
-      lastOutcome: effectiveOutcome({ ...consent, overlapWarning }, stored?.lastOutcome),
+      lastOutcome: effectiveOutcome(
+        { ...consent, overlapWarning },
+        stored?.events?.error ? "failed" : stored?.lastOutcome,
+      ),
       ...countersOf(stored),
       ...(overlapWarning ? { overlapWarning } : {}),
     })
@@ -132,6 +165,7 @@ export async function setAutomationLocallyEnabled(
       enabledLocally: enabled,
       consentedDefinitionDigest: enabled ? definitionDigest : null,
       frozen,
+      ...(enabled ? { enabledAt: ctx.clock.now() } : { once: undefined }),
       // Switched on again later, it is shown again first.
       shown: undefined,
     })

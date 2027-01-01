@@ -43,7 +43,7 @@ function scheduleOf(raw: unknown): Trigger["schedule"] {
   if (!isTimed) return undefined
   return {
     ...given({ name: textOf(schedule.name) }),
-    cronUtc: String(schedule.cron ?? schedule.cronUtc),
+    cron: String(schedule.cron ?? schedule.cronUtc),
   }
 }
 
@@ -80,6 +80,7 @@ function buildAutomation(
     }),
     overlap: ext.overlap === "queue-one" ? "queue-one" : "skip",
     ...given({
+      from: stringsOf(ext.from),
       pullRequests: oneOf(ext.pullRequests, ["authored-by-me", "all-open"] as const),
       dedupeAgainst: Array.isArray(dedupe.against)
         ? (dedupe.against as FactoryAutomationDef["dedupeAgainst"])

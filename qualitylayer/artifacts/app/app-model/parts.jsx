@@ -100,7 +100,7 @@
     "billing.plan": "gauge", "billing.key": "key-round", "billing.gateway": "network",
     "usage.cost": "coins", "usage.tokens": "binary", "usage.sessions": "cpu", "usage.fast": "zap", "usage.files": "file-diff",
     // session rules
-    "rule.idle": "timer", "rule.typing": "keyboard", "rule.quit": "log-out",
+    "rule.idle": "timer", "rule.typing": "keyboard", "rule.quit": "log-out", "rule.awake": "coffee",
     // the right sidebar's tabs; feedback is messages-square everywhere
     "tab.files": "folder", "tab.details": "info", "tab.feedback": "messages-square", "feedback": "messages-square",
     // what leaves this computer

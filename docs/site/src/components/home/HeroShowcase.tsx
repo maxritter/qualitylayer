@@ -1,21 +1,18 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from "react";
 import { Expand } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
-import { STEP_OF_CHAPTER, WORKFLOW_STEPS } from "@/lib/steps";
+import { WORKFLOW_STEPS } from "@/lib/steps";
 import { CHAPTERS, SHOTS, shotSrc } from "@/lib/showcase";
 import { ShowcasePlayer } from "@/lib/showcase-player";
 import { LIVE_DEMO, PauseButton, ShowcaseCard, Stage, chapterOfStep } from "./HeroShowcaseParts";
 
 export { LIVE_DEMO };
 
-/** The workflow step a showcase chapter belongs to (the pull request counts after the last). */
-const stepOfChapter = (chapter: number) => {
-  const k = WORKFLOW_STEPS.findIndex((s) => s.id === STEP_OF_CHAPTER[CHAPTERS[chapter]?.id ?? ""]);
-  return k === -1 ? WORKFLOW_STEPS.length - 1 : k;
-};
+/** The workflow step a showcase chapter belongs to; -1 for the factory before them. */
+const stepOfChapter = (chapter: number) => WORKFLOW_STEPS.findIndex((s) => s.id === CHAPTERS[chapter]?.id);
 
 /** What the hero picture shows, for screen readers; the phone picture is its question card alone. */
-const SHOT_ALT = "QualityLayer’s App walking through Plan, Implement and Verify for the payments example, from Board to the pull request.";
+const SHOT_ALT = "QualityLayer’s App: a software factory as code beside its drawing, then Plan, Implement and Verify for the payments example, up to the pull request.";
 
 /** Above this width the showcase plays; a phone keeps the still question card. */
 const WIDE = "(min-width: 641px)";
@@ -48,13 +45,12 @@ function useClock(player: ShowcasePlayer, { live, line, stage, onStep, onStop }:
   useEffect(() => {
     if (!live) { follow.current.onStop(); return; }
     const list = line.current;
-    let current = -1;
+    let current: number | null = null;
     const unfollow = player.follow((s, progress) => {
-      // The line runs from the first station to the last: the step playing, and how far into its chapters.
+      // The line runs from the first station to the last: the step playing, and how far into it; empty on the factory.
       const k = stepOfChapter(s);
-      const own = CHAPTERS.map((_, i) => i).filter((i) => stepOfChapter(i) === k);
-      const within = (own.indexOf(s) + Math.max(0, progress * (CHAPTERS.length - 1) - s)) / Math.max(1, own.length);
-      list?.style.setProperty("--hs-p", Math.min(1, (k + within) / (WORKFLOW_STEPS.length - 1)).toFixed(4));
+      const at = k === -1 ? 0 : (k + progress) / (WORKFLOW_STEPS.length - 1);
+      list?.style.setProperty("--hs-p", Math.min(1, at).toFixed(4));
       if (k !== current) { current = k; follow.current.onStep(k); }
     });
     player.start(window.matchMedia(REDUCED).matches);
@@ -66,7 +62,7 @@ function useClock(player: ShowcasePlayer, { live, line, stage, onStep, onStop }:
 }
 
 /**
- * The hero picture: the App on its real captures, playing the three steps with a camera, a cursor
+ * The hero picture: the App on its real captures, playing a factory and its three steps with a camera, a cursor
  * and highlights. Clicking it opens the same walkthrough larger in a card. The stations below
  * follow it through `onStep` and the `--hs-p` progress on their list. A phone keeps the still
  * picture, which opens the App demo.
@@ -105,7 +101,7 @@ export function HeroShowcase({ ref, line, onStep }: { ref?: Ref<ShowcaseHandle>;
   return (
     <div className="sx-pic" data-hs={live ? "" : undefined}>
       <a className="sx-live" href={LIVE_DEMO} ref={opener}
-        aria-label={live ? "Watch the three steps larger" : "Try the App in your browser: the payments example, nothing to install"}
+        aria-label={live ? "Watch the walkthrough larger" : "Try the App in your browser: the payments example, nothing to install"}
         onClick={(event) => { if (live) { event.preventDefault(); setOpen(true); } }}>
         <div className="hs-stage" ref={stage}>
           <div className="hs-win">
@@ -113,7 +109,7 @@ export function HeroShowcase({ ref, line, onStep }: { ref?: Ref<ShowcaseHandle>;
               {(["light", "dark"] as const).map((t) => (
                 <picture key={t} className={`sx-shot-${t}`}>
                   <source media="(max-width: 640px)" srcSet={`/hero/your-turn-${t}.webp`} width={740} height={1552} />
-                  <img src={`/product/plan-${t}.webp`} alt={SHOT_ALT} width={2664} height={2024} decoding="async" />
+                  <img src={`/product/factory-${t}.webp`} alt={SHOT_ALT} width={2664} height={1664} decoding="async" />
                 </picture>
               ))}
             </figure>

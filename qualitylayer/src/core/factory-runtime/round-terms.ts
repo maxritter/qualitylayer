@@ -19,10 +19,11 @@ import { roundCommands } from "./round-commands.ts"
 import { boundsOf, frozenNote, frozenWords, roundLimits, runsWords } from "./round-contract.ts"
 import { isRoundAgent } from "./round-parts.ts"
 import { collectStages } from "./stage-map.ts"
-import { humanCronSchedule } from "./utc-cron.ts"
+import { triggerRows } from "./trigger-rows.ts"
 
 export type RoundTerms = {
-  when: string
+  /** Each schedule and event, with who may start it. */
+  when: readonly string[]
   /** As the factory names them; none: the repository it is in. */
   repositories: readonly string[]
   /** What it does on the person's own pull requests, and on other people's; none: it changes nothing there. */
@@ -90,7 +91,8 @@ export async function roundTerms(
 ): Promise<RoundTerms> {
   const { repositories, own, others, commands: named, read } = roundLimits(automation)
   const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automation.id)
-  const cron = automation.triggers.find(({ schedule }) => schedule)?.schedule?.cronUtc
+  const { timezone = "UTC" } = spec
+  const rows = triggerRows(automation, { timezone, now: 0, enabled: false })
   const { bindings } = await resolveTeammateReadiness(ctx, checkoutRoot, spec, rawFiles, {
     ref,
     definitionDigest: treeDigest,
@@ -101,7 +103,7 @@ export async function roundTerms(
     ({ run, cwd }) => (cwd === "." ? run : `${run} (in ${cwd})`),
   )
   return {
-    when: cron ? humanCronSchedule(cron) : "When a pull request changes",
+    when: rows.map(({ words, who }) => (who ? `${words}. ${who}` : words)),
     repositories,
     own: [
       ...(own.push ? ["push fixes"] : []),
@@ -124,7 +126,7 @@ const dateOf = (at: number): string => new Date(at).toLocaleString("en-GB")
 export function termsLines(terms: RoundTerms): string[] {
   const { when, repositories, own, others, moves, commands, runs, frozen, read, agents } = terms
   return [
-    `When: ${when}`,
+    ...when.map((line) => `When: ${line}`),
     `Where: ${repositories.join(", ") || "this repository"}`,
     ...(own.length > 0 ? [`Your pull requests: ${own.join(", ")}`] : []),
     ...(others.length > 0 ? [`Other people's pull requests: ${others.join(", ")}`] : []),

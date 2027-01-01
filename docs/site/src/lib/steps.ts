@@ -22,5 +22,5 @@ export const WORKFLOW_STEPS = STEPS.slice(0, 3);
 /** The step the tour opens on. */
 export const FIRST_STEP = "plan";
 
-/** The hero showcase plays one chapter per step; its caption after Approve is the pull request. */
-export const STEP_OF_CHAPTER: Record<string, string> = { plan: "plan", implement: "implement", verify: "verify", "pull-request": "pull-request" };
+/** What the hero showcase says while it shows the factory, before the first step. */
+export const FACTORY: Pick<Step, "who" | "line"> = { who: "you", line: "Write how your team works as code" };

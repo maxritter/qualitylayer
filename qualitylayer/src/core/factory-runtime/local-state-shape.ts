@@ -2,6 +2,7 @@
 // malformed or no longer kept (the component permissions of 16.0) dropped.
 
 import type { FactoryRoleId, WorkerBindingSpec } from "../../factory-contracts.ts"
+import { given } from "../factory/document-values.ts"
 
 export const LOCAL_STATE_SCHEMA_VERSION = 2 as const
 /** The copy of the repository a round's commands run in, as it stood at the person's yes (round-frozen.ts). */
@@ -26,9 +27,19 @@ export type LocalAutomationToggleRecord = {
    * What a round would do was shown then; only the person's words from after it switch it on. Shown to
    * an agent alone (`byAgent`), it was not shown to a person at a terminal.
    */
-  shown?: { digest: string; at: number; byAgent: boolean }
+  shown?: Shown
+  /** When it was switched on: nothing from before starts it. */
+  enabledAt?: number
+  /** The same for one round while it is off; that yes switches nothing on. */
+  shownOnce?: Shown
+  /** The copy that one round runs in. */
+  once?: FrozenCopy
+  /** When the person's words last started one: the same words start no second. */
+  askedAt?: number
   updatedAt: number
 }
+
+type Shown = { digest: string; at: number; byAgent: boolean }
 
 export type CheckoutLocalState = {
   automations: Record<string, LocalAutomationToggleRecord>
@@ -62,19 +73,33 @@ function objectEntries<T extends object>(map: Record<string, T> | undefined): [s
   return Object.entries(map).filter(([, value]) => value && typeof value === "object")
 }
 
+const isFrozen = (frozen: FrozenCopy | undefined): boolean =>
+  typeof frozen?.id === "string" && /^[0-9a-f]+$/.test(frozen.id)
+
+const shownOf = (shown: Shown | undefined): Shown | undefined =>
+  typeof shown?.digest === "string" && typeof shown.at === "number"
+    ? { digest: shown.digest, at: shown.at, byAgent: shown.byAgent !== false }
+    : undefined
+
+const timeOf = (at: unknown): number | undefined => (typeof at === "number" ? at : undefined)
+
 function sanitizeAutomation(raw: LocalAutomationToggleRecord): LocalAutomationToggleRecord {
-  const { overlapResolution, consentedDefinitionDigest, frozen, shown, updatedAt } = raw
+  const { overlapResolution, consentedDefinitionDigest, frozen, once } = raw
   const known = overlapResolution === "keep-existing" || overlapResolution === "transfer-to-factory"
   return {
     enabledLocally: raw.enabledLocally,
     consentedDefinitionDigest:
       typeof consentedDefinitionDigest === "string" ? consentedDefinitionDigest : null,
     ...(known ? { overlapResolution } : {}),
-    ...(typeof frozen?.id === "string" && /^[0-9a-f]+$/.test(frozen.id) ? { frozen } : {}),
-    ...(typeof shown?.digest === "string" && typeof shown.at === "number"
-      ? { shown: { digest: shown.digest, at: shown.at, byAgent: shown.byAgent !== false } }
-      : {}),
-    updatedAt: typeof updatedAt === "number" ? updatedAt : 0,
+    ...given({
+      frozen: isFrozen(frozen) ? frozen : undefined,
+      shown: shownOf(raw.shown),
+      enabledAt: timeOf(raw.enabledAt),
+      shownOnce: shownOf(raw.shownOnce),
+      once: isFrozen(once) ? once : undefined,
+      askedAt: timeOf(raw.askedAt),
+    }),
+    updatedAt: timeOf(raw.updatedAt) ?? 0,
   }
 }
 

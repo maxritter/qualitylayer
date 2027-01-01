@@ -13,6 +13,7 @@ import { environmentRuns, startEnvironmentWatch } from "./environment-watch.ts"
 import { type AppSocketData, eventSockets, isAgentSocket, isEventSocket } from "./event-socket.ts"
 import type { cachingGit } from "./git-cache.ts"
 import type { GuardConfig } from "./guard.ts"
+import { startKeepAwake } from "./keep-awake.ts"
 import { startLimitResume } from "./limit-resume.ts"
 import { startLimitTurns } from "./limits.ts"
 import { clearLock, cockpitUrl, startServer } from "./lock.ts"
@@ -181,6 +182,7 @@ export function startBackgroundServices(deps: {
     attempt(() => startBuildScheduler(deps.handler.schedules, deps.hub)),
     attempt(() => startLimitTurns(deps.ctx, deps.hub)),
     attempt(() => startIdleDeadline(deps.handler.idleStop, deps.hub)),
+    attempt(() => startKeepAwake(deps.ctx, deps.hub)),
     attempt(() => startUpdateWatch(deps.ctx, deps.hub)),
     attempt(() => startEnvironmentWatch(deps.ctx, deps.hub)),
     attempt(() => startRetention(deps.ctx)),

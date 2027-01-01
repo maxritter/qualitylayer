@@ -6,6 +6,7 @@
  * limit, a watched pull request. The mark is read at every check.
  */
 
+import type { RunRecord } from "../../core/run/contracts.ts"
 import { identityState, listRuns } from "../../core/run/registry.ts"
 
 type Read<T> = () => T | Promise<T>
@@ -58,11 +59,13 @@ export async function mayStop(reads: IdleReads): Promise<boolean> {
   return !(await servedWork(reads))
 }
 
+/** A session whose host is gone does nothing, whatever its record still says. */
+export const hostMayLive = ({ host }: RunRecord): boolean =>
+  host === undefined || identityState(host) !== "dead"
+
 /** Whether a session this computer hosts is running: its record says so and its host is not gone. */
 export function hostedSessionRunning(home: string): boolean {
   return listRuns(home).some(
-    (run) =>
-      (run.status === "running" || run.status === "starting") &&
-      (run.host === undefined || identityState(run.host) !== "dead"),
+    (run) => (run.status === "running" || run.status === "starting") && hostMayLive(run),
   )
 }

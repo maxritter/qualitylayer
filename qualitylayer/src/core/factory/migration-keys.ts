@@ -21,6 +21,7 @@ export const CARRIED_KEYS = [
   "onQuit",
   "typeFrom",
   "sessions",
+  "keepAwake",
   "notifications",
   "editor",
   "customEditor",

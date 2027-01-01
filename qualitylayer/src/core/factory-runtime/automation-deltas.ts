@@ -32,6 +32,32 @@ async function checkoutFor(ctx: Ctx, root: string, repository: string) {
   throw Error(`No local checkout for ${repository}`)
 }
 
+/** A repository an automation watches: as its file names it ("" is the checkout's own), and where to look. */
+export type WatchedRepository = {
+  repository: string
+  cwd: string
+  /** Named as `owner/name`: the forge's program is told so. */
+  slug?: string
+}
+
+export function watchedRepositories(
+  ctx: Ctx,
+  { automation, spec, checkoutRoot }: DeltaInput,
+): Promise<WatchedRepository[]> {
+  const named =
+    automation.repositories ??
+    spec?.repositories.filter((r) => !r.deferred).map((r) => `${r.owner}/${r.name}`) ??
+    []
+  return Promise.all(
+    (named.length ? named : [""]).map(async (repository) => {
+      const isSlug = /^[\w.-]+\/[\w.-]+$/.test(repository) && !repository.startsWith(".")
+      const elsewhere = repository !== "" && !isSlug
+      const cwd = elsewhere ? await checkoutFor(ctx, checkoutRoot, repository) : checkoutRoot
+      return { repository, cwd, ...(isSlug ? { slug: repository } : {}) }
+    }),
+  )
+}
+
 /** The changes on every pull request an automation watches, and each one's new cursor. */
 export async function collectDeltas(
   ctx: Ctx,
@@ -42,16 +68,7 @@ export async function collectDeltas(
 ) {
   const def = input.automation
   const { items, heads } = output
-  const repositories =
-    def.repositories ??
-    input.spec?.repositories.filter((r) => !r.deferred).map((r) => `${r.owner}/${r.name}`) ??
-    []
-  for (const repository of repositories.length ? repositories : [""]) {
-    const slug = /^[\w.-]+\/[\w.-]+$/.test(repository) && !repository.startsWith(".")
-    const cwd =
-      repository && !slug
-        ? await checkoutFor(ctx, input.checkoutRoot, repository)
-        : input.checkoutRoot
+  for (const { repository, cwd, slug } of await watchedRepositories(ctx, input)) {
     const prefix = repository ? `${repository}\0` : ""
     const knownHeads = Object.fromEntries(
       Object.entries(previous)
@@ -61,7 +78,7 @@ export async function collectDeltas(
     const result = await (input.fetchDelta ?? fetchForgePrDelta)(cwd, forge, {
       authoredByMe: def.pullRequests !== "all-open",
       knownHeads,
-      repository: slug ? repository : undefined,
+      repository: slug,
       delta: def.delta,
     })
     if (!result.ok) throw Error(result.message)

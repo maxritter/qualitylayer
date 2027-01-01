@@ -1,4 +1,4 @@
-import { CHAPTERS, DURATION, frameAt, seekTime } from "./showcase";
+import { DURATION, frameAt, seekTime } from "./showcase";
 
 /** What a stage needs to draw one frame: the time, or the step at rest when motion is reduced. */
 export type Tick = { time: number; still: number | null };
@@ -43,12 +43,10 @@ export class ShowcasePlayer {
     const tick: Tick = { time: this.time, still: this.reduced ? this.stillAt : null };
     for (const draw of this.stages) draw(tick);
     const f = frameAt(this.time);
-    const step = tick.still ?? f.step;
-    const progress = Math.min(1, (step + (tick.still === null ? f.progress : 0)) / (CHAPTERS.length - 1));
-    this.onStep(step, progress);
+    this.onStep(tick.still ?? f.step, tick.still === null ? f.progress : 0);
   }
 
-  /** Follows the playing step and how far the walkthrough is (0 to 1). */
+  /** Follows the playing chapter and how far into it the walkthrough is (0 to 1). */
   follow(listener: (step: number, progress: number) => void) {
     this.onStep = listener;
     return () => { this.onStep = () => {}; };

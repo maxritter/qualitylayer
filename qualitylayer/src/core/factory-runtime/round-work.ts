@@ -108,16 +108,17 @@ const withoutClosed = (
 
 /**
  * What is open for a due trigger, whether a round is due for it, and in words what could not be read: a
- * command that fails never passes for a quiet hour.
+ * command that fails never passes for a quiet hour. `again`: there is a new reason to look, so what an
+ * earlier round took up counts once more.
  */
 export async function openWork(
   ctx: Ctx,
   ref: FactoryRef,
   automationId: string,
-  { checkoutRoot, spec }: { checkoutRoot: string; spec: FactorySpec },
+  { checkoutRoot, spec, again }: { checkoutRoot: string; spec: FactorySpec; again: boolean },
 ): Promise<{ work: StageWork[]; due: boolean; lastError?: string }> {
   const before = (await readSchedulerEntry(ctx, ref, automationId))?.stages ?? {}
-  const work = await findWork(ctx, { checkoutRoot, spec, before })
+  const work = await findWork(ctx, { checkoutRoot, spec, before: again ? {} : before })
   if (work.some(({ stage, state }) => state === "nothing" && before[stage]?.seen))
     await changeSchedulerEntry(ctx, ref, automationId, (kept) => ({
       ...kept,

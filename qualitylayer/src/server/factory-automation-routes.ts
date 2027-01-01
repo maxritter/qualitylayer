@@ -3,6 +3,7 @@
 import { reportPage } from "../core/automations/report-page.ts"
 import { canonicalFactoryId } from "../core/factory/discovery.ts"
 import { factoryEngine } from "../core/factory/index.ts"
+import { runAutomationNow } from "../core/factory-runtime/automation-now.ts"
 import { readReportPage } from "../core/factory-runtime/automation-runs.ts"
 import {
   listAutomationRuntimeStates,
@@ -68,71 +69,72 @@ export async function handleAutomationsList(deps: FactoryRouteDeps, url: URL): P
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "")
 
-type Toggle = {
+type Named = {
   projectId: string
   checkoutId: string
   factoryId: string
   automationId: string
+  /** The factory as the page showed it. */
   definitionDigest: string
-  enabled: boolean
 }
 
-/** The switch a request asks for, or why it cannot be asked. */
-async function toggleOf(deps: FactoryRouteDeps, request: Request): Promise<Toggle | Response> {
-  const raw = await body(request)
-  const named = {
-    projectId: text(raw.projectId),
-    factoryId: text(raw.factoryId),
-    automationId: text(raw.automationId),
-    definitionDigest: text(raw.definitionDigest),
-  }
-  const enabled = typeof raw.enabled === "boolean" ? raw.enabled : null
-  // It then works on this computer by itself, so switching it on is the person's own act, as allowing
-  // a component's commands is. Anyone who may change things may switch it off.
-  if (enabled === true && deps.humanSessionId === null)
-    return errJson(403, "forbidden", "Only the person switches an automation on, in the App.")
-  if (!Object.values(named).every(Boolean) || enabled === null)
-    return errJson(
-      400,
-      "bad_args",
-      "projectId, factoryId, automationId, enabled, and definitionDigest are required.",
-    )
-  return { ...named, checkoutId: text(raw.checkoutId), enabled }
-}
+const namedIn = (raw: Record<string, unknown>): Named => ({
+  projectId: text(raw.projectId),
+  checkoutId: text(raw.checkoutId),
+  factoryId: text(raw.factoryId),
+  automationId: text(raw.automationId),
+  definitionDigest: text(raw.definitionDigest),
+})
 
-/** Switches one trigger of the factory as it is now. */
-async function applyToggle(deps: FactoryRouteDeps, toggle: Toggle): Promise<Response> {
-  const { automationId, enabled, definitionDigest } = toggle
-  const checkout = await resolveCheckout(deps.ctx, toggle.projectId, toggle.checkoutId)
+const isComplete = ({ checkoutId: _optional, ...needed }: Named): boolean =>
+  Object.values(needed).every(Boolean)
+
+/** The factory as its checkout holds it now, with the trigger that is named. */
+async function factoryOf(deps: FactoryRouteDeps, named: Named) {
+  const checkout = await resolveCheckout(deps.ctx, named.projectId, named.checkoutId)
   if (!checkout) return errJson(404, "not_found", "Project or checkout not found.")
   const ref: FactoryRef = {
     projectId: checkout.projectId,
     checkoutId: checkout.checkoutId,
-    factoryId: toggle.factoryId,
+    factoryId: named.factoryId,
   }
   const loaded = await factoryEngine.loadFactory(deps.ctx, ref)
-  if (enabled && definitionDigest !== loaded.treeDigest)
-    return errJson(
-      409,
-      "conflict",
-      "This factory changed since the page showed it. Read it again, then switch the automation on.",
-    )
+  const automation = ownValue(loaded.spec.automations, named.automationId)
+  if (!automation) return errJson(404, "not_found", `Automation "${named.automationId}" not found.`)
   const factory = { ...loaded, ref, checkoutRoot: checkout.root }
-  const automation = ownValue(loaded.spec.automations, automationId)
+  return { factory, automation, unseen: named.definitionDigest !== loaded.treeDigest }
+}
+type Found = Exclude<Awaited<ReturnType<typeof factoryOf>>, Response>
+
+const changedSince = (then: string) =>
+  errJson(
+    409,
+    "conflict",
+    `This factory changed since the page showed it. Read it again, then ${then}.`,
+  )
+
+/** Switches one trigger of the factory as it is now. */
+async function applyToggle(
+  deps: FactoryRouteDeps,
+  named: Named,
+  enabled: boolean,
+): Promise<Response> {
+  const found = await factoryOf(deps, named)
+  if (found instanceof Response) return found
+  const { factory, automation, unseen } = found
+  if (enabled && unseen) return changedSince("switch the automation on")
   const terms =
-    enabled && loaded.spec.background && automation
-      ? await roundTerms(deps.ctx, factory, automation)
-      : null
+    enabled && factory.spec.background ? await roundTerms(deps.ctx, factory, automation) : null
   // Why it cannot be on: who works in it, or a repository that cannot be copied.
   const item =
     terms?.refusal ??
     (await setAutomationLocallyEnabled(
       deps.ctx,
-      { ...factory, definitionDigest: loaded.treeDigest },
-      { automationId, enabled },
+      { ...factory, definitionDigest: factory.treeDigest },
+      { automationId: named.automationId, enabled },
     ).catch((error: Error) => error.message))
   if (typeof item === "string") return errJson(409, "conflict", item)
-  if (!item) return errJson(404, "not_found", `Automation "${automationId}" not found.`)
+  if (!item) return errJson(404, "not_found", `Automation "${named.automationId}" not found.`)
   deps.onMutated?.()
   return okJson({ item: await withTerms(deps, factory, item) })
 }
@@ -142,8 +144,59 @@ export async function handleAutomationToggle(
   request: Request,
 ): Promise<Response> {
   if (!deps.mayChange) return forbiddenWatchOnly()
-  const toggle = await toggleOf(deps, request)
-  return toggle instanceof Response ? toggle : applyToggle(deps, toggle)
+  const raw = await body(request)
+  const named = namedIn(raw)
+  const { enabled } = raw
+  // It then works on this computer by itself, so switching it on is the person's own act, as allowing
+  // a component's commands is. Anyone who may change things may switch it off.
+  if (enabled === true && deps.humanSessionId === null)
+    return errJson(403, "forbidden", "Only the person switches an automation on, in the App.")
+  if (!isComplete(named) || typeof enabled !== "boolean")
+    return errJson(
+      400,
+      "bad_args",
+      "projectId, factoryId, automationId, enabled, and definitionDigest are required.",
+    )
+  return applyToggle(deps, named, enabled)
+}
+
+/** Runs one round of the trigger as its factory is now. */
+async function runOnce(deps: FactoryRouteDeps, { factory, automation }: Found): Promise<Response> {
+  const terms = factory.spec.background ? await roundTerms(deps.ctx, factory, automation) : null
+  if (terms?.refusal) return errJson(409, "conflict", terms.refusal)
+  const { ref, checkoutRoot } = factory
+  const result = await runAutomationNow(
+    deps.ctx,
+    { ref, checkoutRoot, automationId: automation.id },
+    { digest: factory.treeDigest },
+  )
+  deps.onMutated?.()
+  const items = await listAutomationRuntimeStates(deps.ctx, {
+    ...factory,
+    definitionDigest: factory.treeDigest,
+  })
+  const item = items.find(({ automationId }) => automationId === automation.id)
+  return okJson({ result, item: item && (await withTerms(deps, factory, item)) })
+}
+
+/** One round now. The press is the person's yes to this one; the switch stays as it is. */
+export async function handleAutomationRun(
+  deps: FactoryRouteDeps,
+  request: Request,
+): Promise<Response> {
+  if (!deps.mayChange) return forbiddenWatchOnly()
+  if (deps.humanSessionId === null)
+    return errJson(403, "forbidden", "Only the person starts a round here, in the App.")
+  const named = namedIn(await body(request))
+  if (!isComplete(named))
+    return errJson(
+      400,
+      "bad_args",
+      "projectId, factoryId, automationId, and definitionDigest are required.",
+    )
+  const found = await factoryOf(deps, named)
+  if (found instanceof Response) return found
+  return found.unseen ? changedSince("run it") : runOnce(deps, found)
 }
 
 export async function handleAutomationTest(

@@ -12,6 +12,7 @@ import {
 import { sharedPageProblems } from "../../core/factory/page-sources.ts"
 import { findFactoryFolder, type OwnFolder, personalFolder } from "../../core/factory/personal.ts"
 import { personalDir } from "../../core/factory/personal-dir.ts"
+import { strictly } from "../../core/factory/validation/strict.ts"
 import type { Ctx, Result } from "../../ctx.ts"
 import {
   FACTORIES_REPO_DIR,
@@ -31,10 +32,6 @@ import { draftable, noDraft } from "./factory-draft-named.ts"
 
 export const VALIDATE_USAGE =
   "qualitylayer factory validate [<ref|path>] [--json] | validate <ref> --draft   (--draft: the draft of it, before it is saved)"
-
-/** A key that promises what nobody can hold is refused here, though a saved factory still starts with it. */
-const isValid = ({ valid, diagnostics }: FactorySpec): boolean =>
-  valid && !diagnostics.some(({ code }) => code === "ql.no-protection")
 
 function isShippedStandardBlueprintPath(
   candidatePath: string,
@@ -120,12 +117,13 @@ async function validated(
   { label, spec, treeDigest }: { label: string; spec: FactorySpec; treeDigest?: string },
 ): Promise<Result<unknown>> {
   const pages = await sharedPageProblems(ctx, scope.root, scope, spec)
+  const own = strictly(spec)
   return toFactoryValidateResult({
     label,
-    valid: isValid(spec) && pages.length === 0,
+    valid: own.valid && pages.length === 0,
     factoryId: spec.id,
     ...(treeDigest ? { treeDigest } : {}),
-    diagnostics: [...spec.diagnostics, ...pages],
+    diagnostics: [...own.diagnostics, ...pages],
     stages: spec.blueprint.stageOrder,
     components: Object.keys(spec.components).sort(byCode),
   })
@@ -201,9 +199,8 @@ export async function handleValidate(ctx: Ctx, args: string[]): Promise<Result<u
     })
     results.push({
       id: entry.id,
-      valid: isValid(loaded.spec),
       components: Object.keys(loaded.spec.components).sort(byCode),
-      diagnostics: loaded.spec.diagnostics,
+      ...strictly(loaded.spec),
     })
   }
   const allValid = results.every((r) => r.valid)

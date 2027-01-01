@@ -1,8 +1,9 @@
 // Durable inbound factory automation scheduler:
 // - 0-token read-only delta adapter against persisted cursor (0 LLM tokens / 0 noise on no-op)
 // - Nonce-tagged untrusted-input envelope around all external forge/issue text
-// - Real 5-field UTC cron engine with persisted UTC watermark sleep coalescing (<= 1 catch-up,
-//   skip past `maxLatenessSeconds`, ignore clock rollbacks)
+// - 5-field cron engine in the factory's own time zone, with a persisted watermark: after sleep at most
+//   one catch-up, none past `maxLatenessSeconds`, and a clock that went back starts nothing
+// - Events of GitHub read with the person's own `gh`, each written down before it starts anything
 // - Cross-source PR effect claim ledger (`prepared | sending | confirmed | unknown`) keyed WITHOUT
 //   `factoryId` so two factories or legacy PR watch never duplicate outward side effects
 // - `.claude/scheduled_tasks.json` & legacy PR watch overlap guard (default `"keep-existing"`)

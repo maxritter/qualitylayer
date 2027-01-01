@@ -7,6 +7,7 @@ import { didYouMean } from "../near-name.ts"
 import { isRecord, recordOrEmpty } from "../plain-record.ts"
 import { addDiag } from "./diagnostics.ts"
 import { type FlatScope, type FlatStage, type LoadedFactoryTree, targetsOf } from "./tree.ts"
+import { checkTriggers } from "./trigger-rules.ts"
 
 export type OfsRuleInput = {
   model: LoadedFactoryTree
@@ -154,7 +155,12 @@ function checkAutomations({ model, stageKeys, out }: OfsRuleInput): void {
       addDiag(out, "ofs.automation-worker", where, `no workers/${worker}/worker.md`)
     }
     if (listOf(triggers).filter(isUnnamedSchedule).length > 1) {
-      addDiag(out, "ofs.schedule-name", where, "at most one inline schedule may omit its name")
+      addDiag(
+        out,
+        "ofs.schedule-name",
+        where,
+        'only one schedule may go without a name: write schedule: { name: friday, cron: "0 15 * * 5" }',
+      )
     }
   }
 }
@@ -177,5 +183,6 @@ export function checkOfsRules(input: OfsRuleInput): void {
   checkStages(input)
   checkStart(input)
   checkAutomations(input)
+  checkTriggers(input.model, input.out)
   checkRunners(input)
 }

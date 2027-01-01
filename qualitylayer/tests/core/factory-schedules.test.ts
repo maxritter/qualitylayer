@@ -1,0 +1,67 @@
+// When a factory's schedules are due by the clocks of its own time zone, and how that reads.
+
+import { expect, test } from "bun:test"
+import { nextOccurrence } from "../../src/core/factory-runtime/cron.ts"
+import { dueSlots } from "../../src/core/factory-runtime/due-slots.ts"
+import { scheduleWords } from "../../src/core/factory-runtime/schedule-words.ts"
+
+const HOUR = 3_600_000
+const iso = (at: number | null) => (at === null ? null : new Date(at).toISOString().slice(0, 16))
+
+test("schedules follow the factory's clock: a skipped time comes at the next moment, a doubled one once", () => {
+  const times = (crons: string[], timezone: string, from: string, hours: number) => {
+    const found: (string | null)[] = []
+    let last = Date.parse(`${from}Z`)
+    const end = last + hours * HOUR
+    for (let now = last; now <= end; now += HOUR / 4) {
+      const schedules = { crons, timezone }
+      const slot = dueSlots({ schedules, lastWatermarkUtcMs: last, nowMs: now, missed: "coalesce" })
+      if (slot.shouldFire) found.push(iso(slot.dueSlotUtcMs))
+      last = now
+    }
+    return found
+  }
+  // Berlin skips 02:00 to 03:00, which is 01:00 UTC; the two schedules meet there and start one.
+  expect(times(["30 2 * * *", "0 3 * * *"], "Europe/Berlin", "2027-03-27T12:00", 40)).toEqual([
+    "2027-03-28T01:00",
+    "2027-03-29T00:30",
+    "2027-03-29T01:00",
+  ])
+  // And shows 02:30 twice in October.
+  expect(times(["30 2 * * *"], "Europe/Berlin", "2027-10-30T12:00", 40)).toEqual([
+    "2027-10-31T00:30",
+    "2027-11-01T01:30",
+  ])
+  // Half an hour and midnight are skipped too, each elsewhere.
+  expect(times(["15 2 * * *"], "Australia/Lord_Howe", "2027-10-02T00:00", 24)).toEqual([
+    "2027-10-02T15:30",
+  ])
+  expect(times(["@daily"], "America/Santiago", "2027-09-04T12:00", 24)).toEqual([
+    "2027-09-05T04:00",
+  ])
+  // Slept through both: one start. A clock that went back: none.
+  const slept = { schedules: { crons: ["@hourly", "5 * * * *"], timezone: "UTC" } }
+  const now = Date.parse("2027-01-02T10:30Z")
+  const missed = "coalesce" as const
+  expect(
+    dueSlots({ ...slept, missed, lastWatermarkUtcMs: now - 2 * HOUR, nowMs: now }),
+  ).toMatchObject({ shouldFire: true, coalescedCount: 3 })
+  expect(
+    dueSlots({ ...slept, missed, lastWatermarkUtcMs: now, nowMs: now - 2 * HOUR }),
+  ).toMatchObject({ shouldFire: false, clockRollback: true })
+
+  const from = Date.parse("2027-01-01T00:00Z")
+  expect(iso(nextOccurrence("0 0 29 2 *", "UTC", from))).toBe("2028-02-29T00:00")
+  expect(iso(nextOccurrence("0 0 */2 * 1", "UTC", from))).toBe("2027-01-11T00:00")
+  expect(nextOccurrence("0 0 31 2 *", "UTC", from)).toBeNull()
+
+  for (const [cron, zone, words] of [
+    ["0 15 * * 5", "Europe/Berlin", "Fridays at 15:00, Berlin time"],
+    ["0 9,15 * * 1-5", "America/New_York", "Weekdays at 09:00 and 15:00, New York time"],
+    ["@monthly", "UTC", "On the 1st of every month at 00:00, UTC"],
+    ["13 * * * *", "UTC", "Hourly at :13, UTC"],
+    ["*/5 * * * *", "Europe/Berlin", "Every 5 minutes"],
+    ["0 9 1 * 5", "Europe/Berlin", "0 9 1 * 5, Berlin time"],
+  ] as const)
+    expect(scheduleWords(cron, zone)).toBe(words)
+})

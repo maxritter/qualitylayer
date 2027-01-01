@@ -333,6 +333,8 @@ export type Config = {
   editor: Editor
   customEditor: { program: string; args: string[] }
   sessions: { idleStop: IdleStop }
+  /** Keep a Mac awake while an agent works; nothing on another system. */
+  keepAwake: boolean
   /** `channel`: the person's choice, only theirs to make; left unset an installed prerelease follows Beta, any other install Stable. */
   updates: { channel?: UpdateChannel | undefined }
   /** Plan limits: a build stopped by one continues when the window resets. */
@@ -518,6 +520,7 @@ export const DEFAULT_CONFIG: Config = {
   editor: "vscode",
   customEditor: { program: "", args: [] },
   sessions: { idleStop: "8h" },
+  keepAwake: true,
   updates: { channel: undefined },
   limits: { resumeAfterReset: true },
   usage: DEFAULT_USAGE_DISPLAY,

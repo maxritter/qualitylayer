@@ -14,7 +14,12 @@ import { nativeCommand } from "../platform.ts"
 import { pidDomain, procStart } from "../process-info.ts"
 import { selfCommand } from "../self.ts"
 import { createTask, loadTask, type Task } from "../task/store.ts"
-import { type InboundDispatchCallback, pinnedLaunch } from "./automation-dispatch.ts"
+import {
+  type Dispatched,
+  type InboundDispatchCallback,
+  pinnedLaunch,
+  StartedInPart,
+} from "./automation-dispatch.ts"
 import { roundFile, runIsOver } from "./background.ts"
 import { consentEnded } from "./enabled-automations.ts"
 import { MOVES_A_ROUND } from "./round-actions.ts"
@@ -78,7 +83,7 @@ export async function startRound(
   work: StageWork[],
   parts: RoundParts,
   start: typeof startWorker = startWorker,
-): Promise<void> {
+): Promise<Dispatched> {
   await requireAdmission(ctx)
   const { repoCtx, repo, factory, factoryRun } = await pinnedLaunch(ctx, input)
   const { automation, ref, frozen } = input
@@ -113,8 +118,9 @@ export async function startRound(
       )
   } catch (error) {
     await endRound(repoCtx, task, plan, `It could not start: ${wordsOf(error)}`)
-    throw error
+    throw new StartedInPart(wordsOf(error))
   }
+  return { task: task.slug, run: factoryRun.runId }
 }
 
 /** Why a run that is not over takes no more work in a round, where nobody can let it go on. */

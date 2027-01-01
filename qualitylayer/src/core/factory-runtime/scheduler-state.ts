@@ -31,6 +31,21 @@ export type StoredAutomationEntry = {
   prHeads: Record<string, string>
   round?: RoundAtWork
   stages?: Record<string, StageMemory>
+  /** The task its schedule opened last. */
+  opened?: string
+  /** A slot that was due while that one's change was open. */
+  waits?: number
+  events?: EventMemory
+}
+
+/** Which events of GitHub it dealt with. */
+export type EventMemory = {
+  /** Their keys, the latest last. */
+  seen: string[]
+  /** GitHub's time of the newest one read: the clock here never counts. */
+  newest: number
+  /** Why the last look for events failed. */
+  error?: string
 }
 
 type SchedulerStateFile = {
@@ -93,11 +108,17 @@ export async function changeSchedulerEntry(
   })
 }
 
-/** What a tick found; the round and its stages' memory stay as they are. */
+/** What a tick found; what its round and the events write meanwhile stays as it is. */
 export const writeSchedulerEntry = (
   ctx: Ctx,
   ref: FactoryRef,
   automationId: string,
   entry: StoredAutomationEntry,
 ): Promise<void> =>
-  changeSchedulerEntry(ctx, ref, automationId, ({ round, stages }) => ({ ...entry, round, stages }))
+  changeSchedulerEntry(ctx, ref, automationId, ({ round, stages, opened, events }) => ({
+    ...entry,
+    round,
+    stages,
+    opened,
+    events,
+  }))

@@ -702,8 +702,10 @@ export type FactoryAutomationDef = AutomationPolicy & {
     provider: string
     event: string
     filter?: Readonly<Record<string, unknown>>
-    schedule?: { name?: string; cronUtc: string }
+    schedule?: { name?: string; cron: string }
   }>
+  /** The GitHub logins whose acts start it; without them only the person signed in to `gh`. */
+  from?: readonly string[]
   missed: "coalesce" | "skip"
   maxLatenessSeconds?: number
   overlap: "skip" | "queue-one"
@@ -1135,6 +1137,27 @@ export type FactoryDiscoveryEntry = {
   gitShareState: FactoryGitVisibility["overall"]
 }
 
+/** One schedule or event of an automation, in words. */
+export type TriggerRow = {
+  words: string
+  /** As the file writes it. */
+  written: string
+  /** Null for an event, which is looked for every minute, and while the automation is off. */
+  nextRunAt: number | null
+  /** For an event of GitHub: whose act counts. */
+  who?: string
+}
+
+/** What became of asking for one round now. */
+export type RunNowResult = {
+  started: boolean
+  /** The run under Runs. */
+  run: string | null
+  state: "started" | "at-work" | "nothing-open" | "held-back" | "failed"
+  /** Why it did not start. */
+  why?: string
+}
+
 export type LocalAutomationRuntimeState = {
   latestRun?: AutomationRun
   ref: FactoryRef
@@ -1144,7 +1167,11 @@ export type LocalAutomationRuntimeState = {
   consentStale: boolean
   hostRunning: boolean
   nextRunAt: number | null
+  /** The factory's own: its schedules are written in it. */
   timezone: string
+  triggers: readonly TriggerRow[]
+  /** The change its schedule opened last, while that is open; `due`: a time came and waits for it. */
+  waitsFor?: { task: string; pullRequest: number | null; due: boolean }
   lastTickAt: number | null
   lastOutcome:
     | "idle"
@@ -1561,6 +1588,12 @@ export interface FactoryBrowserApi {
     enabled: boolean,
     definitionDigest: string,
   ): Promise<LocalAutomationRuntimeState>
+  /** One round now: the person's press is their yes, to the factory as they saw it. */
+  runAutomation(
+    ref: FactoryRef,
+    automationId: string,
+    definitionDigest: string,
+  ): Promise<{ result: RunNowResult; item: LocalAutomationRuntimeState }>
   testTrigger(
     ref: FactoryRef,
     automationId: string,

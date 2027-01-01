@@ -13,6 +13,7 @@ import { fellBackWords } from "../../core/server-port.ts"
 import { listTasks } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { APP_CRASH_REASONS, crashLine } from "../../server/crash.ts"
+import { awakeNow } from "../../server/keep-awake.ts"
 import { cockpitUrl, forgetBrowsers, liveLock, pairingUrl, stopCockpit } from "../../server/lock.ts"
 import { markServed, unmarkServed } from "../../server/machines/served.ts"
 import { processStartTime } from "../../server/processes.ts"
@@ -20,12 +21,13 @@ import { plannedPort } from "../../server/server-port.ts"
 import { cockpitCmd, ensureCurrentCockpit, openPage } from "./cockpit.ts"
 
 /**
- * `app status`: the port the server listens on, and whether it had to take another one. Reads the
- * lock and the settings; it never starts a server.
+ * `app status`: the port the server listens on, and whether it had to take another one, and
+ * whether it keeps the computer awake. Reads files only; it never starts a server.
  */
 async function status(ctx: Ctx): Promise<Result<unknown>> {
   const planned = await plannedPort(ctx)
   const lock = await liveLock(ctx)
+  const awake = await awakeNow(ctx, lock?.pid ?? null)
   if (lock === null) {
     const url = cockpitUrl({ port: planned.port })
     return ok({
@@ -33,6 +35,7 @@ async function status(ctx: Ctx): Promise<Result<unknown>> {
       port: planned.port,
       url,
       setting: planned.setting,
+      awake,
       message: `The QualityLayer App's server is not running. It will try port ${planned.port}${planned.from === "environment" ? " (QUALITYLAYER_PORT)" : ""} when it starts.`,
     })
   }
@@ -46,6 +49,7 @@ async function status(ctx: Ctx): Promise<Result<unknown>> {
     url: cockpitUrl(lock),
     setting: planned.setting,
     fellBack: fell !== null,
+    awake,
     message: `The QualityLayer App's server listens on port ${lock.port} (${cockpitUrl(lock)}).${why === null ? "" : ` ${why} Your setting stays ${planned.setting}.`}`,
   })
 }

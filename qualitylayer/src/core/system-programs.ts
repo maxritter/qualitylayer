@@ -11,3 +11,6 @@ export const systemPs = (): string | null => PS.find((path) => existsSync(path))
 
 /** macOS's `lsof`; Linux answers the same questions from /proc. */
 export const MACOS_LSOF = "/usr/sbin/lsof"
+
+/** What keeps a Mac awake while it runs. */
+export const MACOS_CAFFEINATE = "/usr/bin/caffeinate"

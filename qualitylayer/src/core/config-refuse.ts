@@ -66,7 +66,7 @@ function refuseTopScalars(patch: Record<string, unknown>): string | null {
   for (const [key, allowed, message] of NULLABLE_RULES) {
     if (key in patch && patch[key] !== null && !allowed.includes(patch[key])) return message
   }
-  for (const key of ["answerPlaceChosen", "permChosen", "offerWorkflow"] as const) {
+  for (const key of ["answerPlaceChosen", "permChosen", "offerWorkflow", "keepAwake"] as const) {
     if (key in patch && typeof patch[key] !== "boolean") return `${key} must be true or false`
   }
   for (const [key, allowed, message] of CHOICE_RULES) {

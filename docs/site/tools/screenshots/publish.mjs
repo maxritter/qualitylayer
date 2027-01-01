@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { copyFile, mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { DOCS_ALIASES, DOCS_SCENES } from "../capture-scenes.mjs";
-import { TOUR_WINDOW } from "./config.mjs";
+import { TOUR_TARGETS, TOUR_WINDOW } from "./config.mjs";
 
 async function stageTourGeometry({ site, reviewOutput, destination, output, shots }) {
   const tourShots = shots.filter((shot) => shot.tour);
@@ -18,6 +18,7 @@ async function stageTourGeometry({ site, reviewOutput, destination, output, shot
     geometry.shots[shot.scene] = shot.tour;
   }
   geometry.window = TOUR_WINDOW;
+  for (const scene of Object.keys(geometry.shots)) if (!TOUR_TARGETS[scene]) delete geometry.shots[scene];
   await writeFile(resolve(output, "tour-geometry.json"), JSON.stringify(geometry, null, 1) + "\n");
   return { source: resolve(output, "tour-geometry.json"), target: geometryPath };
 }

@@ -82,8 +82,14 @@ const ENTRIES: readonly SettingsSection[] = [
     label: "Sessions",
     icon: CpuIcon,
     lead: "The agent sessions running on this computer.",
-    words: "running idle memory stop quit background typing browsers paired",
-    rows: ["Stop agents that sit idle", "Who can type in a session", "When you quit the App"],
+    words:
+      "running idle memory stop quit background typing browsers paired sleep caffeinate mac lid",
+    rows: [
+      "Stop agents that sit idle",
+      "Who can type in a session",
+      "When you quit the App",
+      "Keep the computer awake while an agent works",
+    ],
   },
   {
     id: "machines",

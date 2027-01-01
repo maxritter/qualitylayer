@@ -8,9 +8,8 @@
  *   npx vite --port 5191 &                          # the site, from docs/site
  *   node tools/record-showcase.mjs [--url http://localhost:5191] [--segments 0-51000]
  *
- * Pass --board first on a local App demo to refresh both Board states and card geometry.
- * The README plays the whole walkthrough, the stage card alone (no caption or step row): Board, Plan,
- * Implement, Verify and the pull request. GitHub's image proxy
+ * The README plays the whole walkthrough, the stage card alone (no caption or step row): the factory as
+ * code, Plan, Implement, Verify and the pull request. GitHub's image proxy
  * refuses images over 5 MiB, so frames are encoded by what they show: a frame the picture rests on
  * (a highlight, a step's page) keeps --quality, a frame of a camera move or a fade takes
  * --motion-quality, which motion hides. The loops are written to --out (a temporary folder by
@@ -31,16 +30,14 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import sharp from "sharp";
-import { assertFrameWidths } from "./frame-width.mjs";
 
 const site = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const { values } = parseArgs({ options: {
   url: { type: "string", default: "http://localhost:5191" },
-  board: { type: "boolean" },
   fps: { type: "string", default: "12" },
   /** WebP quality of the frames the picture rests on, of the frames in motion, and of a changed rectangle alone. */
   quality: { type: "string", default: "70" },
-  "motion-quality": { type: "string", default: "30" },
+  "motion-quality": { type: "string", default: "25" },
   "patch-quality": { type: "string", default: "68" },
   /** The parts of the walkthrough to record, in ms; "all" records it whole. */
   segments: { type: "string", default: "all" },
@@ -53,54 +50,6 @@ const { values } = parseArgs({ options: {
   /** Keeps the PNG frames in this folder, to try other encodings without recording again. */
   keep: { type: "string" },
 } });
-if (values.board) {
-  // Capture the same payments idea on both sides of a real Board handoff.
-  const url = new URL("/app-demo/?moment=plan-decide&story&before#/board/platform", values.url);
-  if (!["localhost", "127.0.0.1"].includes(url.hostname)) throw Error("Use a local App demo");
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
-  const width = 1280, height = 781;
-  let measured;
-  try {
-    for (const theme of ["dark", "light"]) {
-      const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme });
-      page.setDefaultTimeout(7500);
-      page.setDefaultNavigationTimeout(60000);
-      await page.goto(url.href, { waitUntil: "networkidle" });
-      await page.getByRole("button", { name: "New idea", exact: true }).first().click();
-      await page.getByRole("combobox", { name: /Priority/ }).selectOption("high");
-      await page.getByLabel("Planning agent").selectOption("claude-code");
-      await page.getByLabel("Outcome").fill("No double charges");
-      await page.getByLabel("Outcome").press("Enter");
-      await page.locator("dialog[open]").waitFor({state:"hidden"});
-      await page.goto(new URL("#/board",url).href);
-      const card = page.locator(".bb-card").filter({hasText:"No double charges"}).first();
-      const lane = page.locator(".bb-column").nth(1);
-      async function shot(name) {
-        await page.mouse.move(2,2);
-        await page.evaluate(() => document.fonts.ready);
-        await page.waitForTimeout(500);
-        await assertFrameWidths(page, `${name}-${theme}`);
-        const {x,y,width:w,height:h}=await card.boundingBox();
-        const png=await page.screenshot({ animations:"disabled" });
-        await sharp(png).extend({left:52,right:52,top:52,bottom:50,background:theme==="dark"?"#1a1d21":"#fff"})
-          .webp({quality:95}).toFile(resolve(site,`public/product/${name}-${theme}.webp`));
-        return [x,y,w,h].map(n=>Math.round(n*10)/10);
-      }
-      await card.waitFor();
-      const idea=await shot("board-idea");
-      await card.dragTo(lane,{targetPosition:{x:80,y:71}});
-      await lane.getByText("No double charges",{exact:true}).waitFor();
-      const planning=await shot("board-planning");
-      const geometry=JSON.stringify({idea,planning});
-      if (measured && measured!==geometry) throw Error("Board themes differ");
-      measured=geometry;
-      await page.close();
-    }
-    writeFileSync(resolve(site,"src/lib/board-geometry.json"),measured+"\n");
-  } finally { await browser.close(); }
-  process.exit(0);
-}
-
 const step = 1000 / Number(values.fps);
 const spans = (duration) => values.segments === "all" ? [[0, duration]] : values.segments.split(",").map((span) => span.split("-").map(Number));
 const LIMIT = 5 * 1024 * 1024;

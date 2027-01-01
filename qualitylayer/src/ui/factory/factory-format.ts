@@ -42,18 +42,5 @@ export function formatDateTimeLocal(ts: number | null | undefined, timezone?: st
   }
 }
 
-export function formatTimeOnlyLocal(ts: number | null | undefined, timezone?: string): string {
-  if (!ts || !Number.isFinite(ts)) return "—"
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      hour: "2-digit",
-      minute: "2-digit",
-      ...(timezone ? { timeZone: timezone } : {}),
-    }).format(new Date(ts))
-  } catch {
-    return new Date(ts).toISOString().slice(11, 16)
-  }
-}
-
 export const errorWords = (cause: unknown, fallback: string): string =>
   cause instanceof Error ? cause.message : fallback

@@ -230,6 +230,62 @@ async function problems(own: string, blueprint: string): Promise<string[]> {
   return diagnostics.map(({ message }) => message)
 }
 
+test("a trigger that nothing hears is refused with the word that works, and a saved factory runs on", async () => {
+  const timed = (cron: string) =>
+    `{ provider: schedule, event: cron_fired, schedule: { name: a, cron: "${cron}" } }`
+  const on = (event: string, rest = "") => `{ provider: github, event: ${event}${rest} }`
+  const check = (trigger: string, own: string, saved: boolean) => {
+    const files = {
+      ...WORKERS,
+      "factory.yaml": yaml("", TWO("two")),
+      "automations/a/automation.md": `---\nenabled: true\nstage: one\ntriggers:\n  - ${trigger}\nx-qualitylayer: { enabledLocally: false${own} }\n---\n\nGo.\n`,
+    }
+    const rawFiles = Object.fromEntries(
+      Object.entries(files).map(([path, content]) => [
+        path,
+        { content, sha256: sha256Text(content) },
+      ]),
+    )
+    return validateFactoryFiles({ id: "one", builtIn: false, relDir: null, rawFiles, saved })
+  }
+  for (const [trigger, sentence, own = ""] of [
+    ["{ provider: linear, event: issue.created }", "Write provider: github for an event"],
+    [on("issue.labelled"), 'Did you mean "issue.labeled"?'],
+    [on("pull_request.check_failed"), 'Did you mean "pull_request.checks_failed"?'],
+    [on("issue.labeled", ", filter: { label: [a] }"), 'Did you mean "labels"?'],
+    [on("push", ', filter: { branches: ["release/*"] }'), "name each branch in full"],
+    [timed("@dayly"), 'Did you mean "@daily"?'],
+    [timed("@every 10m"), '"*/10 * * * *"'],
+    [timed("0 0 31 2 *"), "never comes"],
+    [timed("@daily").replace("cron_fired", "cron"), 'Did you mean "cron_fired"?'],
+    [on("push", ', schedule: { cron: "@daily" }'), "takes no schedule"],
+    [on("issue.labeled", ", filter: [ready]"), "filter: { labels: [ready] }"],
+    ["{ provider: github }", "github has no event"],
+    [on("pull_request", ", filter: { labels: [ready] }"), "takes no filter"],
+    [timed("@daily").replace(" }", " }, filter: { branches: [x] }"), "a schedule takes no filter"],
+    [timed("@daily").replace("provider: schedule, ", ""), "write provider: schedule"],
+    [timed("@daily").replace("event: cron_fired, ", ""), "write event: cron_fired"],
+    [
+      `${timed("@daily").replace("name: a, ", "")}\n  - ${timed("@weekly").replace("name: a, ", "")}`,
+      "name: friday",
+    ],
+    [on("push"), 'Did you mean "ada"?', ', from: ["@ada"]'],
+    [on("push"), "names nobody", ", from: []"],
+  ] as const) {
+    const { valid, diagnostics } = await check(trigger, own, false)
+    expect([valid, diagnostics.map(({ message }) => message)]).toEqual([
+      false,
+      [expect.stringContaining(sentence)],
+    ])
+  }
+  expect((await check(on("issue.labelled"), "", true)).valid).toBe(true)
+  // Who may start it is never read more loosely than it is written.
+  expect((await check(on("push"), ", from: []", true)).valid).toBe(false)
+  expect(
+    (await check(on("push"), ', from: ["renovate[bot]", mona_octo]', false)).diagnostics,
+  ).toEqual([])
+})
+
 test("a factory saved by 16.2 still starts: one line for what nothing reads, one for what protects nothing", async () => {
   const w = await world()
   const old = yaml(

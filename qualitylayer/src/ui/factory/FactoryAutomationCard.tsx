@@ -8,11 +8,13 @@ import {
   FolderTreeIcon,
   GitPullRequestIcon,
   HistoryIcon,
+  HourglassIcon,
   type LucideIcon,
   PlayIcon,
   ShieldCheckIcon,
   ShieldIcon,
   SquareTerminalIcon,
+  ZapIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
 import {
@@ -22,7 +24,14 @@ import {
   runsWords,
 } from "../../core/factory-runtime/round-contract.ts"
 import type { AutomationState, RoundTerms } from "../../core/factory-runtime/round-terms.ts"
-import type { FactoryAutomationDef, FactorySpec } from "../../factory-contracts.ts"
+import { timeWords } from "../../core/factory-runtime/schedule-words.ts"
+import { triggerRows, waitWords } from "../../core/factory-runtime/trigger-rows.ts"
+import type {
+  FactoryAutomationDef,
+  FactorySpec,
+  RunNowResult,
+  TriggerRow,
+} from "../../factory-contracts.ts"
 import { Button } from "../components/ui/button.tsx"
 import { Switch } from "../components/ui/switch.tsx"
 import { AgentMark } from "../kit/marks/AgentMark.tsx"
@@ -32,7 +41,6 @@ import {
   automationTone,
   formatDateTimeLocal,
   humanAgentName,
-  humanCronSchedule,
   humanMissedPolicy,
   humanOverlapResolution,
   plural,
@@ -59,6 +67,7 @@ type CardProps = AutomationProps & {
   repository: { chosen: boolean; pick?: ReactNode }
   onToggle: (enabled: boolean) => void
   onTest: () => void
+  onRunNow: () => void
   onOpenFile: () => void
 }
 
@@ -161,32 +170,93 @@ function LastRunNote({ runtime }: Pick<AutomationProps, "runtime">) {
   )
 }
 
-function WhenItStarts({ def, runtime }: AutomationProps) {
-  const cron = def.triggers.find((t) => t.schedule?.cronUtc)?.schedule?.cronUtc
-  if (!cron) return "Starts when something happens."
+/** When a schedule comes next, and what becomes of one that was missed. */
+function NextNote({ row, runtime, def }: AutomationProps & { row: TriggerRow }) {
+  if (row.who !== undefined) return <>{row.who}. Looked for every minute.</>
+  const { nextRunAt } = row
+  const next = nextRunAt && runtime ? timeWords(nextRunAt, runtime.timezone) : null
   return (
     <>
-      <span title={cron}>{humanCronSchedule(cron)}</span>
-      {runtime?.enabledLocally && runtime.nextRunAt ? (
-        <>
-          {" "}
-          · next {formatDateTimeLocal(runtime.nextRunAt, runtime.timezone)} {runtime.timezone}
-        </>
-      ) : null}
-      .
-    </>
-  )
-}
-
-function ScheduleNote({ def, runtime }: AutomationProps) {
-  return (
-    <>
-      <WhenItStarts def={def} runtime={runtime} />{" "}
+      {next ? `Next ${next}. ` : ""}
       {runtime && runtime.missedTicksCoalesced > 0
         ? `Last wake combined ${plural(runtime.missedTicksCoalesced, "missed run")}`
         : humanMissedPolicy(def.missed)}
       .
     </>
+  )
+}
+
+/** One row for each schedule and event, also where no repository is chosen yet. */
+function TriggerRows({ def, runtime, timezone }: AutomationProps & { timezone: string }) {
+  const rows = runtime?.triggers ?? triggerRows(def, { timezone, now: 0, enabled: false })
+  return (
+    <>
+      {rows.map((row, at) => (
+        <FactRow
+          // biome-ignore lint/suspicious/noArrayIndexKey: two rows may say the same, and none ever moves
+          key={at}
+          Icon={row.who === undefined ? CalendarClockIcon : ZapIcon}
+          title={row.words}
+          note={<NextNote row={row} def={def} runtime={runtime} />}
+        />
+      ))}
+    </>
+  )
+}
+
+/** What its schedule waits for, before anything else the card says. */
+function WaitRow({ runtime }: Pick<AutomationProps, "runtime">) {
+  const words = runtime && waitWords(runtime)
+  if (!words || !runtime.waitsFor) return null
+  const { task, pullRequest } = runtime.waitsFor
+  const id = encodeURIComponent(`${runtime.ref.projectId}~${task}`)
+  return (
+    <FactRow
+      Icon={HourglassIcon}
+      title={
+        pullRequest === null ? "Waits for its last task" : `Waits for pull request #${pullRequest}`
+      }
+      warns
+      note={`${words}.`}
+    >
+      <a className="fac-inline-link" style={{ fontSize: 12 }} href={`#/task/${id}`}>
+        Open task
+      </a>
+    </FactRow>
+  )
+}
+
+/** Starting it by hand: without changes, or one round for real. */
+function NowRow({
+  runtime,
+  busy,
+  repository,
+  onTest,
+  onRunNow,
+}: Pick<CardProps, "busy" | "onRunNow" | "onTest" | "repository" | "runtime">) {
+  const on = runtime?.enabledLocally && !runtime.consentStale
+  const all = runtime?.round ? "does all of this once, without asking" : "starts it once"
+  return (
+    <FactRow
+      Icon={PlayIcon}
+      title="Start it yourself"
+      note={on ? `Run now ${all}.` : `Run now ${all}. It stays off.`}
+    >
+      <div className="fac-card-actions">
+        <Button size="sm" variant="outline" disabled={busy} onClick={onTest}>
+          <span>Try without changes</span>
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy || !repository.chosen || Boolean(runtime?.round?.refusal)}
+          onClick={onRunNow}
+        >
+          <PlayIcon size={13} aria-hidden="true" />
+          <span>Run now</span>
+        </Button>
+      </div>
+    </FactRow>
   )
 }
 
@@ -294,6 +364,7 @@ export function FactoryAutomationCard({
   repository,
   onToggle,
   onTest,
+  onRunNow,
   onOpenFile,
 }: CardProps) {
   return (
@@ -305,20 +376,19 @@ export function FactoryAutomationCard({
         repository={repository}
         onToggle={onToggle}
       />
+      <WaitRow runtime={runtime} />
       {keepsRunLog(def, spec) ? (
         <FactRow Icon={HistoryIcon} title="Last run" note={<LastRunNote runtime={runtime} />} />
       ) : null}
-      <FactRow
-        Icon={CalendarClockIcon}
-        title="Schedule"
-        note={<ScheduleNote def={def} runtime={runtime} />}
-      >
-        <Button size="sm" variant="outline" disabled={busy} onClick={onTest}>
-          <PlayIcon size={13} aria-hidden="true" />
-          <span>Try without changes</span>
-        </Button>
-      </FactRow>
+      <TriggerRows def={def} runtime={runtime} timezone={spec.timezone ?? "UTC"} />
       {runtime?.round ? <RoundRows round={runtime.round} /> : null}
+      <NowRow
+        runtime={runtime}
+        busy={busy}
+        repository={repository}
+        onTest={onTest}
+        onRunNow={onRunNow}
+      />
       <FactRow
         Icon={ShieldIcon}
         title="Text from others"
@@ -351,6 +421,32 @@ export function FactoryAutomationCard({
         </Button>
       </FactRow>
     </section>
+  )
+}
+
+const STARTED = "Started. It shows under Runs."
+
+/** What became of Run now. */
+export function RunNowAnswer({
+  automationId,
+  result: { started, why },
+}: {
+  automationId: string
+  result: RunNowResult
+}) {
+  return (
+    <div className="fac-dry-result" role="status" data-testid={`run-now-${automationId}`}>
+      {started ? (
+        <ShieldCheckIcon
+          size={15}
+          aria-hidden="true"
+          style={{ color: "var(--ql-pass)", flexShrink: 0, marginTop: 2 }}
+        />
+      ) : (
+        <AlertTriangleIcon size={15} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+      )}
+      <strong>{started ? STARTED : `Nothing started. ${why ?? ""}`}</strong>
+    </div>
   )
 }
 

@@ -25,9 +25,16 @@ export function near<T extends string>(
   from: readonly T[],
   by: number,
 ): T | undefined {
-  if (word.length < 5) return undefined
+  return word.length < 5
+    ? undefined
+    : nearest(
+        word,
+        from.filter((each) => distance(word, each) <= by),
+      )
+}
+
+/** The name that is least away, however far that is. */
+export function nearest<T extends string>(word: string, from: readonly T[]): T | undefined {
   const apart = (each: T) => distance(word, each) + Math.abs(word.length - each.length) / 100
-  return from
-    .filter((each) => distance(word, each) <= by)
-    .toSorted((a, b) => apart(a) - apart(b))[0]
+  return from.toSorted((a, b) => apart(a) - apart(b))[0]
 }

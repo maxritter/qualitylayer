@@ -28,6 +28,7 @@ import { readBuiltinBlueprintFiles } from "./standard.ts"
 import { enrichDiagnostics } from "./validation/diagnostics.ts"
 import { graphProblem } from "./validation/graph-rules.ts"
 import { type ReadDefinition, readFactoryTree } from "./validation/read-tree.ts"
+import { TRIGGER_CODE } from "./validation/trigger-rules.ts"
 import { runFactoryValidationRules } from "./validator-rules.ts"
 import { assembleFactorySpec } from "./validator-spec.ts"
 import { parseYamlCst } from "./yaml-cst.ts"
@@ -153,6 +154,9 @@ export async function validateFactoryFiles(input: ValidateFactoryInput): Promise
     diagnostics,
   )
   const { componentSites } = runFactoryValidationRules(model, diagnostics)
+  // Until version 18: nobody was told that a trigger starts nothing, and the others of its file did.
+  if (input.saved)
+    for (const each of diagnostics) if (each.code === TRIGGER_CODE) each.severity = "warning"
   const spec = assembleFactorySpec({
     id: input.id,
     builtIn: input.builtIn,

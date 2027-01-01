@@ -3118,7 +3118,7 @@
                 "event": "cron_fired",
                 "schedule": {
                   "name": "hourly-at-13",
-                  "cronUtc": "13 * * * *"
+                  "cron": "13 * * * *"
                 }
               }
             ],
@@ -4635,7 +4635,7 @@
                 "event": "cron_fired",
                 "schedule": {
                   "name": "weekly",
-                  "cronUtc": "0 7 * * 1"
+                  "cron": "0 7 * * 1"
                 }
               }
             ],
@@ -10773,7 +10773,7 @@
                 "event": "cron_fired",
                 "schedule": {
                   "name": "pr-poll",
-                  "cronUtc": "*/5 * * * *"
+                  "cron": "*/5 * * * *"
                 }
               }
             ],

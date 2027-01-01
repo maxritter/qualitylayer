@@ -51,8 +51,8 @@ function summarizeTriggers(spec: FactorySpec): string {
   const autos = Object.values(spec.automations)
   const first = autos[0]
   if (first) {
-    const sched = first.triggers.find((t) => t.schedule)?.schedule?.cronUtc
-    return sched ? `Automation (${sched})` : `Automation (${autos.length})`
+    const cron = first.triggers.find((t) => t.schedule)?.schedule?.cron
+    return cron ? `Automation (${cron})` : `Automation (${autos.length})`
   }
   if (spec.kind === "review") return "Branch or PR review"
   return "Manual · Board · Issue"

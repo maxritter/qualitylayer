@@ -1,4 +1,5 @@
 import { artifactFeedback, codeButton, newTaskRequest } from "./config.mjs";
+import { FACTORY_SCENES } from "./factory-scenes.mjs";
 import { positionInScroller } from "./layout.mjs";
 
 async function openCode(page) {
@@ -18,6 +19,7 @@ const INITIAL_HANDLERS = {
 };
 
 const READY_HANDLERS = {
+  ...FACTORY_SCENES,
   memory: async (page, phone) => {
     const heading = page.getByRole("heading", { name: "Memory", exact: true });
     await heading.waitFor({ state: "visible" });
@@ -73,9 +75,7 @@ const READY_HANDLERS = {
     await page.getByRole("heading", { name: "Webhooks", exact: true }).waitFor({ state: "visible" });
   },
   "code-health": async (page) => {
-    // The checks open in their row of Behind this page.
-    await page.getByTestId("behind-page").locator('button[data-fact="stop-checks"]').click();
-    const checks = page.getByTestId("stop-checks");
+    const checks = page.getByTestId("step-part").first();
     await checks.getByText("Security scans", { exact: true }).waitFor({ state: "visible" });
     await positionInScroller(checks, 40);
   },

@@ -32,7 +32,7 @@ Run `qualitylayer factory schema --list` to inspect the pinned JSON Schemas bund
 | `runs` | `supervised` \| `background` | Whether every run is in the App and waits for you (default), or an agent works through it alone and it stands only under **Runs**. With a trigger it runs as a round, see `triggers` |
 | `commands` | `{ <name>: command }` | Your own commands, named once. A stage's `checks` use the name. A name QualityLayer has for a check of its own, such as `qlty`, is refused |
 | `setup` | One command | Runs once in a new worktree, before an agent starts there, for example `pnpm install`. If it fails, no agent starts, and you read the command and its last line |
-| `timezone` | Such as `Europe/Berlin` | The time zone its schedules are written in. Without it they are UTC, as every other Open Factory Spec tool reads them |
+| `timezone` | Such as `Europe/Berlin` | The time zone its [schedules](../factories/triggers.mdx#schedules) are written in, also on the nights the clock changes. Without it they are UTC, as every other Open Factory Spec tool reads them |
 | `parameters` | Map of `enum`, `boolean`, `number` or `string` parameters | Exposed on the New task card (e.g. `approvalCadence`, `securityScans`) |
 | `checks.suites.<id>` | `{ label, steps[], parallel?, concurrency? }` | Named 0-token check suite referenced by `stage.x-qualitylayer.suite`. With `parallel: true`, up to `concurrency.max` checks (default 3) run at once |
 | `reviews.<id>` | `{ kind, mode, worker, blocking?, familyConstraint?, needs? }` | Review lane referenced by `stage.x-qualitylayer.parallel` |
@@ -40,6 +40,16 @@ Run `qualitylayer factory schema --list` to inspect the pinned JSON Schemas bund
 | `pr` | `{ forge, create: { gate, confirm }, merge, watch }` | Separate PR creation (`publish` gate); `merge: never` by default. `watch` follows the open pull request, with [gates of your own](#pr-gates) |
 | `triggers` | `{ missed, overlap, minPlanLeftPercent }` | Trigger policy and sleep coalescing |
 | `triggers`, for a round | `{ repositories, prPolicy, commands, read }` | What a `runs: background` factory may do when a trigger starts it: `prPolicy` with `ownPrs: { push: auto, reply: auto, merge: when-approved }` and `teammatePrs: { review: auto, approve: auto }`, your own `commands` by name, and folders in your home its tools `read`. What is not named, it only reports |
+
+### Keys of an `automation.md` {#automation-keys}
+
+| Key | Values / shape | Purpose |
+| --- | --- | --- |
+| `triggers[].provider`, `event` | `schedule` with `cron_fired`; `github` with `issue.labeled`, `pull_request.checks_failed`, `push` or `pull_request`; `bitbucket` with `pull_request` | What [starts it](../factories/triggers.mdx#starts). Any other word is refused |
+| `triggers[].schedule.cron` | Five fields, `@hourly`, `@daily`, `@weekly` or `@monthly` | Each one of the file fires. Where there are several, each has a `schedule.name` |
+| `triggers[].filter` | `{ labels: [...] }` or `{ branches: [...] }` | For `issue.labeled` and `push` |
+| `x-qualitylayer.from` | `[login, ...]` | Whose GitHub events start it. Without it only the account signed in to `gh` |
+| `x-qualitylayer.enabledLocally` | `false` | Each machine switches it on |
 
 ## What lies in the folder {#folder}
 

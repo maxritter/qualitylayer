@@ -96,8 +96,10 @@ export async function consentEnded(
   const { ref, automationId, checkoutRoot } = enabled
   if (!(await ctx.fs.exists(checkoutRoot))) return `The checkout at ${checkoutRoot} is gone.`
   const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automationId)
-  if (!local?.enabledLocally) return "Its trigger was switched off."
-  if (local.frozen?.id !== consent.frozen.id) return "Its trigger was switched on anew."
+  if (local?.once?.id !== consent.frozen.id) {
+    if (!local?.enabledLocally) return "Its trigger was switched off."
+    if (local.frozen?.id !== consent.frozen.id) return "Its trigger was switched on anew."
+  }
   const now = await currentDefinition(ctx, enabled)
   return now?.definitionDigest === consent.digest ? null : CONSENT_CHANGED
 }

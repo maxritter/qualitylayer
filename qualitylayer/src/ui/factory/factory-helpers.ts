@@ -19,7 +19,6 @@ export {
   runTotalDurationMs,
   usualStage,
 } from "../../core/factory-runs/figures.ts"
-export { humanCronSchedule } from "../../core/factory-runtime/utc-cron.ts"
 export {
   automationStatusText,
   automationTone,
@@ -155,9 +154,7 @@ const FORGE_NAMES: Readonly<Record<string, string>> = { github: "GitHub", bitbuc
 export function stageActiveTriggers(spec: FactorySpec): string[] {
   const triggers = Object.values(spec.automations)
     .flatMap((automation) => automation.triggers)
-    .map((trigger) =>
-      trigger.schedule?.cronUtc ? `cron ${trigger.schedule.cronUtc}` : trigger.provider,
-    )
+    .map((trigger) => (trigger.schedule ? `cron ${trigger.schedule.cron}` : trigger.provider))
   const labels = new Set<string>(["App", "CLI", ...triggers])
   const forge = FORGE_NAMES[spec.pr?.forge ?? ""]
   if (forge) labels.add(forge)

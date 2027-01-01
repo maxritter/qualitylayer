@@ -1,99 +1,74 @@
-// One bounded tick of one automation: whether it may run and is due, what changed, and what it starts.
+// One bounded tick of one automation: whether it may run, what is due or new, and what it starts.
 
 import type { Ctx } from "../../ctx.ts"
-import type {
-  FactoryAutomationDef,
-  FactoryRef,
-  FactorySpec,
-  LocalAutomationRuntimeState,
-} from "../../factory-contracts.ts"
-import { collectDeltas } from "./automation-deltas.ts"
+import type { FactoryAutomationDef, LocalAutomationRuntimeState } from "../../factory-contracts.ts"
+import { WorkflowStateBusy } from "../lock-busy.ts"
+import { HeldBack } from "./automation-dispatch.ts"
+import { listensToGithub } from "./automation-events.ts"
+import { detectAutomationOverlap } from "./automation-overlap.ts"
 import {
-  dispatchInboundAutomationTask,
-  HeldBack,
-  type InboundDispatchCallback,
-} from "./automation-dispatch.ts"
-import { detectAutomationOverlap, onlyReports } from "./automation-overlap.ts"
-import { executeRunLog, type HeadlessRunner } from "./automation-runs.ts"
-import { evaluateUtcWatermark, type WatermarkResult } from "./cron-watermark.ts"
-import { consentEnded } from "./enabled-automations.ts"
-import type { ForgeKind } from "./forge-command.ts"
-import type { fetchForgePrDelta, PrDeltaItem } from "./forge-pr-delta.ts"
-import { type LocalAutomationToggleRecord, readLocalAutomationRecord } from "./local-state.ts"
-import type { FrozenCopy } from "./local-state-shape.ts"
+  type Ending,
+  forgeOf,
+  reportsOnly,
+  startDue,
+  startForEvents,
+  startsRound,
+  type Tick,
+  type TickInput,
+} from "./automation-start.ts"
+import { type DueSlots, dueSlots, type Schedules } from "./due-slots.ts"
+import {
+  type LocalAutomationToggleRecord,
+  readLocalAutomationRecord,
+  setLocalAutomationRecord,
+} from "./local-state.ts"
+import { openChange } from "./open-change.ts"
+import { inboundSchedulerStatePath } from "./paths.ts"
 import { sha256Text } from "./pin-record.ts"
-import { claimPrEffect, updatePrEffectState } from "./pr-effect-ledger.ts"
-import { frozenPlace } from "./round-frozen.ts"
-import { openWork, type StageWork } from "./round-work.ts"
 import {
+  entryKey,
   neverTicked,
   readSchedulerEntry,
   type StoredAutomationEntry,
   writeSchedulerEntry,
 } from "./scheduler-state.ts"
-import { wrapUntrustedInboundEvent } from "./untrusted-event.ts"
 
 type Outcome = LocalAutomationRuntimeState["lastOutcome"]
 type TickResult = { outcome: Outcome; dispatched: number; coalescedCount: number }
-/** How a due tick ended: heads are the new PR cursors, absent when the ones before it stand. */
-type Ending = {
-  outcome: Outcome
-  dispatched?: number
-  heads?: Record<string, string>
-  lastError?: string
-}
 
-type TickInput = {
-  ref: FactoryRef
-  checkoutRoot: string
-  automation: FactoryAutomationDef
-  definitionDigest: string
-  spec?: FactorySpec
-  onDispatch?: InboundDispatchCallback
-  fetchDelta?: typeof fetchForgePrDelta
-  runner?: HeadlessRunner
-  planLeftPercent?: number
-  instructions?: string
-}
-
-const inFlight = new Set<string>()
-
-/** One automation's tick once it may run: what it remembered before, and the schedule slot it fires for. */
-type Tick = {
-  ctx: Ctx
-  input: TickInput
-  now: number
-  prev: StoredAutomationEntry
-  slot: WatermarkResult | null
-  /** For a round: the copy of the repository its commands run in. */
-  frozen?: FrozenCopy
+/**
+ * One look or start of an automation at a time, whichever process it is in: the App's server and a command
+ * line never start the same one twice. Null when another is at it for longer than `waitMs`.
+ */
+export async function aloneWith<T>(
+  ctx: Ctx,
+  { ref, automation }: Pick<TickInput, "ref"> & { automation: Pick<FactoryAutomationDef, "id"> },
+  waitMs: number,
+  action: () => Promise<T>,
+): Promise<T | null> {
+  const name = sha256Text(entryKey(ref, automation.id)).slice(0, 12)
+  const path = `${inboundSchedulerStatePath(ctx, ref.projectId)}.${name}.lock`
+  let begun = false
+  const begin = () => {
+    begun = true
+    return action()
+  }
+  return ctx.fs.withLock(path, begin, { waitMs }).catch((error) => {
+    if (error instanceof WorkflowStateBusy && !begun) return null
+    throw error
+  })
 }
 
 /**
- * Run one bounded 0-token tick for a single automation:
- * - Refuses to run when disabled locally, consent stale, or suppressed by overlap (`keep-existing`).
- * - Evaluates UTC cron watermark or 0-token PR delta check.
- * - Claims cross-source PR effect ledger before dispatching.
- * - Produces 0 LLM tokens and 0 dispatches on no-op!
+ * Runs one bounded tick of a single automation:
+ * - Refuses when it is off here, its consent is for an earlier definition, or another watcher does the work.
+ * - Looks at its schedules, the pull requests it watches and the events it listens for.
+ * - Costs no tokens and starts nothing when nothing is due and nothing is new.
  */
-export async function tickAutomationOnce(ctx: Ctx, input: TickInput) {
-  const { projectId, checkoutId, factoryId } = input.ref
-  const key = [ctx.home, projectId, checkoutId, factoryId, input.automation.id].join("::")
-  if (inFlight.has(key))
-    return { outcome: "suppressed-overlap" as const, dispatched: 0, coalescedCount: 0 }
-  inFlight.add(key)
-  try {
-    return await tickUnlocked(ctx, input)
-  } finally {
-    inFlight.delete(key)
-  }
+export async function tickAutomationOnce(ctx: Ctx, input: TickInput): Promise<TickResult> {
+  const ticked = await aloneWith(ctx, input, 0, () => tickAlone(ctx, input))
+  return ticked ?? { outcome: "suppressed-overlap", dispatched: 0, coalescedCount: 0 }
 }
-
-/** A trigger on a background factory starts a round, whatever its dispatch mode says. */
-const startsRound = ({ spec }: TickInput): boolean => spec?.background === true
-
-const reportsOnly = (input: TickInput): boolean =>
-  !startsRound(input) && onlyReports(input.automation, input.spec)
 
 /** Why a switched-on automation does not run: its consent is for an earlier definition, or another watcher is at work. */
 async function refusalOf(
@@ -113,40 +88,37 @@ async function refusalOf(
   return overlap?.resolution === "keep-existing" ? "suppressed-overlap" : null
 }
 
-/** The slot its schedule says about now; null when it has no schedule. */
-function slotOf(
-  def: FactoryAutomationDef,
-  lastWatermarkUtcMs: number,
-  nowMs: number,
-): WatermarkResult | null {
-  const cron = def.triggers.find((t) => t.schedule)?.schedule
-  if (!cron) return null
-  return evaluateUtcWatermark({
-    cronExpr: cron.cronUtc,
-    lastWatermarkUtcMs,
-    nowMs,
-    missed: def.missed,
-    maxLatenessSeconds: def.maxLatenessSeconds,
-  })
+export const schedulesOf = (
+  { triggers }: FactoryAutomationDef,
+  timezone = "UTC",
+): Schedules | null => {
+  const crons = triggers.flatMap(({ schedule }) => (schedule ? [schedule.cron] : []))
+  return crons.length > 0 ? { crons, timezone } : null
 }
 
-/** The forge whose pull requests it watches; undefined for one that only follows a schedule. */
-function forgeOf({ automation: def, spec }: TickInput): ForgeKind | undefined {
-  const provider = def.triggers.find((t) =>
-    ["github", "bitbucket", "forge"].includes(t.provider),
-  )?.provider
-  if (provider === "github" || provider === "bitbucket") return provider
-  const watches = provider || def.delta || def.pullRequests
-  return watches ? (spec?.pr?.forge ?? "github") : undefined
+/** What its schedules say about now, with a slot that waited; null when it has none. */
+function slotOf({ automation: def, spec }: TickInput, prev: StoredAutomationEntry, nowMs: number) {
+  const schedules = schedulesOf(def, spec?.timezone)
+  if (!schedules) return null
+  const { lastWatermarkUtcMs, waits } = prev
+  const { missed, maxLatenessSeconds } = def
+  const slot = dueSlots({ schedules, lastWatermarkUtcMs, nowMs, missed, maxLatenessSeconds })
+  if (waits === undefined || missed === "skip") return slot
+  return slot.shouldFire
+    ? { ...slot, coalescedCount: slot.coalescedCount + 1 }
+    : { ...slot, shouldFire: true, dueSlotUtcMs: waits }
 }
 
-/** The stored entry once this tick's slot is dealt with. */
-function entryAfter({ prev, slot, now }: Tick): StoredAutomationEntry {
+/** The stored entry once this tick's slot is dealt with, or `waits` for a change to be closed. */
+function entryAfter({ prev, slot, now }: Tick, waits?: number): StoredAutomationEntry {
   return {
     ...prev,
+    waits,
     lastWatermarkUtcMs: slot?.clockRollback ? prev.lastWatermarkUtcMs : now,
     lastTickAt: now,
-    missedTicksCoalesced: prev.missedTicksCoalesced + (slot?.coalescedCount ?? 0),
+    // A time that waits is not missed; it counts once, when it starts.
+    missedTicksCoalesced:
+      prev.missedTicksCoalesced + (waits === undefined ? (slot?.coalescedCount ?? 0) : 0),
     expiredSlotsSkipped: prev.expiredSlotsSkipped + (slot?.expiredSkipped ?? 0),
   }
 }
@@ -154,10 +126,11 @@ function entryAfter({ prev, slot, now }: Tick): StoredAutomationEntry {
 async function finish(
   tick: Tick,
   { outcome, dispatched = 0, heads = tick.prev.prHeads, lastError }: Ending,
+  waits?: number,
 ): Promise<TickResult> {
   const { ctx, input, prev, slot } = tick
   await writeSchedulerEntry(ctx, input.ref, input.automation.id, {
-    ...entryAfter(tick),
+    ...entryAfter(tick, waits),
     lastOutcome: outcome,
     lastError,
     prHeads: heads,
@@ -170,170 +143,33 @@ async function finish(
 
 /**
  * Nothing was due, so nothing was checked: what the last real check said stands. A refusal that no
- * longer holds does not. A slot that waits stays due.
+ * longer holds does not.
  */
-async function finishNotDue(tick: Tick, waits: boolean): Promise<TickResult> {
+async function finishNotDue(tick: Tick, left: StoredAutomationEntry): Promise<TickResult> {
   const { ctx, input, prev, slot } = tick
   const refused =
     prev.lastOutcome === "blocked-consent" || prev.lastOutcome === "suppressed-overlap"
   await writeSchedulerEntry(ctx, input.ref, input.automation.id, {
-    ...(waits ? prev : entryAfter(tick)),
+    ...left,
     ...(refused ? { lastOutcome: "no-op" as const } : {}),
   })
   return { outcome: "no-op", dispatched: 0, coalescedCount: slot?.coalescedCount ?? 0 }
 }
 
-/** Claims an item's effect across all sources; null when another one has it already. */
-async function claimItem(
-  { ctx, input }: Tick,
-  item: PrDeltaItem,
-  heads: Readonly<Record<string, string>>,
-): Promise<string | null> {
-  const cursor = heads[`${item.repository}\0${item.number}`] ?? heads[String(item.number)]
-  // A cursor is the PR's state fingerprint (JSON), never a bare head SHA.
-  const eventKind = cursor ? `${item.eventKind}:${sha256Text(cursor)}` : item.eventKind
-  const claim = await claimPrEffect(ctx, input.ref.projectId, {
-    forge: item.forge,
-    repository: item.repository,
-    pullRequest: item.number,
-    eventKind,
-    headSha: item.headSha,
-    claimedBy: `${input.ref.factoryId}:${input.automation.id}`,
-  })
-  return claim.claimed ? claim.claim.key : null
-}
-
-type Dispatch = (event: {
-  eventKey: string
-  untrustedEnvelope: string
-  prDelta?: PrDeltaItem
-  work?: StageWork[]
-  frozen?: FrozenCopy
-  changes?: string
-}) => Promise<void>
-
-/** One task per changed pull request that no other source has taken. */
-async function dispatchItems(
-  tick: Tick,
-  items: readonly PrDeltaItem[],
-  heads: Record<string, string>,
-  dispatch: Dispatch,
-): Promise<Ending> {
-  const { ctx, input } = tick
-  let dispatched = 0
-  for (const item of items) {
-    const key = await claimItem(tick, item, heads)
-    if (key === null) continue
-    await updatePrEffectState(ctx, input.ref.projectId, key, "sending")
-    try {
-      await dispatch({
-        eventKey: key,
-        prDelta: item,
-        untrustedEnvelope: wrapUntrustedInboundEvent({ ...item }),
-      })
-      await updatePrEffectState(ctx, input.ref.projectId, key, "confirmed")
-      dispatched++
-    } catch (error) {
-      await updatePrEffectState(ctx, input.ref.projectId, key, "unknown", String(error))
-      return { outcome: "failed", dispatched, lastError: String(error) }
+/** What the automation remembers, and whether its round is still at work; a dead one is closed first. */
+export async function standing(ctx: Ctx, input: TickInput, now: number, enabledAt: number) {
+  const { ref, automation, checkoutRoot } = input
+  const remembered = async () => {
+    const entry =
+      (await readSchedulerEntry(ctx, ref, automation.id)) ?? neverTicked(enabledAt || now)
+    const { waits } = entry
+    return {
+      ...entry,
+      // What came before it was switched on starts nothing.
+      lastWatermarkUtcMs: Math.max(entry.lastWatermarkUtcMs, enabledAt),
+      waits: waits !== undefined && waits > enabledAt ? waits : undefined,
     }
   }
-  return { outcome: dispatched ? "dispatched" : "no-op", dispatched, heads }
-}
-
-/** One report under Runs: `reported` when it was written; a run held back or failed keeps the old cursors. */
-async function reportUnderRuns(
-  { ctx, input }: Tick,
-  items: PrDeltaItem[],
-  envelope: string,
-  reported: Ending,
-): Promise<Ending> {
-  const { status, title } = await executeRunLog(ctx, input, items, envelope)
-  return status === "paused" || status === "failed"
-    ? { outcome: status, lastError: title }
-    : reported
-}
-
-/** One round for whatever is new; nothing new starts nothing and asks no model. */
-async function roundOf(
-  { ctx, input }: Tick,
-  { spec, frozen }: { spec: FactorySpec; frozen: FrozenCopy },
-  dispatch: Dispatch,
-  { started, ...event }: Parameters<Dispatch>[0] & { started: Ending },
-): Promise<Ending> {
-  const { ref, checkoutRoot, automation, definitionDigest } = input
-  const trigger = { ref, checkoutRoot, automationId: automation.id }
-  if ((await consentEnded(ctx, trigger, { digest: definitionDigest, frozen })) !== null)
-    return { outcome: "blocked-consent" }
-  const place = await frozenPlace(ctx, trigger, frozen, true)
-  const { work, due, lastError } = await openWork(place.ctx, ref, automation.id, {
-    checkoutRoot: place.root,
-    spec,
-  })
-  if (due) {
-    await dispatch({ ...event, work, frozen })
-    return { ...started, lastError }
-  }
-  return lastError ? { outcome: "failed", lastError } : { outcome: "no-op", heads: started.heads }
-}
-
-/** What a due trigger saw change, with the new cursors; `forge` is undefined for a schedule alone. */
-type Changes = {
-  items: PrDeltaItem[]
-  heads: Record<string, string>
-  forge: ForgeKind | undefined
-}
-
-/** Starts what the changes call for: a report under Runs, a round, one task, or one per change. */
-async function startDue(tick: Tick, { items, heads, forge }: Changes): Promise<Ending> {
-  const { ctx, input, now, prev, slot, frozen } = tick
-  const def = input.automation
-  const coalescedCount = slot?.coalescedCount ?? 0
-  const eventKey = `cron:${def.id}:${slot?.dueSlotUtcMs ?? now}`
-  const untrustedEnvelope = wrapUntrustedInboundEvent({ eventKey, items, coalescedCount })
-  const started: Ending = {
-    outcome: coalescedCount ? "coalesced-sleep" : "dispatched",
-    dispatched: 1,
-    heads: forge ? heads : prev.prHeads,
-  }
-  if (reportsOnly(input)) return reportUnderRuns(tick, items, untrustedEnvelope, started)
-  const onDispatch = input.onDispatch ?? ((event) => dispatchInboundAutomationTask(ctx, event))
-  const dispatch: Dispatch = (event) =>
-    onDispatch({
-      ref: input.ref,
-      automation: def,
-      checkoutRoot: input.checkoutRoot,
-      definitionDigest: input.definitionDigest,
-      coalescedCount,
-      ...event,
-    })
-  if (startsRound(input) && input.spec && frozen) {
-    const changes = items.length > 0 ? untrustedEnvelope : ""
-    const { spec } = input
-    const event = { eventKey, untrustedEnvelope, changes, started }
-    return roundOf(tick, { spec, frozen }, dispatch, event)
-  }
-  if (forge) return dispatchItems(tick, items, heads, dispatch)
-  await dispatch({ eventKey, untrustedEnvelope })
-  return started
-}
-
-async function runDueTick(tick: Tick): Promise<Ending> {
-  const { ctx, input, prev, slot } = tick
-  const forge = forgeOf(input)
-  if (!forge && !slot) return { outcome: "no-op" }
-  const heads: Record<string, string> = Object.create(null)
-  const items: PrDeltaItem[] = []
-  if (forge) await collectDeltas(ctx, input, forge, prev.prHeads, { items, heads })
-  return forge && items.length === 0
-    ? { outcome: "no-op", heads }
-    : startDue(tick, { items, heads, forge })
-}
-
-/** What the automation remembers, and whether its round is still at work; a dead one is closed first. */
-async function standing(ctx: Ctx, { ref, automation, checkoutRoot }: TickInput, now: number) {
-  const remembered = async () =>
-    (await readSchedulerEntry(ctx, ref, automation.id)) ?? neverTicked(now)
   const prev = await remembered()
   if (!prev.round) return { prev, atWork: false }
   const { roundGoesOn } = await import("./round-end.ts")
@@ -345,13 +181,64 @@ async function standing(ctx: Ctx, { ref, automation, checkoutRoot }: TickInput, 
   return { prev: await remembered(), atWork }
 }
 
-async function tickUnlocked(ctx: Ctx, input: TickInput): Promise<TickResult> {
-  const { ref, automation } = input
+const endingOf = (start: Promise<Ending | null>): Promise<Ending | null> =>
+  start.catch(
+    (error): Ending => ({
+      outcome: error instanceof HeldBack ? "paused" : "failed",
+      lastError: error instanceof Error ? error.message : String(error),
+    }),
+  )
+
+const startedBy = (ending: Ending | null): number => ending?.dispatched ?? 0
+
+/** The events' ending and the schedule's as one: what started counts before what did not. */
+function together(heard: Ending | null, own: Ending | null): Ending | null {
+  if (!heard || !own) return own ?? heard
+  const quiet = own.outcome === "no-op" && startedBy(own) === 0
+  const leading = startedBy(heard) > 0 || quiet ? { ...own, outcome: heard.outcome } : own
+  const errors = [heard.lastError, own.lastError].filter(Boolean)
+  return {
+    ...leading,
+    dispatched: startedBy(heard) + startedBy(own),
+    lastError: errors.length > 0 ? errors.join("\n") : undefined,
+  }
+}
+
+/** What is new on GitHub, then what is due; null when neither had anything to look at. */
+async function work(tick: Tick, due: boolean, enabledAt: number): Promise<Ending | null> {
+  const { input } = tick
+  const heard = listensToGithub(input) ? await endingOf(startForEvents(tick, enabledAt)) : null
+  // One round at a time: the one for the events covers the slot that came with them.
+  if (!due || (startsRound(input) && startedBy(heard) > 0)) return heard
+  return together(heard, await endingOf(startDue(tick)))
+}
+
+const waitsForTurn = ({ overlap }: FactoryAutomationDef, slot: DueSlots | null): boolean =>
+  overlap === "queue-one" && slot?.shouldFire !== false
+
+/**
+ * From when events count. One switched on by a version that heard none has no such time: it begins now,
+ * for its yes was never to years of old labels.
+ */
+async function eventsSince(
+  ctx: Ctx,
+  { ref, automation }: TickInput,
+  { enabledAt }: LocalAutomationToggleRecord,
+): Promise<number> {
+  if (enabledAt !== undefined) return enabledAt
+  const now = ctx.clock.now()
+  await setLocalAutomationRecord(ctx, ref, ref.factoryId, automation.id, { enabledAt: now })
+  return now
+}
+
+async function tickAlone(ctx: Ctx, input: TickInput): Promise<TickResult> {
+  const { ref, automation, checkoutRoot } = input
   const now = ctx.clock.now()
   const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automation.id)
   if (!automation.enabledInDefinition || !local?.enabledLocally)
     return { outcome: "paused", dispatched: 0, coalescedCount: 0 }
-  const { prev, atWork } = await standing(ctx, input, now)
+  const { enabledAt = 0 } = local
+  const { prev, atWork } = await standing(ctx, input, now, enabledAt)
   const refusal = await refusalOf(ctx, input, local)
   if (refusal !== null) {
     await writeSchedulerEntry(ctx, ref, automation.id, {
@@ -362,17 +249,14 @@ async function tickUnlocked(ctx: Ctx, input: TickInput): Promise<TickResult> {
     return { outcome: refusal, dispatched: 0, coalescedCount: 0 }
   }
 
-  const slot = slotOf(automation, prev.lastWatermarkUtcMs, now)
+  const slot = slotOf(input, prev, now)
   const tick: Tick = { ctx, input, now, prev, slot, frozen: local.frozen }
-  const due = slot?.shouldFire !== false
   // One round at a time: a slot that comes meanwhile is left out, or waits for its end.
-  if (atWork || !due) return finishNotDue(tick, atWork && due && automation.overlap === "queue-one")
-  const ending = await runDueTick(tick).catch(
-    (error): Ending => ({
-      outcome: error instanceof HeldBack ? "paused" : "failed",
-      lastError: error instanceof Error ? error.message : String(error),
-    }),
-  )
+  if (atWork) return finishNotDue(tick, waitsForTurn(automation, slot) ? prev : entryAfter(tick))
+  const due = slot?.shouldFire ?? forgeOf(input) !== undefined
+  const held = due && slot !== null && (await openChange(ctx, checkoutRoot, prev)) !== undefined
+  const ending = await work(tick, due && !held, await eventsSince(ctx, input, local))
+  const waits = held && automation.missed !== "skip" ? (slot?.dueSlotUtcMs ?? undefined) : undefined
   // Outside the catch: a state file that cannot be written is the caller's failure, not this tick's.
-  return finish(tick, ending)
+  return ending ? finish(tick, ending, waits) : finishNotDue(tick, entryAfter(tick, waits))
 }

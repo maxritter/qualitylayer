@@ -169,7 +169,7 @@ export default function FactoryCodeExplorer() {
     <section id="factory-code" className="ed-section mx-wrap" aria-labelledby="fx-h">
       <div className="ed-head">
         <h2 id="fx-h">Define your factory in YAML</h2>
-        <p>A factory defines the steps, the checks and where it stops for you. Standard needs no YAML. For your own, start from one of 16 blueprints, change its stages and share it in Git. Those marked Preview are still being tested.</p>
+        <p>A factory defines the steps, the checks and where it stops for you. Standard needs no YAML. For your own, start from one of 25 blueprints, change its stages and share it in Git. Those marked Preview are still being tested.</p>
       </div>
       <div className="fx-card">
         <div className="fx-tabs" role="tablist" aria-label="Parts of a factory">

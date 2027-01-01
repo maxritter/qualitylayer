@@ -7,7 +7,7 @@ import { checkoutOf, notFound, repoFactory, standardSpec } from "./factory-catal
 import { beforeTask } from "./factory-typed.ts"
 import { PROJECTS } from "./fixtures.ts"
 import { DEMO_TASK_ID, REPORT_RUN } from "./identity.ts"
-import { roundsRuns, roundsTrigger } from "./pr-rounds.ts"
+import { roundsRuns, roundsTriggers } from "./pr-rounds.ts"
 import { taskInRuns } from "./run-tasks.ts"
 
 const NOW = Date.now()
@@ -280,7 +280,7 @@ export const demoRuns = (): readonly ResolvedFactoryRun[] => [
 
 /** The triggers as this session left their switches. */
 let automations: readonly AutomationState[] = [
-  roundsTrigger(checkoutOf("pay")),
+  ...roundsTriggers(checkoutOf("pay")),
   {
     ref: { projectId: "pay", checkoutId: checkoutOf("pay"), factoryId: "pr-watcher" },
     automationId: "open-pull-requests",
@@ -288,8 +288,9 @@ let automations: readonly AutomationState[] = [
     consentedDefinitionDigest: "demo",
     consentStale: false,
     hostRunning: true,
-    nextRunAt: NOW + 46 * 60_000,
+    nextRunAt: null,
     timezone: "UTC",
+    triggers: [],
     lastTickAt: NOW - 14 * 60_000,
     lastOutcome: "dispatched",
     latestRun: REPORTS[0],
@@ -302,13 +303,18 @@ let automations: readonly AutomationState[] = [
 export const demoAutomations = (factoryId: string): readonly AutomationState[] =>
   automations.filter(({ ref }) => ref.factoryId === factoryId)
 
+const isOf = (factoryId: string, id: string) => (each: AutomationState) =>
+  each.ref.factoryId === factoryId && each.automationId === id
+
+export const demoAutomation = (factoryId: string, automationId: string): AutomationState =>
+  automations.find(isOf(factoryId, automationId)) ?? notFound(`Automation "${automationId}"`)
+
 export function switchDemoAutomation(
   factoryId: string,
   automationId: string,
   enabledLocally: boolean,
 ): AutomationState {
-  const own = (each: AutomationState) =>
-    each.ref.factoryId === factoryId && each.automationId === automationId
+  const own = isOf(factoryId, automationId)
   automations = automations.map((each) => (own(each) ? { ...each, enabledLocally } : each))
-  return automations.find(own) ?? notFound(`Automation "${automationId}"`)
+  return demoAutomation(factoryId, automationId)
 }

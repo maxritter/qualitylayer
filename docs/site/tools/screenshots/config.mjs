@@ -1,4 +1,5 @@
 import { CAPTURE_SCENES as cases, DESKTOP_ONLY_SCENES } from "../capture-scenes.mjs";
+import { FACTORY_SCENES, FACTORY_TARGETS } from "./factory-scenes.mjs";
 
 const task = "#/task/platform~demo";
 export const desktopOnly = new Set(DESKTOP_ONLY_SCENES);
@@ -7,7 +8,11 @@ export const newTaskRequest = "Tell support when an order has waited for the ban
 export const artifactFeedback = "Show when support last asked the bank, right under the button.";
 export const TOUR_WINDOW = { width: 1280, height: 780.75 };
 
+/** The Payments factory on the day before its first task. */
+const factoryScene = ["plan-approve", "#/factories/platform/payments", { before: true }];
+
 export const STORY = {
+  ...Object.fromEntries(Object.keys(FACTORY_SCENES).map((scene) => [scene, factoryScene])),
   // The drawn Plan ready to approve; the hero is the same page with the whole App around it.
   plan: ["plan-approve", task, { run: true }],
   hero: ["plan-approve", task, { run: true }],
@@ -15,7 +20,7 @@ export const STORY = {
   implement: ["now", task, { run: true }],
   "implement-code": ["now", task, { run: true }],
   verify: ["verify", task, { run: true }],
-  "verify-proof": ["verify", task, { run: true }],
+  "verify-screen": ["verify", task, { run: true }],
   approved: ["verify", task, { run: true }],
   "verify-checking": ["verify-checking", task, { run: true }],
   // Open, not merged: the last list stands on the page only until the merge.
@@ -29,7 +34,7 @@ export const STORY = {
   "artifacts-open": ["plan-approve", "#/artifact/platform/.qualitylayer%2Fartifacts%2Fplatform-backend%2Findex.html"],
   "new-task": ["plan-approve", "#/"],
   automations: ["plan-approve", "#/settings/webhooks"],
-  "code-health": ["verify", task],
+  "code-health": ["verify-checking", task],
   question: ["plan-decide", task],
   "verify-review": ["verify", task],
   // Standard's Factory Studio: its blueprint beside the panel, every stage's controls.
@@ -38,13 +43,13 @@ export const STORY = {
 
 export function storyUrl(scene, phone = false) {
   if (scene === "chat") return "?chat=running" + task;
-  const [moment, hash, { run = false, session, app = false } = {}] = STORY[scene === "artifact" && !phone ? "artifacts-open" : scene];
-  return "?moment=" + moment + "&story" + (run ? "&run=plan-ready" : "") + (session ? "&gallery=" + session : "") + (app ? "&in=app" : "") + hash;
+  const [moment, hash, { run = false, before = false, session, app = false } = {}] = STORY[scene === "artifact" && !phone ? "artifacts-open" : scene];
+  return "?moment=" + moment + "&story" + (before ? "&before" : "") + (run ? "&run=plan-ready" : "") + (session ? "&gallery=" + session : "") + (app ? "&in=app" : "") + hash;
 }
 
 export const ELEMENT_CROPS = {
   question: { find: (page) => page.getByTestId("focus-card").first(), bottom: 16 },
-  "code-health": { find: (page) => page.getByTestId("stop-checks").first(), bottom: 16 },
+  "code-health": { find: (page) => page.getByTestId("step-part").first(), bottom: 16 },
 };
 
 function boxFitsViewport(box, view, bottom) {
@@ -73,14 +78,15 @@ export const conversationText = {
   "plan-screen": PLAN_SAID,
   implement: "The test for the early message fails as expected",
   verify: RESULT_SAID,
-  "verify-proof": RESULT_SAID,
+  "verify-screen": RESULT_SAID,
   approved: RESULT_SAID,
   "verify-checking": "five of the seven results are shown",
   "pull-request": "Pull request #436 is open",
 };
 
 export const desktopHeights = {
-  board: 824, plan: 960, "plan-screen": 780, implement: 780, "implement-code": 780, verify: 780, "verify-proof": 780,
+  ...Object.fromEntries(Object.keys(FACTORY_SCENES).map((scene) => [scene, 780])),
+  board: 824, plan: 960, "plan-screen": 780, implement: 780, "implement-code": 780, verify: 780, "verify-screen": 780,
   approved: 780, "verify-checking": 780, "pull-request": 780, artifact: 920, "artifacts-open": 920, chat: 780,
   memory: 1080, "new-task": 780, automations: 820, "code-health": 1200, question: 1400, "verify-review": 780, factories: 860,
 };
@@ -95,12 +101,14 @@ const approve = (page) => page.getByRole("button", { name: "Approve result", exa
 
 /** What the walkthrough points at on each picture (src/lib/showcase.ts). */
 export const TOUR_TARGETS = {
-  plan: { title: (page) => drawnPage(page).locator("#top h1"), lead: (page) => drawnPage(page).locator("#top p").first() },
+  ...FACTORY_TARGETS,
+  plan: { diagram: (page) => drawnPage(page).locator("#bank .duo") },
   "plan-screen": { views: (page) => drawnPage(page).locator("#screen-order .head").getByRole("button", { name: "After", exact: true }).locator("xpath=.."), approve: approvePlan },
   implement: { item: stepInWork, code: codeButton },
   "implement-code": { diff: (page) => page.getByRole("region", { name: "Diff", exact: true }) },
-  verify: { facts: (page) => page.getByTestId("task-facts").locator("button[data-fact]:visible").first() },
-  "verify-proof": { proof: (page) => page.getByTestId("stop-proof").first(), approve },
+  verify: { numbers: (page) => drawnPage(page).locator(".tiles") },
+  "verify-screen": { shot: (page) => drawnPage(page).locator("#screen-order .shot:visible"), approve },
+  "verify-checking": { security: (page) => page.getByTestId("stage-item").filter({ hasText: "Security review" }) },
   approved: { create: (page) => page.getByTestId("open-create-pr-sheet").first() },
   "pull-request": { list: (page) => page.getByTestId("pull-request-top").getByTestId("stage-list").first() },
 };

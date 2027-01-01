@@ -46,7 +46,12 @@ setting with `qualitylayer settings set <key> <value>`. An agent's command and
 extra arguments, the terminal's shell program, the permission defaults and who
 may type take the person's words too, naming the setting and the value; so does
 `qualitylayer factory triggers on <ref> <id>`, naming the trigger. For a background factory it first
-prints what that does without asking: show the person all of it, and any yes after that counts. Factories have the same controls as the App: `qualitylayer factory list
+prints what that does without asking: show the person all of it, and any yes after that counts.
+`qualitylayer factory triggers run <ref> <id>` starts one round now: on a trigger that is on without their
+words, on one that is off with `--asked`, for that one round only. Its JSON says `started`, `state`,
+`next_at`, `timezone` and `next`. A schedule that waits for its last open change says so there and in
+`factory triggers`; read that before you call it broken. `factory validate` names the right word for a
+trigger that cannot work. Factories have the same controls as the App: `qualitylayer factory list
 [--scope all|builtin|repo]`, `factory show [ref]`, Standard's defaults with
 `factory defaults get | set <key>=<value>... | reset [--project <path>]`, the
 default for new tasks with `factory default-for <global|project> <ref>`;

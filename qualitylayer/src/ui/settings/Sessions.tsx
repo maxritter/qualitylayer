@@ -1,11 +1,12 @@
 // Settings › Sessions: the agents running on this computer with their memory and Stop idle, then the
-// rules for them: when idle agents stop, who can type in a session, what quitting the App does
-// (App Model: settings-sessions). The list is read when the page opens, and again after a stop.
+// rules for them: when idle agents stop, who can type in a session, what quitting the App does,
+// whether a Mac stays awake for them (App Model: settings-sessions). The list is read when the page opens, and again after a stop.
 
 import {
   AppWindowIcon,
   CirclePlayIcon,
   CircleStopIcon,
+  CoffeeIcon,
   GlobeIcon,
   KeyboardIcon,
   LogOutIcon,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 import { Popover, PopoverContent, PopoverHeader, PopoverTrigger } from "@/components/ui/popover"
+import { Switch } from "@/components/ui/switch"
 import type { SessionRow, SessionsView } from "../../core/run/sessions-view.ts"
 import type { Api, Config } from "../api.ts"
 import { AgentMark } from "../kit/marks/index.ts"
@@ -393,6 +395,18 @@ export function SessionsTab({
             />
           </SettingRow>
         ))}
+        <SettingRow
+          icon={<CoffeeIcon className="size-[15px]" />}
+          label="Keep the computer awake while an agent works"
+          hint="Only on a Mac. It may sleep again when no agent works, and a closed lid still puts it to sleep."
+          stay
+        >
+          <Switch
+            checked={config.keepAwake}
+            aria-label="Keep the computer awake while an agent works"
+            onCheckedChange={(keepAwake) => onChange({ keepAwake })}
+          />
+        </SettingRow>
       </SettingsGroup>
     </div>
   )

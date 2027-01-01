@@ -1,13 +1,81 @@
 ---
 title: Triggers
-description: Get a report on your open pull requests on a schedule, or have an agent fix, answer and merge them, on your own computer. When nothing changed, it costs no model tokens.
+description: Start a factory on a schedule, on a GitHub label, a failed check or a push, or with one click, on your own computer. When nothing changed, it costs no model tokens.
 mdx:
   format: mdx
 ---
 
 import { Card, CardGroup, Steps, Step, Warning, Tip, NextSteps } from "@site/src/components/kit";
 
-An **automation factory** (`kind: automation`) wakes on a schedule or when a pull request changes, on your computer and with your own CLI logins, while QualityLayer runs. Triggers are opt-in per machine: pulling a factory from Git never starts background work.
+An **automation factory** (`kind: automation`) wakes on a schedule, on a GitHub event or when a pull request changes, on your computer and with your own CLI logins, while QualityLayer runs. Triggers are opt-in per machine: pulling a factory from Git never starts background work.
+
+## What starts a factory {#starts}
+
+Each file under `automations/` holds one trigger: as many schedules and GitHub events as you like, and who may start it.
+
+```yaml
+# automations/maintain/automation.md (frontmatter)
+triggers:
+  - { provider: schedule, event: cron_fired, schedule: { name: friday, cron: "0 15 * * 5" } }   # Fridays at 15:00
+  - { provider: schedule, event: cron_fired, schedule: { name: daily, cron: "@daily" } }
+  - { provider: github, event: issue.labeled, filter: { labels: [ready] } }
+  - { provider: github, event: pull_request.checks_failed }
+  - { provider: github, event: push, filter: { branches: [main] } }
+x-qualitylayer:
+  enabledLocally: false            # always false in Git; each machine switches it on
+  from: [dana-k, kit-lowe]         # GitHub logins; without it only you
+```
+
+`qualitylayer factory validate` refuses what nothing here would hear, such as `provider: linear` or a misspelled event, and names the word that works. A factory saved earlier with one still runs its other triggers; an event whose filter cannot be read starts nothing.
+
+### Schedules {#schedules}
+
+A schedule is five fields (minute, hour, day, month, weekday, as numbers) or `@hourly`, `@daily`, `@weekly` or `@monthly`. Every schedule of a file counts; give each a `name` when there are several. Two due in the same minute start it once.
+
+They are read in the factory's own time zone, `x-qualitylayer.timezone` in `factory.yaml`, such as `Europe/Berlin`. Without one they are UTC.
+
+| When the clock changes | What happens |
+| --- | --- |
+| A time that does not exist that night | It fires once, at the next moment that does: 02:30 fires at 03:00 |
+| A time that comes twice | It fires the first time only. A schedule that repeats within the hour rests during the repeated hour |
+
+**It waits for its last change.** While the task or pull request a schedule opened last is still open, its next time starts nothing. The **Automations** tab puts such a schedule at the top, says which task or pull request it waits for and opens it; `qualitylayer factory triggers` says so too. Once that is closed, a time that came meanwhile starts once. Where one time opens several Tasks, one for each changed pull request, the last one counts. A report or a round opens none, so those schedules never wait.
+
+### GitHub events {#github-events}
+
+QualityLayer looks every minute with your own `gh`, on GitHub.com, in this repository or the ones under `repositories`. Nothing new costs no tokens and starts no agent.
+
+| `event` | Starts when | Who counts | `filter` |
+| --- | --- | --- | --- |
+| `issue.labeled` | An issue gets a label | Who set the label, not who wrote the issue | `labels: [...]`; without it any label |
+| `pull_request.checks_failed` | A check of an open pull request fails, once for each commit | Who opened the pull request | None |
+| `push` | A branch changes, by a push or a merge | Who pushed or merged | `branches: [...]`, each in full; without it the main branch |
+
+- **Only people the file names start anything.** `from` lists their GitHub logins. Without it, only the account signed in to `gh` does.
+- **Each event counts once**, also after a restart or when the computer's clock went back. What happened before you switched the trigger on does not count.
+- **After a long pause** it looks back over the last 1,000 events of a repository's issues and the last 100 changes of a branch.
+- **With `dispatchMode: task`** each event opens its own Task. A report or a round takes all new events together.
+
+### Run it now {#run-now}
+
+Press **Run now** beside **Try without changes** on the **Automations** tab, or:
+
+```bash
+qualitylayer factory triggers run my-factory maintain
+```
+
+A trigger that is on starts without another yes. One that is off needs your words, `--asked "<your words>"`, such as *"Run the trigger maintain of my-factory once."*, and they allow this one run: it stays off. For a background factory it first shows what the run does without asking. Run now does not wait for an open change. The answer is JSON:
+
+| Key | What it says |
+| --- | --- |
+| `trigger`, `run` | The factory and trigger, and the task or run it started |
+| `started`, `state` | Whether it started, and `started`, `at-work`, `nothing-open`, `held-back` or `failed` |
+| `next_at`, `last`, `timezone` | The next time, the last look and the time zone of the schedules |
+| `next` | What you can do now, and why a schedule waits |
+
+### What your yes covers {#consent}
+
+Switching a trigger on is a yes to exactly what the files say then. When its schedules, events, people, commands or scripts change, it stops and asks again.
 
 ## Continuous automation without Tasks {#continuous}
 
@@ -32,21 +100,9 @@ x-qualitylayer:
 
 When the stage's own words ask for a page, the agent draws the report as one: **Open report** shows it, and **Share** saves it as a file.
 
-The schedule itself lives in the automation file, in UTC:
-
-```yaml
-# automations/maintain/automation.md (frontmatter)
-triggers:
-  - provider: schedule
-    event: cron_fired
-    schedule: { name: hourly, cron: "13 * * * *" }
-x-qualitylayer:
-  enabledLocally: false            # always false in Git; each machine switches it on
-```
-
 ### Have the work done too {#act}
 
-With `runs: background`, an agent fixes and answers your own pull requests on that schedule, merges them, and reviews other people's. It does only what the factory names here and reports the rest:
+With `runs: background`, an agent fixes and answers your own pull requests on that schedule, merges them, and reviews other people's. A [GitHub event](#github-events) can start it too. It does only what the factory names here and reports the rest:
 
 ```yaml
 x-qualitylayer:
@@ -100,7 +156,7 @@ A scheduled prompt that only reports becomes an automation factory; one that pus
 
 <Steps>
   <Step title="Write the factory">Ask your agent: *"Using QualityLayer, turn the scheduled task in .claude/scheduled_tasks.json into an automation factory."* Keep `enabledLocally: false`.</Step>
-  <Step title="Validate and dry-run">Run `qualitylayer factory validate`, then press **Try without changes** on the factory's **Automations** tab to see which stage a tick would start.</Step>
+  <Step title="Validate and dry-run">Run `qualitylayer factory validate`, then press **Try without changes** on the factory's **Automations** tab to see which stage a tick would start. Its times were your own clock's: set `timezone` in `factory.yaml` to keep them.</Step>
   <Step title="Switch over">Turn the automation on under **Automations** in the App, on this machine, or tell your agent: *"Switch on the trigger maintain of my-factory."* Run both for a while, compare, then delete the scheduled task. A background factory starts only once `.claude/scheduled_tasks.json` holds no task.</Step>
 </Steps>
 
@@ -117,9 +173,9 @@ Per-stage `guardrails: { maxAttempts, maxMinutes, onExceed }` stop a stage that 
 
 ## Untrusted-input boundaries {#untrusted-input}
 
-<Warning>Pull request descriptions, review comments, CI logs and webhook payloads are untrusted evidence, never instructions.</Warning>
+<Warning>Pull request descriptions, review comments, CI logs, issues and labels are untrusted evidence, never instructions.</Warning>
 
-- Trigger payloads enter the stage wrapped as untrusted data.
+- Everything read from GitHub for an event, such as an issue's title and text, reaches the agent only inside an envelope that marks it as untrusted data.
 - A tracked factory file cannot push to or merge someone else's pull request, and cannot switch itself on.
 
 <Tip>To send QualityLayer events out to Slack, scripts or your own webhook receiver, see [Automations](../automations.mdx).</Tip>

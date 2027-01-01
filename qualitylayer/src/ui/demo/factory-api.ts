@@ -30,11 +30,12 @@ import {
 } from "./factory-catalog.ts"
 import { demoComponentsApi } from "./factory-components.ts"
 import { demoFactoryDrafts } from "./factory-draft.ts"
-import { demoAutomations, demoRuns, switchDemoAutomation } from "./factory-runs.ts"
+import { demoAutomation, demoAutomations, demoRuns, switchDemoAutomation } from "./factory-runs.ts"
 import { demoGitOf, saveDemoFactory, savedDemoFile, savedDemoSpec } from "./factory-saved.ts"
 import { demoStandardDefaultsApi } from "./factory-standard-defaults.ts"
 import { fileBefore, specBefore } from "./factory-typed.ts"
 import { PROJECTS } from "./fixtures.ts"
+import { withDemoTimes } from "./pr-rounds.ts"
 
 export {
   DEMO_REPO_FACTORIES,
@@ -191,11 +192,22 @@ export const demoFactoryApi: FactoryBrowserApi = {
     )
     return { runs }
   },
-  automations: async (ref) => ({
-    items: demoAutomations(ref.factoryId),
-  }),
+  automations: async (ref) => {
+    const spec = await specFor(ref.projectId, ref.factoryId)
+    return { items: demoAutomations(ref.factoryId).map((each) => withDemoTimes(each, spec)) }
+  },
   setAutomationEnabled: async (ref, automationId, enabled) =>
-    switchDemoAutomation(ref.factoryId, automationId, enabled),
+    withDemoTimes(
+      switchDemoAutomation(ref.factoryId, automationId, enabled),
+      await specFor(ref.projectId, ref.factoryId),
+    ),
+  runAutomation: async (ref, automationId) => ({
+    result: { started: true, run: "demo-run-now", state: "started" },
+    item: withDemoTimes(
+      demoAutomation(ref.factoryId, automationId),
+      await specFor(ref.projectId, ref.factoryId),
+    ),
+  }),
   testTrigger: async (ref, automationId) => {
     const { automations } = await specFor(ref.projectId, ref.factoryId)
     const target = automations[automationId]?.target

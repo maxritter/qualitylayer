@@ -8,6 +8,7 @@ import type {
   LocalAutomationRuntimeState,
 } from "../../factory-contracts.ts"
 import { readConfig } from "../config.ts"
+import { githubEventOf } from "./github-event-names.ts"
 import { resolveContainedPath } from "./paths.ts"
 
 type Overlap = Omit<NonNullable<LocalAutomationRuntimeState["overlapWarning"]>, "resolution">
@@ -28,7 +29,10 @@ const mayDoubleClaudeTasks = (automation: FactoryAutomationDef): boolean =>
 /** Whether it could double legacy pull-request watching (`pullRequests.watch`). */
 const mayDoublePrWatch = (automation: FactoryAutomationDef): boolean =>
   automation.dedupeAgainst?.includes("standard-pr-watch") ||
-  automation.triggers.some((t) => t.provider === "github" || t.provider === "bitbucket")
+  automation.triggers.some(
+    // An event of GitHub starts something once, and only for the people its file names.
+    (t) => (t.provider === "github" || t.provider === "bitbucket") && githubEventOf(t) === null,
+  )
 
 /** The tasks in the file: a list alone, or under `tasks`. */
 function scheduledTasks(parsed: unknown): readonly unknown[] {

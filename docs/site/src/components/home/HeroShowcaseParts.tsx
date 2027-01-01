@@ -4,8 +4,8 @@ import { STEP_ICONS } from "@/lib/step-icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { Theme } from "@/hooks/useTheme";
-import { STEP_OF_CHAPTER, STEPS, WHO, WORKFLOW_STEPS } from "@/lib/steps";
-import { CHAPTERS, frameAt, shotSrc, stillFrame, type Frame } from "@/lib/showcase";
+import { FACTORY, STEPS, WHO, WORKFLOW_STEPS } from "@/lib/steps";
+import { CHAPTERS, frameAt, shotSrc, stillFrame, type Frame, type Point } from "@/lib/showcase";
 import type { ShowcasePlayer } from "@/lib/showcase-player";
 
 /** The App demo on this site: the payments task from request to merged pull request, with a guide. */
@@ -13,9 +13,12 @@ export const LIVE_DEMO = "/app-demo/?story&guide";
 
 /** The first chapter of a workflow step. */
 export const chapterOfStep = (step: number) =>
-  Math.max(0, CHAPTERS.findIndex((c) => STEP_OF_CHAPTER[c.id] === WORKFLOW_STEPS[step]?.id));
+  Math.max(0, CHAPTERS.findIndex((c) => c.id === WORKFLOW_STEPS[step]?.id));
 
-type Parts = { moving: HTMLDivElement; origin: HTMLDivElement; a: HTMLImageElement; b: HTMLImageElement; hl: HTMLDivElement; ripple: HTMLDivElement; cursor: HTMLDivElement };
+type Parts = { a: HTMLImageElement; b: HTMLImageElement; hl: HTMLDivElement; ripple: HTMLDivElement; cursor: HTMLDivElement };
+
+/** A point of the window as the capture's own percentages, which count its 50 px frame (minimal.css, .hs-layer). */
+const inCapture = ({ x, y }: Point) => `${(((x / 100) * 2564 + 50) / 2664) * 100}% ${(((y / 100) * 1564 + 50) / 1664) * 100}%`;
 
 function paint(cam: HTMLDivElement, p: Parts, f: Frame, theme: Theme, cursor: boolean) {
   cam.style.setProperty("--s", f.view.s.toFixed(4));
@@ -26,16 +29,7 @@ function paint(cam: HTMLDivElement, p: Parts, f: Frame, theme: Theme, cursor: bo
   if (p.a.getAttribute("src") !== from) p.a.src = from;
   if (p.b.getAttribute("src") !== to) p.b.src = to;
   p.b.style.opacity = f.fade.toFixed(3);
-  p.moving.hidden = p.origin.hidden = !f.drag;
-  if (f.drag) {
-    const { card: { x, y, w, h }, dx, dy } = f.drag;
-    const image = p.moving.firstElementChild as HTMLImageElement;
-    if (image.getAttribute("src") !== to) image.src = to;
-    const mask = `inset(${y}% ${100 - x - w}% ${100 - y - h}% ${x}% round 8px)`;
-    p.origin.style.clipPath = p.moving.style.clipPath = mask;
-    p.moving.style.transform = `translate(${dx}%, ${dy}%)`;
-  }
-  p.hl.style.boxShadow = f.drag ? "0 6px 18px #0005" : "";
+  p.b.style.clipPath = f.typed ? `polygon(${f.typed.map(inCapture).join(",")})` : "";
   const cu = p.cursor.style;
   cu.display = cursor ? "" : "none";
   cu.left = `${f.cursor.x}%`;
@@ -75,12 +69,8 @@ export function Stage({ player, theme }: { player: ShowcasePlayer; theme: Theme 
   const set = <K extends keyof Parts>(key: K) => (node: Parts[K] | null) => { if (node) parts.current[key] = node; };
   return (
     <div className="hs-cam" ref={cam} aria-hidden="true">
-      <img className="hs-layer" ref={set("a")} alt="" src={shotSrc("plan", theme)} />
-      <img className="hs-layer" ref={set("b")} alt="" src={shotSrc("plan", theme)} />
-      <div hidden ref={set("origin")} style={{ position: "absolute", inset: 0, background: "var(--ql-surface-2)" }} />
-      <div hidden ref={set("moving")} style={{ position: "absolute", inset: 0 }}>
-        <img className="hs-layer" src={shotSrc("board-idea", theme)} alt="" />
-      </div>
+      <img className="hs-layer" ref={set("a")} alt="" src={shotSrc("factory", theme)} />
+      <img className="hs-layer" ref={set("b")} alt="" src={shotSrc("factory", theme)} />
       <div className="hs-hl" ref={set("hl")} />
       <div className="hs-ripple" ref={set("ripple")} />
       <div className="hs-cursor" ref={set("cursor")}>
@@ -90,14 +80,14 @@ export function Stage({ player, theme }: { player: ShowcasePlayer; theme: Theme 
   );
 }
 
-/** Under the enlarged stage: who acts in the step playing and what it does, the pull request after Verify. */
+/** Under the enlarged stage: who acts now and what happens: the factory, the step playing, then the pull request. */
 function Caption({ player }: { player: ShowcasePlayer }) {
   const line = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     let shown = "";
     return player.attach((tick) => {
       const id = tick.still === null ? frameAt(tick.time).caption : stillFrame(tick.still).caption;
-      const step = id === "board" ? { who: "you" as const, line: "Drag an idea to With agents to start planning" } : STEPS.find((s) => s.id === STEP_OF_CHAPTER[id]);
+      const step = id === "factory" ? FACTORY : STEPS.find((s) => s.id === id);
       if (!step || !line.current || id === shown) return;
       shown = id;
       line.current.dataset.who = step.who;
@@ -105,7 +95,7 @@ function Caption({ player }: { player: ShowcasePlayer }) {
       line.current.querySelector("span")!.textContent = step.line;
     });
   }, [player]);
-  return <p className="hs-caption" ref={line} data-who="you"><b>{WHO.you}</b><span>{STEPS[0].line}</span></p>;
+  return <p className="hs-caption" ref={line} data-who="you"><b>{WHO.you}</b><span>{FACTORY.line}</span></p>;
 }
 
 export function PauseButton({ player }: { player: ShowcasePlayer }) {
@@ -123,7 +113,7 @@ export function ShowcaseCard({ player, theme, step, open, onOpenChange, opener }
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent aria-modal="true" className="hs-card" showCloseButton={false} onCloseAutoFocus={(event) => { event.preventDefault(); opener.current?.focus(); }}>
         <div className="hs-card-head">
-          <DialogTitle>The three steps in the App</DialogTitle>
+          <DialogTitle>A factory as code, and a task on it</DialogTitle>
           <Button asChild size="xl"><a href={LIVE_DEMO}><SquarePlay size={18} aria-hidden="true" />Try it yourself<ArrowRight size={16} aria-hidden="true" /></a></Button>
           <DialogClose asChild><Button type="button" variant="outline" size="xl" aria-label="Close the walkthrough"><X size={18} aria-hidden="true" />Close</Button></DialogClose>
         </div>
@@ -144,7 +134,7 @@ export function ShowcaseCard({ player, theme, step, open, onOpenChange, opener }
             );
           })}
         </ol>
-        <DialogDescription className="hs-card-note">The fictional payments example, a slow bank that charges customers twice, from Board to the pull request. In the demo you click through it yourself. <a href="https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2027010101.mp4" target="_blank" rel="noopener noreferrer">Watch as video</a>.</DialogDescription>
+        <DialogDescription className="hs-card-note">The fictional payments example, a slow bank that charges customers twice, from its factory to the pull request. In the demo you click through it yourself. <a href="https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2027010101.mp4" target="_blank" rel="noopener noreferrer">Watch as video</a>.</DialogDescription>
       </DialogContent>
     </Dialog>
   );

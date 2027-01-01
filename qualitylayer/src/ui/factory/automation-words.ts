@@ -1,6 +1,7 @@
 // What an automation says about itself: when it runs, how its last check went, and what holds it.
+import { timeWords, zoneWords } from "../../core/factory-runtime/schedule-words.ts"
 import type { LocalAutomationRuntimeState } from "../../factory-contracts.ts"
-import { formatTimeOnlyLocal, plural } from "./factory-format.ts"
+import { plural } from "./factory-format.ts"
 
 export function humanMissedPolicy(missed: string): string {
   switch (missed) {
@@ -77,7 +78,7 @@ const OUTCOME_WORDS: Partial<
 
 const activeWords = ({ nextRunAt, timezone }: LocalAutomationRuntimeState): string =>
   nextRunAt
-    ? `Active · next ${formatTimeOnlyLocal(nextRunAt, timezone)} ${timezone}`
+    ? `Active · next ${timeWords(nextRunAt, timezone)}, ${zoneWords(timezone)}`
     : "Active on this computer"
 
 export function automationStatusText(state: LocalAutomationRuntimeState | undefined): string {

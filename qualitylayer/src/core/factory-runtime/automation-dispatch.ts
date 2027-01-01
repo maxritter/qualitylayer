@@ -5,6 +5,7 @@ import type { FactoryAutomationDef, FactoryRef } from "../../factory-contracts.t
 import type { PrDeltaItem } from "./forge-pr-delta.ts"
 import type { FrozenCopy } from "./local-state-shape.ts"
 import type { StageWork } from "./round-work.ts"
+import { changeSchedulerEntry } from "./scheduler-state.ts"
 
 export type InboundDispatchCallback = (input: {
   ref: FactoryRef
@@ -21,10 +22,20 @@ export type InboundDispatchCallback = (input: {
   frozen?: FrozenCopy
   /** For a round: what the trigger saw change, marked as data. */
   changes?: string
-}) => Promise<void>
+  /** What a task for it is called, behind the trigger's name. */
+  title?: string
+  /** A schedule's next time waits for the change this opens. */
+  waitedFor?: boolean
+}) => Promise<unknown>
+
+/** What a dispatch made: the task and its run. */
+export type Dispatched = { task: string; run: string }
 
 /** Why nothing starts for now, though nothing is wrong: the trigger waits instead of failing. */
 export class HeldBack extends Error {}
+
+/** A start that failed once its task was there: what it was for counts as taken up. */
+export class StartedInPart extends Error {}
 
 /** The factory as it is now, pinned for the task an automation starts, and the checkout it starts in. */
 export async function pinnedLaunch(ctx: Ctx, input: Parameters<InboundDispatchCallback>[0]) {
@@ -67,7 +78,7 @@ export async function pinnedLaunch(ctx: Ctx, input: Parameters<InboundDispatchCa
 export async function dispatchInboundAutomationTask(
   ctx: Ctx,
   input: Parameters<InboundDispatchCallback>[0],
-): Promise<void> {
+): Promise<Dispatched> {
   if (input.work) {
     const [{ startRound }, { roundParts }] = await Promise.all([
       import("./round.ts"),
@@ -79,16 +90,20 @@ export async function dispatchInboundAutomationTask(
     throw Error("Run-log automations cannot create tasks")
   const { repoCtx, repo, factory, factoryRun } = await pinnedLaunch(ctx, input)
   const { createTask } = await import("../task/store.ts")
-  const title = input.prDelta
-    ? `PR #${input.prDelta.number}: ${input.prDelta.title}`
-    : `${input.automation.id} (${input.eventKey})`
+  const { automation, prDelta, eventKey } = input
+  const title = prDelta
+    ? `PR #${prDelta.number}: ${prDelta.title}`
+    : `${automation.id}: ${input.title ?? eventKey}`
   // A pull request's title is its author's words: the agent reads it inside the envelope only.
-  const about = input.prDelta ? `${input.automation.id}: PR #${input.prDelta.number}` : title
-  await createTask(repoCtx, repo, `${about}\n\n${input.untrustedEnvelope}`, {
+  const about = prDelta ? `${automation.id}: PR #${prDelta.number}` : title
+  const { slug } = await createTask(repoCtx, repo, `${about}\n\n${input.untrustedEnvelope}`, {
     title,
     answers: "app",
     approvals: "app",
     factory,
     factoryRun,
   })
+  if (input.waitedFor)
+    await changeSchedulerEntry(ctx, input.ref, automation.id, (kept) => ({ ...kept, opened: slug }))
+  return { task: slug, run: factoryRun.runId }
 }

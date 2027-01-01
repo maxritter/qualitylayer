@@ -15,6 +15,8 @@ export const ROUND_COPIES = "round-copies"
 
 /** A checkout on another branch or an unplugged disk comes back; past this a trigger's copy goes. */
 const UNUSED_MS = 14 * 24 * 3_600_000
+/** The copy for one round now is made right before that round starts. */
+const ONCE_MS = 3_600_000
 /** Making one of a large repository takes its time. */
 const WAIT_MS = 5 * 60_000
 
@@ -39,7 +41,9 @@ async function inUse(ctx: Ctx, projectId: string, ticked: boolean): Promise<Set<
     round?.copy && recordLiveness(round) !== "dead" ? [round.copy] : [],
   )
   for (const [checkoutId, { automations }] of Object.entries(checkouts))
-    for (const [name, { enabledLocally, frozen }] of Object.entries(automations)) {
+    for (const [name, { enabledLocally, frozen, once }] of Object.entries(automations)) {
+      // Until its round holds it itself.
+      if (once && ctx.clock.now() - once.at < ONCE_MS) used.push(once.id)
       if (!enabledLocally || !frozen) continue
       const seen = Math.max(frozen.at, entries[`${checkoutId}::${name}`]?.lastTickAt ?? 0)
       if (!ticked || ctx.clock.now() - seen < UNUSED_MS) used.push(frozen.id)

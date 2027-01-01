@@ -1650,7 +1650,7 @@
                 "event": "cron_fired",
                 "schedule": {
                   "name": "hourly",
-                  "cronUtc": "13 * * * *"
+                  "cron": "13 * * * *"
                 }
               }
             ],

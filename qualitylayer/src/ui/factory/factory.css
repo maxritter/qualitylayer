@@ -1004,6 +1004,18 @@
   border-top: 0;
 }
 
+.fac-card-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .fac-card-row:has(.fac-card-actions) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .fac-table-wrap {
   overflow-x: auto;
 }

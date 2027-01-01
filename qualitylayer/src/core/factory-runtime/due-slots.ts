@@ -1,14 +1,9 @@
-// What a persisted UTC watermark says after sleep or downtime: whether an automation fires now.
+// What the times of an automation's schedules come to after sleep or downtime: whether it starts now.
 
-import {
-  MINUTE_MS,
-  matchesCronMinute,
-  nextUtcOccurrence,
-  type ParsedUtcCron,
-  parseUtcCron,
-} from "./utc-cron.ts"
+import { nextOccurrence, occurrences, parseCron } from "./cron.ts"
+import { MINUTE_MS } from "./zone-clock.ts"
 
-export type WatermarkResult = {
+export type DueSlots = {
   shouldFire: boolean
   dueSlotUtcMs: number | null
   coalescedCount: number
@@ -17,10 +12,7 @@ export type WatermarkResult = {
   nextRunAt: number | null
 }
 
-function noFire(
-  nextRunAt: number | null,
-  overrides: Partial<WatermarkResult> = {},
-): WatermarkResult {
+function noFire(nextRunAt: number | null, overrides: Partial<DueSlots> = {}): DueSlots {
   return {
     shouldFire: false,
     dueSlotUtcMs: null,
@@ -32,16 +24,31 @@ function noFire(
   }
 }
 
-function scanCronSlots(cron: ParsedUtcCron, lastWatermarkUtcMs: number, nowMs: number): number[] {
-  // Cap scan window to 7 days of missed minutes so long sleeps stay O(10k) fast.
-  const scanStart = Math.max(lastWatermarkUtcMs, nowMs - 7 * 24 * 60 * MINUTE_MS)
-  const firstMinute = Math.floor(scanStart / MINUTE_MS) * MINUTE_MS + MINUTE_MS
-  const endMinute = Math.floor(nowMs / MINUTE_MS) * MINUTE_MS
-  const matched: number[] = []
-  for (let t = firstMinute; t <= endMinute; t += MINUTE_MS) {
-    if (matchesCronMinute(cron, new Date(t))) matched.push(t)
+/** The schedules of one automation, in the time zone they are written in. */
+export type Schedules = { crons: readonly string[]; timezone: string }
+
+/** However long the computer slept: no slot older than this is looked at. */
+const OLDEST_MS = 7 * 24 * 60 * MINUTE_MS
+
+/** Every slot of any schedule since then, oldest first; two that fall together are one. */
+function slotsSince({ crons, timezone }: Schedules, last: number, nowMs: number): number[] {
+  const since = Math.max(last, nowMs - OLDEST_MS)
+  const found = new Set<number>()
+  for (const expr of crons) {
+    const cron = parseCron(expr)
+    if (!cron) continue
+    for (const slot of occurrences(cron, timezone, since)) {
+      if (slot > nowMs) break
+      found.add(slot)
+    }
   }
-  return matched
+  return [...found].sort((a, b) => a - b)
+}
+
+/** The next time any of them is due; null when none ever is. */
+export function nextSlot({ crons, timezone }: Schedules, after: number): number | null {
+  const next = crons.flatMap((expr) => nextOccurrence(expr, timezone, after) ?? [])
+  return next.length > 0 ? Math.min(...next) : null
 }
 
 function filterFreshSlots(
@@ -61,7 +68,7 @@ function filterFreshSlots(
 }
 
 type FiredSlots = Pick<
-  WatermarkResult,
+  DueSlots,
   "shouldFire" | "dueSlotUtcMs" | "coalescedCount" | "expiredSkipped"
 >
 
@@ -88,38 +95,31 @@ function oneCatchUp(freshSlots: readonly number[]): FiredSlots {
 }
 
 /**
- * Evaluate persisted UTC watermark across sleep/downtime:
- * - Ignores backwards clock rollbacks (`nowMs < watermarkUtcMs`) without duplicate fire.
- * - Drops slots older than `maxLatenessSeconds`.
- * - Coalesces missed valid slots to at most 1 catch-up when `missed === "coalesce"`.
+ * What is due since the last look, across sleep and downtime:
+ * - A clock that went back starts nothing a second time.
+ * - Slots older than `maxLatenessSeconds` are dropped.
+ * - Of several missed ones at most one starts when `missed === "coalesce"`.
  */
-export function evaluateUtcWatermark(input: {
-  cronExpr: string
+export function dueSlots(input: {
+  schedules: Schedules
   lastWatermarkUtcMs: number
   nowMs: number
   missed: "coalesce" | "skip"
   maxLatenessSeconds?: number
-}): WatermarkResult {
-  if (input.nowMs < input.lastWatermarkUtcMs) {
-    return noFire(nextUtcOccurrence(input.cronExpr, input.lastWatermarkUtcMs), {
-      clockRollback: true,
-    })
-  }
-  const cron = parseUtcCron(input.cronExpr)
-  if (!cron) return noFire(null)
-  const matchedSlots = scanCronSlots(cron, input.lastWatermarkUtcMs, input.nowMs)
-  const nextRunAt = nextUtcOccurrence(input.cronExpr, input.nowMs)
-  if (matchedSlots.length === 0) return noFire(nextRunAt)
-
+}): DueSlots {
+  const { schedules, lastWatermarkUtcMs, nowMs } = input
+  if (nowMs < lastWatermarkUtcMs)
+    return noFire(nextSlot(schedules, lastWatermarkUtcMs), { clockRollback: true })
+  const nextRunAt = nextSlot(schedules, nowMs)
   const { freshSlots, expiredSkipped } = filterFreshSlots(
-    matchedSlots,
-    input.nowMs,
+    slotsSince(schedules, lastWatermarkUtcMs, nowMs),
+    nowMs,
     input.maxLatenessSeconds,
   )
   if (freshSlots.length === 0) return noFire(nextRunAt, { expiredSkipped })
 
   const fired =
-    input.missed === "skip" ? currentSlotOnly(freshSlots, input.nowMs) : oneCatchUp(freshSlots)
+    input.missed === "skip" ? currentSlotOnly(freshSlots, nowMs) : oneCatchUp(freshSlots)
   return {
     ...fired,
     expiredSkipped: expiredSkipped + fired.expiredSkipped,

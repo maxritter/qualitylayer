@@ -18,7 +18,7 @@ import { userMessages } from "../task/session-proof.ts"
 import { readSessionRecords } from "../task/session-proof-records.ts"
 import { asObject, type UserMessageProof } from "../task/session-proof-types.ts"
 import { type Subject, taskOfCaller } from "./asked-about.ts"
-import { mentions, namesIt, ownNames, shortName } from "./names-in-words.ts"
+import { mentions, namesIt, ownNames, type Says, saysIt, shortName } from "./names-in-words.ts"
 import { type CallerSession, HELPER, refuse, sessionCaller, UNKNOWN } from "./session-caller.ts"
 import { typedByApp } from "./typed-by-app.ts"
 
@@ -34,7 +34,7 @@ export type Wish = {
   what: string
   about?: Subject
   /** For what then runs without the person: the quote itself holds a word of each group, as `such` does. */
-  says?: { each: readonly (readonly string[])[]; such: string }
+  says?: Says & { such: string }
   /** When the decision opened: only words from after it count, however long ago that was. */
   since?: number
   /** When the session it is about began: older words count only as the person's last message. */
@@ -99,8 +99,7 @@ function lacking(quote: string, { what, says }: Wish): string | null {
   const such = says ? ` They can type for example: ${says.such}` : ""
   if (quote === "")
     return `Only the person ${what}. Once they ask you to in this chat, run it again with --asked "<their exact words>".${such}`
-  const holds = (names: readonly string[]) => names.some((name) => mentions(quote, name))
-  return !says || says.each.every(holds)
+  return !says || saysIt(quote, says)
     ? null
     : `These words do not say so. Only the person ${what}: ask them to say it in this chat.${such}`
 }

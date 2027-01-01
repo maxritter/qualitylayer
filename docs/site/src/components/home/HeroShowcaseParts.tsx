@@ -144,7 +144,7 @@ export function ShowcaseCard({ player, theme, step, open, onOpenChange, opener }
             );
           })}
         </ol>
-        <DialogDescription className="hs-card-note">The fictional payments example, a slow bank that charges customers twice, from Board to the pull request. In the demo you click through it yourself. <a href="https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026123101.mp4" target="_blank" rel="noopener noreferrer">Watch as video</a>.</DialogDescription>
+        <DialogDescription className="hs-card-note">The fictional payments example, a slow bank that charges customers twice, from Board to the pull request. In the demo you click through it yourself. <a href="https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2027010101.mp4" target="_blank" rel="noopener noreferrer">Watch as video</a>.</DialogDescription>
       </DialogContent>
     </Dialog>
   );

@@ -155,6 +155,9 @@ export function StagePage(props: StagePageProps): ReactElement {
   const decided = decidedRows(task, live !== undefined && !closed && !approvesOutside(task))
   useSelectionMark(root, closed || view.body !== "list" ? undefined : live)
   const preparing = view.surface === "plan" ? planPreparation(task, document) : undefined
+  // What was asked stands over the first step, where nothing else says yet what this is about.
+  const first = task.factoryRun?.pinnedSpec.blueprint.stageOrder[0] === view.key
+  const asked = preparing?.request ?? (first ? task.request : undefined)
   const markdown = markdownOf(props, text, preparing !== undefined)
   const tools = (shown: ShownPage | null, draw: DrawTools) => (
     <StopTools
@@ -227,8 +230,8 @@ export function StagePage(props: StagePageProps): ReactElement {
             </>
           ),
           lines: memory,
-          banner: preparing?.request ? (
-            <OriginalRequest key={task.id} request={preparing.request} ticket={task.ticket} />
+          banner: asked ? (
+            <OriginalRequest key={task.id} request={asked} ticket={task.ticket} />
           ) : (
             frame.banner
           ),

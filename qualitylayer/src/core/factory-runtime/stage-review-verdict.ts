@@ -8,8 +8,10 @@ import type {
   FactoryReviewDef,
   FindingSeverity,
   QlCheckFinding,
+  ResolvedFactoryRun,
   StageAttemptRecord,
 } from "../../factory-contracts.ts"
+import { AGENT_NAMES } from "../agents/ids.ts"
 import { entriesOf, NO_VERDICT, readAnswer } from "../done/answer.ts"
 import { keepLines } from "../done/reviews-record.ts"
 import { endReview } from "../review/cross-runs.ts"
@@ -26,6 +28,16 @@ type Assigned = {
   review: FactoryReviewDef
   /** The stage still runs: its reviews are still read. */
   open: boolean
+  /** The agent this review was meant for, where another one reads in its place. */
+  insteadOf?: string
+}
+
+/** A review named after an agent never reads as that agent's when it gave no answer. */
+function placeTaken(run: ResolvedFactoryRun, review: FactoryReviewDef, by: string | undefined) {
+  const agentOf = (worker: string | undefined) => run.bindings[worker ?? ""]?.resolvedAgent
+  const meant = agentOf(review.worker)
+  const reader = by ?? agentOf(run.pinnedSpec.blueprint.foreman)
+  return meant && reader && meant !== reader ? { insteadOf: AGENT_NAMES[meant] } : {}
 }
 
 /** The stage review an assignment names in this task's run; null when it names none. */
@@ -34,8 +46,10 @@ export async function assignedReview(ctx: Ctx, task: Task, id: string): Promise<
   for (const attempt of run?.attempts ?? []) {
     const assignment = attempt.reviewAssignments?.find((each) => each.id === id)
     const review = assignment && run?.pinnedSpec.reviews[assignment.reviewId]
-    if (assignment && review)
-      return { assignment, attempt, review, open: attempt.attemptId === run?.executingAttemptId }
+    if (run && assignment && review) {
+      const open = attempt.attemptId === run.executingAttemptId
+      return { assignment, attempt, review, open, ...placeTaken(run, review, assignment.by) }
+    }
   }
   return null
 }
@@ -107,7 +121,7 @@ function findingOf(entry: VerdictEntry, index: number): QlCheckFinding {
 
 /** The review's record from its reviewer's lines: only a blocking finding fails it. */
 function recordFrom(
-  { review, assignment }: Assigned,
+  { review, assignment, insteadOf }: Assigned,
   entries: readonly VerdictEntry[],
   now: number,
   by: string | undefined,
@@ -132,6 +146,7 @@ function recordFrom(
         ? "No findings"
         : `${findings.length} ${findings.length === 1 ? "finding" : "findings"}${blocking > 0 ? "" : ", none blocks"}`,
     ...(reason ? { reason } : {}),
+    ...(insteadOf ? { insteadOf } : {}),
     durationMs: Math.max(0, now - assignment.at),
     findings,
   }

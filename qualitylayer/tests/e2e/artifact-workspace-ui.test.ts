@@ -306,8 +306,11 @@ async function reviewConcurrentEdit() {
     await webExpect(page.getByTestId("edit-count")).toHaveText(/\b1 comment$/)
     await page.getByTestId("edit-done").click()
     await until(() => typedText(typed).includes(request))
-    const listed = await cockpit.json(`${path}/feedback/review`)
-    const [thread] = listed.threads as CommentThread[]
+    // The comment is saved once the agent has it.
+    const saved = async () =>
+      (await cockpit.json(`${path}/feedback/review`)).threads as CommentThread[]
+    await webExpect.poll(async () => (await saved()).length).toBe(1)
+    const [thread] = await saved()
     expect(thread?.comments[0]?.artifactRevision).toBe(original)
     expect(typedText(typed)).not.toContain("Artifact comment IDs")
     expect(typedText(typed)).not.toContain(thread?.id ?? "missing-comment-id")

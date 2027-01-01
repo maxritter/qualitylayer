@@ -7,9 +7,13 @@ import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { clockWords } from "../progress/work-facts.ts"
 import type { BuildNow } from "./build-now.ts"
 
-/** The first sentence leads; what the agent said beyond it is text below. */
+const quoteIsOpen = (text: string): boolean =>
+  text.split('"').length % 2 === 0 || text.lastIndexOf("“") > text.lastIndexOf("”")
+
+/** The first sentence leads; what the agent said beyond it is text below. A quote is never cut in two. */
 function firstSentence(said: string): [lead: string, rest: string] {
-  const end = /\.(?=\s+\p{Lu})/u.exec(said)
+  const ends = said.matchAll(/\.(?=\s+\p{Lu})/gu)
+  const end = ends.find(({ index }) => !quoteIsOpen(said.slice(0, index)))
   return end
     ? [said.slice(0, end.index), said.slice(end.index + 1).trim()]
     : [said.replace(/\.$/, ""), ""]

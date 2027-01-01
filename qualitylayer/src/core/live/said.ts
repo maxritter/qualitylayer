@@ -42,7 +42,8 @@ export function firstWords(text: string): string {
     .replace(/:$/, ".")
   let shown = ""
   for (const sentence of line.split(/(?<=[.!?])\s+(?=[\p{Lu}\d`“"*])/u)) {
-    if (OWN_WAY.test(sentence)) continue
+    // What follows such a sentence rests on it, and alone would say nothing.
+    if (OWN_WAY.test(sentence)) break
     const longer = shown === "" ? sentence : `${shown} ${sentence}`
     if (longer.length > LINE_MAX) break
     shown = longer

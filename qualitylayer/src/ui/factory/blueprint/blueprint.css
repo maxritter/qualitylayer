@@ -2,22 +2,3 @@
 .fac-canvas-wrap .fac-bp[data-side] {
   padding-right: 96px;
 }
-.fac-bp-epill[data-way] {
-  display: block;
-  max-width: 220px;
-  overflow: hidden;
-  border-color: var(--ql-accent);
-  color: var(--ql-accent);
-  line-height: 20px;
-  text-overflow: ellipsis;
-}
-/* Beside the stages there is room for a few words; the title and the panel say the rest. */
-.fac-bp-epill[data-way="side"] {
-  max-width: 96px;
-}
-.fac-bp-edge[data-way] {
-  stroke: var(--ql-accent);
-}
-.fac-bp-arrow[data-way] {
-  fill: var(--ql-accent);
-}

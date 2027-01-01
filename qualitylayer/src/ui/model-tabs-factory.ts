@@ -68,12 +68,21 @@ function attemptTone(
 
 export function buildFactoryStageTabs(task: TaskDetail, run: ResolvedFactoryRun): StageTab[] {
   const { stages, stageOrder } = run.pinnedSpec.blueprint
-  return stageOrder.flatMap((stageId): StageTab[] => {
+  const reached = new Set(run.attempts.map(({ stageId }) => stageId))
+  const furthest = stageOrder.findLastIndex((stageId) => reached.has(stageId))
+  const now = stageOrder.indexOf(run.executingStageId ?? "")
+  return stageOrder.flatMap((stageId, at): StageTab[] => {
     const stage = stages[stageId]
     if (!stage) return []
     const latest = run.attempts.filter((a) => a.stageId === stageId).at(-1)
     const executing = run.executingStageId === stageId
-    const { tone, state, skipped } = attemptTone(latest, executing, run.pinnedSpec)
+    // The work went past it on a shorter way.
+    const passedBy = latest === undefined && !executing && at < furthest
+    // Sent back, the work comes through here once more: an earlier round's result is no result yet.
+    const again = now !== -1 && at > now && latest !== undefined
+    const { tone, state, skipped } = passedBy
+      ? ATTEMPT_TONES.skipped
+      : attemptTone(again ? undefined : latest, executing, run.pinnedSpec)
     const hasHumanGate = stage.gateOrder.length > 0
     const round = latest?.visit
     return [

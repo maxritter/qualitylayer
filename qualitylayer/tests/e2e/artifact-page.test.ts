@@ -249,8 +249,7 @@ async function compareFolderVisits(page: Page) {
   await Bun.write(index, html.replace("<h1>Checkout<", "<h1>Pay for your order<"))
   await page.waitFor(`${current}?.srcdoc.includes('<h1>Pay for your order</h1>')`)
   const chip = "document.querySelector('[data-testid=artifact-change-chip] b')?.textContent"
-  await page.waitFor(chip)
-  expect(await page.evaluate<string>(chip)).toBe("1 change")
+  await page.waitFor(`${chip} === "1 change"`)
   // The agent's change note is a version of its own that looks the same: no visit to compare with.
   const note = ["--changed", "Clearer heading", "--task", id.split("~")[1] ?? ""]
   expect((await repo.run(["artifact", "show", "review-checkout", ...note])).json.ok).toBe(true)

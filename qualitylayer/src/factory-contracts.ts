@@ -1439,6 +1439,8 @@ export type ComponentCheckRecord = {
   outputs?: Readonly<Record<string, string>>
   /** Not run because the running product did not start; asked for again once it runs. */
   waitsFor?: "environment"
+  /** The agent a review was meant for, by name, where another one read in its place. */
+  insteadOf?: string
 }
 
 /** A check someone switched off: it settles like one that was not needed, and its summary says it did not run. */

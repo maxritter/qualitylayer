@@ -543,7 +543,7 @@ describe("independent review by the other agent", () => {
     expect(await Bun.file(join(repo.repo, change)).text()).toContain("+export const total = 1")
 
     // On changed code Codex fails: one review goes to the agent's helper, one to the agent its worker
-    // names for that, and one is not run.
+    // names for that, and the one that was left is not asked for again.
     await fakeCodex("fail")
     await Bun.write(join(repo.repo, "app.ts"), "export const total = 2\n")
     await repo.run(["done"])
@@ -557,12 +557,13 @@ describe("independent review by the other agent", () => {
     const { checkRecords } = await attempt()
     expect(checkRecords?.find((r) => r.stepId === "other")).toMatchObject({
       outcome: "unavailable",
-      reason: expect.stringContaining("Codex stopped with an error"),
+      reason: "Two read it already.",
     })
     expect(again.json.start).toHaveLength(1)
     await repo.run(["gate", "wait"])
     expect((await attempt()).checkRecords?.find((r) => r.stepId === "backed")).toMatchObject({
       outcome: "passed",
+      insteadOf: "Codex",
       reason: expect.stringContaining(
         "Reviewed by: Antigravity (gemini-4-neon-high), because Codex stopped with an error",
       ),

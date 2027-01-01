@@ -12,18 +12,19 @@ import { stageText } from "./stage-text.ts"
 
 type Done = { stage: FactoryStageDef; attempt: StageAttemptRecord }
 
-/** The last round of each step that is done before this one, in the order they ended. */
+/** The last round of each step that stands before this one, in the order they ended. */
 function doneBefore({ run, stage, attempt }: FactoryPlace): Done[] {
-  const { stages } = run.pinnedSpec.blueprint
+  const { stages, stageOrder } = run.pinnedSpec.blueprint
+  // Sent back, the steps after this one are still to come, whatever they said the last time.
+  const before = new Set(stageOrder.slice(0, stageOrder.indexOf(stage.id)))
   const until = attempt === undefined ? -1 : run.attempts.indexOf(attempt)
   const last = new Map<string, StageAttemptRecord>()
   for (const each of run.attempts.slice(0, Math.max(until, 0))) {
     last.delete(each.stageId)
     if (each.status === "passed" || each.status === "incomplete") last.set(each.stageId, each)
   }
-  last.delete(stage.id)
   return [...last].flatMap(([id, each]) => {
-    const def = Object.hasOwn(stages, id) ? stages[id] : undefined
+    const def = before.has(id) ? stages[id] : undefined
     return def ? [{ stage: def, attempt: each }] : []
   })
 }
@@ -35,7 +36,7 @@ const builtWords = (task: TaskDetail): string =>
     .filter(Boolean)
     .join(" · ")
 
-/** `passed`, `2 of 3 checks passed`, the slices it built, or the sentence its text begins with. */
+/** `passed`, `2 of 3 checks passed, 1 not run`, the slices it built, or the sentence its text begins with. */
 function resultWords(task: TaskDetail, { stage, attempt }: Done): string {
   if (stage.surface === "build") return builtWords(task)
   const reviews = stage.surface === "reviews"
@@ -44,9 +45,11 @@ function resultWords(task: TaskDetail, { stage, attempt }: Done): string {
       ({ point, outcome }) => (point === "review") === reviews && outcome !== "not-needed",
     )
     const passed = needed.filter(({ outcome }) => outcome === "passed").length
+    const notRun = needed.filter(({ outcome }) => outcome === "unavailable").length
     if (needed.length === 0) return ""
     if (passed === needed.length) return "passed"
-    return `${passed} of ${needed.length} ${reviews ? "reviews" : "checks"} passed`
+    const words = `${passed} of ${needed.length} ${reviews ? "reviews" : "checks"} passed`
+    return notRun === 0 ? words : `${words}, ${notRun} not run`
   }
   const said = stageText(attempt.output ?? "")?.gist ?? ""
   // A file goes by its name here.

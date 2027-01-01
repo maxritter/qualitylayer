@@ -16,7 +16,7 @@ import { requiredLimits } from "../required-lines.ts"
 import { names } from "../ship/commit-stopped.ts"
 import type { Task } from "../task/store.ts"
 import { line } from "./build-file.ts"
-import { nameOf, passedNames } from "./facts-checks.ts"
+import { nameOf, passedOwn } from "./facts-checks.ts"
 import { alsoSaid } from "./facts-words.ts"
 import type { StopFacts } from "./types.ts"
 
@@ -74,9 +74,12 @@ export async function checkLines(ctx: Ctx, task: Task, facts: StopFacts | null):
   const says = (lines: string[], name: string) =>
     lines.some((each) => each.startsWith(`- ${name}: `) || each.startsWith(`- \`${name}\`: `))
   const run = await pinnedRunOf(ctx, task)
-  const own = (run === null ? [] : passedNames(run))
-    .filter((name) => !says(scans, name))
-    .map((name) => `- ${name}: passed`)
+  const own = (run === null ? [] : passedOwn(run))
+    .filter(({ name }) => !says(scans, name))
+    .map(({ name, insteadOf }) => {
+      const reader = insteadOf ? `, read by another agent in place of ${insteadOf}` : ""
+      return `- ${name}: passed${reader}`
+    })
   const missed = (facts?.notRun ?? [])
     .filter(({ name }) => !says([...checks, ...scans, ...own], name))
     .map(({ name, why }) => `- ${name}: not run${why ? ` (${line(why)})` : ""}`)

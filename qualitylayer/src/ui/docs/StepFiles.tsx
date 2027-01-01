@@ -16,6 +16,7 @@ import { unwrittenPlan } from "../../core/plan-written.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import { Segmented } from "../Segmented.tsx"
 import { STEP_ICON } from "../shell/StepTrack.tsx"
+import { stripHtmlComments } from "../step-page/strip-comments.ts"
 import { FileInBar } from "./FileInBar.tsx"
 import "./step-files.css"
 
@@ -53,7 +54,7 @@ function isStub(
   if (page?.step === "plan")
     return factory?.background === true && unwrittenPlan(page.body) !== null
   if (page?.step !== "implement" || (page.slices?.length ?? 0) > 0) return false
-  const text = page.body.replace(/<!--[\s\S]*?-->/g, "").trim()
+  const text = stripHtmlComments(page.body).trim()
   return text.length < 600 && !/^#{2,6} /m.test(text)
 }
 

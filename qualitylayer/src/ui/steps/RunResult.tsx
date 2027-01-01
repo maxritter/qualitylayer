@@ -8,12 +8,13 @@ import type { TaskDetail } from "../api.ts"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
 import { useTaskCode } from "../review-workspace/useTaskCode.ts"
 import type { Fact } from "../shell/bar-facts.ts"
+import { MarkdownPreview } from "../shell/MarkdownPreview.tsx"
 import { ChangedFiles } from "./implement/ChangedFiles.tsx"
 import { type StageItem, settleItems, spanWords } from "./progress/items.ts"
 import { reviewItems } from "./progress/record-items.ts"
 import { StageList } from "./progress/StageList.tsx"
 import { checkItems } from "./progress/suite-items.ts"
-import { saidLines } from "./stage-card/stage-text.ts"
+import { toldResult } from "./stage-card/stage-text.ts"
 import type { StageView } from "./stage-view.ts"
 
 /** The run this page ends; null for any other stage's page, and while the run goes on. */
@@ -28,14 +29,13 @@ const newestRounds = ({ attempts }: Run): StageAttemptRecord[] => [
   ...new Map(attempts.map((each) => [each.stageId, each])).values(),
 ]
 
-/** What the newest stage that wrote anything says, or that none did: a headline and three lines at most. */
-export function resultOf({ attempts, status }: Run): [headline: string, ...lines: string[]] {
-  const failed = attempts.at(-1)?.error
+/** What the newest stage that wrote anything says, or that none did. */
+export function resultOf({ attempts, status }: Run): { headline: string; rest: string } {
   if (status !== "completed")
-    return ["The run ended before it was done", ...(failed ? [failed] : [])]
-  const written = attempts.findLast(({ output = "" }) => saidLines(output).length > 0)
-  const [headline = "The run is done", ...lines] = saidLines(written?.output ?? "")
-  return [headline.replace(/\.$/, ""), ...lines.slice(0, 3)]
+    return { headline: "The run ended before it was done", rest: attempts.at(-1)?.error ?? "" }
+  const written = attempts.toReversed().flatMap(({ output = "" }) => toldResult(output) ?? [])
+  const { headline, rest } = written[0] ?? { headline: "The run is done", rest: "" }
+  return { headline: headline.replace(/\.$/, ""), rest }
 }
 
 /** The checks and the reviews of every stage, as its newest round left them. */
@@ -73,7 +73,7 @@ export function RunResult({
   run: Run
   now: number
 }): ReactElement {
-  const [headline, ...lines] = resultOf(run)
+  const { headline, rest } = resultOf(run)
   const changed = (useTaskCode(task.id)?.files ?? 0) > 0
   const Mark = run.status === "completed" ? CheckIcon : XIcon
   return (
@@ -87,11 +87,7 @@ export function RunResult({
             <h2>
               <InlineMarkdown text={headline} />
             </h2>
-            {lines.map((line) => (
-              <p key={line}>
-                <InlineMarkdown text={line} />
-              </p>
-            ))}
+            {rest === "" ? null : <MarkdownPreview text={rest} />}
           </div>
         </div>
         <StageList title="Checks and review" items={rowsOf(task, run)} now={now} counted={false} />

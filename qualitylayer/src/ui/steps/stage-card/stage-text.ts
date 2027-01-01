@@ -90,16 +90,14 @@ function jsonOf(text: string): object | undefined {
 const NO_PROSE = /^\s*(?:#|`{3}|~{3}|\||<|[-*+] \[[ xX]\])/
 const MARKED = /^\s*(?:[-*+>]|\d+[.)])\s+/
 
-/** What a stage says, a sentence for each paragraph and each point of a list; its data or log in one line. */
-export function saidLines(output: string): string[] {
+/** What came out as a headline, and all else the stage wrote below it; null where it left no text. */
+export function toldResult(output: string): { headline: string; rest: string } | null {
   const text = stageText(output)
-  if (text === null) return []
-  if (text.kind === "data" || text.kind === "log") return [text.gist]
-  const points = text.markdown
-    .replace(/^(`{3}|~{3})[\s\S]*?^\1.*$/gm, "")
-    .replace(/^(?=\s*(?:#|[-*+] |\d+[.)] ))/gm, "\n")
-    .split(/\n\s*\n/)
-  return [toldHeading(text.markdown), ...points.map(firstSentence)].filter((each) => each !== "")
+  if (text === null) return null
+  // The title is the headline itself, or only names the document.
+  const body = text.markdown.replace(/^#{1,2} .*\n*/, "")
+  const said = body.startsWith(text.gist) ? body.slice(text.gist.length) : body
+  return { headline: text.gist, rest: said.trim() }
 }
 
 /** The document's title where it says what came out: a name of a few words tells nothing. */

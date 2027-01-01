@@ -145,11 +145,10 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   const end = stageView(ended, "stage:report")
   const run = end && endedAlone(end)
   if (!run) throw new Error("No end of the run")
-  const output =
-    "# Report\n\nTwo requests wait.\n\n- One is red.\n- One has\n  no reader.\n- C.\n- D."
-  expect(resultOf(run)).toEqual(["The run is done"])
+  const output = "# Report\n\nTwo requests wait.\n\n- One is red.\n- One has no reader."
+  expect(resultOf(run).headline).toBe("The run is done")
   expect(resultOf({ ...run, attempts: run.attempts.map((each) => ({ ...each, output })) })).toEqual(
-    ["Two requests wait", "One is red.", "One has no reader.", "C."],
+    { headline: "Two requests wait", rest: "- One is red.\n- One has no reader." },
   )
   // The answer after its last command is the run's too; what the same chat does later is not.
   const task = await w.load(alone.slug)

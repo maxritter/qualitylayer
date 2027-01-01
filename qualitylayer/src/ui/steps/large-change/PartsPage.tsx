@@ -10,14 +10,15 @@ import { waitingMove } from "../../board/presentation.ts"
 import { openTarget, taskTarget } from "../../board/task-target.ts"
 import { type Route, routeHash } from "../../hooks-route.ts"
 import { ApprovedPage } from "../implement/ApprovedPage.tsx"
-import { type LargeChange, partThatAsks, shippedCount } from "./parts-now.ts"
+import type { StageView } from "../stage-view.ts"
+import { type LargeChange, partThatAsks, shippedCount, usePartsOf } from "./parts-now.ts"
 import "../../board/board.css"
 
 const go = (route: Route) => {
   window.location.hash = routeHash(route)
 }
 
-export function PartsPage({ task, whole }: { task: TaskDetail; whole: LargeChange }): ReactElement {
+function PartsPage({ task, whole }: { task: TaskDetail; whole: LargeChange }): ReactElement {
   /** The part's task, or its card while it has none. */
   const open = (part: BoardCard) => {
     const target = taskTarget(part)
@@ -60,4 +61,18 @@ export function PartsPage({ task, whole }: { task: TaskDetail; whole: LargeChang
       </aside>
     </div>
   )
+}
+
+/**
+ * The parts on the page of a stage after the Plan; the page drawn of the result goes before them. They lead while
+ * agents are at work, also in the moment before the Board is read, and else stand in the document's place.
+ */
+export function usePartsPage(task: TaskDetail, { surface, body }: StageView) {
+  const here = (surface === "build" || surface === "verify") && body !== "page"
+  const whole = usePartsOf(task, here)
+  const known = whole !== null || task.largeChange !== undefined
+  return {
+    leads: here && body === "list" && known,
+    page: whole === null ? null : <PartsPage task={task} whole={whole} />,
+  }
 }

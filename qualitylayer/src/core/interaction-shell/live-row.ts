@@ -169,6 +169,8 @@ export function liveRow(task: LiveTask, now = Date.now()): LiveRow | null {
   if (urgent !== null) return urgent
   // A workflow wait (the Plan, a gate, a blocked build) and a plan limit keep their own words.
   if (shell.state === "waits-for-you" || shell.signals?.limit != null) return null
-  if (partsGoOn(task)) return row("working", doingNow(task, now))
-  return turnEndRow(task, lv, now, row) ?? steadyRow(task, signals, lv, now, row)
+  const resting = partsGoOn(task)
+    ? row("working", doingNow(task, now))
+    : turnEndRow(task, lv, now, row)
+  return resting ?? steadyRow(task, signals, lv, now, row)
 }

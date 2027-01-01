@@ -77,7 +77,7 @@ Reach for a specialised blueprint when the shape of the work differs, not just t
 | Blueprint | What it is for | Kind |
 | :--- | :--- | :--- |
 | [`security-hardening`](blueprints/security-hardening/) | For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off. | task |
-| [`security-review`](blueprints/security-review/) | Looks for ways into the code you already have, and reports only what a second agent could not disprove. | task |
+| [`security-review`](blueprints/security-review/) | Checks that only the right people get in, and reports only what a second agent could not disprove. | task |
 
 ### Upkeep
 

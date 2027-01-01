@@ -778,7 +778,7 @@
     {
       "id": "ql/security-review",
       "name": "Security review",
-      "description": "Looks for ways into the code you already have, and reports only what a second agent could not disprove.",
+      "description": "Checks that only the right people get in, and reports only what a second agent could not disprove.",
       "builtIn": true,
       "group": "security",
       "kind": "task",
@@ -791,7 +791,7 @@
       "stages": [
         {
           "id": "look",
-          "displayName": "Look for Ways In",
+          "displayName": "Check Who Gets In",
           "icon": "scan-search",
           "surface": "stage"
         },
@@ -9669,7 +9669,7 @@
         "schemaVersion": "0.2.0",
         "profile": 1,
         "name": "Security review",
-        "description": "Looks for ways into the code you already have, and reports only what a second agent could not disprove.",
+        "description": "Checks that only the right people get in, and reports only what a second agent could not disprove.",
         "builtIn": true,
         "relDir": null,
         "kind": "task",
@@ -9702,9 +9702,9 @@
           "stages": {
             "look": {
               "id": "look",
-              "displayName": "Look for Ways In",
+              "displayName": "Check Who Gets In",
               "worker": "lead",
-              "outputs": "Each way in with the line that lets it through and what somebody gains, or that there is none.",
+              "outputs": "Each missing check with its line and what it leaves open, or that none is missing.",
               "promptFile": "stages/look.md",
               "gates": {},
               "gateOrder": [],
@@ -9721,7 +9721,7 @@
                 },
                 {
                   "stage": "verify",
-                  "when": "Nothing to do: every way in that was followed is closed.",
+                  "when": "Nothing to do: every entrance that was followed has its check.",
                   "choice": true,
                   "span": {
                     "file": "factory.yaml",
@@ -9911,27 +9911,27 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "cb8a13422dc72ced839f5b1e2ca9b4ed97ac9f8eb2e2a89a614d7ed34766a950",
+      "treeDigest": "5d2492afb5be0c3f156d4ddd50e0be3f5a0220a3d14705754f40b1f1b2c64840",
       "files": {
         "factory.yaml": {
-          "content": "# ql/blueprint/security-review: ways into the code that is already there. It reports and changes nothing.\nschemaVersion: \"0.2.0\"\nname: Security review\ndescription: Looks for ways into the code you already have, and reports only what a second agent could not disprove.\nrepositories: []\nworkerDefaults: { model: ql/role }\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  icon: shield\n  reviews:\n    disprove: { kind: code, label: Try to disprove, mode: always, worker: skeptic, required: true }\n\nblueprint:\n  worker: lead\n  start: { to: look }\n  stages:\n    look:\n      displayName: Look for Ways In\n      worker: lead\n      prompt: { file: stages/look.md }\n      outputs: Each way in with the line that lets it through and what somebody gains, or that there is none.\n      to:\n        - { stage: disprove, when: There is a finding to disprove. }\n        - { stage: verify, when: \"Nothing to do: every way in that was followed is closed.\" }\n      x-qualitylayer: { icon: scan-search, session: { writes: none } }\n    disprove:\n      displayName: Try to Disprove\n      worker: lead\n      prompt: A fresh reader tries to prove each finding wrong.\n      outputs: For each finding, whether it holds.\n      to:\n        - { stage: report, when: The reader has answered., x-qualitylayer: { fact: always } }\n      x-qualitylayer: { surface: reviews, parallel: [disprove] }\n    report:\n      displayName: Write the Report\n      worker: lead\n      prompt: { file: stages/report.md }\n      outputs: The findings that hold, on one page.\n      to: verify\n      x-qualitylayer: { icon: pen-line, session: { writes: none } }\n    verify:\n      displayName: Result\n      worker: lead\n      prompt: { file: stages/verify.md }\n      outputs: What somebody could do today, or that nothing was found.\n      gates:\n        final:\n          prompt: Review what somebody could do today, the line that lets them, and the fix.\n          outputs: Approve the report, or ask for another look.\n          x-qualitylayer: { kind: approve, final: true }\n      to:\n        - { stage: look, when: The person asked for another look., x-qualitylayer: { fact: gate.changes-requested, gate: final } }\n        - { stage: end, when: The person approved the report., x-qualitylayer: { fact: gate.approved, gate: final } }\n",
-          "sha256": "b9e6029f29eb7074d50836e061f73df5855e3836841b25df5f8a715a194c2bc7"
+          "content": "# ql/blueprint/security-review: checks that only the right people get in. It reports and changes nothing.\nschemaVersion: \"0.2.0\"\nname: Security review\ndescription: Checks that only the right people get in, and reports only what a second agent could not disprove.\nrepositories: []\nworkerDefaults: { model: ql/role }\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  icon: shield\n  reviews:\n    disprove: { kind: code, label: Try to disprove, mode: always, worker: skeptic, required: true }\n\nblueprint:\n  worker: lead\n  start: { to: look }\n  stages:\n    look:\n      displayName: Check Who Gets In\n      worker: lead\n      prompt: { file: stages/look.md }\n      outputs: Each missing check with its line and what it leaves open, or that none is missing.\n      to:\n        - { stage: disprove, when: There is a finding to disprove. }\n        - { stage: verify, when: \"Nothing to do: every entrance that was followed has its check.\" }\n      x-qualitylayer: { icon: scan-search, session: { writes: none } }\n    disprove:\n      displayName: Try to Disprove\n      worker: lead\n      prompt: A fresh reader tries to prove each finding wrong.\n      outputs: For each finding, whether it holds.\n      to:\n        - { stage: report, when: The reader has answered., x-qualitylayer: { fact: always } }\n      x-qualitylayer: { surface: reviews, parallel: [disprove] }\n    report:\n      displayName: Write the Report\n      worker: lead\n      prompt: { file: stages/report.md }\n      outputs: The findings that hold, on one page.\n      to: verify\n      x-qualitylayer: { icon: pen-line, session: { writes: none } }\n    verify:\n      displayName: Result\n      worker: lead\n      prompt: { file: stages/verify.md }\n      outputs: What somebody could do today, or that nothing was found.\n      gates:\n        final:\n          prompt: Review what somebody could do today, the line that lets them, and the fix.\n          outputs: Approve the report, or ask for another look.\n          x-qualitylayer: { kind: approve, final: true }\n      to:\n        - { stage: look, when: The person asked for another look., x-qualitylayer: { fact: gate.changes-requested, gate: final } }\n        - { stage: end, when: The person approved the report., x-qualitylayer: { fact: gate.approved, gate: final } }\n",
+          "sha256": "bfaee4fb7a7e09157e50ac8233f01703ddca4f38b495826b4549683e0fdeacea"
         },
         "stages/look.md": {
-          "content": "# Look for Ways In\n\n**You owe:** each way in, with the line that lets it through and what somebody gains by it. Or that there is none.\n\n1. Find where the project takes in what it cannot trust: a request, a file, a message, a link, another process. The request may name one; otherwise start with the one that reaches money, other people's data or the computer itself.\n2. Follow what comes in to where it is used: a query, a command, a path, a page, a decision about rights. Check that each record is open only to the people it is meant for, and that secrets stay out of the repository, logs and replies.\n3. Look for the check before you claim it is missing: further up, in the framework, in the caller. Code that only looks risky is no finding.\n\nA finding names the line, the input somebody sends, and what they get. Where it is harmless and local, try it and keep the output: only against a copy you started yourself, never against a running service or real data.\n\nChange nothing. Write the findings, and what you followed and found closed, into the file this stage ends with, and the same findings into `02-implement.md` in the task's folder: a fresh reader tries to disprove them from there. When the person asked for another look, give what is new to a fresh helper yourself, with that same question.\n",
-          "sha256": "9ac20c8abac4e683f98c227d953b2d1ebf028164c8d9f87256c87945c12d11b0"
+          "content": "# Check Who Gets In\n\n**You owe:** each check that is missing, with its line and what it leaves open. Or that none is missing. You do this for the owner of the code, so they can close it.\n\n1. Find where the project takes in what it cannot trust: a request, a file, a message, a link, another process. The request may name one; otherwise start with the one that reaches money, other people's data or the computer itself.\n2. Follow what comes in to where it is used: a query, a command, a path, a page, a decision about rights. Check that each record is open only to the people it is meant for, and that secrets stay out of the repository, logs and replies.\n3. Look for the check before you claim it is missing: further up, in the framework, in the caller. Code that only looks risky is no finding.\n\nA finding names the line, the input somebody sends, and what they get. Where it is harmless and local, try it and keep the output: only against a copy you started yourself, never against a running service or real data.\n\nChange nothing. Write the findings, and what you followed and found closed, into the file this stage ends with, and the same findings into `02-implement.md` in the task's folder: a fresh reader tries to disprove them from there. When the person asked for another look, give what is new to a fresh helper yourself, with that same question.\n",
+          "sha256": "dd9d07de47fcad6fc1534e1dbb2b6bf527b2bfa1c89be1b5da07f88f08356a9d"
         },
         "stages/report.md": {
           "content": "# Write the Report\n\nA finding the reader disproved goes; look at the line that stops it yourself first. One that depends on a fact you do not know stays, and says which fact. Nothing in the project is fixed: a finding of the reader is about the list, not the code.\n\nThen draw the page as *Result* says.\n",
           "sha256": "30e386e1a6d51baf08f2bc6bfa247a02ae016cce47229072af423c99e3618c7b"
         },
         "stages/verify.md": {
-          "content": "# Result\n\nDraw the page (`qualitylayer artifact new page-verify`) before the `done` that leads here: that one opens the person's review.\n\n- **Findings:** one sentence on the worst thing somebody could do today. Then each finding, the worst first: a small picture of the way from the person outside to what they reach, the line that lets them through (`file:line` and its words), what they send and get, and the fix in one sentence. Never a working secret: show its first characters.\n- **Nothing to do:** that sentence, and a short table of the ways in you followed with what closes each.\n\nEnd with what you did not look at, in one line. Fix nothing here: a fix is a change of its own. When the person wants one, start it as its own task (`qualitylayer task start \"<the finding>\"`).\n",
-          "sha256": "cc9b23ed0077cec19b41db1d6fc34c9da34e58bb4438f255f8462ca86a142465"
+          "content": "# Result\n\nDraw the page (`qualitylayer artifact new page-verify`) before the `done` that leads here: that one opens the person's review.\n\n- **Findings:** one sentence on the worst thing somebody could do today. Then each finding, the worst first: a small picture of the way from the person outside to what they reach, the line that lets them through (`file:line` and its words), what they send and get, and the fix in one sentence. Never a working secret: show its first characters.\n- **Nothing to do:** that sentence, and a short table of the entrances you followed with the check at each.\n\nEnd with what you did not look at, in one line. Fix nothing here: a fix is a change of its own. When the person wants one, start it as its own task (`qualitylayer task start \"<the finding>\"`).\n",
+          "sha256": "062c03a8a84a92e9b3e6aa7b8828e2e69edb548555af9b6c4c31921f3884471f"
         },
         "workers/lead/worker.md": {
-          "content": "---\nworkerRole: foreman\ndescription: Looks for ways into the code that is there, and reports them. Changes nothing.\nx-qualitylayer:\n  uses: ql/builder\n  allowOverride: true\n---\n\nThe person who owns this code asked for this defensive review. You read and report. You change no file of the project, and you reach nothing outside this checkout.\n",
-          "sha256": "7208a673383929b7104539bcc16067e2212e75c1bbc6cb235922c3138e18e9d0"
+          "content": "---\nworkerRole: foreman\ndescription: Checks that only the right people get in, and reports where a check is missing. Changes nothing.\nx-qualitylayer:\n  uses: ql/builder\n  allowOverride: true\n---\n\nThe person who owns this code asked for this defensive review. You read and report. You change no file of the project, and you reach nothing outside this checkout.\n",
+          "sha256": "2811c330d601576eccbc607dddf5d85ac01500dad7b232f117a8c1589b58f28b"
         },
         "workers/skeptic/worker.md": {
           "content": "---\nworkerRole: review\ndescription: Tries to prove each finding wrong before the person reads it.\nx-qualitylayer:\n  uses: ql/reviewer\n  readOnly: true\n---\n\nThere is no change to read here: the diff is empty, and the project is as it was. What you read instead is the list of findings in the task's `02-implement.md`. Your job is to prove each one wrong.\n\nFor each, read the code before the claim, then look for what stops it: a check further up, the framework's own, a caller that never passes that value, a right somebody would need first. Judge only what the list says.\n\nReport a finding as `high` when it does **not** hold, with the line that stops it. Report nothing for one that holds. One that depends on a fact outside the code, such as how it is deployed, is a `low` one that names the fact.\n",

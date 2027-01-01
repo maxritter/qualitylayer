@@ -1,7 +1,7 @@
-# ql/blueprint/security-review: ways into the code that is already there. It reports and changes nothing.
+# ql/blueprint/security-review: checks that only the right people get in. It reports and changes nothing.
 schemaVersion: "0.2.0"
 name: Security review
-description: Looks for ways into the code you already have, and reports only what a second agent could not disprove.
+description: Checks that only the right people get in, and reports only what a second agent could not disprove.
 repositories: []
 workerDefaults: { model: ql/role }
 
@@ -17,13 +17,13 @@ blueprint:
   start: { to: look }
   stages:
     look:
-      displayName: Look for Ways In
+      displayName: Check Who Gets In
       worker: lead
       prompt: { file: stages/look.md }
-      outputs: Each way in with the line that lets it through and what somebody gains, or that there is none.
+      outputs: Each missing check with its line and what it leaves open, or that none is missing.
       to:
         - { stage: disprove, when: There is a finding to disprove. }
-        - { stage: verify, when: "Nothing to do: every way in that was followed is closed." }
+        - { stage: verify, when: "Nothing to do: every entrance that was followed has its check." }
       x-qualitylayer: { icon: scan-search, session: { writes: none } }
     disprove:
       displayName: Try to Disprove

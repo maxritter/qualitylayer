@@ -1,6 +1,6 @@
 ---
 title: "Security review"
-description: "Looks for ways into the code you already have, and reports only what a second agent could not disprove."
+description: "Checks that only the right people get in, and reports only what a second agent could not disprove."
 mdx:
   format: mdx
 ---
@@ -9,7 +9,7 @@ mdx:
 
 import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
-Looks for ways into the code you already have, and reports only what a second agent could not disprove.
+Checks that only the right people get in, and reports only what a second agent could not disprove.
 
 ## What starts it {#starts}
 
@@ -26,13 +26,13 @@ What somebody could do today, or that nothing was found.
 ## Stages {#stages}
 
 <Flow
-  label="The stages: Look for Ways In, Try to Disprove, Write the Report, Result"
-  nodes={[{"icon":"search","label":"Look for Ways In"},{"icon":"shield-check","tone":"verify","label":"Try to Disprove"},{"icon":"search","label":"Write the Report"},{"icon":"badge-check","tone":"verify","label":"Result","detail":"You approve"}]}
+  label="The stages: Check Who Gets In, Try to Disprove, Write the Report, Result"
+  nodes={[{"icon":"search","label":"Check Who Gets In"},{"icon":"shield-check","tone":"verify","label":"Try to Disprove"},{"icon":"search","label":"Write the Report"},{"icon":"badge-check","tone":"verify","label":"Result","detail":"You approve"}]}
 />
 
 | Stage | What it hands on |
 | --- | --- |
-| Look for Ways In | Each way in with the line that lets it through and what somebody gains, or that there is none. |
+| Check Who Gets In | Each missing check with its line and what it leaves open, or that none is missing. |
 | Try to Disprove | For each finding, whether it holds. |
 | Write the Report | The findings that hold, on one page. |
 | Result | What somebody could do today, or that nothing was found. |

@@ -1,6 +1,6 @@
 ---
 workerRole: foreman
-description: Looks for ways into the code that is there, and reports them. Changes nothing.
+description: Checks that only the right people get in, and reports where a check is missing. Changes nothing.
 x-qualitylayer:
   uses: ql/builder
   allowOverride: true

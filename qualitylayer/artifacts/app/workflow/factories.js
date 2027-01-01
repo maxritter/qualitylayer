@@ -1294,10 +1294,10 @@ window.FACTORIES = [
   "name": "Security review",
   "stages": [
    {
-    "name": "Look for Ways In",
+    "name": "Check Who Gets In",
     "surface": "stage",
     "kind": "work",
-    "ask": "Each way in with the line that lets it through and what somebody gains, or that there is none.",
+    "ask": "Each missing check with its line and what it leaves open, or that none is missing.",
     "rows": [],
     "always": [],
     "back": [],
@@ -1339,7 +1339,7 @@ window.FACTORIES = [
     "rows": [],
     "always": [],
     "back": [
-     "Look for Ways In"
+     "Check Who Gets In"
     ],
     "publishes": false,
     "skips": false,

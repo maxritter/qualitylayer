@@ -1,6 +1,6 @@
-# Look for Ways In
+# Check Who Gets In
 
-**You owe:** each way in, with the line that lets it through and what somebody gains by it. Or that there is none.
+**You owe:** each check that is missing, with its line and what it leaves open. Or that none is missing. You do this for the owner of the code, so they can close it.
 
 1. Find where the project takes in what it cannot trust: a request, a file, a message, a link, another process. The request may name one; otherwise start with the one that reaches money, other people's data or the computer itself.
 2. Follow what comes in to where it is used: a query, a command, a path, a page, a decision about rights. Check that each record is open only to the people it is meant for, and that secrets stay out of the repository, logs and replies.

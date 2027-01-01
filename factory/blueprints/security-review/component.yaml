@@ -3,7 +3,7 @@ kind: blueprint
 name: security-review
 version: 1.0.0
 title: Security review
-description: Looks for ways into the code you already have, and reports only what a second agent could not disprove.
+description: Checks that only the right people get in, and reports only what a second agent could not disprove.
 icon: shield
 group: security
 license: Apache-2.0

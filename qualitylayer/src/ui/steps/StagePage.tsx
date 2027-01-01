@@ -22,8 +22,7 @@ import { EnvironmentLine } from "./EnvironmentLine.tsx"
 import { ReviewDrafts } from "./factory/ReviewDrafts.tsx"
 import { parseDrafts } from "./factory/review-drafts.ts"
 import { StageMemory } from "./factory/StageMemory.tsx"
-import { PartsPage } from "./large-change/PartsPage.tsx"
-import { usePartsOf } from "./large-change/parts-now.ts"
+import { usePartsPage } from "./large-change/PartsPage.tsx"
 import { StageProgress } from "./progress/StageProgress.tsx"
 import { workFacts } from "./progress/work-facts.ts"
 import { endedAlone, RunResult, resultFacts } from "./RunResult.tsx"
@@ -150,8 +149,7 @@ export function StagePage(props: StagePageProps): ReactElement {
   // Its words change with time while agents work, and while a stop's page may still be drawn.
   const now = useNow(view.body === "list" || view.stop?.state === "open", 30_000)
   const idle = nobodyWorks(task, runs)
-  const asked = view.surface === "build" || view.surface === "verify"
-  const whole = usePartsOf(task, asked && view.body !== "page")
+  const parts = usePartsPage(task, view)
   const text = useStageText(task, view, api)
   const closed = task.archived || task.stage === "shipped" || task.stage === "abandoned"
   const decided = decidedRows(task, live !== undefined && !closed && !approvesOutside(task))
@@ -197,11 +195,10 @@ export function StagePage(props: StagePageProps): ReactElement {
       </StageFrame>
     )
 
-  const parts = whole === null ? null : <PartsPage task={task} whole={whole} />
-  if (view.body === "list" && asked && (parts !== null || task.largeChange !== undefined))
+  if (parts.leads)
     return (
       <StageFrame {...frame} facts={[]} lines={memory}>
-        {parts}
+        {parts.page}
       </StageFrame>
     )
 
@@ -240,7 +237,8 @@ export function StagePage(props: StagePageProps): ReactElement {
     )
 
   const drafts = draftsOf(view)
-  const instead = drafts === null ? parts : <ReviewDrafts task={task} drafts={drafts} api={api} />
+  const instead =
+    drafts === null ? parts.page : <ReviewDrafts task={task} drafts={drafts} api={api} />
   return (
     <StopPage
       task={task}

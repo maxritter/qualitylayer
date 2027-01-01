@@ -1,38 +1,18 @@
-// The built screens of the demo's result pages: which part of the product runs, how wide, and what is done in it
-// before the picture is taken.
-
-import type { Page } from "@playwright/test"
+// The built screens of the demo's result pages: which part of the product runs, how wide and on which ground.
 
 export type Shot = {
   part: string
   width: number
   /** White paper in both themes: a PDF, an email. */
   paper?: true
-  /** The screen of a Plan without the cap on the extra. */
-  serving?: true
-  /** Only this part of the screen. */
-  of?: string
-  act?: (page: Page) => Promise<void>
 }
 
 export const SHOTS: Record<string, Shot> = {
-  "account-built": {
-    part: "account-after:finance",
-    width: 1048,
-    act: async (page) => {
-      await page.locator("[data-reason]").fill("The customer moves to the API plan")
-      await page.locator("[data-do]").click()
-    },
-  },
-  "account-before": { part: "account-before", width: 1048 },
-  "account-support": { part: "account-after:support", width: 1048, of: ".stack .card:has(.mode)" },
-  "limits-built": { part: "limits-after", width: 1048 },
-  "limits-serving": { part: "limits-after", width: 1048, serving: true },
-  "invoice-built": {
-    part: "invoice-after",
-    width: 460,
-    act: (page) => page.locator("summary").click(),
-  },
+  "order-built": { part: "order-after", width: 1048 },
+  "order-before": { part: "order-before", width: 1048 },
+  "pending-built": { part: "pending-after", width: 940 },
+  "pending-before": { part: "pending-before", width: 940 },
+  "cancelled-email": { part: "pending-email", width: 380, paper: true },
   "export-before": { part: "export-before", width: 460 },
   "export-after": { part: "export-after", width: 460 },
   "date-page-before": { part: "date-page:before", width: 320 },

@@ -9,7 +9,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Geist,system-
 h1{font-size:34px;line-height:1.15;letter-spacing:-.025em;margin:0 0 12px;max-width:22em;text-wrap:balance}
 h2{font-size:21px;line-height:1.25;letter-spacing:-.015em;margin:0 0 6px;text-wrap:balance}
 h3{font-size:15px;line-height:1.4;margin:0 0 4px}
-.part{margin-top:34px}
 p{margin:0;text-wrap:pretty}
 b{font-weight:600}
 .lead{font-size:18px;line-height:1.5;max-width:42em}
@@ -38,7 +37,7 @@ section[data-ql-proof]:empty{margin:0}section[data-ql-proof] h2{margin-bottom:10
 .two>*{min-width:0}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;align-items:start}
 .three>*{min-width:0}
-.three h3{padding-bottom:9px;border-bottom:2px solid var(--ink)}.three .in h3{border-color:var(--blue)}
+.three h3{padding-bottom:9px;border-bottom:2px solid var(--ink)}
 .cap{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}.cap b{font-size:14px}.cap span{font-size:13.5px;color:var(--mute)}
 .note{color:var(--mute);font-size:13.5px;margin-top:10px;max-width:56em}
 .head{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:16px}.head .sub{margin:0}.head>:last-child{flex:none}
@@ -50,6 +49,7 @@ section[data-ql-proof]:empty{margin:0}section[data-ql-proof] h2{margin-bottom:10
 .btn:hover{background:var(--soft)}.btn.main{background:var(--blue);border-color:var(--blue);color:var(--blue-ink);font-weight:600}.btn.main:hover{filter:brightness(1.06)}.btn:disabled{opacity:.45;cursor:default;filter:none}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .tick{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;white-space:nowrap}.tick input{accent-color:var(--blue);width:16px;height:16px;margin:0}
+.trail{list-style:none;margin:0;padding:0}.trail li{position:relative;padding:0 0 18px 28px;border-left:2px solid var(--line);margin-left:6px}.trail li:last-child{border-color:transparent;padding-bottom:0}.trail li:before{content:"";position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--mute)}.trail li.n:before{background:var(--blue);border-color:var(--blue)}.trail h3{margin-bottom:7px}.trail .out{padding:9px 14px}
 ul.l{list-style:none;margin:0;padding:0}ul.l li{padding:9px 0;border-bottom:1px solid var(--line)}
 ul.l small,ol.s small{display:block;color:var(--mute);font-size:13.5px}
 ol.s{list-style:none;margin:0;padding:0;counter-reset:s}

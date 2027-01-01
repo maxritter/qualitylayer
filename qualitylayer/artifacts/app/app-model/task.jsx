@@ -600,11 +600,11 @@
     const rows = state === "merged"
       ? [["check", "All checks passed", "5 checks"]]
       : state === "threads"
-        ? [["fail", P.failing.name, ""], ["check", "Lint and types", ""], ["check", "Migrations dry run", ""], ["check", "Load test · gateway p99", ""]]
+        ? [["fail", P.failing.name, ""], ["check", "Lint and types", ""], ["check", "Migrations dry run", ""], ["check", "Load test · slowest 5 % of checkouts", ""]]
         : P.checks.running.map(([n]) => ["work", n, ""]).concat(P.checks.passed.map(([n]) => ["check", n, ""]));
     return (
       <section className="slc pw-pr" aria-label="Pull request">
-        <div className="slc-h"><Icon name="git-pull-request" size={15} style={{ color: state === "merged" ? "var(--check)" : "var(--accent)", alignSelf: "center" }} /><span>Pull request #{P.number}</span><span className="n">{P.branch} → {P.base} · {P.commits} commits · {stat(P.add, P.del)}</span><span className="r"><a href="#pull-412" onClick={(e) => { e.preventDefault(); app.toast("Opens the pull request on GitHub."); }}>Open on GitHub</a></span></div>
+        <div className="slc-h"><Icon name="git-pull-request" size={15} style={{ color: state === "merged" ? "var(--check)" : "var(--accent)", alignSelf: "center" }} /><span>Pull request #{P.number}</span><span className="n">{P.branch} → {P.base} · {P.commits} commits · {stat(P.add, P.del)}</span><span className="r"><a href="#pull-436" onClick={(e) => { e.preventDefault(); app.toast("Opens the pull request on GitHub."); }}>Open on GitHub</a></span></div>
         <div className="pw-prb">
           <div className="pw-prk">{state === "merged" ? "Merged" : "Checks"}</div>
           <div>
@@ -641,7 +641,7 @@
     if (state === "threads") {
       return (
         <>
-          <YourTurn app={app} k="pull request #412" title="1 failing check waits on you"
+          <YourTurn app={app} k="pull request #436" title="1 failing check waits on you"
             foot={<span>The fix is pushed only when you say so.</span>}>
             <div className="pw-th">
               {P.threads.map((th) => (
@@ -935,7 +935,7 @@
           <h1>Checks</h1>
           <BodyMarkdown lines={[
             "- all · working tree (base 7bd83f4) · `bun run typecheck` · reused: nothing changed since it passed at 14:06",
-            "- all · isolated copy (base 7bd83f4) · `bun run lint` · exit 0 · 1.4s · on a clean copy of HEAD plus this task's own files (in the checkout: exit 1; left out 1 file that is not this task's: src/billing/preview.ts)",
+            "- all · isolated copy (base 7bd83f4) · `bun run lint` · exit 0 · 1.4s · on a clean copy of HEAD plus this task's own files (in the checkout: exit 1; left out 1 file that is not this task's: src/orders/preview.ts)",
             "- scans · 7bd83f4 · gitleaks 8.30.0 · secrets · 18 files · none found",
             "## Earlier checks",
             "- 92584c1 · `bun run typecheck` · exit 0 · 3.1s",
@@ -957,7 +957,7 @@
     const review = f.reviews.find((r) => r.file === file) || null;
     const reviewDoc = {
       "reviews/plan.md": ["Second opinion on the Plan · Codex, GPT-6.1 Sol", t.plan.findings.length + " changes asked. Each finding carries the planner's answer: Taken, Kept with a reason, or Ask when only you can decide. The Plan's Reviewed by line is drawn from this file.", t.plan.findings.map((x) => x.n + ". " + x.where + " · " + x.what + "  Answer: Taken · " + x.taken)],
-      "reviews/verify.md": ["Second opinion on the change · Codex, GPT-6.1 Sol", "4 changes asked. Another vendor read the diff for what would break. The independent review proves Done means, so this review skipped that.", ["1. services/aggregator/src/windows.ts · a retry that arrived after its window closed was counted in the next window too  Answer: Taken · the dedupe key outlives its window by seven days", "2. services/invoicing/src/proration.ts · proration rounded half a cent down  Answer: Taken · it rounds half up, as seat invoices do", "3. tests/invoicing/tiers.test.ts · the test built its expected prices from the same pricing table as the code  Answer: Taken · the expected prices are written out by hand", "4. services/gateway/src/meter.ts · the gateway reads the plan on every request  Answer: Kept · the plan is cached for 60 s, so the read is a cache hit"]],
+      "reviews/verify.md": ["Second opinion on the change · Codex, GPT-6.1 Sol", "4 changes asked. Another vendor read the diff for what would break. The independent review proves Done means, so this review skipped that.", ["1. services/payments/src/attempts.ts · the key left out the currency, so €84.00 and $84.00 shared one  Answer: Taken · the currency is part of the key", "2. services/payments/src/bank-status.ts · a worker with a wrong clock parked orders too early  Answer: Taken · the time comes from the database", "3. tests/payments/retry.test.ts · the test only repeated the retry table  Answer: Taken · it checks what the bank received", "4. services/payments/src/worker.ts · a silent payment is asked about every 2 seconds  Answer: Kept · the bank allows 50 questions a second"]],
     }[file];
     let doc;
     if (currentDoc) doc = <article className="doc rdr model-current-reader" id={"doc-" + currentDoc.step}>

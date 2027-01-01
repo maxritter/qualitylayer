@@ -247,8 +247,8 @@ function build(spot: Spot): TaskDetail {
   const atWork = AT_WORK.has(spot.moment)
   const base = demoTask(spot.moment, atWork ? now : now - spot.age)
   const text = JSON.stringify(base)
-    .replaceAll("usage-based-billing", spot.slug)
-    .replaceAll("Usage-based billing", spot.title)
+    .replaceAll("no-double-charges", spot.slug)
+    .replaceAll("No double charges", spot.title)
   const task = JSON.parse(text) as TaskDetail
   // The lists a card shows beside the task's name: its batch of questions and its pull request.
   growBatch(task)
@@ -377,8 +377,8 @@ function taskMarkdownFor(
   if (!(Object.values(TASK_FILES) as string[]).includes(name)) return undefined
   if (known.files.some((file) => file.name === name && !file.exists)) return undefined
   return taskDocument(name)
-    ?.replaceAll("usage-based-billing", spot.slug)
-    .replaceAll("Usage-based billing", spot.title)
+    ?.replaceAll("no-double-charges", spot.slug)
+    .replaceAll("No double charges", spot.title)
 }
 
 function requireMarkdown(

@@ -4,12 +4,12 @@ import { changeCount } from "../../core/items.ts"
 import type { PullRequestView } from "../../core/review/summary.ts"
 import type { Api, Comment, TaskDetail } from "../api.ts"
 import { readTaskWalkthrough } from "./api-task-docs.ts"
-import { asksForCap, ONLY_THE_CAP } from "./cap-request.ts"
 import { shipDemoReview } from "./review.ts"
 import { changesOf } from "./small-changes.ts"
 import type { StoryPath } from "./story-path.ts"
-import { tellsBilling, tellsBug } from "./story-place.ts"
+import { tellsBug, tellsPayments } from "./story-place.ts"
 import { setVerifyMode } from "./verify-mode.ts"
+import { asksForWaitLimit, ONLY_THE_WAIT_LIMIT } from "./wait-limit-request.ts"
 
 export type DemoGateCall = {
   task: TaskDetail
@@ -81,18 +81,18 @@ function commentsOf(task: TaskDetail, target: string): Comment[] {
 }
 
 /**
- * The Plan goes back to its agent, and its page comes again. The demo carries out one request, a cap on the extra;
+ * The Plan goes back to its agent, and its page comes again. The demo carries out one request, a limit on the wait;
  * any other comment is answered with what the demo is, on the same page.
  */
 function sendPlanBack(call: DemoGateCall, sent: readonly Comment[]): void {
   const { task, remark, path } = call
   const said = [remark ?? "", ...sent.map((c) => c.remark)]
-  const cap = tellsBilling(task.id) && said.some(asksForCap)
+  const waitLimit = tellsPayments(task.id) && said.some(asksForWaitLimit)
   if (task.session) task.session.state = "busy"
   const stop = task.stops?.plan
   if (stop) task.stops = { ...task.stops, plan: { ...stop, state: "working" } }
-  path.redraw(task, cap, said.filter(Boolean).join("\n\n"), () => {
-    const answer = cap ? "The page shows it now." : ONLY_THE_CAP
+  path.redraw(task, waitLimit, said.filter(Boolean).join("\n\n"), () => {
+    const answer = waitLimit ? "The page shows it now." : ONLY_THE_WAIT_LIMIT
     for (const comment of sent) Object.assign(comment, { answer, answered: Date.now() })
   })
 }
@@ -109,7 +109,7 @@ function follow(call: DemoGateCall, decision: string, target: string, sent: read
   }
   decideStop(task)
   if (tellsBug(task.id)) path.move(task, "bug-fix")
-  else if (tellsBilling(task.id))
+  else if (tellsPayments(task.id))
     path.approvedPlan(task, options?.handover === "continue" || options?.handover === "fresh")
   else if (task.session) task.session.state = "busy"
   return null

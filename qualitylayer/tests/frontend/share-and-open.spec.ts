@@ -9,8 +9,7 @@ import { accessible, expect, test } from "./fixtures.ts"
 const TASK = "#/task/platform~demo"
 const CHECKOUT = "/app-demo/#/artifact/pay/.qualitylayer%2Fartifacts%2Fcheckout%2Findex.html"
 const LINK = "https://quiet-harbour-1a2b3c4.shipstatic.com"
-const LONG =
-  "Usage-based billing for every customer, their invoices, reminders and credit notes".repeat(2)
+const LONG = "No double charges for any customer, their orders, refunds and credit notes".repeat(2)
 const PLAN = `/app-demo/?moment=plan-approve&story&run=plan-ready${TASK}`
 
 const STATE: ShareState = {

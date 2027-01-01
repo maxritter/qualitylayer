@@ -62,39 +62,39 @@ const edge = (x1: number, y1: number, x2: number, y2: number, events = false) =>
 const down = (x1: number, y1: number, x2: number, y2: number) =>
   `<path class="edge" d="M${x1} ${y1} C${x1} ${y1 + 40} ${x2} ${y2 - 40} ${x2} ${y2}" marker-end="url(#arrow)"/>`
 
-const DIAGRAM = `<svg viewBox="0 0 1220 720" role="img" aria-label="How a request travels through acme/platform">
+const DIAGRAM = `<svg viewBox="0 0 1220 720" role="img" aria-label="How a payment travels through acme/platform">
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--edge)"/></marker></defs>
 <text class="lbl" x="40" y="52">WHO CALLS</text>
-${box({ x: 40, y: 70, w: 320, h: 112, title: "Customer apps and SDKs", lines: ["API key per account", "Retries keep x-request-id"] })}
-${box({ x: 40, y: 226, w: 320, h: 112, title: "Admin console", lines: ["Finance and support, SSO", "Billing mode is Finance-only"] })}
-${box({ x: 40, y: 382, w: 320, h: 112, title: "Customer portal", lines: ["Plan and limits, usage", "Alerts at 80 % and 100 %"] })}
+${box({ x: 40, y: 70, w: 320, h: 112, title: "Shop · web and app", lines: ["“Pay” saves the order and its key", "Asks every 2 s how the payment stands"] })}
+${box({ x: 40, y: 226, w: 320, h: 112, title: "Support admin", lines: ["Support and Finance, SSO", "Reads every step of a payment"] })}
+${box({ x: 40, y: 382, w: 320, h: 112, title: "The bank’s messages", lines: ["At least once, in any order", "Counted only with the bank’s signature"] })}
 <rect class="region" x="420" y="38" width="380" height="476" rx="14"/>
-<text class="lbl" x="444" y="64">AWS · EU-CENTRAL-1 AND US-EAST-1</text>
+<text class="lbl" x="444" y="64">AWS · EU-CENTRAL-1</text>
 <rect class="box" x="440" y="82" width="340" height="412" rx="10"/>
-<text class="t" x="462" y="114">Gateway · 9 services · Go and Node</text>
-<text class="s" x="462" y="150">API keys · scoped per account</text>
-<text class="s" x="462" y="180">Plan cache · 60 s per account</text>
-<text class="s" x="462" y="210">Meter · one event per request id</text>
-<text class="s" x="462" y="240">Rate limits · per plan tier</text>
-<text class="s" x="462" y="270">Admin API · audited, Finance-only</text>
-<rect class="soft" x="462" y="300" width="296" height="30" rx="15"/><text class="s" x="478" y="320">WAF · 2,000 req/s per account</text>
-<rect class="soft" x="462" y="340" width="296" height="30" rx="15"/><text class="s" x="478" y="360">Metering adds under 2 ms at p99</text>
-<rect class="soft" x="462" y="380" width="296" height="30" rx="15"/><text class="s" x="478" y="400">Every request passes the meter</text>
-${edge(360, 126, 440, 150)}${edge(360, 282, 440, 270)}${edge(360, 438, 440, 330)}
+<text class="t" x="462" y="114">Checkout and payments · Node</text>
+<text class="s" x="462" y="150">Checkout · order and key, one transaction</text>
+<text class="s" x="462" y="180">Charge · never without a saved key</text>
+<text class="s" x="462" y="210">Worker · asks about every open payment</text>
+<text class="s" x="462" y="240">Messages · close a payment once</text>
+<text class="s" x="462" y="270">Bank status · down after five failures</text>
+<rect class="soft" x="462" y="300" width="296" height="30" rx="15"/><text class="s" x="478" y="320">10 s, then an answer counts as missing</text>
+<rect class="soft" x="462" y="340" width="296" height="30" rx="15"/><text class="s" x="478" y="360">15 s, then another worker takes over</text>
+<rect class="soft" x="462" y="380" width="296" height="30" rx="15"/><text class="s" x="478" y="400">400 checkouts a second, under 700 ms</text>
+${edge(360, 126, 440, 150)}${edge(360, 282, 440, 270)}${edge(360, 438, 440, 330, true)}
 <text class="lbl" x="860" y="52">STORES</text>
-${box({ x: 860, y: 70, w: 340, h: 132, title: "Postgres · ledger and accounts", lines: ["41 tables: accounts, plans, invoices,", "usage windows written once, audit log"], cls: "store" })}
-${chip(882, 160, "EU · eu-central-1")}${chip(1030, 160, "Write-once keys")}
-${box({ x: 860, y: 222, w: 340, h: 132, title: "Kafka · meter events", lines: ["12 partitions per region, kept 7 days;", "a late event becomes a correction"], cls: "store" })}
-${chip(882, 312, "EU + US")}${chip(966, 312, "Out of order")}
-${box({ x: 860, y: 374, w: 340, h: 132, title: "Redis · what may vanish", lines: ["Plan cache, rate counters, idempotency", "keys for 24 hours, rebuilt on restart"], cls: "store" })}
-${chip(882, 464, "Per region")}
+${box({ x: 860, y: 70, w: 340, h: 132, title: "Postgres · orders and payments", lines: ["orders, payment_attempts, order_events;", "one open attempt for an order"], cls: "store" })}
+${chip(882, 160, "EU · eu-central-1")}${chip(1030, 160, "Row locks")}
+${box({ x: 860, y: 222, w: 340, h: 132, title: "Outbox · what has to leave", lines: ["Emails and refunds, written with the", "order and sent after it is saved"], cls: "store" })}
+${chip(882, 312, "EU")}${chip(932, 312, "In Postgres")}
+${box({ x: 860, y: 374, w: 340, h: 132, title: "Redis · what may vanish", lines: ["Baskets, sessions and rate counters;", "nothing about a payment"], cls: "store" })}
+${chip(882, 464, "EU")}
 ${edge(780, 150, 860, 136)}${edge(780, 240, 860, 288, true)}${edge(780, 300, 860, 440)}
 <text class="lbl" x="40" y="566">OUTSIDE SERVICES</text>
-${box({ x: 40, y: 584, w: 220, h: 96, title: "Stripe", lines: ["Invoices and payments,", "through the outbox"] })}${chip(196, 596, "US")}
-${box({ x: 280, y: 584, w: 220, h: 96, title: "Postmark", lines: ["Limit alerts and", "invoice e-mails"] })}${chip(436, 596, "US")}
-${box({ x: 520, y: 584, w: 220, h: 96, title: "Slack", lines: ["Finance digest", "each morning"] })}${chip(676, 596, "US")}
-${box({ x: 760, y: 584, w: 220, h: 96, title: "Grafana Cloud", lines: ["Traces and p99", "per route"] })}${chip(916, 596, "EU")}
-${box({ x: 1000, y: 584, w: 200, h: 96, title: "PagerDuty", lines: ["On-call for the", "gateway and ledger"] })}${chip(1136, 596, "US")}
+${box({ x: 40, y: 584, w: 220, h: 96, title: "The bank", lines: ["Charges by key, and says", "what became of one"] })}${chip(208, 596, "EU")}
+${box({ x: 280, y: 584, w: 220, h: 96, title: "Postmark", lines: ["Order emails,", "through the outbox"] })}${chip(448, 596, "US")}
+${box({ x: 520, y: 584, w: 220, h: 96, title: "Warehouse", lines: ["Gets an order once", "it is paid"] })}${chip(688, 596, "EU")}
+${box({ x: 760, y: 584, w: 220, h: 96, title: "Grafana Cloud", lines: ["Traces, and the age", "of open payments"] })}${chip(928, 596, "EU")}
+${box({ x: 1000, y: 584, w: 200, h: 96, title: "PagerDuty", lines: ["On-call, at the first", "double charge"] })}${chip(1148, 596, "US")}
 ${down(520, 494, 150, 584)}${down(580, 494, 390, 584)}${down(640, 494, 630, 584)}${down(700, 494, 870, 584)}${down(750, 494, 1100, 584)}
 </svg>`
 
@@ -102,36 +102,44 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 <meta name="description" content="acme/platform's backend: services, stores, callers and where the work stands">
 <meta name="viewport" content="width=1240"><style>${CSS}</style></head><body><main>
 <h1>Backend</h1>
-<p class="lead">acme/platform · the services behind every API request: what runs where, what each store keeps, who may call what, and where the work stands.</p>
+<p class="lead">acme/platform · the services behind every order: what runs where, what each store keeps, who may call what, and where the work stands.</p>
 <section class="cards" data-screen-label="Summary">
-<div class="card"><b>11 services · 2 regions</b><span>one gateway per region, one ledger for both</span></div>
-<div class="card"><b>Usage billing · 1 November</b><span>4 schema changes, built and in review</span></div>
-<div class="card"><b>2 limits</b><span>meter latency at p99, the ninety-day backfill window</span></div>
-<div class="card"><b>~$4,900 a month</b><span>at today's volume; usage billing adds about $310</span></div>
+<div class="card"><b>11 services · 1 region</b><span>one orders database, two workers for open payments</span></div>
+<div class="card"><b>Payment keys · December</b><span>one new table, 5 % of the payments first</span></div>
+<div class="card"><b>2 limits</b><span>10 s for an answer, 50 questions a second to the bank</span></div>
+<div class="card"><b>1.2 million payments</b><span>in November, 9,406 without an answer in time</span></div>
 </section>
-<h2>How a request travels</h2>
-<p class="lead">Customers' requests enter one gateway per region. Usage leaves the request path as events, and the ledger is the only place that decides money.</p>
-<div class="frame" data-screen-label="How a request travels">${DIAGRAM}
-<div class="legend"><span><i></i>HTTPS call</span><span><i class="ev"></i>events</span><span><em>EU</em>processed in the EU</span><span><em>US</em>leaves the EU</span></div></div>
+<h2>How a payment travels</h2>
+<p class="lead">The key is saved with the order, then the bank is charged. Without an answer we ask the bank what became of the key. Only the orders database decides whether an order is paid.</p>
+<div class="frame" data-screen-label="How a payment travels">${DIAGRAM}
+<div class="legend"><span><i></i>call</span><span><i class="ev"></i>message</span><span><em>EU</em>processed in the EU</span><span><em>US</em>leaves the EU</span></div></div>
+<h2>What a payment can be</h2>
+<table data-screen-label="What a payment can be"><thead><tr><th>State</th><th>What we know</th><th>What happens next</th></tr></thead><tbody>
+<tr><td>created</td><td>The order and its key are saved</td><td>The bank is charged</td></tr>
+<tr><td>sent</td><td>The bank has the charge, its answer is open</td><td>An answer or a message closes it; after 15 s another worker asks</td></tr>
+<tr><td>unknown</td><td>No answer after 10 s</td><td>We ask by key every 2 s. Nothing paid: the same key is sent again</td></tr>
+<tr><td>parked</td><td>The bank is down</td><td>Nothing is sent. One question every 15 s finds out when it is back</td></tr>
+<tr><td>paid, declined</td><td>The bank said so</td><td>Closed. A declined card may try again with a new key</td></tr>
+</tbody></table>
 <h2>Environments</h2>
-<table data-screen-label="Environments"><thead><tr><th>Environment</th><th>Regions</th><th>Data</th><th>Deploys</th></tr></thead><tbody>
-<tr><td>Production</td><td>eu-central-1, us-east-1</td><td>Customer data; the ledger in the EU</td><td>From main, after the checks and one approval</td></tr>
-<tr><td>Staging</td><td>eu-central-1</td><td>Generated accounts, a copy of the plans</td><td>Every merge to main</td></tr>
-<tr><td>Preview</td><td>per pull request</td><td>Seeded fixtures only</td><td>Each push to a branch</td></tr>
+<table data-screen-label="Environments"><thead><tr><th>Environment</th><th>Bank</th><th>Data</th><th>Deploys</th></tr></thead><tbody>
+<tr><td>Production</td><td>The real one</td><td>Customer data, in the EU</td><td>From main, after the checks and one approval</td></tr>
+<tr><td>Staging</td><td>Its test system</td><td>November’s payments without names</td><td>Every merge to main</td></tr>
+<tr><td>Preview</td><td>A fake that goes silent on request</td><td>Made-up orders</td><td>Each push to a branch</td></tr>
 </tbody></table>
 <h2>Who may call what</h2>
 <table data-screen-label="Who may call what"><thead><tr><th>Caller</th><th>Reaches</th><th>Never</th></tr></thead><tbody>
-<tr><td>Customer API key</td><td>The account's own API, usage and limits</td><td>Another account, the admin API</td></tr>
-<tr><td>Finance (SSO)</td><td>Billing mode, invoice previews, refunds</td><td>Customer data outside billing</td></tr>
-<tr><td>Support (SSO)</td><td>Accounts, plans, the audit log to read</td><td>Billing mode, refunds</td></tr>
-<tr><td>Services</td><td>Kafka topics and tables they own</td><td>Another service's tables</td></tr>
+<tr><td>Customer</td><td>Their own orders and how the payment stands</td><td>Another customer’s order, the admin</td></tr>
+<tr><td>Support (SSO)</td><td>Orders, the steps of a payment, asking the bank again</td><td>Charging a customer</td></tr>
+<tr><td>Finance (SSO)</td><td>Refunds and the monthly accounts</td><td>Card data, which only the bank has</td></tr>
+<tr><td>The bank</td><td>One address for its messages, signed</td><td>Everything else</td></tr>
 </tbody></table>
 <h2>Where the work stands</h2>
 <ul class="state" data-screen-label="Where the work stands">
-<li><b class="done">Done</b>Meter events keyed by request id, five-minute windows written once</li>
-<li><b class="done">Done</b>Usage lines through the existing invoice outbox; seat invoices unchanged</li>
-<li><b class="open">In review</b>Finance's billing-mode switch, with both invoices side by side</li>
-<li><b class="open">Before launch</b>Rebuild ninety days of usage from the access logs before they age out</li>
+<li><b class="done">Done</b>Every charge has a key that is saved before the bank hears of it</li>
+<li><b class="done">Done</b>No answer means we ask, and the bank’s messages close a payment once</li>
+<li><b class="open">In review</b>Support sees every step of a payment</li>
+<li><b class="open">Before launch</b>5 % of the payments first, and a stop at the first double charge</li>
 </ul>
 </main></body></html>`
 
@@ -140,11 +148,12 @@ const DATA = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 <h1>Data and retention</h1>
 <p class="lead">What each store keeps, for how long, and who may read it.</p>
 <table><thead><tr><th>Data</th><th>Where</th><th>Kept</th><th>Read by</th></tr></thead><tbody>
-<tr><td>Accounts and plans</td><td>Postgres, EU</td><td>While the account exists, then 30 days</td><td>Services, support</td></tr>
-<tr><td>Usage windows</td><td>Postgres, EU</td><td>7 years, as invoices need</td><td>Billing, Finance</td></tr>
-<tr><td>Meter events</td><td>Kafka, per region</td><td>7 days</td><td>The aggregator</td></tr>
-<tr><td>Access logs</td><td>Warehouse, EU</td><td>90 days</td><td>The backfill, on-call</td></tr>
-<tr><td>Idempotency keys</td><td>Redis, per region</td><td>24 hours</td><td>The gateway</td></tr>
+<tr><td>Orders and customers</td><td>Postgres, EU</td><td>10 years, as the accounts need</td><td>Services, support</td></tr>
+<tr><td>Payment attempts and their keys</td><td>Postgres, EU</td><td>As long as the order</td><td>Payments, support</td></tr>
+<tr><td>Order events</td><td>Postgres, EU</td><td>2 years</td><td>Support, on-call</td></tr>
+<tr><td>Emails and refunds to send</td><td>Outbox, in Postgres</td><td>30 days after they left</td><td>The worker</td></tr>
+<tr><td>Baskets and sessions</td><td>Redis, EU</td><td>14 days</td><td>The shop</td></tr>
+<tr><td>Card numbers</td><td>Only at the bank</td><td>Never here</td><td>Nobody</td></tr>
 </tbody></table>
 </main></body></html>`
 

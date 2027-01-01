@@ -1,29 +1,29 @@
 // Helper-agent answering and comment-status sync for demo document threads (api-docs-threads.ts).
 
 import type { Comment, TaskDetail } from "../api.ts"
-import { asksForCap, CAP_ANSWER } from "./cap-request.ts"
-import { tellsBilling } from "./story-place.ts"
+import { tellsPayments } from "./story-place.ts"
 import { TASK_FILES } from "./task/documents.ts"
 import { taskDocument } from "./task/index.ts"
 import { stepPage } from "./task/page.ts"
-import { ALERT_SENTENCE } from "./task/plan.ts"
-import { redrawWithCap } from "./task/stops.ts"
+import { WAIT_SENTENCE } from "./task/plan.ts"
+import { redrawWithWaitLimit } from "./task/stops.ts"
+import { asksForWaitLimit, WAIT_LIMIT_ANSWER } from "./wait-limit-request.ts"
 
 export const DEMO_PICK_MS = 12_000
 
-/** The person asked for a cap: the agreement says so and the page is drawn again, the earlier one kept. */
-export function foldInCap(task: TaskDetail): void {
+/** The person asked for a wait limit: the agreement says so and the page is drawn again, the earlier one kept. */
+export function foldInWaitLimit(task: TaskDetail): void {
   task.pages = task.pages?.map((page) =>
     page.step === "plan" ? stepPage("plan", taskDocument(TASK_FILES.plan) ?? page.body) : page,
   )
-  redrawWithCap(task)
+  redrawWithWaitLimit(task)
 }
 
 function helperAnswerFor(task: { id: string }, remark: string): string {
-  if (!tellsBilling(task.id))
+  if (!tellsPayments(task.id))
     return "Yes. The Google ID token carries the name, so the app reads it from there and does not call the profile API."
-  if (/restart|crash|open window/i.test(remark))
-    return "On a restart the aggregator replays the open window from Kafka's last committed offset. The ledger writes each window once per key, so the replay never counts twice. I've added that to the Plan's second decision."
+  if (/restart|crash|worker stops/i.test(remark))
+    return "The key is in the database before the bank hears of it. After a crash the next worker finds the key and asks the bank about it, so nothing is charged again. I've added that to the Plan's first decision."
   return "Noted in the Plan. I fold it in before you approve, and your review shows where it changed."
 }
 
@@ -63,9 +63,14 @@ export function scheduleHelperAnswer(
   setTimeout(() => {
     const c = task.comments.find((entry) => entry.id === id)
     if (!c || c.answer !== undefined || c.resolved !== undefined) return
-    if (tellsBilling(task.id) && (c.quote === ALERT_SENTENCE || asksForCap(c.remark))) {
-      foldInCap(task)
-      patchComment(task, id, { answer: CAP_ANSWER, answered: Date.now(), changed: true }, onChange)
+    if (tellsPayments(task.id) && (c.quote === WAIT_SENTENCE || asksForWaitLimit(c.remark))) {
+      foldInWaitLimit(task)
+      patchComment(
+        task,
+        id,
+        { answer: WAIT_LIMIT_ANSWER, answered: Date.now(), changed: true },
+        onChange,
+      )
       return
     }
     patchComment(

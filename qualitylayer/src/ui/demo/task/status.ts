@@ -7,11 +7,12 @@
 import type { Activity } from "../../../core/helpers.ts"
 import type { Area } from "./area.ts"
 import type { Moment } from "./moments.ts"
+import { PLAN_POINTS } from "./plan.ts"
 
 const REVIEWING: ReadonlySet<Moment> = new Set(["plan-findings"])
-const REVIEWED: ReadonlySet<Moment> = new Set(["plan-approve", "plan-capped"])
+const REVIEWED: ReadonlySet<Moment> = new Set(["plan-approve", "plan-revised"])
 
-/** The Plan review at a moment: reading the draft, or back with 18 findings the planner took. */
+/** The Plan review at a moment: reading the draft, or back with its points. */
 function planReview(moment: Moment, now: number): Activity | null {
   if (!REVIEWING.has(moment) && !REVIEWED.has(moment)) return null
   const done = REVIEWED.has(moment)
@@ -21,9 +22,9 @@ function planReview(moment: Moment, now: number): Activity | null {
     label: "Codex review",
     state: done ? "done" : "running",
     started: now - (done ? 26 : 9) * 60_000,
-    line: done ? "18 findings, all taken" : null,
+    line: done ? `${PLAN_POINTS.length} points, 7 taken` : null,
     at: done ? now - 14 * 60_000 : null,
-    findings: done ? 18 : null,
+    findings: done ? PLAN_POINTS.length : null,
     typical: null,
   }
 }
@@ -34,11 +35,9 @@ const REVIEW_FILES: Record<string, string> = {
 
 Codex, GPT-6.3 Astra · read the Plan and the code it touches.
 
-**Verdict:** REVISE · 18 items
+**Verdict:** REVISE · ${PLAN_POINTS.length} items
 
-1. The waiter's cursor is lost when a call starts between two polls.
-2. A hash of tracked files misses an uncommitted edit.
-3. Stopped can still hide a live question waiter.
+${PLAN_POINTS.map(([point], at) => `${at + 1}. ${point}.`).join("\n")}
 `,
   "reviews/verify.md": `# Second opinion on the change
 
@@ -46,8 +45,10 @@ Codex, GPT-6.3 Astra · another vendor · read the Plan and the diff.
 
 **4 findings · 3 taken · 1 kept**
 
-1. The wait returns before the ledger line is written.
-2. A check's reuse key ignores an untracked file.
+1. The key leaves out the currency: a charge of 8,400 in another currency would count as paid. Taken.
+2. A worker whose clock is wrong parks orders too early. Taken: only the database's clock counts.
+3. One test only repeats the retry table, so it can never fail. Taken: it is gone.
+4. A silent payment is asked about every 2 seconds. Kept: the bank allows 50 questions a second.
 `,
 }
 

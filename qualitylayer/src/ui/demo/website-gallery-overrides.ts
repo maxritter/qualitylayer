@@ -14,9 +14,9 @@ import { websiteArtifact } from "./website-artifact.ts"
 import { RENAMED, type WebsiteScene } from "./website-gallery-data.ts"
 
 const PAGE_TITLES: Record<string, string> = {
-  "index.html": "Plan and limits",
-  "settings.html": "Billing mode",
-  "verify.html": "Invoice preview",
+  "index.html": "Payments of an order",
+  "settings.html": "Payment pending",
+  "verify.html": "Waiting for the bank",
 }
 
 const HISTORY_SUBJECTS = [
@@ -28,16 +28,16 @@ const HISTORY_SUBJECTS = [
 function galleryTaskArtifact(scene: WebsiteScene) {
   const isQueue = scene === "artifact"
   return {
-    file: isQueue ? "artifacts/queue-console.html" : "artifacts/plan-limits.html",
-    name: isQueue ? "queue-console" : "plan-limits",
+    file: isQueue ? "artifacts/queue-console.html" : "artifacts/order-payments.html",
+    name: isQueue ? "queue-console" : "order-payments",
     scope: "task" as const,
-    title: isQueue ? "Queue migration console" : "Plan and limits",
+    title: isQueue ? "Queue migration console" : "Payments of an order",
     purpose: isQueue
       ? "Move job types to the new queue client one at a time, with rollback one click away"
-      : "Choose usage limits and alert thresholds",
+      : "Every step of a payment, in the words support reads",
     changed: isQueue
       ? "A locked job type names who must review it"
-      : "Invalid limits show an error beside the field and keep Save disabled",
+      : "Support can ask the bank again, which never charges",
     updated: Date.UTC(2026, 9, 10, 9),
     sections: [],
     width: 760,
@@ -58,7 +58,7 @@ function toLocalArtifact(
     ...artifact,
     title: "Operations App Model",
     purpose:
-      "An illustrative local artifact for account limits, billing mode and invoice previews.",
+      "An illustrative local artifact for orders, their payments and what waits for the bank.",
     pages: artifact.pages.map((page) => ({ ...page, title: PAGE_TITLES[page.page] ?? page.title })),
     lastChange: artifact.lastChange
       ? { ...artifact.lastChange, subject: HISTORY_SUBJECTS[0] ?? artifact.lastChange.subject }
@@ -81,8 +81,8 @@ export function wrapGalleryProxy(gallery: WalkthroughApi, task: TaskDetail): Wal
         const value = await method(...args)
         if (!isPlainSerializable(value)) return value
         let text = JSON.stringify(value)
-          .replaceAll("usage-based-billing", task.slug)
-          .replaceAll("Usage-based billing", task.title)
+          .replaceAll("no-double-charges", task.slug)
+          .replaceAll("No double charges", task.title)
         for (const [from, to] of RENAMED)
           text = text.replaceAll(JSON.stringify(from), JSON.stringify(to))
         return JSON.parse(text)

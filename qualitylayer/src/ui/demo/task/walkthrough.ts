@@ -1,15 +1,15 @@
-// The change of the demo task ("Usage-based billing") as Code reads it: one list of files (`diffs.ts`) and the built
+// The change of the demo task ("No double charges") as Code reads it: one list of files (`diffs.ts`) and the built
 // screens beside the approved ones. Illustrative content only.
 
 import type { Walkthrough } from "../../../core/review/walkthrough.ts"
 import { pagePicture, shownTheme } from "../stop-pages.ts"
-import { demoCodeDiff, demoFiles, METER_PATH } from "./diffs.ts"
-import { hasCap } from "./told.ts"
+import { CHARGE_PATH, demoCodeDiff, demoFiles } from "./diffs.ts"
+import { hasWaitLimit } from "./told.ts"
 
-/** The meter, whose diff the code opens with. */
-export const DEMO_DIFF_FILE = METER_PATH
+/** The heart of the change, whose diff the code opens with. */
+export const DEMO_DIFF_FILE = CHARGE_PATH
 /** The line of it the person's comment is on. */
-export const DEMO_THREAD_LINE = 5
+export const DEMO_THREAD_LINE = 18
 
 /**
  * A built screen beside its approved design. `key` names the screen on the Plan's own page the person approved, or a
@@ -38,18 +38,18 @@ async function dateScreens(): Promise<Walkthrough["screens"]> {
 /** The built screens, whose pictures are read from the result page when somebody opens them. */
 export async function demoScreens(small: boolean): Promise<Walkthrough["screens"]> {
   if (small) return dateScreens()
-  const page = hasCap() ? "usage-billing/verify" : "usage-billing/verify-serving"
+  const page = hasWaitLimit() ? "double-charges/verify" : "double-charges/verify-unlimited"
   const built = (shot: string) => pagePicture(page, shot, shownTheme())
   return [
     screenOf(
-      "page-plan#account-page",
-      await built("account-built"),
-      "Both invoices side by side, the reason and the audit log match the design.",
+      "page-plan#screen-order",
+      await built("order-built"),
+      "The four steps of order 7731, their times and “Paid once” match the design.",
     ),
     screenOf(
-      "page-plan#plan-and-limits",
-      await built(hasCap() ? "limits-built" : "limits-serving"),
-      "The use, the limit and the notice at 80 % match the design.",
+      "page-plan#screen-pending",
+      await built("pending-built"),
+      "The customer reads that the payment is being confirmed, and sees no button to pay again.",
     ),
   ]
 }

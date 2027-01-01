@@ -4,12 +4,12 @@
 import type { DemoPageKey } from "./pages/index.ts"
 import { pagePicture, shownTheme } from "./stop-pages.ts"
 
-const BILLING = "usage-billing/verify"
+const PAYMENTS = "double-charges/verify"
 const DATES = "invoice-dates/verify"
 
 const SCREENS = {
-  "account-built": { id: "1a", page: BILLING },
-  "account-support": { id: "2a", page: BILLING },
+  "order-built": { id: "1a", page: PAYMENTS },
+  "pending-built": { id: "2a", page: PAYMENTS },
   "date-page-tokyo": { id: "3a", page: DATES },
   "date-pdf-tokyo": { id: "4a", page: DATES },
   "date-email-tokyo": { id: "5a", page: DATES },

@@ -57,7 +57,7 @@ test("1024: a finished turn folds, names its files and commit as chips and ends 
   // The turn that runs shows what the agent does; the helper it started is listed once, in its tray.
   await expect(log.getByRole("button", { name: /Thinking/ })).toBeVisible()
   await expect(log.getByRole("button", { name: /^Worked/ }).first()).toBeVisible()
-  await expect(log.getByText("Trace replay deduplication")).toHaveCount(0)
+  await expect(log.getByText("Find every place that closes a payment")).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Open Explore conversation" })).toBeVisible()
 
   await finishTurn(page)
@@ -128,15 +128,15 @@ test("1024: chips open the file or the commit, and the strip moves between turns
   const toLatest = page.getByRole("button", { name: "Jump to latest" })
   if (await toLatest.isVisible()) await toLatest.click()
   await expect(strip.getByRole("button").last()).toHaveAttribute("aria-current", "true")
-  await strip.getByRole("button", { name: /Plan the billing change with me/ }).click()
-  await expect(log.getByText("Plan the billing change with me.")).toBeVisible()
+  await strip.getByRole("button", { name: /Plan the payments fix with me/ }).click()
+  await expect(log.getByText("Plan the payments fix with me.")).toBeVisible()
   await expect.poll(() => log.evaluate((node) => node.scrollTop)).toBeLessThan(40)
   await expect(strip.getByRole("button").first()).toHaveAttribute("aria-current", "true")
   // The keys step between turns, with focus on the mark.
   await strip.getByRole("button").first().focus()
   await page.keyboard.press("ArrowDown")
   await expect(strip.getByRole("button").nth(1)).toBeFocused()
-  await expect(log.getByText("Explain how retries and replay stay safe.")).toBeVisible()
+  await expect(log.getByText("Explain how a retry and a crash stay safe.")).toBeVisible()
   await page.keyboard.press("End")
   await expect(strip.getByRole("button").last()).toBeFocused()
   await expect(log.getByText("Thanks", { exact: true })).toBeVisible()

@@ -56,8 +56,8 @@
         return () => { window.removeEventListener("ql:artifact-mode", mode); window.removeEventListener("message", message); };
       }, []);
       // The decided form: the compact chip above the words, pictures and files below. Three moments of one remark.
-      const base = { kind: "plan", page: "03-plan.md", place: "Plan › Summary", section: "p-summary", quote: "The ledger writes each window once, and usage lines join the invoices the outbox already sends to Stripe, priced by tier and prorated to the cent.", text: "Round per invoice line, not per window.\nThe finance export rounds per line too, so totals match Stripe.", at: "14:26" };
-      const answer = { kind: "say", paras: ["Done. The Plan now rounds once per invoice line, after tier pricing: ‘Usage lines are priced by tier and rounded to the cent per line, never per window.’ I updated the acceptance test to compare an invoice with 3,000 windows against the per-line total."] };
+      const base = { kind: "plan", page: "03-plan.md", place: "Plan › Summary", section: "p-summary", quote: "When the bank gives no answer, the payments service asks what became of that key and charges again only if nothing was paid.", text: "Ask the bank before we refund too.\nA refund without an answer can go out twice as well.", at: "14:26" };
+      const answer = { kind: "say", paras: ["Done. The Plan now asks before a refund as well: ‘A refund gets a key of its own, and without an answer the bank is asked first.’ I added the case to the acceptance test: a refund that times out is paid back once."] };
       const reads = (files) => ({ kind: "group", icon: "file-text", verb: "Read", what: (files.length + 1) + " files", rows: ["03-plan.md"].concat(files.map(QL.askAttachPath)).map((target) => ({ icon: "file-text", verb: "Read", target, result: "Read" })) });
       const many = QL.askSampleFiles(true), two = QL.askSampleFiles(false);
       const turns = {

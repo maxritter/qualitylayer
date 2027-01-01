@@ -58,7 +58,7 @@ const HERE = { project: PROJECT, projectName: PROJECT, round: 1, changedHere: fa
 const inTask = (more: Partial<Extract<KnownShare, { kind: "artifact" }>> = {}): KnownShare => ({
   ...HERE,
   ...{ kind: "artifact", title: DESIGN, file: "artifacts/checkout.html", earlier: "history" },
-  ...{ task: DEMO_TASK_ID, taskTitle: "Usage billing", relation: "newer" },
+  ...{ task: DEMO_TASK_ID, taskTitle: "No double charges", relation: "newer" },
   ...more,
 })
 
@@ -68,10 +68,16 @@ const LINKS: [string, () => SharePreview][] = [
     "returned",
     () =>
       demoPlan("returned", {
-        title: "Usage billing",
+        title: "No double charges",
         known: [
           {
-            ...{ ...HERE, kind: "task", task: DEMO_TASK_ID, page: "plan", title: "Usage billing" },
+            ...{
+              ...HERE,
+              kind: "task",
+              task: DEMO_TASK_ID,
+              page: "plan",
+              title: "No double charges",
+            },
             ...{ relation: "newer", replace: true, changedHere: true },
           },
         ],
@@ -117,9 +123,9 @@ const LINKS: [string, () => SharePreview][] = [
 
 /** With `?builds-from` the demo's task was started from a page somebody shared: one of its designs. */
 const ORIGIN: NonNullable<TaskDetail["sharedDesign"]> = {
-  ...{ file: "artifacts/usage-invoice.html", title: "Usage on the invoice", kind: "artifact" },
+  ...{ file: "artifacts/payment-pending.html", title: "Payment pending", kind: "artifact" },
   ...{ design: true, round: 1, at: Date.now() - DAY },
-  comments: [{ remark: "Can the total stand first?", section: "Invoice" }],
+  comments: [{ remark: "Can the amount stand first?", section: "Order 7731" }],
 }
 
 export const withOrigin = (task: TaskDetail, params: URLSearchParams): TaskDetail =>

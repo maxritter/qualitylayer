@@ -13,7 +13,7 @@ type Seed = Omit<SessionRow, "lastTurnAt" | "run" | "generation"> & { turnAgo: n
 const SEEDS: Seed[] = [
   {
     agent: "claude-code",
-    task: "Usage-based billing",
+    task: "No double charges",
     taskId: DEMO_TASK_ID,
     project: { id: "platform", name: "acme/platform" },
     step: "Implement",

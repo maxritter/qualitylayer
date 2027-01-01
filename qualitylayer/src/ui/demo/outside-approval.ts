@@ -19,10 +19,13 @@ const sentNow = (at: number): NonNullable<OutsideState["sent"]> => ({
 const SEND: NonNullable<OutsideState["send"]> = {
   head: "63bdc6e1f0a94c7d8b25e3a6c9d0f1427a8b5c3e",
   commits: [
-    { sha: "63bdc6e1f0a94c7d8b25e3a6c9d0f1427a8b5c3e", subject: "Preview both invoices" },
+    {
+      sha: "63bdc6e1f0a94c7d8b25e3a6c9d0f1427a8b5c3e",
+      subject: "Ask the bank before a second charge",
+    },
     {
       sha: "2f81ac90d7b34e6581c2a9f0b3d4e5f607182934",
-      subject: "Keep the billing mode per account",
+      subject: "Save a key for every payment",
     },
   ],
   places: ["github.com/acme/platform"],

@@ -23,7 +23,7 @@ export type DemoArtifactFeedbackOptions = {
   /** Reads the local artifact behind an address; without it a single page is derived from the file name. */
   localSource?: (address: ArtifactFeedbackAddress) => Promise<DemoLocalSource>
   /**
-   * Feedback the agent takes and changes the page for (the story's billing-mode page), in place of a
+   * Feedback the agent takes and changes the page for (the story's page of an order), in place of a
    * helper's answer: its answer, and the change it makes when it answers.
    */
   agentChanges?: (

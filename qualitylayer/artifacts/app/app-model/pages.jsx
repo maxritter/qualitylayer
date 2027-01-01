@@ -489,7 +489,7 @@
   /** An open task as the Artifacts place marks it: the sidebar's four states and the step it is in. */
   function taskInfo(app, id) {
     const { v } = app;
-    if (id === "billing") {
+    if (id === "payments") {
       const y = v.yourTurn;
       const state = y ? (y.mark === "stop" ? "stop" : "you") : v.agent.mark === "quiet" ? "quiet" : v.agent.mark === "stop" ? "stop" : "work";
       return { id, title: QL.data.task.title, state, step: QL.STEP3_LABEL[QL.STEP3[v.stage]] };
@@ -627,7 +627,7 @@
     // An artifact that is no longer in the Library: a link from a task, an old bookmark or an artifact just deleted.
     if (!item) {
       const gone = (s.libDeleted || []).find((x) => x.id === r.artifactName);
-      const users = gone ? gone.changing.map((c) => QL.data.task && c.task === "billing" ? QL.data.task.title : (QL.data.projectTasks.find((t) => t.id === c.task) || {}).title).filter(Boolean) : [];
+      const users = gone ? gone.changing.map((c) => QL.data.task && c.task === "payments" ? QL.data.task.title : (QL.data.projectTasks.find((t) => t.id === c.task) || {}).title).filter(Boolean) : [];
       return (
         <main className="ds-page ds-open artifact-agent-page" data-testid="lasting-artifact" aria-label="Artifact not in the Library">
           {head(gone ? gone.title : "Not in the Library", gone ? v.projectTile(gone.project) : null)}
@@ -717,7 +717,7 @@
                         <div key={c.id} className="ds-ev lb-ev">
                           <TaskDot state={c.state} /><span className="ds-tt">{c.title}</span><span className="ds-ew">{c.step}</span>
                           <span className="ds-es">Changes <span className="ds-pgs">{c.pages.map((p) => <span key={p} className="ds-pgc">{p}</span>)}</span> · {WAIT_WORD[c.state]}</span>
-                          <span className="lb-ev-drafts">{c.drafts.map((dn,index) => {const title=c.pages[index] || QL.data.task.plan.artifacts.find(artifact=>artifact.id===dn)?.title || dn;return <button key={dn} type="button" className="lnk" aria-label={"Open " + title} title={"Open " + title + " draft"} onClick={() => (c.id === "billing" ? QL.openDraft(app, dn, { label: "Back to " + item.title }) : app.openTask(c.id))}>Open {title}</button>;})}{c.drafts.length ? null : <button type="button" className="lnk" onClick={() => app.openTask(c.id)}>Open the task</button>}</span>
+                          <span className="lb-ev-drafts">{c.drafts.map((dn,index) => {const title=c.pages[index] || QL.data.task.plan.artifacts.find(artifact=>artifact.id===dn)?.title || dn;return <button key={dn} type="button" className="lnk" aria-label={"Open " + title} title={"Open " + title + " draft"} onClick={() => (c.id === "payments" ? QL.openDraft(app, dn, { label: "Back to " + item.title }) : app.openTask(c.id))}>Open {title}</button>;})}{c.drafts.length ? null : <button type="button" className="lnk" onClick={() => app.openTask(c.id)}>Open the task</button>}</span>
                         </div>
                       ))}
                     </section>

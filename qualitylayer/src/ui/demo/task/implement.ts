@@ -1,4 +1,4 @@
-// The build of the usage-billing story: what the agent reports of itself at each moment (its task list, its helper,
+// The build of the payments story: what the agent reports of itself at each moment (its task list, its helper,
 // its last lines), and the file QualityLayer writes of it. The App's page of the build shows the same as it happens.
 
 import type { LiveSignals } from "../../../core/live/liveness.ts"
@@ -21,37 +21,38 @@ const buildAt = (moment: Moment): BuildPoint | null => {
   return moment === "impl-first" || moment === "impl-light" ? BUILDS.first : BUILDS.third
 }
 
-const SLICES: DemoSlices = [
+/** The slices of the build, each one commit. */
+export const SLICES: DemoSlices = [
   [
-    "Every request is counted once",
+    "Every payment gets a key first",
     [
-      "Count a request at the gateway",
-      "Count a retry once",
-      "Measure what counting costs a request",
+      "Save the key before the charge",
+      "Use the same key on a retry",
+      "Refuse a second key for the same order",
     ],
   ],
   [
-    "Invoices from the usage ledger",
+    "A timeout asks before it charges",
     [
-      "Add up usage every five minutes and keep each total",
-      "Compare October with the real invoices",
-      "Keep every seat invoice the same, byte for byte",
+      "Ask the bank about a key without an answer",
+      "Charge again only if nothing was paid",
+      "Park the order while the bank is down",
     ],
   ],
   [
-    "Customers see and set their limit",
+    "The bank's messages settle payments",
     [
-      "Show use and limit on the Plan and limits page",
-      "Save a limit and apply it from the next five-minute total",
-      "Send the emails at 80 % and at the limit",
+      "Close a payment from the bank's message",
+      "Handle a message that arrives before the answer",
+      "Drop the second message",
     ],
   ],
   [
-    "Finance switches an account",
+    "Go live in steps",
     [
-      "Show both invoices side by side before the switch",
-      "Let finance switch, and refuse support staff",
-      "Keep who switched and why in the audit log",
+      "Show support every step of a payment",
+      "Send 5 % of the payments the new way",
+      "Stop by itself at the first double charge",
     ],
   ],
 ]
@@ -61,7 +62,7 @@ function implementText(build: BuildPoint | null): string {
   const said =
     build === null ? [...BUILDS.first.said, ...BUILDS.third.said, ...SAID_LAST] : build.said
   const files = demoFiles().map(({ path }) => path)
-  return buildText("Usage-based billing", {
+  return buildText("No double charges", {
     slices: SLICES,
     ticked: build?.ticked,
     said,
@@ -79,14 +80,14 @@ export const IMPLEMENT_CHECKS = `# Checks
 `
 
 /** The one thing only the person can set: the build goes on without it. */
-export const STRIPE_KEY: Need = {
-  for: "stripe",
-  what: "A Stripe test key for the usage products",
-  why: "Usage lines are sent to Stripe's test mode. The agent cannot create a key in your Stripe account.",
+export const BANK_KEY: Need = {
+  for: "bank",
+  what: "A key for the bank's test system",
+  why: "The tests send charges to the bank's test system, where no money moves. Only you can create a key in your bank account.",
   kind: "secret",
-  check: "stripe products list --limit 1",
+  check: "npm run bank:ping -- --test",
   steps: [
-    "In the Stripe dashboard, switch to test mode, then create a restricted key with write access to invoices.",
+    "In the bank's developer portal, open Test system, then create a key that may charge and read charges.",
   ],
   place: null,
   ignored: false,
@@ -100,20 +101,22 @@ export const STRIPE_KEY: Need = {
 }
 
 const FIRST_TODO = [
-  "Count a request at the gateway",
-  "Add up usage every five minutes",
-  "Keep each total in the ledger",
-  "Count a retry once",
-  "Measure what counting costs a request",
+  "Save the key with the order",
+  "Send the same key on a retry",
+  "Refuse a second key for the same order",
+  "Pay one order from two tabs at once",
+  "Run the payment tests",
 ]
 export const THIRD_TODO = [
-  "Read the limits code and its tests",
-  "Return each account's use and limit",
-  "Write the failing test for a saved limit",
-  "Save a limit on the Plan and limits page",
-  "Apply it from the next five-minute total",
-  "Run the billing tests",
+  "Read every place that closes a payment",
+  "Close a payment by its key from the bank's message",
+  "Write the failing test for an early message",
+  "Lock the payment while it is closed",
+  "Drop the second message",
+  "Run the payment tests",
 ]
+/** The helper the lead has sent out meanwhile. */
+export const THIRD_HELPER = "Find every place that closes a payment"
 
 /** How many files a build has written: its agent's own task list says how far it is. */
 export function writtenFiles(task: Pick<TaskDetail, "live">): number {
@@ -129,7 +132,7 @@ function signalsAt(moment: Moment, now: number): LiveSignals {
   const limited = moment === "impl-limit"
   const first = moment === "impl-first"
   const last = lastSign(moment, now)
-  const editing = first ? "editing window.ts" : "editing limits.ts"
+  const editing = first ? "editing charge.ts" : "editing attempts.ts"
   return {
     agent: "claude-code",
     session: "demo-session",
@@ -147,10 +150,7 @@ function signalsAt(moment: Moment, now: number): LiveSignals {
     stoppedAt: gone ? last : null,
     end: gone ? { at: last, kind: "session-end" } : null,
     // A stopped lead has no helper at work, and a lead is only quiet while none is.
-    agents:
-      gone || quiet || limited || first
-        ? []
-        : [helperOf("Find every page that shows a limit today", now)],
+    agents: gone || quiet || limited || first ? [] : [helperOf(THIRD_HELPER, now)],
     ...(limited
       ? {
           limit: {
@@ -218,7 +218,7 @@ export const implement: Area = {
       evidence: [],
       live: {
         ...liveReportOf(signalsAt(moment, now)),
-        needs: moment === "impl-need" ? [STRIPE_KEY] : [],
+        needs: moment === "impl-need" ? [BANK_KEY] : [],
       },
     }
   },

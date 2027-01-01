@@ -1,9 +1,12 @@
 // The website's short addresses into the demo task (`?flagship=implement`) and the designs its Plan rests on.
 
-import { FLAGSHIP_ARTIFACTS, planLimits } from "./flagship-mockups.ts"
+import { SCREENS } from "./pages/screens.ts"
 import type { Moment } from "./task/moments.ts"
 
-export { FLAGSHIP_ARTIFACTS, planLimits }
+/** The designs of the demo task, by their file in the task. */
+export const FLAGSHIP_ARTIFACTS: Record<string, () => string> = Object.fromEntries(
+  Object.entries(SCREENS).map(([page, draw]) => [`artifacts/${page}`, draw]),
+)
 
 export type FlagshipStage = "plan" | "implement" | "verify-checking" | "verify"
 

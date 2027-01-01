@@ -119,7 +119,7 @@ const EXAMPLE_DOCS: Partial<Record<WebsiteScene, string>> = {
     "# Deliver webhooks reliably\n\n## Summary\n\nA durable retry queue, signed delivery attempts and an audit trail for failed webhooks, within the provider's rate limit and each customer's quiet hours.\n\n## Problem\n\nAn outage drops events today, and a retry can send the same event twice.\n\n## Done means\n\n- A provider outage keeps every event in the queue.\n- Retries preserve the delivery ID and signature.\n- Five failed attempts move an event to the dead-letter queue.\n- A replay is visible in the customer's delivery history.\n\n## Scope\n\nDurable queue, backoff policy, provider rate limits, signing and customer history.\n",
 }
 
-/** The document of a scene that shows other work than the usage-billing task; that one brings its own. */
+/** The document of a scene that shows other work than the payments task; that one brings its own. */
 export const documentsFor = (scene: WebsiteScene): Record<string, string> => {
   const text = EXAMPLE_DOCS[scene]
   return text === undefined ? {} : { [TASK_FILES.plan]: text }

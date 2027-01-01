@@ -5,7 +5,7 @@ import { atYourReview } from "./verify-mode.ts"
 
 export function withApproveChoices(task: TaskDetail): void {
   if (!atYourReview(task)) return
-  const branch = task.branch ?? "feat/usage-billing"
+  const branch = task.branch ?? "fix/double-charges"
   const commands = [
     `git push -u origin ${branch}`,
     "gh pr create --base main --body-file records/pull-request-body.md",

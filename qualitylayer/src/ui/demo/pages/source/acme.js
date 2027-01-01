@@ -1,64 +1,36 @@
 // The drawn screens answer clicks the way the product will.
-for (const app of all("[data-account]")) {
-  const find = (s) => app.querySelector(s)
-  const modes = all("[data-mode]", app),
-    reason = find("[data-reason]"),
-    go = find("[data-do]"),
-    why = find("[data-why]")
-  if (!reason) continue
-  let mode = "usage",
-    done = false
-  const show = () => {
-    const usage = mode === "usage"
-    for (const way of all("[data-way]", app)) way.classList.toggle("pick", way.dataset.way === mode)
-    find("[data-from]").textContent = usage ? "usage" : "seats, nothing changes"
-    go.textContent = done ? "Switched" : usage ? "Switch to usage" : "Stays on seats"
-    go.disabled = done || !usage || reason.value.trim() === ""
-    why.textContent = done
-      ? "From 1 November."
-      : !usage
-        ? ""
-        : go.disabled
-          ? "Give a reason first."
-          : "Takes effect on 1 November."
-  }
-  for (const b of modes)
+for (const app of all("[data-orders]")) {
+  const buttons = all("[data-show]", app.closest("section") ?? document)
+  for (const b of buttons)
     b.onclick = () => {
-      if (done) return
-      mode = b.dataset.mode
-      press(modes, b)
-      show()
+      press(buttons, b)
+      for (const order of all("[data-order]", app))
+        order.hidden = order.dataset.order !== b.dataset.show
     }
-  reason.oninput = show
-  go.onclick = () => {
-    done = true
-    const row = find("[data-log] li").cloneNode(true)
-    row.querySelector("p").innerHTML = "<b>Priya Shah</b> switched seats to usage"
-    row.querySelector("small").textContent = `just now · “${reason.value.trim()}”`
-    find("[data-log]").prepend(row)
-    reason.disabled = true
-    show()
-  }
+  for (const ask of all("[data-ask]", app))
+    ask.onclick = () => {
+      const steps = ask.closest(".track").querySelector("ol")
+      steps.querySelector("[data-asked]")?.remove()
+      const row = steps.lastElementChild.cloneNode(true)
+      row.dataset.asked = ""
+      row.classList.toggle("bad", "trouble" in ask.dataset)
+      row.querySelector("time").textContent = "just now"
+      row.querySelector("span").textContent = ask.dataset.ask
+      steps.append(row)
+    }
 }
-for (const app of all("[data-limits]")) {
-  const find = (s) => app.querySelector(s)
-  const field = find("[data-field]"),
-    save = find("[data-save]"),
-    says = find("[data-says]"),
-    rule = says.textContent
-  const wanted = () => Number(field.value.replace(/[\s,.]/g, ""))
-  field.oninput = () => {
-    const fine = Number.isInteger(wanted()) && wanted() > 0
-    save.disabled = !fine
-    says.textContent = fine ? rule : "Enter a whole number, at least 1."
+// What the customer sees follows what the bank does: a button beside the screen, or Cancel on it.
+for (const app of all("[data-pending]")) {
+  const buttons = all("[data-bank]", app.closest("section") ?? document)
+  const cancel = app.querySelector("[data-cancel]")
+  const show = (what) => {
+    for (const view of all("[data-when]", app)) view.hidden = view.dataset.when !== what
+    press(
+      buttons,
+      buttons.find((b) => b.dataset.bank === what),
+    )
+    cancel.hidden = what === "cancel" || what === "late" || what === "paid"
   }
-  save.onclick = () => {
-    const share = Math.round((121604 / wanted()) * 100)
-    field.value = find("[data-limit]").textContent = wanted().toLocaleString("en-US")
-    find("[data-share]").textContent = `${share} %`
-    find("[data-meter] i").style.width = `${Math.min(100, share)}%`
-    find("[data-meter]").classList.toggle("hot", share >= 80)
-    find("[data-alert]").hidden = share < 80
-    says.textContent = "Saved. The new limit applies within five minutes."
-  }
+  for (const b of buttons) b.onclick = () => show(b.dataset.bank)
+  cancel.onclick = () => show("cancel")
 }

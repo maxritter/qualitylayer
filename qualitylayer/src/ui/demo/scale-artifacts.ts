@@ -21,7 +21,7 @@ const SUBJECTS = [
   "API reference",
   "Admin console navigation and permission model",
   "Incident review template",
-  "Billing mode switch and its audit trail",
+  "Payments of an order and their audit trail",
   "Release checklist for the monthly platform train",
   "Customer data export and the archive format we hand back",
   "Status page",

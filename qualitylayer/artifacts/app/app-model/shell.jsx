@@ -41,7 +41,7 @@
   }
   // The step a row names is one of the three (QL.STEP3 folds the model's finer stages); other ends keep their word.
   const step3 = (word) => QL.STEP3_LABEL[QL.STEP3[String(word || "").toLowerCase()]];
-  const navStage = (t) => t.earlier ? "Earlier workflow" : t.group === "archived" ? "Archived" : t.group === "shipped" ? (t.approved ? "Approved" : "Shipped") : t.id === "billing" && window.QL_CHAT_PREVIEW ? "Chat" : t.review ? "Review" : step3(t.step) || step3(t.end) || t.end || t.work || "Stage unavailable";
+  const navStage = (t) => t.earlier ? "Earlier workflow" : t.group === "archived" ? "Archived" : t.group === "shipped" ? (t.approved ? "Approved" : "Shipped") : t.id === "payments" && window.QL_CHAT_PREVIEW ? "Chat" : t.review ? "Review" : step3(t.step) || step3(t.end) || t.end || t.work || "Stage unavailable";
   /** The third line's step: the current step's mark from the header's three icons, in the tone of whose move it is (the App's RowMeta).
       A chat, an archived or handed-back task keeps its word; an earlier-workflow task says so. */
   const VM_MARK = { you: "you", running: "work", shipped: "done" };
@@ -1370,7 +1370,7 @@
   const T_DRAFTS = QL.data.task.plan.artifacts;
   function draftOf(id, s) {
     const saved = (s.draftBase || {})[id];
-    const x = QL.data.drafts.find((d) => d.task === "billing" && d.name === id);
+    const x = QL.data.drafts.find((d) => d.task === "payments" && d.name === id);
     const baseId = saved || (x && x.on ? x.project + ":" + x.on : null);
     if (!baseId) return null;
     const pages = saved ? [] : x.pages;
@@ -1636,7 +1636,7 @@
   /* ── ⌘K ──
      One box for actions, projects, tasks and the open task's files. Actions come first and name their keys;
      projects answer ⌘1 to ⌘9; "›" (or ">") at the start shows actions only. ↑ ↓ move, Enter opens, Esc closes. */
-  const TASK_FILES = ["docs/plans/usage-based-billing/01-plan.md", "docs/plans/usage-based-billing/02-implement.md", "services/invoicing/src/proration.ts", "services/invoicing/src/usage.ts", "gateway/meter.go", "billing/limits.ts", "tests/invoicing/proration.test.ts"];
+  const TASK_FILES = ["docs/plans/no-double-charges/01-plan.md", "docs/plans/no-double-charges/02-implement.md", "services/payments/src/charge.ts", "services/payments/src/ask-bank.ts", "services/payments/src/bank-message.ts", "services/checkout/src/pay.ts", "tests/payments/charge.test.ts"];
   function CommandBox({ app }) {
     const { s, go } = app;
     const [q, setQ] = useState("");

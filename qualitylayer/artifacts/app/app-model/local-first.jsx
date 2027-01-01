@@ -19,7 +19,7 @@
     const [restores, setRestores] = useState(() => preview === "conflict" ? { [firstProject]: { conflict: true } } : {});
     const [stale, setStale] = useState(query.get("stale") === "1");
     // A project whose folder is gone; ?removed=0 shows the page without one, where the section is hidden.
-    const [removed, setRemoved] = useState(query.get("removed") === "0" ? [] : [{ id: "billing-legacy", name: "acme/billing-legacy", count: 4 }]);
+    const [removed, setRemoved] = useState(query.get("removed") === "0" ? [] : [{ id: "payments-legacy", name: "acme/payments-legacy", count: 4 }]);
     const [moveTo, setMoveTo] = useState(null);
     const [moved, setMoved] = useState(null);
     const dialogRef = useRef(null);
@@ -92,7 +92,7 @@
         <details className="st-more"><summary><Icon name="chevron-right" size={14}/>How Git storage works</summary><p className="st-foot">Commit the exported files yourself to add them to Git history. To remove previously exported files, delete them from the repository and commit that change.</p><p className="st-foot">Restore preserves identities, origins, retirements and replacements. Missing repository files do not remove local lessons. Restoring a retired lesson to active use is a separate action in that lesson.</p></details>
       </section>
       {dialog ? <div className="scrim" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><section ref={dialogRef} className="dialog agent-dialog ml-dialog lf-memory-dialog" role="dialog" aria-modal="true" aria-labelledby="lf-memory-title" onKeyDown={keys}>
-        <header className="row"><h2 id="lf-memory-title">{dialog === "move" ? `Move lessons of ${removed[0]?.name ?? "acme/billing-legacy"}` : dialog === "projects" ? "Project Git storage" : dialog === "conflict" ? "Choose a lesson version" : "Restore from repository"}</h2><span className="sp"/><IconBtn icon="x" label="Close" onClick={close}/></header>
+        <header className="row"><h2 id="lf-memory-title">{dialog === "move" ? `Move lessons of ${removed[0]?.name ?? "acme/payments-legacy"}` : dialog === "projects" ? "Project Git storage" : dialog === "conflict" ? "Choose a lesson version" : "Restore from repository"}</h2><span className="sp"/><IconBtn icon="x" label="Close" onClick={close}/></header>
         {dialog === "move" ? (moved ? <>
           <p role="status" className="lf-result">{moved}</p>
           <div className="row"><span className="sp"/><Btn pri onClick={close}>Done</Btn></div>

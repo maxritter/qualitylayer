@@ -137,7 +137,7 @@ function draw() {
   byId("track").innerHTML = stages.map((each, i) => `<button type="button" class="${each.kind === "work" ? "" : "at"}" aria-pressed="${i === on}">${each.kind === "work" ? "" : ICON}${text(each.name)}</button>`).join("")
   const sides = code ? `<span class="fake"><span class="on">${stop ? "Result" : "Progress"}</span><span>Code</span></span>` : ""
   const decide = stop ? '<span class="fake"><span>Request changes</span><span class="on">Approve</span></span>' : ""
-  const facts = stop && code ? '<div class="chips"><span><b>6 of 6</b> proven</span></div>' : ""
+  const facts = stop && code ? '<div class="chips"><span><b>7 of 7</b> proven</span></div>' : ""
   const page = stage.kind === "work" ? "" : `<div class="ask"><small>${stop ? "What you review there" : "What a run leaves"}</small><p>${text(stage.ask)}</p>${stage.always.length > 0 ? `<small>Always on it: ${stage.always.map(text).join(", ")}</small>` : ""}</div>`
   byId("panel").innerHTML = `<div class="ph"><h3>${text(stage.name)}</h3>${sides}${decide}</div>${facts}${page}<p class="lbl">${stage.kind === "work" ? text(stage.ask) : "Until then you see"}</p>${list(stages, on)}<dl class="why">${moves(stages, on, background).map(([when, then]) => `<dt>${when}</dt><dd>${then}</dd>`).join("")}</dl>`
   byId("fl").querySelectorAll("button").forEach((button, i) => button.addEventListener("click", () => { at = i; on = 0; draw(); byId("fl").querySelectorAll("button")[i].focus() }))

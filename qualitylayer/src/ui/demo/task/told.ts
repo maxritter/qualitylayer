@@ -1,18 +1,18 @@
-// What the usage-billing story tells right now: the moment its task was last drawn at, and whether its Plan has the
-// cap on the extra. The person asks for that cap once; the page, the six results, the built screens and every record
-// after them say the same. A task opened past the approval has it.
+// What the payments story tells right now: the moment its task was last drawn at, and whether its Plan limits how
+// long an order waits for the bank. The person asks for that limit once; the page, the seven results, the code and
+// every record after them say the same. A task opened past the approval has it.
 
 import type { Moment } from "./moments.ts"
 
-const told: { moment: Moment; cap: boolean } = { moment: "verify-checking", cap: true }
+const told: { moment: Moment; waitLimit: boolean } = { moment: "verify-checking", waitLimit: true }
 
-/** The moments before the person could ask for the cap. */
-const BEFORE_CAP: ReadonlySet<Moment> = new Set(["plan-findings", "plan-approve"])
+/** The moments before the person could ask for the wait limit. */
+const BEFORE_WAIT_LIMIT: ReadonlySet<Moment> = new Set(["plan-findings", "plan-approve"])
 
 export const toldMoment = (): Moment => told.moment
-export const hasCap = (): boolean => told.cap
-export const setCap = (on: boolean): void => {
-  told.cap = on
+export const hasWaitLimit = (): boolean => told.waitLimit
+export const setWaitLimit = (on: boolean): void => {
+  told.waitLimit = on
 }
 
 /** Draws a task that tells another story, and leaves this one where it is. */
@@ -25,8 +25,8 @@ export function aside<T>(draw: () => T): T {
   }
 }
 
-/** The story is told from this moment on; `cap` says what a visitor's own Plan had when they approved it. */
-export function tellFrom(moment: Moment, cap = !BEFORE_CAP.has(moment)): void {
+/** The story is told from this moment on; `waitLimit` says what a visitor's own Plan had when they approved it. */
+export function tellFrom(moment: Moment, waitLimit = !BEFORE_WAIT_LIMIT.has(moment)): void {
   told.moment = moment
-  told.cap = cap
+  told.waitLimit = waitLimit
 }

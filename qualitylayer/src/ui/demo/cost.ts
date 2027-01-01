@@ -3,7 +3,7 @@ import { modelLabel } from "../../core/cost/labels.ts"
 import { PRICE_NOTE } from "../../core/cost/prices.ts"
 import type { FlowStepId } from "../../core/flow.ts"
 import { MIN } from "./story.ts"
-import { tellsBilling } from "./story-place.ts"
+import { tellsPayments } from "./story-place.ts"
 
 const opus = "claude-opus-5-6"
 const sonnet = "claude-sonnet-5-6"
@@ -199,12 +199,12 @@ const OTHERS: Record<string, [FlowStepId, number, number][]> = {
 }
 
 /**
- * The cost of a demo task, in dollars and minutes of its own. Usage-based billing, the demo
+ * The cost of a demo task, in dollars and minutes of its own. No double charges, the demo
  * task, has its own rows by the step it stands at; every other task has the figures of its own
  * story, never another task's.
  */
 export function demoCost(id: string, stage = "verify"): TaskCost {
-  if (tellsBilling(id)) return demoTaskCost(stage)
+  if (tellsPayments(id)) return demoTaskCost(stage)
   if (id === "export") return exportCost()
   return plain(OTHERS[id] ?? [["plan", 5, 0.6]])
 }

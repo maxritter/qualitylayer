@@ -29,7 +29,7 @@ export function createDemoArtifacts(options: DemoArtifactsOptions) {
     state: seedDemoArtifacts(opened, options.story),
     kept: [],
     personal: [...personalSeed],
-    lastSwitchShown: false,
+    lastAskedShown: false,
     options,
   }
 
@@ -50,22 +50,22 @@ export function createDemoArtifacts(options: DemoArtifactsOptions) {
     create: (project: string, request: NewArtifactRequest) =>
       createArtifact(store, project, request),
     page: (file: string) => renderArtifactPage(store, file),
-    showLastSwitch: () => {
-      store.lastSwitchShown = true
+    showLastAsked: () => {
+      store.lastAskedShown = true
       store.state.lasting
-        .find((d) => d.name === "billing-admin")
+        .find((d) => d.name === "support-admin")
         ?.history.unshift({
           sha: commit(14),
           at: now(),
-          subject: "Show the last switch under the billing-mode button",
+          subject: "Show when support last asked the bank",
           task: {
             id: DEMO_TASK_ID,
-            title: options.markOf(DEMO_TASK_ID)?.title ?? "Usage-based billing",
+            title: options.markOf(DEMO_TASK_ID)?.title ?? "No double charges",
           },
         })
     },
     reset: () => {
-      store.lastSwitchShown = false
+      store.lastAskedShown = false
       store.state = seedDemoArtifacts(now(), options.story)
       store.kept.length = 0
       store.personal.splice(0, store.personal.length, ...personalSeed)

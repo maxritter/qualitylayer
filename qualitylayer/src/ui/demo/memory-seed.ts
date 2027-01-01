@@ -92,14 +92,18 @@ const STORY_NAMES = [
 
 const STORY_LESSONS = [
   [
-    "Key each meter event by its request id",
-    "A retry keeps the request id, so a meter event keyed by it counts the request once. A fresh id per attempt bills a retry twice.",
+    "Ask the bank before charging again",
+    "A charge without an answer may still have gone through. Save its key with the order first, then ask the bank about that key. Charge again only when nothing was paid.",
   ],
   ...LESSONS,
 ] as const
 
 const STORY_EVIDENCE = [
-  ["2026-10-26-usage-billing", "tests/gateway/meter.test.ts", "services/gateway/src/meter.ts"],
+  [
+    "2026-12-02-no-double-charges",
+    "tests/payments/ask-bank.test.ts",
+    "services/payments/src/ask-bank.ts",
+  ],
   ...EVIDENCE,
 ] as const
 
@@ -236,6 +240,8 @@ function buildLessonRecord(
   ]
   const source = sourceFor(index, story)
   const owned = source === "task" || source === "repository"
+  // The story's first lesson comes from its own task, the newest one.
+  const at = story && index === 0 ? Date.parse("2026-12-02T15:00:00Z") : 1791446400000
   return {
     schema: 1,
     id: `demo-lesson-${index + 1}`,
@@ -250,12 +256,12 @@ function buildLessonRecord(
     source,
     author: source === "pilot" ? "Demo author" : undefined,
     sourceAt: source === "pilot" ? "2026-09-12" : undefined,
-    evidence: owned ? { task, commit: null, checks: [check], recordedAt: 1791446400000 } : null,
+    evidence: owned ? { task, commit: null, checks: [check], recordedAt: at } : null,
     visibility: owned ? "project" : "private",
     state: index === 5 ? "retired" : "active",
     pinned: mode === "pinned" ? index % 4 === 0 && index < 20 : index === 0,
-    createdAt: 1791446400000,
-    updatedAt: 1791446400000,
+    createdAt: at,
+    updatedAt: at,
   }
 }
 

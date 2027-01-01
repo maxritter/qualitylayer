@@ -66,12 +66,12 @@
   // What the agent receives, as the composer sends it (App.jsx contextMessage). Files are saved to the task's
   // attachments folder and named by path, so every agent can read them.
   const attachPath = (f) => ".qualitylayer/attachments/" + f.name.toLowerCase().replace(/\s+/g, "-");
-  const recorded = (ask) => [ask.text, (ask.files?.length ? "Attachments:\n" + ask.files.map((f) => "@" + attachPath(f)).join("\n") + "\n\n" : "") + "Please review this context:\nTask: \"Usage-based billing\"\nPage: " + JSON.stringify(ask.page) + "\n" + (ask.lines ? "Lines: " + ask.lines : "Section: " + JSON.stringify(ask.section)) + (ask.region ? "\nRegion: " + ask.region.x + "," + ask.region.y + " " + ask.region.w + "×" + ask.region.h : "") + "\nRevision: \"illustrative-local-7\"\nQuote: " + JSON.stringify(ask.quote)].join("\n\n");
+  const recorded = (ask) => [ask.text, (ask.files?.length ? "Attachments:\n" + ask.files.map((f) => "@" + attachPath(f)).join("\n") + "\n\n" : "") + "Please review this context:\nTask: \"No double charges\"\nPage: " + JSON.stringify(ask.page) + "\n" + (ask.lines ? "Lines: " + ask.lines : "Section: " + JSON.stringify(ask.section)) + (ask.region ? "\nRegion: " + ask.region.x + "," + ask.region.y + " " + ask.region.w + "×" + ask.region.h : "") + "\nRevision: \"illustrative-local-7\"\nQuote: " + JSON.stringify(ask.quote)].join("\n\n");
 
   const ANSWERS = {
-    plan: "Done. The Plan now rounds once per invoice line, after tier pricing: ‘Usage lines are priced by tier and rounded to the cent per line, never per window.’ I updated the acceptance test to compare an invoice with 3,000 windows against the per-line total.",
-    artifact: "I moved the limit’s help text under the field and kept the Saved line beside the buttons. The phone layout stacks them; both themes keep AA contrast.",
-    code: "Agreed: `isBillable` now skips 4xx too, so only 2xx and 3xx responses are metered. I added the test ‘a 404 is not metered’ beside the failed-request test.",
+    plan: "Done. The Plan now asks before a refund as well: ‘A refund gets a key of its own, and without an answer the bank is asked first.’ I added the case to the acceptance test: a refund that times out is paid back once.",
+    artifact: "The order number stands under the heading now, above the sentence that nobody has to pay again. Both themes keep AA contrast.",
+    code: "Agreed: `askBank` now treats a 404 as ‘nothing paid’ only when the bank names the key. I added the test ‘a 404 without the key asks again’ beside the timeout test.",
   };
 
   /** Delivered: the remark joins the task's own session, as a Conversation turn or as input typed into the Terminal.
@@ -98,7 +98,7 @@
   const kb = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
   let pastedCount = 0;
   const toAttachments = (list, pasted) => [...list].map((file) => { const image = /^image\//.test(file.type); return { name: pasted && image ? "Pasted image" + (pastedCount++ ? " " + pastedCount : "") + "." + (file.type.split("/")[1] || "png") : file.name, size: file.size, image, url: image ? URL.createObjectURL(file) : null, fresh: true }; });
-  // Stand-ins for pasted screenshots in the prototype states: small drawn pictures of the limit form.
+  // Stand-ins for pasted screenshots in the prototype states: small drawn pictures of the payment page.
   function sampleShot(dark) {
     const c = document.createElement("canvas"); c.width = 160; c.height = 100; const g = c.getContext("2d");
     g.fillStyle = dark ? "#16181c" : "#f4f6f9"; g.fillRect(0, 0, 160, 100); g.fillStyle = dark ? "#202329" : "#fff"; g.fillRect(10, 12, 140, 76); g.strokeStyle = dark ? "#333842" : "#d9dee5"; g.strokeRect(10.5, 12.5, 139, 75);
@@ -107,12 +107,12 @@
   }
   const sampleFiles = (many) => [
     { name: "Pasted image.png", size: 48213, image: true, url: sampleShot(false) },
-    { name: "limit-error.log", size: 3277, image: false, url: null },
+    { name: "timeout-error.log", size: 3277, image: false, url: null },
   ].concat(many ? [
     { name: "Pasted image 2.png", size: 51876, image: true, url: sampleShot(true) },
-    { name: "billing-limits-spec-final-v3.pdf", size: 1288490, image: false, url: null },
+    { name: "bank-payment-keys-final-v3.pdf", size: 1288490, image: false, url: null },
     { name: "phone-layout.png", size: 212004, image: true, url: sampleShot(false) },
-    { name: "stripe-invoice-sample.json", size: 9212, image: false, url: null },
+    { name: "bank-message-sample.json", size: 9212, image: false, url: null },
   ] : []);
   function FileChips({ files, onRemove, sent }) {
     if (!files?.length) return null;
@@ -294,10 +294,10 @@
       // An explicitly requested illustrative scene, after Feedback or the selected-word chip was chosen.
       const iframe = document.querySelector(".dv-canvas .frame iframe"); if (!iframe?.contentWindow) return null;
       const area = query().get("mark") === "selected" ? "text" : query().get("area") || "region";
-      return probe(iframe, { sel: area === "region" ? "#save .card" : area === "text" ? "#save .form .mut" : "#lim", pad: area === "region" ? 6 : 0 }).then((got) => {
+      return probe(iframe, { sel: area === "region" ? "#silent .card" : area === "text" ? "#silent .card .mut" : "#silent .t", pad: area === "region" ? 6 : 0 }).then((got) => {
         if (!got) return null;
         if (query().get("mark") === "selected") {
-          const doc = iframe.contentDocument, el = doc?.querySelector("#save .form .mut");
+          const doc = iframe.contentDocument, el = doc?.querySelector("#silent .card .mut");
           if (!el) return null;
           const range = doc.createRange(); range.selectNodeContents(el);
           const selection = iframe.contentWindow.getSelection(); selection.removeAllRanges(); selection.addRange(range);

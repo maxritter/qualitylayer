@@ -27,11 +27,11 @@ export const TERMINAL_META: Record<TerminalScene, TerminalMeta> = {
     branch: "feat/queue-routing",
   },
   plan: {
-    repo: "billing",
+    repo: "platform",
     step: "Plan",
-    task: "· Usage-based billing",
+    task: "· No double charges",
     status: "Waits for your approval",
-    branch: "feat/usage-billing",
+    branch: "fix/double-charges",
   },
 }
 

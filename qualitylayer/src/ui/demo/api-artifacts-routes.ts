@@ -4,15 +4,15 @@ import { stopPageOfFile } from "../../core/stop/names.ts"
 import { withBridge, withoutBridge } from "../../server/artifact-bridge.ts"
 import type { Api, ArtifactWhere, Comment, TaskDetail } from "../api.ts"
 import type { LookApi } from "../sidebar/look-api.ts"
-import { PLAN_DESIGNS, PLAN_LIMITS_ARTIFACT } from "./api-config.ts"
+import { PLAN_DESIGNS } from "./api-config.ts"
 import { demoArtifactSource } from "./artifact-source.ts"
 import type { DemoArtifacts } from "./artifacts.ts"
 import { PRODUCT_TALL_PAGE, PRODUCT_TASK, PRODUCT_WIREFRAME } from "./fixtures.ts"
-import { FLAGSHIP_ARTIFACTS, planLimits } from "./flagship.ts"
+import { FLAGSHIP_ARTIFACTS } from "./flagship.ts"
 import { editedDemoPage } from "./page-edit.ts"
 import { switchPanel } from "./queue-console.ts"
 import { demoKeptPage, demoStopHtml } from "./stop-pages.ts"
-import { tellsBilling } from "./story-place.ts"
+import { tellsPayments } from "./story-place.ts"
 
 export type DemoArtifactDeps = {
   get: (id: string) => TaskDetail
@@ -31,16 +31,16 @@ async function readArtifactHtml(deps: DemoArtifactDeps, id: string, name: string
     return withBridge(name.endsWith("orders-page.html") ? PRODUCT_TALL_PAGE : PRODUCT_WIREFRAME)
   const drawn = await demoStopHtml(deps.get(id), name)
   if (drawn !== undefined) return drawn
-  if (!tellsBilling(id)) return switchPanel()
+  if (!tellsPayments(id)) return switchPanel()
   const page = name.replace(/^artifacts\//, "")
-  return withBridge((FLAGSHIP_ARTIFACTS[`artifacts/${page}`] ?? planLimits)())
+  return withBridge(FLAGSHIP_ARTIFACTS[`artifacts/${page}`]?.() ?? switchPanel())
 }
 
 async function readTaskArtifacts(deps: DemoArtifactDeps, id: string) {
   const known = deps.get(id)
   await Promise.resolve()
   const drafts = deps.artifactsDemo.draftsOf(id)
-  const own = tellsBilling(id) ? [...PLAN_DESIGNS, PLAN_LIMITS_ARTIFACT] : []
+  const own = tellsPayments(id) ? PLAN_DESIGNS : []
   const project = drafts.find((d) => d.draftOn?.project !== undefined)?.draftOn?.project ?? ""
   return {
     task: [...own, ...drafts],

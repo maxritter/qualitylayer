@@ -53,13 +53,6 @@ reference for this state, including both themes at a700px page width.
 
 Conversation reads the native session's saved messages as soon as that session is first observed, including when a quick reply has already finished. An earlier read before the session existed must not delay this discovery until another terminal event. The existing missing-record retry interval still applies within the same session; a changed or removed session never shows the previous session's messages.
 
-## Illustrative billing page
-
-The account tile and selected billing-mode button use the normal ink colour on
-their blue-tinted backgrounds. The tint carries selection; readable text keeps
-the same contrast in light and dark themes. These illustrative controls do not
-change account permissions or billing behavior.
-
 Terminal build approval saves pending feedback first and starts only after an
 approved response. A changed or turned approval keeps the existing refusal
 message and does not report a build start. Late artifact metadata establishes

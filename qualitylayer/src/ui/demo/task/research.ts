@@ -1,10 +1,11 @@
-// The demo's reading of the code during the Plan ("Usage-based billing"): three research helpers read
+// The demo's reading of the code during the Plan ("No double charges"): three research helpers read
 // it without the goal and write their reports to `research/r1.md` … `r3.md`, as written. At `plan-reading` two helpers still read; at `plan-q`
 // they started beside the first batch; at `plan-choices` all three are done.
 
 import { RESEARCH_DIR } from "../../../core/docs/names.ts"
 import type { Activity } from "../../../core/helpers.ts"
 import type { Area } from "./area.ts"
+import { FINDING_KEY, FINDING_ORDER, FINDING_RECORDS } from "./batch.ts"
 import type { Moment } from "./moments.ts"
 
 /** One finding of a helper: the report it stands in, its title and its text. */
@@ -13,71 +14,64 @@ type Finding = { title: string; text: string; report: number }
 const FINDINGS: Finding[] = [
   {
     report: 1,
-    title: "Request IDs survive retries, so they can key the meter",
-    text: `- The gateway assigns the id before routing and keeps it on every retry from the SDKs (\`services/gateway/src/request-id.ts:12-58\`, \`sdk/js/src/retry.ts:20-64\`).
-- No service counts requests today; the id is only logged.
+    title: FINDING_KEY,
+    text: `- A charge may carry a key. Sent a second time, the key returns the first charge and moves no money (\`docs/bank/openapi.json:140-188\`).
+- \`GET /v2/charges?key=\` gives the charge under a key, or an empty list (\`docs/bank/openapi.json:212-260\`). The bank allows 50 questions a second.
+- We send no key today (\`services/payments/src/charge.ts:6-16\`).
 
-**Tested today:** the id is kept on a retry; nothing counts by it.`,
+**Tested today:** the charge itself; no test has a bank that stays silent.`,
   },
   {
     report: 1,
-    title: "Kafka delivers events out of order, up to seven days late",
-    text: `- The topic keeps events for seven days, and a consumer that falls behind reads them in partition order, not time order (\`infra/kafka/topics.tf:40-72\`, \`services/aggregator/src/consumer.ts:30-96\`).
+    title: "The retry sends a second charge after 10 silent seconds",
+    text: `- \`charge()\` sends the same amount up to three times, each as a new payment (\`services/payments/src/charge.ts:6-16\`).
+- The worker charges every order without a payment again, also after a crash (\`services/payments/src/worker.ts:5-7\`).
 
-**Tested today:** the consumer's offsets; not late events.`,
+**Tested today:** a retry after a refused connection, where no money had moved.`,
   },
   {
     report: 2,
-    title: "The ledger writes once per key",
-    text: `- A second write with the same key returns the first entry and changes nothing (\`services/ledger/src/write-once.ts:30-96\`).
+    title: FINDING_ORDER,
+    text: `- Checkout saves the order, then calls payments. Both use the orders database, so one transaction can hold the order and a key (\`services/checkout/src/pay.ts:5-9\`).
 
-**Tested today:** the duplicate write; not a replayed window.`,
+**Tested today:** saving an order; not a crash between the order and the charge.`,
   },
   {
     report: 2,
-    title: "Invoices leave through an outbox, so a retry never recreates a charge",
-    text: `- The billing service writes each invoice to an outbox table, and a worker sends it to Stripe with an idempotency key (\`services/billing/src/outbox.ts:20-140\`).
+    title: "The bank's message marks an order as paid without looking",
+    text: `- \`charge.succeeded\` sets the order to paid each time it comes, and each time sends the confirmation (\`services/payments/src/bank-message.ts:4-6\`).
+- The bank sends it at least once and in any order (\`docs/bank/messages.md:12-30\`).
 
-**Tested today:** a resend after a Stripe timeout; not a usage line.`,
+**Tested today:** one message after the answer; not an early one, not two.`,
   },
   {
     report: 3,
-    title: "Seat invoices and usage lines would share one pricing function",
-    text: `- \`price()\` builds every invoice line from the plan, so a change for usage could change a seat invoice (\`services/billing/src/pricing.ts:10-88\`).
+    title: FINDING_RECORDS,
+    text: `- Each charge is logged with its order, the time it was sent and the time of the answer, if one came (\`services/payments/src/log.ts:10-34\`).
+- November has 1,204,118 payments. 9,406 had no answer in time, and 412 customers were charged twice.
 
-**Tested today:** seat totals; not the invoice text.`,
+**Tested today:** the log's format; nothing plays it again.`,
   },
   {
     report: 3,
-    title: "The account page groups plan and contact details",
-    text: `- The existing account page keeps the plan above the contacts; the Plan keeps these ids when it adds the billing-mode field (\`apps/admin/src/accounts/AccountPage.tsx\`).
+    title: "Support sees only “paid” or “not paid”",
+    text: `- The order page has one line about the payment. Support asks a developer for the rest (\`apps/admin/src/orders/OrderPage.tsx:18-20\`).
 
-**Tested today:** the source demo renders these regions; no installed App check is claimed.`,
-  },
-  {
-    report: 3,
-    title: "The access logs keep ninety days",
-    text: `- Logs go to the warehouse and expire after ninety days; each line carries the request id and the account (\`infra/logs/retention.tf:1-40\`, \`warehouse/models/access_log.sql:1-60\`).
-
-**Tested today:** the retention rule; not a rebuild.`,
+**Tested today:** the order page draws; not what it says of a payment that failed.`,
   },
 ]
 
 /** The questions each helper was handed, by report. */
 const QUESTIONS: Record<number, string[]> = {
   1: [
-    "Where can a request be counted once, even when the client retries it?",
-    "How do events leave the gateway for the aggregator, and in what order do they arrive?",
+    "What happens today when the bank does not answer a charge?",
+    "Can the bank tell two sendings of one payment apart, and say what became of it?",
   ],
   2: [
-    "How does the ledger keep an entry from being written twice?",
-    "How do ledger entries become invoice lines, and how do they reach Stripe?",
+    "When is an order saved, and when is it charged?",
+    "What does the bank's message change, and what if it comes twice?",
   ],
-  3: [
-    "How are seat invoices priced, and what would a usage line share with them?",
-    "Where does Finance change an account today, and who may do it?",
-    "How far back do the access logs go, and can they rebuild usage?",
-  ],
+  3: ["What is recorded of each payment, and how far back?", "What does support see of a payment?"],
 }
 
 const reportFile = (n: number): string => `${RESEARCH_DIR}/r${n}.md`
@@ -96,9 +90,9 @@ function report(n: number): string {
 
 /** What each helper reads, as its row says it. */
 const READS: Record<number, string> = {
-  1: "Reads the gateway and the message queue",
-  2: "Reads the ledger and the invoices",
-  3: "Reads the logs and the admin",
+  1: "Reads the charge, its retry and the bank's rules",
+  2: "Reads the order and the bank's messages",
+  3: "Reads the payment log and the admin",
 }
 
 const row = (
@@ -123,14 +117,14 @@ const row = (
 function helpersAt(moment: Moment): Activity[] {
   if (moment === "plan-q")
     return [
-      row(1, "running", "following one request through the gateway", 2),
-      row(2, "running", "reading how an invoice line is written", 2),
+      row(1, "running", "following one charge that gets no answer", 2),
+      row(2, "running", "reading what the bank's message changes", 2),
       row(3, "queued", null, 2),
     ]
   if (moment === "plan-reading")
     return [
-      row(1, "running", "following a late event through the queue", 14),
-      row(2, "running", "reading how an invoice line is written", 14),
+      row(1, "running", "following a worker that stops right after the charge", 14),
+      row(2, "running", "reading what the bank's message changes", 14),
       row(3, "done", "done", 14),
     ]
   if (moment === "plan-choices")

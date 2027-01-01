@@ -100,7 +100,7 @@ test("a permission is answered from the row, with the whole command before any a
   await expect(taskAsk(page)).toContainText("Asks to run")
   await taskAsk(page).getByRole("button", { name: "Answer…" }).click()
   const answer = page.getByTestId("permission-answer")
-  await expect(answer).toContainText("--compare-with invoices/october.csv")
+  await expect(answer).toContainText("--compare-with payments/november.csv")
   await answer.getByRole("button", { name: "Deny…" }).click()
   await expect(answer.getByRole("textbox")).toBeFocused()
   await answer.getByRole("button", { name: "Back" }).click()

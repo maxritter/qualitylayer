@@ -55,15 +55,15 @@ const IN_VERIFY: Record<VerifyMode, string> = {
 const statusOf = (moment: Where | undefined): string =>
   moment?.mode ? IN_VERIFY[moment.mode] : (moment?.words.split(" · ")[0] ?? "approved")
 
-function billingMeta(at: string): TerminalMeta {
+function paymentsMeta(at: string): TerminalMeta {
   const moment = Object.hasOwn(MOMENTS, at) ? MOMENTS[at as Moment] : undefined
   const light = at.startsWith("dates-") || at.startsWith("pull-413") || isLight(at as Moment)
   return {
     repo: "platform",
     step: STEP[(moment?.stage ?? "shipped") as StepAt],
-    task: light ? "· Invoice dates" : "· Usage-based billing",
+    task: light ? "· Invoice dates" : "· No double charges",
     status: statusOf(moment),
-    branch: light ? "fix/invoice-dates" : "feat/usage-billing",
+    branch: light ? "fix/invoice-dates" : "fix/double-charges",
   }
 }
 
@@ -75,7 +75,7 @@ const BUG_AT: Record<string, [step: string, status: string]> = {
 }
 
 const META: Record<Story, (at: string) => TerminalMeta> = {
-  billing: billingMeta,
+  payments: paymentsMeta,
   bug: (at) => {
     const [step, status] = BUG_AT[at] ?? ["Shipped", "approved"]
     return { repo: "web", step, task: "· Exports time out", status, branch: "fix/export-timeout" }

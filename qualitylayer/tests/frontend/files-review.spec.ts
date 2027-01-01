@@ -7,7 +7,7 @@ import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
 import { accessibleWithin, animationsSettled, openFiles, tooltipsSettled } from "./task-helpers.ts"
 
-const LEDGER = "services/ledger/src/usage-entry.ts"
+const ATTEMPTS = "services/payments/src/attempts.ts"
 async function settle(page: Page, moment = "verify") {
   await page.setViewportSize({ width: 1024, height: 720 })
   await page.goto(`/app-demo/?moment=${moment}&in=app#/task/demo`)
@@ -135,8 +135,8 @@ test("the Review workspace marks each file in the tree and the header and opens 
     )
     expect(clipped).toEqual([])
     const names = await rows.locator(".rw-base").allTextContents()
-    expect(names).toContain("usage-entry.ts")
-    expect(names).toContain("usage-entry.test.ts")
+    expect(names).toContain("attempts.ts")
+    expect(names).toContain("attempts.test.ts")
   }
   // Each header has the file's mark and Open, with the chosen editor's mark.
   const open = dialog.getByRole("button", { name: /^Open apps\/.* in VS Code$/ }).first()
@@ -166,12 +166,12 @@ test("Review opens at the file a Files row asked for", async ({ page }) => {
   await settle(page)
   const files = await openFiles(page)
   await files.getByRole("button", { name: /^Show all/ }).click()
-  await files.getByRole("button", { name: `Review ${LEDGER}` }).click()
+  await files.getByRole("button", { name: `Review ${ATTEMPTS}` }).click()
   await expect(workspace(page)).toBeVisible()
-  await expect.poll(() => currentFile(page)).toBe(LEDGER)
+  await expect.poll(() => currentFile(page)).toBe(ATTEMPTS)
   // The file's own header is scrolled into view.
   await expect(
-    workspace(page).getByRole("button", { name: `Open ${LEDGER} in VS Code` }),
+    workspace(page).getByRole("button", { name: `Open ${ATTEMPTS} in VS Code` }),
   ).toBeInViewport()
   await page.keyboard.press("Escape")
   await expect(workspace(page)).toHaveCount(0)

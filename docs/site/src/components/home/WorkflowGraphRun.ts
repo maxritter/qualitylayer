@@ -51,7 +51,7 @@ const RUN: Beat[] = [
   {
     now: ["ask"], who: "you",
     say: {
-      standard: "You ask for usage-based billing.",
+      standard: "You ask for a fix: a slow bank charges customers twice.",
       custom: "A Jira link starts Feature delivery.",
     },
   },
@@ -86,14 +86,14 @@ const RUN: Beat[] = [
   {
     now: ["security", "review", "design", "second"], who: "check",
     say: {
-      standard: "Agents that did not write the code run the change against twelve points.",
+      standard: "Agents that did not write the code check all seven results.",
       custom: "The reviews run side by side.",
     },
   },
   {
     now: [], back: "review", rail: "review", who: "check",
     say: {
-      standard: "Independent review sends it back: a retried request was metered twice.",
+      standard: "Independent review sends it back: two workers could charge the same payment twice.",
       custom: "A review finds a blocking problem and sends the change back.",
     },
   },
@@ -121,14 +121,14 @@ const RUN: Beat[] = [
   {
     now: ["look"], who: "you",
     say: {
-      standard: "One page: twelve of twelve points proven. You read it, look into the code and approve.",
+      standard: "One page: seven of seven results proven. You read it, look into the code and approve.",
       custom: "You read the result page, look into the code and approve.",
     },
   },
   {
     now: ["pr"], who: "agent",
     say: {
-      standard: "You press Create pull request and confirm. Pull request #412 opens.",
+      standard: "You press Create pull request and confirm. Pull request #436 opens.",
       custom: "You confirm the pull request. Your agent watches its checks.",
     },
   },

@@ -4,12 +4,12 @@
 // through. A page opened at a moment stays there until somebody does something.
 
 import type { TaskDetail } from "../api.ts"
-import { foldInCap } from "./api-docs-helper.ts"
-import { REDRAW_MS } from "./cap-request.ts"
+import { foldInWaitLimit } from "./api-docs-helper.ts"
 import { drawPlace, openPlanAgain, sessionOf } from "./story-draw.ts"
 import { type Place, placeOf, type Story, setPlace, storyOfTask, tellStory } from "./story-place.ts"
 import { pullRequestStates } from "./story-pull-request.ts"
 import { isSmallChange } from "./task/light.ts"
+import { REDRAW_MS } from "./wait-limit-request.ts"
 
 /** How long one stretch of agent work takes in the demo. */
 export const STORY_PACE = { ms: REDRAW_MS }
@@ -46,7 +46,7 @@ const BUILD: Readonly<Record<string, { starts: string; waits: string }>> = {
 const FULL_BUILD = { starts: "impl-first", waits: "impl-start" }
 const BEFORE_BUILD = new Set([
   "plan-approve",
-  "plan-capped",
+  "plan-revised",
   "plan-light",
   "impl-start",
   "impl-start-main",
@@ -134,14 +134,14 @@ export class StoryPath {
     this.goOn(task, from, () => this.move(task, next))
   }
 
-  /** The Plan's agent has the person's words: the page comes again, with the cap if they asked for it. */
-  redraw(task: TaskDetail, cap: boolean, said: string, done: () => void): void {
+  /** The Plan's agent has the person's words: the page comes again, with the wait limit if they asked for it. */
+  redraw(task: TaskDetail, waitLimit: boolean, said: string, done: () => void): void {
     const from = at(task)
     this.goOn(task, from, () => {
       done()
-      if (cap) foldInCap(task)
+      if (waitLimit) foldInWaitLimit(task)
       openPlanAgain(task)
-      stand(task, cap ? "plan-capped" : from, said)
+      stand(task, waitLimit ? "plan-revised" : from, said)
     })
   }
 

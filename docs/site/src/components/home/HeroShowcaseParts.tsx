@@ -8,7 +8,7 @@ import { STEP_OF_CHAPTER, STEPS, WHO, WORKFLOW_STEPS } from "@/lib/steps";
 import { CHAPTERS, frameAt, shotSrc, stillFrame, type Frame } from "@/lib/showcase";
 import type { ShowcasePlayer } from "@/lib/showcase-player";
 
-/** The App demo on this site: the billing task from request to merged pull request, with a guide. */
+/** The App demo on this site: the payments task from request to merged pull request, with a guide. */
 export const LIVE_DEMO = "/app-demo/?story&guide";
 
 /** The first chapter of a workflow step. */
@@ -144,7 +144,7 @@ export function ShowcaseCard({ player, theme, step, open, onOpenChange, opener }
             );
           })}
         </ol>
-        <DialogDescription className="hs-card-note">The fictional usage-based billing example, from Board to the pull request. In the demo you click through it yourself. <a href="https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026123101.mp4" target="_blank" rel="noopener noreferrer">Watch as video</a>.</DialogDescription>
+        <DialogDescription className="hs-card-note">The fictional payments example, a slow bank that charges customers twice, from Board to the pull request. In the demo you click through it yourself. <a href="https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026123101.mp4" target="_blank" rel="noopener noreferrer">Watch as video</a>.</DialogDescription>
       </DialogContent>
     </Dialog>
   );

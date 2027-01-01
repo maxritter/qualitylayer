@@ -35,7 +35,7 @@ async function contained(page: Page, selector: string) {
 /** The demo task's row in the sidebar, where the sidebar is on the page. */
 async function sidebarRow(page: Page) {
   await openNavigation(page)
-  return page.getByTestId("task-item").filter({ hasText: "Usage-based billing" })
+  return page.getByTestId("task-item").filter({ hasText: "No double charges" })
 }
 
 test.describe("pr-open: approved, checks running", () => {
@@ -43,10 +43,10 @@ test.describe("pr-open: approved, checks running", () => {
     page,
   }) => {
     await openReview(page, "pr-open")
-    await expect(page.getByTestId("landing-line")).toHaveText("Pull request #412 · checks running")
+    await expect(page.getByTestId("landing-line")).toHaveText("Pull request #436 · checks running")
     await expect(page.getByTestId("open-pull-request")).toHaveAttribute(
       "href",
-      "https://github.com/acme/platform/pull/412",
+      "https://github.com/acme/platform/pull/436",
     )
     await expect(page.locator(TURN)).toHaveCount(0)
     const rows = page.locator(LIST).getByTestId("stage-item")
@@ -72,7 +72,7 @@ test.describe("pr-threads: a failing check waits on you, a thread is held", () =
     await expect(failed).toContainText("CI · macOS shard 2")
     // What the run itself says, not a general sentence, and nowhere else on the page.
     const said =
-      "1 test in tests/aggregator/late-event.test.ts: a window closed at midnight UTC was written twice"
+      "1 test in tests/payments/bank-message.test.ts: a message at midnight UTC was filed under the wrong day"
     await expect(failed).toContainText(said)
     await expect(page.getByText(said)).toHaveCount(1)
     await expect(failed.getByRole("link", { name: "Read the log" })).toBeVisible()
@@ -110,7 +110,7 @@ test.describe("pr-merged: the task is closed", () => {
     await expect(page.locator(LIST)).toHaveCount(0)
     await expect(page.getByTestId("task-branch")).toHaveCount(0)
     const files = await openFiles(page)
-    await expect(files.getByTestId("card-branch")).toHaveText("feat/usage-billing")
+    await expect(files.getByTestId("card-branch")).toHaveText("fix/double-charges")
     await files.getByTestId("changes-line").click()
     const code = page.getByTestId("review-workspace")
     await expect(code).toBeVisible()

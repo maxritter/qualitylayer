@@ -267,7 +267,7 @@ const waitingSession = (agent: NativeAgent, phase: string, checkout: string, min
 })
 
 /**
- * The demo's tasks other than Usage-based billing, which is the task of `task/` in every mode.
+ * The demo's tasks other than No double charges, which is the task of `task/` in every mode.
  * Each runs on Standard and has its documents written up to the step it has reached.
  */
 export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {

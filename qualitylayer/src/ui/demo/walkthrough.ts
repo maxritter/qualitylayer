@@ -1,4 +1,4 @@
-// The change of a smaller demo task as Code reads it: one list of files, from the task's story. Usage-based billing
+// The change of a smaller demo task as Code reads it: one list of files, from the task's story. No double charges
 // has its own (`task/walkthrough.ts`). Illustrative content only.
 
 import type { Walkthrough } from "../../core/review/walkthrough.ts"

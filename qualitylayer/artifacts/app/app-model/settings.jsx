@@ -559,7 +559,7 @@
     // The same four tasks as Home's Running group and the limits popover's "4 sessions running".
     // A watched pull request does not keep its session open: it stops when idle like any other, and a failing check resumes and wakes it.
     // As the App words a row (sessions-view.ts): the task's step; the state words (Waits for you, Idle · kept open) are the tooltip.
-    { id: "billing", agent: "codex", task: "Usage-based billing", project: "platform", step: "Implement", state: "work", words: "Working", turn: "now", mb: 310 },
+    { id: "payments", agent: "codex", task: "No double charges", project: "platform", step: "Implement", state: "work", words: "Working", turn: "now", mb: 310 },
     { id: "api-keys", agent: "claude", task: "Rotate API keys without downtime", project: "web", step: "Verify", state: "quiet", words: "Idle", turn: "5 h ago", mb: 486, idle: true },
     { id: "webhooks", agent: "codex", task: "Deliver webhooks reliably", project: "web", step: "Verify", state: "quiet", words: "Idle", turn: "12 min ago", mb: 274, idle: true },
     { id: "queue", agent: "claude", task: "Move jobs to the new queue", project: "infra", step: "Implement", state: "work", words: "Working", turn: "20 s ago", mb: 402 },
@@ -761,7 +761,7 @@
       <section className="st-g" data-screen-label="Agent terminal">
         <h2>Agent terminal<span className="st-rec">{changed === 0 ? "All recommended" : <>{changed} changed · <button type="button" className="lnk" onClick={reset}>Reset to recommended</button></>}</span></h2>
         <div className={"tl-sample" + (dark ? " dark" : "")} aria-label="Sample of the agent terminal" role="img" style={{ fontFamily: family, fontSize: size + "px", fontWeight: fw, letterSpacing: letter * 0.5 + "px", lineHeight: line }}>
-          <div><span className="tl-p">❯</span> npm test -- tests/gateway/meter.test.ts</div>
+          <div><span className="tl-p">❯</span> npm test -- tests/payments/charge.test.ts</div>
           <div><span className="tl-ok">✓</span> 14 passed <span className="tl-dim">· 2.1 s</span></div>
           <div><span className="tl-p">❯</span> <i className={"tl-cur" + (blink ? " blink" : "")} /></div>
         </div>

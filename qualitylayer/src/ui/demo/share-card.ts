@@ -15,31 +15,34 @@ export const DEMO_SHARED_PAGE = `<!doctype html><html lang="en"><head><meta char
 /** What the person wrote on the demo's Plan and is still open. */
 const OPEN: SharedComment[] = [
   {
-    remark: "Say how much the extra costs.",
-    section: "A month past the limit",
-    quote: "bill the extra",
+    remark: "Say how long an order may wait.",
+    section: "The cases that make it hard",
+    quote: "The bank is down for an hour",
   },
   {
-    remark: "Can Finance get these emails too?",
-    section: "A month past the limit",
-    quote: "Customers get two emails",
+    remark: "Can support see these orders in one list?",
+    section: "The cases that make it hard",
+    quote: "nobody pays again",
   },
-  { remark: "Does this move when the 1st is a Sunday?", section: "How it works" },
+  { remark: "Does the key also cover a refund?", section: "How it works" },
 ]
 /** What somebody else wrote on a page they shared: `?sharing-received`. */
 const RECEIVED: SharedComment[] = [
   {
-    remark: "Can this say what it costs?",
-    quote: "At the limit we keep serving and bill the extra.",
+    remark: "Can this say how long that takes?",
+    quote: "nobody pays again",
   },
-  { remark: "Three groups, or four with the partners?", section: "What changes, and for whom" },
-  { remark: "The old date is still in my notes.", quote: "Invoices go out on the 1st" },
+  {
+    remark: "Ten seconds, or less on a phone?",
+    section: "What happens when the bank does not answer",
+  },
+  { remark: "My notes say the bank sends three.", quote: "The bank reports twice" },
 ]
 
 /** Written in another window while the card is open: `?sharing-comment`. */
 const LATE: SharedComment = {
-  remark: "Name the free requests here.",
-  section: "A month past the limit",
+  remark: "Name the two hours here.",
+  section: "The cases that make it hard",
 }
 
 type Links = ReturnType<typeof createDemoLinks>
@@ -80,7 +83,7 @@ function stateOf(
     ...{ staleComments: comments.length > 0 ? 1 : 0 },
     contents: {
       ...{ pages: [title], files: 1, variations: 0, notes: 0, comments: comments.length },
-      designs: kindOf(key) === "plan" ? ["usage.html", "invoice.html"] : [],
+      designs: kindOf(key) === "plan" ? ["order-payments.html", "payment-pending.html"] : [],
     },
     ...(omitted ? { omitted: ["AGENTS.md", "notes/CLAUDE.md", "2 files no page is made of"] } : {}),
     ...(received ? { received: { at: Date.now() - DAY, comments: RECEIVED } } : {}),
@@ -134,7 +137,7 @@ const keyIn = (shares: Shares, { confirm }: Record<string, unknown>): Response |
   !shares.secret || confirm === CONFIRM
     ? null
     : refusedShare("secret", "This page seems to contain a key.", {
-        found: [{ what: "a GitHub token", where: "in a comment on “A month past the limit”" }],
+        found: [{ what: "a GitHub token", where: "in a comment on “The cases that make it hard”" }],
         confirm: CONFIRM,
       })
 

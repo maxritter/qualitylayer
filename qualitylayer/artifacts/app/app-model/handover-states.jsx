@@ -137,7 +137,7 @@ if (window.QL_SIDEBAR_ROW) (function () {
      App cannot see whether the agent asked, so the words say where to look: "Open <agent>" (Max, 10 November 2026).
      No quoted words anywhere (Max chose this over a variant that quoted one line of the agent's last message). */
   const AGENT = "Codex";
-  const TITLE = "Usage-based billing";
+  const TITLE = "No double charges";
   const toast = (what) => { const el = document.getElementById("aa-said"); if (el) el.textContent = what + " · simulated"; };
   function AskRow({ before }) {
     const state = before ? "work" : "needs";
@@ -156,8 +156,8 @@ if (window.QL_SIDEBAR_ROW) (function () {
   }
   function AgentAsks() {
     const { Queue, Row } = QL.HomeParts;
-    const tile = QL.projectFacts({ labels: {}, colors: {} }, { id: "web", folder: "billing-web", path: "", color: "teal" });
-    const row = { key: "billing", id: "billing", title: TITLE, project: "web", tile, agent: AGENT, step: "implement", tone: "you", label: "Open " + AGENT, sub: "4 min", work: "Building", go: () => toast("Opens the task's Terminal tab") };
+    const tile = QL.projectFacts({ labels: {}, colors: {} }, { id: "web", folder: "payments-web", path: "", color: "teal" });
+    const row = { key: "payments", id: "payments", title: TITLE, project: "web", tile, agent: AGENT, step: "implement", tone: "you", label: "Open " + AGENT, sub: "4 min", work: "Building", go: () => toast("Opens the task's Terminal tab") };
     return <>
       <section className="sr-sec" id="agent-asks-sidebar" data-screen-label="Sidebar row · agent asks in its chat">
         <h2>Sidebar</h2>

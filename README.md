@@ -48,7 +48,7 @@ You approve the plan and the result. Your agents write, test and review the code
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026123104.webp">
-  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026123104.webp" alt="A billing idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." width="804">
+  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026123104.webp" alt="A payments idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." width="804">
 </picture>
 
 <sub>Watch the [full-resolution video](https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026123101.mp4) or [try the demo](https://qualitylayer.dev/app-demo/?story&guide) in your browser. Fictional project.</sub>
@@ -129,7 +129,7 @@ Your agent asks what only you can decide, then draws one page that shows everyth
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/plan-dark.webp">
-  <img src="docs/site/public/product/plan-light.webp" alt="The Plan page for usage-based billing: what changes and for whom, how it works, and Approve Plan at the top, beside the agent." width="1000">
+  <img src="docs/site/public/product/plan-light.webp" alt="The Plan page for &quot;No double charges&quot;: what happens today and after the change when the bank does not answer, and Approve Plan at the top, beside the agent." width="1000">
 </picture>
 
 ### 2 · Implement

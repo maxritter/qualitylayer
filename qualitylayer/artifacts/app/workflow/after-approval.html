@@ -24,9 +24,9 @@
 <tr><td>Approved files gone</td><td><div class="hdr"><span>Approved. Its files are gone.</span></div></td><td>No commit holds them</td></tr>
 <tr><td>Approvals switched off for the task</td><td><div class="hdr"><span>Finished</span><i class="on">Create pull request</i></div></td><td>You switched its approvals off: “your words”</td></tr>
 <tr><td>Nothing changed</td><td><div class="hdr"><span>Approved. Nothing to merge.</span></div></td><td></td></tr>
-<tr><td>Pull request open</td><td><div class="hdr"><span>Pull request #412 · checks running</span><i>Open on GitHub</i></div></td><td>Names what waits for you first</td></tr>
-<tr><td>Pull request on hold</td><td><div class="hdr"><span>Pull request #412 · on hold</span><i>Open on GitHub</i></div></td><td>With what you said it waits for</td></tr>
-<tr><td>Pull request closed</td><td><div class="hdr"><span>Pull request #412 was closed without a merge</span></div></td><td></td></tr>
+<tr><td>Pull request open</td><td><div class="hdr"><span>Pull request #436 · checks running</span><i>Open on GitHub</i></div></td><td>Names what waits for you first</td></tr>
+<tr><td>Pull request on hold</td><td><div class="hdr"><span>Pull request #436 · on hold</span><i>Open on GitHub</i></div></td><td>With what you said it waits for</td></tr>
+<tr><td>Pull request closed</td><td><div class="hdr"><span>Pull request #436 was closed without a merge</span></div></td><td></td></tr>
 <tr><td>Merged or pushed</td><td><div class="hdr"><span>Merged into main</span><i>Start a follow-up</i></div></td><td>QualityLayer sees it in Git and closes the task</td></tr></tbody></table>
 <p class="note">Home and the sidebar use the same words. For the rare merge Git can't show, Mark as merged is in ⋯ while nothing is open on GitHub; in a terminal it is <code>qualitylayer pr merged --asked</code>. Where no pull request can be created, the line says Approved. Not merged yet. What was made after your approval you can also approve in the chat, once your agent has shown it; until then nothing of it goes out. Nothing here ever pushes, merges or commits by itself.</p></section>
 
@@ -42,7 +42,7 @@
 <ul class="l" style="margin-top:18px"><li>The result page's recorded screenshots go along, on a branch of their own (<code>pr-assets/…</code>), never in the change. They stand in the text; the sheet says who can see them, and Leave out keeps them here.</li><li>It commits only the files you approved, with your hooks, signing and author. Other changed or staged files stay as they are. Where an approved file was changed or staged before the build, or no record says who changed it, the sheet names it above its foot.</li><li>Without a remote, or with <code>gh</code> missing or signed out, it says why, and the text is yours to copy.</li><li>Commits made after the approval that this request does not need stay here. The sheet names them and lets you approve them too.</li></ul></section>
 
 <section><h2>The last list</h2><p class="sub">While the pull request is open, its checks and comments are the task's last list. The agent fixes what it can.</p>
-<figure class="pic"><img class="lt" src="pictures/list-pr-light.webp" alt="The open pull request as a list: the agent&#x27;s watch, GitHub&#x27;s checks and the comments."><img class="dk" src="pictures/list-pr-dark.webp" alt="The open pull request as a list: the agent&#x27;s watch, GitHub&#x27;s checks and the comments."></figure>
+<figure class="pic"><img class="lt" src="pictures/list-pr-light.webp" alt="The open pull request: GitHub&#x27;s checks as a list above the result page."><img class="dk" src="pictures/list-pr-dark.webp" alt="The open pull request: GitHub&#x27;s checks as a list above the result page."></figure>
 <table style="margin-top:22px"><tbody><tr><td>It needs you</td><td>A card above the list, only while something waits: a check the agent gave up on, or a comment it can't settle.</td></tr>
 <tr><td>Words from outside</td><td>A comment by someone who can't write to the repository is held. Its row says so. The agent neither reads it nor is woken by it until you choose Hand to agent.</td></tr>
 <tr><td>A fix waits to go out</td><td>One line names the commits and the place, with Push the fix. If either moved since, nothing is pushed.</td></tr>

@@ -26,7 +26,7 @@ const READY_HANDLERS = {
   artifact: async (page, phone) => {
     if (!phone) return undefined;
     const frame = page.frameLocator('[data-testid="artifact-page-frame"]');
-    await frame.getByText(/Every switch is audited/).first().waitFor({ state: "visible" });
+    await frame.getByText(/Only asks, never charges/).first().waitFor({ state: "visible" });
     await page.getByTestId("sidebar-button").click();
     await page.getByRole("tab", { name: /conversation$/i }).last().click();
     const card = page.getByTestId("artifact-agent-card");
@@ -36,13 +36,13 @@ const READY_HANDLERS = {
   },
   artifacts: async (page) => {
     await page.getByTestId("artifacts-page").waitFor({ state: "visible" });
-    await page.getByRole("button", { name: /^Preview Billing admin/ }).first().click();
+    await page.getByRole("button", { name: /^Preview Support admin/ }).first().click();
     await page.getByTestId("library-preview-frame").waitFor({ state: "visible" });
-    await page.getByTestId("library-preview-frame").frameLocator("iframe").getByText(/Every switch is audited/).first().waitFor({ state: "visible" });
+    await page.getByTestId("library-preview-frame").frameLocator("iframe").getByText(/Only asks, never charges/).first().waitFor({ state: "visible" });
   },
   "artifacts-open": async (page) => {
     await page.getByTestId("artifact-header").waitFor({ state: "visible" });
-    await page.frameLocator('[data-testid="artifact-page-frame"]').getByText("How a request travels", { exact: true }).waitFor({ state: "visible" });
+    await page.frameLocator('[data-testid="artifact-page-frame"]').getByText("How a payment travels", { exact: true }).waitFor({ state: "visible" });
   },
   board: async (page, phone) => {
     const idea = page.getByRole("button", { name: /Export a month of invoices at once/ });
@@ -82,7 +82,7 @@ const READY_HANDLERS = {
   question: async (page) => {
     const card = page.getByTestId("focus-card").first();
     await card.waitFor({ state: "visible" });
-    await card.getByText(/^What happens when a customer reaches their limit\??$/).waitFor({ state: "visible" });
+    await card.getByText(/^The bank gives no answer\. When may we charge again\??$/).waitFor({ state: "visible" });
     await page.getByTestId("mermaid").first().locator(".mermaid-body svg").waitFor({ state: "visible", timeout: 20000 });
     await positionInScroller(card, 40);
   },
@@ -96,8 +96,10 @@ const READY_HANDLERS = {
   "verify-review": async (page) => {
     await openCode(page);
     // The file with the person's comment on a line.
-    await page.getByTestId("review-workspace").locator('.rw-row[data-path$="/src/meter.ts"] .rw-file-go').first().click();
-    await page.getByTestId("comment-thread").first().waitFor({ state: "visible" });
+    await page.getByTestId("review-workspace").locator('.rw-row[data-path$="services/payments/src/charge.ts"] .rw-file-go').first().click();
+    const thread = page.getByTestId("comment-thread").first();
+    await thread.waitFor({ state: "visible" });
+    await thread.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
   },
 };
 
@@ -108,7 +110,7 @@ export async function prepareSceneBeforeRoot(page, scene) {
 export async function prepareSceneAfterRoot(page, scene, phone) {
   const sidebarContext = await READY_HANDLERS[scene]?.(page, phone);
   if (!phone && (scene === "artifact" || scene === "artifacts-open")) {
-    const heading = page.frameLocator('[data-testid="artifact-page-frame"]').getByText("How a request travels", { exact: true });
+    const heading = page.frameLocator('[data-testid="artifact-page-frame"]').getByText("How a payment travels", { exact: true });
     await heading.waitFor({ state: "visible" });
     const [box, canvas] = await Promise.all([heading.boundingBox(), page.getByTestId("artifact-canvas").boundingBox()]);
     if (!box || !canvas) throw new Error("The artifact diagram has no visible bounds");

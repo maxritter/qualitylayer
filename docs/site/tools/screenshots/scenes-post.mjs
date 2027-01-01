@@ -46,7 +46,7 @@ const POST_HANDLERS = {
   verify: pageDrawn,
   "plan-screen": async (page) => {
     await pageDrawn(page);
-    await scrollPageTo(page, drawnPage(page).locator("#screen-account h2"), 24);
+    await scrollPageTo(page, drawnPage(page).locator("#screen-order h2"), 24);
   },
   "verify-proof": async (page) => {
     await pageDrawn(page);

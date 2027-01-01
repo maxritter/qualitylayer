@@ -1,4 +1,4 @@
-// The live demo's storyboard: one task, usage-based billing in acme/platform, from setup to the merged
+// The live demo's storyboard: one task, No double charges in acme/platform, from setup to the merged
 // pull request, then artifacts, memory and settings around it. Every chapter opens the source
 // App demo at one moment of that task (`?moment=`, see qualitylayer/src/ui/demo/task/moments.ts);
 // every beat is one thing the presenter shows, run when they press the next key.
@@ -17,9 +17,9 @@
 export const DEMO_CHROME_ARGS = ["--disable-features=IsolateSandboxedIframes"]
 
 const task = "#/task/platform~demo"
-// `story` keeps one ordinary day's tasks and gives the billing task's session its work at each step (Plan, Implement, Verify);
+// `story` keeps one ordinary day's tasks and gives the payments task's session its work at each step (Plan, Implement, Verify);
 // `run=plan-ready` opens that Claude Code session beside the page. `quiet` leaves the session out.
-// `before`: the day before the billing task exists, so New task can create it.
+// `before`: the day before the payments task exists, so New task can create it.
 // `also`: more of the address, such as `machines` (the Mac Mini is added).
 const at = (moment, hash = task, { quiet = false, before = false, also = "", nav } = {}) => {
   const sidebar = nav ?? (hash === "#/" ? "open" : "closed")
@@ -27,7 +27,9 @@ const at = (moment, hash = task, { quiet = false, before = false, also = "", nav
 }
 
 const REQUEST =
-  "Bill API customers for usage while keeping seat customers on the invoices they know, and keep the gateway fast."
+  "Customers get charged twice when the bank is slow. Plan a fix that also survives a crash."
+/** The one change the person asks of the Plan. */
+const WAIT_LIMIT = "An order cannot wait forever. Give up after two hours and tell the customer."
 
 const button = (d, name) => d.page.getByRole("button", { name, exact: true }).first()
 const testid = (d, id) => d.page.getByTestId(id).first()
@@ -81,6 +83,16 @@ const openFact = async (d, id) => {
   const panel = testid(d, id)
   await panel.waitFor({ state: "visible", timeout: 10000 })
   return panel
+}
+/** A section of the drawn page, by the App's own list of its sections: the web guide cannot reach into the frame. */
+const openSection = async (d, name) => {
+  await d.click(testid(d, "outline-button"))
+  await d.click(testid(d, "outline-scroll").getByRole("button", { name }).first())
+}
+/** The results under the page: those that hold are folded under their count. */
+const openProof = async (d) => {
+  if ((await d.page.getByTestId("proof-rows").count()) === 0)
+    await d.click(testid(d, "stop-proof").locator('button[aria-expanded="false"]').first())
 }
 /** The changed files, from any step. */
 const openCode = async (d) => {
@@ -176,7 +188,7 @@ export const CHAPTERS = [
     id: "home",
     title: "Home",
     line: "Step away while agents work",
-    // Sam's day before the billing task exists; New task starts from this same page.
+    // Sam's day before the payments task exists; New task starts from this same page.
     url: at("plan-q", "#/", { quiet: true, before: true }),
     beats: [
       {
@@ -193,7 +205,7 @@ export const CHAPTERS = [
         note: "One search for everything: tasks, projects, files and actions, also with ⌘K.",
         act: async (d) => {
           await d.click(await nav(d, testid(d, "search-row")))
-          await d.type(d.page.getByRole("combobox", { name: "Search or jump" }).first(), "billing")
+          await d.type(d.page.getByRole("combobox", { name: "Search or jump" }).first(), "payment")
           await d.wait(1600)
           await d.page.keyboard.press("Escape")
         },
@@ -244,7 +256,7 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "The request, in plain words. A real one: nine services, retries, invoices, and a gateway that must stay fast.",
+        note: "The request, in plain words. A hard one: money, a bank that does not answer, and a crash at the worst moment.",
         act: (d) => d.type(d.page.getByPlaceholder(/For example/), REQUEST),
       },
       {
@@ -254,7 +266,7 @@ export const CHAPTERS = [
           await d.click(d.page.getByRole("option", { name: /acme\/platform/ }).first())
           await d.click(testid(d, "launch-branch").getByRole("combobox").first())
           await d.click(d.page.getByRole("option", { name: /^New branch/ }).first())
-          await d.type(d.page.getByRole("textbox", { name: "New task: branch name" }), "feat/usage-billing")
+          await d.type(d.page.getByRole("textbox", { name: "New task: branch name" }), "fix/double-charges")
         },
       },
       {
@@ -282,7 +294,7 @@ export const CHAPTERS = [
     beats: [
       {
         short: true,
-        note: "Plan. While helpers read the code in parallel, the agent asks only what the code cannot answer and only I can decide: the scope and the agreed result, starting with the 400 customers who pay by seat today.",
+        note: "Plan. While helpers read the code in parallel, the agent asks only what the code cannot answer and only I can decide: the scope and the agreed result, starting with what a customer sees while the bank is silent.",
         act: (d) => d.focus(testid(d, "focus-card")),
       },
       {
@@ -298,7 +310,7 @@ export const CHAPTERS = [
             // Long enough to read the next question before it is answered.
             await d.wait(1800)
           }
-          await d.type(card.getByPlaceholder("Or write your own answer…"), "A later task. Invoices stay in US dollars until Finance has the exchange rates.")
+          await d.type(card.getByPlaceholder("Or write your own answer…"), "A few first. Start with 5 % of the payments and stop at the first double charge.")
           await d.click(card.getByRole("button", { name: "Send", exact: true }))
           await d.wait(500)
         },
@@ -320,7 +332,7 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "One more choice is mine: past the limit, keep serving and bill the extra, or stop answering.",
+        note: "One more choice is mine: the bank gives no answer. When may we charge again?",
         act: async (d) => {
           await d.go(at("plan-decide"))
           await d.focus(testid(d, "focus-card"))
@@ -328,19 +340,47 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "I keep customers running. Now the agent has everything it needs.",
+        note: "Only when the bank says that nothing was paid. Now the agent has everything it needs.",
         act: (d) => d.click(testid(d, "focus-card").getByTestId("focus-choice-choose").first()),
       },
       {
         short: true,
-        note: "The Plan is one page: what changes and for whom, how it works, and every new screen to try. This is what I approve.",
+        note: "The Plan is one page: what happens when the bank is silent, today and after this, how it works, and both screens to try. This is what I approve.",
         act: async (d) => {
           await d.go(at("plan-approve"))
           await d.focus(testid(d, "stop-page"), { taskPane: true })
         },
       },
       {
-        note: "A second agent from another vendor read it. Codex found nine points; seven changed the Plan.",
+        note: "Break it yourself: pick a failure, and the same order runs today's way and the new way, step by step.",
+        // The guided web demo cannot reach into the page's sandboxed frame: the visitor tries it.
+        webNote: "Break it yourself: pick a failure and press Play it. The same order runs today's way and the new way, step by step.",
+        web: (d) => openSection(d, /^Break it yourself/),
+        act: async (d) => {
+          const page = d.page.frameLocator('[data-testid="artifact-page-frame"]')
+          await d.clickSpot(page.locator("#break").getByRole("button", { name: "Our worker dies after the charge", exact: true }))
+          await d.clickSpot(page.locator("#break").getByRole("button", { name: "Play it", exact: true }))
+          await d.wait(6000)
+        },
+      },
+      {
+        note: "Both new screens are on the page too. Before and After switch what support sees of order 7731.",
+        webNote: "Both new screens are on the page too: switch Before and After on what support sees of order 7731, or look at another order.",
+        web: (d) => openSection(d, /^Screen 1/),
+        act: async (d) => {
+          const screen = d.page.frameLocator('[data-testid="artifact-page-frame"]').locator("#screen-order .head")
+          for (const view of ["Before", "After"]) {
+            await d.clickSpot(screen.getByRole("button", { name: view, exact: true }))
+            // The switch stands over its screen: down a little, so the screen shows.
+            if (view === "Before") await d.page.mouse.wheel(0, 320)
+            await d.wait(1200)
+          }
+          await d.page.mouse.wheel(0, 320)
+          await d.wait(600)
+        },
+      },
+      {
+        note: "A second agent from another vendor read it. Codex found nine points; seven changed the Plan, one of them the crash right after the charge.",
         act: async (d) => d.focus(await openFact(d, "second-opinion")),
       },
       {
@@ -352,9 +392,9 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "Something is missing: an extra bill without an end. Edit, click the place on the page, and say it there.",
+        note: "Something is missing: an order could wait forever. Edit, click the place on the page, and say it there.",
         // The guided web demo cannot reach into the page's sandboxed frame: the visitor points at it.
-        webNote: "Something is missing: an extra bill without an end. Edit is on: click a text and choose Tell the agent, then ask for a cap there.",
+        webNote: "Something is missing: an order could wait forever. Edit is on: click a text and choose Tell the agent, then ask to give up after two hours.",
         web: async (d) => {
           await d.go(at("plan-approve"))
           await d.click(testid(d, "stop-edit"))
@@ -366,19 +406,19 @@ export const CHAPTERS = [
           await d.go(at("plan-approve"))
           await d.click(testid(d, "stop-edit"))
           await d.focus(testid(d, "stop-page"), { taskPane: true })
-          await d.clickSpot(d.page.frameLocator('[data-testid="artifact-page-frame"]').getByText("At the limit we keep serving and bill the extra.").first())
+          await d.clickSpot(d.page.frameLocator('[data-testid="artifact-page-frame"]').getByText("nobody pays again").first())
           await d.click(testid(d, "spot-tools").getByRole("button", { name: "Tell the agent…" }))
           const field = testid(d, "quick-ask")
           await field.waitFor({ state: "visible", timeout: 15000 })
-          await d.type(field.getByRole("textbox").first(), "Put a cap on the extra. A script could run up any bill.")
+          await d.type(field.getByRole("textbox").first(), WAIT_LIMIT)
           await d.focus(field)
         },
       },
       {
         short: true,
-        note: "The agent draws the page again. Compare shows what I read before beside what it says now: the extra ends at 50 %.",
+        note: "The agent draws the page again. Compare shows what I read before beside what it says now: an order waits two hours at most.",
         act: async (d) => {
-          await d.go(at("plan-capped"))
+          await d.go(at("plan-revised"))
           await d.click(await menuRow(d, /^Compare with what I last saw/))
           await d.focus(d.page.getByRole("dialog").first())
         },
@@ -397,7 +437,7 @@ export const CHAPTERS = [
         note: "Approve Plan is the first of my two decisions. I can choose where to build: the agent, the lead's model and effort, and the branch.",
         act: async (d) => {
           // Without a planning session open, approve opens the choose-where-to-build dialog.
-          await d.go(at("plan-capped", task, { quiet: true }))
+          await d.go(at("plan-revised", task, { quiet: true }))
           await d.click(button(d, "Approve Plan"))
           await d.focus(d.page.getByRole("dialog").first())
         },
@@ -423,12 +463,12 @@ export const CHAPTERS = [
         },
       },
       {
-        note: "The work of this moment, in the agent's own words: the test for a saved limit fails as expected, now comes the code.",
+        note: "The work of this moment, in the agent's own words: the test for a bank message that comes too early fails as expected, now comes the lock that fixes it.",
         act: (d) => d.focus(testid(d, "build-now"), { taskPane: true }),
       },
       {
         short: true,
-        note: "Code stands after the steps, the same from every one of them. The code so far: 27 files.",
+        note: "Code stands after the steps, the same from every one of them. The code so far: 18 files.",
         act: openCode,
       },
       {
@@ -468,7 +508,7 @@ export const CHAPTERS = [
         },
       },
       {
-        note: "The build keeps going on the other tasks while the Stripe test key is missing. The agent checks that dependency before Verify hands the change to me.",
+        note: "The build keeps going on the other tasks while the bank's test key is missing. The agent checks that dependency before Verify hands the change to me.",
         act: async (d) => {
           await d.go(at("impl-need"))
           await d.focus(d.page.locator("main").first())
@@ -503,7 +543,7 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "Now it is mine: one page with the finished change. The real screens beside what I approved, what was measured, and how to try it.",
+        note: "Now it is mine: one page with the finished change. All of November replayed, the failures caused on purpose, and the real screens.",
         act: async (d) => {
           await d.go(at("verify"))
           await d.focus(testid(d, "stop-page"), { taskPane: true })
@@ -511,18 +551,22 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "Beside the name, what QualityLayer's own records say: six of six results proven.",
+        note: "Beside the name, what QualityLayer's own records say: seven of seven results proven.",
         act: (d) => d.focus(testid(d, "task-facts")),
       },
       {
-        note: "Each of the six results from the agreement, with its proof.",
-        act: (d) => d.focus(testid(d, "stop-proof"), { taskPane: true }),
+        note: "Each of the seven results from the agreement, with its proof.",
+        act: async (d) => {
+          await openProof(d)
+          await d.focus(testid(d, "stop-proof"), { taskPane: true })
+        },
       },
       {
         short: true,
-        note: "A click opens what was recorded: who checked it, and the output of the run that reached the cap.",
+        note: "A click opens what was recorded: who checked it, the customer's screen, and the output of the run with the bank down for three hours.",
         act: async (d) => {
-          await d.click(testid(d, "proof-rows").getByRole("button", { name: /^At 225,000 requests/ }).first())
+          await openProof(d)
+          await d.click(testid(d, "proof-rows").getByRole("button", { name: /^While the bank is down/ }).first())
           await d.focus(testid(d, "proof-dialog"))
         },
       },
@@ -535,7 +579,7 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "Code opens the whole change: all 61 files in one list. I mark what I have viewed, and a comment goes on any line.",
+        note: "Code opens the whole change: all 36 files in one list. I mark what I have viewed, and a comment goes on any line.",
         act: openCode,
       },
       {
@@ -622,14 +666,14 @@ export const CHAPTERS = [
     beats: [
       {
         short: true,
-        note: "Artifacts: designs and models agents draw, kept per project in the repository. My favorites on top; the billing task is changing two of acme/platform's.",
+        note: "Artifacts: designs and models agents draw, kept per project in the repository. My favorites on top; the payments task is changing two of acme/platform's.",
         act: (d) => d.focus(d.page.getByText("Favorites", { exact: true }).first().locator("xpath=../..")),
       },
       {
         short: true,
-        note: "The backend model, full size: how a request travels, what each store keeps, and what leaves the EU.",
+        note: "The backend model, full size: how a payment travels, what each store keeps, and what leaves the EU.",
         act: async (d) => {
-          await d.click(d.page.getByTestId("library-row").filter({ hasText: "The services behind every API request" }).first())
+          await d.click(d.page.getByTestId("library-row").filter({ hasText: "The services behind every order" }).first())
           await d.focus(testid(d, "artifact-canvas"))
           // Down to the diagram, as a reader scrolls the page.
           await d.wait(1200)
@@ -638,17 +682,17 @@ export const CHAPTERS = [
         },
       },
       {
-        note: "Finance's account page: October's use, November priced both ways, the switch and its audit log. A working page, not a picture, and the billing task is changing it.",
+        note: "Support's order page: every step of a payment, also of one the bank never heard of and one that waits. A working page, not a picture, and the payments task is changing it.",
         act: async (d) => {
           await d.go(at("plan-approve", "#/artifacts"))
-          await d.click(d.page.getByTestId("library-row").filter({ hasText: "Billing admin" }).first())
+          await d.click(d.page.getByTestId("library-row").filter({ hasText: "Support admin" }).first())
           await d.focus(testid(d, "artifact-canvas"))
         },
       },
       {
-        note: "Every state is there to review: loading, and the error when the billing service does not answer.",
+        note: "Every state is there to review: loading, and the error when the payments service does not answer.",
         // The guided web demo cannot reach into the page's sandboxed frame: the visitor tries it.
-        webNote: "Every state is there to review: loading, and the error when the billing service does not answer. Try the buttons on the page.",
+        webNote: "Every state is there to review: loading, and the error when the payments service does not answer. Try the buttons on the page.",
         web: (d) => d.focus(testid(d, "artifact-canvas")),
         act: async (d) => {
           // The Library's canvas lies over the page's frame: a plain mouse click on the spot reaches it.
@@ -671,7 +715,7 @@ export const CHAPTERS = [
         },
         act: async (d) => {
           await d.click(testid(d, "artifact-edit"))
-          const spot = d.page.frameLocator('[data-testid="artifact-page-frame"]').getByRole("button", { name: /Switch to usage/ }).first()
+          const spot = d.page.frameLocator('[data-testid="artifact-page-frame"]').getByRole("button", { name: /Ask the bank again/ }).first()
           await d.clickSpot(spot)
           await d.click(testid(d, "spot-tools").getByRole("button", { name: "Tell the agent…" }))
           await testid(d, "quick-ask").waitFor({ state: "visible", timeout: 15000 })
@@ -680,19 +724,19 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "Say what should change: show who switched the account last. Comment keeps it on the page, and Done and send hands everything to the agent; when its edit lands, the changed parts glow.",
+        note: "Say what should change: show when support last asked the bank. Comment keeps it on the page, and Done and send hands everything to the agent; when its edit lands, the changed parts glow.",
         // The field opens where the visitor clicked; without a click yet, the page stays in view to try it.
         webNote: "Click a part, then say in its field what should change. Comment keeps it on the page, and Done and send hands everything to the agent; when its edit lands, the changed parts glow.",
         web: async (d) => {
           const field = testid(d, "quick-ask")
           if (!(await field.isVisible())) return d.focus(testid(d, "artifact-canvas"))
-          await d.type(field.getByRole("textbox", { name: "Your comment" }), "Show who switched this account last, right under the button.")
+          await d.type(field.getByRole("textbox", { name: "Your comment" }), "Show when support last asked the bank, right under the button.")
           await d.focus(field)
         },
         act: async (d) => {
           const request = testid(d, "quick-ask").getByRole("textbox", { name: "Your comment" })
           await request.waitFor({ timeout: 15000 })
-          await d.type(request, "Show who switched this account last, right under the button.")
+          await d.type(request, "Show when support last asked the bank, right under the button.")
           await d.focus(testid(d, "quick-ask"))
         },
       },
@@ -710,9 +754,9 @@ export const CHAPTERS = [
         act: (d) => d.focus(testid(d, "memory-settings")),
       },
       {
-        note: "The newest lesson, from the billing task: what was learned, the check that proved it, and the file it is about.",
+        note: "The newest lesson, from the payments task: what was learned, the check that proved it, and the file it is about.",
         act: async (d) => {
-          await d.click(d.page.getByText("Key each meter event by its request id", { exact: true }).first())
+          await d.click(d.page.getByText("Ask the bank before charging again", { exact: true }).first())
           await d.focus(d.page.getByRole("dialog").first())
         },
       },

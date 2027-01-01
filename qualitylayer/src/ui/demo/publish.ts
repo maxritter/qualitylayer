@@ -9,11 +9,22 @@ import { readTaskWalkthrough } from "./api-task-docs.ts"
 import { changesOf } from "./small-changes.ts"
 import { picturedDescription, resultLead } from "./stop-description.ts"
 import type { StoryPath } from "./story-path.ts"
-import { tellsBilling } from "./story-place.ts"
+import { tellsPayments } from "./story-place.ts"
+import { SLICES } from "./task/implement.ts"
 import { isSmallChange } from "./task/light.ts"
 
 const HEAD = "7d2c1e0b4a9f3c58e1d62a07b9c4f8e3d5a1b2c6"
+/** One commit for each slice of the payments task; a smaller change is a single one. */
+const commitsOf = (task: TaskDetail): PublishFacts["commits"] =>
+  tellsMainStory(task)
+    ? SLICES.map(([subject], at) => ({
+        sha: `${SLICES.length - 1 - at}${HEAD}`.slice(-40),
+        subject,
+      }))
+    : [{ sha: HEAD, subject: task.title }]
 const pushed = new WeakSet<TaskDetail>()
+
+const tellsMainStory = (task: TaskDetail) => tellsPayments(task.id) && !isSmallChange(task)
 
 type PublishFile = PublishFacts["files"][number]
 
@@ -56,7 +67,7 @@ export async function demoPublishFacts(task: TaskDetail): Promise<PublishFacts> 
     newBranch: false,
     remote: true,
     pushed: pushed.has(task),
-    commits: files.length > 0 ? [] : [{ sha: HEAD, subject: task.title }],
+    commits: files.length > 0 ? [] : commitsOf(task),
     files,
     others: ["docs/notes.md"],
     message: `${task.title}\n\n${await resultLead(task)}`.trim(),
@@ -85,15 +96,15 @@ export function applyPublishStep(
     return { done: true, branch, commit }
   }
   const { files } = changesOf(changeOf(task))
-  // Usage-based billing keeps the number its other moments have.
-  const number = tellsBilling(task.id) && !isSmallChange(task) ? 412 : 413
+  // No double charges keeps the number its other moments have.
+  const number = tellsMainStory(task) ? 436 : 413
   const url = `https://github.com/${projectOf(task)}/pull/${number}`
   path.opened(task, {
     url,
     number,
     branch,
     stats: {
-      commits: 1,
+      commits: commitsOf(task).length,
       files: files.length,
       additions: lineTotal(files, "additions") ?? 0,
       deletions: lineTotal(files, "deletions") ?? 0,

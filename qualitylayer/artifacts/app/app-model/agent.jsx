@@ -96,7 +96,7 @@
     const [search,setSearch]=useState("");
     const [folder,setFolder]=useState("");
     const remote=app.s.remoteFolders===true;
-    const choices=app.v.projects.flatMap((project,index)=>(project.paths || [project.path || project.folder]).concat(index===0 ? [worktreeOf(project.path || project.folder,"billing")] : []).map(path=>({project,path})));
+    const choices=app.v.projects.flatMap((project,index)=>(project.paths || [project.path || project.folder]).concat(index===0 ? [worktreeOf(project.path || project.folder,"payments")] : []).map(path=>({project,path})));
     const shown=choices.filter(item=>(app.v.projectTile(item.project.id).label+" "+item.path).toLowerCase().includes(search.toLowerCase()));
     const selected=app.v.projects.find(item=>item.id===value.project);
     return <div className={"launch-project"+(remote?" remote":"")}><div className="launch-project-row"><div className="launch-project-select"><button type="button" className="launch-project-trigger" role="combobox" aria-expanded={open} aria-label="New task: project" onClick={()=>setOpen(!open)}>{selected?<QL.Tile f={app.v.projectTile(selected.id)} xs/>:null}<span><b>{selected?app.v.projectTile(selected.id).label:known?"Any project folder":"Choose a project folder"}</b><small title={value.checkout}>{value.checkout}</small></span><Icon name="chevron-down" size={14}/></button><Popover open={open} onClose={()=>setOpen(false)} align="left" className="launch-project-menu"><input className="field" placeholder="Search projects or folders…" aria-label="Search projects or folders" value={search} onChange={event=>setSearch(event.target.value)} autoFocus/><FitList label="Project folders" cap={260}>{app.v.projects.map(project=>{const rows=shown.filter(item=>item.project.id===project.id);return rows.length?<div key={project.id} role="group" aria-label={app.v.projectTile(project.id).label}><b className="launch-project-group" title={app.v.projectTile(project.id).label}>{app.v.projectTile(project.id).label}</b>{rows.map(item=><button type="button" key={item.path} role="option" aria-selected={item.path===value.checkout} title={item.path} onClick={()=>{onChange({project:project.id,checkout:item.path});setOpen(false);}}><span>{item.path.split("/").filter(Boolean).at(-1)}</span><small>{item.path}</small></button>)}</div>:null;})}{!shown.length?<p>No matching project folders.</p>:null}</FitList></Popover></div>{remote||known?null:<button type="button" className="btn launch-folder-btn" title="Pick any folder on this computer" onClick={()=>app.toast("Native folder picker opens · illustrative")}><Icon name="folder-open" size={15}/>Choose folder…</button>}</div>{remote&&!known?<div className="launch-remote-folder"><label htmlFor="remote-task-folder">Folder path</label><input id="remote-task-folder" className="field" placeholder="Absolute folder path" value={folder} onChange={event=>setFolder(event.target.value)}/><Btn disabled={!folder.trim()} onClick={()=>{const path=folder.trim();const known=app.v.projects.find(project=>(project.paths||[project.path]).includes(path));const id=known?.id||"remote-folder";if(!known)app.set({added:[...(app.s.added||[]).filter(project=>project.id!==id),{id,folder:path.split(/[\\/]/).filter(Boolean).at(-1)||"project",path,tasks:0}]});onChange({project:id,checkout:path});setFolder("");}}>Use folder</Btn></div>:null}</div>;
@@ -612,10 +612,10 @@
     discuss: [[1, "Question 2 of 4 asked", "in your own agent"], [6, "Plan started", "01-plan.md"], [7, "Task started", "qualitylayer task start"]],
     plan: [[2, "Plan ready for approval", "01-plan.md"], [9, "Plan drafted", "01-plan.md"], [24, "Helpers' reports in", "research/r1.md"]],
     outline: [[0, "Reading the Plan", "01-plan.md"], [1, "Picked up the build", "qualitylayer build start"]],
-    implement: [[4, "Now at the Plan and limits page", "PlanLimitsPage.tsx"], [12, "Seat accounts committed", "seat accounts"], [38, "Implement started", "from the approved Plan"], [41, "Read the Plan", "01-plan.md"], [44, "Picked up the build", "qualitylayer build start"]],
+    implement: [[4, "Now at the bank's messages", "bank-message.ts"], [12, "A timeout asks before it charges, committed", "ask-bank.ts"], [38, "Implement started", "from the approved Plan"], [41, "Read the Plan", "01-plan.md"], [44, "Picked up the build", "qualitylayer build start"]],
   };
   const outsideStatus = (o, stage, name) => ({
-    working: { mark: "work", word: "Working", line: stage === "outline" ? "Reading the Plan · 12 s ago" : stage === "implement" ? "Running bun test · 20 s ago" : "Reading services/ledger/write-once.ts · 8 s ago" },
+    working: { mark: "work", word: "Working", line: stage === "outline" ? "Reading the Plan · 12 s ago" : stage === "implement" ? "Running bun test · 20 s ago" : "Reading services/payments/src/charge.ts · 8 s ago" },
     waiting: { mark: "you", word: name + " asks: " + (o.asks || "Run the migration now?"), line: "Waiting for you outside the App since " + QL.fmt.at(2) + ". Answer it there, or continue it here." },
     quiet: { mark: "quiet", word: "Quiet for 7 min", line: "Last: running the full test suite" },
     stopped: { mark: "stop", word: "Stopped at " + QL.fmt.at(2), line: "The work so far is kept." },
@@ -700,14 +700,14 @@
     const reviewing = plan && ["plan-findings", "plan-review"].includes(app.s.moment);
     return <div className="claude-example" aria-label="Illustrative Claude Code session">
       <div className="claude-example-transcript">
-        <header><pre>{"▐▛███▜▌\n▝▜█████▛▘\n  ▘▘ ▝▝"}</pre><div><b>Claude Code <span>v2.1.354</span></b><br/><span>Opus 5.6 · 1M context</span><br/><span>~/acme/billing</span></div></header>
-        <p className="cc-prompt">❯ Explain how retries and replay stay safe.</p>
-        <p><b>● Read</b>(services/metering/emitter.ts)<br/><span className="cc-muted">  ⎿ Read 126 lines</span></p>
-        <p><b>● Read</b>(services/ledger/write-once.ts)<br/><span className="cc-muted">  ⎿ Read 84 lines</span></p>
-        <p><b>● Read</b>(reviews/plan-second-opinion.md)<br/><span className="cc-muted">  ⎿ Late events and replay were reviewed</span></p>
-        <p><b>●</b> The diagram now follows one request through retries, an outage and a replay.</p>
-        <p>  <span className="cc-green">✓</span> Request IDs survive retries.<br/>  <span className="cc-green">✓</span> The gateway never waits for Kafka.<br/>  <span className="cc-green">✓</span> Live and replay use one ledger key.</p>
-        <p><b>● Update</b>(01-plan.md)<br/><span className="cc-muted">  ⎿ Added the outage and recovery paths.<br/>    Late events after the two-hour grace<br/>    are counted in the next cycle.</span></p>
+        <header><pre>{"▐▛███▜▌\n▝▜█████▛▘\n  ▘▘ ▝▝"}</pre><div><b>Claude Code <span>v2.1.354</span></b><br/><span>Opus 5.6 · 1M context</span><br/><span>~/acme/platform</span></div></header>
+        <p className="cc-prompt">❯ Explain how a retry and a crash stay safe.</p>
+        <p><b>● Read</b>(services/payments/src/ask-bank.ts)<br/><span className="cc-muted">  ⎿ Read 126 lines</span></p>
+        <p><b>● Read</b>(services/payments/src/attempts.ts)<br/><span className="cc-muted">  ⎿ Read 84 lines</span></p>
+        <p><b>● Read</b>(reviews/plan-second-opinion.md)<br/><span className="cc-muted">  ⎿ A crash after the charge was reviewed</span></p>
+        <p><b>●</b> The diagram now follows one payment through a timeout, a crash and the next worker.</p>
+        <p>  <span className="cc-green">✓</span> The key is saved before the charge.<br/>  <span className="cc-green">✓</span> A retry sends the same key.<br/>  <span className="cc-green">✓</span> After a crash we ask the bank first.</p>
+        <p><b>● Update</b>(01-plan.md)<br/><span className="cc-muted">  ⎿ Added the crash and the silent bank.<br/>    While the bank is down, orders wait<br/>    and nobody pays again.</span></p>
         <p><b>● Bash</b>(qualitylayer plan draft)<br/><span className="cc-muted">  ⎿ Plan validates</span></p>
         <p><b>●</b> {reviewing ? "The Plan review is in progress. Its findings are being addressed." : <>Both findings are in the Plan.<br/>  It is ready for your approval.</>}</p>
         <p>{reviewing ? "No action needed while the agent finishes the Plan." : <>Review the architecture on the left.<br/>Approve the Plan when you are happy<br/>with the failure and recovery paths.</>}</p>
@@ -727,7 +727,7 @@
       <div className="cc-ql" data-working={reviewing || undefined}><b>QL ○ {"Plan"}</b><span>{plan ? reviewing ? app.s.moment === "plan-findings" ? "Updating Plan" : "Reviewing Plan" : "Waits for your approval" : "4 items need you"}</span><small>d: Details</small></div>
       <div className="cc-ql" style={{ background: "none" }}><b>! 2 other tasks need you</b><span>Refund webhooks · Plan waits for your approval +1</span><small>◐ 3 running · ⑂ 2 PRs</small></div>
       <div className="cc-input">❯ <span>Ask a question or give feedback</span></div>
-      <div className="cc-status"><span className="cc-cyan">billing</span> · <span className="cc-yellow">Opus 5.6 ⚡high</span><br/><span className="cc-blue">◔ 18% · 180K ctx</span> · <span className="cc-green">$0.84</span> · <span className="cc-purple">feat/usage-billing</span></div>
+      <div className="cc-status"><span className="cc-cyan">platform</span> · <span className="cc-yellow">Opus 5.6 ⚡high</span><br/><span className="cc-blue">◔ 18% · 180K ctx</span> · <span className="cc-green">$0.84</span> · <span className="cc-purple">fix/double-charges</span></div>
       <div className="cc-help">? for shortcuts</div>
     </div>;
   }
@@ -803,10 +803,10 @@
         {run.recovering && run.state === "starting" ? <p className="agent-accent" role="status">Restoring the saved conversation… The current step and your approvals are kept.</p> : null}
         <p className="agent-muted">{nameOf(agent)} · {planning ? "Planning" : QL.STEP_LABEL[v.stage] || "Building"}</p>
         <p className="agent-prompt">› {run.request || (planning ? "Plan " : "Implement ") + QL.data.task.title + "."}</p>
-        {window.QL_CAPTURE_PREVIEW ? <><p>● Read the gateway, ledger and invoice flow</p><p>● Map the choices before the Plan</p><p className="agent-muted">The request ID must survive each retry. I’m asking about rollout and ownership before changing the billing path.</p><p className="agent-accent">Waiting for your answer in Discuss.</p></> : null}
+        {window.QL_CAPTURE_PREVIEW ? <><p>● Read the charge, its retry and the bank's messages</p><p>● Map the choices before the Plan</p><p className="agent-muted">A retry is a new payment today. I’m asking what the customer sees and how it goes live before changing the charge.</p><p className="agent-accent">Waiting for your answer in Discuss.</p></> : null}
         <p>{planning ? "I’m reading the project and recording the choices with you. You approve the Plan before code changes." : "I’m working from the approved Plan in the selected checkout. The build and its checks continue until the change is ready for your review."}</p>
-        <p className="agent-accent">{planning ? v.stage === "plan" ? "The Plan is ready for your approval." : "Reading the billing paths and the existing tests…" : v.stage === "outline" ? "Reading the approved Plan…" : "Saving a limit on the Plan and limits page"}</p>
-        <p>{planning ? v.stage === "plan" ? "The late-event and refund decisions are recorded. Implement starts after you approve the Plan and start the build." : "The request and research stay in the task. Questions that need you appear in the shared header." : "The gateway and ledger checks pass. I’m checking the pricing preview and the existing seat-account path before continuing."}</p>
+        <p className="agent-accent">{planning ? v.stage === "plan" ? "The Plan is ready for your approval." : "Reading the payments service and its tests…" : v.stage === "outline" ? "Reading the approved Plan…" : "Handling a message that arrives before the answer"}</p>
+        <p>{planning ? v.stage === "plan" ? "The decisions about a silent bank and a cancelled order are recorded. Implement starts after you approve the Plan and start the build." : "The request and research stay in the task. Questions that need you appear in the shared header." : "The tests for the key and the timeout pass. The test for the early message fails as expected; now the lock that fixes it."}</p>
         {run.state === "waiting" ? <p className="agent-muted">Waiting for the independent check. No decision is needed from you.</p> : null}
         {run.state === "starting" && !run.recovering && QL.StartupPromptCard ? <div className="agent-native-choice"><QL.StartupPromptCard app={app} agent={nameOf(agent)} kind={run.startup || "trust"} here={s.agentView === "terminal"} onOpen={() => app.set({ agentView: "terminal" })} /><Btn sm quiet onClick={() => updateRun({ state: "running", startup: undefined })}>Answered in the terminal · simulated</Btn></div> : null}
         {/* Draft ask-agent-inline: a remark from the Plan, an artifact spot or code lines is typed into the session with its context. */}

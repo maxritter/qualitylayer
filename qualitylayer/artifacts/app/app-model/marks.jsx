@@ -83,7 +83,7 @@
 
   /* ── what a task row shows beside its status: branch, pull request and its checks, the agent, the last change ── */
   const FACTS = {
-    billing: { branch: null, pr: null, age: "4 min" },
+    payments: { branch: null, pr: null, age: "4 min" },
     "api-keys": { branch: "rotate-api-keys", pr: { n: 88, checks: "run" }, age: "40 min", unread: true },
     webhooks: { branch: "webhook-retries", pr: null, age: "12 min" },
     queue: { branch: "queue-v2", pr: null, age: "40 min" },
@@ -97,10 +97,10 @@
   function factsOf(t) {
     // A Chat opened from New chat is new; the page's own Chat keeps its facts as another row.
     const fresh = QL.sesFresh?.();
-    if (t.id === "billing" && fresh) return { age: fresh.resumed ? fresh.resumed.when : "now" };
+    if (t.id === "payments" && fresh) return { age: fresh.resumed ? fresh.resumed.when : "now" };
     if (/^ses-new-/.test(t.id)) return { age: "now" };
-    const f = Object.assign({}, FACTS[t.id === "ses-first" ? "billing" : t.id] || {});
-    if (t.id === "billing" && QL.data.task.branch) f.branch = QL.data.task.branch;
+    const f = Object.assign({}, FACTS[t.id === "ses-first" ? "payments" : t.id] || {});
+    if (t.id === "payments" && QL.data.task.branch) f.branch = QL.data.task.branch;
     return f;
   }
   const CHECK_WORD = { pass: "checks passed", run: "checks running", fail: "a check failed", merged: "merged" };
@@ -199,7 +199,7 @@
   // The sidebar foot's line and its popover are usage.jsx's UsageFoot: plan limits and, for agents billed by use, estimated cost.
 
   /* ── Files tab: the task's branch and its changes, and where to open the checkout (in the Files tab) ── */
-  const CHANGED = [["services/invoicing/src/proration.ts", 142, 31], ["services/invoicing/src/usage.ts", 88, 12], ["gateway/meter.go", 46, 9], ["billing/limits.ts", 61, 4], ["tests/invoicing/proration.test.ts", 75, 0]];
+  const CHANGED = [["services/payments/src/charge.ts", 142, 31], ["services/payments/src/ask-bank.ts", 88, 12], ["services/payments/src/bank-message.ts", 46, 9], ["services/checkout/src/pay.ts", 61, 4], ["tests/payments/charge.test.ts", 75, 0]];
   const EDITORS = [
     ["vscode", "VS Code", <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#2f80ed" d="M23.15 2.587 18.21.21a1.494 1.494 0 0 0-1.705.29l-9.46 8.63-4.12-3.128a.999.999 0 0 0-1.276.057L.327 7.261A1 1 0 0 0 .326 8.74L3.899 12 .326 15.26a1 1 0 0 0 .001 1.479L1.65 17.94a.999.999 0 0 0 1.276.057l4.12-3.128 9.46 8.63a1.492 1.492 0 0 0 1.704.29l4.942-2.377A1.5 1.5 0 0 0 24 20.06V3.939a1.5 1.5 0 0 0-.85-1.352zm-5.146 14.861L10.826 12l7.178-5.448v10.896z" /></svg>],
     ["cursor", "Cursor", <AgentMark agent="cursor" size={14} />],

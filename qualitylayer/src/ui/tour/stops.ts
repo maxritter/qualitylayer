@@ -207,7 +207,7 @@ export const STOPS: TourStop[] = [
     sel: "[data-testid=interaction-topbar]",
     // Under Approve Plan, clear of the page's heading, which starts at the left.
     card: "end",
-    text: "See the whole change in pictures and click into any diagram. Choose Edit to rewrite it or tell the agent what to change, then approve.",
+    text: "See what happens when the bank stays silent, today and after the fix, and break it yourself. Choose Edit to rewrite the page or tell the agent what to change, then approve.",
     enter: hold({ nav: false, rail: false }),
   },
   {
@@ -281,7 +281,7 @@ export const STOPS: TourStop[] = [
     you: true,
     // The task's two rows: what was proven, the decision, and the change under Code.
     sel: "[data-testid=interaction-topbar]",
-    text: "See what people can do now, real screenshots and what was checked. Open Code for the change, then approve. A pull request comes after.",
+    text: "See a month of payments replayed, the failures caused on purpose and the real screens. Open Code for the change, then approve. A pull request comes after.",
     // Under Approve result, clear of the page's heading, which starts at the left.
     card: "end",
     enter: hold({ nav: false, rail: false }),

@@ -13,155 +13,169 @@ import type { Moment } from "./moments.ts"
 
 const PLAN_DOC = NAMES.plan
 /** The titles of the findings the choices rest on, as the helpers' reports name them. */
-export const FINDING_METER = "Request IDs survive retries, so they can key the meter"
-export const FINDING_WINDOW = "Kafka delivers events out of order, up to seven days late"
-export const FINDING_LOGS = "The access logs keep ninety days"
+export const FINDING_KEY = "The bank takes a key only once and says what became of it"
+export const FINDING_ORDER = "An order and its payment share one database"
+export const FINDING_RECORDS = "Every payment of November is recorded with the bank's answer time"
 
 type Seed = Omit<Question, "asked" | "agent" | "session">
 
 const about = (section: string) => ({ doc: PLAN_DOC, section })
 
-// The first question is the one only a person can answer: what happens to the customers who pay by seat today.
+// What happens to an order while the bank is silent or down, and how the fix goes live: a person's to say.
 const SCOPE: Seed[] = [
   {
-    id: "q2",
+    id: "q1",
     number: 1,
     grade: 2,
-    question: "Existing seat customers: move them, or keep them on seats?",
-    why: "About 400 accounts pay for seats today. Moving them changes invoices they know; keeping them leaves two billing modes side by side.",
+    question: "The bank does not answer. What does the customer see?",
+    why: "Today the page says that the payment failed and offers “Try again”. In November 9,406 payments had no answer in time, and 412 customers paid twice.",
     about: about("Done means"),
+    // The screen the question is about: the card draws it above the choices.
+    artifact: "artifacts/payment-pending.html",
     recommended: 0,
     choices: [
       {
-        label: "Keep them on seats until Finance moves them",
-        facts: ["400 accounts keep the invoices they know", "Two billing modes run side by side"],
+        label: "“We are confirming your payment”, then the result",
+        facts: [
+          "Nobody is invited to pay again",
+          "The result shows by itself, mostly within seconds",
+        ],
       },
       {
-        label: "Move everyone at renewal",
-        facts: ["One billing mode after twelve months", "Every seat invoice changes once"],
+        label: "“Payment failed”, and a button to try again",
+        facts: ["As today", "Wrong whenever the bank has taken the money"],
       },
       {
-        label: "Offer both plans side by side",
-        facts: ["Each customer chooses", "Two price lists to explain and to test"],
+        label: "“Thank you”, and an email if it failed",
+        facts: ["The customer never waits", "Some hear later that they have not bought anything"],
       },
     ],
   },
   {
-    id: "q1",
+    id: "q2",
     number: 2,
-    grade: 2,
-    question: "Bill usage from the first request, or after a free allowance?",
-    why: "The pricing page promises a free tier but names no number. A free allowance per plan keeps that promise; billing from the first request is simpler.",
+    grade: 3,
+    question: "The bank is down for an hour. Do we still take orders?",
+    why: "On a busy evening about 2,000 orders come in while the bank is away.",
     about: about("Done means"),
-    // The screen the question is about: the card draws it above the choices.
-    artifact: "artifacts/plan-limits.html",
     recommended: 0,
     choices: [
       {
-        label: "A free allowance per plan",
-        facts: ["Keeps the pricing page's free tier", "One number per plan to maintain"],
+        label: "Keep taking orders, and charge them when the bank is back",
+        facts: ["No order is lost", "An order waits as “payment pending”"],
+        diagram:
+          'flowchart LR\n  o["Order"] --> w["Payment pending"] -->|"bank is back"| c["Charged once"]',
+        evidence: [{ label: "services/checkout/src/pay.ts:1-40" }],
       },
       {
-        label: "From the first request",
-        facts: ["The simplest pricing rule", "The free tier on the pricing page goes"],
+        label: "Close the checkout until the bank is back",
+        facts: ["Nothing waits", "An hour without a sale"],
+        diagram: 'flowchart LR\n  o["Order"] --x c["Checkout closed"]',
       },
       {
-        label: "Let Finance set it per account",
-        facts: ["Fits negotiated contracts", "A manual step for every new account"],
+        label: "Send the payments to a second bank",
+        facts: ["Customers notice nothing", "A new contract, and two banks to compare every day"],
+        diagram:
+          'flowchart LR\n  o["Order"] --> b{"Bank up?"} -->|"yes"| one["Our bank"]\n  b -->|"no"| two["Second bank"]',
       },
     ],
   },
-  // The question the demo's pictures open on: a data decision, each choice drawn as what happens to
-  // one late event.
   {
     id: "q3",
     number: 3,
     grade: 3,
-    question: "Late events older than seven days: rebill, or correct the next invoice?",
-    why: "A broker outage can deliver events after their invoice has gone out.",
+    question: "A customer cancels while the bank's answer is still open. What then?",
+    why: "At that moment nobody knows whether there is money to give back.",
     about: about("Done means"),
-    finding: FINDING_WINDOW,
+    finding: FINDING_KEY,
     recommended: 0,
     choices: [
       {
-        label: "Correct the next invoice",
+        label: "Ask the bank first, and refund if it was paid",
         facts: [
-          "A sent invoice never changes",
-          "The late usage is its own line, with the day it happened",
+          "No money is kept for a cancelled order",
+          "The refund may start a few seconds later",
         ],
         diagram:
-          'flowchart LR\n  e["Event · 9 days late"] -->|"correction line"| n["Next invoice"]\n  s["Sent invoice"] -.->|"unchanged"| c["Customer"]',
-        evidence: [
-          { label: "infra/kafka/topics.tf:40-72" },
-          { label: "services/billing/src/outbox.ts:20-140" },
-        ],
-        // The screen this choice leads to: the invoice with its correction line.
-        artifact: "artifacts/usage-invoice.html",
+          'flowchart LR\n  x["Cancel"] --> q{"Was it paid?"} -->|"yes"| r["Refund"]\n  q -->|"no"| n["Never sent again"]',
+        evidence: [{ label: "services/checkout/src/cancel.ts:1-9" }],
       },
       {
-        label: "Reissue the closed invoice",
-        facts: [
-          "Each invoice matches its month exactly",
-          "The customer gets a second invoice for a closed month",
-          "A credit note in Stripe for every reissue",
-        ],
-        diagram:
-          'flowchart LR\n  e["Event · 9 days late"] -->|"reissue"| s["Sent invoice"] -->|"again"| c["Customer"]',
-        evidence: [{ label: "services/billing/src/outbox.ts:20-140" }],
+        label: "Refund at once",
+        facts: ["Fastest for the customer", "We also pay back what was never paid"],
+        diagram: 'flowchart LR\n  x["Cancel"] --> r["Refund €84.00"] --> l["Maybe never paid"]',
       },
       {
-        label: "Drop them",
-        facts: ["Nothing to build", "Usage after a broker outage is never billed"],
-        diagram: 'flowchart LR\n  e["Event · 9 days late"] -->|"dropped, logged"| x["Not billed"]',
+        label: "No cancelling until the answer is there",
+        facts: ["Nothing to build", "While the bank is down, nobody can cancel"],
+        diagram: 'flowchart LR\n  x["Cancel"] -.->|"waits"| a["Bank answers"] --> c["Cancelled"]',
       },
     ],
   },
   {
     id: "q4",
     number: 4,
-    grade: 1,
-    question: "Usage in the customer's own currency: now, or a later task?",
-    why: "Invoices are in US dollars today. Local currency needs exchange rates and tax rules; the metering does not need it.",
+    grade: 2,
+    question: "Go live for everyone at once, or for a few orders first?",
+    why: "The replay shows what would have happened in November. Live payments show what it could not.",
     about: about("Done means"),
     recommended: 0,
-    choices: [{ label: "A later task" }, { label: "In this task" }, { label: "Not at all" }],
+    choices: [
+      {
+        label: "5 % first, and it stops by itself at a double charge",
+        facts: [
+          "Half after a day, all after three days",
+          "Old and new run side by side for three days",
+        ],
+      },
+      {
+        label: "Everyone at once",
+        facts: ["No double charge from the first day", "A mistake reaches every customer"],
+      },
+      {
+        label: "Our own staff first",
+        facts: ["No customer is touched", "Too few orders to meet a slow bank"],
+      },
+    ],
   },
 ]
 
 export const CHOICES: Seed[] = [
+  // The question the demo's pictures open on: each choice drawn as what happens to one silent payment.
   {
     id: "r1",
     number: 5,
     grade: 3,
-    question: "Count a request at the gateway, or from the access logs?",
-    why: "The request id survives retries. The access logs have every request too, an hour later.",
+    question: "How do we learn what became of a charge without an answer?",
+    why: "After 10 silent seconds the money may have moved or not. Today we guess that it has not.",
     about: about("Done means"),
-    finding: FINDING_METER,
+    finding: FINDING_KEY,
     recommended: 0,
     choices: [
       {
-        label: "At the gateway, keyed by request id",
-        facts: ["Usage within five minutes", "Adds about 1 ms per request"],
+        label: "Ask the bank by the payment's key",
+        facts: ["Known 2 seconds after the timeout", "Needs a key on every charge"],
         diagram:
-          "sequenceDiagram\n  participant C as API client\n  participant G as Gateway\n  participant W as 5-minute window\n  participant L as Usage ledger\n  C->>G: request req_8f2a\n  G->>W: meter event req_8f2a\n  C->>G: retry req_8f2a\n  G->>W: same id, counted once\n  W->>L: one entry, written once",
-        evidence: [{ label: "services/gateway/src/request-id.ts:12-58" }],
-      },
-      {
-        label: "From the access logs every hour",
-        facts: ["Nothing added to the gateway", "Usage up to an hour late"],
-        diagram:
-          'flowchart LR\n  g["Gateway"] --> s[("Access logs")] -->|"hourly job"| l[("Usage ledger")]',
-        evidence: [{ label: "infra/logs/retention.tf:1-40" }],
-      },
-      {
-        label: "Both, compared nightly",
-        facts: [
-          "Same meter as the first",
-          "A nightly job compares it with the logs",
-          "Adds about two days",
+          "sequenceDiagram\n  participant P as Payments\n  participant B as Bank\n  P->>B: charge €84.00, key 7731\n  B--xP: no answer for 10 s\n  P->>B: what became of 7731?\n  B->>P: paid, once",
+        evidence: [
+          { label: "docs/bank/openapi.json:212-260" },
+          { label: "services/payments/src/charge.ts:6-16" },
         ],
+        // The screen this choice leads to: every step of the payment, for support.
+        artifact: "artifacts/order-payments.html",
+      },
+      {
+        label: "Wait for the bank's message",
+        facts: ["No extra request", "It comes after minutes, and sometimes never"],
         diagram:
-          'flowchart LR\n  g["Gateway meter"] --> l[("Usage ledger")] --> c{"Match?"}\n  s[("Access logs")] -->|"nightly"| c',
+          "sequenceDiagram\n  participant P as Payments\n  participant B as Bank\n  P->>B: charge €84.00\n  B--xP: no answer for 10 s\n  Note over P: the customer waits\n  B->>P: charge.succeeded, minutes later",
+        evidence: [{ label: "services/payments/src/bank-message.ts:1-6" }],
+      },
+      {
+        label: "Read the bank's list at the end of the day",
+        facts: ["The bank sends it already", "The customer knows the next morning"],
+        diagram:
+          'flowchart LR\n  c["No answer"] -->|"all day"| l[("Bank\'s daily list")] --> r["Paid or not"]',
       },
     ],
   },
@@ -169,29 +183,30 @@ export const CHOICES: Seed[] = [
     id: "r2",
     number: 6,
     grade: 3,
-    question: "Close a usage window on the clock, or when its events stop?",
-    why: "Kafka delivers events out of order, sometimes days late. The rule decides when a window's count is final.",
+    question: "Where is the key kept, so that a crash cannot lose it?",
+    why: "A worker can stop right after the charge. The next one has to find the same key, or it pays again.",
     about: about("Done means"),
-    finding: FINDING_WINDOW,
+    finding: FINDING_ORDER,
     recommended: 0,
     choices: [
       {
-        label: "Every five minutes; late events correct the next invoice",
-        facts: ["Usage shows within five minutes", "A late event becomes a correction line"],
+        label: "In the orders database, saved together with the order",
+        facts: ["No order without a key, no key without an order", "One more row for each order"],
         diagram:
-          'flowchart LR\n  o["Open"] -->|"5 min"| c["Closed"] --> i["Invoiced"]\n  e["Late event"] -.->|"correction line"| n["Next invoice"]',
-        evidence: [{ label: "infra/kafka/topics.tf:40-72" }],
+          'flowchart LR\n  subgraph t["one transaction"]\n    o["Order 7731"]\n    k["Key 7731"]\n  end\n  t --> b["Charge at the bank"]',
+        evidence: [{ label: "services/checkout/src/pay.ts:5-9" }],
       },
       {
-        label: "When events stop arriving",
-        facts: ["Fewest corrections", "A busy account's window may never close"],
+        label: "In Redis, next to the sessions",
+        facts: ["Fast to read", "A restart of Redis can lose the last second of keys"],
         diagram:
-          'flowchart LR\n  e["Another event"] -.->|"stays open"| o["Open"]\n  o -->|"quiet 5 min"| c["Closed"]',
+          'flowchart LR\n  o["Order"] --> d[("Orders")]\n  o --> r[("Redis")] -.->|"restart"| x["Key lost"]',
+        evidence: [{ label: "infra/redis.tf:8-21" }],
       },
       {
-        label: "Every hour",
-        facts: ["Fewer ledger writes", "Customers wait up to an hour to see usage"],
-        diagram: 'flowchart LR\n  o["Open"] -->|"60 min"| c["Closed"] --> i["Invoiced"]',
+        label: "In the worker's memory",
+        facts: ["Nothing to store", "Gone with the worker that crashes"],
+        diagram: 'flowchart LR\n  w["Worker, key 7731"] -->|"crash"| n["Next worker, new key"]',
       },
     ],
   },
@@ -199,23 +214,23 @@ export const CHOICES: Seed[] = [
     id: "r3",
     number: 7,
     grade: 2,
-    question: "Ninety days of past use: rebuild them in this task, or later?",
-    why: "The access logs keep ninety days. Counting them again and comparing with the real invoices is one of four steps.",
+    question: "Prove it on all of November, or on made-up payments?",
+    why: "November's records hold 1.2 million payments and the time of every answer, also of the 412 double charges.",
     about: about("Done means"),
-    finding: FINDING_LOGS,
+    finding: FINDING_RECORDS,
     recommended: 0,
     choices: [
       {
-        label: "In this task",
-        facts: ["Proves the count on real invoices before anyone is switched", "One final review"],
+        label: "Replay all of November",
+        facts: ["The same timeouts at the same moments", "Runs for about 20 minutes"],
       },
       {
-        label: "In a later task",
-        facts: ["Counting ships about a day sooner", "The first real invoice is the first proof"],
+        label: "Made-up payments",
+        facts: ["Done in seconds", "Shows only the failures we think of"],
       },
       {
-        label: "Not at all",
-        facts: ["Smallest build", "Usage starts from zero on launch day"],
+        label: "Only the 412 double charges",
+        facts: ["Shows that they are gone", "Misses a payment that goes wrong in a new way"],
       },
     ],
   },
@@ -238,34 +253,37 @@ const BATCHES = {
   },
 } as const
 
-/** The last question before the page is drawn: what a customer's product does at the limit is theirs to say. */
-export const LIMIT_QUESTION: Seed = {
-  id: "plan-limit-call",
+/** The last question before the page is drawn: how sure we have to be before we charge again is the person's to say. */
+export const LAST_QUESTION: Seed = {
+  id: "plan-charge-again",
   number: 8,
   grade: 3,
-  question: "What happens when a customer reaches their limit?",
-  why: "Blocking protects budgets but can stop customers' products. Choose how limits work.",
+  question: "The bank gives no answer. When may we charge again?",
+  why: "Waiting can cost an order. Guessing can cost a customer the money twice.",
   about: about("Done means"),
   recommended: 0,
   choices: [
     {
-      label: "Keep serving, bill the extra, and send an email at 80 % and at 100 %",
-      facts: ["Requests keep their current path", "The extra is billed at the same price"],
+      label: "Only when the bank says that nothing was paid",
+      facts: ["Never a second payment on a guess", "While the bank is silent, the order waits"],
       diagram:
-        'flowchart LR\n  r["Request"] --> g["Gateway"] --> a["Your API"]\n  g -.->|"after"| b["Extra billed"]',
-      evidence: [{ label: "services/billing/src/limits.ts:1-40" }],
+        'flowchart LR\n  n["No answer"] --> q{"What became of 7731?"} -->|"nothing paid"| c["Charge again"]\n  q -->|"still silent"| w["Wait and ask again"]',
+      evidence: [{ label: "docs/bank/openapi.json:212-260" }],
     },
     {
-      label: "Block at the limit: the gateway answers 429",
-      facts: ["Every request reads the usage counter", "No bill above the limit"],
+      label: "After three tries without an answer",
+      facts: [
+        "Every order is settled within a minute",
+        "Charges twice when the bank only answers late",
+      ],
       diagram:
-        'flowchart LR\n  r["Request"] --> c{"Limit left?"} -->|"yes"| a["Your API"]\n  c -->|"no"| s["429"]',
-      evidence: [{ label: "services/gateway/src/plans.ts:1-24" }],
+        'flowchart LR\n  n["No answer"] --> t["Ask three times"] -->|"still silent"| c["Charge again"]',
+      evidence: [{ label: "services/payments/src/charge.ts:6-16" }],
     },
   ],
 }
 
-const ALL: Seed[] = [...SCOPE, ...CHOICES, LIMIT_QUESTION]
+const ALL: Seed[] = [...SCOPE, ...CHOICES, LAST_QUESTION]
 
 /** Every answer the person gave up to question `last`, the recommended choice each time. */
 export const answeredThrough = (

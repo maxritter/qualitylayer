@@ -124,7 +124,7 @@ export function installDemoWindowListeners(onReset: () => void): void {
 
 const FAVORITES = [
   { project: "platform", name: "platform-backend" },
-  { project: "platform", name: "billing-admin" },
+  { project: "platform", name: "support-admin" },
   { project: "platform", name: "api-reference" },
   { project: "web", name: "design-system" },
 ]

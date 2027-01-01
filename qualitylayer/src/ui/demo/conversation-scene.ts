@@ -13,7 +13,7 @@ export type DemoScene = { gallery?: string; turns?: number; said?: string }
 
 /**
  * `?gallery=<name>` picks a gallery session, `?turns=<n>` a session of that many short turns.
- * The demo story (`?story`, story-world.ts) with a moment (`?moment=`) shows the billing
+ * The demo story (`?story`, story-world.ts) with a moment (`?moment=`) shows the payments
  * task's own session at that step; without it the moment keeps the general session its checks exercise.
  */
 export function demoScene(search: string): DemoScene {

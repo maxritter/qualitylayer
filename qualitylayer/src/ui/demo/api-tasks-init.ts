@@ -121,7 +121,7 @@ export function storyStarted({ purpose, factory }: RunStart): Story | undefined 
   if (purpose.kind !== "new-task" || purpose.type === "chat") return undefined
   const id = factory?.ref.factoryId
   if (purpose.type === "review" || id === "ql/pr-review-triage") return "review"
-  return id === "ql/bugfix" ? "bug" : "billing"
+  return id === "ql/bugfix" ? "bug" : "payments"
 }
 
 export function allocateDemoTask(

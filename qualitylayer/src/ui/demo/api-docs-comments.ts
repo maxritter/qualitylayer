@@ -15,7 +15,7 @@ export function answerInDemo(task: TaskDetail, id: string, onChange: () => void)
     () =>
       set({
         answer:
-          "The gateway's own limit wins: meter.ts reads it per plan, and the broker's default applies only when the gateway sends none.",
+          "The key comes from the order's saved attempt, so every retry sends the same one. A new key is made only after the bank declined the card.",
         answered: Date.now(),
       }),
     2600,

@@ -8,7 +8,7 @@ import type { BugState } from "./items.ts"
 import { asReviewTask, DEMO_REVIEW, runningReview } from "./review-only.ts"
 import { type Place, placeOf, storyOfTask } from "./story-place.ts"
 import { demoTask, type Moment } from "./task/index.ts"
-import { hasCap, tellFrom } from "./task/told.ts"
+import { hasWaitLimit, tellFrom } from "./task/told.ts"
 
 /** What stays the visitor's own: which task it is, and what they answered and wrote. */
 const OWN = [
@@ -82,16 +82,16 @@ export const sessionOf = (
   checkout: task.checkout ?? "",
 })
 
-/** The billing task at another moment. The Plan keeps what the person asked of it, through to the result. */
-function drawBilling(task: TaskDetail, to: Moment, said?: string): void {
-  const cap = to.startsWith("plan-") ? undefined : hasCap()
-  tellFrom(to, cap)
-  drawAgain(task, timed(demoTask(to, Date.now(), cap), task.events))
+/** The payments task at another moment. The Plan keeps what the person asked of it, through to the result. */
+function drawPayments(task: TaskDetail, to: Moment, said?: string): void {
+  const waitLimit = to.startsWith("plan-") ? undefined : hasWaitLimit()
+  tellFrom(to, waitLimit)
+  drawAgain(task, timed(demoTask(to, Date.now(), waitLimit), task.events))
   withApproveChoices(task)
   if (said && task.changesRequested) task.changesRequested.notes = notesOf(said)
 }
 
-/** `to` is a moment of the billing task, a state of the bug, or how far a review is. */
+/** `to` is a moment of the payments task, a state of the bug, or how far a review is. */
 export function drawPlace(task: TaskDetail, to: string, said?: string): void {
   const story = storyOfTask(task.id)
   if (story === "bug") {
@@ -100,5 +100,5 @@ export function drawPlace(task: TaskDetail, to: string, said?: string): void {
     const at = to.split("-")[1]
     if (at === undefined) asReviewTask(task, DEMO_REVIEW)
     else runningReview(task, at)
-  } else drawBilling(task, to as Moment, said)
+  } else drawPayments(task, to as Moment, said)
 }

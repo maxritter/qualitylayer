@@ -6,7 +6,7 @@ import type { LiveSignals } from "../../../core/live/liveness.ts"
 import type { TaskDetail } from "../../api.ts"
 import { helperOf, todoOf } from "../live-rows.ts"
 import type { Area } from "./area.ts"
-import { saidLines, THIRD_TODO } from "./implement.ts"
+import { saidLines, THIRD_HELPER, THIRD_TODO } from "./implement.ts"
 import type { Moment } from "./moments.ts"
 import { BUILDS } from "./story-data.ts"
 
@@ -31,7 +31,7 @@ function signals(moment: Moment, now: number): LiveSignals {
     question: null,
     process: "alive",
     end: null,
-    agents: moment === "impl-outside" ? [helperOf("Find every page that shows a limit", now)] : [],
+    agents: moment === "impl-outside" ? [helperOf(THIRD_HELPER, now)] : [],
     ...(moment.startsWith("impl-") ? { todo: todoOf(THIRD_TODO, 3, now) } : {}),
   }
   if (moment === "impl-outside-waits")

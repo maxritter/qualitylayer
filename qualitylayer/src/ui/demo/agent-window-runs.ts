@@ -73,7 +73,7 @@ function demoPurpose(
 
 function demoTitle(moment: RunDemoMoment, galleryArtifact: boolean): string {
   if (moment === "artifact-working") return galleryArtifact ? "Queue migration" : "Queue routing"
-  return moment === "plan-asking" ? "Reliable webhook delivery" : "Usage-based billing"
+  return moment === "plan-asking" ? "Reliable webhook delivery" : "No double charges"
 }
 
 function demoStatus(moment: RunDemoMoment): RunWindow["status"] {
@@ -142,7 +142,7 @@ export function backgroundRuns(): RunWindow[] {
     updatedAt: "2026-10-12T12:00:00Z",
     idempotencyKey: `synthetic-background-${index + 1}`,
     startPhase: "ready" as const,
-    title: "billing",
+    title: "payments",
     resumeLine: "",
     viewer: authority(1, true),
     attention: "clear" as const,

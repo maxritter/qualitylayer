@@ -185,7 +185,7 @@ export const STOP_STATES = {
   "other-commit": taskChanged((task) => {
     const receipt = task.verifyActivity?.projectChecks
     if (!receipt) return task
-    const branch = "feat/usage-billing"
+    const branch = "fix/double-charges"
     return {
       ...task,
       verifyActivity: {
@@ -231,9 +231,9 @@ export const STOP_STATES = {
           {
             id: "open-1",
             by: "Independent review",
-            file: "services/gateway/src/middleware.ts",
+            file: "services/payments/src/charge.ts",
             line: 21,
-            what: "A request that fails after the response is not counted.",
+            what: "Two workers can ask the bank about the same payment at once.",
             state: "open" as const,
           },
         ],

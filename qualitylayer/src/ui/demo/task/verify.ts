@@ -1,4 +1,4 @@
-// Verify of the usage-billing story at each of its moments: the checks and reviewers with where each stands, the
+// Verify of the payments story at each of its moments: the checks and reviewers with where each stands, the
 // check that runs or stayed red, and the file QualityLayer writes of it.
 
 import type { VerificationRun } from "../../../core/review/screen-evidence.ts"
@@ -21,12 +21,15 @@ import {
 
 const MINUTE = 60_000
 
+/** The recorded screens, and the result each of them shows. */
+const SHOWN = { "order-built": 7, "pending-built": 5 } as const
+
 const passed = (command: string): VerifyCheck => ({ command, exit: 0, outcome: "passed" })
 const failed = (command: string): VerifyCheck => ({ command, exit: 1, outcome: "failed" })
 
 /** The project's checks as they ended on the code under review. */
 function checkReceipt(stage: VerifyStage): NonNullable<TaskDetail["verifyActivity"]> {
-  const checked = { head: "a41c9e2", branch: "feat/usage-billing" }
+  const checked = { head: "a41c9e2", branch: "fix/double-charges" }
   return {
     projectChecks: {
       at: Date.now() - 25 * MINUTE,
@@ -68,10 +71,10 @@ export function demoVerificationRuns(moment: Moment): VerificationRun[] {
       mode: "scripted",
       at: Date.now() - 30 * MINUTE,
       passed: true,
-      files: (["account-built", "account-support"] as const).map((shot) => ({
+      files: (Object.entries(SHOWN) as [keyof typeof SHOWN, number][]).map(([shot, point]) => ({
         file: screenFile(shot),
         kind: "picture" as const,
-        cites: "Done means 6",
+        cites: `Done means ${point}`,
         at: Date.now() - 31 * MINUTE,
       })),
     },
@@ -96,7 +99,7 @@ export const verify: Area = {
         : { verifyActivity: checkReceipt(stage) }),
       events: verifyEvents(task, moment, MOMENTS[moment].waits === "final"),
       records: running ? [] : ["checks-all.txt", "checks.md"],
-      evidence: (["account-built", "account-support"] as const).map((shot) =>
+      evidence: (Object.keys(SHOWN) as (keyof typeof SHOWN)[]).map((shot) =>
         screenFile(shot).slice("evidence/".length),
       ),
     }

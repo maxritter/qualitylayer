@@ -5,7 +5,7 @@ description: Regenerate QualityLayer website and README screenshots from the sou
 
 # Website screenshots
 
-Use the website's source App demo in its story world (`?story`): one billing
+Use the website's source App demo in its story world (`?story`): one payments
 task in acme/platform from request to merged pull request, the same content the
 live demo, the guided web demo and the presenter show. The demo's data in
 `qualitylayer/src/ui/demo/` (`story-world.ts`, `seven/`, `artifacts.ts`,
@@ -23,7 +23,7 @@ development dependencies.
 
 Inspect the captured pictures together: the shown project and content must
 explain the section, text must be sharp when enlarged, diagrams must have
-rendered, and controls must fit. Every scene shows the one billing story; keep
+rendered, and controls must fit. Every scene shows the one payments story; keep
 the pictures, their alt texts (`docs/site/src/lib/steps.ts`, `Editorial.tsx`,
 the README and the docs) and the live demo telling the same story. Capture
 actual UI rather than drawing an imitation. The pictures keep the App's own

@@ -101,12 +101,12 @@ function storyAgentChange(
   onChange: () => void,
   file: string,
 ) {
-  if (!storyDemo || !file.endsWith("billing-mode.html")) return undefined
+  if (!storyDemo || !file.endsWith("order-payments.html")) return undefined
   return {
     answer:
-      "Changed the page: the last switch now shows under the button, with who made it, when and why.",
+      "Done. The line under Ask the bank again now says when support last asked and what the bank said.",
     apply: () => {
-      artifactsDemo.showLastSwitch()
+      artifactsDemo.showLastAsked()
       onChange()
     },
   }
@@ -131,12 +131,12 @@ function fileAway(tasks: readonly TaskDetail[], id: string, archived: boolean): 
   task.archivedAt = archived ? Date.now() : undefined
 }
 
-/** `?before`: the billing task does not exist yet, so the Board has no card of it (story-world.ts). */
+/** `?before`: the payments task does not exist yet, so the Board has no card of it (story-world.ts). */
 const boardTasks = (tasks: TaskDetail[], params: URLSearchParams) =>
   params.has("before") ? tasks.filter((task) => task.id !== DEMO_TASK_ID) : tasks
 
 /**
- * The demo's world. Usage-based billing is the demo task of `task/` in every mode: `stage` (the
+ * The demo's world. No double charges is the demo task of `task/` in every mode: `stage` (the
  * website's `?flagship=<stage>`) picks the moment it opens at, and `?moment=<id>` (`askedMoment`) picks
  * any moment and adds the product task.
  */
@@ -337,7 +337,7 @@ export function createDemoApi(...args: DemoApiArgs) {
       params,
       promoteChat: async (id, type) => {
         const promoted = await taskReadRoutes.promoteChat(id, type)
-        path.begun(get(id), "billing", get(id).session?.agent)
+        path.begun(get(id), "payments", get(id).session?.agent)
         return promoted
       },
       onStart: (request) => stories.launched(request),

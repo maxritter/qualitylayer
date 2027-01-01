@@ -40,7 +40,7 @@ const standOf = (life: PullRequestLife | undefined): keyof typeof STANDS => {
   return life.state === "open" && life.url === "" ? "opening" : life.state
 }
 
-/** "feat/usage-billing → main · 11 commits · 64 files · +1,204 −388" */
+/** "fix/double-charges → main · 4 commits · 36 files · +1,027 −32" */
 function routeLine(task: TaskDetail, life: PullRequestLife | undefined): string {
   const branch = life?.branch || task.landing?.branch || task.branch
   const base = life?.base || task.landing?.base

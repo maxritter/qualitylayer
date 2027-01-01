@@ -178,8 +178,8 @@
       // ?build-where=terminal: the approved build card on the Plan page, for a build outside the App.
       if (launch.get("build-where") === "terminal") state.buildChoice = Object.assign({}, state.buildChoice, { runWhere: "terminal" });
       if (launch.get("runs") === "terminal" || window.QL_TASK_WHERE === "terminal") Object.assign(state, { taskWhere: "terminal", run: null, agentMode: "external", externalAgent: "claude" });
-      if (window.QL_CAPTURE_PREVIEW) { state.run={...state.run,agent:"claude",phase:"planning",request:"Plan the billing change with me."};state.railTab="agent";state.railWidth=window.QL_TERMINAL_PREVIEW ? 640 : 480; }
-      if (window.QL_ATTACHMENT_PREVIEW) { state.run={...state.run,agent:"claude",phase:"planning",request:"Plan the billing change with me."};state.railTab="agent"; }
+      if (window.QL_CAPTURE_PREVIEW) { state.run={...state.run,agent:"claude",phase:"planning",request:"Plan the payments fix with me."};state.railTab="agent";state.railWidth=window.QL_TERMINAL_PREVIEW ? 640 : 480; }
+      if (window.QL_ATTACHMENT_PREVIEW) { state.run={...state.run,agent:"claude",phase:"planning",request:"Plan the payments fix with me."};state.railTab="agent"; }
       if (window.QL_RECOVERY_PREVIEW) { const missing=new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("native")==="missing";state.run=missing?null:{...state.run,state:"starting",recovering:true,nativeSession:"saved-native-conversation"};state.recoveryError=missing?"The native session is gone. Start a fresh run instead.":null;state.railTab="agent";state.railOpen=true; }
       if (view === "artifact") { state.route.artifactName = state.lib.find((item)=>item.name === "app-model").id; state.route.dtab = "agent"; state.navOpen = false; }
       if(window.QL_CONVERSATION_FOOTER){state.railOpen=true;state.railTab="agent";state.railWidth=Number(new URLSearchParams(window.QL_PREVIEW_QUERY??location.search).get("sidebar")) || 520;}
@@ -265,7 +265,7 @@
       a.waitsOn = a.state === "waits" ? "waits on your answer" : s.moment === "discuss-q" || baseOf(s.moment) === "research-q" ? "your questions are open; it does not wait on them" : baseOf(s.moment) === "impl-need" ? "one external check is unverified and queued for your review; independent work continues" : s.moment === "plan-approve" ? "your approval is open" : "waits on nothing";
       a.startedAt = D.T0 - 190 * 60000; a.stoppedAt = a.state === "stopped" ? D.T0 - 7 * 60000 : null;
       if (stage === "implement" && baseOf(s.moment) !== "impl-start") {
-        a.helpers = (baseOf(s.moment) === "impl-need" ? [{ state: "quiet", what: "A Stripe test key is missing", when: "queued for your review", sub: "the rest goes on without asking you" }] : []).concat([{ state: "work", what: "Codex, the build session", when: s.moment === "impl-fix" ? "proration test" : "limits.ts", sub: s.moment === "impl-fix" ? "a downgrade in the middle of a cycle" : "Saving a limit on the Plan and limits page" }, { state: "work", what: "Subagents · 2 the session started", when: "2 at work", sub: "seat accounts · the billing mode at the next cycle" }, { state: "work", what: "Checks · npm test", when: s.moment === "impl-checks" ? "11 min" : "idle", sub: "in the background; your feedback reaches the agent meanwhile" }]);
+        a.helpers = (baseOf(s.moment) === "impl-need" ? [{ state: "quiet", what: "A key for the test bank is missing", when: "queued for your review", sub: "the rest goes on without asking you" }] : []).concat([{ state: "work", what: "Codex, the build session", when: s.moment === "impl-fix" ? "early-message test" : "bank-message.ts", sub: s.moment === "impl-fix" ? "a message that arrives before the answer" : "Handle a message that arrives before the answer" }, { state: "work", what: "Subagents · 2 the session started", when: "2 at work", sub: "the November replay · every place that closes a payment" }, { state: "work", what: "Checks · npm test", when: s.moment === "impl-checks" ? "11 min" : "idle", sub: "in the background; your feedback reaches the agent meanwhile" }]);
         a.foot = "Implement so far · 3 h 10 min · 344 M tokens · GPT-6.1 Sol, high";
       } else if (stage === "verify" && s.light) {
         // A small change has no Security review and no Second opinion: the one fresh reviewer is the only agent.
@@ -276,11 +276,11 @@
         a.helpers = [{ state: "work", what: "Checking · Claude Code, Opus 5.6", when: "24 min", sub: "tries each agreed result on the built change" }, { state: "work", what: "Second opinion · Codex, GPT-6.1 Sol", when: "beside the review", sub: "reads the diff for what would break" }];
         a.foot = "Verify so far · 48 min";
       } else if (stage === "discuss") {
-        a.helpers = s.moment === "new" ? [] : [{ state: "work", what: "Reading the code · 3 helpers, started early", when: s.moment === "discuss-q" ? "2 min" : "5 min", sub: "They read only the research questions, never your request, so none of your answers holds them up." }, { state: "done", what: "Artifact · 1 mockup", when: "done " + fmt.at(257), sub: "plan-limits, for the question that asked for it" }];
+        a.helpers = s.moment === "new" ? [] : [{ state: "work", what: "Reading the code · 3 helpers, started early", when: s.moment === "discuss-q" ? "2 min" : "5 min", sub: "They read only the research questions, never your request, so none of your answers holds them up." }, { state: "done", what: "Artifact · 1 mockup", when: "done " + fmt.at(257), sub: "payment-pending, for the question that asked for it" }];
         a.foot = "Plan so far · 9 min · Opus 5.6, high";
       } else if (stage === "research") {
         a.helpers = s.moment === "research-work"
-          ? [{ state: "work", what: "Helper · the gateway and the event stream", when: "questions 1, 2, 7", sub: "Sonnet 5.6 · sees only its questions, never your request" }, { state: "work", what: "Helper · invoices and proration", when: "questions 3, 4" }, { state: "done", what: "Research · accounts and the access logs", when: "done · 5 min" }]
+          ? [{ state: "work", what: "Helper · the charge and its retry", when: "questions 1, 2, 7", sub: "Sonnet 5.6 · sees only its questions, never your request" }, { state: "work", what: "Helper · the bank's messages", when: "questions 3, 4" }, { state: "done", what: "Research · checkout and the support admin", when: "done · 5 min" }]
           : [{ state: "done", what: "Helpers · 3", when: "done · 9 min", sub: "7 questions answered; Claude Code reopened every citation itself" }];
         a.foot = "Plan so far · 12 min · Opus 5.6 with Sonnet 5.6 helpers";
       } else if (stage === "plan") {
@@ -353,7 +353,7 @@
       if (mm === "impl-start") return { words: "Implement · start it", action: "Start", title: "The Plan is approved · start the build", sub: "Copy one command into a fresh session", step: "implement" };
       if (mm === "impl-stopped" && !s.resumed) return { words: "Session ended · continue with QL", action: "Continue", title: "Codex stopped while building", sub: "Your work is kept · continue using QualityLayer", step: "implement", mark: "stop" };
       // A shipped task stays open while its pull request waits on you: a thread, a request for changes or a failing check.
-      if (mm === "pr-threads") return { words: "Pull request · 1 check failing", action: "Answer", title: "1 failing check waits on you", sub: "Pull request #412 · answer in your agent", step: "review", since: "25 min" };
+      if (mm === "pr-threads") return { words: "Pull request · 1 check failing", action: "Answer", title: "1 failing check waits on you", sub: "Pull request #436 · answer in your agent", step: "review", since: "25 min" };
       if(window.QL_REVIEW_SIMPLIFIED && ["review","review-open"].includes(mm) && !s.approved)return {words:"Verify · changes and evidence",action:"Review",title:"Review the change",sub:"Code, checks and disclosed open work",step:"review"};
       if (mm === "review-open" && !s.approved) return { words: "Verify · 1 point still fails", action: "Review", title: "1 point still fails after the recheck", sub: "Fix open items, approve with it open, or request changes", step: "review" };
       if (mm === "review" && !s.approved) { const left = (s.confirmed ? 0 : 1) + (s.fineBd ? 0 : 1); return { words: "Verify · " + (left ? fmt.plural(left, "thing") + ", then approve" : "approve"), action: left ? "Review" : "Approve", title: left ? fmt.plural(left, "thing") + " then approve" : "Approve the change", sub: (POINTS - 1) + " of " + POINTS + " points passed", step: "review" }; }
@@ -376,9 +376,9 @@
     })();
     const sidebarLine = yourTurn ? yourTurn.words : agentLine;
     // An open pull request keeps the task under Open now, with GitHub's checks running as its work.
-    const myRow = { id: "billing", title: s.handback ? T.handback.title : s.light ? T.light.title : T.title, sub: sidebarLine, mark: yourTurn ? yourTurn.mark || "you" : s.moment === "pr-open" ? "work" : agent.mark, also: yourTurn && agent.state === "working", cont: yourTurn && yourTurn.mark === "stop", on: s.route.view === "task", go: () => go({ view: "task", step: yourTurn ? yourTurn.step : stage === "shipped" ? "review" : stage }), title: s.handback ? T.handback.title : s.light ? T.light.title : T.title };
+    const myRow = { id: "payments", title: s.handback ? T.handback.title : s.light ? T.light.title : T.title, sub: sidebarLine, mark: yourTurn ? yourTurn.mark || "you" : s.moment === "pr-open" ? "work" : agent.mark, also: yourTurn && agent.state === "working", cont: yourTurn && yourTurn.mark === "stop", on: s.route.view === "task", go: () => go({ view: "task", step: yourTurn ? yourTurn.step : stage === "shipped" ? "review" : stage }), title: s.handback ? T.handback.title : s.light ? T.light.title : T.title };
     const otherRow = (t) => ({ id: t.id, title: t.title, sub: t.archived ? STEP_LABEL[t.stage] + " · archived" : (t.pr === false ? "approved · " : "shipped · ") + (t.id === "csv-export" ? "yesterday" : "Mon"), mark: "done", on: false, go: () => app.openTask(t.id) });
-    /* The sidebar's tasks as one flat list, each in its project: the task you can open (Usage-based billing) in the group its state gives it, the open
+    /* The sidebar's tasks as one flat list, each in its project: the task you can open (No double charges) in the group its state gives it, the open
        tasks of the other projects, and what shipped or was put away. Attention sorts a project's open rows: 0 your turn, 1 stopped, 2 working,
        3 quiet, 4 a pull request open with nothing waiting on you. */
     const SHIPPED_ON = { "csv-export": "12 Oct", "invoice-email": "11 Oct", "offline-receipts": "30 Sep", "payment-alerts": "24 Sep" };
@@ -400,7 +400,7 @@
     const projectTile = (id) => QL.projectFacts(s.looks, projects.find((p) => p.id === id) || { id, folder: id, path: "" });
     const bell = yourTurn && T.answers !== "terminal" && s.taskWhere !== "terminal" ? [{ id: "yt", title: T.title, sub: yourTurn.title + " · " + yourTurn.sub, when: yourTurn.since || "now", mark: yourTurn.mark, go: myRow.go }] : [];
     // A Chat whose agent needs you is a Needs you row too.
-    const chatNeed = QL.CHAT_TASK && QL.liveOf ? QL.liveOf({ id: "billing" }, { s }) : null;
+    const chatNeed = QL.CHAT_TASK && QL.liveOf ? QL.liveOf({ id: "payments" }, { s }) : null;
     if (chatNeed?.state === "needs") bell.push({ id: "chat", title: T.title, sub: chatNeed.line, when: "now", mark: "you", go: myRow.go });
     // One row per Needs you row, the count the badge shows: teammates' open asks and the replies to yours, in Home's words.
     bell.push(...D.team.asks.filter((a) => !(s.teamAnswered || {})[a.id]).map((a) => ({ id: a.id, title: a.from + " asked you", sub: a.q, when: a.when.replace(" ago", ""), go: () => go({ view: "team" }) })));
@@ -430,7 +430,7 @@
       { id: "product-brief", key: "product-brief", title: "Orders keep their place", project: T.project, tile: projectTile(T.project), step: "discuss", group: "running", tone: "wait", mark: "quiet", attention: 3, agent: "Claude Code", label: "Session waiting", work: "Plan", sub: "No question is waiting on you", go: () => app.openTask("product-brief") },
     ] : [];
     const tourHome = touring ? { needs: [], running: tourRows } : null;
-    const v = { stage, agent, gate, gateStep, yourTurn, yourTurnCount: (yourTurn ? 1 : 0) + (QL.CHAT_TASK && QL.liveOf && QL.liveOf({ id: "billing" }, { s })?.state === "needs" ? 1 : 0) + (QL.liveOf ? D.projectTasks.filter((t) => QL.liveOf(t, { s })?.state === "stop").length : 0) + D.projectTasks.filter((t) => t.review && t.group === "you").length, navTasks: touring ? [myTask].concat(tourRows) : navTasks, activeTask, projects: touring && !["artifacts", "artifact", "lasting", "team-artifact"].includes(s.route.view) ? projects.filter((project) => project.id === T.project) : projects, projectTile, taskProject: projectTile(T.project), activeRow: myRow, bell, earlier, homeNeeds: touring ? tourHome.needs : homeNeeds, homeRunning: touring ? tourHome.running : homeRunning, tourHome, stepStates, openComments, resumeCommand, sidebarLine, planSettled: STEPS.indexOf(stage) > STEPS.indexOf("plan") || stage === "shipped", agentLine, openQ, openR };
+    const v = { stage, agent, gate, gateStep, yourTurn, yourTurnCount: (yourTurn ? 1 : 0) + (QL.CHAT_TASK && QL.liveOf && QL.liveOf({ id: "payments" }, { s })?.state === "needs" ? 1 : 0) + (QL.liveOf ? D.projectTasks.filter((t) => QL.liveOf(t, { s })?.state === "stop").length : 0) + D.projectTasks.filter((t) => t.review && t.group === "you").length, navTasks: touring ? [myTask].concat(tourRows) : navTasks, activeTask, projects: touring && !["artifacts", "artifact", "lasting", "team-artifact"].includes(s.route.view) ? projects.filter((project) => project.id === T.project) : projects, projectTile, taskProject: projectTile(T.project), activeRow: myRow, bell, earlier, homeNeeds: touring ? tourHome.needs : homeNeeds, homeRunning: touring ? tourHome.running : homeRunning, tourHome, stepStates, openComments, resumeCommand, sidebarLine, planSettled: STEPS.indexOf(stage) > STEPS.indexOf("plan") || stage === "shipped", agentLine, openQ, openR };
 
     /* ── actions ── */
     const go = useCallback((route) => setS((p) => {
@@ -506,7 +506,7 @@
       /** Open a step's document in the Reader at one of its working sections. */
       openSection: (step, id) => { app.openFile(T.files.docs[step][0]); after("jump", 90, () => app.jump("det-" + step + "-" + id)); },
       openArtifact: (id) => set((p) => ({ route: Object.assign({}, p.route, { view: "artifact", artifactId: id }), navOpen: false, railOpen: false, railTab: "files", readFrom: p.readFrom || { label: "Back to " + STEP_LABEL[p.route.step || "plan"], route: p.route }, reading: false, pop: null, artifactCommenting: false, artifactSpot: null })),
-      openTask: (id, step) => { if (id === "billing") go({ view: "task", step: step || (yourTurn ? yourTurn.step : stage === "shipped" ? "review" : stage) }); else app.toast("Opens \"" + (D.otherTasks.concat(D.projectTasks).find((t) => t.id === id) || v.navTasks.find((t) => t.id === id)).title + "\". Only " + T.title + " is modelled here."); },
+      openTask: (id, step) => { if (id === "payments") go({ view: "task", step: step || (yourTurn ? yourTurn.step : stage === "shipped" ? "review" : stage) }); else app.toast("Opens \"" + (D.otherTasks.concat(D.projectTasks).find((t) => t.id === id) || v.navTasks.find((t) => t.id === id)).title + "\". Only " + T.title + " is modelled here."); },
       answerQuestion: (id, label) => { set((p) => ({ answers: Object.assign({}, p.answers, { [id]: label }), picked: Object.assign({}, p.picked, { [id]: null }), curQ: null, changing: null })); app.toast("Question answered · sent to " + agent.name, () => set((p) => { const a = Object.assign({}, p.answers); delete a[id]; return { answers: a, curQ: id, toast: null }; })); },
       recommendation: (q) => { const multi = s.multiOn === q.id && q.multi; return (multi ? multi.rec : [q.rec]).map((i) => (multi ? multi.choices : q.choices)[i]).join(" + "); },
       answerRest: (ids) => { const qs = T.questions.filter((q) => ids.includes(q.id)); set((p) => ({ answers: Object.assign({}, p.answers, Object.fromEntries(qs.map((q) => [q.id, app.recommendation(q)]))), curQ: null })); app.toast(fmt.plural(qs.length, "recommendation") + " taken · sent to " + agent.name, () => set((p) => { const a = Object.assign({}, p.answers); ids.forEach((id) => delete a[id]); return { answers: a, toast: null }; })); },
@@ -591,7 +591,7 @@
       playFlow: () => { setS((p) => Object.assign({}, p, presetFor("new", p), { moment: "new", flow: true, route: { view: "home", step: "discuss", file: null, tab: "workflow", artifactId: null }, notice: null })); app.toast("The flow starts: a task was just created from your agent. Watch Home."); },
       stopFlow: () => set({ flow: false, flowNext: null }),
       // The build never asks. The one thing that reaches the person mid-build is a need only they can set.
-      simulateAsk: () => { set({ notice: { title: "Codex needs something only you can set", text: "The invoice preview needs a Stripe test key for the usage products. Everything else goes on meanwhile.", sub: T.title + " · Implement", action: "Open", go: () => { app.setMoment("impl-need", false); go({ view: "task", step: "implement" }); } } }); },
+      simulateAsk: () => { set({ notice: { title: "Codex needs something only you can set", text: "The replay needs a key for the test bank. Everything else goes on meanwhile.", sub: T.title + " · Implement", action: "Open", go: () => { app.setMoment("impl-need", false); go({ view: "task", step: "implement" }); } } }); },
     };
 
     /* ── the flow: the task moves on by itself or on your action ── */
@@ -608,13 +608,13 @@
       else if (mm === "plan-work") sched(6000, "plan-findings");
       else if (mm === "plan-findings") sched(6000,"plan-approve",{title:"The Plan is ready",text:"Codex read this risky Plan and its findings are folded in. Feedback you leave is saved for the agent.",sub:T.title+" · Plan",action:"Review"});
       else if ((baseOf(mm) === "impl-start" && s.waitingStart) || (mm === "outline-work" && s.buildWaiting)) { /* copy handles it */ }
-      else if (mm === "now") sched(10000, "impl-need", { title: "Codex needs something only you can set", text: "The invoice preview needs a Stripe test key for the usage products. Everything else goes on.", sub: T.title + " · Implement", action: "Open" });
+      else if (mm === "now") sched(10000, "impl-need", { title: "Codex needs something only you can set", text: "The replay needs a key for the test bank. Everything else goes on.", sub: T.title + " · Implement", action: "Open" });
       else if (mm === "impl-need" && s.needSet) sched(6000, "impl-checks");
       else if (mm === "impl-checks") sched(12000, "impl-stopped", { title: "Codex stopped", text: "Continue using QualityLayer.", sub: T.title + " · Implement", action: "Continue", mark: "stop" });
       else if (mm === "impl-stopped" && s.resumed) sched(8000, "verify-work");
       else if (mm === "verify-work") sched(12000, "review", { title: "The change waits for your review", text: (POINTS - 1) + " of " + POINTS + " points passed; 1 only you can confirm.", sub: T.title + " · Verify", action: "Review" });
-      else if (mm === "pr-open") sched(8000, "pr-threads", { title: "1 failing check", text: "Pull request #412 · answer in your agent.", sub: T.title + " · Verify", action: "Answer" });
-      else if (mm === "pr-threads") sched(12000, "pr-merged", { title: "Pull request #412 was merged", text: "The task is closed; its documents and cost stay.", sub: T.title + " · Shipped", action: "Open" });
+      else if (mm === "pr-open") sched(8000, "pr-threads", { title: "1 failing check", text: "Pull request #436 · answer in your agent.", sub: T.title + " · Verify", action: "Answer" });
+      else if (mm === "pr-threads") sched(12000, "pr-merged", { title: "Pull request #436 was merged", text: "The task is closed; its documents and cost stay.", sub: T.title + " · Shipped", action: "Open" });
       else set({ flowNext: null });
       return () => clearTimeout(timers.current.flow);
     }, [s.flow, s.moment, openQ === 0, openR === 0, dmLeft === 0, s.needSet, s.resumed, s.waitingStart, s.buildWaiting]);

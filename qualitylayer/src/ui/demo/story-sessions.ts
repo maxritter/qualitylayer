@@ -3,7 +3,11 @@
 
 import type { Scene } from "./gallery-conversation.ts"
 
-const PLAN = "docs/plans/usage-based-billing/01-plan.md"
+/** The request the payments task began with. */
+export const PAYMENTS_REQUEST =
+  "Customers get charged twice when the bank is slow. Plan a fix that also survives a crash."
+
+const PLAN = "docs/plans/no-double-charges/01-plan.md"
 const DATES = "docs/plans/invoice-dates/01-plan.md"
 
 /** A pull request and what follows it, the same words for every story. */
@@ -32,16 +36,16 @@ const pullRequest = (number: number): Record<string, Scene> => {
 }
 
 export const STORY_SESSIONS: Record<string, Scene> = {
-  "billing-plan-last": {
-    request: "Turn the answers and the reading into a Plan I can approve.",
-    reads: ["docs/plans/usage-based-billing/research/r1.md", "services/billing/src/limits.ts"],
+  "payments-plan-last": {
+    request: PAYMENTS_REQUEST,
+    reads: ["docs/plans/no-double-charges/research/r1.md", "services/payments/src/charge.ts"],
     command: "qualitylayer question ask",
     result: "One question left",
     answer:
-      "Seven of your answers settle most of the Plan. One thing only you can decide: what happens to a customer who reaches their limit.\n\nI draw the page as soon as I have it.",
+      "Seven of your answers settle most of the Plan. One thing only you can decide: when we may charge again after the bank stays silent.\n\nI draw the page as soon as I have it.",
   },
-  "billing-plan-review": {
-    request: "Turn the answers and the reading into a Plan I can approve.",
+  "payments-plan-review": {
+    request: PAYMENTS_REQUEST,
     reads: [PLAN, "artifacts/page-plan.html"],
     command: "qualitylayer gate open plan",
     result: "Codex reads the Plan",
@@ -50,36 +54,36 @@ export const STORY_SESSIONS: Record<string, Scene> = {
     working: true,
     changed: [[PLAN, 168, 0]],
   },
-  "billing-implement-start": {
-    request: "Build the approved usage-billing Plan.",
-    reads: ["services/ledger/src/write-once.ts", "tests/ledger/usage-entry.test.ts"],
-    command: "npm test -- tests/ledger/usage-entry.test.ts",
-    result: "1 failing test, as written first: a total is not stored yet",
+  "payments-implement-start": {
+    request: "Build the approved Plan against double charges.",
+    reads: ["services/payments/src/charge.ts", "tests/payments/charge.test.ts"],
+    command: "npm test -- tests/payments/charge.test.ts",
+    result: "1 failing test, as written first: the retry sends a second charge",
     running: {
-      edit: "services/ledger/src/usage-entry.ts",
-      command: "npm test -- tests/ledger/usage-entry.test.ts",
+      edit: "services/payments/src/charge.ts",
+      command: "npm test -- tests/payments/charge.test.ts",
     },
     answer:
-      "The gateway counts each request, and the counts add up every five minutes.\n\nNow keeping each total in the ledger. Its test in `tests/ledger/usage-entry.test.ts` fails, as it should for now.",
+      "The key of a payment is now saved with the order, before the bank hears of it.\n\nNow the retry has to send the same key. Its test in `tests/payments/charge.test.ts` fails, as it should for now.",
     working: true,
     changed: [
-      ["services/gateway/src/middleware.ts", 7, 0],
-      ["services/aggregator/src/window.ts", 26, 0],
+      ["services/payments/migrations/0142_payment_attempts.sql", 14, 0],
+      ["services/payments/src/attempts.ts", 26, 0],
     ],
   },
-  "billing-verify-rechecking": {
+  "payments-verify-rechecking": {
     request:
-      "Send the email at 100 % at once. Five minutes late is too late when the API is about to stop.",
-    reads: ["services/billing/src/alerts.ts"],
-    command: "npm test -- tests/billing/alerts.test.ts",
+      "Send the email about a cancelled order at once. An hour later the customer has bought it elsewhere.",
+    reads: ["services/payments/src/wait-limit.ts"],
+    command: "npm test -- tests/payments/wait-limit.test.ts",
     result: "3 tests passed",
     answer:
-      "The email at 100 % now leaves the moment the limit is reached. The reviewer is checking that result again, and I am drawing the page to match; the other five results stand.",
+      "The email now leaves the moment an order is cancelled, not with the hourly ones. The reviewer is checking that result again, and I am drawing the page to match; the other six results stand.",
     working: true,
   },
-  "billing-approved": {
+  "payments-approved": {
     request: "The change is approved.",
-    reads: ["docs/plans/usage-based-billing/03-verify.md"],
+    reads: ["docs/plans/no-double-charges/03-verify.md"],
     command: "qualitylayer next",
     result: "Approved · nothing pushed",
     answer:
@@ -188,7 +192,7 @@ export const STORY_SESSIONS: Record<string, Scene> = {
     answer:
       "Your approval is recorded with the three files it was for. Create pull request is the next step, whenever you like.",
   },
-  ...pullRequest(412),
+  ...pullRequest(436),
   ...pullRequest(413),
   "review-running": {
     request: "Review https://github.com/acme/platform/pull/431",

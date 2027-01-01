@@ -95,7 +95,7 @@ test("I don't get the question: the panel is on top at once, then the question i
   await shoot(page, "more-updated")
   await page.getByText("Earlier wording").click()
   await expect(page.getByTestId("earlier-wording")).toContainText(
-    "At the gateway, keyed by request id",
+    "Ask the bank by the payment's key",
   )
   await shoot(page, "more-earlier-open")
   await animationsSettled(page)
@@ -109,7 +109,7 @@ test("a multi-select question: toggles, Pick one or more, one Send for all that 
   page,
 }) => {
   await open(page, "&multi=r1")
-  await expect(card(page)).toContainText("Count a request at the gateway")
+  await expect(card(page)).toContainText("How do we learn what became of a charge")
   const boxes = card(page).getByRole("checkbox")
   await expect(boxes).toHaveCount(3)
   await expect(page.getByTestId("focus-multi-send")).toHaveText("Pick at least one")

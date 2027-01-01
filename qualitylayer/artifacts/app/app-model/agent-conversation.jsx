@@ -93,24 +93,24 @@
   const short = (n) => n >= 1000000 ? (n / 1000000).toFixed(n % 1000000 ? 1 : 0) + "M" : Math.round(n / 1000) + "K";
 
   const READ_A = [
-    ["services/gateway/src/request-id.ts", "48 lines"],
-    ["services/gateway/src/retry.ts", "77 lines"],
-    ["services/events/src/producer.ts", "96 lines"],
-    ["services/invoicing/src/outbox.ts", "140 lines"],
-    ["services/invoicing/src/seat-lines.ts", "62 lines"],
-    ["services/invoicing/src/proration.ts", "92 lines"],
+    ["services/payments/src/charge.ts", "77 lines"],
+    ["services/payments/src/worker.ts", "96 lines"],
+    ["services/payments/src/bank-message.ts", "62 lines"],
+    ["services/payments/src/bank-status.ts", "48 lines"],
+    ["services/checkout/src/pay.ts", "140 lines"],
+    ["apps/admin/src/orders/PaymentSteps.tsx", "92 lines"],
   ];
   const READ_B = [
-    ["services/metering/emitter.ts", "126 lines"],
-    ["services/ledger/write-once.ts", "84 lines"],
+    ["services/payments/src/ask-bank.ts", "126 lines"],
+    ["services/payments/src/attempts.ts", "84 lines"],
     ["reviews/plan-second-opinion.md", "41 lines"],
   ];
   const DIFF = [
-    ["hunk", "@@ How a request is counted @@", null],
-    ["", "The meter middleware emits one event per billable request.", 41],
-    ["del", "A timeout retries the request upstream.", 42],
-    ["add", "A retry keeps its request id, so the ledger counts it once.", 42],
-    ["add", "During an outage the gateway buffers; the replay writes through the same key.", 43],
+    ["hunk", "@@ How a payment travels @@", null],
+    ["", "Payments saves a key for the order, then sends the charge.", 41],
+    ["del", "A timeout sends the charge again.", 42],
+    ["add", "A retry keeps its key, so the bank takes the payment once.", 42],
+    ["add", "While the bank is down the order waits; the worker then asks about the same key.", 43],
     ["", "", 44],
     ["add", "```mermaid", 45],
     ["add", "sequenceDiagram", 46],
@@ -167,7 +167,7 @@
       const done = state === "ready" ? all.length : state === "stopped" ? 1 : running;
       return all.map(([step, took], at) => ({ step, status: at < done ? "completed" : at === running ? "inProgress" : "pending", took: at < done ? took : null }));
     }
-    const plan = [["Read the gateway and the ledger write path", "1 min 2 s"], ["Follow one request through retry and replay", "48 s"], ["Draw the request in the Plan’s diagram", null], ["Validate the Plan", null]];
+    const plan = [["Read the charge and the bank’s messages", "1 min 2 s"], ["Follow one payment through a timeout and a crash", "48 s"], ["Draw the payment in the Plan’s diagram", null], ["Validate the Plan", null]];
     const running = state === "working" || state === "approval" ? 2 : -1;
     const done = state === "ready" ? plan.length : running === -1 ? 1 : running;
     return plan.map(([step, took], at) => ({ step, status: at < done ? "completed" : at === running ? "inProgress" : "pending", took: at < done ? took || "35 s" : null }));
@@ -195,37 +195,37 @@
       {kind:"say",paras:["I’m checking the account form before changing the layout. Explore is inspecting its empty and error states; I’ll use those findings for the next artifact revision."]}
     ]}];
     const turnA = {
-      id: "a", you: "Plan the billing change with me.", at: "14:02", took: "1 min 52 s · 38K tokens",
+      id: "a", you: "Plan the payments fix with me.", at: "14:02", took: "1 min 52 s · 38K tokens",
       items: [
-        { kind: "think", secs: 9, text: "**Evaluating memory search relevance**\n\nThe request touches the gateway, the event stream and invoicing. Read the `request-id` path first, then the ledger’s write path. Ask about rollout and ownership before writing the Plan." },
+        { kind: "think", secs: 9, text: "**Evaluating memory search relevance**\n\nThe fix touches checkout, payments and the bank’s messages. Read the charge and its retry first, then what the worker does after a crash. Ask about rollout and cancelled orders before writing the Plan." },
         { kind: "group", icon: "file-text", verb: "Read", what: "6 files", rows: READ_A.map(([path, result]) => ({ icon: "file-text", verb: "Read", target: path, result })) },
-        { kind: "tool", icon: "search", verb: "Searched", target: "requestId in services/", result: "14 matches in 6 files", body: { label: "Matches", pre: "services/gateway/src/request-id.ts:12   const requestId = header ?? newId()\nservices/gateway/src/retry.ts:31        retry(request, { requestId })\nservices/events/src/producer.ts:44      send({ requestId, accountId, meter })\n… 11 more" } },
-        { kind: "tool", icon: "list-plus", verb: "Added task", words: true, target: "Count each billable request once", result: "" },
-        { kind: "tool", icon: "circle-play", verb: "Started task", words: true, target: "Count each billable request once", result: "" },
-        { kind: "tool", icon: "terminal", verb: "Ran", target: "git log --oneline -5 -- services/gateway", result: "" },
-        { kind: "sub", name: "codebase-locator", task: "Find where access logs are written and how long they are kept", result: "Done · 11 steps · 38 s", rows: [
+        { kind: "tool", icon: "search", verb: "Searched", target: "sendCharge in services/", result: "14 matches in 6 files", body: { label: "Matches", pre: "services/payments/src/charge.ts:12     const answer = await sendCharge(order)\nservices/payments/src/charge.ts:31     return sendCharge(order)\nservices/payments/src/worker.ts:44     await sendCharge(order)\n… 11 more" } },
+        { kind: "tool", icon: "list-plus", verb: "Added task", words: true, target: "Charge each order once", result: "" },
+        { kind: "tool", icon: "circle-play", verb: "Started task", words: true, target: "Charge each order once", result: "" },
+        { kind: "tool", icon: "terminal", verb: "Ran", target: "git log --oneline -5 -- services/payments", result: "" },
+        { kind: "sub", name: "codebase-locator", task: "Find where the bank’s messages are kept and for how long", result: "Done · 11 steps · 38 s", rows: [
           { icon: "search", verb: "Searched", target: "lifecycle in infra/", result: "3 matches" },
-          { icon: "file-text", verb: "Read", target: "infra/logs/lifecycle.tf", result: "40 lines" },
-        ], reply: "Access logs are kept for ninety days, then deleted (infra/logs/lifecycle.tf)." },
-        { kind: "say", paras: ["I read the gateway, the event producer and invoicing. The request id in `services/gateway/src/request-id.ts` survives retries, so the meter can count each request once.", "Two choices need you before the Plan: how to roll out, and who owns late events."] },
+          { icon: "file-text", verb: "Read", target: "infra/messages/lifecycle.tf", result: "40 lines" },
+        ], reply: "The bank’s messages are kept for ninety days, then deleted (infra/messages/lifecycle.tf)." },
+        { kind: "say", paras: ["I read checkout, payments and the bank’s messages. The retry in `services/payments/src/charge.ts` has no key, so the bank takes it for a new payment.", "Two choices need you before the Plan: how to roll out, and what happens to an order that is cancelled meanwhile."] },
         { kind: "ql", target: "question ask", result: "2 questions in the Plan", go: "discuss" },
       ],
     };
-    const thinkB = { kind: "think", secs: 14, text: "The second opinion asked how a retried request and a replayed one avoid a double charge. Follow one request through a retry, an outage and the replay, then put the answer into the Plan’s diagram." };
+    const thinkB = { kind: "think", secs: 14, text: "The second opinion asked what happens when we crash right after the charge. Follow one payment through a timeout, a crash and the next worker, then put the answer into the Plan’s diagram." };
     // The rows a session's own calls make with no result in words: a QualityLayer command, a tool of an MCP server, a task finished.
     const callsB = [
       { kind: "ql", target: "status" },
       { kind: "tool", icon: "plug", verb: "Called", name: "acme-docs · search", target: "idempotency keys", result: "" },
-      { kind: "tool", icon: "circle-check", verb: "Finished task", words: true, target: "Count each billable request once", result: "" },
+      { kind: "tool", icon: "circle-check", verb: "Finished task", words: true, target: "Charge each order once", result: "" },
     ];
     const readB = { kind: "group", icon: "file-text", verb: "Read", what: "3 files", rows: READ_B.map(([path, result]) => ({ icon: "file-text", verb: "Read", target: path, result })) };
     const edit = { kind: "edit", target: "01-plan.md", task: true, add: 18, del: 4 };
     const validate = { kind: "ql", target: "plan draft", result: "Plan validates" };
-    const reply = { kind: "say", paras: ["The diagram in `01-plan.md` now follows one request through retries, an outage and a replay."], list: ["Request IDs survive retries.", "The gateway never waits for Kafka.", "Live and replay use one ledger key in `services/ledger/write-once.ts`."], after: "Both findings are in the Plan, committed as `9ece81d`. It is ready for your approval." };
-    const turnB = { id: "b", you: "Explain how retries and replay stay safe.", at: "14:21", took: "2 min 4 s · 41K tokens", changes: { files: ["docs/plans/usage-based-billing/01-plan.md"], add: 18, del: 4 }, items: [thinkB, readB, ...callsB, edit, validate, reply] };
+    const reply = { kind: "say", paras: ["The diagram in `01-plan.md` now follows one payment through a timeout, a crash and the next worker."], list: ["The key is saved before the bank hears of it.", "A retry sends the same key.", "After a crash, `services/payments/src/worker.ts` asks the bank first."], after: "Both findings are in the Plan, committed as `9ece81d`. It is ready for your approval." };
+    const turnB = { id: "b", you: "Explain how a retry and a crash stay safe.", at: "14:21", took: "2 min 4 s · 41K tokens", changes: { files: ["docs/plans/no-double-charges/01-plan.md"], add: 18, del: 4 }, items: [thinkB, readB, ...callsB, edit, validate, reply] };
     if (state === "working") return [turnA, { ...turnB, took: null, items: [thinkB, readB, ...callsB, { ...edit, running: true }] }];
-    if (state === "approval") return [turnA, { ...turnB, took: null, items: [thinkB, readB, ...callsB, { kind: "ask", what: "command", command: "npm test -- ledger --runInBand" }] }];
-    if (state === "question") return [turnA, { ...turnB, took: null, items: [thinkB, readB, ...callsB, { kind: "question", text: "Should the replay run before or after the meter ships?", options: ["Before: rebuild the ninety days first (Recommended)", "After: ship the meter, then rebuild", "Explain the difference"] }] }];
+    if (state === "approval") return [turnA, { ...turnB, took: null, items: [thinkB, readB, ...callsB, { kind: "ask", what: "command", command: "npm test -- payments --runInBand" }] }];
+    if (state === "question") return [turnA, { ...turnB, took: null, items: [thinkB, readB, ...callsB, { kind: "question", text: "The bank gives no answer. When may we charge again?", options: ["Only when the bank says nothing was paid (Recommended)", "After three silent tries", "Explain the difference"] }] }];
     if (state === "events") return [turnA,
       { kind: "divider", text: "Conversation compacted · 182K → 31K tokens" },
       { ...turnB, took: null, items: [thinkB, readB, ...callsB, edit, { kind: "error", text: "The model request failed: rate limit reached.", next: a.name + " tries again in 30 s." }, { kind: "unknown", text: "1 event this view doesn’t show yet" }] }];
@@ -244,14 +244,14 @@
   /** The build continued in the App after running outside it: the same native conversation, resumed here, with one line where it moved. */
   function buildBackTurns(back) {
     const a = AGENTS[back.agent] || AGENTS.codex;
-    const before = { id: "outside", you: "Using QualityLayer, implement the approved task " + QL.data.task.slug + ".", at: QL.fmt.at(44), took: "41 min · 2.1M tokens", changes: { files: ["services/invoicing/src/seat-lines.ts", "services/invoicing/test/seat-lines.test.ts"], add: 212, del: 38 }, items: [
+    const before = { id: "outside", you: "Using QualityLayer, implement the approved task " + QL.data.task.slug + ".", at: QL.fmt.at(44), took: "41 min · 2.1M tokens", changes: { files: ["services/payments/src/ask-bank.ts", "tests/payments/ask-bank.test.ts"], add: 212, del: 38 }, items: [
       { kind: "ql", target: "build start", result: "Approved Plan" },
-      { kind: "group", icon: "file-text", verb: "Edited", what: "6 files", rows: [{ icon: "file-text", verb: "Edited", target: "services/invoicing/src/seat-lines.ts", result: "+96 −12" }, { icon: "file-text", verb: "Edited", target: "services/invoicing/test/seat-lines.test.ts", result: "+71" }] },
-      { kind: "say", paras: ["Seat accounts are committed. The Plan and limits page is next."] },
+      { kind: "group", icon: "file-text", verb: "Edited", what: "6 files", rows: [{ icon: "file-text", verb: "Edited", target: "services/payments/src/ask-bank.ts", result: "+96 −12" }, { icon: "file-text", verb: "Edited", target: "tests/payments/ask-bank.test.ts", result: "+71" }] },
+      { kind: "say", paras: ["A timeout asks the bank before it charges, and that is committed. The bank’s messages are next."] },
     ] };
     const here = { id: "here", from: "QualityLayer", you: "Continue building where it stopped.", at: QL.fmt.at(1), took: null, items: [
       { kind: "ql", target: "status", result: "Implement" },
-      { kind: "tool", icon: "file-text", verb: "Read", target: "apps/web/src/plan-limits/page.tsx", result: "188 lines", running: true },
+      { kind: "tool", icon: "file-text", verb: "Read", target: "services/payments/src/bank-message.ts", result: "48 lines", running: true },
     ] };
     return [before, { kind: "divider", icon: QL.ICON["run.app"], text: "Continued in the App · the same " + a.name + " conversation from " + (back.from || "your own agent") }, here];
   }
@@ -301,15 +301,15 @@
       <p>The shortest timeout is <strong>5 seconds</strong>.</p>
       <div className="cv-table-scroll" role="region" aria-label="Service timeouts table" tabIndex={0}>
         <table><thead><tr><th scope="col">Service</th><th scope="col">Timeout</th><th scope="col">Source</th></tr></thead><tbody>
-          <tr><td>Gateway</td><td>5 s</td><td>{rich("`services/gateway/src/retry.ts`", app)}</td></tr>
-          <tr><td>Worker</td><td>{mode === "formattingTable" ? "3" : "30 s"}</td><td>{mode === "formattingTable" ? null : rich("`services/events/src/producer.ts`", app)}</td></tr>
-          {mode === "formattingTable" ? null : <tr><td>SDK</td><td>60 s</td><td>{rich("`services/invoicing/src/outbox.ts`", app)}</td></tr>}
+          <tr><td>Checkout</td><td>5 s</td><td>{rich("`services/checkout/src/pay.ts`", app)}</td></tr>
+          <tr><td>Worker</td><td>{mode === "formattingTable" ? "3" : "30 s"}</td><td>{mode === "formattingTable" ? null : rich("`services/payments/src/worker.ts`", app)}</td></tr>
+          {mode === "formattingTable" ? null : <tr><td>Bank</td><td>60 s</td><td>{rich("`services/payments/src/bank-client.ts`", app)}</td></tr>}
         </tbody></table>
       </div>
       {mode === "formattingTable" ? null : <>
       <blockquote><p>Changing the retry budget also changes the time a person waits.</p></blockquote>
       <h4>Follow-up</h4>
-      <ol start="3"><li>Keep the gateway limit.<ul><li>Add a regression for <em>slow responses</em>.</li></ul></li><li>Replace the <del>unbounded retry</del> with a bounded one.</li></ol>
+      <ol start="3"><li>Keep the checkout limit.<ul><li>Add a regression for <em>slow responses</em>.</li></ul></li><li>Replace the <del>unbounded retry</del> with a bounded one.</li></ol>
       <ul className="cv-task-list"><li className="cv-task-item"><input type="checkbox" checked disabled aria-label="Read the current limits"/><div><p>Read the current limits</p></div></li><li className="cv-task-item"><input type="checkbox" disabled aria-label="Run the timeout regression"/><div><p>Run the timeout regression</p><p>Keep the slow-response boundary in the same check.</p></div></li></ul>
       <p><a href="https://example.com/reference" target="_blank" rel="noopener noreferrer">API reference</a> · <a href="https://example.com/diagram.png" target="_blank" rel="noopener noreferrer">Image: Architecture diagram</a></p>
       <pre className="cv-code" tabIndex={0}>{"const timeoutMs = 5_000\nawait send({ timeoutMs })"}</pre>
@@ -640,12 +640,12 @@
     if (momentIdle()) return [];
     if (window.QL_CONVERSATION_PREVIEW?.state?.startsWith("formatting")) return [];
     if(query.get("workers") === "none" || CHAT || context === "chat")return [];
-    const task = context === "artifact" ? "Inspect the account form’s empty and error states" : "Trace request IDs through retries and replay into the ledger";
-    const activity = context === "artifact" ? "Reading account form states" : "Checking replay deduplication";
+    const task = context === "artifact" ? "Inspect the account form’s empty and error states" : "Find every place that closes a payment";
+    const activity = context === "artifact" ? "Reading account form states" : "Reading how a message closes a payment";
     const count = query.get("workers") === "many" ? 5 : 1;
     // Several helpers of one role differ only by their task.
-    const tasks = context === "artifact" ? [task, "Compare the account form with Settings › Team", "Check the empty states in dark mode", "List the copy that still says ‘workspace’", "Find every page that links to Account"] : [task, "Find where webhook retries are scheduled", "Check how the ledger rejects duplicate events", "List the tests that cover replay", "Read the incident notes on double charges"];
-    const activities = [activity, "Reading services/webhooks/retry.ts", "Running the ledger tests", "Searching tests for replay", "Reading docs/incidents"];
+    const tasks = context === "artifact" ? [task, "Compare the account form with Settings › Team", "Check the empty states in dark mode", "List the copy that still says ‘workspace’", "Find every page that links to Account"] : [task, "Find where webhook retries are scheduled", "Check how the bank treats a key it knows", "List the tests that cover a timeout", "Read the incident notes on double charges"];
+    const activities = [activity, "Reading services/webhooks/retry.ts", "Running the payment tests", "Searching tests for a timeout", "Reading docs/incidents"];
     return Array.from({length:count},(_,index)=>({id:"worker-"+index,callId:"explore-call-"+index,name:"Explore",task:tasks[index],activity:activities[index],elapsed:index ? "38 s" : "1 min 12 s",tokens:index ? "12K tokens" : "140K tokens",model:"Opus 5.6"}));
   }
 
@@ -953,14 +953,14 @@
 
   /** Fixture events follow the native ConversationEvent contract; no child input channel is implied. */
   function childSnapshotOf(worker,context) {
-    const paths=context === "artifact" ? ["pages.jsx","model.css"] : ["services/gateway/src/request-id.ts","services/invoicing/src/ledger.ts"];
+    const paths=context === "artifact" ? ["pages.jsx","model.css"] : ["services/payments/src/bank-message.ts","services/payments/src/charge.ts"];
     return {agent:"claude-code",source:"transcript",state:"working",cursor:"illustrative-child",truncated:false,events:[
       {id:"child-request",kind:"user",parent:worker.callId,text:worker.task,at:"2026-10-20T14:22:00Z"},
-      {id:"child-thinking",kind:"thinking",parent:worker.callId,text:context === "artifact" ? "Check the existing form states and reusable controls before suggesting a change." : "Trace the request ID from retry through ledger insertion and replay.",seconds:6},
+      {id:"child-thinking",kind:"thinking",parent:worker.callId,text:context === "artifact" ? "Check the existing form states and reusable controls before suggesting a change." : "Look for every write that sets a payment to paid or declined.",seconds:6},
       {id:"child-read",kind:"tool",parent:worker.callId,callId:"read-child-1",name:"Read",tool:"read",target:paths[0]},
-      {id:"child-read-result",kind:"tool-result",parent:worker.callId,callId:"read-child-1",ok:true,summary:"Read",output:context === "artifact" ? "The form has separate empty and failed-request states." : "The gateway preserves the same request ID for retries."},
-      {id:"child-update",kind:"assistant",parent:worker.callId,text:context === "artifact" ? "The account form already has empty and error states. I’m checking how its validation message fits on a narrow screen." : "The request ID survives retries. I’m checking the ledger’s duplicate guard and the replay path next."},
-      {id:"child-search",kind:"tool",parent:worker.callId,callId:"search-child-2",name:"Grep",tool:"search",target:context === "artifact" ? "validation and empty state in "+paths[1] : "requestId and replay in "+paths[1]},
+      {id:"child-read-result",kind:"tool-result",parent:worker.callId,callId:"read-child-1",ok:true,summary:"Read",output:context === "artifact" ? "The form has separate empty and failed-request states." : "The bank’s message sets the payment to paid without looking at its state."},
+      {id:"child-update",kind:"assistant",parent:worker.callId,text:context === "artifact" ? "The account form already has empty and error states. I’m checking how its validation message fits on a narrow screen." : "Two places close a payment: the message and the answer. I’m checking what happens when both come at once."},
+      {id:"child-search",kind:"tool",parent:worker.callId,callId:"search-child-2",name:"Grep",tool:"search",target:context === "artifact" ? "validation and empty state in "+paths[1] : "paid and declined in "+paths[1]},
     ]};
   }
   function childTurnsOf(snapshot) {
@@ -1028,7 +1028,7 @@
       const items=ask.queued ? [] : ask.answer ? [{kind:"group",icon:"file-text",verb:"Read",what:reads.length+(reads.length===1?" file":" files"),rows:reads.map(target=>({icon:"file-text",verb:"Read",target,result:"Read"}))},{kind:"say",paras:[ask.answer]}] : [{kind:"tool",icon:"file-text",verb:"Reading",target:ask.page,result:"working…",running:true}];
       return {id:ask.id,you:ask.text,ask,at:ask.at,took:ask.answer && !ask.queued ? "18 s · 6K tokens" : null,items};
     }) : [];
-    const turns=(FOOTER && workers.length && state !== "stopped" ? transcript.map((turn,index)=>index === transcript.length-1 ? {...turn,items:turn.items.map(item=>item.kind === "say" && item.after?.includes("ready for your approval") ? {...item,after:context === "artifact" ? "Explore is checking the account states before the next revision." : "Explore is checking replay deduplication before I finish this section."}:item).concat([{kind:"sub",name:"Explore",task:workers[0].task,result:"Working · 1 min 12 s",rows:[{icon:"file-text",verb:"Read",target:context === "artifact"?"pages.jsx":"services/invoicing/src/ledger.ts",result:"Reading"}],reply:workers[0].activity+" · "+workers[0].tokens}])}:turn) : transcript).concat(remarks);
+    const turns=(FOOTER && workers.length && state !== "stopped" ? transcript.map((turn,index)=>index === transcript.length-1 ? {...turn,items:turn.items.map(item=>item.kind === "say" && item.after?.includes("ready for your approval") ? {...item,after:context === "artifact" ? "Explore is checking the account states before the next revision." : "Explore is looking for every place that closes a payment before I finish this section."}:item).concat([{kind:"sub",name:"Explore",task:workers[0].task,result:"Working · 1 min 12 s",rows:[{icon:"file-text",verb:"Read",target:context === "artifact"?"pages.jsx":"services/payments/src/charge.ts",result:"Reading"}],reply:workers[0].activity+" · "+workers[0].tokens}])}:turn) : transcript).concat(remarks);
     const lastTurn=turns[turns.length-1];
     const asked=state === "question" && PICKER_AGENTS.includes(agent) && lastTurn && lastTurn.items ? lastTurn.items.find(item=>item.kind === "question") : null;
     const questions=asked?questionsOf(asked):null, tasks=tasksFor(agent,state,context);

@@ -70,7 +70,7 @@ export default function WorkflowGraph() {
       </div>
       <div className="wg" ref={root} data-run={run.beat !== null ? "" : undefined} data-rail={run.rail ?? undefined}>
         <div className="wg-bar">
-          <p className="wg-tag">Fictional billing change{run.mode === "standard" && " · Design review and Second opinion enabled"}</p>
+          <p className="wg-tag">Fictional payments fix{run.mode === "standard" && " · Design review and Second opinion enabled"}</p>
           <RunControls run={run} />
         </div>
         <ol className="wg-flow" aria-label="The steps of one change, in order">

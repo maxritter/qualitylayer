@@ -3,7 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
 import { ImageDialog, Inline, type Shot } from "./Shots";
 
-const CHECKS: Shot = { id: "code-health", phone: null, size: [1484, 738], title: "Checks", alt: "The checks of the example billing change: project checks, security scans, security review and independent review passed, and the second opinion had 4 findings, 3 of them taken" };
+const CHECKS: Shot = { id: "code-health", phone: null, size: [1484, 738], title: "Checks", alt: "The checks of the example payments fix: project checks, security scans, security review and independent review passed, and the second opinion had 4 findings, 3 of them taken" };
 
 /** A second model's review, shown where its result stands: as a line in the change's own list of checks. */
 export default function SecondOpinion() {

@@ -1,5 +1,5 @@
 /**
- * The hero showcase's timeline: the App walking through the billing example on real captures, with a
+ * The hero showcase's timeline: the App walking through the payments example on real captures, with a
  * camera, a cursor and highlights. An idea moves to an agent; you read the Plan and approve it, watch the
  * list, look into the code, read the result, approve it and create the pull request. Every frame is a pure function of time, so a
  * station can seek to its step and a capture can render any frame. Points and rectangles are

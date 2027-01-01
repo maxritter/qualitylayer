@@ -131,20 +131,20 @@
       "plan-approve": ["Plan complete · feedback answered as it comes", "Codex's findings folded in"],
       "outline-work": s.buildWaiting ? ["Codex reads the Plan", "Plan approved at " + fmt.clock(T.plan.approvedAt)] : ["Nothing builds until you start it", "Plan approved at " + fmt.clock(T.plan.approvedAt)],
       "impl-start": ["Nothing builds until you start it", "Plan approved at " + fmt.clock(T.plan.approvedAt)],
-      main: ["Saving a limit on the Plan and limits page", "Tier prices committed at " + fmt.at(11)],
-      "impl-need": ["Building · one external check waits for Verify", "Tier prices committed at " + fmt.at(4)],
+      main: ["Handling a message that arrives before the answer", "A timeout asks before it charges, committed at " + fmt.at(11)],
+      "impl-need": ["Building · one external check waits for Verify", "The payment key committed at " + fmt.at(4)],
       "impl-checks": ["Running all checks · npm test", "Its work so far is committed"],
-      "impl-quiet": ["Running the tests · no report for 7 min", "Tier prices committed at " + fmt.at(11)],
+      "impl-quiet": ["Running the tests · no report for 7 min", "A timeout asks before it charges, committed at " + fmt.at(11)],
       "impl-stopped": s.resumed ? ["Building again", "Its work so far is committed"] : ["Stopped while building · its work is kept", "Its work so far is committed"],
-      "impl-fix": ["Fixing the proration test", "Its work so far is committed"],
+      "impl-fix": ["Fixing the early-message test", "Its work so far is committed"],
       "verify-work": [s.light ? "Checking result 2 of 3" : "Checking result 6 of " + POINTS, s.light ? "1 of 3 points checked" : "4 of " + POINTS + " points checked"],
-      "verify-recheck": ["Rechecking result 6 of " + POINTS + " after the fix round", "10 of " + POINTS + " points proven"],
+      "verify-recheck": ["Rechecking result 6 of " + POINTS + " after the fix round", "6 of " + POINTS + " points proven"],
       "verify-red": ["Checking result 6 of " + POINTS + " · one project check was already red", "4 of " + POINTS + " points checked"],
       "review-open": ["1 point still fails after the recheck", (POINTS - 2) + " of " + POINTS + " points passed"],
       review: [s.approved ? "Approved" : "Built and verified", (POINTS - 1) + " of " + POINTS + " points passed"],
-      "pr-open": ["Checks running", "Pull request #412 opened at " + fmt.at(3)],
-      "pr-threads": ["2 threads and 1 failing check on #412", "Pull request #412 opened"],
-      "pr-merged": ["Merged into main", "Pull request #412 merged at " + fmt.at(2)],
+      "pr-open": ["Checks running", "Pull request #436 opened at " + fmt.at(3)],
+      "pr-threads": ["2 threads and 1 failing check on #436", "Pull request #436 opened"],
+      "pr-merged": ["Merged into main", "Pull request #436 merged at " + fmt.at(2)],
     };
     return facts[s.moment] || facts[mm] || facts.main;
   }
@@ -162,20 +162,20 @@
     );
   };
 
-  /** Usage-based billing as a row: the one task the model opens. */
+  /** No double charges as a row: the one task the model opens. */
   function mineRow(app, now) {
     const { s, v } = app;
     // On a Chat page the open task is a Chat; Home lists it by what its agent's hooks report.
     if (QL.CHAT_TASK && QL.liveOf) {
-      const live = QL.liveOf({ id: "billing" }, app);
+      const live = QL.liveOf({ id: "payments" }, app);
       if (!live || live.state === "stopped") return null;
       const name = QL.agentNameOf(QL.sesFresh?.()?.agent || "claude");
       const tone = live.state === "needs" ? "you" : live.state === "ready" ? "done" : live.state === "quiet" ? "quiet" : "work";
       const done = live.todo.filter(([st]) => st === "done").length;
-      return { key: "billing", id: "billing", title: T.title, project: T.project, tile: v.taskProject, agent: name, step: "chat", tone, label: tone === "you" ? "Answer " + name : tone === "quiet" ? name + " quiet" : name + " working", sub: tone === "you" ? "Waiting 4 min" : live.line, work: live.line, checkpoint: live.todo.length ? done + " of " + live.todo.length + " tasks done" : undefined, go: v.activeRow.go };
+      return { key: "payments", id: "payments", title: T.title, project: T.project, tile: v.taskProject, agent: name, step: "chat", tone, label: tone === "you" ? "Answer " + name : tone === "quiet" ? name + " quiet" : name + " working", sub: tone === "you" ? "Waiting 4 min" : live.line, work: live.line, checkpoint: live.todo.length ? done + " of " + live.todo.length + " tasks done" : undefined, go: v.activeRow.go };
     }
-    const stopped = QL.liveOf?.({ id: "billing" }, app);
-    if (stopped?.build) return { key: "billing", id: "billing", title: T.title, project: T.project, tile: v.taskProject, agent: v.agent.name, needs: true, step: "implement", tone: stopped.asked ? "wait" : "stop", label: "Open the agent", work: stopped.line, sub: fmt.min(now - (D.T0 - 7 * MIN)), go: v.activeRow.go };
+    const stopped = QL.liveOf?.({ id: "payments" }, app);
+    if (stopped?.build) return { key: "payments", id: "payments", title: T.title, project: T.project, tile: v.taskProject, agent: v.agent.name, needs: true, step: "implement", tone: stopped.asked ? "wait" : "stop", label: "Open the agent", work: stopped.line, sub: fmt.min(now - (D.T0 - 7 * MIN)), go: v.activeRow.go };
     const a = v.agent, y = v.yourTurn, mm = QL.baseMoment(s.moment);
     const shipped = v.stage === "shipped";
     const step = shipped ? "review" : v.stage;
@@ -185,22 +185,22 @@
     let tone, label, sub;
     if (y) {
       tone = y.mark === "stop" ? "stop" : "you";
-      label = { "discuss-q": "Answer " + fmt.plural(v.openQ, "question"), "research-q": "Answer " + fmt.plural(v.openR, "choice"), "outline-work": "Start the build", "impl-start": "Start the build", "impl-stopped": "Continue", "impl-need": "Add the Stripe key", "pr-threads": "Answer 2 threads", review: "Review the change", "review-open": "Settle the open point" }[mm] || (v.gateStep === "decisions" ? "Make the last call" : "Review the Plan");
+      label = { "discuss-q": "Answer " + fmt.plural(v.openQ, "question"), "research-q": "Answer " + fmt.plural(v.openR, "choice"), "outline-work": "Start the build", "impl-start": "Start the build", "impl-stopped": "Continue", "impl-need": "Add the test bank's key", "pr-threads": "Answer 2 threads", review: "Review the change", "review-open": "Settle the open point" }[mm] || (v.gateStep === "decisions" ? "Make the last call" : "Review the Plan");
       // A task whose agent runs outside the App: the move is the same, made where that agent runs.
       if (s.taskWhere === "terminal") { label = label + " in your own agent"; sub = a.name + " asks there · the App follows along"; }
       else sub = mm === "impl-need" ? "The rest of the build goes on" : mm === "discuss-q" || mm === "research-q" ? "The agent works alongside" :mm === "impl-stopped" ? "Stopped " + fmt.ago(now - (D.T0 - 7 * MIN)) + " ago · work kept" : "Waiting " + (y.since || fmt.ago(now - (D.T0 - 3 * MIN))) + " · " + inStep;
     } else if (shipped) { tone = "done"; label = "Merged"; sub = "Plan to merged in 9 h 05 min"; }
     /* Approved reads as done (Max, 10 November 2026): the task leaves Needs you and Running at the click, whether or not an agent is
        there to apply the approval, and stands under Recently finished (ShippedLately below draws its row). */
-    else if (s.moment === "pr-open") { tone = "done"; label = "Pull request #412"; sub = "You're told if a review or a check needs you"; }
+    else if (s.moment === "pr-open") { tone = "done"; label = "Pull request #436"; sub = "You're told if a review or a check needs you"; }
     else if (s.approved) { tone = "done"; label = s.reviewShipChoice === "pr" ? "Opening pull request" : "Approved"; sub = null; }
     else if (a.state === "quiet") { tone = "quiet"; label = a.name + " quiet"; sub = "No report for 7 min · its process is alive"; }
     else if (a.state === "working" || s.buildWaiting) { tone = "work"; label = a.name + " working"; sub = inStep + " · last report " + a.lastStep; }
     else { tone = "wait"; label = "Nothing running"; sub = inStep; }
-    return { key: "billing", id: "billing", title: s.light ? T.light.title : T.title, project: T.project, tile: v.taskProject, agent: a.name, step, shipped, tone, label, sub, work, checkpoint, go: v.activeRow.go, quiet: a.state === "quiet" ? "The suite took 9 min last time on this computer." : null };
+    return { key: "payments", id: "payments", title: s.light ? T.light.title : T.title, project: T.project, tile: v.taskProject, agent: a.name, step, shipped, tone, label, sub, work, checkpoint, go: v.activeRow.go, quiet: a.state === "quiet" ? "The suite took 9 min last time on this computer." : null };
   }
 
-  // The other projects' open tasks: illustrative, drawn the way the billing task is. sinceMin: when the step began; report: the last report.
+  // The other projects' open tasks: illustrative, drawn the way the payments task is. sinceMin: when the step began; report: the last report.
   const OTHER = {
     // A saved review waits for you until its agent works on it again (model-lists.ts reviewReady).
     "usage-review": { step: "review-task", tone: "you", label: "Review ready", work: "Saved", sinceMin: 1, sub: () => "1 min" },
@@ -312,13 +312,13 @@
     const [folded, setFolded] = useState(readFolded);
     /* Approved reads as done (Max, 10 November 2026): from the click on, an approved task stands here and no longer under Needs you
        or Running, its pull request open or not, since nothing runs. Its chip names the pull request ("Opening pull request" until
-       GitHub gave it a number, then "Pull request #412") and the line says what the pull request does. Without one, the line says what the
+       GitHub gave it a number, then "Pull request #436") and the line says what the pull request does. Without one, the line says what the
        approved change still lacks (not committed, pushed or merged yet) or where it went (QL.landingWords, the App's
        shell/lines.ts). A thread, a failing check or a question brings it back to Needs you. */
     const s = app.s, mm = s.moment;
     const approvedMine = s.approved && mm !== "pr-threads" && mm !== "pr-merged" && !app.v.tourHome
-      ? [{ id: "billing", title: s.light ? T.light.title : T.title, project: T.project, shippedAt: D.T0,
-          chip: mm === "pr-open" ? "Pull request #412" : s.reviewShipChoice === "pr" ? "Opening pull request" : null,
+      ? [{ id: "payments", title: s.light ? T.light.title : T.title, project: T.project, shippedAt: D.T0,
+          chip: mm === "pr-open" ? "Pull request #436" : s.reviewShipChoice === "pr" ? "Opening pull request" : null,
           how: mm === "pr-open" ? "Checks running" : s.reviewShipChoice === "pr" ? null : QL.landingWords(s) }]
       : [];
     const approvedOthers = app.v.tourHome ? [] : D.projectTasks.filter((t) => OTHER[t.id] && OTHER[t.id].tone === "done").map((t) => ({ id: t.id, title: t.title, project: t.project, shippedAt: D.T0 - 26 * MIN, chip: OTHER[t.id].label, how: OTHER[t.id].work }));
@@ -574,17 +574,17 @@
      My attention is the questions teammates asked you, each with the passage or diagram it is about in view; Everyone is what the team
      shares (tasks, artifacts, members, activity); My questions is what you asked others. Sample people and text. `?scale=large` is a
      company-sized team: the task list pages (12, then 25 more) behind a filter, and the members behind theirs. */
-  const TEAM_GROUPS = [{ id: "backend", name: "Backend" }, { id: "billing", name: "Billing" }];
+  const TEAM_GROUPS = [{ id: "backend", name: "Backend" }, { id: "payments", name: "Payments" }];
   const TEAM_ROWS = [
     { id: "r-provision", title: "Provision users from the identity provider", owner: "Anna Keller", initials: "AK", group: "backend", at: 2, yours: true, line: "Plan · waits on you", task: "t-provision" },
     { id: "r-routing", title: "Queue routing interface", owner: "Ben Ortiz", initials: "BO", group: "backend", at: 5, line: "Verify · checking 8 of 11", task: "t-routing" },
-    { id: "r-audit", title: "Audit log export", owner: "Ben Ortiz", initials: "BO", group: "billing", at: 4, line: "Implement · stopped", task: "t-audit" },
-    { id: "r-billing", title: "Usage-based billing", owner: "Sam Rivera", initials: "SR", you: true, group: "billing", at: 4, line: "Implement 5/7" },
+    { id: "r-audit", title: "Audit log export", owner: "Ben Ortiz", initials: "BO", group: "payments", at: 4, line: "Implement · stopped", task: "t-audit" },
+    { id: "r-charges", title: "No double charges", owner: "Sam Rivera", initials: "SR", you: true, group: "payments", at: 4, line: "Implement 5/7" },
   ];
   const LARGE_ROWS = (() => {
-    const names = D.team.large, nouns = ["export", "retry policy", "audit trail", "rate limits", "invoice preview", "webhook queue", "sign-in", "ledger sync", "search index", "usage meter"];
+    const names = D.team.large, nouns = ["export", "retry policy", "audit trail", "rate limits", "invoice preview", "webhook queue", "sign-in", "stock sync", "search index", "payment report"];
     const lines = ["Plan", "Plan · 2 of 5 answered", "Plan · waits on you", "Implement 4/9", "Verify · checking 5 of 11", "Verify · waits on you"];
-    return Array.from({ length: 40 }, (_, i) => { const who = names[(i * 3) % names.length]; return { id: "r-large-" + i, title: "Improve the " + nouns[i % nouns.length] + (i >= nouns.length ? " " + (Math.floor(i / nouns.length) + 1) : ""), owner: who.name, initials: who.initials, group: i % 2 ? "billing" : "backend", at: i % 7, line: lines[i % lines.length] }; });
+    return Array.from({ length: 40 }, (_, i) => { const who = names[(i * 3) % names.length]; return { id: "r-large-" + i, title: "Improve the " + nouns[i % nouns.length] + (i >= nouns.length ? " " + (Math.floor(i / nouns.length) + 1) : ""), owner: who.name, initials: who.initials, group: i % 2 ? "payments" : "backend", at: i % 7, line: lines[i % lines.length] }; });
   })();
   const TEAM_PAGE = 12, TEAM_MORE = 25;
   const NEED_WORD = (a) => (a.need.startsWith("needed") ? "Before approval" : "Opinion only");
@@ -800,7 +800,7 @@
   const conflictOf = (rec) => { const seen = {}; rec.changing.forEach((c) => c.pages.forEach((p) => { seen[p] = (seen[p] || 0) + 1; })); return Object.keys(seen).filter((p) => seen[p] > 1); };
   const folderIn = (where, name) => (where === "mac" ? "docs/artifacts/" + name + ".html" : ".qualitylayer/artifacts/" + name + "/");
   const label = (app, id) => app.v.projectTile(id).label;
-  const taskTitle = (id) => (id === "billing" ? T.title : (D.projectTasks.find((t) => t.id === id) || {}).title || id);
+  const taskTitle = (id) => (id === "payments" ? T.title : (D.projectTasks.find((t) => t.id === id) || {}).title || id);
   /** Highlights what the search matched. */
   const hl = (text, q) => {
     if (!q || !text) return text;
@@ -981,7 +981,7 @@
     // One chip for the one fact: the branch mark and the task's name (or the count); amber only when it waits on the person.
     const waits = clash.length > 0 || rec.changing.some((x) => QL.taskInfo(app, x.task).state === "you");
     const words = clash.length ? rec.changing.length + " tasks change " + clash[0] : many ? rec.changing.length + " tasks changing it" : info.title;
-    const go = () => (many ? lib.open(app, rec, { dtab: "activity" }) : c.task === "billing" && c.drafts && c.drafts.length ? openDraft(app, c.drafts[0], { label: "Back to Artifacts", returnTo: rec.id }) : app.openTask(c.task));
+    const go = () => (many ? lib.open(app, rec, { dtab: "activity" }) : c.task === "payments" && c.drafts && c.drafts.length ? openDraft(app, c.drafts[0], { label: "Back to Artifacts", returnTo: rec.id }) : app.openTask(c.task));
     const title = many ? (clash.length ? rec.changing.map((x) => taskTitle(x.task)).join(" and ") + " both change " + clash.join(", ") + ". They meet at Review." : words) : info.title + " · " + info.step + (c.pages.length ? " · changes " + c.pages.join(", ") : "") + " · opens its draft";
     return <button type="button" className="lb-chg" data-tone={waits ? "you" : undefined} title={title} onClick={go}><Icon name="git-branch" size={12} /><span>{words}</span></button>;
   }
@@ -1273,9 +1273,9 @@
       if (mode === "review") { close(); app.toast("“" + draft.title + "” stays a draft in this task. Approving the change at Review updates " + base.title + (base.pages.length ? " › " + base.pages.join(", ") : "") + "; until then the Library is unchanged."); return; }
       if (problem || !title.trim()) return;
       run("“" + title.trim() + "”", () => {
-        const rec = { id: T.project + ":" + slug, project: T.project, name: slug, title: title.trim(), purpose: purpose.trim(), pages: pick.slice(), thumb: "flow", where, folder: folderIn(where, slug), alsoIn: where === "repository" ? also : [], comments: [], archived: null, updatedAt: Date.now(), by: T.title, savedFrom: { task: "billing", draft: draft.id },
+        const rec = { id: T.project + ":" + slug, project: T.project, name: slug, title: title.trim(), purpose: purpose.trim(), pages: pick.slice(), thumb: "flow", where, folder: folderIn(where, slug), alsoIn: where === "repository" ? also : [], comments: [], archived: null, updatedAt: Date.now(), by: T.title, savedFrom: { task: "payments", draft: draft.id },
           history: [{ title: T.title, task: true, when: "just now", subject: "Saved from the draft " + draft.id + (pick.length < draft.sections.length ? " (" + fmt.plural(pick.length, "page") + " of " + draft.sections.length + ")" : ""), sha: "4e1f7a2" }],
-          changing: where === "repository" && !base ? [{ task: "billing", pages: [], drafts: [draft.id] }] : [] };
+          changing: where === "repository" && !base ? [{ task: "payments", pages: [], drafts: [draft.id] }] : [] };
         const hadBase = !!base;
         app.set((p) => ({ lib: p.lib.concat([rec]), draftBase: hadBase || where !== "repository" ? p.draftBase : Object.assign({}, p.draftBase, { [draft.id]: rec.id }), dialog: null, libTarget: null }));
         app.toast("Saved “" + rec.title + "” to the " + label(app, T.project) + " Library" + (also.length ? " and listed it in " + also.map((x) => label(app, x)).join(", ") : "") + ". This task keeps its draft.",

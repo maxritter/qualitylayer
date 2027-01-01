@@ -56,7 +56,7 @@ export async function mobileHero(page, theme, output) {
   await page.setViewportSize({ width: 390, height: 1200 });
   await fitPhoneQuestion(page);
   const card = page.getByTestId("focus-card").first();
-  await card.getByText(/^What happens when a customer reaches their limit\??$/).waitFor({ state: "visible" });
+  await card.getByText(/^The bank gives no answer\. When may we charge again\??$/).waitFor({ state: "visible" });
   await page.evaluate(() => document.fonts.ready);
   await positionInScroller(card, 16).catch(() => {});
   const box = await card.boundingBox();

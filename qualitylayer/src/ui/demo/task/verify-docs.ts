@@ -1,13 +1,13 @@
-// What Verify shows of the usage-billing task beside its rows of proof: the checks, the scans and the reviewers as
+// What Verify shows of the payments task beside its rows of proof: the checks, the scans and the reviewers as
 // they stand at a moment, and the file QualityLayer writes of them.
 
 import type { LaneRow } from "../../../core/pages/lanes.ts"
 import { checksPassed, SCANS_CLEAR } from "../result.ts"
 import { resultText } from "../step-text.ts"
 import { atReview, type Moment } from "./moments.ts"
-import { billingRows } from "./proof.ts"
+import { paymentRows } from "./proof.ts"
 import { DEMO_WHY } from "./story-data.ts"
-import { hasCap } from "./told.ts"
+import { hasWaitLimit } from "./told.ts"
 
 /** Where Verify stands: checks running, the reviewers reading, the reviewer on a fix, or the person's review. */
 export type VerifyStage = "running" | "reading" | "red" | "fix" | "yours" | "left"
@@ -53,11 +53,11 @@ const JUDGE_AT: Record<VerifyStage, LaneAt> = {
   reading: RUNNING,
   red: RUNNING,
   fix: RUNNING,
-  yours: done("6 of 6 results proven"),
-  left: done("5 of 6 results proven"),
+  yours: done("7 of 7 results proven"),
+  left: done("6 of 7 results proven"),
 }
 
-/** The checks, the scans and the reviewers of the usage-billing task. */
+/** The checks, the scans and the reviewers of the payments task. */
 export function demoLanes(stage: VerifyStage): LaneRow[] {
   const reading = stage === "reading" || stage === "red"
   return [
@@ -85,12 +85,14 @@ export const LEFT_RED = {
 /** The check that failed on the code before the change too. */
 export const RED_BEFORE = { name: "npm run build", why: "Red before this change" }
 
-const WHAT_CHANGED = (capped: boolean): string =>
+const WHAT_CHANGED = (waitLimit: boolean): string =>
   [
-    "- Each API request is counted once, at the gateway.",
-    "- Invoices show usage lines, priced by tier; seat invoices stay as they are.",
-    "- Finance switches one account at a time and sees both invoices first.",
-    `- Customers see their use against a limit they set and get an email at 80 % and at 100 %.${capped ? " The extra ends at 50 % above the limit." : ""}`,
+    "- Every payment has a key that is saved with its order, before the bank hears of it.",
+    "- Without an answer we ask the bank about the key, and charge again only if nothing was paid.",
+    "- The bank's answer, its message and a second tab all find the same payment. It is closed once.",
+    `- While the bank is down, orders wait as “payment pending”.${waitLimit ? " After two hours an order is cancelled and the customer gets an email at once." : ""}`,
+    "- Support sees every step of a payment on the order's page.",
+    "- It goes live with 5 % of the payments and stops by itself at the first double charge.",
   ].join("\n")
 
 /** What ran, as far as it ran. */
@@ -111,10 +113,10 @@ function checkLines(stage: VerifyStage): string[] {
 /** `03-verify.md` at a moment; after the approval it is the one the person approved. */
 export const verifyText = (moment: Moment): string => {
   const stage = verifyStageOf(moment) ?? "yours"
-  return resultText("Usage-based billing", {
+  return resultText("No double charges", {
     why: DEMO_WHY,
-    changed: WHAT_CHANGED(hasCap()),
-    proof: billingRows(moment),
+    changed: WHAT_CHANGED(hasWaitLimit()),
+    proof: paymentRows(moment),
     checks: checkLines(stage),
   })
 }

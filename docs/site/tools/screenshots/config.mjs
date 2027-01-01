@@ -3,8 +3,8 @@ import { CAPTURE_SCENES as cases, DESKTOP_ONLY_SCENES } from "../capture-scenes.
 const task = "#/task/platform~demo";
 export const desktopOnly = new Set(DESKTOP_ONLY_SCENES);
 export const desktopWidth = 1280;
-export const newTaskRequest = "Email Finance when an account switches its billing mode";
-export const artifactFeedback = "Show who switched this account last, right under the button.";
+export const newTaskRequest = "Tell support when an order has waited for the bank for an hour";
+export const artifactFeedback = "Show when support last asked the bank, right under the button.";
 export const TOUR_WINDOW = { width: 1280, height: 780.75 };
 
 export const STORY = {
@@ -20,7 +20,7 @@ export const STORY = {
   "verify-checking": ["verify-checking", task, { run: true }],
   // Open, not merged: the last list stands on the page only until the merge.
   "pull-request": ["pr-open", task, { run: true }],
-  artifact: ["plan-approve", "#/artifact/platform/.qualitylayer%2Fartifacts%2Fbilling-admin%2Fbilling-mode.html"],
+  artifact: ["plan-approve", "#/artifact/platform/.qualitylayer%2Fartifacts%2Fsupport-admin%2Forder-payments.html"],
   home: ["plan-approve", "#/"],
   board: ["plan-approve", "#/board/pay"],
   setup: ["plan-approve", "#/settings/workflow", { app: true }],
@@ -65,18 +65,18 @@ export async function elementClip(page, scene) {
 }
 
 /** Words of the agent's answer, so a picture never shows a conversation that is still loading. */
-const PLAN_SAID = "The Plan is one page: what changes";
-const RESULT_SAID = "All six results are proven";
+const PLAN_SAID = "The cause is our own retry";
+const RESULT_SAID = "All seven results are proven";
 export const conversationText = {
   plan: PLAN_SAID,
   hero: PLAN_SAID,
   "plan-screen": PLAN_SAID,
-  implement: "The usage API now returns each account's use",
+  implement: "The test for the early message fails as expected",
   verify: RESULT_SAID,
   "verify-proof": RESULT_SAID,
   approved: RESULT_SAID,
-  "verify-checking": "four of the six results are shown",
-  "pull-request": "Pull request #412 is open",
+  "verify-checking": "five of the seven results are shown",
+  "pull-request": "Pull request #436 is open",
 };
 
 export const desktopHeights = {
@@ -96,7 +96,7 @@ const approve = (page) => page.getByRole("button", { name: "Approve result", exa
 /** What the walkthrough points at on each picture (src/lib/showcase.ts). */
 export const TOUR_TARGETS = {
   plan: { title: (page) => drawnPage(page).locator("#top h1"), lead: (page) => drawnPage(page).locator("#top p").first() },
-  "plan-screen": { views: (page) => drawnPage(page).locator("#screen-account .head").getByRole("button", { name: "After", exact: true }).locator("xpath=.."), approve: approvePlan },
+  "plan-screen": { views: (page) => drawnPage(page).locator("#screen-order .head").getByRole("button", { name: "After", exact: true }).locator("xpath=.."), approve: approvePlan },
   implement: { item: stepInWork, code: codeButton },
   "implement-code": { diff: (page) => page.getByRole("region", { name: "Diff", exact: true }) },
   verify: { facts: (page) => page.getByTestId("task-facts").locator("button[data-fact]:visible").first() },

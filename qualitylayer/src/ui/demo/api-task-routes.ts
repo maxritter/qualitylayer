@@ -24,7 +24,7 @@ import { EXPORT_TASK, exportItems, extraTask } from "./items.ts"
 import { withOrigin } from "./shared-pages.ts"
 import { changesOf, smallDiff } from "./small-changes.ts"
 import { resultDescription, withDescription } from "./stop-description.ts"
-import { placeOf, storyOfTask, tellsBilling, tellsBug } from "./story-place.ts"
+import { placeOf, storyOfTask, tellsBug, tellsPayments } from "./story-place.ts"
 import { DEMO_TASK_ID, MOMENT_IDS, type Moment } from "./task/index.ts"
 import { isSmallChange } from "./task/light.ts"
 import { demoVerificationRuns } from "./task/verify.ts"
@@ -66,14 +66,14 @@ function summarizeTask(t: TaskDetail, chatRunning: boolean): TaskDetail {
 
 /** The recorded runs, where the story is now: a decision may have moved it on since the page opened. */
 function runsOf(id: string, opened: Moment) {
-  if (!tellsBilling(id)) return []
+  if (!tellsPayments(id)) return []
   return demoVerificationRuns(MOMENT_IDS.find((each) => each === placeOf(id)?.at) ?? opened)
 }
 
 /** The change with its built screens, once there is a result. */
 async function walkOf(task: TaskDetail, chatFixture: string | null) {
   const walk = readTaskWalkthrough(task, chatFixture)
-  const built = tellsBilling(task.id) && !chatFixture && task.stops?.verify?.page
+  const built = tellsPayments(task.id) && !chatFixture && task.stops?.verify?.page
   return built ? { ...walk, screens: await demoScreens(isSmallChange(task)) } : walk
 }
 
@@ -137,7 +137,7 @@ export function buildTaskReadRoutes(deps: DemoTaskReadDeps) {
       return { cleared: true as const }
     },
     fileDiff: async (id: string, path: string) =>
-      tellsBilling(id)
+      tellsPayments(id)
         ? chatFixture
           ? chatFileDiff(path)
           : (smallDiff(path) ?? demoFileDiff(path))

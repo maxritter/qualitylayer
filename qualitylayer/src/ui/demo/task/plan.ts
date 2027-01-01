@@ -1,80 +1,95 @@
-// The demo's content for the Plan of the task ("Usage-based billing"): the short agreement QualityLayer and the agent
+// The demo's content for the Plan of the task ("No double charges"): the short agreement QualityLayer and the agent
 // work from (`01-plan.md`), what the person decided, and what each moment of the Plan asks. The person reads the drawn
-// page (`pages/usage-billing`); this file says the same in half a page. The person's comment asks for a cap on the
-// extra: the Plan changes once, before the approval, and every later moment keeps it.
+// page (`pages/double-charges`); this file says the same in half a page. The person's comment asks for a limit on
+// the wait: the Plan changes once, before the approval, and every later moment keeps it.
 
 import type { TaskDetail } from "../../api.ts"
 import { liveReportOf, signalsOf, todoOf } from "../live-rows.ts"
 import { agreementText } from "../step-text.ts"
 import type { Area } from "./area.ts"
-import { answeredThrough, LIMIT_QUESTION, questionOf } from "./batch.ts"
+import { answeredThrough, LAST_QUESTION, questionOf } from "./batch.ts"
 import { TASK_FILES } from "./documents.ts"
 import type { Moment } from "./moments.ts"
 import { donePoints } from "./story-data.ts"
-import { hasCap } from "./told.ts"
+import { hasWaitLimit } from "./told.ts"
 
 /** The sentence the person's comment is on, and what the agent adds after it once it folds the comment in. */
-export const ALERT_SENTENCE =
-  "Customers see their use against a limit they set, and at the limit the API keeps answering."
-const CAP_SENTENCE = "The extra ends at 50 % above the limit; after that the API answers 429."
+export const WAIT_SENTENCE =
+  "While the bank is down, orders wait as “payment pending” and nobody pays again."
+const LIMIT_SENTENCE =
+  "After two hours the order is cancelled, nothing is charged and the customer gets an email."
 
-const REVIEWS = `**Second opinion · Codex, GPT-6.3 Astra** · REVISE: 9 items · 7 taken, 1 kept, 1 asked of you.
-- Two regions can write the same window · Taken: the window key includes the region.
-- A plan change mid-window prices the whole window at the new tier · Taken: the window splits at the change.
-- The gateway reads the plan on every request · Kept: it is cached for 60 seconds, and the benchmark covers it.
-- A late event could change an invoice already sent · Taken: it becomes a correction line on the next invoice.
-- A Kafka outage loses events while the gateway waits · Taken: events go to an on-disk buffer and are sent later.
-- The backfill can count a request twice · Taken: replayed events keep their request id.
-- Support could switch a billing mode · Taken: only Finance can, and every switch is audited.
-- Seat invoices have no regression proof · Taken: they are compared byte for byte with last month's.
-- A customer over the limit has no agreed outcome · Asked of you: you chose to keep serving.`
+/** The nine points of the second opinion, each with what became of it. */
+export const PLAN_POINTS: readonly (readonly [point: string, outcome: string])[] = [
+  [
+    "A worker can stop right after the charge, before it has written anything down",
+    "Taken: the key is saved with the order, and the next worker asks the bank about it.",
+  ],
+  [
+    "The bank's message can arrive before its answer",
+    "Taken: both lock the payment's row, and the first one closes it.",
+  ],
+  ["The bank can send a message twice", "Taken: the second one finds the payment closed."],
+  [
+    "Two open tabs can pay the same order",
+    "Taken: an order can have only one open or paid attempt.",
+  ],
+  [
+    "A customer can cancel while the answer is open",
+    "Taken: we ask the bank first and refund what was paid.",
+  ],
+  [
+    "Every charge fails slowly while the bank is down",
+    "Taken: after five failures in a row nothing is sent, and the orders wait.",
+  ],
+  [
+    "The rollout has no way back",
+    "Taken: it starts with 5 % and stops by itself at the first double charge.",
+  ],
+  [
+    "The key could live in Redis, which is faster",
+    "Kept in the orders database: it is saved together with the order, and one more row costs about a millisecond.",
+  ],
+  [
+    "The Plan does not say when we may charge again after silence",
+    "Asked of you: only when the bank says that nothing was paid.",
+  ],
+]
 
-/** The Plan before the person asked for a cap, and with it. */
-export const planText = (withCap: boolean): string =>
+const REVIEWS = [
+  "**Second opinion · Codex, GPT-6.3 Astra** · REVISE: 9 items · 7 taken, 1 kept, 1 asked of you.",
+  ...PLAN_POINTS.map(([point, outcome]) => `- ${point} · ${outcome}`),
+].join("\n")
+
+/** The Plan before the person asked for a wait limit, and with it. */
+export const planText = (waitLimit: boolean): string =>
   agreementText({
-    title: "Usage-based billing",
+    title: "No double charges",
     type: "feature",
-    summary: `Every billable request is counted once and lands on the monthly invoice. Finance moves one account at a time from seats to usage, and customers on seats notice nothing. ${ALERT_SENTENCE}${withCap ? ` ${CAP_SENTENCE}` : ""}`,
-    done: donePoints(withCap).map((point) => `${point}.`),
-    out: ["Usage in the customer's own currency", "Alerts by text message"],
+    summary: `When the bank gives no answer for 10 seconds, today's retry sends a second charge and the bank takes both. In November 412 customers paid twice. After this every payment has a key that is saved first, and without an answer we ask the bank about that key before we charge again. ${WAIT_SENTENCE}${waitLimit ? ` ${LIMIT_SENTENCE}` : ""}`,
+    done: donePoints(waitLimit).map((point) => `${point}.`),
+    out: [
+      "Apple Pay and Google Pay, which use another provider",
+      "Refunds for November, which support has already sent",
+    ],
     decisions: [
-      "The gateway counts each request by its own number, so a retry is never counted twice.",
-      "A total closes every five minutes and is written once. A late event becomes a correction line on the next invoice.",
-      "Usage lines leave through the outbox seat invoices already use, so nothing is charged twice.",
-      "The gateway remembers each account's plan for 60 seconds: a lookup for each request would cost more than counting it.",
+      "The key is saved in the transaction of the order, in `payment_attempts`. An index allows one open or paid attempt for an order.",
+      "Without an answer we ask `GET /v2/charges?key=`. Only “nothing was paid” leads to another charge, with the same key.",
+      "The bank's answer and its message lock the same row. The first one closes the payment, the second changes nothing.",
+      "After five failures in a row nothing is sent. The bank is asked every 15 seconds whether it is back.",
+      "New orders move over in steps: 5 %, half after a day, all after three days. The first double charge stops it.",
     ],
-    decided: [
-      [
-        "Existing seat customers: move them, or keep them on seats?",
-        "Keep them on seats until Finance moves them",
-      ],
-      [
-        "Bill usage from the first request, or after a free allowance?",
-        "A free allowance per plan",
-      ],
-      [
-        "Late events older than seven days: rebill, or correct the next invoice?",
-        "Correct the next invoice",
-      ],
-      ["Usage in the customer's own currency: now, or a later task?", "A later task"],
-      [
-        "Count a request at the gateway, or from the access logs?",
-        "At the gateway, keyed by request id",
-      ],
-      [
-        "Close a usage window on the clock, or when its events stop?",
-        "Every five minutes; late events correct the next invoice",
-      ],
-      ["Ninety days of past use: rebuild them in this task, or later?", "In this task"],
-      ["What happens when a customer reaches their limit?", LIMIT_QUESTION.choices[0]?.label ?? ""],
-    ],
+    decided: answeredThrough(LAST_QUESTION.number).map(({ question, choice }) => [
+      question,
+      choice,
+    ]),
     reviews: REVIEWS,
-    boundary: "gateway requests and the Finance-only billing-mode switch.",
+    boundary: "payments, and the messages the bank sends to us.",
     checks: ["npm run typecheck", "npm run lint", "npm test", "npm run build"],
   })
 
 /** The Plan as it reads now. */
-const billingPlan = (): string => planText(hasCap())
+const paymentsPlan = (): string => planText(hasWaitLimit())
 
 /** How many of the eight questions are answered at a moment that asks some of them. */
 const ANSWERED: Partial<Record<Moment, number>> = { "plan-decide": 7 }
@@ -93,7 +108,7 @@ const drawing = (now: number): TaskDetail["live"] =>
       todo: todoOf(
         [
           "Write down what you decided",
-          "Say what done means in six sentences",
+          "Say what done means in seven sentences",
           "Draw the page",
           "Look at it once in both themes",
         ],
@@ -106,12 +121,12 @@ const drawing = (now: number): TaskDetail["live"] =>
 /** What the agent says while it plans, one line for each thing it turned to. */
 const SAID: Partial<Record<Moment, string[]>> = {
   "plan-reading": [
-    "I read how the gateway counts a request today.",
-    "Two helpers read the ledger and the invoices meanwhile. I look for the place where a late event could be counted twice.",
+    "I read what happens today when the bank does not answer.",
+    "Two helpers follow the charge and the bank's messages meanwhile. I look for what is left when a worker stops right after the charge.",
   ],
   "plan-work": [
-    "Your answers are written down. Now I say in six sentences what done means.",
-    "I draw the page you approve: the bill before and after, and the request that goes over the limit.",
+    "Your answers are written down. Now I say in seven sentences what done means.",
+    "I draw the page you approve: the silent bank today and after this, and what happens when we crash.",
   ],
 }
 
@@ -129,7 +144,7 @@ const saidAt = (moment: Moment): Pick<TaskDetail, "taskProgress"> => {
 export const plan: Area = {
   documents: {
     get [TASK_FILES.plan]() {
-      return billingPlan()
+      return paymentsPlan()
     },
   },
   patch: (task: TaskDetail, moment: Moment): TaskDetail => {
@@ -137,8 +152,8 @@ export const plan: Area = {
     return {
       ...task,
       ...saidAt(moment),
-      answeredQuestions: answeredThrough(ANSWERED[moment] ?? LIMIT_QUESTION.number),
-      ...(moment === "plan-decide" ? { question: questionOf(LIMIT_QUESTION, Date.now()) } : {}),
+      answeredQuestions: answeredThrough(ANSWERED[moment] ?? LAST_QUESTION.number),
+      ...(moment === "plan-decide" ? { question: questionOf(LAST_QUESTION, Date.now()) } : {}),
       ...(moment === "plan-work" ? { live: drawing(Date.now()) } : {}),
       ...(moment === "plan-changed"
         ? {
@@ -148,7 +163,7 @@ export const plan: Area = {
                 event: "plan_amended",
                 by: "agent",
                 changed: [TASK_FILES.plan],
-                note: "The extra now ends at 50 % above the limit: without an end, one runaway script could cost a customer a year's budget.",
+                note: "An order now waits for the bank for two hours at most. Then it is cancelled, nothing is charged and the customer is told.",
                 ts: Date.now() - 11 * 60_000,
               },
             ],

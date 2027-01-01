@@ -44,9 +44,9 @@ export function useTourDemoEffects(
         method: "POST",
         body: JSON.stringify({
           doc: folderDoc("plan"),
-          quote: "Usage lines leave through the existing invoice outbox",
+          quote: "The key is saved with the order, before the bank hears of it",
           remark:
-            "Show the date the limit resets next to the alert. The support ticket that asked for it is attached.",
+            "Show support the key beside each step of a payment. The support ticket that asked for it is attached.",
           for: "agent",
         }),
       })

@@ -15,8 +15,8 @@ import { assertFrameWidths } from "../../../../../docs/site/tools/frame-width.mj
 const site = new URL("../../../../../docs/site/package.json", import.meta.url)
 const { chromium } = createRequire(site)("playwright")
 
-const BILLING = "#/task/platform~demo"
-const at = (moment, more = "") => `/app-demo/?moment=${moment}&story&run=plan-ready${more}${BILLING}`
+const PAYMENTS = "#/task/platform~demo"
+const at = (moment, more = "") => `/app-demo/?moment=${moment}&story&run=plan-ready${more}${PAYMENTS}`
 /** A page of the demo as its agent drew it, without the App around it. */
 const drawn = (file) => ({ url: new URL(`../../../../src/ui/demo/pages/${file}.html`, import.meta.url).href, height: 1000 })
 /** Opens a row of Behind this page. */
@@ -57,7 +57,7 @@ const PICTURES = {
       await page.getByTestId("stop-edit").click()
       await inPage(page).locator("p").first().click()
       await page.getByTestId("spot-tools").getByRole("button", { name: "Tell the agent…" }).click()
-      await page.getByTestId("quick-ask").getByRole("textbox").fill("Say what Finance has to do first")
+      await page.getByTestId("quick-ask").getByRole("textbox").fill("Say how long the replay took")
     },
   },
   "proof-left": { url: at("verify-left"), clip: "stop-proof", height: 1500 },
@@ -78,7 +78,7 @@ const PICTURES = {
   reviewer: { url: at("verify-checking"), act: alone },
   "list-planning": { url: at("plan-reading") },
   "list-quiet": { url: at("plan-quiet") },
-  "list-review": { url: `/app-demo/?review=running${BILLING}` },
+  "list-review": { url: `/app-demo/?review=running${PAYMENTS}` },
   "list-pr": { url: at("pr-open") },
   "after-approved": { url: at("approved") },
   code: { url: at("verify"), act: (page) => page.getByTestId("code-tab").first().click() },

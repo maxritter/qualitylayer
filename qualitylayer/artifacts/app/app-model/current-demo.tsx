@@ -38,7 +38,7 @@ const previewQuery = () =>
 function singleView(view: "appearance" | "board" | "canvas" | "factory" | "home") {
   const shell = document.getElementById("current-demo-root")
   if (!shell) throw new Error("Missing App Model preview")
-  if(view==="canvas")window.location.hash=demoTaskHash("#/task/demo/artifacts%2Fbilling-mode.html")
+  if(view==="canvas")window.location.hash=demoTaskHash("#/task/demo/artifacts%2Forder-payments.html")
   else if (view === "appearance") window.location.hash = "#/settings/appearance"
   else if (view === "factory") window.location.hash = "#/factories/platform/acme-delivery"
   else if (view === "home") window.location.hash = "#/"

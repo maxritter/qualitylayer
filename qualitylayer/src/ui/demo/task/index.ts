@@ -12,7 +12,7 @@ import { type DocSections, splitSections } from "../../../server/doc-sections-sp
 import type { TaskDetail } from "../../api.ts"
 import { verifyModeField } from "../verify-mode.ts"
 import type { Area } from "./area.ts"
-import { billingBase, implementStart } from "./base.ts"
+import { implementStart, paymentsBase } from "./base.ts"
 import { batch } from "./batch.ts"
 import { TASK_FILES } from "./documents.ts"
 import { handback as handbackArea } from "./handback.ts"
@@ -56,7 +56,7 @@ const AREAS: Area[] = [
   reviewArea,
   pullRequestArea,
   statusArea,
-  // A small change differs from the billing task in what makes it small.
+  // A small change differs from the payments task in what makes it small.
   lightArea,
   // A change handed back as too small: closed at Plan, no agent at work.
   handbackArea,
@@ -146,12 +146,12 @@ function docEntriesFor(where: MomentShape, written: Set<Step>): TaskDetail["docs
 const STARTED_AGO = { plan: 55, implement: 110, verify: 240, shipped: 465 }
 
 /**
- * The task as it is at a moment. `cap` says whether a visitor's own Plan had the cap on the extra when they approved
- * it. Drawing it does not move the story its files tell: `tellFrom` does.
+ * The task as it is at a moment. `waitLimit` says whether a visitor's own Plan had the wait limit when they
+ * approved it. Drawing it does not move the story its files tell: `tellFrom` does.
  */
-export const demoTask = (moment: Moment, now = Date.now(), cap?: boolean): TaskDetail =>
+export const demoTask = (moment: Moment, now = Date.now(), waitLimit?: boolean): TaskDetail =>
   aside(() => {
-    tellFrom(moment, cap)
+    tellFrom(moment, waitLimit)
     return drawTask(moment, now)
   })
 
@@ -161,7 +161,7 @@ function drawTask(moment: Moment, now: number): TaskDetail {
   const built = where.stage !== "plan"
   const inReview = where.mode === "yours" || where.mode === "rechecking"
   const task: TaskDetail = {
-    ...billingBase((role: DocRole) => written.has(role as Step), now),
+    ...paymentsBase((role: DocRole) => written.has(role as Step), now),
     docs: docEntriesFor(where, written),
     stage: where.stage,
     ...verifyModeField(where.mode ?? null),

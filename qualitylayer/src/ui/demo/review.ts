@@ -62,7 +62,7 @@ export function shipDemoReview(
     choice: ship ?? null,
     pr,
     prError: null,
-    // What the person decided: the 8 Plan items of the billing task, the 5 items of your review, 2 of them fixes.
+    // What the person decided: the 8 Plan items of the payments task, the 5 items of your review, 2 of them fixes.
     decided: { planItems: task.id === DEMO_TASK_ID ? 8 : 4, answered: 5, fixes: 2 },
     // The same total the header and the cost panel show: the task's own, as the server reads it.
     cost: {

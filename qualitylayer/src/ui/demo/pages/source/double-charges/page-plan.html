@@ -1,0 +1,220 @@
+<!-- title: Plan: no double charges -->
+<!-- describe: What the Plan of the example task shows: a bank that answers too late no longer charges a customer twice -->
+<header id="top" data-screen-label="What we build"><h1>A bank timeout never charges a customer twice</h1>
+<p class="lead">When the bank answers too late, our retry starts a second payment. In November that charged 412 customers twice, 61 of them on Black Friday.</p></header>
+
+<section id="bank" class="near" data-screen-label="What happens when the bank does not answer"><h2>What happens when the bank does not answer</h2><div class="duo">
+<div class="seq"><div class="cap"><b>Today</b><span>the retry is a new payment</span></div><svg viewBox="0 0 368 212" role="img" aria-label="Today: the bank gives no answer for 10 seconds, the retry charges €84 again"><rect class="who" x="6" y="2" width="76" height="24" rx="6"/><text x="44" y="18" text-anchor="middle">Checkout</text><path class="life" d="M44 26V212"/><rect class="who" x="151" y="2" width="78" height="24" rx="6"/><text x="190" y="18" text-anchor="middle">Payments</text><path class="life" d="M190 26V212"/><rect class="who" x="305" y="2" width="58" height="24" rx="6"/><text x="334" y="18" text-anchor="middle">Bank</text><path class="life" d="M334 26V212"/><path class="ar" d="M47 52H187M181 48l6 4l-6 4"/><text x="117" y="46" text-anchor="middle">Pay €84</text><path class="ar" d="M193 80H331M325 76l6 4l-6 4"/><text x="262" y="74" text-anchor="middle">Charge €84</text><path class="ar x" d="M331 112H193M199 108l-6 4l6 4"/><text x="262" y="106" text-anchor="middle" class="r">no answer for 10 s</text><path class="ar red" d="M193 144H331M325 140l6 4l-6 4"/><text x="262" y="138" text-anchor="middle" class="r">Retry: charge €84</text><path class="ar" d="M331 172H193M199 168l-6 4l6 4"/><text x="262" y="166" text-anchor="middle">Paid</text><path class="ar" d="M187 200H47M53 196l-6 4l6 4"/><text x="117" y="194" text-anchor="middle">Paid</text></svg><div class="sum no"><span>The customer pays</span><span>€168.00</span></div></div>
+<div class="seq"><div class="cap"><b>After this</b><span>we ask before we charge again</span></div><svg viewBox="0 0 368 212" role="img" aria-label="After this: payments asks the bank what became of key 7731, and it was paid once"><rect class="who" x="6" y="2" width="76" height="24" rx="6"/><text x="44" y="18" text-anchor="middle">Checkout</text><path class="life" d="M44 26V212"/><rect class="who" x="151" y="2" width="78" height="24" rx="6"/><text x="190" y="18" text-anchor="middle">Payments</text><path class="life" d="M190 26V212"/><rect class="who" x="305" y="2" width="58" height="24" rx="6"/><text x="334" y="18" text-anchor="middle">Bank</text><path class="life" d="M334 26V212"/><path class="ar" d="M47 52H187M181 48l6 4l-6 4"/><text x="117" y="46" text-anchor="middle">Pay €84</text><path class="ar new" d="M193 80H331M325 76l6 4l-6 4"/><text x="262" y="74" text-anchor="middle" class="b">Charge €84, key 7731</text><path class="ar x" d="M331 112H193M199 108l-6 4l6 4"/><text x="262" y="106" text-anchor="middle" class="r">no answer for 10 s</text><path class="ar new" d="M193 144H331M325 140l6 4l-6 4"/><text x="262" y="138" text-anchor="middle" class="b">What became of 7731?</text><path class="ar ok" d="M331 172H193M199 168l-6 4l6 4"/><text x="262" y="166" text-anchor="middle" class="g">Paid, once</text><path class="ar" d="M187 200H47M53 196l-6 4l6 4"/><text x="117" y="194" text-anchor="middle">Paid</text></svg><div class="sum ye"><span>The customer pays</span><span>€84.00</span></div></div></div></section>
+
+<section id="cases" class="near" data-screen-label="The cases that make it hard"><h2>The cases that make it hard</h2><div class="cases">
+<div><b>We crash after the charge</b>The key is saved first, so the next worker asks the bank.</div>
+<div><b>The bank reports twice</b>The second message finds the payment closed.</div>
+<div><b>The bank is down for an hour</b>Orders wait as “payment pending”, <!--with-limit-->two hours at most. Nobody pays again.<!--without:nobody pays again.--></div></div></section>
+
+<section id="flow" data-screen-label="How it works"><h2>How it works</h2><p class="sub">The key is in our database before the bank hears of it. Whatever happens next, we can ask what became of it.</p>
+<div class="follow"><pre class="mermaid" id="parts" data-screen-label="The parts">
+flowchart TD
+  checkout["Checkout<br/>checkout/src/pay.ts"]:::changed --> attempts[("Orders database<br/>order and key together")]:::changed
+  attempts --> charge["Charge<br/>payments/src/charge.ts"]:::changed
+  charge -->|"charge, with key"| bank(["The bank"])
+  charge -->|"no answer"| ask["Ask the bank<br/>payments/src/ask-bank.ts"]:::new
+  ask -->|"what became of it?"| bank
+  bank -->|"its message"| message["Bank message<br/>payments/src/bank-message.ts"]:::changed
+  %% checkout: Saves the order and its key in one transaction. If that fails there is no order and no charge.
+  %% attempts: The new table payment_attempts stands beside the orders. One open attempt for an order, kept by an index.
+  %% charge: Takes an attempt, marks it as sent and calls the bank. It never sends a charge that has no key.
+  %% ask: Reads the charge by its key. Paid: done. Nothing paid: the same key is sent again. Still no answer: wait and ask again.
+  %% bank: Takes a key only once. A second charge with the same key returns the first one.
+  %% message: Locks the row of the attempt and closes it. Early or twice makes no difference.
+</pre>
+<ol class="trail"><li class="n"><h3>Checkout saves the order and its key</h3><pre class="out">BEGIN;
+INSERT INTO orders …
+INSERT INTO payment_attempts
+  (key, order_id, amount_cents)
+  VALUES (<span class="hl">'7731'</span>, 7731, 8400);
+COMMIT;</pre></li>
+<li class="n"><h3>The bank gets the charge with the key</h3><pre class="out">POST /v2/charges
+{ "key": <span class="hl">"7731"</span>, "amount": 8400,
+  "currency": "EUR" }
+<span class="r">no answer for 10 s</span></pre></li>
+<li class="n"><h3>We ask, we do not charge</h3><pre class="out">GET /v2/charges?key=<span class="hl">7731</span>
+{ "charges": [{ "id": "ch_5kd2",
+  "state": <span class="g">"paid"</span>, "amount": 8400 }] }</pre></li>
+<li><h3>The order is confirmed after 12 seconds</h3><pre class="out"><span class="hl">7731</span>   sent → unknown → <span class="g">paid</span></pre></li>
+<li><h3>Later the bank’s own message arrives</h3><pre class="out">{ "type": "charge.succeeded",
+  "data": { "key": <span class="hl">"7731"</span>, … } }
+<span class="d">already closed, nothing to do</span></pre></li></ol></div></section>
+
+<section id="break" data-screen-label="Break it yourself"><h2>Break it yourself</h2><p class="sub">Pick what goes wrong. The same order runs today’s way and the new way.</p>
+<div class="picks" role="group" aria-label="What goes wrong" data-picks>
+<button type="button" data-to="silent" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>The bank stays silent</button>
+<button type="button" data-to="killed" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l9-11h-6.5z"/></svg>Our worker dies after the charge</button>
+<button type="button" data-to="early" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6h17v12h-17zM4 7l8 6 8-6"/></svg>Its message comes first</button>
+<button type="button" data-to="tabs" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V4h12.5v11H16M3.5 8H16v12H3.5z"/></svg>The customer pays in two tabs</button>
+<button type="button" data-to="down" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 12 4l8 5.5M6 10v7M18 10v7M4 20h16M10 11l4 4M14 11l-4 4"/></svg>The bank is down</button></div>
+<div class="play"><div class="row names"><span></span><b>Today</b><b>After this</b></div>
+<ol data-case="silent"><li data-old="0" data-new="0"><time>0 s</time><p>Charge €84.00</p><p class="b">Save key 7731, then charge €84.00 with it</p></li>
+<li data-old="84" data-new="84"><time>1 s</time><p>The bank takes the money. Its answer gets lost</p><p>The bank takes the money. Its answer gets lost</p></li>
+<li data-old="84" data-new="84"><time>10 s</time><p class="r">No answer. Try again: charge €84.00</p><p>No answer. The payment is <em>unknown</em></p></li>
+<li data-old="168" data-new="84"><time>12 s</time><p class="r">The bank takes the money a second time</p><p class="b">Ask: what became of key 7731?</p></li>
+<li data-old="168" data-new="84"><time>13 s</time><p>The order says: paid €84.00. Nobody notices</p><p class="g">Already paid. The order is confirmed</p></li></ol>
+<ol data-case="killed" hidden><li data-old="0" data-new="0"><time>0 s</time><p>Charge €84.00</p><p class="b">Save key 7731, then charge €84.00 with it</p></li>
+<li data-old="84" data-new="84"><time>1 s</time><p>The bank takes the money</p><p>The bank takes the money</p></li>
+<li data-old="84" data-new="84"><time>1 s</time><p>The worker dies. Nothing says that it charged</p><p>The worker dies. The row still says <em>sent</em></p></li>
+<li data-old="84" data-new="84"><time>15 s</time><p class="r">The next worker finds an unpaid order: charge €84.00</p><p class="b">The next worker finds the row and asks the bank</p></li>
+<li data-old="168" data-new="84"><time>16 s</time><p class="r">The bank takes the money a second time</p><p class="g">Already paid. The order is confirmed</p></li></ol>
+<ol data-case="early" hidden><li data-old="0" data-new="0"><time>0 s</time><p>Charge €84.00</p><p class="b">Save key 7731, then charge €84.00 with it</p></li>
+<li data-old="84" data-new="84"><time>1 s</time><p>Message: <em>charge.succeeded</em>. The order is marked as paid</p><p class="g">Message: <em>charge.succeeded</em> for key 7731. It locks the row and closes it</p></li>
+<li data-old="84" data-new="84"><time>10 s</time><p class="r">The charge had no answer. Try again: charge €84.00</p><p>The charge had no answer, but the row is closed</p></li>
+<li data-old="168" data-new="84"><time>11 s</time><p class="r">The bank takes the money a second time</p><p>Nothing to ask, nothing to send</p></li>
+<li data-old="168" data-new="84"><time>12 s</time><p>A second message. The order is marked as paid again</p><p>The message comes again and finds the payment closed</p></li></ol>
+<ol data-case="tabs" hidden><li data-old="0" data-new="0"><time>0 s</time><p>Tab 1 pays: charge €84.00</p><p class="b">Tab 1 pays: save key 7731, then charge €84.00</p></li>
+<li data-old="84" data-new="84"><time>1 s</time><p>The bank takes the money. Its answer is slow</p><p>The bank takes the money. Its answer is slow</p></li>
+<li data-old="84" data-new="84"><time>4 s</time><p class="r">Tab 2 pays: charge €84.00</p><p class="b">Tab 2 pays: the index lets no second attempt in</p></li>
+<li data-old="168" data-new="84"><time>5 s</time><p class="r">The bank takes the money a second time</p><p>Tab 2 finds the first attempt and waits with it</p></li>
+<li data-old="168" data-new="84"><time>6 s</time><p>Both tabs say: paid</p><p class="g">Both tabs say: paid</p></li></ol>
+<ol data-case="down" hidden><li data-old="0" data-new="0"><time>0 s</time><p>Charge €84.00. No answer</p><p class="b">Five charges in a row got no answer: nothing is sent</p></li>
+<li data-old="0" data-new="0"><time>30 s</time><p>Three tries, no answer. The customer reads “Try again”</p><p>The order is parked as “payment pending”</p></li>
+<li data-old="0" data-new="0"><time>1 min</time><p>The worker tries again, and again</p><p>Every 15 seconds: is the bank back?</p></li>
+<li data-old="84" data-new="0"><time>1 h</time><p>The bank is back and takes a charge it had received</p><p class="b">The bank is back. Ask about key 7731: nothing paid</p></li>
+<li data-old="168" data-new="84"><time>1 h</time><p class="r">It takes the next one too</p><p class="g">Charge €84.00 with key 7731. Paid, once</p></li></ol>
+<div class="row pays" aria-live="polite"><span></span><p data-sum="old" class="no"><span>The customer pays</span><b>€168.00</b></p><p data-sum="new" class="yes"><span>The customer pays</span><b>€84.00</b></p></div></div>
+<div class="acts"><button type="button" class="btn main" data-play>Play it</button><button type="button" class="btn" data-back>Step back</button><button type="button" class="btn" data-next>Next step</button><span data-at>Step 5 of 5</span></div></section>
+
+<section id="states" data-screen-label="The states of a payment"><h2>The states of a payment</h2><p class="sub">A missing answer never leads to a second payment. We send again only if the bank says nothing was paid.</p>
+<div class="graph"><svg viewBox="0 0 860 <!--with-limit-->336<!--without:250-->" role="img" aria-label="The states of a payment: created, sent, then paid or declined. Without an answer it is unknown, and asking the bank leads on. While the bank is down it is parked.">
+<defs><marker id="tip" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1.5 1.5 8.5 5l-7 3.5"/></marker></defs>
+<rect class="closed" x="690" y="2" width="168" height="174" rx="12"/>
+<g class="arrows"><path d="M122 38H286"/><path d="M62 62V188"/><path d="M288 203H124"/><path class="new" d="M122 222H286"/><path d="M398 38H688"/><path class="bad" d="M322 62V188"/><path class="new" d="M364 190V64"/><path class="new" d="M398 212H600C640 212 650 130 688 130"/><!--with-limit--><path d="M62 236V288"/><!--without:--></g>
+<g class="nodes"><g><rect x="2" y="14" width="120" height="48" rx="9"/><text x="62" y="43">created</text></g><g><rect x="288" y="14" width="110" height="48" rx="9"/><text x="343" y="43">sent</text></g><g class="end"><rect x="706" y="14" width="136" height="48" rx="9"/><text x="774" y="43">paid</text></g><g class="stop"><rect x="706" y="76" width="136" height="48" rx="9"/><text x="774" y="105">declined</text></g><g class="wait"><rect x="288" y="190" width="110" height="44" rx="9"/><text x="343" y="217">unknown</text></g><g class="wait"><rect x="2" y="190" width="120" height="44" rx="9"/><text x="62" y="217">parked</text></g><!--with-limit--><g class="stop"><rect x="2" y="290" width="120" height="44" rx="9"/><text x="62" y="317">cancelled</text></g><!--without:--></g>
+<g class="says"><text x="205" y="29" text-anchor="middle">charge, with its key</text><text x="543" y="29" text-anchor="middle">the bank’s answer, or its message</text><text x="74" y="108">the bank</text><text x="74" y="125">is down</text><text x="205" y="194" text-anchor="middle">the bank is down</text><text x="205" y="242" text-anchor="middle" class="new">it is back: we ask</text><text x="312" y="100" text-anchor="end" class="bad">no answer</text><text x="312" y="117" text-anchor="end" class="bad">for 10 s</text><text x="376" y="118" class="new">we ask: nothing paid,</text><text x="376" y="135" class="new">send the same key</text><text x="500" y="203" text-anchor="middle" class="new">we ask: paid, or declined</text><text x="774" y="147" text-anchor="middle">closed: it never</text><text x="774" y="164" text-anchor="middle">changes again</text><!--with-limit--><text x="74" y="267">after two hours, with an email to the customer</text><!--without:--></g></svg></div></section>
+
+<section id="down" data-screen-label="While the bank is down"><h2>While the bank is down</h2><p class="sub"><!--with-limit-->We keep taking orders. After two hours an order is cancelled, nothing is charged, and the customer gets an email.<!--without:We keep taking orders. Parked orders wait until the bank is back.--></p>
+<div class="graph"><!--with-limit--><svg viewBox="0 0 860 166" role="img" aria-label="Five charges in a row without an answer, then nothing is sent and the bank is asked every 15 seconds for two hours"><g><text x="2" y="18" class="k">Five charges in a row</text><text x="2" y="36">without an answer</text><text x="160" y="18" class="k">Nothing is sent</text><text x="160" y="36">every 15 s: “are you back?”</text><text x="858" y="18" text-anchor="end" class="k bad">Two hours</text><text x="858" y="36" text-anchor="end">cancelled, email sent</text></g><g class="fails"><circle cx="10" cy="70" r="6"/><circle cx="36" cy="70" r="6"/><circle cx="62" cy="70" r="6"/><circle cx="88" cy="70" r="6"/><circle cx="114" cy="70" r="6"/></g><path class="wait" d="M160 70H836"/><path class="ticks" d="M160 62v16M190 62v16M220 62v16M250 62v16M280 62v16M310 62v16M340 62v16M370 62v16M400 62v16M430 62v16M460 62v16M490 62v16M520 62v16M550 62v16M580 62v16M610 62v16M640 62v16M670 62v16M700 62v16M730 62v16M760 62v16M790 62v16M820 62v16"/><path class="halt" d="M844 54v32"/><path class="back" d="M480 84v34"/><text x="480" y="136" text-anchor="middle" class="k">The bank is back</text><text x="480" y="155" text-anchor="middle">we ask about every parked order, then charge it with its key</text></svg><!--without:<svg viewBox="0 0 860 166" role="img" aria-label="Five charges in a row without an answer, then nothing is sent and the bank is asked every 15 seconds until it is back"><g><text x="2" y="18" class="k">Five charges in a row</text><text x="2" y="36">without an answer</text><text x="160" y="18" class="k">Nothing is sent</text><text x="160" y="36">every 15 s: “are you back?”</text><text x="858" y="18" text-anchor="end" class="k">However long it takes</text><text x="858" y="36" text-anchor="end">the order stays parked</text></g><g class="fails"><circle cx="10" cy="70" r="6"/><circle cx="36" cy="70" r="6"/><circle cx="62" cy="70" r="6"/><circle cx="88" cy="70" r="6"/><circle cx="114" cy="70" r="6"/></g><path class="wait" d="M160 70H846"/><path class="ticks" d="M160 62v16M190 62v16M220 62v16M250 62v16M280 62v16M310 62v16M340 62v16M370 62v16M400 62v16M430 62v16M460 62v16M490 62v16M520 62v16M550 62v16M580 62v16M610 62v16M640 62v16M670 62v16M700 62v16M730 62v16M760 62v16M790 62v16M820 62v16"/><path class="ticks" d="M838 62l10 8-10 8"/><path class="back" d="M480 84v34"/><text x="480" y="136" text-anchor="middle" class="k">The bank is back</text><text x="480" y="155" text-anchor="middle">we ask about every parked order, then charge it with its key</text></svg>--></div><!--with-limit-->
+<div class="mail"><div id="cancelled-email" data-screen-label="The email">{{part:pending-email}}</div><ul class="l"><li><b>Only a parked order is cancelled.</b><small>A payment the bank already has is never given up. We ask until we know.</small></li><li><b>The email leaves at once.</b><small>The customer may want to buy somewhere else.</small></li><li><b>No money is kept.</b><small>If the bank took it just before it went down, we see that when it is back and refund it.</small></li></ul></div><!--without:--></section>
+
+<section id="keeps" data-screen-label="What the database keeps"><h2>What the database keeps</h2><p class="sub">One new table, <code>payment_attempts</code>, seen at 09:41:19. Order 7732 was declined and paid with a new key. Order 7731 can never have a second row. <code>sent_at</code> is when we last turned to the bank.</p>
+<div class="scroll"><table class="table rows"><thead><tr><th>key</th><th>order_id</th><th>amount_cents</th><th>state</th><th>sent_at</th><th>settled_at</th><th>bank_charge_id</th></tr></thead><tbody>
+<tr class="hit"><td>7731</td><td>7731</td><td>8400</td><td class="yes">paid</td><td>09:41:14</td><td>09:41:14</td><td>ch_5kd2</td></tr>
+<tr><td>7732</td><td>7732</td><td>2990</td><td class="no">declined</td><td>09:41:05</td><td>09:41:06</td><td><i>null</i></td></tr>
+<tr><td>7732-2</td><td>7732</td><td>2990</td><td class="yes">paid</td><td>09:41:16</td><td>09:41:17</td><td>ch_5kd9</td></tr>
+<tr><td>7733</td><td>7733</td><td>12950</td><td class="un">unknown</td><td>09:41:18</td><td><i>null</i></td><td><i>null</i></td></tr></tbody></table></div>
+<div class="two index"><div><div class="head tight"><h3>The rule is an index, not a check in the code</h3></div><pre class="out">CREATE UNIQUE INDEX
+  payment_attempts_one_per_order
+  ON payment_attempts (order_id)
+  WHERE state
+    NOT IN ('declined'<!--with-limit-->, 'cancelled'<!--without:-->);</pre></div>
+<div><div class="head tight"><h3>Two workers at once</h3><button type="button" class="btn" data-insert>Insert a second attempt</button></div><pre class="out" aria-live="polite" data-psql>INSERT INTO payment_attempts
+  (key, order_id, amount_cents)
+  VALUES ('7731-2', 7731, 8400);</pre></div></div></section>
+
+<section id="screen-order" data-screen-label="Screen 1: what support sees of order 7731"><div class="head"><div><h2>Screen 1: what support sees of order 7731</h2><p class="sub">Admin, order page. Try it: ask the bank again, or look at another order.</p></div><div class="tools"><label class="tick"><input type="checkbox" data-outline checked>Outline what is new</label><div class="seg" role="group" aria-label="Screen 1" data-switch="order"><button type="button" data-to="before" aria-pressed="false">Before</button><button type="button" data-to="after" aria-pressed="true">After</button></div></div></div>
+<div data-view="order:before" data-ql-view="Before" hidden>{{part:order-before}}</div>
+<div id="order-page" data-screen-label="Order page" data-view="order:after" data-ql-view="After">{{part:order-try}}{{part:order-after}}</div></section>
+
+<section id="screen-pending" data-screen-label="Screen 2: what the customer sees while the bank is silent"><div class="head"><div><h2>Screen 2: what the customer sees while the bank is silent</h2><p class="sub">Checkout, 10 seconds after “Pay”. Try it: let the bank answer, or cancel the order.</p></div><div class="seg" role="group" aria-label="Screen 2" data-switch="pending"><button type="button" data-to="before" aria-pressed="false">Before</button><button type="button" data-to="after" aria-pressed="true">After</button></div></div>
+<div data-view="pending:before" data-ql-view="Before" hidden>{{part:pending-before}}</div>
+<div id="pending-page" data-screen-label="Payment pending" data-view="pending:after" data-ql-view="After">{{part:pending-try}}{{part:pending-after}}</div></section>
+
+<section id="live" data-screen-label="How it goes live"><h2>How it goes live</h2><p class="sub">A few payments first. The first double charge switches it off by itself.</p>
+<div class="golive"><div class="chart" data-live><svg viewBox="0 0 400 268" role="img" aria-label="Share of payments on the new way: 5 % on the first day, half after a day, all after three days"><path class="grid" d="M46 232H396M46 130H396M46 28H396"/><text x="38" y="236" text-anchor="end">0</text><text x="38" y="134" text-anchor="end">50 %</text><text x="38" y="32" text-anchor="end">100 %</text><path class="area" data-area d="M50 232V221.8H134V130H302V28H394V232Z"/><path class="stair" data-stair d="M50 221.8H134V130H302V28H394"/><path class="fell" data-fell d="M218 130V232" hidden/><text x="92" y="213" text-anchor="middle" class="k">5 %</text><text x="176" y="121" text-anchor="middle" class="k">half</text><text x="348" y="19" text-anchor="middle" class="k" data-all>everybody</text><text x="228" y="186" class="k bad" data-off hidden>a double charge: off</text><text x="50" y="254">start</text><text x="134" y="254" text-anchor="middle">1 day</text><text x="218" y="254" text-anchor="middle">2 days</text><text x="302" y="254" text-anchor="middle">3 days</text></svg><div class="acts"><button type="button" class="btn" data-stop aria-pressed="false">Cause a double charge</button><span data-stop-says aria-live="polite">Share of the payments that go the new way</span></div></div>
+<ol class="s"><li><h3>November first</h3><p>All 1.2 million payments run against the new code, before a real one does.</p></li><li><h3>5 % of the payments</h3><p>The order number decides, so an order never changes sides.</p></li><li><h3>Half after a day, all after three</h3><p>Each step happens only without a double charge.</p></li><li><h3>It stops by itself</h3><p>Two charges for one order: new payments go today’s way again, and the on-call is told.</p></li></ol></div>
+<p class="note">Left out: Apple Pay and Google Pay, which use another provider, and refunds for November, which support has already sent.</p></section>
+
+<section id="prove" data-ql-proof></section>
+<style>
+.w{padding-top:30px} h1{font-size:30px;max-width:none;text-wrap:initial;margin-bottom:10px} .lead{font-size:17px} .sub{max-width:54em} section{margin-top:52px} section.near{margin-top:26px} .near h2{margin-bottom:12px} .sub code{font:500 .92em ui-monospace,SFMono-Regular,Menlo,monospace}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.seq{border:1px solid var(--line);border-radius:10px;padding:12px 14px 0;display:flex;flex-direction:column}
+.seq .cap{margin-bottom:4px} .seq svg{display:block;width:100%;max-width:440px;margin:0 auto 6px;height:auto}
+.seq text{font:500 12.5px Geist,sans-serif;fill:var(--ink)} .seq .r{fill:var(--bad);font-weight:600} .seq .g{fill:var(--ok);font-weight:600} .seq .b{fill:var(--blue);font-weight:600}
+.seq .who{fill:var(--soft);stroke:var(--line)} .seq .life{stroke:var(--line);stroke-dasharray:3 4} .seq .ar{stroke:var(--mute);stroke-width:1.5;fill:none} .seq .ar.x{stroke:var(--bad);stroke-dasharray:5 4} .seq .ar.red{stroke:var(--bad)} .seq .ar.new{stroke:var(--blue)} .seq .ar.ok{stroke:var(--ok)}
+.sum{margin:6px -14px 0;border-top:1px solid var(--line);padding:9px 14px;display:flex;justify-content:space-between;font-weight:600;font-size:14.5px;border-radius:0 0 10px 10px} .sum.no,.pays .no{background:var(--bad-soft);color:var(--bad)} .sum.ye,.pays .yes{background:color-mix(in srgb,var(--ok) 15%,var(--bg));color:var(--ok)}
+.seq .sum{margin-top:auto}
+.acme .sum{margin-left:0;margin-right:0;border-radius:0;padding-left:0;padding-right:0;font-size:inherit}
+.cases{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px} .cases div{border:1px solid var(--line);border-radius:10px;padding:11px 14px;font-size:13.5px;line-height:1.45;color:var(--mute)} .cases b{display:block;color:var(--ink);font-size:14px;margin-bottom:3px}
+.follow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:36px;align-items:start}.follow .mermaid{margin:0}
+.picks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:14px}.picks button{font:inherit;font-size:13.5px;line-height:1.35;font-weight:500;color:var(--ink);text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:11px 12px;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start}.picks button:hover{background:var(--soft)}.picks button[aria-pressed=true]{border-color:var(--blue);background:var(--new);box-shadow:0 0 0 1px var(--blue)}.picks svg{display:block;width:20px;height:20px;margin-bottom:7px;fill:none;stroke:var(--mute);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}.picks [aria-pressed=true] svg{stroke:var(--blue)}
+.play{border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14px;line-height:1.45}.play ol{list-style:none;margin:0;padding:4px 0}.play li,.play .row{display:grid;grid-template-columns:58px minmax(0,1fr) minmax(0,1fr)}.play li>*,.play .row>*{padding:8px 14px}.play .row>:last-child{border-left:1px solid var(--line)}.play ol{position:relative;padding:0}.play ol:after{content:"";position:absolute;top:0;bottom:0;left:calc(50% + 29px);border-left:1px solid var(--line)}.play time{color:var(--mute);font-variant-numeric:tabular-nums;padding-right:0!important}.play .names{background:var(--soft);border-bottom:1px solid var(--line)}.play p:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:9px;background:var(--line);vertical-align:2px}.play p.r:before{background:var(--bad)}.play p.b:before{background:var(--blue)}.play p.g:before{background:var(--ok)}.play p.r{color:var(--bad);font-weight:600}.play p.g{color:var(--ok);font-weight:600}.play em{font-style:normal;font-weight:600}
+.play li.off>*{visibility:hidden}.play li.now{background:var(--soft)}.pays{border-top:1px solid var(--line)}.pays p{display:flex;justify-content:space-between;font-weight:600}.pays p:before{display:none}.pays b{font-size:17px;font-variant-numeric:tabular-nums}
+.acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;color:var(--mute);font-size:13.5px}
+.graph svg{display:block;width:100%;height:auto;max-width:960px}.graph text{font:500 13.5px Geist,sans-serif;fill:var(--mute)}.graph .k{fill:var(--ink);font-weight:600}.graph .bad{fill:var(--bad)}.graph text.new{fill:var(--blue)}
+.graph rect{fill:var(--soft);stroke:var(--mute)}.graph .nodes text{text-anchor:middle;font-weight:600;font-size:15px;fill:var(--ink)}.graph .end rect{stroke:var(--ok);fill:color-mix(in srgb,var(--ok) 15%,var(--bg))}.graph .end text{fill:var(--ok)}.graph .wait rect{stroke:var(--warn);fill:var(--warn-soft)}.graph .stop rect{fill:var(--bg)}.graph rect.closed{fill:none;stroke:var(--line);stroke-dasharray:5 5}
+.arrows path{fill:none;stroke:var(--mute);stroke-width:1.5;marker-end:url(#tip)}.arrows path.bad{stroke:var(--bad);stroke-dasharray:5 4}.arrows path.new{stroke:var(--blue)}#tip path{fill:none;stroke:context-stroke;stroke-width:1.5}
+.graph .fails circle{fill:var(--bad)}.graph path.wait{stroke:var(--warn);stroke-width:3}.graph .ticks{stroke:var(--warn);stroke-width:1.5;fill:none}.graph .halt{stroke:var(--bad);stroke-width:4}.graph .back{stroke:var(--ok);stroke-width:1.5;stroke-dasharray:4 4}
+.mail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:center;margin-top:22px}.mail .l li:last-child{border:0}
+.scroll{overflow-x:auto}.rows{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}.rows td:first-child{font-weight:600}.rows th,.rows td{padding:9px 16px 9px 0}.rows i{color:var(--mute);font-style:normal}.rows .un{color:var(--warn);font-weight:600}
+.index{margin-top:22px;align-items:stretch}.index h3{margin-bottom:8px}.index>div{display:flex;flex-direction:column}.index .out{flex:1}.head.tight{align-items:center;min-height:34px;margin-bottom:8px}.head.tight h3{margin:0}.head.tight .btn{padding:4px 11px;font-size:13.5px}
+.try{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px;font-size:14px;color:var(--mute)}.try .seg button{padding:5px 12px}
+.tools{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.golive{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:stretch}.golive .s li:last-child{border:0;padding-bottom:0}.golive .s li:first-child{padding-top:0}.golive .s li:first-child:before{top:0}.chart{border:1px solid var(--line);border-radius:10px;padding:14px 16px}.chart svg{display:block;width:100%;height:auto}.chart text{font:400 13px Geist,sans-serif;fill:var(--mute)}.chart text.k{font-weight:600;fill:var(--ink)}.chart text.bad{fill:var(--bad)}.chart .grid{stroke:var(--line)}.chart .area{fill:var(--new)}.chart .stair{fill:none;stroke:var(--blue);stroke-width:2.5}.chart .fell{stroke:var(--bad);stroke-width:2.5}
+@media(max-width:820px){.follow{gap:22px}.head{flex-direction:row;align-items:end}.index{grid-template-columns:1fr 1fr;gap:20px}.golive{gap:22px}.mail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:center;margin-top:22px}.mail .l li:last-child{border:0}
+@media(max-width:690px){.follow,.index,.golive,.mail{grid-template-columns:1fr}.head:not(.tight){flex-direction:column;align-items:start}.picks{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.duo,.cases{grid-template-columns:1fr}.picks{grid-template-columns:1fr 1fr}}
+</style>
+<script>
+// One failure at a time: the same order on both sides, step by step.
+const play = document.querySelector("#break")
+const still = matchMedia("(prefers-reduced-motion:reduce)").matches
+const put = (name, to, root = play) => { root.querySelector(`[data-${name}]`).textContent = to }
+let at = 5, timer
+const steps = () => all("li", play.querySelector("[data-case]:not([hidden])"))
+const draw = () => {
+  const rows = steps()
+  rows.forEach((row, i) => {
+    row.classList.toggle("off", i >= at)
+    row.classList.toggle("now", i === at - 1 && at < rows.length)
+  })
+  const { old: today = 0, new: after = 0 } = rows[at - 1]?.dataset ?? {}
+  for (const [side, paid] of [["old", today], ["new", after]]) {
+    const sum = play.querySelector(`[data-sum="${side}"]`)
+    sum.className = Number(paid) > 84 ? "no" : Number(paid) === 84 && at === rows.length ? "yes" : ""
+    sum.querySelector("b").textContent = `€${paid}.00`
+  }
+  put("at", `Step ${at} of ${rows.length}`)
+  play.querySelector("[data-back]").disabled = at <= 1
+  play.querySelector("[data-next]").disabled = at >= rows.length
+}
+const run = () => {
+  clearInterval(timer)
+  if (still) { at = steps().length; return draw() }
+  at = 1
+  draw()
+  timer = setInterval(() => {
+    at += 1
+    draw()
+    if (at >= steps().length) clearInterval(timer)
+  }, 1100)
+}
+const go = (by) => { clearInterval(timer); at += by; draw() }
+const picks = all("[data-picks] button")
+for (const pick of picks)
+  pick.onclick = () => {
+    press(picks, pick)
+    for (const list of all("[data-case]", play)) list.hidden = list.dataset.case !== pick.dataset.to
+    run()
+  }
+play.querySelector("[data-play]").onclick = run
+play.querySelector("[data-back]").onclick = () => go(-1)
+play.querySelector("[data-next]").onclick = () => go(1)
+draw()
+
+const psql = document.querySelector("[data-psql]")
+document.querySelector("[data-insert]").onclick = ({ target }) => {
+  psql.innerHTML = '<span class="r">ERROR: duplicate key value violates unique\nconstraint "payment_attempts_one_per_order"</span>\nDETAIL: Key (order_id)=(7731) already exists.'
+  target.disabled = true
+}
+
+const live = document.querySelector("[data-live]")
+live.querySelector("[data-stop]").onclick = ({ target }) => {
+  const off = target.getAttribute("aria-pressed") !== "true"
+  target.setAttribute("aria-pressed", String(off))
+  target.textContent = off ? "Start again" : "Cause a double charge"
+  put("stop-says", off ? "New payments go today’s way again" : "Share of the payments that go the new way", live)
+  live.querySelector("[data-stair]").setAttribute("d", off ? "M50 221.8H134V130H218" : "M50 221.8H134V130H302V28H394")
+  live.querySelector("[data-area]").setAttribute("d", off ? "M50 232V221.8H134V130H218V232Z" : "M50 232V221.8H134V130H302V28H394V232Z")
+  for (const mark of ["fell", "off"]) live.querySelector(`[data-${mark}]`).toggleAttribute("hidden", !off)
+  live.querySelector("[data-all]").toggleAttribute("hidden", off)
+}
+</script>

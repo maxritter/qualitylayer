@@ -24,12 +24,12 @@ export const MOMENT_IDS = [
   "plan-quiet",
   /** The page is drawn; a second opinion reads it. */
   "plan-findings",
-  /** The last question, before the page is drawn: what happens at the limit. */
+  /** The last question, before the page is drawn: when we may charge again. */
   "plan-decide",
   /** The page is drawn and waits for approval. */
   "plan-approve",
-  /** The person asked for a cap on the extra: the page is drawn again, the earlier one is kept (`stops.ts`). */
-  "plan-capped",
+  /** The person asked for a limit on the wait: the page is drawn again, the earlier one is kept (`stops.ts`). */
+  "plan-revised",
   /** The Plan of a small change waits for approval (`light.ts`). */
   "plan-light",
   /** The page changed after the approval, while the build runs: Compare shows both. */
@@ -178,11 +178,11 @@ export const MOMENTS: Record<Moment, Where> = {
     session: "waiting",
     words: "waits for your decision · answers feedback as it comes",
   },
-  "plan-capped": {
+  "plan-revised": {
     stage: "plan",
     waits: "plan",
     session: "waiting",
-    words: "waits for your decision · your cap is in the page",
+    words: "waits for your decision · your wait limit is in the page",
   },
   "plan-changed": { stage: "implement", session: "busy", words: "building the change" },
   "plan-light": {
@@ -316,7 +316,7 @@ export const MOMENTS: Record<Moment, Where> = {
     mode: "rechecking",
     waits: "final",
     session: "busy",
-    words: "checking the email at 100 % again after your comment",
+    words: "checking the email about a cancelled order again after your comment",
   },
   "approved-opening": { stage: "shipped", session: "waiting", words: "opening the pull request" },
   approved: { stage: "shipped", session: "waiting", words: "approved · not merged yet" },
@@ -324,12 +324,12 @@ export const MOMENTS: Record<Moment, Where> = {
   "pr-open": {
     stage: "shipped",
     session: "waiting",
-    words: "pull request #412 open · checks running",
+    words: "pull request #436 open · checks running",
   },
   "pr-threads": {
     stage: "shipped",
     session: "waiting",
-    words: "pull request #412 · 1 check failing",
+    words: "pull request #436 · 1 check failing",
   },
   "pr-merged": {
     stage: "shipped",

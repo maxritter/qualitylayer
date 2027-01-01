@@ -155,7 +155,7 @@ export function createPanel(cb: PanelCallbacks) {
     },
     welcome() {
       cb.setState({ at: null })
-      dom.title.innerHTML = "<b>Guided tour</b> <span>Usage-based billing, start to finish</span>"
+      dom.title.innerHTML = "<b>Guided tour</b> <span>No double charges, start to finish</span>"
       dom.note.textContent =
         "One task from request to merged pull request in the QualityLayer App. It runs in your browser with example data; nothing is installed or sent."
       dom.problem.hidden = true

@@ -54,7 +54,7 @@ const { values } = parseArgs({ options: {
   keep: { type: "string" },
 } });
 if (values.board) {
-  // Capture the same billing idea on both sides of a real Board handoff.
+  // Capture the same payments idea on both sides of a real Board handoff.
   const url = new URL("/app-demo/?moment=plan-decide&story&before#/board/platform", values.url);
   if (!["localhost", "127.0.0.1"].includes(url.hostname)) throw Error("Use a local App demo");
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
@@ -69,11 +69,11 @@ if (values.board) {
       await page.getByRole("button", { name: "New idea", exact: true }).first().click();
       await page.getByRole("combobox", { name: /Priority/ }).selectOption("high");
       await page.getByLabel("Planning agent").selectOption("claude-code");
-      await page.getByLabel("Outcome").fill("Usage-based billing");
+      await page.getByLabel("Outcome").fill("No double charges");
       await page.getByLabel("Outcome").press("Enter");
       await page.locator("dialog[open]").waitFor({state:"hidden"});
       await page.goto(new URL("#/board",url).href);
-      const card = page.locator(".bb-card").filter({hasText:"Usage-based billing"}).first();
+      const card = page.locator(".bb-card").filter({hasText:"No double charges"}).first();
       const lane = page.locator(".bb-column").nth(1);
       async function shot(name) {
         await page.mouse.move(2,2);
@@ -89,7 +89,7 @@ if (values.board) {
       await card.waitFor();
       const idea=await shot("board-idea");
       await card.dragTo(lane,{targetPosition:{x:80,y:71}});
-      await lane.getByText("Usage-based billing",{exact:true}).waitFor();
+      await lane.getByText("No double charges",{exact:true}).waitFor();
       const planning=await shot("board-planning");
       const geometry=JSON.stringify({idea,planning});
       if (measured && measured!==geometry) throw Error("Board themes differ");

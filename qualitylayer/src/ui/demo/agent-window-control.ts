@@ -89,7 +89,7 @@ export function applyRunControl(
 function startedTitle(purpose: RunStart["purpose"], fallback: string): string {
   if (purpose.kind === "new-task") return purpose.title ?? purpose.request
   if (purpose.kind === "factory") return purpose.factory
-  if (purpose.kind === "terminal") return purpose.shell ? "zsh" : "billing"
+  if (purpose.kind === "terminal") return purpose.shell ? "zsh" : "payments"
   return fallback
 }
 

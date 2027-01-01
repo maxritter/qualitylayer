@@ -34,8 +34,8 @@
     (function(){const q=new URLSearchParams(location.search);if(q.has("mark")&&!q.has("area"))q.set("area",q.get("mark")==="selected"?"text":"region");q.set("workers","none");window.QL_PREVIEW_QUERY="?"+q;
     window.QL_CONVERSATION_PREVIEW={view:q.get("mark")==="terminal"?"terminal":"conversation",agent:"claude",state:"ready"};
     window.QL_REVIEW_SIMPLIFIED=true;window.QL_SES_LIVE=true;window.module={exports:{}};window.QL_LAUNCH_PREVIEW="task";window.QL_MOMENT_PREVIEW="plan-approve";
-    window.QL_PAGE_PRESET={navOpen:false,railOpen:true,railTab:"agent",agentView:q.get("mark")==="terminal"?"terminal":"conversation",route:{view:"artifact",step:"plan",artifactId:"plan-limits",file:null,tab:"workflow"},readFrom:{label:"Back to the Plan",route:{view:"task",step:"plan",file:null,tab:"workflow",artifactId:null}},taskArtifactBar:true};
-    window.QL_ASK_PRESET={kind:"artifact",words:"Put the limit's help text under the field."};})();
+    window.QL_PAGE_PRESET={navOpen:false,railOpen:true,railTab:"agent",agentView:q.get("mark")==="terminal"?"terminal":"conversation",route:{view:"artifact",step:"plan",artifactId:"payment-pending",file:null,tab:"workflow"},readFrom:{label:"Back to the Plan",route:{view:"task",step:"plan",file:null,tab:"workflow",artifactId:null}},taskArtifactBar:true};
+    window.QL_ASK_PRESET={kind:"artifact",words:"Put the order number under the heading."};})();
   </script>
   <script type="text/babel" src="icons.jsx"></script>
   <script type="text/babel" src="data.jsx"></script>

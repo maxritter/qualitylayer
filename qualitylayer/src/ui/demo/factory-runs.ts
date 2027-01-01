@@ -204,7 +204,7 @@ export const demoRuns = (): readonly ResolvedFactoryRun[] => [
   ...REPORTS.map(reportRun),
   ...roundsRuns(checkoutOf("pay"), PROJECTS.find((p) => p.id === "pay")?.name ?? "pay"),
   ...DELIVERED.map((run, index) => deliveredRun(run, index)),
-  ...demoRun("demo-run-billing", DEMO_TASK_ID, { started: 36, updated: 2 }),
+  ...demoRun("demo-run-payments", DEMO_TASK_ID, { started: 36, updated: 2 }),
   ...demoRun("demo-run-webhook", "webhook", { started: 22, updated: 1 }),
 ]
 

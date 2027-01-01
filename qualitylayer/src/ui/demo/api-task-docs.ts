@@ -21,7 +21,7 @@ import {
   invoiceDatesWalkthrough,
   usageExportWalkthrough,
 } from "./small-changes.ts"
-import { tellsBilling, tellsBug } from "./story-place.ts"
+import { tellsBug, tellsPayments } from "./story-place.ts"
 import { TASK_FILES } from "./task/documents.ts"
 import { IMPLEMENT_CHECKS, writtenFiles } from "./task/implement.ts"
 import { DEMO_TASK_ID, demoTask, taskSections } from "./task/index.ts"
@@ -31,7 +31,7 @@ import { demoWalkthrough } from "./task/walkthrough.ts"
 import { taskWalkthrough } from "./walkthrough.ts"
 
 export function walkthroughFor(id: string, chatFixture: string | null) {
-  if (!tellsBilling(id)) return taskWalkthrough(id)
+  if (!tellsPayments(id)) return taskWalkthrough(id)
   return chatFixture ? chatWalkthrough() : demoWalkthrough()
 }
 
@@ -51,7 +51,9 @@ export function readTaskWalkthrough(task: TaskDetail, chatFixture: string | null
   if (isSmallChange(task) && !chatFixture) return soFar(task, invoiceDatesWalkthrough(), 2)
   const walk = walkthroughFor(task.id, chatFixture)
   if (walk === null) throw new Error("The demo has no walkthrough for this task")
-  const copy = structuredClone(tellsBilling(task.id) ? soFar(task, walk, writtenFiles(task)) : walk)
+  const copy = structuredClone(
+    tellsPayments(task.id) ? soFar(task, walk, writtenFiles(task)) : walk,
+  )
   if (task.findings) copy.findings = structuredClone(task.findings)
   return copy
 }
@@ -90,7 +92,7 @@ export function promoteDemoChat(
 }
 
 export function readTaskSections(task: TaskDetail, id: string, name: string) {
-  const text = pageText(task, name, tellsBilling(id))
+  const text = pageText(task, name, tellsPayments(id))
   const found =
     id === PRODUCT_TASK
       ? productSections(name)
@@ -102,7 +104,7 @@ export function readTaskSections(task: TaskDetail, id: string, name: string) {
 }
 
 export function readPlanRevisions(task: TaskDetail, id: string) {
-  if (!tellsBilling(id) || pageText(task, TASK_FILES.plan, true) !== planText(true))
+  if (!tellsPayments(id) || pageText(task, TASK_FILES.plan, true) !== planText(true))
     return { current: 1, count: 1, previous: null }
   const prevMd = planText(false)
   return {
@@ -116,7 +118,7 @@ function resolveDocMarkdown(known: TaskDetail, id: string, name: string): string
   if (id === PRODUCT_TASK) return productDocument(name)
   if (id === EARLIER_TASK) return EARLIER_DOCS[name]
   if (known.files.some((f) => f.name === name && !f.exists)) return undefined
-  return pageText(known, name, tellsBilling(id))
+  return pageText(known, name, tellsPayments(id))
 }
 
 export function readTaskDoc(
@@ -148,7 +150,7 @@ export async function readTaskEvidence(id: string, name: string) {
       type: "image/webp",
       base64: screen.slice(screen.indexOf(",") + 1),
     }
-  if (!tellsBilling(id) && !name.startsWith("records/"))
+  if (!tellsPayments(id) && !name.startsWith("records/"))
     return { name, kind: "image" as const, type: "image/svg+xml", base64: btoa(refusedExportSvg()) }
   return { name, kind: "text" as const, text: flagshipEvidenceText(name.split("/").at(-1) ?? name) }
 }

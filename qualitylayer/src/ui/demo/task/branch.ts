@@ -1,5 +1,5 @@
 // The demo's checkout, for the start card's *Lands on* row: the demo task is on `dev` at `impl-start`
-// and on `main` at `impl-start-main`. The story (`?story`) made `feat/usage-billing` when the task was
+// and on `main` at `impl-start-main`. The story (`?story`) made `fix/double-charges` when the task was
 // created, so the task is already on it.
 
 import type { BranchApi } from "../../start-branch.ts"
@@ -14,10 +14,10 @@ export const demoBranch = (
     if (id !== task) throw new Error("The demo has a checkout only for its demo task.")
     const onBase = moment === "impl-start-main"
     return {
-      branch: onBase ? "main" : story ? "feat/usage-billing" : "dev",
+      branch: onBase ? "main" : story ? "fix/double-charges" : "dev",
       base: "main",
       onBase,
-      suggested: "ql/usage-based-billing",
+      suggested: "ql/no-double-charges",
     }
   },
 })

@@ -7,7 +7,7 @@ import type { TaskDetail } from "../../api.ts"
 import { DEMO_TASK_ID, ON_STANDARD } from "../identity.ts"
 import { ME } from "../person.ts"
 
-const SLUG = "usage-based-billing"
+const SLUG = "no-double-charges"
 const PROJECT = "acme/platform"
 const HOUR = 60 * 60_000
 
@@ -21,12 +21,12 @@ export const implementStart = (slug = SLUG): NonNullable<TaskDetail["implementSt
   }),
 })
 
-export function billingBase(written: (role: DocRole) => boolean, now: number): TaskDetail {
+export function paymentsBase(written: (role: DocRole) => boolean, now: number): TaskDetail {
   return {
     ...ON_STANDARD,
     id: DEMO_TASK_ID,
     answers: "app",
-    title: "Usage-based billing",
+    title: "No double charges",
     project: "platform",
     projectName: PROJECT,
     slug: SLUG,
@@ -39,7 +39,7 @@ export function billingBase(written: (role: DocRole) => boolean, now: number): T
     created: now - 26 * HOUR,
     dir: `/home/dev/.qualitylayer/projects/platform/tasks/${SLUG}`,
     archived: false,
-    branch: "feat/usage-billing",
+    branch: "fix/double-charges",
     gate: null,
     session: null,
     helpers: [],

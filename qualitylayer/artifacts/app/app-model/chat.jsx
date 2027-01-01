@@ -21,7 +21,7 @@
   const shownFresh = () => shown;
 
   // The page's own Chat, in a given state (also drawn as the second row once a New chat is open).
-  function billingLive(state) {
+  function chatLive(state) {
       const todo = [
         ["done", "Read the export query and its tests"],
         ["done", "Write a failing test for archived accounts"],
@@ -46,14 +46,14 @@
   const ASKED = ["asked", "answered"];
   const stoppedBuild = (asked) => ({ state: "stop", build: true, asked, mark: asked ? "open" : "halt", line: "Stopped", todo: [], helpers: [] });
   QL.STOPPED_BUILD = window.QL_STOPPED ? { asked: ASKED.includes(window.QL_STOPPED), sentence: ({
-    early: "Codex stopped before this step was finished", error: "Codex stopped on an error: usage service unreachable",
+    early: "Codex stopped before this step was finished", error: "Codex stopped on an error: test bank unreachable",
     asked: "Codex stopped as you asked", answered: "Codex answered and stopped" }[window.QL_STOPPED] || "Codex stopped before this step was finished") + ". Send it a message to go on." } : null;
   const LIVE = {
     // The open task is a Chat only on a Chat page; elsewhere it keeps its workflow row.
-    billing: (app) => {
+    payments: (app) => {
       if (!QL.CHAT_TASK) return QL.STOPPED_BUILD && !app.s.resumed ? stoppedBuild(QL.STOPPED_BUILD.asked) : null;
       if (shownFresh()) return freshLive(chatState(app));
-      return billingLive(chatState(app));
+      return chatLive(chatState(app));
     },
     // On the attention page's Chat the queue's agent process ended mid-turn: Stopped early, red, nothing live under it.
     queue: () => window.QL_SES_NOTIFY ? { state: "stop", mark: "stop", line: "Stopped early · Continue", todo: [], helpers: [] } : ({
@@ -82,7 +82,7 @@
 
   QL.liveOf = (t, app) => {
     // The sidebar's other Chats (New chat, below) keep the state they had when you left them.
-    if (first && t.id === first.id) return billingLive(first.cvState || presetState());
+    if (first && t.id === first.id) return chatLive(first.cvState || presetState());
     const other = opened.find((c) => c.id === t.id);
     if (other) return freshLive(other.cvState);
     return LIVE[t.id] ? LIVE[t.id](app) : null;
@@ -192,8 +192,8 @@
   const RESUMABLE = {
     platform: { all: 18, list: [
       { id: "r-nightly", agent: "claude", title: "Speed up the nightly reports job", name: "Nightly reports job", when: "2 h", n: 14, reply: "The job reads every account twice. One query with the period's usage joined in brings it from 11 minutes to 3." },
-      { id: "r-cache", agent: "codex", title: "Cache the plan lookup in the gateway", name: "Plan lookup cache", when: "Yesterday", n: 31, reply: "The gateway now keeps each plan for 60 seconds and drops it when Finance changes the plan." },
-      { id: "r-proration", agent: "claude", title: "Explain the proration rules for mid-cycle plan changes", name: "Proration on plan changes", when: "3 d", n: 8, reply: "An upgrade charges the rest of the cycle at the new price; a downgrade waits for the next cycle." },
+      { id: "r-cache", agent: "codex", title: "Cache the stock lookup in checkout", name: "Stock lookup cache", when: "Yesterday", n: 31, reply: "Checkout now keeps each stock level for 60 seconds and drops it when an order takes the last one." },
+      { id: "r-partial", agent: "claude", title: "Explain the refund rules for a partly returned order", name: "Refunds for partial returns", when: "3 d", n: 8, reply: "Each returned item is refunded at the price paid; shipping is refunded only when everything comes back." },
       { id: "r-pdf", agent: "copilot", title: "Fix the flaky invoice PDF test", name: "Flaky invoice PDF test", when: "5 d", n: 6, reply: "The test compared timestamps in local time. It pins the clock now and passes 200 runs in a row." },
     ] },
     web: { all: 5, list: [
@@ -225,7 +225,7 @@
     T.title = c.title; T.project = c.project; T.branch = c.branch; T.slug = c.taskId || c.id;
     QL.CHAT_TASK = true;
     app.set({ run:c.run || {id:c.id,nativeSession:c.resumed?.id || c.id,generation:1,agent:c.agent,model:c.model,phase:"chat",state:c.cvState === "stopped" ? "stopped" : "running"}, pop: null, cvState: c.cvState, agentView:c.agentView || "conversation", archived: false, chatArchived: false, chatArchiveAsk: false, chatInterruptRequested: false });
-    app.openTask("billing");
+    app.openTask("payments");
   }
   QL.sesFresh = shownFresh;
   QL.sesOpenChat = (app, value) => {

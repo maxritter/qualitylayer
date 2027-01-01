@@ -6,10 +6,10 @@ import type { TaskDetail } from "../api.ts"
 import { DEMO_TASK_ID } from "./identity.ts"
 import { BUG_TASK } from "./items.ts"
 
-export type Story = "billing" | "bug" | "review"
+export type Story = "payments" | "bug" | "review"
 
 export type Place = {
-  /** A moment of the billing task, a state of the bug, or `review`. */
+  /** A moment of the payments task, a state of the bug, or `review`. */
   at: string
   /** The task came here from a click, not from the address. */
   moved?: true
@@ -20,15 +20,15 @@ export type Place = {
 }
 
 const OWN: [string, Story][] = [
-  [DEMO_TASK_ID, "billing"],
+  [DEMO_TASK_ID, "payments"],
   [BUG_TASK, "bug"],
 ]
 const stories = new Map(OWN)
 const places = new Map<string, Place>()
 
 export const storyOfTask = (id: string): Story | undefined => stories.get(id)
-/** The usage-billing story: the demo's own task, or one the visitor started. */
-export const tellsBilling = (id: string): boolean => stories.get(id) === "billing"
+/** The payments story: the demo's own task, or one the visitor started. */
+export const tellsPayments = (id: string): boolean => stories.get(id) === "payments"
 export const tellsBug = (id: string): boolean => stories.get(id) === "bug"
 
 /** A task the visitor started tells this story from now on. */

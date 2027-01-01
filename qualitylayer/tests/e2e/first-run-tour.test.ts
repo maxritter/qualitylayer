@@ -186,7 +186,7 @@ test("a new user starts from the first-task page and walks the tour, then lands 
       `${stop?.label}: clean`,
     )
     if (stop?.place === "home" || stop?.place === "plan")
-      expect(text).toContain("Usage-based billing")
+      expect(text).toContain("No double charges")
     const shots = process.env.QUALITYLAYER_TOUR_SHOTS
     if (shots) await Bun.write(join(shots, `stop-${n}.png`), await page.screenshot())
     if (stop?.place === "plan") {

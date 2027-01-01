@@ -1,1389 +1,880 @@
-// The code of the demo task ("Usage-based billing"), file by file: what
+// The code of the demo task ("No double charges"), file by file: what
 // the review workspace lists and draws. Each file carries its own diff, and its row's additions and
 // deletions are counted from that diff, so the list, the totals and the viewer agree. The generated
-// files are the rate tables the invoices read; the workspace folds them by their `generated/` folder.
+// files are the bank's and the database's types; the workspace folds them by their `generated/` folder.
 // Illustrative content only.
 
 import type { WalkFile } from "../../../core/review/walkthrough.ts"
-import { hasCap } from "./told.ts"
+import { hasWaitLimit } from "./told.ts"
 
-/** The meter, whose diff the code opens with. */
-export const METER_PATH = "services/gateway/src/meter.ts"
+/** The heart of the change, whose diff the code opens with. */
+export const CHARGE_PATH = "services/payments/src/charge.ts"
+
+/** The wait limit and its test, in a Plan with it and in one without. */
+const WAIT_LIMIT_PATHS: readonly string[] = [
+  "services/payments/src/wait-limit.ts",
+  "tests/payments/wait-limit.test.ts",
+]
+export const waitingPaths = (): readonly string[] =>
+  hasWaitLimit() ? WAIT_LIMIT_PATHS : LONG_WAITS.map(({ path }) => path)
 
 /**
  * One hunk: the line it starts at on each side, then its lines marked " " (unchanged), "-" or "+".
  * An empty line is an unchanged empty line.
  */
 type Hunk = { at: [number, number]; lines: string }
-export type Change = { path: string } & (
-  | { added: string }
-  | { deleted: string }
-  | { hunks: Hunk[] }
-)
+export type Change = { path: string } & ({ added: string } | { hunks: Hunk[] })
 
 /** In the order the build writes them, so a build under way has the first of them. */
 const CHANGES: Change[] = [
   {
-    path: "services/gateway/src/middleware.ts",
-    hunks: [
-      {
-        at: [3, 3],
-        lines: `
- import type { Handler, Routes } from "./http.ts"
- import { log } from "./log.ts"
-+import { meter } from "./meter.ts"
- import type { Plans } from "./plans.ts"
-`,
-      },
-      {
-        at: [18, 19],
-        lines: `
-     const response = await routes.handle(request, plan)
-     log.access(request, response)
-+    // Metered once the response is on its way, so the meter never delays the customer.
-+    if (response.ok) {
-+      queueMicrotask(() => meter(request, plan))
-+    }
-+    response.headers.set("x-request-id", request.id)
-     return response
-   }
- }
-`,
-      },
-    ],
-  },
-  {
-    path: "services/aggregator/src/window.ts",
+    path: "services/payments/migrations/0142_payment_attempts.sql",
     added: `
-// Usage windows: five minutes of one account's events on one meter and region, closed on the clock.
-import type { MeterEvent } from "@acme/gateway"
+-- One row for every attempt to charge an order, written with the order and before the bank hears of it.
+create table payment_attempts (
+  key            text           primary key,
+  order_id       bigint         not null references orders (id),
+  amount_cents   integer        not null check (amount_cents > 0),
+  state          text           not null default 'created'
+    check (state in ('created', 'sent', 'unknown', 'parked', 'paid', 'declined', 'cancelled')),
+  -- When we last turned to the bank about it, by the database's clock. Workers compare it, so it has
+  -- the milliseconds a JavaScript date can hold and no more.
+  sent_at        timestamptz(3) not null default now(),
+  settled_at     timestamptz,
+  bank_charge_id text           unique,
+  check ((settled_at is null) = (state in ('created', 'sent', 'unknown', 'parked')))
+);
 
-export const WINDOW_MS = 5 * 60 * 1000
+-- One open or paid attempt for an order. Only a declined card allows another.
+create unique index payment_attempts_one_per_order on payment_attempts (order_id)
+  where state not in ('declined', 'cancelled');
 
-export type UsageWindow = {
-  account: string
-  meter: string
-  region: string
-  start: number
-  units: number
-  state: "open" | "closed" | "invoiced"
-}
-
-/** The start of the five-minute window an event falls in. */
-export const windowStart = (at: number): number => at - (at % WINDOW_MS)
-
-export function add(windows: Map<string, UsageWindow>, event: MeterEvent, region: string): void {
-  const start = windowStart(event.at)
-  const key = [event.account, event.meter, region, start].join(":")
-  const open = windows.get(key)
-  if (open !== undefined) open.units += 1
-  else windows.set(key, { account: event.account, meter: event.meter, region, start, units: 1, state: "open" })
-}
+-- What the worker reads every second: the open attempts, the longest silent one first.
+create index payment_attempts_open on payment_attempts (sent_at) where settled_at is null;
 `,
   },
   {
-    path: "services/ledger/src/usage-entry.ts",
+    path: "services/payments/src/attempts.ts",
     added: `
-// A closed usage window as a ledger entry, stored through the write-once path.
-import type { UsageWindow } from "@acme/aggregator"
-import { writeOnce } from "./write-once.ts"
+// The payment attempts in the orders database, and the only code that moves one from state to state.
+import { type Sql, sql, type Tx } from "./db.ts"
+import type { PaymentAttempt as Attempt } from "./generated/db.ts"
+import { recordEvent } from "./order-events.ts"
+import { type Order, orders } from "./orders.ts"
 
-export type UsageEntry = {
-  key: string
-  account: string
-  meter: string
-  units: number
-  windowStart: string
+export type { Attempt }
+export type Outcome = { state: "paid" | "declined"; id?: string; at?: Date }
+
+/**
+ * Saves the key in the transaction of the order. A second tab waits here for the first one to
+ * commit, then finds its attempt: the unique index lets only one in.
+ */
+export async function attemptFor(tx: Tx, order: Order): Promise<Attempt> {
+  const declined = await tx\`
+    select 1 from payment_attempts where order_id = \${order.id} and state = 'declined'\`
+  const key = declined.length === 0 ? \`\${order.id}\` : \`\${order.id}-\${declined.length + 1}\`
+  await tx\`
+    insert into payment_attempts (key, order_id, amount_cents)
+    values (\${key}, \${order.id}, \${order.totalCents})
+    on conflict do nothing\`
+  const [attempt] = await tx<Attempt[]>\`
+    select * from payment_attempts where order_id = \${order.id} and state <> 'declined'\`
+  if (attempt === undefined) throw new Error(\`Order \${order.id} has no payment attempt.\`)
+  return attempt
 }
 
-export async function storeUsage(window: UsageWindow): Promise<UsageEntry> {
-  const key = ["usage", window.account, window.meter, window.start].join(":")
-  return writeOnce<UsageEntry>(key, {
-    key,
-    account: window.account,
-    meter: window.meter,
-    units: window.units,
-    windowStart: new Date(window.start).toISOString(),
+/** The attempt an order is paid with now, or its last declined one. */
+export async function latest(db: Sql | Tx, orderId: number): Promise<Attempt | undefined> {
+  const [attempt] = await db<Attempt[]>\`
+    select * from payment_attempts where order_id = \${orderId}
+    order by state = 'declined', sent_at desc limit 1\`
+  return attempt
+}
+
+/** Before the bank hears of it. False when another worker has taken the attempt since it was read. */
+export async function markSent({ key, orderId, sentAt }: Attempt): Promise<boolean> {
+  const { count } = await sql\`
+    update payment_attempts set state = 'sent', sent_at = now()
+    where key = \${key} and sent_at = \${sentAt} and settled_at is null\`
+  if (count === 1) await recordEvent(sql, orderId, "payment.sent", { key })
+  return count === 1
+}
+
+/** No answer, or no bank. An attempt that the bank's message closed meanwhile stays closed. */
+export async function leaveOpen({ key, orderId }: Attempt, state: "unknown" | "parked") {
+  const { count } = await sql\`
+    update payment_attempts set state = \${state}, sent_at = now()
+    where key = \${key} and settled_at is null\`
+  if (count === 1) await recordEvent(sql, orderId, \`payment.\${state}\`, { key })
+}
+
+/**
+ * Takes attempts nobody has an answer for: silent ones after 2 seconds, and those of a worker that
+ * died after 15. Two workers never get the same one, and a worker that was too slow finds \`sent_at\`
+ * moved on and may not charge any more.
+ */
+export const claimOpen = (limit: number) => sql<Attempt[]>\`
+  update payment_attempts set sent_at = now()
+  where key in (
+    select key from payment_attempts
+    where settled_at is null and sent_at < now() -
+      case when state in ('unknown', 'parked') then interval '2 seconds' else interval '15 seconds' end
+    order by sent_at limit \${limit}
+    for update skip locked)
+  returning *\`
+
+/**
+ * Closes an attempt once. The bank's answer and its message may come in the same moment: the first
+ * one locks the row and closes it, the second waits for the lock and finds it closed.
+ */
+export async function settle(key: string, { state, id, at }: Outcome): Promise<boolean> {
+  return sql.begin(async (tx) => {
+    const [attempt] = await tx<Attempt[]>\`
+      select * from payment_attempts where key = \${key} for update\`
+    if (attempt === undefined) throw new Error(\`No payment has the key \${key}.\`)
+    if (attempt.settledAt !== null) return false
+    await tx\`
+      update payment_attempts
+      set state = \${state}, bank_charge_id = \${id ?? null}, settled_at = coalesce(\${at ?? null}, now())
+      where key = \${key}\`
+    await recordEvent(tx, attempt.orderId, \`payment.\${state}\`, { key })
+    const order = await orders.paymentSettled(tx, attempt.orderId, state)
+    // The customer cancelled while the answer was open: what was paid goes back.
+    if (order.cancelled && state === "paid") await orders.refund(tx, order.id)
+    return true
   })
 }
 `,
   },
   {
-    path: "tests/gateway/meter.test.ts",
-    added: `
-import { describe, expect, test } from "vitest"
-import { meter } from "../../services/gateway/src/meter.ts"
-import { fakePlan, fakeRequest } from "../fixtures/gateway.ts"
-
-describe("meter", () => {
-  test("a billable request makes one meter event", () => {
-    const event = meter(fakeRequest({ route: "POST /v1/messages" }), fakePlan("api"))
-    expect(event).toMatchObject({ account: "acct_42", meter: "POST /v1/messages" })
-  })
-
-  test("a health check is not billed", () => {
-    expect(meter(fakeRequest({ route: "GET /health" }), fakePlan("api"))).toBeNull()
-  })
-})
-`,
-  },
-  {
-    path: "tests/aggregator/window.test.ts",
-    added: `
-import { expect, test } from "vitest"
-import { add, closeDue, WINDOW_MS, windowStart } from "../../services/aggregator/src/window.ts"
-
-const at = Date.parse("2026-10-07T09:03:12Z")
-const event = { key: "req_1", account: "acct_42", meter: "requests", at }
-
-test("an event falls in the window that starts on the five minutes", () => {
-  expect(new Date(windowStart(at)).toISOString()).toBe("2026-10-07T09:00:00.000Z")
-})
-
-test("a window closes once its five minutes have passed", () => {
-  const windows = new Map()
-  add(windows, event, "eu-west-1")
-  expect(closeDue(windows, windowStart(at) + WINDOW_MS - 1)).toHaveLength(0)
-  expect(closeDue(windows, windowStart(at) + WINDOW_MS)).toHaveLength(1)
-})
-`,
-  },
-  {
-    path: "tests/ledger/usage-entry.test.ts",
+    path: "tests/payments/charge.test.ts",
     added: `
 import { beforeEach, expect, test } from "vitest"
-import { storeUsage } from "../../services/ledger/src/usage-entry.ts"
-import { ledger, resetLedger } from "../fixtures/ledger.ts"
+import { attemptFor, settle } from "../../services/payments/src/attempts.ts"
+import { charge } from "../../services/payments/src/charge.ts"
+import { sql } from "../../services/payments/src/db.ts"
+import { bank, resetBank } from "../fixtures/bank.ts"
+import { attemptsOf, orderOver } from "../fixtures/orders.ts"
 
-const window = {
-  account: "acct_42",
-  meter: "requests",
-  region: "eu-west-1",
-  start: Date.parse("2026-10-07T09:00:00Z"),
-  units: 120,
-  state: "closed" as const,
-}
+beforeEach(resetBank)
 
-beforeEach(resetLedger)
+test("the key is in the database before the bank hears of it", async () => {
+  const order = await orderOver(8_400)
+  const attempt = await sql.begin((tx) => attemptFor(tx, order))
+  bank.onCharge(async ({ key }) => {
+    expect(await attemptsOf(order)).toMatchObject([{ key, state: "sent" }])
+  })
+  await charge(attempt, order)
+  expect(bank.charges).toMatchObject([{ key: String(order.id), amount: 8_400, currency: "EUR" }])
+})
 
-test("a closed window becomes one usage entry", async () => {
-  await storeUsage(window)
-  expect(await ledger.entries("acct_42")).toEqual([
-    expect.objectContaining({ meter: "requests", units: 120, windowStart: "2026-10-07T09:00:00.000Z" }),
-  ])
+test("a charge without an answer is not sent a second time", async () => {
+  const order = await orderOver(8_400)
+  const attempt = await sql.begin((tx) => attemptFor(tx, order))
+  bank.takesTheMoneyButNeverAnswers()
+  expect(await charge(attempt, order)).toBe("unknown")
+  expect(bank.charges).toHaveLength(1)
+})
+
+test("a declined card may be tried again, with a key of its own", async () => {
+  const order = await orderOver(8_400)
+  const first = await sql.begin((tx) => attemptFor(tx, order))
+  await settle(first.key, { state: "declined" })
+  const second = await sql.begin((tx) => attemptFor(tx, order))
+  expect(second.key).toBe(\`\${first.key}-2\`)
 })
 `,
   },
   {
-    path: METER_PATH,
+    path: CHARGE_PATH,
     hunks: [
       {
         at: [1, 1],
         lines: `
- // One meter event per billable request, sent after the response.
- export function meter(request: Request, plan: Plan): MeterEvent | null {
-   if (!plan.billable(request.route)) return null
--  const key = request.id
--  return { key, account: plan.account, meter: request.route, at: Date.now() }
-+  // A retry carries the client's request id, so it is counted once.
-+  const key = request.headers.get("x-request-id") ?? request.id
-+  const event = { key, account: plan.account, meter: request.route, at: Date.now() }
-+  if (!broker.healthy()) {
-+    // Kafka is down: keep the event on disk and answer the customer anyway.
-+    outageBuffer.append(event)
-+    return event
+ // Charges an order at the bank.
++import { type Attempt, leaveOpen, markSent, settle } from "./attempts.ts"
+ import { bank, type Charge } from "./bank-client.ts"
+-import { BankTimeout } from "./errors.ts"
++import { bankStatus } from "./bank-status.ts"
++import { NoAnswer } from "./errors.ts"
+ import type { Order } from "./orders.ts"
+
+-export async function charge(order: Order): Promise<Charge> {
++/** Sends a payment under the key saved with its order. Without an answer, the worker asks the bank. */
++export async function charge(attempt: Attempt, order: Order): Promise<Attempt["state"]> {
++  if (bankStatus.down) {
++    await leaveOpen(attempt, "parked")
++    return "parked"
 +  }
-+  broker.send(event)
-+  return event
- }
-`,
-      },
-    ],
-  },
-  {
-    path: "services/aggregator/src/dedupe.ts",
-    added: `
-// Drops a meter event whose request id the aggregator has already counted. The ids live in the
-// aggregator's own state store for 24 hours, longer than any client keeps retrying.
-import type { MeterEvent } from "@acme/gateway"
-import type { StateStore } from "./state.ts"
-
-const KEEP_MS = 24 * 60 * 60 * 1000
-
-export class Dedupe {
-  constructor(private readonly seen: StateStore) {}
-
-  /** Whether the event is the first with its request id; a later one is a retry. */
-  async first(event: MeterEvent): Promise<boolean> {
-    return this.seen.putIfAbsent("dedupe:" + event.key, event.at, KEEP_MS)
-  }
-
-  /** Forgets the ids older than a day; runs once per window close. */
-  async sweep(now: number): Promise<number> {
-    return this.seen.deleteOlderThan("dedupe:", now - KEEP_MS)
-  }
-}
-`,
-  },
-  {
-    path: "services/aggregator/src/consumer.ts",
-    hunks: [
-      {
-        at: [12, 12],
-        lines: `
- import type { KafkaMessage } from "kafkajs"
- import { decodeMeterEvent } from "./decode.ts"
-+import type { Dedupe } from "./dedupe.ts"
- import { add } from "./window.ts"
++  // Another tab or worker was faster: the payment is in its hands.
++  if (!(await markSent(attempt))) return "sent"
++  try {
++    const answer = await bank.charge({
++      key: attempt.key,
++      amount: attempt.amountCents,
++      currency: order.currency,
++    })
++    bankStatus.answered()
++    await settle(attempt.key, answer)
++    return answer.state
++  } catch (error) {
++    if (!(error instanceof NoAnswer)) throw error
++    bankStatus.silent()
++    await leaveOpen(attempt, "unknown")
++    return "unknown"
++  }
++}
 +
-+/** Kafka keeps events for seven days; an older one corrects the next invoice instead. */
-+const LATE_LIMIT_MS = 7 * 24 * 60 * 60 * 1000
-`,
-      },
-      {
-        at: [41, 45],
-        lines: `
-   async handle(message: KafkaMessage): Promise<void> {
-     const event = decodeMeterEvent(message.value)
-+    if (!(await this.dedupe.first(event))) {
-+      // A retry the aggregator already counted: acknowledge it and move on.
-+      return this.commit(message)
-+    }
-+    if (event.at < this.clock.now() - LATE_LIMIT_MS) {
-+      // Older than seven days: the correction queue puts it on the next invoice.
-+      await this.corrections.enqueue(event)
-+      return this.commit(message)
-+    }
-     add(this.windows, event, message.headers.region)
-     await this.commit(message)
++/** The way without a key, whose retry can charge twice. It goes once every order pays with one. */
++export async function chargeWithoutKey(order: Order): Promise<Charge> {
+   for (let tries = 1; ; tries++) {
+     try {
+       return await bank.charge({ amount: order.totalCents, currency: order.currency })
+     } catch (error) {
+-      if (!(error instanceof BankTimeout) || tries === 3) throw error
++      if (!(error instanceof NoAnswer) || tries === 3) throw error
+     }
    }
+ }
 `,
       },
     ],
   },
   {
-    path: "services/ledger/src/write-once.ts",
+    path: "services/checkout/src/pay.ts",
     hunks: [
       {
-        at: [133, 133],
+        at: [1, 1],
         lines: `
-   const existing = await tx.get(key)
--  if (existing !== undefined) {
--    log.warn("ledger key written twice", { key })
--    return existing
--  }
-+  // A second write with the same key returns the first entry and changes nothing.
-+  if (existing !== undefined) return existing
-   await tx.put(key, entry)
-   return entry
+-import { payments } from "@acme/payments"
++import { payments, paysWithKey, rollout } from "@acme/payments"
+ import { sql } from "./db.ts"
+ import { type Order, orders } from "./orders.ts"
+
+-export async function pay(order: Order): Promise<PayResult> {
+-  await orders.save(sql, order)
+-  const { state } = await payments.charge(order)
+-  return { order: order.id, state }
++/** Saves the order and the key of its payment together, then charges. */
++export async function pay(order: Order): Promise<PayResult> {
++  const attempt = await sql.begin(async (tx) => {
++    await orders.save(tx, order)
++    return paysWithKey(order.id, await rollout(tx)) ? payments.attemptFor(tx, order) : undefined
++  })
++  if (attempt === undefined) {
++    const { state } = await payments.chargeWithoutKey(order)
++    return { order: order.id, state }
++  }
++  // A second tab finds the payment of the first and shows how it stands.
++  const state = attempt.state === "created" ? await payments.charge(attempt, order) : attempt.state
++  return { order: order.id, state }
+ }
+`,
+      },
+    ],
+  },
+  {
+    path: "tests/payments/attempts.test.ts",
+    added: `
+import { expect, test } from "vitest"
+import { attemptFor, markSent, settle } from "../../services/payments/src/attempts.ts"
+import { sql } from "../../services/payments/src/db.ts"
+import { attemptsOf, orderOver } from "../fixtures/orders.ts"
+
+test("an order that is not saved leaves no key behind", async () => {
+  const order = await orderOver(8_400)
+  const failed = sql.begin(async (tx) => {
+    await attemptFor(tx, order)
+    throw new Error("the stock is gone")
+  })
+  await expect(failed).rejects.toThrow("the stock is gone")
+  expect(await attemptsOf(order)).toEqual([])
+})
+
+test("the database refuses a second open key for an order", async () => {
+  const order = await orderOver(8_400)
+  const { key } = await sql.begin((tx) => attemptFor(tx, order))
+  const second = sql\`
+    insert into payment_attempts (key, order_id, amount_cents)
+    values (\${\`\${key}-again\`}, \${order.id}, 8400)\`
+  await expect(second).rejects.toThrow("payment_attempts_one_per_order")
+})
+
+test("whoever read an attempt before it moved on may not charge", async () => {
+  const order = await orderOver(8_400)
+  const read = await sql.begin((tx) => attemptFor(tx, order))
+  expect(await markSent(read)).toBe(true)
+  expect(await markSent(read)).toBe(false)
+})
+
+test("a closed payment stays as it was closed", async () => {
+  const order = await orderOver(8_400)
+  const { key } = await sql.begin((tx) => attemptFor(tx, order))
+  expect(await settle(key, { state: "paid", id: "ch_1" })).toBe(true)
+  expect(await settle(key, { state: "declined" })).toBe(false)
+  expect(await attemptsOf(order)).toMatchObject([{ state: "paid", bankChargeId: "ch_1" }])
+})
+`,
+  },
+  {
+    path: "tests/checkout/two-tabs.test.ts",
+    added: `
+import { beforeEach, expect, test } from "vitest"
+import { pay } from "../../services/checkout/src/pay.ts"
+import { bank, resetBank } from "../fixtures/bank.ts"
+import { attemptsOf, draftOrder } from "../fixtures/orders.ts"
+import { everyOrderWithKey } from "../fixtures/rollout.ts"
+
+beforeEach(async () => {
+  resetBank()
+  await everyOrderWithKey()
+})
+
+test("two tabs that pay at the same moment charge once", async () => {
+  const order = draftOrder({ totalCents: 8_400 })
+  await Promise.all([pay(order), pay(order)])
+  expect(bank.charges).toHaveLength(1)
+  expect(await attemptsOf(order)).toHaveLength(1)
+})
+
+test("a tab that comes later sees that the order is paid", async () => {
+  const order = draftOrder({ totalCents: 8_400 })
+  await pay(order)
+  expect(await pay(order)).toEqual({ order: order.id, state: "paid" })
+  expect(bank.charges).toHaveLength(1)
+})
+`,
+  },
+  {
+    path: "services/payments/src/bank-client.ts",
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
+-import { BankTimeout } from "./errors.ts"
+-import type { Charge, ChargeRequest } from "./generated/bank-api.ts"
++import { NoAnswer } from "./errors.ts"
++import type { Charge, ChargeList, ChargeRequest } from "./generated/bank-api.ts"
+
+ const BANK = process.env.BANK_URL
+ const TIMEOUT_MS = 10_000
+`,
+      },
+      {
+        at: [14, 14],
+        lines: `
+ async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+-  const response = await fetch(BANK + path, request(method, body)).catch((error) => {
+-    throw error.name === "TimeoutError" ? new BankTimeout() : error
+-  })
++  // A timeout, a lost connection and a 5xx say the same: nobody knows whether the money moved.
++  const response = await fetch(BANK + path, request(method, body)).catch(() => undefined)
++  if (response === undefined || response.status >= 500) throw new NoAnswer()
+   if (!response.ok) throw new BankRefused(response.status, await response.text())
+   return response.json()
+ }
+
+ export const bank = {
+-  charge: (body: ChargeRequest) => send<Charge>("POST", "/v1/charges", body),
++  charge: (body: ChargeRequest) => send<Charge>("POST", "/v2/charges", body),
++
++  /** The charge the bank took under a key; undefined when it never took one. */
++  async find(key: string): Promise<Charge | undefined> {
++    const list = await send<ChargeList>("GET", \`/v2/charges?key=\${encodeURIComponent(key)}\`)
++    return list.charges[0]
++  },
++
++  isUp: () =>
++    send("GET", "/v2/health").then(
++      () => true,
++      () => false,
++    ),
+ }
+`,
+      },
+    ],
+  },
+  {
+    path: "services/payments/src/generated/bank-api.ts",
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
+-// Generated from the bank's openapi.json, version 1. Do not edit by hand.
++// Generated from the bank's openapi.json, version 2. Do not edit by hand.
+
+ export type Charge = {
+   id: string
+   state: "paid" | "declined"
+   amount: number
+   currency: string
++  key: string | null
+ }
+
+ export type ChargeRequest = {
+   amount: number
+   currency: string
++  /** A charge with a key the bank has already taken returns that charge and moves no money. */
++  key?: string
  }
 +
-+/** A usage window's key: account, meter, region and start, kept with the window. */
-+export function windowKey(window: UsageWindow): string {
-+  return [window.account, window.meter, window.region, window.start].join(":")
-+}
++/** GET /v2/charges?key= */
++export type ChargeList = { charges: Charge[] }
 +
-+/** Writes a closed window once; a replay or a second close of the same window is a no-op. */
-+export async function writeWindow(window: UsageWindow): Promise<LedgerEntry> {
-+  if (window.state !== "closed") throw new Error("Only a closed usage window is written.")
-+  return writeOnce(windowKey(window), toEntry(window))
++/** POST to our /bank/messages. Sent at least once, in any order. */
++export type BankMessage = {
++  type: "charge.succeeded" | "charge.declined"
++  created: number
++  data: Charge
 +}
 `,
       },
     ],
   },
   {
-    path: "services/gateway/src/outage-buffer.ts",
+    path: "services/payments/src/ask-bank.ts",
     added: `
-// Meter events kept on local disk while Kafka is down, sent oldest first once it is back. The
-// gateway answers the customer either way; a full buffer pages the on-call before anything is lost.
-import { appendFile, readFile, rm, stat } from "node:fs/promises"
-import type { MeterEvent } from "./meter.ts"
-import { page } from "./ops.ts"
+// A payment without an answer: ask the bank what became of its key, and charge again only if it
+// says that nothing was paid.
+import { type Attempt, leaveOpen, settle } from "./attempts.ts"
+import { bank } from "./bank-client.ts"
+import { bankStatus } from "./bank-status.ts"
+import { charge } from "./charge.ts"
+import { sql } from "./db.ts"
+import { NoAnswer } from "./errors.ts"
+import type { Charge } from "./generated/bank-api.ts"
+import { recordEvent } from "./order-events.ts"
+import { type Order, orders } from "./orders.ts"
 
-const FILE = "/var/lib/gateway/meter-buffer.ndjson"
-const LIMIT_BYTES = 512 * 1024 * 1024
+export async function askBank(attempt: Attempt): Promise<void> {
+  const { key, orderId } = attempt
+  const order = await orders.read(orderId)
+  try {
+    const found = await bank.find(key)
+    bankStatus.answered()
+    await recordEvent(sql, orderId, "payment.asked", { key, found: found?.state ?? "nothing" })
+    if (found !== undefined) {
+      checkSameCharge(found, attempt, order)
+      await settle(key, found)
+    } else if (order.cancelled) {
+      await settle(key, { state: "declined" })
+    } else {
+      // The same key again: if the first charge is still on its way, the bank takes only one of them.
+      await charge(attempt, order)
+    }
+  } catch (error) {
+    if (!(error instanceof NoAnswer)) throw error
+    bankStatus.silent()
+    await leaveOpen(attempt, bankStatus.down ? "parked" : "unknown")
+  }
+}
 
-export const outageBuffer = {
-  async append(event: MeterEvent): Promise<void> {
-    const size = await stat(FILE).then((s) => s.size, () => 0)
-    if (size > LIMIT_BYTES) page("The gateway's meter buffer is full.")
-    await appendFile(FILE, JSON.stringify(event) + "\\n")
-  },
-
-  /** Sends every buffered event; the aggregator drops any it has already counted. */
-  async drain(send: (event: MeterEvent) => Promise<void>): Promise<number> {
-    const lines = (await readFile(FILE, "utf8").catch(() => "")).split("\\n").filter(Boolean)
-    for (const line of lines) await send(JSON.parse(line) as MeterEvent)
-    await rm(FILE, { force: true })
-    return lines.length
-  },
+/** A key that stands for another amount or currency is a bug of ours, never a paid order. */
+function checkSameCharge(found: Charge, { key, amountCents }: Attempt, { currency }: Order): void {
+  if (found.amount === amountCents && found.currency === currency) return
+  throw new Error(\`The bank has key \${key} for \${found.amount} \${found.currency}.\`)
 }
 `,
   },
   {
-    path: "services/aggregator/tests/dedupe.test.ts",
+    path: "tests/payments/ask-bank.test.ts",
     added: `
-import { expect, test } from "vitest"
-import { Dedupe } from "../src/dedupe.ts"
-import { memoryStore } from "./memory-store.ts"
+import { beforeEach, expect, test } from "vitest"
+import { askBank } from "../../services/payments/src/ask-bank.ts"
+import { bank, resetBank } from "../fixtures/bank.ts"
+import { attemptsOf, silentPayment } from "../fixtures/orders.ts"
 
-const at = Date.parse("2026-10-07T09:03:12Z")
-const event = { key: "req_8f2a", account: "acct_42", meter: "requests", at }
+beforeEach(resetBank)
 
-test("the first event with a request id counts; its retries do not", async () => {
-  const dedupe = new Dedupe(memoryStore())
-  expect(await dedupe.first(event)).toBe(true)
-  for (let i = 1; i < 10; i++) expect(await dedupe.first({ ...event, at: at + i })).toBe(false)
+test("a key the bank was paid for closes the payment without a charge", async () => {
+  const { order, attempt } = await silentPayment()
+  bank.hasTaken({ key: attempt.key, amount: 8_400, currency: "EUR" })
+  await askBank(attempt)
+  expect(await attemptsOf(order)).toMatchObject([{ state: "paid" }])
+  expect(bank.charges).toHaveLength(0)
 })
 
-test("an id is forgotten after a day, not before", async () => {
-  const dedupe = new Dedupe(memoryStore())
-  await dedupe.first(event)
-  expect(await dedupe.sweep(at + 23 * 3_600_000)).toBe(0)
-  expect(await dedupe.sweep(at + 25 * 3_600_000)).toBe(1)
+test("when nothing was paid, the same key is sent again", async () => {
+  const { order, attempt } = await silentPayment()
+  await askBank(attempt)
+  expect(bank.charges).toMatchObject([{ key: attempt.key }])
+  expect(await attemptsOf(order)).toMatchObject([{ state: "paid" }])
+})
+
+test("a bank that stays silent is never charged on a guess", async () => {
+  const { order, attempt } = await silentPayment()
+  bank.isSilent()
+  await askBank(attempt)
+  expect(bank.charges).toHaveLength(0)
+  expect(await attemptsOf(order)).toMatchObject([{ state: "unknown" }])
+})
+
+test("a key with another currency is an error, not a paid order", async () => {
+  const { attempt } = await silentPayment()
+  bank.hasTaken({ key: attempt.key, amount: 8_400, currency: "SEK" })
+  await expect(askBank(attempt)).rejects.toThrow("8400 SEK")
 })
 `,
   },
   {
-    path: "tests/aggregator/late-event.test.ts",
-    added: `
-import { expect, test } from "vitest"
-import { consumerWith, meterMessage } from "../fixtures/aggregator.ts"
+    path: "services/payments/src/worker.ts",
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
+-// Sends again what failed.
+-import { charge } from "./charge.ts"
+-import { orders } from "./orders.ts"
++// Looks after every payment the bank has not answered, also those of a worker that died.
++import { askBank } from "./ask-bank.ts"
++import { claimOpen } from "./attempts.ts"
++import { bankStatus } from "./bank-status.ts"
++import { chargeWithoutKey } from "./charge.ts"
++import { log } from "./log.ts"
++import { orders } from "./orders.ts"
 
-const DAY = 24 * 60 * 60 * 1000
-const midnight = Date.parse("2026-10-08T00:00:00Z")
-
-test("an event eight days late goes to the correction queue", async () => {
-  const { consumer, corrections, windows } = consumerWith({ now: midnight })
-  await consumer.handle(meterMessage({ key: "req_old", at: midnight - 8 * DAY }))
-  expect(corrections.items).toHaveLength(1)
-  expect(windows.size).toBe(0)
-})
-
-test("a window closed at midnight UTC is written once", async () => {
-  const { consumer, ledger } = consumerWith({ now: midnight })
-  await consumer.handle(meterMessage({ key: "req_mid", at: midnight - 1 }))
-  await consumer.closeDue(midnight + 5 * 60 * 1000)
-  await consumer.closeDue(midnight + 5 * 60 * 1000)
-  expect(ledger.writes).toHaveLength(1)
-})
++/** Two workers, one round a second: the bank allows 50 questions a second. */
++const ASKS_PER_ROUND = 25
++
+ export async function tick(): Promise<void> {
+-  for (const order of await orders.withoutPayment()) await charge(order)
++  for (const order of await orders.withoutPayment({ key: false })) await chargeWithoutKey(order)
++  if (bankStatus.down && !(await bankStatus.isBack())) return
++  const open = await claimOpen(ASKS_PER_ROUND)
++  const asked = await Promise.allSettled(open.map(askBank))
++  for (const one of asked) if (one.status === "rejected") log.error("payment.ask", one.reason)
+ }
 `,
+      },
+    ],
   },
   {
-    path: "tests/integration/retries.test.ts",
+    path: "services/payments/src/bank-status.ts",
     added: `
-import { expect, test } from "vitest"
-import { stack } from "./stack.ts"
+// Whether the bank is there. After five failures in a row nothing is sent any more: orders wait as
+// "payment pending", and every 15 seconds one request finds out whether the bank is back.
+import { bank } from "./bank-client.ts"
 
-const send = (s: Stack, id: string) =>
-  s.gateway.post("/v1/messages", { headers: { "x-request-id": id } })
+const FAILURES = 5
+const ASK_EVERY_MS = 15_000
 
-test("ten retries with one request id bill one request", async () => {
-  const s = await stack.start()
-  for (let i = 0; i < 10; i++) await send(s, "req_8f2a")
-  await s.clock.advance("5m")
-  expect(await s.ledger.entries("acct_42")).toEqual([expect.objectContaining({ units: 1 })])
-})
-
-test("a Kafka outage never fails a request or changes the count", async () => {
-  const s = await stack.start()
-  await s.kafka.stop()
-  const answers = await Promise.all(["req_a", "req_b", "req_c"].map((id) => send(s, id)))
-  expect(answers.map((a) => a.status)).toEqual([200, 200, 200])
-  await s.kafka.start()
-  await s.clock.advance("5m")
-  expect(await s.ledger.units("acct_42")).toBe(3)
-})
-`,
-  },
-  {
-    path: "services/gateway/src/plan-cache.ts",
-    added: `
-// Each account's plan, kept for 60 seconds at the gateway so metering never waits on the billing
-// service. A plan change reaches the meter within a minute.
-import type { Plan } from "./plans.ts"
-
-const TTL_MS = 60_000
-
-type Cached = { plan: Plan; until: number }
-
-export class PlanCache {
-  private readonly plans = new Map<string, Cached>()
+export class BankStatus {
+  private failures = 0
+  private askedAt = Number.NEGATIVE_INFINITY
 
   constructor(
-    private readonly load: (account: string) => Promise<Plan>,
-    private readonly now: () => number = Date.now,
+    private readonly isUp: () => Promise<boolean>,
+    // Only ever moves forward, unlike the time of day.
+    private readonly now: () => number = () => performance.now(),
   ) {}
 
-  async of(account: string): Promise<Plan> {
-    const hit = this.plans.get(account)
-    if (hit !== undefined && hit.until > this.now()) return hit.plan
-    const plan = await this.load(account)
-    this.plans.set(account, { plan, until: this.now() + TTL_MS })
-    return plan
+  get down(): boolean {
+    return this.failures >= FAILURES
+  }
+
+  answered(): void {
+    this.failures = 0
+  }
+
+  silent(): void {
+    this.failures += 1
+  }
+
+  /** Asks at most every 15 seconds; in between the answer is no. */
+  async isBack(): Promise<boolean> {
+    if (this.now() - this.askedAt < ASK_EVERY_MS) return false
+    this.askedAt = this.now()
+    if (await this.isUp()) this.answered()
+    return !this.down
   }
 }
+
+export const bankStatus = new BankStatus(bank.isUp)
 `,
   },
   {
-    path: "services/gateway/src/plans.ts",
-    hunks: [
-      {
-        at: [1, 1],
-        lines: `
- import { billing } from "./clients.ts"
-+import { PlanCache } from "./plan-cache.ts"
-
- export type Plan = { account: string; id: string; billable(route: string): boolean }
-
--export const plans = {
--  of: (account: string): Promise<Plan> => billing.planOf(account),
--}
-+// The meter reads the plan on every request; the billing service answers once a minute.
-+const cache = new PlanCache((account) => billing.planOf(account))
-+
-+export const plans = {
-+  of: (account: string): Promise<Plan> => cache.of(account),
-+}
-`,
-      },
-    ],
-  },
-  {
-    path: "services/gateway/bench/meter.bench.ts",
-    added: `
-// Metering's cost per request on one gateway core. CI fails the run when p99 reaches two
-// milliseconds (bench/thresholds.json), the limit Done means sets.
-import { bench, describe } from "vitest"
-import { fakePlan, fakeRequest } from "../../../tests/fixtures/gateway.ts"
-import { meter } from "../src/meter.ts"
-import { PlanCache } from "../src/plan-cache.ts"
-
-const cache = new PlanCache(async () => fakePlan("api"))
-
-describe("meter", () => {
-  bench(
-    "a billable request with a cached plan",
-    async () => {
-      meter(fakeRequest({ route: "POST /v1/messages" }), await cache.of("acct_42"))
-    },
-    { iterations: 50_000, warmupIterations: 5_000 },
-  )
-})
-`,
-  },
-  {
-    path: "tests/gateway/plan-cache.test.ts",
+    path: "tests/payments/bank-status.test.ts",
     added: `
 import { expect, test, vi } from "vitest"
-import { PlanCache } from "../../services/gateway/src/plan-cache.ts"
-import { fakePlan } from "../fixtures/gateway.ts"
+import { BankStatus } from "../../services/payments/src/bank-status.ts"
 
-test("a plan is loaded once a minute, not once a request", async () => {
+const silentFor = (status: BankStatus, times: number) => {
+  for (let i = 0; i < times; i++) status.silent()
+}
+
+test("the bank is down after five failures in a row, not after five in all", () => {
+  const status = new BankStatus(async () => true)
+  silentFor(status, 4)
+  status.answered()
+  silentFor(status, 4)
+  expect(status.down).toBe(false)
+  status.silent()
+  expect(status.down).toBe(true)
+})
+
+test("a bank that is down is asked every 15 seconds until it is back", async () => {
   let now = 0
-  const load = vi.fn(async () => fakePlan("api"))
-  const cache = new PlanCache(load, () => now)
-  for (let i = 0; i < 100; i++) await cache.of("acct_42")
-  expect(load).toHaveBeenCalledTimes(1)
-  now = 60_001
-  await cache.of("acct_42")
-  expect(load).toHaveBeenCalledTimes(2)
+  const isUp = vi.fn(async () => now >= 30_000)
+  const status = new BankStatus(isUp, () => now)
+  silentFor(status, 5)
+  for (; now < 30_000; now += 1_000) expect(await status.isBack()).toBe(false)
+  expect(isUp).toHaveBeenCalledTimes(2)
+  expect(await status.isBack()).toBe(true)
+  expect(status.down).toBe(false)
 })
 `,
   },
   {
-    path: "warehouse/src/backfill.ts",
+    path: "apps/web/src/checkout/PaymentPending.tsx",
     added: `
-// Rebuilds ninety days of usage windows from the access logs, one day per batch so the warehouse
-// stays responsive. Every window goes through the ledger's write-once path, so a rerun is a no-op.
-import { windowsOf } from "@acme/aggregator"
-import { writeWindow } from "@acme/ledger"
-import { readDay } from "./access-logs.ts"
+import { useQuery } from "@tanstack/react-query"
+import { api, type OrderStatus } from "../api/orders.ts"
+import { formatMoney } from "../format.ts"
+import { PaymentResult } from "./PaymentResult.tsx"
 
-const DAYS = 90
-const DAY_MS = 24 * 60 * 60 * 1000
-
-export async function backfill(until: Date, progress: (day: string, windows: number) => void) {
-  const last = Date.UTC(until.getUTCFullYear(), until.getUTCMonth(), until.getUTCDate())
-  for (let n = DAYS; n >= 1; n--) {
-    const day = new Date(last - n * DAY_MS).toISOString().slice(0, 10)
-    const windows = windowsOf(await readDay(day))
-    for (const window of windows) await writeWindow({ ...window, state: "closed" })
-    progress(day, windows.length)
-  }
-}
-`,
+const WORDS = {
+  confirming: {
+    title: "We are confirming your payment",
+    text: "Your bank is taking longer than usual. Please do not pay again.",
   },
-  {
-    path: "warehouse/src/access-logs.ts",
-    added: `
-// One day of billable requests from the access logs, as meter events. Each line carries the request
-// id, so a retry logged twice is one event and the replay keys windows as the live meter does.
-import type { MeterEvent } from "@acme/gateway"
-import { warehouse } from "./client.ts"
-
-export async function readDay(day: string): Promise<MeterEvent[]> {
-  const rows = await warehouse.query<AccessLogRow>(
-    "select distinct on (request_id) request_id, account_id, route, region, started_at" +
-      " from access_log where log_date = $1 and billable and status < 500",
-    [day],
-  )
-  return rows.map((row) => ({
-    key: row.request_id,
-    account: row.account_id,
-    meter: row.route,
-    region: row.region,
-    at: Date.parse(row.started_at),
-  }))
-}
-`,
+  waiting: {
+    title: "Your order is in, the payment is pending",
+    text: "Your bank cannot be reached. We charge you once it is back.",
   },
-  {
-    path: "warehouse/src/parity.ts",
-    added: `
-// The counted-again days against what was really invoiced: per account and meter, the units the access
-// logs give against the units behind the sent invoice. The comparison passes within 0.1 %.
-import { windowsOf } from "@acme/aggregator"
-import { invoiced } from "@acme/invoicing"
-import { readDay } from "./access-logs.ts"
-
-export type ParityRow = { account: string; meter: string; live: number; replayed: number; drift: number }
-
-function unitsBy(windows: { account: string; meter: string; units: number }[]): Map<string, number> {
-  const units = new Map<string, number>()
-  for (const w of windows) units.set(w.account + "/" + w.meter, (units.get(w.account + "/" + w.meter) ?? 0) + w.units)
-  return units
 }
 
-export async function parityOn(day: string): Promise<ParityRow[]> {
-  const live = unitsBy(await invoiced.unitsOn(day))
-  const replayed = unitsBy(windowsOf(await readDay(day)))
-  return [...live].map(([key, units]) => {
-    const [account = "", meter = ""] = key.split("/")
-    const again = replayed.get(key) ?? 0
-    return { account, meter, live: units, replayed: again, drift: Math.abs(again - units) / units }
+/** What the customer sees while the bank is silent. It turns into the result by itself. */
+export function PaymentPending({ order }: { order: number }) {
+  const status = useQuery({
+    queryKey: ["order-status", order],
+    queryFn: () => api.get<OrderStatus>(\`/orders/\${order}/status\`),
+    refetchInterval: ({ state }) => (state.data?.done ? false : 2_000),
   })
-}
-
-export const passes = (rows: ParityRow[]): boolean => rows.every((row) => row.drift <= 0.001)
-`,
-  },
-  {
-    path: "tests/warehouse/backfill.test.ts",
-    added: `
-import { beforeEach, expect, test } from "vitest"
-import { backfill } from "../../warehouse/src/backfill.ts"
-import { ledger, logsFor, resetAll } from "../fixtures/warehouse.ts"
-
-const today = new Date("2026-10-07T12:00:00Z")
-
-beforeEach(resetAll)
-
-test("the backfill reads ninety days, one day per batch", async () => {
-  const days: string[] = []
-  await backfill(today, (day) => days.push(day))
-  expect(days).toHaveLength(90)
-  expect([days[0], days.at(-1)]).toEqual(["2026-07-09", "2026-10-06"])
-})
-
-test("running the backfill twice writes each window once", async () => {
-  logsFor("2026-10-06", [{ request_id: "req_1", account_id: "acct_42", route: "requests" }])
-  await backfill(today, () => {})
-  await backfill(today, () => {})
-  expect(ledger.writes()).toHaveLength(1)
-})
-`,
-  },
-  {
-    path: "tests/billing/parity.test.ts",
-    added: `
-import { expect, test } from "vitest"
-import { parityOn, passes } from "../../warehouse/src/parity.ts"
-import { seedDay } from "../fixtures/warehouse.ts"
-
-test("a replayed day within 0.1 % of the real invoice passes", async () => {
-  seedDay("2026-10-06", { live: 1_000_000, logged: 1_000_700 })
-  expect(passes(await parityOn("2026-10-06"))).toBe(true)
-})
-
-test("a replayed day 0.2 % off fails", async () => {
-  seedDay("2026-10-06", { live: 1_000_000, logged: 998_000 })
-  expect(passes(await parityOn("2026-10-06"))).toBe(false)
-})
-`,
-  },
-  {
-    path: "services/billing/src/usage-api.ts",
-    added: `
-// The customer's usage API: use this cycle per meter against the plan limit, and the limits they save.
-import type { Router } from "./http.ts"
-import { usageThisCycle } from "./ledger-client.ts"
-import { limitOf, overagePrice, saveLimit } from "./limits.ts"
-
-export function usageRoutes(router: Router): void {
-  router.get("/v1/usage", async (req) => {
-    const account = req.auth.account
-    const used = await usageThisCycle(account.id)
-    const meters = Object.entries(used).map(([meter, units]) => {
-      const limit = limitOf(account, meter)
-      const share = limit === null ? null : units / limit
-      return { meter, used: units, limit, share, overagePrice: overagePrice(account, meter) }
-    })
-    return { cycle: account.cycle.id, meters }
-  })
-
-  router.put("/v1/limits/:meter", async (req) => {
-    await saveLimit(req.auth.account, req.params.meter, req.body.units, Date.now())
-    return { saved: true }
-  })
-}
-`,
-  },
-  {
-    path: "services/billing/src/limits.ts",
-    hunks: [
-      {
-        at: [1, 1],
-        lines: `
- import type { Account } from "./accounts.ts"
-+import { OVERAGE_CENTS_PER_THOUSAND, PLAN_LIMITS } from "./generated/plan-limits.ts"
-+import { WINDOW_MS, windowStart } from "./windows.ts"
-
--export function remaining(account: Account) {
--  return account.limit
-+/** The account's limit on a meter: its saved one once it applies, else its plan's; null for none. */
-+export function limitOf(account: Account, meter: string, now = Date.now()): number | null {
-+  const saved = account.limits[meter]
-+  if (saved !== undefined && saved.from <= now) return saved.units
-+  return PLAN_LIMITS[account.plan]?.[meter] ?? null
- }
-+
-+/** A limit saved mid-window applies from the next window, so no window is judged by two limits. */
-+export const limitFrom = (savedAt: number): number => windowStart(savedAt) + WINDOW_MS
-+
-+export const overagePrice = (account: Account, meter: string): number | null =>
-+  OVERAGE_CENTS_PER_THOUSAND[account.plan]?.[meter] ?? null
-`,
-      },
-    ],
-  },
-  {
-    path: "apps/web/src/pages/PlanAndLimits.tsx",
-    added: `
-import { useState } from "react"
-import { saveLimit, useUsage } from "../api/limits.ts"
-import { UsageBar } from "../components/UsageBar.tsx"
-
-export function PlanAndLimits() {
-  const usage = useUsage()
-  const [draft, setDraft] = useState<Record<string, string>>({})
-  if (usage.data === undefined) return <p>Loading your usage…</p>
+  const payment = status.data?.payment ?? "confirming"
+  if (payment !== "confirming" && payment !== "waiting")
+    return <PaymentResult order={order} payment={payment} />
   return (
-    <section aria-labelledby="limits-title">
-      <h1 id="limits-title">Plan and limits</h1>
-      {usage.data.meters.map((m) => (
-        <form key={m.meter} onSubmit={(e) => (e.preventDefault(), void saveLimit(m.meter, Number(draft[m.meter])))}>
-          <UsageBar usage={m} />
-          <label>
-            Monthly limit
-            <input inputMode="numeric" value={draft[m.meter] ?? String(m.limit ?? "")} onChange={(e) => setDraft({ ...draft, [m.meter]: e.target.value })} />
-          </label>
-          <button type="submit">Save limit</button>
-          <p className="hint">A new limit applies from the next five-minute window.</p>
-        </form>
-      ))}
+    <section role="status" className="payment-pending">
+      <h1>{WORDS[payment].title}</h1>
+      <p>{WORDS[payment].text}</p>
+      {status.data && (
+        <p className="order-line">
+          Order {order} · {formatMoney(status.data.totalCents, status.data.currency)}
+        </p>
+      )}
     </section>
   )
 }
 `,
   },
   {
-    path: "tests/web/plan-and-limits.test.tsx",
-    added: `
-import { fireEvent, render, screen } from "@testing-library/react"
-import { expect, test } from "vitest"
-import { PlanAndLimits } from "../../apps/web/src/pages/PlanAndLimits.tsx"
-import { requests, withUsage } from "../fixtures/web.tsx"
-
-const requestsUsed = { meter: "requests", used: 121_604, limit: 150_000, share: 0.81, overagePrice: 800 }
-
-test("the page shows use per meter against the limit", async () => {
-  render(withUsage(<PlanAndLimits />, [requestsUsed]))
-  expect(await screen.findByText("121,604 of 150,000 requests")).toBeTruthy()
-})
-
-test("saving a limit sends it for that meter", async () => {
-  render(withUsage(<PlanAndLimits />, [requestsUsed]))
-  fireEvent.change(await screen.findByLabelText("Monthly limit"), { target: { value: "200000" } })
-  fireEvent.click(screen.getByRole("button", { name: "Save limit" }))
-  expect(requests.last()).toEqual({ method: "PUT", path: "/v1/limits/requests", body: { units: 200_000 } })
-})
+    path: "apps/web/src/checkout/Checkout.tsx",
+    hunks: [
+      {
+        at: [5, 5],
+        lines: `
+ import { Basket } from "./Basket.tsx"
+ import { PayButton } from "./PayButton.tsx"
+-import { PaymentResult } from "./PaymentResult.tsx"
++import { PaymentPending } from "./PaymentPending.tsx"
 `,
+      },
+      {
+        at: [21, 21],
+        lines: `
+   const pay = useMutation({ mutationFn: () => api.pay(basket.order) })
+-  if (pay.isError) return <PayButton label="Try again" onClick={() => pay.mutate()} />
+-  if (pay.data) return <PaymentResult order={basket.order} payment={pay.data.state} />
++  // No "Try again": a lost answer does not mean a lost payment, so this page asks how it stands.
++  if (pay.data || pay.isError) return <PaymentPending order={basket.order} />
+   return (
+`,
+      },
+    ],
   },
   {
-    path: "apps/web/src/api/limits.ts",
-    added: `
-import { useQuery } from "@tanstack/react-query"
-import { api } from "./client.ts"
-
-export type MeterUsage = {
-  meter: string
-  used: number
-  limit: number | null
-  share: number | null
-  overagePrice: number | null
-}
-
-export const useUsage = () =>
-  useQuery({
-    queryKey: ["usage"],
-    queryFn: () => api.get<{ cycle: string; meters: MeterUsage[] }>("/v1/usage"),
-    refetchInterval: 60_000,
-  })
-
-export async function saveLimit(meter: string, units: number): Promise<void> {
-  if (!Number.isInteger(units) || units <= 0) throw new Error("A limit is a whole number above zero.")
-  await api.put("/v1/limits/" + encodeURIComponent(meter), { units })
-}
-`,
-  },
-  {
-    path: "services/billing/src/generated/plan-limits.ts",
-    added: `
-// Generated by scripts/rates.ts from finance/plan-limits.csv. Do not edit by hand.
-// The monthly limit per plan and meter (null: no limit), and the overage price past it.
-
-export const PLAN_LIMITS: Record<string, Record<string, number | null>> = {
-  starter: { requests: 10_000 },
-  growth: { requests: 150_000 },
-  scale: { requests: null },
-}
-
-export const OVERAGE_CENTS_PER_THOUSAND: Record<string, Record<string, number>> = {
-  starter: { requests: 950 },
-  growth: { requests: 800 },
-  scale: { requests: 640 },
-}
-`,
-  },
-  {
-    path: "tests/billing/limits.test.ts",
-    added: `
-import { expect, test } from "vitest"
-import { limitFrom, limitOf } from "../../services/billing/src/limits.ts"
-import { accountOn } from "../fixtures/accounts.ts"
-
-const savedAt = Date.parse("2026-10-07T09:02:00Z")
-
-test("without a saved limit the plan's limit applies", () => {
-  expect(limitOf(accountOn("growth"), "requests", savedAt)).toBe(150_000)
-})
-
-test("a limit saved mid-window applies from the next window", () => {
-  const account = accountOn("growth", { requests: { units: 200_000, from: limitFrom(savedAt) } })
-  expect(limitOf(account, "requests", savedAt + 60_000)).toBe(150_000)
-  expect(limitOf(account, "requests", Date.parse("2026-10-07T09:05:00Z"))).toBe(200_000)
-})
-`,
-  },
-  {
-    path: "services/billing/src/alerts.ts",
-    added: `
-// Limit alerts at 80 % and at 100 % of a meter's limit, each at most once per billing cycle. The
-// 100 % alert names the overage price, so the customer knows what further use costs.
-import type { Account } from "./accounts.ts"
-import { alertEmail } from "./alert-email.ts"
-import { limitOf, overagePrice } from "./limits.ts"
-import { mailer } from "./mailer.ts"
-
-export const THRESHOLDS = [0.8, 1] as const
-
-export type SentAlerts = { claim(key: string): Promise<boolean> }
-
-export async function checkAlerts(account: Account, meter: string, used: number, sent: SentAlerts) {
-  const limit = limitOf(account, meter)
-  if (limit === null) return
-  for (const threshold of THRESHOLDS) {
-    if (used < limit * threshold) continue
-    // The key holds the cycle, so a threshold alerts once per cycle however often it is crossed.
-    if (!(await sent.claim([account.id, meter, account.cycle.id, threshold].join(":")))) continue
-    const overage = threshold === 1 ? overagePrice(account, meter) : null
-    await mailer.send(alertEmail({ account, meter, used, limit, threshold, overage }))
-  }
-}
-`,
-  },
-  {
-    path: "services/billing/src/alert-email.ts",
-    added: `
-import type { Account } from "./accounts.ts"
-import { formatCents, formatUnits } from "./format.ts"
-
-type Alert = {
-  account: Account
-  meter: string
-  used: number
-  limit: number
-  threshold: number
-  overage: number | null
-}
-
-export function alertEmail(a: Alert): Email {
-  const subject = "You have used " + Math.round(a.threshold * 100) + " % of your " + a.meter + " limit"
-  const used = formatUnits(a.used) + " of " + formatUnits(a.limit) + " " + a.meter
-  const next =
-    a.overage === null
-      ? "You can raise the limit on the Plan and limits page."
-      : "Further use is billed at " + formatCents(a.overage) + " per thousand " + a.meter + "."
-  const text = ["Your account " + a.account.name + " has used " + used + " this cycle.", next]
-  return { to: a.account.billingContact, subject, text: text.join("\\n\\n") }
-}
-`,
-  },
-  {
-    path: "apps/web/src/components/LimitAlert.tsx",
-    added: `
-import type { MeterUsage } from "../api/limits.ts"
-import { formatCents } from "../format.ts"
-
-/** The alert above a meter at 80 % or at 100 % of its limit; nothing below 80 %. */
-export function LimitAlert({ usage }: { usage: MeterUsage }) {
-  if (usage.share === null || usage.share < 0.8) return null
-  if (usage.share < 1)
-    return (
-      <p role="status" className="alert">
-        You have used {Math.floor(usage.share * 100)} % of your {usage.meter} limit.
-      </p>
-    )
-  return (
-    <p role="status" className="alert alert-full">
-      You have reached your {usage.meter} limit.
-      {usage.overagePrice === null
-        ? null
-        : " Further use costs " + formatCents(usage.overagePrice) + " per thousand."}
-    </p>
-  )
-}
-`,
-  },
-  {
-    path: "apps/web/src/components/UsageBar.tsx",
+    path: "services/checkout/src/order-status.ts",
     hunks: [
       {
         at: [1, 1],
         lines: `
- import type { MeterUsage } from "../api/limits.ts"
- import { formatUnits } from "../format.ts"
-+import { LimitAlert } from "./LimitAlert.tsx"
++import { type Attempt, payments } from "@acme/payments"
++import { sql } from "./db.ts"
+ import { orders } from "./orders.ts"
 
- export function UsageBar({ usage }: { usage: MeterUsage }) {
-   const { meter, used, limit } = usage
-+  const near = usage.share !== null && usage.share >= 0.8
-   return (
--    <div className="usage-bar">
-+    <div className={near ? "usage-bar usage-bar-near" : "usage-bar"}>
-+      <LimitAlert usage={usage} />
-       <span>
-         {formatUnits(used)} of {limit === null ? "no limit" : formatUnits(limit)} {meter}
-       </span>
--      <meter min={0} max={limit ?? used} value={used} />
-+      <meter min={0} max={limit ?? used} value={used} high={limit === null ? undefined : limit * 0.8} />
-     </div>
-   )
++/** A payment's state in the customer's words. */
++const shown = (state: Attempt["state"] | undefined) => {
++  if (state === "parked") return "waiting"
++  return state === "created" || state === "sent" || state === "unknown" ? "confirming" : state
++}
++
+ export async function orderStatus(id: number) {
+   const order = await orders.read(id)
+-  return { order: id, payment: order.paidAt === null ? "declined" : "paid", done: true }
++  const attempt = await payments.latest(sql, id)
++  const paidBefore = order.paidAt === null ? "declined" : "paid"
++  return {
++    order: id,
++    totalCents: order.totalCents,
++    currency: order.currency,
++    payment: shown(attempt?.state) ?? paidBefore,
++    done: attempt === undefined || attempt.settledAt !== null,
++  }
  }
 `,
       },
     ],
   },
   {
-    path: "tests/billing/alerts.test.ts",
+    path: "services/payments/src/bank-message.ts",
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
+-// The bank's messages about charges.
+-import { orders } from "./orders.ts"
++// The bank's messages about charges. One may come before the answer to the charge, or twice, and
++// settle() closes the payment once in every order.
++import { settle } from "./attempts.ts"
++import type { BankMessage } from "./generated/bank-api.ts"
++import { log } from "./log.ts"
++import { orders } from "./orders.ts"
+
+-export async function onBankMessage(message: { type: string; data: { order: number } }) {
+-  if (message.type === "charge.succeeded") await orders.markPaid(message.data.order)
++export async function onBankMessage({ type, created, data }: BankMessage): Promise<void> {
++  // Until every order pays with a key: a charge without one is matched by its bank id.
++  if (data.key === null) return orders.markPaidByCharge(data.id)
++  const first = await settle(data.key, {
++    state: type === "charge.succeeded" ? "paid" : "declined",
++    id: data.id,
++    // The day it was paid, not the day we heard of it: the accounts close at midnight.
++    at: new Date(created * 1000),
++  })
++  if (!first) log.info("payment.message-again", { key: data.key })
+ }
+`,
+      },
+    ],
+  },
+  {
+    path: "tests/payments/bank-message.test.ts",
     added: `
 import { beforeEach, expect, test } from "vitest"
-import { checkAlerts } from "../../services/billing/src/alerts.ts"
-import { accountOn, mailbox, memorySent } from "../fixtures/accounts.ts"
+import { onBankMessage } from "../../services/payments/src/bank-message.ts"
+import { charge } from "../../services/payments/src/charge.ts"
+import { bank, paidMessage, resetBank } from "../fixtures/bank.ts"
+import { attemptsOf, confirmations, newPayment, silentPayment } from "../fixtures/orders.ts"
 
-const account = accountOn("growth", { requests: { units: 150_000, from: 0 } })
+beforeEach(resetBank)
 
-beforeEach(mailbox.clear)
-
-test("crossing 80 % sends one alert per cycle", async () => {
-  const sent = memorySent()
-  await checkAlerts(account, "requests", 121_604, sent)
-  await checkAlerts(account, "requests", 130_000, sent)
-  expect(mailbox.subjects()).toEqual(["You have used 80 % of your requests limit"])
+test("the message closes a payment that never got an answer", async () => {
+  const { order, attempt } = await silentPayment()
+  await onBankMessage(paidMessage(attempt))
+  expect(await attemptsOf(order)).toMatchObject([{ state: "paid" }])
 })
 
-test("the 100 % alert names the overage price", async () => {
-  await checkAlerts(account, "requests", 150_000, memorySent())
-  expect(mailbox.last()?.text).toContain("Further use is billed at $8.00 per thousand requests.")
+test("a message that overtakes the answer closes the payment once", async () => {
+  const { order, attempt } = await newPayment()
+  // The bank reports the charge while we still wait for the answer to it.
+  bank.onCharge(() => onBankMessage(paidMessage(attempt)))
+  expect(await charge(attempt, order)).toBe("paid")
+  expect(await confirmations(order)).toHaveLength(1)
+})
+
+test("the second message finds the payment closed", async () => {
+  const { order, attempt } = await silentPayment()
+  const message = paidMessage(attempt)
+  await Promise.all([onBankMessage(message), onBankMessage(message)])
+  expect(await confirmations(order)).toHaveLength(1)
+})
+
+test("a message at midnight UTC counts for the day it was paid", async () => {
+  const { order, attempt } = await silentPayment()
+  const created = Date.parse("2026-11-30T23:59:59Z") / 1000
+  await onBankMessage({ ...paidMessage(attempt), created })
+  const [paid] = await attemptsOf(order)
+  expect(paid?.settledAt?.toISOString()).toBe("2026-11-30T23:59:59.000Z")
 })
 `,
   },
   {
-    path: "services/gateway/src/request-cap.ts",
+    path: "tests/payments/worker.test.ts",
     added: `
-// The end of the extra: 50 % above an account's limit the gateway answers 429 until the month ends.
-// The count is the last five-minute total, so no request waits for a lookup.
-import type { Usage } from "./usage-cache.ts"
+import { beforeEach, expect, test } from "vitest"
+import { attemptFor, claimOpen, markSent } from "../../services/payments/src/attempts.ts"
+import { sql } from "../../services/payments/src/db.ts"
+import { tick } from "../../services/payments/src/worker.ts"
+import { bank, resetBank } from "../fixtures/bank.ts"
+import { attemptsOf, later, orderOver, silentPayment } from "../fixtures/orders.ts"
 
-const EXTRA = 1.5
+beforeEach(resetBank)
 
-export function overCap(usage: Usage): boolean {
-  return usage.limit !== null && usage.used >= usage.limit * EXTRA
-}
+test("the next worker asks about the charge of one that died", async () => {
+  const order = await orderOver(8_400)
+  const attempt = await sql.begin((tx) => attemptFor(tx, order))
+  await markSent(attempt)
+  // The bank took the money, and the worker was killed before it could write that down.
+  bank.hasTaken({ key: attempt.key, amount: 8_400, currency: "EUR" })
+  await later("16 seconds")
+  await tick()
+  expect(bank.charges).toHaveLength(0)
+  expect(await attemptsOf(order)).toMatchObject([{ state: "paid" }])
+})
 
-export const refused = (usage: Usage): Response =>
-  Response.json(
-    { error: "too_many_requests", limit: usage.limit, used: usage.used, resets: usage.monthEnds },
-    { status: 429, headers: { "retry-after": String(usage.secondsLeft) } },
-  )
-`,
-  },
-  {
-    path: "services/ledger/src/invoice-lines.ts",
-    hunks: [
-      {
-        at: [12, 12],
-        lines: `
- export type UsageLine = {
-   kind: "usage"
-   meter: string
-   units: number
-+  /** The ledger keys of the usage windows this line bills. */
-+  windows: string[]
- }
-`,
-      },
-      {
-        at: [40, 42],
-        lines: `
- /** Turns a cycle's usage entries into invoice lines, one per meter. */
- export function usageLinesOf(entries: UsageEntry[]): UsageLine[] {
--  const units = new Map<string, number>()
--  for (const e of entries) units.set(e.meter, (units.get(e.meter) ?? 0) + e.units)
--  return [...units].map(([meter, total]) => ({ kind: "usage", meter, units: total }))
-+  const byMeter = new Map<string, UsageLine>()
-+  for (const e of entries) {
-+    const line = byMeter.get(e.meter) ?? { kind: "usage", meter: e.meter, units: 0, windows: [] }
-+    line.units += e.units
-+    // The line keeps the key of every window it bills, so it traces back to them.
-+    line.windows.push(e.key)
-+    byMeter.set(e.meter, line)
-+  }
-+  return [...byMeter.values()]
- }
-`,
-      },
-    ],
-  },
-  {
-    path: "apps/admin/src/invoices/InvoiceLine.tsx",
-    hunks: [
-      {
-        at: [1, 1],
-        lines: `
- import type { InvoiceLine } from "@acme/billing"
-+import { useState } from "react"
- import { formatCents } from "../format.ts"
-+import { LineWindows } from "./LineWindows.tsx"
-`,
-      },
-      {
-        at: [9, 11],
-        lines: `
- export function InvoiceLineRow({ line }: { line: InvoiceLine }) {
-+  const [open, setOpen] = useState(false)
-   return (
--    <tr>
--      <td>{line.description}</td>
--      <td className="num">{formatCents(line.amount)}</td>
--    </tr>
-+    <>
-+      <tr>
-+        <td>{line.description}</td>
-+        <td className="num">{formatCents(line.amount)}</td>
-+        <td>
-+          {line.kind === "usage" ? (
-+            <button type="button" onClick={() => setOpen(!open)}>
-+              {open ? "Hide windows" : "Show windows"}
-+            </button>
-+          ) : null}
-+        </td>
-+      </tr>
-+      {open && line.kind === "usage" ? <LineWindows windows={line.windows} /> : null}
-+    </>
-   )
- }
-`,
-      },
-    ],
-  },
-  {
-    path: "apps/admin/src/invoices/LineWindows.tsx",
-    added: `
-import { useQuery } from "@tanstack/react-query"
-import { api } from "../api.ts"
-import { formatUnits } from "../format.ts"
+test("two workers never take the same payment", async () => {
+  for (let i = 0; i < 20; i++) await silentPayment()
+  await later("3 seconds")
+  const [one, two] = await Promise.all([claimOpen(20), claimOpen(20)])
+  const keys = [...one, ...two].map(({ key }) => key)
+  expect(keys).toHaveLength(20)
+  expect(new Set(keys).size).toBe(20)
+})
 
-/** The usage windows behind one invoice line: start, region and units, as the ledger wrote them. */
-export function LineWindows({ windows }: { windows: string[] }) {
-  const rows = useQuery({ queryKey: ["windows", windows], queryFn: () => api.ledgerWindows(windows) })
-  if (rows.data === undefined) return <tr><td colSpan={3}>Loading {windows.length} windows…</td></tr>
-  return (
-    <tr className="line-windows">
-      <td colSpan={3}>
-        <table aria-label="Usage windows behind this line">
-          <thead>
-            <tr><th>Window start (UTC)</th><th>Region</th><th className="num">Units</th></tr>
-          </thead>
-          <tbody>
-            {rows.data.map((w) => (
-              <tr key={w.key}><td>{w.start}</td><td>{w.region}</td><td className="num">{formatUnits(w.units)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </td>
-    </tr>
-  )
-}
-`,
-  },
-  {
-    path: "tests/ledger/invoice-lines.test.ts",
-    added: `
-import { expect, test } from "vitest"
-import { usageLinesOf } from "../../services/ledger/src/invoice-lines.ts"
-
-const nine = "acct_42:requests:eu-west-1:1791363600000"
-const nineFive = "acct_42:requests:eu-west-1:1791363900000"
-const embed = "acct_42:storage:eu-west-1:1791363600000"
-const entry = (key: string, units: number) =>
-  ({ key, account: "acct_42", meter: key.split(":")[1] ?? "", units, windowStart: "" })
-
-test("each invoice line lists the windows it bills", () => {
-  const lines = usageLinesOf([entry(nine, 120), entry(nineFive, 80), entry(embed, 40)])
-  expect(lines).toEqual([
-    { kind: "usage", meter: "requests", units: 200, windows: [nine, nineFive] },
-    { kind: "usage", meter: "storage", units: 40, windows: [embed] },
-  ])
+test("a worker that was too slow may not charge any more", async () => {
+  await silentPayment()
+  await later("3 seconds")
+  const [slow] = await claimOpen(1)
+  await later("3 seconds")
+  const [fast] = await claimOpen(1)
+  expect(fast?.key).toBe(slow?.key)
+  expect(slow && (await markSent(slow))).toBe(false)
 })
 `,
   },
   {
-    path: "tests/admin/line-windows.test.tsx",
-    added: `
-import { fireEvent, render, screen } from "@testing-library/react"
-import { expect, test } from "vitest"
-import { InvoiceLineRow } from "../../apps/admin/src/invoices/InvoiceLine.tsx"
-import { inTable, withLedger } from "../fixtures/admin.tsx"
-
-const usage = { kind: "usage" as const, description: "Requests, October", amount: 110_656, meter: "requests", units: 138_320, windows: ["w1", "w2"] }
-const seats = { kind: "seats" as const, description: "12 seats", amount: 36_000 }
-
-test("Show windows lists the windows behind a usage line", async () => {
-  render(withLedger(inTable(<InvoiceLineRow line={usage} />)))
-  fireEvent.click(screen.getByRole("button", { name: "Show windows" }))
-  const table = await screen.findByRole("table", { name: "Usage windows behind this line" })
-  expect(table.querySelectorAll("tbody tr")).toHaveLength(2)
-})
-
-test("a seat line has no windows to show", () => {
-  render(withLedger(inTable(<InvoiceLineRow line={seats} />)))
-  expect(screen.queryByRole("button", { name: "Show windows" })).toBeNull()
-})
-`,
-  },
-  {
-    path: "services/billing/src/pricing.ts",
+    path: "services/payments/src/routes.ts",
     hunks: [
       {
         at: [1, 1],
         lines: `
- import type { Account, Plan } from "./accounts.ts"
-+import { USAGE_RATES } from "./generated/usage-rates.ts"
- import type { Cents, InvoiceLine } from "./invoice.ts"
-`,
-      },
-      {
-        at: [86, 87],
-        lines: `
-   return lines
- }
+ import type { Router } from "./http.ts"
+ import { onBankMessage } from "./bank-message.ts"
++import { askForSupport, paymentHistory } from "./payment-steps.ts"
++import { secrets } from "./secrets.ts"
++import { isFromBank } from "./signature.ts"
++import { requireRole } from "./staff.ts"
+
+ export function paymentRoutes(router: Router): void {
+   router.post("/bank/messages", async (req) => {
+-    await onBankMessage(await req.json())
++    // The signature covers the bytes as they came, so they are read before they are parsed.
++    const body = await req.text()
++    if (!isFromBank(body, req.headers.get("bank-signature"), secrets.bankMessages))
++      return new Response("Unknown sender", { status: 401 })
++    await onBankMessage(JSON.parse(body))
+     return new Response(null, { status: 204 })
+   })
 +
-+/** Prices a cycle's usage on one meter at the published tiers, after the plan's free allowance. */
-+export function priceUsage(units: number, meter: string, plan: Plan): Cents {
-+  const tiers = USAGE_RATES[plan.id]?.[meter]
-+  if (tiers === undefined) throw new Error("No usage rates for " + plan.id + " / " + meter)
-+  let left = Math.max(0, units - plan.allowance(meter))
-+  let cents = 0
-+  for (const tier of tiers) {
-+    const inTier = Math.min(left, tier.upTo - tier.from)
-+    cents += (inTier * tier.centsPerThousand) / 1000
-+    left -= inTier
-+  }
-+  return cents
-+}
-`,
-      },
-    ],
-  },
-  {
-    path: "services/billing/src/generated/usage-rates.ts",
-    added: `
-// Generated by scripts/rates.ts from finance/usage-rates.csv. Do not edit by hand.
-// Tiers in cents per thousand units, per plan and meter.
-
-export type UsageTier = { from: number; upTo: number; centsPerThousand: number }
-
-export const USAGE_RATES: Record<string, Record<string, UsageTier[]>> = {
-  growth: {
-    requests: [
-      { from: 0, upTo: 1_000_000, centsPerThousand: 800 },
-      { from: 1_000_000, upTo: Number.POSITIVE_INFINITY, centsPerThousand: 640 },
-    ],
-  },
-  scale: {
-    requests: [{ from: 0, upTo: Number.POSITIVE_INFINITY, centsPerThousand: 640 }],
-  },
-}
-`,
-  },
-  {
-    path: "services/billing/src/outbox.ts",
-    hunks: [
-      {
-        at: [52, 52],
-        lines: `
- /** Queues an invoice for Stripe; the worker sends it once, with the invoice id as idempotency key. */
- export async function enqueue(tx: Tx, invoice: Invoice): Promise<void> {
--  await tx.insert("invoice_outbox", { id: invoice.id, body: toStripe(invoice), state: "pending" })
-+  await tx.insert("invoice_outbox", {
-+    id: invoice.id,
-+    body: toStripe(invoice),
-+    state: "pending",
-+    // Usage lines ride on the invoice's own row, so an invoice and its usage reach Stripe together.
-+    usageLines: invoice.lines.filter((line) => line.kind === "usage").length,
++  router.get("/orders/:id/payment", async (req) => {
++    requireRole(req, "support")
++    return Response.json(await paymentHistory(Number(req.params.id)))
 +  })
- }
 +
-+export const usageLineToStripe = (line: UsageLine): StripeLineItem => ({
-+  price: line.stripePrice,
-+  quantity: line.units,
-+  metadata: { meter: line.meter, period: line.period },
-+})
-`,
-      },
-    ],
-  },
-  {
-    path: "services/invoicing/src/proration.ts",
-    hunks: [
-      {
-        at: [20, 20],
-        lines: `
- /** The share of a cycle a plan was active, in days. */
- export const activeShare = (from: Date, to: Date, cycle: Cycle): number =>
-   daysBetween(from, to) / cycle.days
-
--export function prorate(line: InvoiceLine, share: number): InvoiceLine {
--  return { ...line, amount: line.amount * share }
--}
-+/**
-+ * A mid-cycle plan change: each period is priced at its own plan's tiers, with the free allowance
-+ * prorated, and rounded to the cent per line, half up, as the seat invoices are.
-+ */
-+export function prorateUsage(periods: PlanPeriod[], cycle: Cycle): UsageLine[] {
-+  return periods.map((period) => {
-+    const plan = withAllowanceShare(period.plan, activeShare(period.from, period.to, cycle))
-+    const cents = priceUsage(period.units, period.meter, plan)
-+    return { kind: "usage", meter: period.meter, units: period.units, amount: roundHalfUpToCent(cents) }
-+  })
-+}
-`,
-      },
-    ],
-  },
-  {
-    path: "tests/billing/pricing.test.ts",
-    added: `
-import { expect, test } from "vitest"
-import { priceUsage } from "../../services/billing/src/pricing.ts"
-import { growthPlan } from "../fixtures/plans.ts"
-
-// The expected amounts are worked out by hand from the published tiers, not read from the table.
-test("usage inside the free allowance costs nothing", () => {
-  expect(priceUsage(10_000, "requests", growthPlan({ allowance: 10_000 }))).toBe(0)
-})
-
-test("usage across a tier boundary is priced in both tiers", () => {
-  // 1,000,000 at $8.00 per thousand, then 500,000 at $6.40 per thousand
-  expect(priceUsage(1_500_000, "requests", growthPlan({ allowance: 0 }))).toBe(1_120_000)
-})
-`,
-  },
-  {
-    path: "tests/invoicing/proration.test.ts",
-    added: `
-import { expect, test } from "vitest"
-import { prorateUsage } from "../../services/invoicing/src/proration.ts"
-import { october, period } from "../fixtures/cycles.ts"
-
-test("a mid-cycle upgrade bills each period at its own plan's tiers", () => {
-  const lines = prorateUsage(
-    [
-      period("growth", "2026-10-01", "2026-10-16", 600_000),
-      period("scale", "2026-10-16", "2026-11-01", 900_000),
-    ],
-    october,
-  )
-  expect(lines.map((line) => line.amount)).toEqual([24_000, 27_000])
-})
-
-test("each line is rounded to the cent", () => {
-  const [line] = prorateUsage([period("growth", "2026-10-01", "2026-10-02", 1_234)], october)
-  expect(line?.amount).toBe(49)
-})
-`,
-  },
-  {
-    path: "services/invoicing/src/build-invoice.ts",
-    hunks: [
-      {
-        at: [31, 31],
-        lines: `
- export async function buildInvoice(account: Account, cycle: Cycle): Promise<Invoice> {
--  const lines = [...seatLines(account, cycle), ...(await usageLines(account, cycle))]
--  return { account: account.id, cycle: cycle.id, lines }
-+  const seats = seatLines(account, cycle)
-+  // Seat accounts never take the usage path: their invoice stays the one they know, line for line.
-+  if (account.billingMode === "seats") return invoiceOf(account, cycle, seats)
-+  return invoiceOf(account, cycle, [...seats, ...(await usageLines(account, cycle))])
- }
-+
-+const invoiceOf = (account: Account, cycle: Cycle, lines: InvoiceLine[]): Invoice => ({
-+  account: account.id,
-+  cycle: cycle.id,
-+  lines,
-+})
-`,
-      },
-    ],
-  },
-  {
-    path: "services/billing/src/accounts.ts",
-    hunks: [
-      {
-        at: [8, 8],
-        lines: `
- export type Account = {
-   id: string
-   name: string
-   plan: PlanId
-   seats: number
-+  /** How the account pays. Every account stays on seats until Finance moves it at renewal. */
-+  billingMode: BillingMode
- }
-+
-+export type BillingMode = "seats" | "usage"
-
- export function accountFrom(row: AccountRow): Account {
--  return { id: row.id, name: row.name, plan: row.plan_id, seats: row.seats }
-+  return {
-+    id: row.id,
-+    name: row.name,
-+    plan: row.plan_id,
-+    seats: row.seats,
-+    billingMode: row.billing_mode ?? "seats",
-+  }
- }
-`,
-      },
-    ],
-  },
-  {
-    path: "tests/invoicing/seat-invoices.test.ts",
-    added: `
-import { readFile } from "node:fs/promises"
-import { expect, test } from "vitest"
-import { buildInvoice } from "../../services/invoicing/src/build-invoice.ts"
-import { renderInvoiceText } from "../../services/invoicing/src/render.ts"
-import { seatAccounts, september, spyOnLedger } from "../fixtures/seat-accounts.ts"
-
-// Last month's seat invoices, as Stripe received them, are the reference: byte for byte.
-for (const account of seatAccounts) {
-  test("the seat invoice of " + account.name + " is unchanged", async () => {
-    const invoice = await buildInvoice(account, september)
-    const reference = await readFile("tests/fixtures/invoices/" + account.id + "-2026-09.txt", "utf8")
-    expect(renderInvoiceText(invoice)).toBe(reference)
-  })
-}
-
-test("a seat account never reads the usage ledger", async () => {
-  const ledger = spyOnLedger()
-  await buildInvoice(seatAccounts[0], september)
-  expect(ledger.reads).toBe(0)
-})
-`,
-  },
-  {
-    path: "tests/fixtures/seat-accounts.ts",
-    added: `
-// Three seat accounts as production holds them, and September, the cycle their reference invoices
-// were sent for. The references live next to this file, as Stripe received them.
-import type { Account } from "../../services/billing/src/accounts.ts"
-import { ledgerClient } from "../../services/invoicing/src/ledger-client.ts"
-import { cycleOf } from "./cycles.ts"
-
-const seatAccount = (id: string, name: string, seats: number): Account =>
-  ({ id, name, plan: "team", seats, billingMode: "seats" }) as Account
-
-export const seatAccounts = [
-  seatAccount("acct_11", "Northwind Studio", 12),
-  seatAccount("acct_27", "Harbor Analytics", 48),
-  seatAccount("acct_63", "Juniper Health", 230),
-] as const
-
-export const september = cycleOf("2026-09-01", "2026-10-01")
-
-/** Counts the usage ledger's reads while a test runs. */
-export function spyOnLedger(): { reads: number } {
-  const spy = { reads: 0 }
-  const read = ledgerClient.usageFor
-  ledgerClient.usageFor = (...args) => (spy.reads++, read(...args))
-  return spy
-}
-`,
-  },
-  {
-    path: "apps/admin/src/accounts/billing-mode.ts",
-    hunks: [
-      {
-        at: [1, 1],
-        lines: `
--import type { Account, BillingMode } from "@acme/billing"
-+import { type Account, type BillingMode, audit } from "@acme/billing"
- import { accounts } from "../api.ts"
-+import { requireRole, type User } from "../auth.ts"
-
--export async function changeMode(account: Account, mode: BillingMode) {
--  await accounts.update(account.id, { mode })
-+/** Finance moves an account between seats and usage; the switch applies at the next renewal. */
-+export async function changeMode(actor: User, account: Account, mode: BillingMode): Promise<void> {
-+  requireRole(actor, "finance")
-+  if (account.billingMode === mode) return
-+  const effectiveAt = account.nextRenewal
-+  // One transaction: no switch is scheduled without its audit entry.
-+  await accounts.transaction(async (tx) => {
-+    await accounts.schedule(tx, account.id, { billingMode: mode, effectiveAt })
-+    await audit.write(tx, {
-+      actor: actor.id,
-+      action: "billing-mode.switch",
-+      account: account.id,
-+      from: account.billingMode,
-+      to: mode,
-+      effectiveAt,
-+    })
++  router.post("/orders/:id/payment/ask", async (req) => {
++    requireRole(req, "support")
++    await askForSupport(Number(req.params.id))
++    return new Response(null, { status: 204 })
 +  })
  }
 `,
@@ -1391,277 +882,588 @@ export function spyOnLedger(): { reads: number } {
     ],
   },
   {
-    path: "apps/admin/src/accounts/BillingMode.tsx",
+    path: "services/payments/src/signature.ts",
     added: `
-import type { Account, BillingMode as Mode } from "@acme/billing"
-import { useState } from "react"
-import { switchMode } from "../api.ts"
-import { useMe } from "../auth.ts"
-import { InvoicePreview } from "./InvoicePreview.tsx"
+// Whether a message comes from the bank. Without this check anyone could mark an order as paid.
+import { createHmac, timingSafeEqual } from "node:crypto"
 
-export function BillingMode({ account }: { account: Account }) {
-  const finance = useMe().roles.includes("finance")
-  const [next, setNext] = useState<Mode>(account.scheduledMode ?? account.billingMode)
-  return (
-    <fieldset className="billing-mode" disabled={!finance}>
-      <legend>Account billing</legend>
-      <p>Current billing: {account.billingMode === "seats" ? "Seats" : "Usage"}</p>
-      <label>
-        Next billing cycle
-        <select value={next} onChange={(e) => setNext(e.target.value as Mode)}>
-          <option value="seats">Seats</option>
-          <option value="usage">Usage</option>
-        </select>
-      </label>
-      <InvoicePreview account={account} />
-      <button type="button" onClick={() => void switchMode(account.id, next)}>Switch at renewal</button>
-    </fieldset>
-  )
+const MAX_AGE_S = 300
+
+/** The header reads \`t=<seconds>,v1=<hex>\`; the hex signs the time and the body with our secret. */
+export function isFromBank(
+  body: string,
+  header: string | null,
+  secret: string,
+  now = Date.now() / 1000,
+): boolean {
+  const [, time, given] = /^t=(\\d+),v1=([\\da-f]{64})$/.exec(header ?? "") ?? []
+  if (time === undefined || given === undefined) return false
+  // An old message that somebody recorded must not work again.
+  if (Math.abs(now - Number(time)) > MAX_AGE_S) return false
+  const expected = createHmac("sha256", secret).update(\`\${time}.\${body}\`).digest()
+  return timingSafeEqual(expected, Buffer.from(given, "hex"))
 }
 `,
   },
   {
-    path: "apps/admin/src/accounts/InvoicePreview.tsx",
+    path: "tests/payments/signature.test.ts",
     added: `
-import type { Account } from "@acme/billing"
-import { useQuery } from "@tanstack/react-query"
-import { useState } from "react"
-import { api } from "../api.ts"
-import { formatCents } from "../format.ts"
+import { createHmac } from "node:crypto"
+import { expect, test } from "vitest"
+import { isFromBank } from "../../services/payments/src/signature.ts"
 
-/** The next cycle's seat and usage invoices side by side, so Finance sees what a switch changes. */
-export function InvoicePreview({ account }: { account: Account }) {
-  const [open, setOpen] = useState(false)
-  const previews = useQuery({
-    queryKey: ["invoice-preview", account.id],
-    queryFn: () => api.previewInvoices(account.id),
-    enabled: open,
-  })
-  if (!open) return <button type="button" onClick={() => setOpen(true)}>Preview invoices</button>
-  return (
-    <div className="invoice-preview" aria-busy={previews.data === undefined}>
-      {previews.data?.map((p) => (
-        <section key={p.mode} aria-label={p.mode === "seats" ? "Seat invoice" : "Usage invoice"}>
-          <h3>{p.mode === "seats" ? "Seats" : "Usage"}: {formatCents(p.total)}</h3>
-        </section>
-      ))}
-    </div>
-  )
+const SECRET = "test-secret"
+const NOW = 1_796_000_000
+const BODY = '{"type":"charge.succeeded","data":{"key":"7731"}}'
+
+const signed = (body: string, secret = SECRET) => {
+  const hex = createHmac("sha256", secret).update(\`\${NOW}.\${body}\`).digest("hex")
+  return \`t=\${NOW},v1=\${hex}\`
 }
+
+test("a message the bank signed is believed", () => {
+  expect(isFromBank(BODY, signed(BODY), SECRET, NOW)).toBe(true)
+})
+
+test.each([
+  ["no signature", BODY, null, NOW],
+  ["somebody else's signature", BODY, signed(BODY, "guess"), NOW],
+  ["another order in the body", BODY.replace("7731", "7732"), signed(BODY), NOW],
+  ["a message from ten minutes ago", BODY, signed(BODY), NOW + 600],
+])("%s is refused", (_, body, header, now) => {
+  expect(isFromBank(body, header, SECRET, now)).toBe(false)
+})
 `,
   },
   {
-    path: "apps/admin/src/accounts/AccountPage.tsx",
-    hunks: [
-      {
-        at: [4, 4],
-        lines: `
- import { BillingContact } from "./BillingContact.tsx"
-+import { BillingMode } from "./BillingMode.tsx"
- import { CurrentPlan } from "./CurrentPlan.tsx"
-`,
-      },
-      {
-        at: [27, 28],
-        lines: `
- export function AccountPage({ id }: { id: string }) {
--  const account = useAccount(id)
-+  // The scheduled mode comes with the account, so the field shows the next cycle's mode.
-+  const account = useAccount(id, { include: ["scheduledMode", "nextRenewal"] })
-   if (account === undefined) return <Loading />
-`,
-      },
-      {
-        at: [38, 40],
-        lines: `
-       <CurrentPlan account={account} />
-+      {/* Finance switches the billing mode here; the switch applies at the next cycle. */}
-+      <BillingMode account={account} />
-       <BillingContact account={account} />
-`,
-      },
-    ],
-  },
-  {
-    path: "services/invoicing/src/preview.ts",
+    path: "services/payments/src/payment-steps.ts",
     added: `
-// Both invoices of an account's next cycle, seats and usage, priced from the current cycle's
-// ledger. Nothing is written and nothing reaches the outbox.
-import type { Account, BillingMode } from "@acme/billing"
-import { buildInvoice } from "./build-invoice.ts"
-import { nextCycleOf } from "./cycles.ts"
+// What happened to an order's payment, step by step, in the words support reads.
+import { latest } from "./attempts.ts"
+import { bank } from "./bank-client.ts"
+import { sql } from "./db.ts"
+import { NoAnswer } from "./errors.ts"
+import { type OrderEvent, recordEvent } from "./order-events.ts"
 
-export type InvoicePreview = { mode: BillingMode; total: number; lines: InvoiceLine[] }
+export type PaymentStep = { at: string; text: string; trouble?: boolean }
+export type PaymentHistory = { steps: PaymentStep[]; lastAsked: PaymentStep | undefined }
 
-export async function previewBoth(account: Account): Promise<InvoicePreview[]> {
-  const cycle = nextCycleOf(account)
-  const priced = async (mode: BillingMode): Promise<InvoicePreview> => {
-    const invoice = await buildInvoice({ ...account, billingMode: mode }, cycle)
-    const total = invoice.lines.reduce((sum, line) => sum + line.amount, 0)
-    return { mode, total, lines: invoice.lines }
+type Words = (data: OrderEvent["data"]) => Omit<PaymentStep, "at">
+
+const FOUND: Record<string, string> = {
+  paid: "already paid",
+  declined: "declined",
+  nothing: "nothing was paid",
+  silent: "no answer",
+}
+const asked: Words = ({ key, found = "silent" }) => ({
+  text: \`Asked the bank about key \${key}: \${FOUND[found]}\`,
+  trouble: found === "silent",
+})
+
+const STEPS: Record<string, Words> = {
+  "payment.sent": ({ key }) => ({ text: \`Charge sent to the bank with key \${key}\` }),
+  "payment.unknown": () => ({ text: "No answer after 10 seconds", trouble: true }),
+  "payment.asked": asked,
+  "payment.parked": () => ({ text: "The bank is down, the order waits", trouble: true }),
+  "payment.paid": () => ({ text: "Order confirmed, no second charge" }),
+  "payment.declined": () => ({ text: "Nothing was paid", trouble: true }),
+}
+
+export async function paymentHistory(orderId: number): Promise<PaymentHistory> {
+  const events = await sql<OrderEvent[]>\`
+    select at, kind, data from order_events where order_id = \${orderId} order by at, id\`
+  const last = events.findLast(({ kind }) => kind === "support.asked")
+  return {
+    steps: events.flatMap(({ at, kind, data }) => {
+      const words = STEPS[kind]
+      return words ? [{ at: at.toISOString(), ...words(data) }] : []
+    }),
+    lastAsked: last && { at: last.at.toISOString(), ...asked(last.data) },
   }
-  return Promise.all([priced("seats"), priced("usage")])
+}
+
+/** Support asks the bank again. It only reads: what follows from an answer stays the worker's. */
+export async function askForSupport(orderId: number): Promise<void> {
+  const attempt = await latest(sql, orderId)
+  if (attempt === undefined) return
+  const found = await bank.find(attempt.key).then(
+    (charge) => charge?.state ?? "nothing",
+    (error) => {
+      if (error instanceof NoAnswer) return "silent"
+      throw error
+    },
+  )
+  await recordEvent(sql, orderId, "support.asked", { key: attempt.key, found })
 }
 `,
   },
   {
-    path: "services/billing/src/audit.ts",
+    path: "apps/admin/src/orders/PaymentSteps.tsx",
+    added: `
+import type { PaymentHistory } from "@acme/payments"
+import { useMutation, useQuery } from "@tanstack/react-query"
+import { api } from "../api.ts"
+import { formatMoney, formatTime } from "../format.ts"
+import type { Order } from "./types.ts"
+
+const OUTCOME = { paid: "Paid once", pending: "Payment pending", unpaid: "Not paid" }
+
+/** Every step of an order's payment, so support can say what happened without asking a developer. */
+export function PaymentSteps({ order }: { order: Order }) {
+  const path = \`/orders/\${order.id}/payment\`
+  const history = useQuery({
+    queryKey: ["payment", order.id],
+    queryFn: () => api.get<PaymentHistory>(path),
+  })
+  const ask = useMutation({
+    mutationFn: () => api.post(\`\${path}/ask\`),
+    onSettled: () => history.refetch(),
+  })
+  const lastAsked = history.data?.lastAsked
+  return (
+    <section aria-labelledby="payment-steps" className="card">
+      <header>
+        <h2 id="payment-steps">
+          Order {order.id} · {formatMoney(order.totalCents, order.currency)}
+        </h2>
+        <span className={\`outcome \${order.payment}\`}>{OUTCOME[order.payment]}</span>
+      </header>
+      <ol>
+        {history.data?.steps.map(({ at, text, trouble }) => (
+          <li key={at + text} className={trouble ? "trouble" : undefined}>
+            <time dateTime={at}>{formatTime(at)}</time> {text}
+          </li>
+        ))}
+      </ol>
+      <button type="button" disabled={ask.isPending} onClick={() => ask.mutate()}>
+        Ask the bank again
+      </button>
+      <small>Only asks, never charges</small>
+      {lastAsked && (
+        <p role="status">
+          Last asked at {formatTime(lastAsked.at)}. {lastAsked.text}
+        </p>
+      )}
+      {(history.isError || ask.isError) && (
+        <p role="alert">The payment could not be read. Try again.</p>
+      )}
+    </section>
+  )
+}
+`,
+  },
+  {
+    path: "apps/admin/src/orders/OrderPage.tsx",
     hunks: [
       {
-        at: [10, 10],
+        at: [3, 3],
         lines: `
- export type AuditAction =
-   | "plan.change"
-   | "seats.change"
-+  | "billing-mode.switch"
-
--export async function write(entry: AuditEntry): Promise<void> {
--  await db.insert("audit_log", entry)
-+/** Writes an audit entry in the transaction of the change it records. */
-+export async function write(tx: Tx, entry: AuditEntry): Promise<void> {
-+  if (entry.action === "billing-mode.switch" && entry.from === entry.to) {
-+    throw new Error("A billing-mode switch changes the mode.")
-+  }
-+  await tx.insert("audit_log", { ...entry, at: new Date().toISOString() })
- }
+ import { Loading } from "../Loading.tsx"
+ import { useOrder } from "../api.ts"
+ import { OrderLines } from "./OrderLines.tsx"
++import { PaymentSteps } from "./PaymentSteps.tsx"
+ import { Refunds } from "./Refunds.tsx"
+`,
+      },
+      {
+        at: [18, 19],
+        lines: `
+       <OrderLines order={order} />
+-      <p>Payment: {order.paidAt ? "paid" : "not paid"}</p>
++      <PaymentSteps order={order} />
+       <Refunds order={order} />
 `,
       },
     ],
   },
   {
-    path: "tests/admin/billing-mode.test.ts",
+    path: "tests/admin/payment-steps.test.tsx",
+    added: `
+import { fireEvent, render, screen, within } from "@testing-library/react"
+import { beforeEach, expect, test } from "vitest"
+import { PaymentSteps } from "../../apps/admin/src/orders/PaymentSteps.tsx"
+import { paymentHistory } from "../../services/payments/src/payment-steps.ts"
+import { onDay, signedInAs, withOrders } from "../fixtures/admin.tsx"
+import { bank, resetBank } from "../fixtures/bank.ts"
+import { attemptsOf, silentPayment } from "../fixtures/orders.ts"
+
+const order = { id: 7731, totalCents: 8_400, currency: "EUR", payment: "paid" as const }
+
+beforeEach(resetBank)
+
+test("support reads what happened to order 7731", async () => {
+  render(withOrders(<PaymentSteps order={order} />, await onDay("2026-11-27", order.id)))
+  const list = await screen.findByRole("list")
+  const steps = within(list).getAllByRole("listitem")
+  expect(steps.map((step) => step.textContent)).toEqual([
+    "09:41:02 Charge sent to the bank with key 7731",
+    "09:41:12 No answer after 10 seconds",
+    "09:41:14 Asked the bank about key 7731: already paid",
+    "09:41:14 Order confirmed, no second charge",
+  ])
+  expect(screen.getByText("Paid once")).toBeTruthy()
+})
+
+test("the line under the button says what the bank answered support", async () => {
+  render(withOrders(<PaymentSteps order={order} />, await onDay("2026-11-27", order.id)))
+  fireEvent.click(await screen.findByRole("button", { name: "Ask the bank again" }))
+  const line = await screen.findByRole("status")
+  expect(line.textContent).toMatch(/^Last asked at .+ key 7731: already paid$/)
+})
+
+test("asking again never charges and leaves the payment to the worker", async () => {
+  const silent = await silentPayment()
+  const support = await signedInAs("support")
+  expect((await support.post(\`/orders/\${silent.order.id}/payment/ask\`)).status).toBe(204)
+  expect(bank.charges).toHaveLength(0)
+  expect(await attemptsOf(silent.order)).toMatchObject([{ state: "unknown" }])
+  const { lastAsked } = await paymentHistory(silent.order.id)
+  expect(lastAsked?.text).toBe(\`Asked the bank about key \${silent.attempt.key}: nothing was paid\`)
+})
+
+test("only support may ask", async () => {
+  const { order: silent } = await silentPayment()
+  const customer = await signedInAs("customer")
+  expect((await customer.post(\`/orders/\${silent.id}/payment/ask\`)).status).toBe(403)
+})
+`,
+  },
+  {
+    path: "tests/web/payment-pending.test.tsx",
+    added: `
+import { render, screen } from "@testing-library/react"
+import { expect, test } from "vitest"
+import { PaymentPending } from "../../apps/web/src/checkout/PaymentPending.tsx"
+import { withOrderStatus } from "../fixtures/web.tsx"
+
+const status = { order: 7731, totalCents: 8_400, currency: "EUR", done: false }
+
+test("a silent bank shows that the payment is being confirmed, then the result", async () => {
+  const page = withOrderStatus(<PaymentPending order={7731} />, [
+    { ...status, payment: "confirming" },
+    { ...status, payment: "paid", done: true },
+  ])
+  render(page)
+  expect(await screen.findByText("We are confirming your payment")).toBeTruthy()
+  expect(screen.queryByRole("button")).toBeNull()
+  const result = await screen.findByText("Thank you, your order is paid", {}, { timeout: 3_000 })
+  expect(result).toBeTruthy()
+})
+`,
+  },
+  {
+    path: "services/payments/src/rollout.ts",
+    added: `
+// Brings the keys to the shop in steps: 5 % of the orders at first, half after a day, all after three.
+import { sql, type Tx } from "./db.ts"
+import { page } from "./on-call.ts"
+
+const STEPS = [
+  { hours: 72, share: 100 },
+  { hours: 24, share: 50 },
+  { hours: 0, share: 5 },
+]
+
+export type Rollout = { startedAt: Date; stoppedAt: Date | null }
+
+export async function rollout(tx: Tx): Promise<Rollout | undefined> {
+  const [now] = await tx<Rollout[]>\`
+    select started_at, stopped_at from rollouts where name = 'payment-keys'\`
+  return now
+}
+
+/** An order decides once, when it is saved. After that its attempt says which way it goes. */
+export function paysWithKey(orderId: number, now: Rollout | undefined, at = Date.now()): boolean {
+  if (now === undefined || now.stoppedAt !== null) return false
+  const hours = (at - now.startedAt.getTime()) / 3_600_000
+  const share = STEPS.find((step) => hours >= step.hours)?.share ?? 0
+  return orderId % 100 < share
+}
+
+/** Looks at what the bank really took. One order charged twice stops the rollout for all new ones. */
+export async function stopAtDoubleCharge(): Promise<void> {
+  const [twice] = await sql<{ orderId: number }[]>\`
+    select a.order_id from payment_attempts a
+    join bank_charges c on c.order_id = a.order_id and c.state = 'paid' and c.refunded_at is null
+    group by a.order_id having count(distinct c.id) > 1
+    limit 1\`
+  if (twice === undefined) return
+  const { count } = await sql\`
+    update rollouts set stopped_at = now() where name = 'payment-keys' and stopped_at is null\`
+  if (count === 1) await page(\`Order \${twice.orderId} was charged twice. Payment keys are off.\`)
+}
+`,
+  },
+  {
+    path: "tests/payments/rollout.test.ts",
     added: `
 import { expect, test } from "vitest"
-import { changeMode } from "../../apps/admin/src/accounts/billing-mode.ts"
-import { auditLog, scheduled, seatAccount, user } from "../fixtures/admin.ts"
+import { sql } from "../../services/payments/src/db.ts"
+import { paysWithKey, rollout, stopAtDoubleCharge } from "../../services/payments/src/rollout.ts"
+import { paidOrder, reportCharge } from "../fixtures/orders.ts"
+import { everyOrderWithKey } from "../fixtures/rollout.ts"
 
-test("Finance moves a seat account to usage at the next renewal", async () => {
-  await changeMode(user("finance"), seatAccount, "usage")
-  expect(scheduled(seatAccount.id)).toEqual({ billingMode: "usage", effectiveAt: seatAccount.nextRenewal })
+const startedAt = new Date("2026-12-07T09:00:00Z")
+const orders = Array.from({ length: 1_000 }, (_, i) => 7_000 + i)
+const withKey = (hours: number, stoppedAt: Date | null = null) =>
+  orders.filter((id) =>
+    paysWithKey(id, { startedAt, stoppedAt }, startedAt.getTime() + hours * 3_600_000),
+  ).length
+
+test("5 % pay with a key at first, half after a day, all after three days", () => {
+  expect([0, 23, 24, 71, 72].map((hours) => withKey(hours))).toEqual([50, 50, 500, 500, 1_000])
 })
 
-test("every switch leaves an audit entry", async () => {
-  await changeMode(user("finance"), seatAccount, "usage")
-  expect(auditLog.last()).toMatchObject({ action: "billing-mode.switch", from: "seats", to: "usage" })
+test("a stopped rollout gives no new order a key", () => {
+  expect(withKey(72, new Date("2026-12-08T09:00:00Z"))).toBe(0)
 })
 
-test("a support login cannot switch the billing mode", async () => {
-  await expect(changeMode(user("support"), seatAccount, "usage")).rejects.toThrow("finance")
-  expect(scheduled(seatAccount.id)).toBeUndefined()
-  expect(auditLog.last()).toBeUndefined()
+test("the first order charged twice stops it", async () => {
+  await everyOrderWithKey()
+  const order = await paidOrder()
+  await stopAtDoubleCharge()
+  expect((await sql.begin(rollout))?.stoppedAt).toBeNull()
+  await reportCharge(order, { id: "ch_second", state: "paid" })
+  await stopAtDoubleCharge()
+  expect((await sql.begin(rollout))?.stoppedAt).not.toBeNull()
 })
 `,
   },
   {
-    path: "services/gateway/src/publish.ts",
-    hunks: [
-      {
-        at: [1, 1],
-        lines: `
- import { producer } from "./kafka.ts"
--import type { MeterEvent } from "./meter.ts"
-`,
-      },
-      {
-        at: [22, 21],
-        lines: `
- export function publish(topic: string, message: Message): void {
-   producer.send({ topic, messages: [message] })
- }
--
--/** Sends a meter event straight to Kafka. meter() now sends it, and buffers it through an outage. */
--export function publishUsage(event: MeterEvent): void {
--  publish("meter-events", {
--    key: event.account,
--    value: JSON.stringify(event),
--    headers: { "x-request-id": event.key },
--  })
--}
-`,
-      },
-    ],
-  },
-  {
-    path: "services/invoicing/src/generated/flat-rates.ts",
-    deleted: `
-// Generated by scripts/rates.ts from finance/flat-rates.csv. Do not edit by hand.
+    path: "services/payments/src/wait-limit.ts",
+    added: `
+// Ends the wait of an order the bank could not take for two hours: nothing is charged and the
+// customer is told.
+import { sql, type Tx } from "./db.ts"
+import { orders } from "./orders.ts"
+import { outbox } from "./outbox.ts"
 
-export const FLAT_RATES: Record<string, number> = {
-  requests: 0.8,
-  storage: 0.05,
+export async function cancelLongWaits(): Promise<void> {
+  while (await sql.begin(cancelOne));
+}
+
+/** One order in a transaction of its own, so an order that fails holds up no other. */
+async function cancelOne(tx: Tx): Promise<boolean> {
+  const [late] = await tx<{ key: string; orderId: number }[]>\`
+    update payment_attempts set state = 'cancelled', settled_at = now()
+    where key = (
+      select a.key from payment_attempts a join orders o on o.id = a.order_id
+      where a.state = 'parked' and o.placed_at < now() - interval '2 hours'
+      order by o.placed_at limit 1
+      for update of a skip locked)
+    returning key, order_id\`
+  if (late === undefined) return false
+  await orders.cancel(tx, late.orderId, "The bank could not be reached for two hours.")
+  // Leaves with this transaction, not with the hourly emails: the customer may want to buy elsewhere.
+  await outbox.email(tx, "order-cancelled", late.orderId)
+  // A charge sent just before the bank went down may have gone through. Ask once it is back, and
+  // give the money back if so.
+  await outbox.job(tx, "refund-if-paid", { key: late.key })
+  return true
 }
 `,
   },
   {
-    path: "services/invoicing/src/flat-rate.ts",
-    deleted: `
-// Usage at one flat rate per meter, for the API pilot accounts. The tiers replace it.
-import { FLAT_RATES } from "./generated/flat-rates.ts"
-import type { UsageWindow } from "./types.ts"
+    path: "tests/payments/wait-limit.test.ts",
+    added: `
+import { beforeEach, expect, test } from "vitest"
+import { cancelLongWaits } from "../../services/payments/src/wait-limit.ts"
+import { bank, resetBank } from "../fixtures/bank.ts"
+import { mailbox, runJobs } from "../fixtures/outbox.ts"
+import { attemptsOf, later, parkedPayment } from "../fixtures/orders.ts"
 
-export function charge(window: UsageWindow): number {
-  return window.units * (FLAT_RATES[window.meter] ?? 0)
-}
-`,
-  },
-  {
-    path: "services/billing/src/index.ts",
-    hunks: [
-      {
-        at: [1, 1],
-        lines: `
- export * from "./accounts.ts"
-+export * from "./alerts.ts"
- export * from "./audit.ts"
- export * from "./limits.ts"
- export * from "./outbox.ts"
--export { priceUsage } from "./pricing.ts"
--export { priceSeats } from "./pricing.ts"
--export { charge } from "./flat-rate-bridge.ts"
-+export { priceSeats, priceUsage } from "./pricing.ts"
-+export { usageRoutes } from "./usage-api.ts"
-`,
-      },
-    ],
-  },
-  {
-    path: "tests/invoicing/flat-rate.test.ts",
-    deleted: `
-import { expect, test } from "vitest"
-import { charge } from "../../services/invoicing/src/flat-rate.ts"
+beforeEach(() => {
+  resetBank()
+  mailbox.clear()
+})
 
-test("a window is charged at its meter's flat rate", () => {
-  expect(charge({ meter: "requests", units: 1_000 })).toBe(800)
+test("an order waits two hours, not less", async () => {
+  const { order } = await parkedPayment()
+  await later("119 minutes")
+  await cancelLongWaits()
+  expect(await attemptsOf(order)).toMatchObject([{ state: "parked" }])
+})
+
+test("after two hours it is cancelled and the customer is told at once", async () => {
+  const { order } = await parkedPayment()
+  await later("121 minutes")
+  await cancelLongWaits()
+  await cancelLongWaits()
+  expect(await attemptsOf(order)).toMatchObject([{ state: "cancelled" }])
+  expect(bank.charges).toHaveLength(0)
+  expect(mailbox.to(order.email)).toMatchObject([{ template: "order-cancelled" }])
+})
+
+test("money the bank took after all is given back", async () => {
+  const { order, attempt } = await parkedPayment()
+  await later("121 minutes")
+  await cancelLongWaits()
+  bank.hasTaken({ key: attempt.key, amount: order.totalCents, currency: "EUR" })
+  await runJobs("refund-if-paid")
+  expect(bank.refunds).toMatchObject([{ key: attempt.key }])
 })
 `,
   },
   {
-    path: "tests/integration/billing.test.ts",
+    path: "services/checkout/src/cancel.ts",
     hunks: [
       {
-        at: [18, 18],
+        at: [1, 1],
         lines: `
- describe("billing end to end", () => {
--  test("a pilot account is charged the flat rate", async () => {
--    const s = await stack.start({ account: pilotAccount })
--    await s.gateway.post("/v1/messages")
--    await s.clock.advance("5m")
--    expect(await s.invoices.draft(pilotAccount.id)).toMatchObject({ total: 40 })
--  })
-+  test("a request is metered, windowed, written once and billed on the draft invoice", async () => {
-+    const s = await stack.start({ account: usageAccount })
-+    await s.gateway.post("/v1/messages", { headers: { "x-request-id": "req_e2e" } })
-+    await s.clock.advance("5m")
-+    const draft = await s.invoices.draft(usageAccount.id)
-+    const [line] = draft.lines.filter((l) => l.kind === "usage")
-+    expect(line).toMatchObject({ meter: "POST /v1/messages", units: 1 })
-+    expect(line?.windows).toHaveLength(1)
++import { payments } from "@acme/payments"
+ import { sql } from "./db.ts"
+ import { orders } from "./orders.ts"
+
+-export async function cancelOrder(id: number): Promise<void> {
+-  await orders.cancel(sql, id, "The customer cancelled.")
++/** While the bank's answer is open nobody knows if there is money to give back, so we ask first. */
++export async function cancelOrder(id: number): Promise<"cancelled" | "asking-the-bank"> {
++  return sql.begin(async (tx) => {
++    // Locks the order first: a payment that closes right now waits, then sees the cancellation.
++    await orders.cancel(tx, id, "The customer cancelled.")
++    const attempt = await payments.latest(tx, id)
++    if (attempt?.state === "paid") await orders.refund(tx, id)
++    return attempt?.settledAt === null ? "asking-the-bank" : "cancelled"
 +  })
-
-   test("a seat account's draft invoice has no usage lines", async () => {
+ }
 `,
       },
     ],
+  },
+  {
+    path: "tests/checkout/cancel.test.ts",
+    added: `
+import { beforeEach, expect, test } from "vitest"
+import { cancelOrder } from "../../services/checkout/src/cancel.ts"
+import { askBank } from "../../services/payments/src/ask-bank.ts"
+import { bank, resetBank } from "../fixtures/bank.ts"
+import { refundsOf, silentPayment } from "../fixtures/orders.ts"
+
+beforeEach(resetBank)
+
+test("a cancelled order that turns out to be paid is refunded", async () => {
+  const { order, attempt } = await silentPayment()
+  expect(await cancelOrder(order.id)).toBe("asking-the-bank")
+  bank.hasTaken({ key: attempt.key, amount: order.totalCents, currency: "EUR" })
+  await askBank(attempt)
+  expect(await refundsOf(order)).toHaveLength(1)
+})
+
+test("a cancelled order that was not paid is not charged any more", async () => {
+  const { order, attempt } = await silentPayment()
+  await cancelOrder(order.id)
+  await askBank(attempt)
+  expect(bank.charges).toHaveLength(0)
+  expect(await refundsOf(order)).toHaveLength(0)
+})
+`,
+  },
+  {
+    path: "services/payments/src/index.ts",
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
+-import { charge } from "./charge.ts"
++import { attemptFor, latest } from "./attempts.ts"
++import { charge, chargeWithoutKey } from "./charge.ts"
+ import { every } from "./every.ts"
++import { stopAtDoubleCharge } from "./rollout.ts"
++import { cancelLongWaits } from "./wait-limit.ts"
+ import { tick } from "./worker.ts"
+
+-export const payments = { charge }
++export const payments = { attemptFor, charge, chargeWithoutKey, latest }
++export type { Attempt } from "./attempts.ts"
++export type { PaymentHistory } from "./payment-steps.ts"
++export { paysWithKey, rollout } from "./rollout.ts"
+ export { paymentRoutes } from "./routes.ts"
+
+ export function startWorker(): void {
+   every("1 second", tick)
++  every("1 minute", stopAtDoubleCharge)
++  every("1 minute", cancelLongWaits)
+ }
+`,
+      },
+    ],
+  },
+  {
+    path: "services/payments/src/generated/db.ts",
+    hunks: [
+      {
+        at: [41, 41],
+        lines: `
+ export type OrderEvent = {
+   id: number
+   orderId: number
+   at: Date
+   kind: string
+   data: Record<string, string>
+ }
++
++export type PaymentAttempt = {
++  key: string
++  orderId: number
++  amountCents: number
++  state: "created" | "sent" | "unknown" | "parked" | "paid" | "declined" | "cancelled"
++  sentAt: Date
++  settledAt: Date | null
++  bankChargeId: string | null
++}
+`,
+      },
+    ],
+  },
+  {
+    path: "scripts/replay-payments.ts",
+    added: `
+// Plays a recorded month again: every payment through the new code, against a bank that answers, stays
+// silent and reports exactly when the real one did.
+import { parseArgs } from "node:util"
+import { payments } from "@acme/payments"
+import { sql } from "../services/payments/src/db.ts"
+import { RecordedBank } from "./replay/recorded-bank.ts"
+import { readMonth } from "./replay/recordings.ts"
+
+const { values } = parseArgs({ options: { month: { type: "string", default: "2026-11" } } })
+const bank = new RecordedBank()
+const count = { payments: 0, silent: 0, twice: 0, open: 0 }
+
+for await (const recorded of readMonth(values.month)) {
+  bank.play(recorded)
+  count.payments += 1
+  if (recorded.answeredAfterMs === null) count.silent += 1
+  const attempt = await sql.begin((tx) => payments.attemptFor(tx, recorded.order))
+  await payments.charge(attempt, recorded.order)
+}
+await bank.playToTheEnd()
+
+// What counts is what the bank took, not what our own table says.
+for (const taken of bank.chargesByOrder().values()) if (taken.length > 1) count.twice += 1
+count.open = (await sql\`select 1 from payment_attempts where settled_at is null\`).length
+
+console.table(count)
+process.exitCode = count.twice === 0 && count.open === 0 ? 0 : 1
+`,
+  },
+  {
+    path: "tests/payments/replay.test.ts",
+    added: `
+import { expect, test } from "vitest"
+import { RecordedBank } from "../../scripts/replay/recorded-bank.ts"
+import { blackFriday } from "../fixtures/recordings.ts"
+
+test("the recorded bank repeats what the real one did on Black Friday", async () => {
+  const bank = new RecordedBank()
+  for (const payment of blackFriday) bank.play(payment)
+  await bank.playOldRetries()
+  const twice = [...bank.chargesByOrder().values()].filter((taken) => taken.length > 1)
+  // Without this the replay could pass against a bank that never goes silent.
+  expect(twice).toHaveLength(61)
+})
+`,
   },
 ]
 
@@ -1672,7 +1474,7 @@ const linesOf = (text: string): string[] => text.replace(/^\n/, "").replace(/\n$
 const marked = (hunk: Hunk): string[] =>
   linesOf(hunk.lines).map((line) => (line === "" ? " " : line))
 
-type Drawn = { status: "A" | "M" | "D"; headers: string[]; body: string[] }
+type Drawn = { status: "A" | "M"; headers: string[]; body: string[] }
 
 function drawn(change: Change): Drawn {
   if ("added" in change) {
@@ -1681,14 +1483,6 @@ function drawn(change: Change): Drawn {
       status: "A",
       headers: ["new file mode 100644", "--- /dev/null", `+++ b/${change.path}`],
       body: [`@@ -0,0 +1,${body.length} @@`, ...body],
-    }
-  }
-  if ("deleted" in change) {
-    const body = linesOf(change.deleted).map((line) => `-${line}`)
-    return {
-      status: "D",
-      headers: ["deleted file mode 100644", `--- a/${change.path}`, "+++ /dev/null"],
-      body: [`@@ -1,${body.length} +0,0 @@`, ...body],
     }
   }
   const body = change.hunks.flatMap((hunk) => {
@@ -1723,31 +1517,73 @@ export function changeDiff(changes: readonly Change[], path: string): string | u
   return [`diff --git a/${path} b/${path}`, ...headers, ...body, ""].join("\n")
 }
 
-const CAP_PATH = "services/gateway/src/request-cap.ts"
+/** Without a wait limit an order stays open until the bank is back, and the on-call hears of a long outage. */
+const LONG_WAITS: Change[] = [
+  {
+    path: "services/payments/src/long-waits.ts",
+    added: `
+// Tells the on-call when orders have waited for the bank for two hours. They stay open until it is back.
+import { sql } from "./db.ts"
+import { page } from "./on-call.ts"
 
-/** The same task when nobody asked for a cap: past the limit the request is answered and billed as extra. */
-const SERVING: Change = {
-  path: "services/gateway/src/past-limit.ts",
-  added: `
-// Past an account's limit the gateway keeps answering and marks the request, so the invoice bills it as extra.
-// The count is the last five-minute total, so no request waits for a lookup.
-import type { Usage } from "./usage-cache.ts"
-
-export function pastLimit(usage: Usage): boolean {
-  return usage.limit !== null && usage.used >= usage.limit
-}
-
-export function markExtra(headers: Headers, usage: Usage): void {
-  if (pastLimit(usage)) headers.set("x-usage-extra", String(usage.used - Number(usage.limit)))
+export async function reportLongWaits(): Promise<void> {
+  const [waiting] = await sql<{ orders: number; since: Date }[]>\`
+    select count(*)::int as orders, min(o.placed_at) as since
+    from payment_attempts a join orders o on o.id = a.order_id
+    where a.state = 'parked' and o.placed_at < now() - interval '2 hours'
+    having count(*) > 0\`
+  if (waiting === undefined) return
+  await page(\`\${waiting.orders} orders wait for the bank, the first since \${waiting.since}.\`, {
+    // One page for one outage, however often this runs.
+    once: waiting.since.toISOString(),
+  })
 }
 `,
+  },
+  {
+    path: "tests/payments/long-waits.test.ts",
+    added: `
+import { beforeEach, expect, test } from "vitest"
+import { reportLongWaits } from "../../services/payments/src/long-waits.ts"
+import { bank, resetBank } from "../fixtures/bank.ts"
+import { pages } from "../fixtures/on-call.ts"
+import { attemptsOf, later, parkedPayment } from "../fixtures/orders.ts"
+
+beforeEach(resetBank)
+
+test("an order that waits for two hours reaches the on-call once and stays open", async () => {
+  const { order } = await parkedPayment()
+  await later("121 minutes")
+  await reportLongWaits()
+  await reportLongWaits()
+  expect(pages()).toHaveLength(1)
+  expect(await attemptsOf(order)).toMatchObject([{ state: "parked" }])
+  expect(bank.charges).toHaveLength(0)
+})
+`,
+  },
+]
+
+/** What the other files say instead when no order is ever cancelled for waiting too long. */
+const withoutWaitLimit = (text: string): string =>
+  text
+    .replaceAll(", 'cancelled'", "")
+    .replace(' | "cancelled"', "")
+    .replaceAll("cancelLongWaits", "reportLongWaits")
+    .replace("./wait-limit.ts", "./long-waits.ts")
+
+function unlimited(change: Change): Change {
+  const at = WAIT_LIMIT_PATHS.indexOf(change.path)
+  if (at >= 0) return LONG_WAITS[at] as Change
+  if ("added" in change) return { ...change, added: withoutWaitLimit(change.added) }
+  const hunks = change.hunks.map((hunk) => ({ ...hunk, lines: withoutWaitLimit(hunk.lines) }))
+  return { ...change, hunks }
 }
 
-const changes = (): Change[] =>
-  CHANGES.map((change) => (change.path === CAP_PATH && !hasCap() ? SERVING : change))
+const changes = (): Change[] => (hasWaitLimit() ? CHANGES : CHANGES.map(unlimited))
 
-/** The files of the billing task, in the order they were written. */
+/** The files of the payments task, in the order they were written. */
 export const demoFiles = (): WalkFile[] => changeRows(changes())
 
-/** The diff of one of the billing task's files. */
+/** The diff of one of the payments task's files. */
 export const demoCodeDiff = (path: string): string | undefined => changeDiff(changes(), path)

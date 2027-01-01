@@ -1,13 +1,12 @@
 // Builds the demo's drawn pages: `bun src/ui/demo/pages/source/build.ts`. A page is written as its own sections
 // (`<task>/page-<stop>.html`), the product's screens are `parts/`, and a built screen is a picture Chrome takes
-// of such a part while it runs. What lands beside this folder is one self-contained file for each page.
+// of such a part while it runs. A file that is no stop's page is one screen on its own, an artifact. What lands beside this folder is one self-contained file for each page.
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { chromium, type Page } from "@playwright/test"
 import { macHeadlessShell } from "../../../../../scripts/chrome.ts"
-import { OCTOBER_REQUESTS } from "../../flagship-mockups.ts"
-import { capped } from "../cap.ts"
+import { limited } from "../wait-limit.ts"
 import { SHOTS, type Shot } from "./shots.ts"
 
 const HERE = import.meta.dirname
@@ -22,35 +21,15 @@ const squeeze = (css: string) =>
     .replace(/\s+/g, " ")
     .replace(/ ?([{};]) ?/g, "$1")
     .trim()
-const CSS = `${squeeze(read("page.css")).replace("geist.woff2", FONT)}\n${squeeze(read("acme.css"))}`
+const STYLE = `${squeeze(read("page.css"))}\n${squeeze(read("acme.css"))}`
+const CSS = STYLE.replace("geist.woff2", FONT)
+/** A screen of the product on its own is loaded with the demo, so it goes without the font. */
+const LIGHT = STYLE.replace(/@font-face\{[^}]+\}/, "")
 const SCRIPT = read("page.js").trim()
 const ACME = read("acme.js").trim()
 
-/** October's requests as bars over a scale of 8,000 a day. */
-function october(): string {
-  const bars = OCTOBER_REQUESTS.map((n, i) => {
-    const day = (4 + i) % 7
-    const quiet = day === 0 || day === 6 ? ' class="we"' : ""
-    return `<i${quiet} style="height:${((n / 8000) * 100).toFixed(1)}%" title="${i + 1} October: ${n.toLocaleString("en-US")} requests"></i>`
-  }).join("")
-  const lines = [2, 4, 6]
-    .map((k) => `<span style="bottom:${k * 12.5}%"><b>${k}k</b></span>`)
-    .join("")
-  return `<div class="plot">${lines}${bars}</div><div class="days"><span>1 October</span><span>31 October</span></div>`
-}
-
 /** What differs between two pictures of one part: who looks at it, or whose invoice it is. */
 const VARIANTS: Record<string, Record<string, string>> = {
-  finance: {
-    person: "Priya Shah · Finance",
-    initials: "PS",
-    mode: read("parts/mode-finance.html"),
-  },
-  support: {
-    person: "Tom Becker · Support",
-    initials: "TB",
-    mode: read("parts/mode-support.html"),
-  },
   used: {
     account: "Northwind Traders",
     number: "42",
@@ -92,12 +71,8 @@ const VARIANTS: Record<string, Record<string, string>> = {
 
 /** A part of the product as markup; `name:variant` picks what is filled in. */
 export function part(name: string): string {
-  const [file = "", variant = "finance"] = name.split(":")
-  const values: Record<string, string> = {
-    ...VARIANTS[variant],
-    october: october(),
-    "cap-screen": "<!--cap:screen-->",
-  }
+  const [file = "", variant = ""] = name.split(":")
+  const values = VARIANTS[variant] ?? {}
   return read(`parts/${file}.html`)
     .trim()
     .replace(/\{\{([a-z-]+)\}\}/g, (_, key: string) => values[key]?.trim() ?? missing(key))
@@ -107,27 +82,20 @@ const missing = (what: string): never => {
   throw new Error(`The demo page names "${what}", which does not exist`)
 }
 
-const pageHtml = (head: string, body: string, scripts: string) =>
-  `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">${head}\n<style>\n${CSS}\n</style></head>\n<body>${body}<script>\n{\n${scripts}\n}\n</script></body></html>\n`
+const pageHtml = (head: string, body: string, scripts: string, css = CSS) =>
+  `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">${head}\n<style>\n${css}\n</style></head>\n<body>${body}<script>\n{\n${scripts}\n}\n</script></body></html>\n`
 
 /** Runs a screen of the product and takes its picture, as WebP. */
 async function capture(page: Page, name: string, shot: Shot, theme: "light" | "dark") {
   await page.setViewportSize({ width: shot.width, height: 600 })
   const head = `<style>html,body{background:var(--bg)}.acme{border:0!important;border-radius:0!important}.is-new{outline:0!important}</style>`
-  await page.setContent(
-    pageHtml(
-      "",
-      (shot.serving ? part(shot.part) : capped(part(shot.part))) + head,
-      `${SCRIPT}\n${ACME}`,
-    ),
-  )
+  await page.setContent(pageHtml("", limited(part(shot.part)) + head, `${SCRIPT}\n${ACME}`))
   await page.evaluate((to) => {
     document.documentElement.dataset.theme = to
   }, theme)
-  await shot.act?.(page)
   await page.mouse.move(0, 0)
   await page.evaluate(() => document.fonts.ready)
-  const png = await page.locator(shot.of ?? ".acme").screenshot({ animations: "disabled" })
+  const png = await page.locator(".acme").screenshot({ animations: "disabled" })
   const webp = await page.evaluate(
     async ([source, quality]) => {
       const picture = new Image()
@@ -141,7 +109,7 @@ async function capture(page: Page, name: string, shot: Shot, theme: "light" | "d
     },
     [dataUrl("image/png", png), 0.6] as const,
   )
-  const size = await page.locator(shot.of ?? ".acme").boundingBox()
+  const size = await page.locator(".acme").boundingBox()
   if (size === null) throw new Error(`${name} drew nothing`)
   console.log(`  ${name} ${theme} ${Math.round(webp.length / 1024)} KB`)
   return { webp, width: Math.round(size.width), height: Math.round(size.height) }
@@ -189,6 +157,7 @@ async function build(page: Page, task: string, file: string): Promise<void> {
     head,
     `<main class="w">\n${body.trim()}\n</main>`,
     [SCRIPT, ...screens, ...own].join("\n"),
+    file.startsWith("page-") ? CSS : LIGHT,
   ).replace("</style></head>", () => `</style>${style}</head>`)
   const left = /\{\{[^{}]+\}\}/.exec(html)
   if (left !== null) throw new Error(`${task}/${file} still holds ${left[0]}`)

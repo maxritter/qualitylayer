@@ -1,6 +1,6 @@
 import { DEMO_TASK_ID } from "./identity.ts"
 // The demo story's world (`?story`, docs/artifacts/demo-story.md): the same demo, with only what one
-// person's QualityLayer holds on an ordinary day. Home shows what waits for them (the billing task
+// person's QualityLayer holds on an ordinary day. Home shows what waits for them (the payments task
 // and one change to review) and two agents at work, so both fit on one screen. The full demo keeps every task, as
 // its checks and the App Model's pages need each of their states.
 
@@ -10,7 +10,7 @@ import type { WalkthroughApi } from "../timeline/walkthrough-api.ts"
 import { DEMO_LOOKS } from "./api.ts"
 import { liveReportOf, permissionSignals } from "./live-rows.ts"
 
-/** The tasks the story keeps: the billing task, one change to review, two running, one shipped. */
+/** The tasks the story keeps: the payments task, one change to review, two running, one shipped. */
 const STORY_TASKS = new Set([DEMO_TASK_ID, "export", "webhook", "tokens", "audit"])
 
 export const storyWorldFrom = (search: string) => new URLSearchParams(search).has("story")
@@ -22,7 +22,7 @@ export const STORY_LOOKS: ProjectLooks = {
 }
 
 /**
- * QualityLayer answers fast: on the story's day nothing has waited for a day. The billing task started
+ * QualityLayer answers fast: on the story's day nothing has waited for a day. The payments task started
  * about an hour ago (the full demo keeps its older ages for other states).
  */
 const STARTED_AGO = 70 * 60_000
@@ -41,7 +41,7 @@ const read = <T extends TaskSummary>(task: T, now = Date.now()): T =>
   )
 
 export function storyWorldApi(api: WalkthroughApi): WalkthroughApi {
-  // `?before`: the day before the billing task was created, as New task starts it.
+  // `?before`: the day before the payments task was created, as New task starts it.
   const before =
     typeof location !== "undefined" && new URLSearchParams(location.search).has("before")
   // The demo's own tasks at load: the story keeps its five of them, and every task made since (New task).

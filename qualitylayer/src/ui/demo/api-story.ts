@@ -3,23 +3,23 @@
 
 import type { TaskDetail } from "../api.ts"
 import type { RunStart } from "../run-context.tsx"
-import { foldInCap } from "./api-docs-helper.ts"
+import { foldInWaitLimit } from "./api-docs-helper.ts"
 import { storyStarted } from "./api-tasks-init.ts"
 import { bugAfter } from "./bug-task.ts"
-import { asksForCap, REDRAW_MS } from "./cap-request.ts"
 import { DEMO_TASK_ID } from "./identity.ts"
 import { BUG_TASK, type DemoVariant } from "./items.ts"
 import { StoryPath } from "./story-path.ts"
-import { forgetPlaces, setPlace, tellStory, tellsBilling } from "./story-place.ts"
+import { forgetPlaces, setPlace, tellStory, tellsPayments } from "./story-place.ts"
 import { TASK_FILES } from "./task/documents.ts"
 import type { Moment } from "./task/moments.ts"
 import { tellFrom } from "./task/told.ts"
+import { asksForWaitLimit, REDRAW_MS } from "./wait-limit-request.ts"
 
 type World = {
   moment: Moment
   variant: DemoVariant
   params: URLSearchParams
-  /** A Chat stands in the billing task's place: it tells no story. */
+  /** A Chat stands in the payments task's place: it tells no story. */
   chat: boolean
   still: boolean
   onChange: () => void
@@ -69,13 +69,13 @@ export class Stories {
     this.world.onChange()
   }
 
-  /** A message to the planner that asks for the cap changes the page, as a comment does. */
+  /** A message to the planner that asks for the wait limit changes the page, as a comment does. */
   heard(id: string, text: string): void {
     const task = this.world.find(id)
-    if (!task || !tellsBilling(id)) return
-    if (task.gate?.target !== TASK_FILES.plan || !asksForCap(text)) return
+    if (!task || !tellsPayments(id)) return
+    if (task.gate?.target !== TASK_FILES.plan || !asksForWaitLimit(text)) return
     setTimeout(() => {
-      foldInCap(task)
+      foldInWaitLimit(task)
       this.world.onChange()
     }, REDRAW_MS)
   }

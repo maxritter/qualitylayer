@@ -48,12 +48,12 @@ const RULES: readonly [string, string][] = [
     "Use realistic long project and task names when checking narrow layouts and keyboard focus.",
   ],
   [
-    "Write each ledger window once",
-    "Key a usage window by account, meter, region and start so a replay is a no-op and a closed window changes only through a correction line.",
+    "Save the key before the charge",
+    "Write a payment's key in the transaction of its order, so a worker that takes over after a crash asks the bank instead of charging again.",
   ],
   [
-    "Keep the gateway fast",
-    "A meter that runs after the response is on its way never delays the customer; measure the p99 before and after.",
+    "Keep checkout fast",
+    "Work that can wait runs after the customer has an answer; measure the slowest 5 % of checkouts before and after.",
   ],
   [
     "Name a failing check by its file",

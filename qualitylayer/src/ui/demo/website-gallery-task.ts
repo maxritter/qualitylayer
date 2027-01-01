@@ -1,4 +1,4 @@
-// The open task of each website picture (website-gallery.ts): the demo's usage-billing task as it is, with its
+// The open task of each website picture (website-gallery.ts): the demo's payments task as it is, with its
 // drawn pages, except for the two scenes that show other work.
 
 import { STEPS } from "../../core/docs/names.ts"
@@ -78,20 +78,20 @@ function applyGalleryTurnState(task: TaskDetail, scene: WebsiteScene): void {
   task.answeredQuestions = []
 }
 
-/** The usage-billing task in the pictures' own project. */
-const billingTask = (scene: WebsiteScene): TaskDetail => ({
+/** The payments task in the pictures' own project. */
+const paymentsTask = (scene: WebsiteScene): TaskDetail => ({
   ...demoTask(MOMENT[scene]),
   project: BILLING.id,
   projectName: BILLING.name,
-  dir: `/workspace/${BILLING.name}/docs/plans/usage-based-billing`,
+  dir: `/workspace/${BILLING.name}/docs/plans/no-double-charges`,
 })
 
 export function websiteTask(scene: WebsiteScene): TaskDetail {
   const example = scene in EXAMPLE ? EXAMPLE[scene as keyof typeof EXAMPLE] : undefined
-  if (example === undefined) return billingTask(scene)
+  if (example === undefined) return paymentsTask(scene)
   const documents = documentsFor(scene)
   const task: TaskDetail = {
-    ...billingTask(scene),
+    ...paymentsTask(scene),
     title: example.title,
     slug: example.slug,
     project: example.project,

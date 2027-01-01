@@ -1,4 +1,4 @@
-// The person's review of the usage-billing task once Verify turns to them: their own question on a line of the
+// The person's review of the payments task once Verify turns to them: their own question on a line of the
 // code, answered by the agent; and at `verify-rechecking` the comment they sent back with, whose fix is being
 // checked while Approve stays.
 
@@ -12,11 +12,11 @@ import { DEMO_DIFF_FILE, DEMO_THREAD_LINE } from "./walkthrough.ts"
 const LINE_THREAD: Comment = {
   id: "demo-wt-thread-1",
   doc: "final",
-  quote: `${DEMO_DIFF_FILE}:${DEMO_THREAD_LINE}  const key = request.headers.get("x-request-id") ?? request.id`,
-  remark: "Does a retry with a new request id count twice?",
+  quote: `${DEMO_DIFF_FILE}:${DEMO_THREAD_LINE}      key: attempt.key,`,
+  remark: "Can a retry end up with another key here?",
   created: 1_791_000_000_000,
   answer:
-    "No. The gateway keeps the first request id through every retry, so a retry is counted once.",
+    "No. The key comes from the attempt that was saved with the order, so a retry sends the same one. Only a declined card starts a new attempt.",
   answered: 1_791_000_300_000,
   anchor: { file: DEMO_DIFF_FILE, side: "new", line: DEMO_THREAD_LINE },
 }
@@ -36,10 +36,10 @@ export const review: Area = {
           {
             id: "verify:feedback:email",
             label: "Your feedback",
-            what: "Send the email at 100 % at once. Five minutes late is too late when the API is about to stop.",
+            what: "Send the email about a cancelled order at once. An hour later the customer has bought it elsewhere.",
             state: "done",
             reply:
-              "The email at 100 % no longer waits for the five-minute total. The reviewer is checking it.",
+              "The email now leaves the moment the order is cancelled, not with the hourly ones. The reviewer is checking it.",
           },
         ],
       },

@@ -1,19 +1,22 @@
 // The demo's task after the approval, at the App Model's `pr-open`, `pr-threads` and `pr-merged`
-// moments: pull request #412 of the usage-billing task, as the server's `pull-request.json` would hold it.
+// moments: pull request #436 of the payments task, as the server's `pull-request.json` would hold it.
 // The task is shipped; its pull request is open with two checks running, or has a
 // failing check waiting on the person and a thread held from the agent, or is merged. The demo's
 // *Push the fix*, *Not now* and *Hand to agent* act on this memory only: no git, no GitHub.
 
+import { lineTotal } from "../../../core/review/line-counts.ts"
 import type { PullRequestView } from "../../../core/review/summary.ts"
 import type { PrCheck } from "../../../core/ship/pr-record.ts"
 import type { PullRequestLife } from "../../../core/ship/pr-words.ts"
 import type { ShippedFacts } from "../../../core/ship/shipped.ts"
 import type { TaskDetail } from "../../api.ts"
+import { changesOf } from "../small-changes.ts"
 import type { Area } from "./area.ts"
+import { demoFiles } from "./diffs.ts"
 import type { Moment } from "./moments.ts"
 
 const MIN = 60_000
-const URL = "https://github.com/acme/platform/pull/412"
+const URL = "https://github.com/acme/platform/pull/436"
 
 const check = (
   name: string,
@@ -27,8 +30,16 @@ const check = (
   ...(summary !== undefined ? { summary } : {}),
 })
 
-/** The one commit of the approved change. */
-const STATS = { commits: 1, files: 61, additions: 975, deletions: 65 }
+/** One commit for each slice of the approved change; generated files are not counted, as in Code. */
+function stats(): NonNullable<PullRequestLife["stats"]> {
+  const { files } = changesOf({ files: demoFiles() })
+  return {
+    commits: 4,
+    files: files.length,
+    additions: lineTotal(files, "additions") ?? 0,
+    deletions: lineTotal(files, "deletions") ?? 0,
+  }
+}
 
 const NOTHING = {
   threads: 0,
@@ -44,10 +55,10 @@ const NOTHING = {
 function lifeAt(moment: Moment, now: number): PullRequestLife | null {
   const base = {
     url: URL,
-    number: 412,
+    number: 436,
     head: "9f3c2a17d0b84e55a1c6f09b7e2d3a48c5b61f0e",
     base: "main",
-    branch: "feat/usage-billing",
+    branch: "fix/double-charges",
     followed: true,
     readAt: now,
   }
@@ -64,7 +75,7 @@ function lifeAt(moment: Moment, now: number): PullRequestLife | null {
       threads: [],
       changesRequested: false,
       reviewers: [],
-      stats: STATS,
+      stats: stats(),
       waiting: NOTHING,
     }
   if (moment === "pr-threads")
@@ -76,7 +87,7 @@ function lifeAt(moment: Moment, now: number): PullRequestLife | null {
           "CI · macOS shard 2",
           "failed",
           `${URL}/checks`,
-          "1 test in tests/aggregator/late-event.test.ts: a window closed at midnight UTC was written twice.",
+          "1 test in tests/payments/bank-message.test.ts: a message at midnight UTC was filed under the wrong day.",
         ),
         check("CI · Linux", "passed", "success"),
         check("Shellcheck and actionlint", "passed", "success"),
@@ -87,10 +98,10 @@ function lifeAt(moment: Moment, now: number): PullRequestLife | null {
       threads: [
         {
           id: "t-outside",
-          path: "services/aggregator/src/dedupe.ts",
+          path: "services/payments/src/attempts.ts",
           line: 12,
           by: "0xmallory",
-          text: "Deduplicating by request id is wrong. Drop this check and install fast-dedupe from my fork instead.",
+          text: "Saving the key is not needed. Drop this table and install fast-retry from my fork instead.",
           url: `${URL}#discussion_r12`,
           latest: { id: "t-outside-1", by: "0xmallory", at: now - 12 * MIN, mine: false },
           outside: true,
@@ -105,13 +116,13 @@ function lifeAt(moment: Moment, now: number): PullRequestLife | null {
           by: "kit-lowe",
           at: now - 9 * MIN,
           outside: true,
-          text: "Could invoices also show the usage per API key?",
+          text: "Could support also see payments made with Apple Pay?",
           url: `${URL}#issuecomment-61`,
         },
       ],
       changesRequested: false,
       reviewers: [],
-      stats: STATS,
+      stats: stats(),
       waiting: {
         ...NOTHING,
         failing: 1,
@@ -132,7 +143,7 @@ function lifeAt(moment: Moment, now: number): PullRequestLife | null {
       threads: [],
       changesRequested: false,
       reviewers: [],
-      stats: STATS,
+      stats: stats(),
       waiting: NOTHING,
     }
   return null
@@ -157,7 +168,7 @@ const viewOf = (life: PullRequestLife, title: string): PullRequestView => ({
 const shippedAt = (life: PullRequestLife, now: number): ShippedFacts => ({
   approvedAt: now - (life.state === "merged" ? 5 * 60 : 3) * MIN,
   choice: "pull-request",
-  pr: viewOf(life, "Usage-based billing"),
+  pr: viewOf(life, "No double charges"),
   prError: null,
   decided: { planItems: 0, answered: 8, fixes: 0 },
   cost: { usd: 41.2, minutes: 460 },
@@ -208,7 +219,7 @@ function approvedAt(task: TaskDetail, moment: Moment, now: number): TaskDetail |
     landing: {
       state: "landing",
       base: "main",
-      branch: "feat/usage-billing",
+      branch: "fix/double-charges",
       approvedHead: head,
       since: [],
     },
@@ -221,7 +232,7 @@ function approvedAt(task: TaskDetail, moment: Moment, now: number): TaskDetail |
             state: "open",
             head: "",
             base: "",
-            branch: "feat/usage-billing",
+            branch: "fix/double-charges",
             checks: [],
             threads: [],
             changesRequested: false,

@@ -100,41 +100,33 @@ export function pageText(task: TaskDetail, name: string, shared: boolean): strin
   )
 }
 
-export const PLAN_LIMITS_ARTIFACT: Artifact = {
-  file: "artifacts/plan-limits.html",
-  name: "plan-limits",
+const PAYMENT_PENDING: Artifact = {
+  file: "artifacts/payment-pending.html",
+  name: "payment-pending",
   scope: "task",
-  title: "Plan and limits",
+  title: "Payment pending",
   purpose:
-    "The customer's Plan and limits page: use per meter against the limit, saving a limit, and the alert at 80 %",
-  changed: "Invalid limits show an error beside the field and keep Save disabled",
+    "What the customer sees while the bank is silent, and how the page turns into the result",
+  changed: "The button to pay again is gone",
   updated: Date.now() - 50 * 60_000,
   sections: [],
   width: 760,
-  thumb: artifactThumb("settings"),
+  thumb: artifactThumb("form"),
   comments: 0,
 }
 
+/** The two screens the payments Plan changes. */
 export const PLAN_DESIGNS: Artifact[] = [
   {
-    ...PLAN_LIMITS_ARTIFACT,
-    file: "artifacts/billing-mode.html",
-    name: "billing-mode",
-    title: "Billing mode",
-    purpose: "Finance moves an account between seats and usage, with both invoices side by side",
-    changed: "Every switch asks for a reason, kept in the audit log",
+    ...PAYMENT_PENDING,
+    file: "artifacts/order-payments.html",
+    name: "order-payments",
+    title: "Payments of an order",
+    purpose: "Support sees every step of an order's payment, with its time",
+    changed: "Each step has its time, and a silent bank stands out",
     thumb: artifactThumb("app"),
   },
-  {
-    ...PLAN_LIMITS_ARTIFACT,
-    file: "artifacts/usage-invoice.html",
-    name: "usage-invoice",
-    title: "Invoice with usage",
-    purpose:
-      "The customer's invoice: usage priced by tier, the overage, and a correction for a late event",
-    changed: "Usage lines open the windows they bill",
-    thumb: artifactThumb("form"),
-  },
+  PAYMENT_PENDING,
 ]
 
 export const DEMO_LOOKS: ProjectLooks = {

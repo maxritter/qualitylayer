@@ -34,7 +34,7 @@ test("plan-decide: one decision takes the page over, and the agent goes on with 
   await expect(call).toHaveCount(0)
   // The Plan is written now: Approve comes with its page, and the answer stands there already.
   const decided = await openFact(page, "decided-with-you")
-  await expect(decided).toContainText("What happens when a customer reaches their limit?")
+  await expect(decided).toContainText("The bank gives no answer. When may we charge again?")
   await expect(page.getByRole("button", { name: "Approve Plan", exact: true })).toHaveCount(0)
   await accessibleWithin(page, STEP)
 })
@@ -47,9 +47,7 @@ test("plan-approve: the Plan is ready, the call is answered, and Approve is open
   await expect(page.getByTestId("focus-card")).toHaveCount(0)
   // The answers sit under Decided with you.
   const decided = await openFact(page, "decided-with-you")
-  await expect(decided).toContainText(
-    "Bill usage from the first request, or after a free allowance?",
-  )
+  await expect(decided).toContainText("Go live for everyone at once, or for a few orders first?")
   const approve = page.getByRole("button", { name: "Approve Plan", exact: true })
   await expect(approve).toBeEnabled()
   // The approval row sits in the header beside the step track: nothing covers its buttons.
@@ -96,7 +94,7 @@ test("the Plan is one drawn page without rows of proof, and its Markdown is one 
   const files = page.getByTestId("step-files")
   await expect(files.getByRole("radio")).toHaveCount(0)
   const text = page.getByTestId("doc-reader")
-  await expect(text).toContainText("Every billable request")
+  await expect(text).toContainText("nobody is charged twice")
   await expect(text.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0)
   await accessibleWithin(page, '[data-testid="step-files"]')
   await page.getByRole("button", { name: "Plan, your review" }).click()
@@ -108,13 +106,18 @@ test("A step says what its agent does, and questions it asks elsewhere are never
 }) => {
   await page.goto(`/app-demo/?moment=plan-reading#/task/${TASK_DEMO}`)
   const now = page.getByTestId("stage-now")
-  await expect(now).toContainText("I look for the place where a late event could be counted twice")
+  await expect(now).toContainText(
+    "I look for what is left when a worker stops right after the charge",
+  )
   await expect(now).not.toContainText(/Running |\.ts\b/)
 
   await page.goto(`/app-demo/?moment=plan-outside#/task/${TASK_DEMO}`)
   const notice = page.getByTestId("asked-there")
   await expect(notice).toContainText("Claude Code asks you")
-  await expect(notice.locator("button, input, .cl-row, [tabindex='0']")).toHaveCount(0)
+  // The picture a question names stays folded; nothing in sight takes an answer.
+  await expect(
+    notice.locator("button, input, .cl-row, [tabindex='0']").filter({ visible: true }),
+  ).toHaveCount(0)
   await expect(page.getByTestId("task-ask-action")).toHaveCount(0)
 
   await page.goto(`/app-demo/?moment=verify-outside#/task/${TASK_DEMO}`)

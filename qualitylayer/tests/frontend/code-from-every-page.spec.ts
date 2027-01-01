@@ -34,7 +34,7 @@ test.describe("from a page and back", () => {
   test.beforeEach(({ page }) => page.setViewportSize({ width: 1280, height: 900 }))
 
   test("from an artifact into the code, which names it and leads back", async ({ page }) => {
-    await openMoment(page, "verify", "artifacts/billing-mode.html")
+    await openMoment(page, "verify", "artifacts/order-payments.html")
     await page.getByTestId("code-tab").click()
     await expectCode(page)
     // The files give the code their room, by a drag of their edge or altogether, and come back.
@@ -49,11 +49,13 @@ test.describe("from a page and back", () => {
     await expect(files).toHaveCount(0)
     await page.getByRole("button", { name: "Show the files" }).click()
     await expect(files).toBeVisible()
-    await expect(back(page)).toHaveAccessibleName("Back to Billing mode")
+    await expect(back(page)).toHaveAccessibleName("Back to Payments of an order")
     await back(page).click()
     await expectPage(page)
-    await expect(page.getByTestId("task-head").getByRole("heading")).toHaveText("Billing mode")
-    await expect(back(page)).not.toHaveAccessibleName("Back to Billing mode")
+    await expect(page.getByTestId("task-head").getByRole("heading")).toHaveText(
+      "Payments of an order",
+    )
+    await expect(back(page)).not.toHaveAccessibleName("Back to Payments of an order")
   })
 
   test("Edit stays open under the code", async ({ page }) => {
@@ -74,7 +76,7 @@ test.describe("from a page and back", () => {
 test("a changed file in the sidebar opens over an artifact, and a step leads on to the slices it built", async ({
   page,
 }) => {
-  await openMoment(page, "verify", "artifacts/billing-mode.html")
+  await openMoment(page, "verify", "artifacts/order-payments.html")
   const files = page.locator("#rs-tab-files")
   if (!(await files.isVisible())) await page.getByTestId("sidebar-button").click()
   await files.click()
@@ -86,8 +88,8 @@ test("a changed file in the sidebar opens over an artifact, and a step leads on 
   // The slices stay after the build, each open down to its tasks, with the files beside them.
   const slices = page.getByTestId("slice")
   await expect(slices).toHaveCount(4)
-  await expect(slices.last()).toContainText("Keep who switched and why in the audit log")
+  await expect(slices.last()).toContainText("Show support every step of a payment")
   await expect(page.getByTestId("build-files")).toBeVisible()
   await slices.last().getByRole("button").click()
-  await expect(slices.last()).not.toContainText("Keep who switched")
+  await expect(slices.last()).not.toContainText("Show support every step")
 })

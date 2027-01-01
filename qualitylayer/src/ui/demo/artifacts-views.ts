@@ -186,7 +186,7 @@ function renderLastingPage(
   const page = artifact?.pages.find((p) => p.page === pageName)
   if (artifact === undefined || page === undefined) return null
   const real = store.options.story
-    ? storyPage(artifact.name, page.page, store.lastSwitchShown)
+    ? storyPage(artifact.name, page.page, store.lastAskedShown)
     : null
   return withBridge(real ?? pageHtml(artifact.title, page.title, page.page, artifact.pages, false))
 }
@@ -196,7 +196,7 @@ function renderDraftPage(store: DemoArtifactsStore, name: string, pageName: stri
   const page = draft?.pages.find((p) => p.page === pageName)
   if (draft === undefined || page === undefined) return null
   const real = store.options.story
-    ? storyPage(draft.draftOn?.artifact ?? draft.name, page.page, store.lastSwitchShown)
+    ? storyPage(draft.draftOn?.artifact ?? draft.name, page.page, store.lastAskedShown)
     : null
   return withBridge(real ?? pageHtml(draft.title, page.title, page.page, draft.pages, true))
 }

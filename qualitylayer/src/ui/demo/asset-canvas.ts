@@ -3,8 +3,7 @@ import { canvasIndex } from "../../core/artifact/canvas-source.ts"
 import type { CanvasDocument, CanvasLayout } from "../../core/artifact/canvas-types.ts"
 import { artifactThumb } from "./artifact-thumbs.ts"
 import { createDemoArtifacts } from "./artifacts.ts"
-import billingPreviews from "./billing-previews.json" with { type: "json" }
-import { FLAGSHIP_ARTIFACTS } from "./flagship-mockups.ts"
+import { FLAGSHIP_ARTIFACTS } from "./flagship.ts"
 import { switchPanel } from "./queue-console.ts"
 import { DemoRefusal } from "./refusal.ts"
 
@@ -26,19 +25,11 @@ function pictureOf(source: string, theme: "light" | "dark"): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
 
-function initial(file: string, source: string): DemoDoc {
+function initial(source: string): DemoDoc {
   const screens = canvasIndex(source).screens.map((s) => ({
     ...s,
     elements: s.elements.map((element) => ({ ...element, editable: false })),
   }))
-  if (file === "artifacts/billing-mode.html") {
-    const primary = screens.find((s) => s.id === "default")
-    if (primary) primary.title = "Usage overview"
-    screens.push(
-      { id: "loading", title: "Loading", state: "Loading", elements: [] },
-      { id: "error", title: "Service error", state: "Error", elements: [] },
-    )
-  }
   return {
     version: 1,
     revision: "0",
@@ -69,15 +60,10 @@ function initial(file: string, source: string): DemoDoc {
 
 type DemoEntry = { source: string; doc: DemoDoc; past: CanvasLayout[]; future: CanvasLayout[] }
 
-function pictured({ doc, source }: DemoEntry, file: string, params: URLSearchParams): DemoDoc {
-  const theme = params.get("theme") === "dark" ? "dark" : "light"
-  const state = params.get("section") || "default"
-  const sample = billingPreviews[`${theme}-${state}` as keyof typeof billingPreviews]
-  return {
-    ...doc,
-    image: file === "artifacts/billing-mode.html" && sample ? sample : pictureOf(source, theme),
-  }
-}
+const pictured = ({ doc, source }: DemoEntry, params: URLSearchParams): DemoDoc => ({
+  ...doc,
+  image: pictureOf(source, params.get("theme") === "dark" ? "dark" : "light"),
+})
 
 const layoutOf = ({ doc }: DemoEntry): CanvasLayout =>
   structuredClone({ frames: doc.frames, pages: doc.pages, links: doc.links })
@@ -121,7 +107,7 @@ async function opened(file: string, task: string, read?: DemoRead): Promise<Demo
     typeof document === "undefined" ? "<main id='demo'>Demo</main>" : sourceOf(file)
   const source =
     read && STOP_PAGE.test(file) ? await read({ scope: "task", id: task }, file) : known()
-  return { source, doc: initial(file, source), past: [], future: [] }
+  return { source, doc: initial(source), past: [], future: [] }
 }
 
 /** Demonstration data belongs to this tab. The public site never calls the local file or capture APIs. */
@@ -134,7 +120,7 @@ export function demoCanvas(read?: DemoRead) {
     const entry = docs.get(key) ?? (await opened(file, decodeURIComponent(path.at(-4) ?? ""), read))
     docs.set(key, entry)
     const { doc } = entry
-    if (path.at(-1) === "canvas-picture") return pictured(entry, file, url.searchParams)
+    if (path.at(-1) === "canvas-picture") return pictured(entry, url.searchParams)
     if (path.at(-1) !== "canvas") throw new DemoRefusal("canvas-project")
     if (!change.kind) return doc
     if (change.expected !== doc.revision) throw new DemoRefusal("canvas-changed")

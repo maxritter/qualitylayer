@@ -1,4 +1,4 @@
-// The demo's tasks other than Usage-based billing (whose own content is `task/`): what each asks for, what was
+// The demo's tasks other than No double charges (whose own content is `task/`): what each asks for, what was
 // agreed, what its agent said and changed, and the three files that say so, written up to the step the task has
 // reached. No repository is read; every service, path and number is made up.
 

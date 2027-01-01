@@ -10,10 +10,10 @@ import type { TurnChanges } from "../../core/run/turn-snapshots.ts"
 import type { RunWindow } from "../run-context.tsx"
 import { runTaskId } from "../runs-api.ts"
 import { demoApproval } from "./approval.ts"
-import { asksForCap, CAP_ANSWER } from "./cap-request.ts"
 import type { DemoScene } from "./conversation-scene.ts"
 import { galleryConversation, galleryTurnChanges } from "./gallery-conversation.ts"
 import { placeOf } from "./story-place.ts"
+import { asksForWaitLimit, WAIT_LIMIT_ANSWER } from "./wait-limit-request.ts"
 
 /** The page's start: every time of the session counts back from it, so reads of it agree with each other. */
 const START = Date.now()
@@ -22,16 +22,16 @@ const ago = (seconds: number) => new Date(START - seconds * 1000).toISOString()
 const CWD = "~/code/qualitylayer-demo"
 
 const READ_A = [
-  ["services/gateway/src/request-id.ts", "48 lines"],
-  ["services/gateway/src/retry.ts", "77 lines"],
-  ["services/events/src/producer.ts", "96 lines"],
-  ["services/invoicing/src/outbox.ts", "140 lines"],
-  ["services/invoicing/src/seat-lines.ts", "62 lines"],
-  ["services/invoicing/src/proration.ts", "92 lines"],
+  ["services/payments/src/charge.ts", "77 lines"],
+  ["services/payments/src/worker.ts", "96 lines"],
+  ["services/payments/src/bank-message.ts", "62 lines"],
+  ["services/payments/src/bank-status.ts", "48 lines"],
+  ["services/checkout/src/pay.ts", "140 lines"],
+  ["apps/admin/src/orders/PaymentSteps.tsx", "92 lines"],
 ] as const
 const READ_B = [
-  ["services/metering/emitter.ts", "126 lines"],
-  ["services/ledger/src/write-once.ts", "84 lines"],
+  ["services/payments/src/ask-bank.ts", "126 lines"],
+  ["services/payments/src/attempts.ts", "84 lines"],
   ["reviews/plan-second-opinion.md", "41 lines"],
 ] as const
 
@@ -99,11 +99,11 @@ function mcp(id: string, name: string, query: string): ConversationEvent[] {
 const PATCH = [
   "--- 01-plan.md",
   "+++ 01-plan.md",
-  "@@ -41,3 +41,6 @@ How a request is counted",
-  " The meter middleware emits one event per billable request.",
-  "-A timeout retries the request upstream.",
-  "+A retry keeps its request id, so the ledger counts it once.",
-  "+During an outage the gateway buffers; the replay writes through the same key.",
+  "@@ -41,3 +41,6 @@ How a payment travels",
+  " Payments saves a key for the order, then sends the charge.",
+  "-A timeout sends the charge again.",
+  "+A retry keeps its key, so the bank takes the payment once.",
+  "+While the bank is down the order waits; the worker then asks about the same key.",
   " ",
   "+```mermaid",
   "+sequenceDiagram",
@@ -114,12 +114,12 @@ const PLAN = `${CWD}/docs/plans/demo/01-plan.md`
 /** The session as the record would hold it; `running` leaves the last edit without its result, `waiting` stops before the answer. */
 function session(running: boolean, waiting = false): ConversationEvent[] {
   const events: ConversationEvent[] = [
-    { id: "u1", kind: "user", text: "Plan the billing change with me.", at: ago(2400) },
+    { id: "u1", kind: "user", text: "Plan the payments fix with me.", at: ago(2400) },
     {
       id: "t1",
       kind: "thinking",
       seconds: 9,
-      text: "The request touches the gateway, the event stream and invoicing. Read the request-id path first, then the ledger’s write path. Ask about rollout and ownership before writing the Plan.",
+      text: "The fix touches checkout, payments and the bank’s messages. Read the charge and its retry first, then what the worker does after a crash. Ask about rollout and cancelled orders before writing the Plan.",
     },
     ...read("a", READ_A, 2390),
     {
@@ -128,7 +128,7 @@ function session(running: boolean, waiting = false): ConversationEvent[] {
       callId: "s1",
       name: "Grep",
       tool: "search",
-      target: "requestId in services/",
+      target: "sendCharge in services/",
     },
     {
       id: "s1-result",
@@ -137,11 +137,11 @@ function session(running: boolean, waiting = false): ConversationEvent[] {
       ok: true,
       summary: "14 matches in 6 files",
       output:
-        "services/gateway/src/request-id.ts:12   const requestId = header ?? newId()\nservices/gateway/src/retry.ts:31        retry(request, { requestId })\nservices/events/src/producer.ts:44      send({ requestId, accountId, meter })\n… 11 more",
+        "services/payments/src/charge.ts:12     const answer = await sendCharge(order)\nservices/payments/src/charge.ts:31     return sendCharge(order)\nservices/payments/src/worker.ts:44     await sendCharge(order)\n… 11 more",
     },
-    ...task("k1", "created", "Count each billable request once"),
-    ...task("k1s", "started", "Count each billable request once"),
-    ...shell("g1", "git log --oneline -5 -- services/gateway"),
+    ...task("k1", "created", "Charge each order once"),
+    ...task("k1s", "started", "Charge each order once"),
+    ...shell("g1", "git log --oneline -5 -- services/payments"),
     {
       id: "sub1",
       kind: "tool",
@@ -149,7 +149,7 @@ function session(running: boolean, waiting = false): ConversationEvent[] {
       name: "Task",
       tool: "subagent",
       detail: "codebase-locator",
-      target: "Find where access logs are written and how long they are kept",
+      target: "Find where the bank's messages are kept and for how long",
     },
     {
       id: "sub1-a",
@@ -174,7 +174,7 @@ function session(running: boolean, waiting = false): ConversationEvent[] {
       callId: "sub1-b",
       name: "Read",
       tool: "read",
-      target: `${CWD}/infra/logs/lifecycle.tf`,
+      target: `${CWD}/infra/messages/lifecycle.tf`,
       parent: "sub1",
     },
     {
@@ -188,7 +188,7 @@ function session(running: boolean, waiting = false): ConversationEvent[] {
     {
       id: "sub1-say",
       kind: "assistant",
-      text: "Access logs are kept for ninety days, then deleted (infra/logs/lifecycle.tf).",
+      text: "The bank's messages are kept for ninety days, then deleted (infra/messages/lifecycle.tf).",
       parent: "sub1",
     },
     {
@@ -201,7 +201,7 @@ function session(running: boolean, waiting = false): ConversationEvent[] {
     {
       id: "a1",
       kind: "assistant",
-      text: "I read the gateway, the event producer and invoicing. The request id in `services/gateway/src/request-id.ts` survives retries, so the meter can count each request once.\n\nTwo choices need you before the Plan: how to roll out, and who owns late events.",
+      text: "I read checkout, payments and the bank's messages. The retry in `services/payments/src/charge.ts` has no key, so the bank takes it for a new payment.\n\nTwo choices need you before the Plan: how to roll out, and what happens to an order that is cancelled meanwhile.",
     },
     {
       id: "q1",
@@ -223,19 +223,19 @@ function session(running: boolean, waiting = false): ConversationEvent[] {
     {
       id: "u2",
       kind: "user",
-      text: "Explain how retries and replay stay safe.",
+      text: "Explain how a retry and a crash stay safe.",
       at: ago(running ? 48 : 1100),
     },
     {
       id: "t2",
       kind: "thinking",
       seconds: 14,
-      text: "The second opinion asked how a retried request and a replayed one avoid a double charge. Follow one request through a retry, an outage and the replay, then put the answer into the Plan’s diagram.",
+      text: "The second opinion asked what happens when we crash right after the charge. Follow one payment through a timeout, a crash and the next worker, then put the answer into the Plan’s diagram.",
     },
     ...read("b", READ_B, running ? 40 : 1075),
     ...shell("st", "qualitylayer status --json --task demo", "status"),
     ...mcp("m1", "mcp__acme-docs__search", "idempotency keys"),
-    ...task("k1d", "completed", "Count each billable request once"),
+    ...task("k1d", "completed", "Charge each order once"),
     {
       id: "ed1",
       kind: "tool",
@@ -254,7 +254,7 @@ function session(running: boolean, waiting = false): ConversationEvent[] {
     name: "Task",
     tool: "subagent",
     detail: "Explore",
-    target: "Trace replay deduplication",
+    target: "Find every place that closes a payment",
     at: ago(running ? 72 : 1000),
   })
   if (running) return events
@@ -292,7 +292,7 @@ function session(running: boolean, waiting = false): ConversationEvent[] {
     {
       id: "a2",
       kind: "assistant",
-      text: "The diagram in `01-plan.md` now follows one request through retries, an outage and a replay.\n\n- Request IDs survive retries.\n- The gateway never waits for Kafka.\n- Live and replay use one ledger key in `services/ledger/src/write-once.ts`.\n\nBoth findings are in the Plan, committed as `9ece81d`. It is ready for your approval.",
+      text: "The diagram in `01-plan.md` now follows one payment through a timeout, a crash and the next worker.\n\n- The key is saved before the bank hears of it.\n- A retry sends the same key.\n- After a crash, `services/payments/src/worker.ts` asks the bank first.\n\nBoth findings are in the Plan, committed as `9ece81d`. It is ready for your approval.",
     },
     { id: "e2", kind: "turn-end", durationMs: 124_000, tokens: 41_000, at: ago(976) },
   ]
@@ -375,8 +375,8 @@ export function demoMessage(run: RunWindow, input: string) {
     {
       id: `typed-${n}-a`,
       kind: "assistant",
-      text: asksForCap(text)
-        ? CAP_ANSWER
+      text: asksForWaitLimit(text)
+        ? WAIT_LIMIT_ANSWER
         : "This demonstration runs no agent, so nothing reads this message.",
     },
   ])
@@ -404,13 +404,13 @@ function longSession(turns: number): ConversationEvent[] {
     {
       id: `long-${n}-u`,
       kind: "user",
-      text: `Question ${n + 1}: how does the replay count request ${n + 1}?`,
+      text: `Question ${n + 1}: what became of payment ${n + 1}?`,
       at: ago((turns - n) * 60),
     },
     {
       id: `long-${n}-a`,
       kind: "assistant",
-      text: `Answer ${n + 1}: the request id in \`services/gateway/src/request-id.ts\` keeps it counted once.`,
+      text: `Answer ${n + 1}: its key in \`services/payments/src/attempts.ts\` keeps it charged once.`,
     },
   ]).flat()
 }
@@ -457,7 +457,7 @@ export function demoTurnChanges(run: RunWindow, scene: DemoScene = {}): TurnChan
       at: ago(976),
       files: [
         file("docs/plans/demo/01-plan.md", "modified", 18, 4),
-        file("docs/plans/demo/diagrams/retry-replay.mmd", "added", 24, 0),
+        file("docs/plans/demo/diagrams/retry-crash.mmd", "added", 24, 0),
         file("reviews/plan-second-opinion.md", "modified", 6, 2),
       ],
       added: 48,
@@ -513,8 +513,8 @@ export function demoConversation(
               id: "demo-replay-worker",
               callId: "demo-replay-call",
               name: "Explore",
-              task: "Trace replay deduplication",
-              activity: "Checking the ledger's duplicate guard",
+              task: "Find every place that closes a payment",
+              activity: "Checking the bank's second message",
               startedAt: ago(72),
             },
           ]
@@ -543,14 +543,14 @@ export function demoWorkerConversation(
       after === cursor
         ? []
         : [
-            { id: "worker-request", kind: "user", text: "Trace replay deduplication" },
+            { id: "worker-request", kind: "user", text: "Find every place that closes a payment" },
             {
               id: "worker-read",
               kind: "tool",
               callId: "worker-read",
               name: "Read",
               tool: "read",
-              target: "services/ledger/src/write-once.ts",
+              target: "services/payments/src/bank-message.ts",
             },
             {
               id: "worker-read-result",
@@ -558,12 +558,12 @@ export function demoWorkerConversation(
               callId: "worker-read",
               ok: true,
               summary: "126 lines",
-              output: "The ledger keeps the request identifier stable across retries.",
+              output: "The bank sends charge.succeeded with the key of the payment.",
             },
             {
               id: "worker-answer",
               kind: "assistant",
-              text: "The request identifier survives retries. I am checking the duplicate guard and replay path next.",
+              text: "The answer and the bank's message both close a payment. I am checking what a second message does next.",
             },
           ],
   }

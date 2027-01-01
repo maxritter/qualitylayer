@@ -1,0 +1,17 @@
+<!-- title: Payment pending -->
+<!-- describe: What the customer sees while the bank is silent -->
+<div class="modes" role="group" aria-label="State" data-ql-controls><button type="button" class="btn" data-mode="default" aria-pressed="true">Default</button><button type="button" class="btn" data-mode="loading" aria-pressed="false">Loading</button><button type="button" class="btn" data-mode="error" aria-pressed="false">Error</button></div>
+<section id="default" data-screen-label="Payment pending" style="margin:0">{{part:pending-try}}{{part:pending-after}}</section>
+<div id="loading" hidden><div class="acme"><div class="top"><span class="brand"><i></i>Acme</span><nav class="hide-s"><span>Basket</span><span class="on">Payment</span></nav><span class="me">Lena Brandt</span></div><div class="in-app wait" role="status" aria-label="Loading your order"><i></i><div><i></i><i></i></div></div></div></div>
+<div id="error" hidden><div class="acme"><div class="top"><span class="brand"><i></i>Acme</span><nav class="hide-s"><span>Basket</span><span class="on">Payment</span></nav><span class="me">Lena Brandt</span></div><div class="in-app"><div class="failed" role="alert"><b>The page could not be loaded.</b><p>Your payment goes on. Please do not pay again.</p><button type="button" class="btn" data-retry>Reload</button></div></div></div></div>
+<style>body{padding:18px}.modes{display:flex;gap:6px;justify-content:flex-end;margin-bottom:12px}.modes .btn{padding:4px 11px;font-size:13px}.modes [aria-pressed=true]{border-color:var(--blue);color:var(--blue);background:var(--new)}.w{max-width:1100px;padding:0}.try{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px;font-size:13.5px;color:var(--mute)}.try .seg button{padding:4px 11px;font-size:13.5px}.wait i{display:block;height:170px;border-radius:9px;background:var(--soft);border:1px solid var(--line)}.wait{display:grid;grid-template-columns:1.7fr 1fr;gap:12px}.wait div{display:grid;gap:12px}.wait div i{height:79px}.failed{max-width:460px;margin:34px auto;text-align:center}.failed b{display:block;color:var(--bad);font-size:16px;margin-bottom:4px}.failed p{color:var(--mute);margin-bottom:14px}</style>
+<script>
+const modes = all("[data-mode]")
+const mode = (name) => {
+  for (const b of modes) b.setAttribute("aria-pressed", String(b.dataset.mode === name))
+  for (const id of ["default", "loading", "error"]) document.getElementById(id).hidden = id !== name
+}
+for (const b of modes) b.onclick = () => mode(b.dataset.mode)
+document.querySelector("[data-retry]").onclick = () => mode("default")
+addEventListener("ql:artifact-mode", () => { if (["loading", "error"].includes(window.QL_PREVIEW_QUERY)) mode(window.QL_PREVIEW_QUERY) })
+</script>

@@ -4,8 +4,8 @@ import type { DraftOn, HistoryEntry, TaskMark } from "../../core/artifact/format
 import type { Project } from "../api.ts"
 import { artifactThumb, type ThumbKind } from "./artifact-thumbs.ts"
 import { BACKEND_PAGES } from "./backend-artifact.ts"
-import { FLAGSHIP_ARTIFACTS } from "./flagship.ts"
 import { DEMO_TASK_ID } from "./identity.ts"
+import { SCREENS } from "./pages/screens.ts"
 
 export const DAY = 86_400_000
 
@@ -51,7 +51,7 @@ export type DemoArtifactsStore = {
   state: { lasting: DemoLasting[]; drafts: DemoDraft[] }
   kept: DemoLasting[]
   personal: DemoPersonal[]
-  lastSwitchShown: boolean
+  lastAskedShown: boolean
   options: DemoArtifactsOptions
 }
 
@@ -78,7 +78,7 @@ const NAME_KIND: Record<string, ThumbKind> = {
   "tokens-app": "app",
   "receipt-retry": "form",
   "queue-sketch": "flow",
-  "billing-admin": "settings",
+  "support-admin": "app",
   "customer-portal": "site",
   "marketing-site": "site",
   "design-system": "app",
@@ -89,9 +89,8 @@ const PAGE_KIND: Record<string, ThumbKind> = {
   receipt: "form",
   payment: "form",
   pricing: "site",
-  "billing-mode": "settings",
-  "usage-invoice": "form",
-  "plan-limits": "settings",
+  "order-payments": "app",
+  "payment-pending": "form",
 }
 
 export const thumbFor = (name: string, page = "index.html") =>
@@ -144,44 +143,39 @@ function storySeed(now: number) {
       name: "platform-backend",
       title: "Backend",
       purpose:
-        "The services behind every API request: what runs where, what each store keeps, who may call what.",
+        "The services behind every order: what runs where, what each store keeps, who may call what.",
       pages: [
         { page: "index.html", title: "Backend · acme/platform" },
         { page: "data.html", title: "Data and retention" },
       ],
       ago: 3 * HOUR,
-      subject: "Add the meter and the usage ledger to the backend",
+      subject: "Add the orders database to the backend",
     }),
     kept({
       project: "platform",
-      name: "billing-admin",
-      title: "Billing admin",
+      name: "support-admin",
+      title: "Support admin",
       purpose:
-        "What Finance sees for each account: its billing mode, the invoice it gets, refunds and the audit log.",
+        "What support sees of an order: every step of its payment, its refunds and what the customer sees meanwhile.",
       pages: [
-        { page: "billing-mode.html", title: "Billing mode" },
-        { page: "usage-invoice.html", title: "Usage invoice" },
+        { page: "order-payments.html", title: "Payments of an order" },
+        { page: "payment-pending.html", title: "Payment pending" },
+        "Orders",
         "Accounts",
         "Refunds",
         "Audit log",
-        "Plans",
       ],
       ago: 2 * DAY,
-      subject: "Add the invoice preview to the account page",
+      subject: "Show refunds beside the order",
     }),
     kept({
       project: "platform",
       name: "customer-portal",
       title: "Customer portal",
-      purpose: "What a customer sees of their plan, their use, their limits and their invoices.",
-      pages: [
-        { page: "plan-limits.html", title: "Plan and limits" },
-        "Usage",
-        "Invoices",
-        "API keys",
-      ],
+      purpose: "What a customer sees of their orders, their payments and their invoices.",
+      pages: ["Orders", "Payments", "Invoices", "Addresses"],
       ago: 5 * DAY,
-      subject: "Show API keys per environment",
+      subject: "Show the receipt beside each payment",
     }),
     kept({
       project: "platform",
@@ -193,8 +187,8 @@ function storySeed(now: number) {
         "Overview",
         "Authentication",
         "Accounts",
-        "Usage",
-        "Limits",
+        "Orders",
+        "Payments",
         "Invoices",
         "Webhooks",
         "Errors",
@@ -210,7 +204,7 @@ function storySeed(now: number) {
         "Status",
       ],
       ago: 7 * HOUR,
-      subject: "Document the usage and limits endpoints",
+      subject: "Document the keys of a payment",
     }),
     kept({
       project: "platform",
@@ -223,12 +217,12 @@ function storySeed(now: number) {
     }),
     kept({
       project: "platform",
-      name: "usage-launch",
-      title: "Usage billing launch",
-      purpose: "Who is moved when, what Finance checks first, and how a customer is told.",
-      pages: ["Timeline", "Finance checklist", "Customer e-mails"],
+      name: "payments-launch",
+      title: "Payments go-live",
+      purpose: "Which share of the payments moves when, what stops it, and who is told.",
+      pages: ["Timeline", "On-call checklist", "Customer e-mails"],
       ago: 26 * HOUR,
-      subject: "Move the first accounts to 1 November",
+      subject: "Start with 5 % of the payments",
     }),
     kept({
       project: "platform",
@@ -240,7 +234,7 @@ function storySeed(now: number) {
         "First key",
         "First request",
         "Invite the team",
-        "Usage report",
+        "First invoice",
         "Limits",
         "Upgrade",
       ],
@@ -318,7 +312,7 @@ function storySeed(now: number) {
         "Forms",
         "Tables",
         "Charts",
-        "Usage bar",
+        "Status pills",
         "Empty states",
         "Icons",
         "Spacing",
@@ -337,7 +331,7 @@ function storySeed(now: number) {
         "Code",
       ],
       ago: 30 * HOUR,
-      subject: "Add the usage bar component",
+      subject: "Add the status pills",
     }),
     kept({
       project: "web",
@@ -347,7 +341,7 @@ function storySeed(now: number) {
       pages: [
         { page: "index.html", title: "Home" },
         { page: "pricing.html", title: "Pricing" },
-        "Usage billing",
+        "Gift cards",
         "Customers",
         "Security",
         "Changelog",
@@ -359,7 +353,7 @@ function storySeed(now: number) {
         "Status",
       ],
       ago: 6 * DAY,
-      subject: "Add the usage tiers to pricing",
+      subject: "Add delivery costs to pricing",
     }),
     kept({
       project: "web",
@@ -369,8 +363,8 @@ function storySeed(now: number) {
       pages: [
         "Getting started",
         "Keys",
-        "Usage",
-        "Limits",
+        "Orders",
+        "Payments",
         "Invoices",
         "Webhooks",
         "SDKs",
@@ -378,64 +372,55 @@ function storySeed(now: number) {
         "Glossary",
       ],
       ago: 2 * DAY,
-      subject: "Explain usage windows",
+      subject: "Explain the states of a payment",
     }),
   ]
   const drafts: DemoDraft[] = [
     {
       project: "platform",
       task: DEMO_TASK_ID,
-      name: "billing-admin-usage",
-      title: "Billing admin with usage",
-      purpose: "The billing-mode switch and the invoice with usage lines.",
+      name: "support-admin-payments",
+      title: "Support admin with payment steps",
+      purpose: "Every step of a payment for support, and what the customer sees meanwhile.",
       pages: [
-        { page: "billing-mode.html", title: "Billing mode" },
-        { page: "usage-invoice.html", title: "Usage invoice" },
+        { page: "order-payments.html", title: "Payments of an order" },
+        { page: "payment-pending.html", title: "Payment pending" },
       ],
-      draftOn: { artifact: "billing-admin", project: "platform" },
+      draftOn: { artifact: "support-admin", project: "platform" },
       changes: [
-        { page: "billing-mode.html", status: "changed" },
-        { page: "usage-invoice.html", status: "changed" },
+        { page: "order-payments.html", status: "changed" },
+        { page: "payment-pending.html", status: "changed" },
       ],
     },
     {
       project: "platform",
       task: DEMO_TASK_ID,
-      name: "portal-limits",
-      title: "Plan and limits with usage",
-      purpose: "Use against the limits, and the alerts at 80 % and 100 %.",
-      pages: [{ page: "plan-limits.html", title: "Plan and limits" }],
-      draftOn: { artifact: "customer-portal", project: "platform", page: "plan-limits.html" },
-      changes: [{ page: "plan-limits.html", status: "changed" }],
+      name: "backend-payments",
+      title: "Backend with payment keys",
+      purpose: "How a payment travels once each one has a key.",
+      pages: [{ page: "index.html", title: "Backend · acme/platform" }],
+      draftOn: { artifact: "platform-backend", project: "platform", page: "index.html" },
+      changes: [{ page: "index.html", status: "changed" }],
     },
   ]
   return { lasting, drafts }
 }
 
 const STORY_PAGES: Record<string, () => string> = {
-  "billing-admin/billing-mode.html": FLAGSHIP_ARTIFACTS[
-    "artifacts/billing-mode.html"
-  ] as () => string,
-  "billing-admin/usage-invoice.html": FLAGSHIP_ARTIFACTS[
-    "artifacts/usage-invoice.html"
-  ] as () => string,
-  "customer-portal/plan-limits.html": FLAGSHIP_ARTIFACTS[
-    "artifacts/plan-limits.html"
-  ] as () => string,
+  "support-admin/order-payments.html": SCREENS["order-payments.html"],
+  "support-admin/payment-pending.html": SCREENS["payment-pending.html"],
   "platform-backend/index.html": () => BACKEND_PAGES["index.html"] as string,
   "platform-backend/data.html": () => BACKEND_PAGES["data.html"] as string,
 }
 
-const AUDIT_ROW = "Every switch is audited: who, when and why.</span></div>"
-const LAST_SWITCH =
-  '<div class="last" id="last-switch"><b class="av g">NT</b><span><b>Last switch</b> · none yet, this account has always been on seats</span></div>'
+/** What the agent adds when the person asks for it: the line under "Ask the bank again". */
+const LAST_ASKED =
+  '<p class="dim" id="last-asked" data-screen-label="Last asked" style="margin-top:10px">Last asked at 10:12:40. Asked the bank about key 7731: already paid</p>'
 
 export function storyPage(artifact: string, page: string, changed: boolean): string | null {
   const html = STORY_PAGES[`${artifact}/${page}`]?.()
   if (html === undefined) return null
-  return page === "billing-mode.html" && changed
-    ? html.replace(AUDIT_ROW, `${AUDIT_ROW}${LAST_SWITCH}`)
-    : html
+  return changed ? html.replace("<!--last-asked-->", LAST_ASKED) : html
 }
 
 type SimpleLastingSpec = {

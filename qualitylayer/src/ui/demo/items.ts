@@ -1,6 +1,6 @@
 // What needs a person on the demo's smaller tasks, in the shape the server computes (core/items.ts):
 // a bug at Plan, a change handed back as too small, the stop of a task whose checks did not settle,
-// and the two quick items of a task waiting for its final approval. Usage-based billing is the
+// and the two quick items of a task waiting for its final approval. No double charges is the
 // demo task of `task/` and asks its own. Every sentence is illustrative.
 
 import type { Comment } from "../../core/gate/comments.ts"

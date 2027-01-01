@@ -27,32 +27,34 @@ const knob = (name: string): string | null => {
 /** The questions of the demo's batches, in plainer words: the text, the reason and the choice labels. */
 const PLAIN: Record<string, { question: string; why: string; choices: string[] }> = {
   r1: {
-    question: "Where should a request be counted: as it arrives, or later from the logs?",
-    why: "Counting as it arrives shows usage within minutes, and a retried request keeps its id, so it is counted once. The logs have every request too, but only an hour later.",
+    question: "The bank went silent. How do we find out whether the customer has paid?",
+    why: "Each payment gets a number of its own. The bank can look that number up and say whether the money moved, so we do not have to guess.",
     choices: [
-      "As it arrives, once per request id",
-      "From the logs, once an hour",
-      "Both, and compare them every night",
+      "Ask the bank about that number",
+      "Wait until the bank writes to us",
+      "Look at the bank's list in the evening",
     ],
   },
   r2: {
-    question: "When is a five-minute block of usage final?",
-    why: "Some events arrive late, even days late. The answer decides when the count stops changing.",
+    question:
+      "Our program stops in the middle of a payment. Where does the next one find its number?",
+    why: "If the number is lost, the next try looks like a new payment and the customer pays twice.",
     choices: [
-      "After five minutes; anything late fixes the next invoice",
-      "Only once events stop coming",
-      "After an hour",
+      "With the order, saved in the same moment",
+      "In a fast store beside it",
+      "Nowhere: it is only in the program's memory",
     ],
   },
   r3: {
-    question: "Count the last ninety days again now, or in a task of its own?",
-    why: "It shows that the new count gives the invoices customers really got. Left for later, the first real invoice is the first proof.",
-    choices: ["Now", "In a later task", "Not at all"],
+    question: "Shall we test with what really happened in November?",
+    why: "We know when the bank answered each of the 1.2 million payments, and when it did not. Playing that again shows whether anyone would still pay twice.",
+    choices: ["Yes, all of November", "No, with invented payments", "Only the 412 that went wrong"],
   },
 }
 
-const EXPLAINED =
-  "Each choice, in plain words: the first shows usage soonest and counts a retry once; the second adds nothing to the gateway but shows usage an hour late; the third does the most and takes the longest."
+/** What each choice means, from its own facts. */
+const explained = ({ choices }: Question): string =>
+  choices.map(({ label, facts = [] }) => `- ${[label, ...facts].join(". ")}.`).join("\n")
 
 /** Where the request is, for the pending timers: the same question, the same request, not cancelled. */
 const stillAsked = (task: TaskDetail, id: string, at: number) =>
@@ -105,9 +107,9 @@ function buildPlainUpdate(q: Question) {
   }
 }
 
-function moreAnswerText(kind: MoreKind, request: string): string {
-  if (kind === "explain") return EXPLAINED
-  if (kind === "ask") return `About “${request}”: ${EXPLAINED}`
+function moreAnswerText(kind: MoreKind, request: string, q: Question): string {
+  if (kind === "explain") return explained(q)
+  if (kind === "ask") return `About “${request}”:\n\n${explained(q)}`
   return "The same question in plainer words. The choices mean what they meant before."
 }
 
@@ -125,7 +127,7 @@ function applyAnsweredMore(
   task.question = {
     ...rest,
     ...(plainUpdate?.patch ?? {}),
-    found: { asked: request, text: moreAnswerText(kind, request), evidence: [], at: Date.now() },
+    found: { asked: request, text: moreAnswerText(kind, request, q), evidence: [], at: Date.now() },
   }
   // The strip names the question by its wording.
   if (plainUpdate !== undefined && task.batch != null) {

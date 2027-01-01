@@ -12,7 +12,7 @@ export const WIDTHS = [1440, 1024, 820] as const
 export const SIDEBAR_WIDTHS = [200, 232] as const
 export const DEFAULT_SIDEBAR = 232
 export const HEIGHT = 900
-export const LONG_TEAM_NAME = "Northwind Payments Platform Engineering"
+export const LONG_TEAM_NAME = "Harbor Supply Payments Platform Engineering"
 export const BASELINE_FILE = join(import.meta.dir, "type-baseline.json")
 
 const STAGES: readonly FlagshipStage[] = FLAGSHIP_STAGES
@@ -43,17 +43,13 @@ export type Group = {
 export type ModelView = { pages: string[]; url: string; sidebars: number[] }
 
 function docsOf(onlyTask?: string): string[][] {
-  const billing = [
-    DEMO_TASK_ID,
-    ...taskRoles("feature").map((role) => folderDoc(role)),
-    ...TASK_VIEWS,
-  ]
+  const main = [DEMO_TASK_ID, ...taskRoles("feature").map((role) => folderDoc(role)), ...TASK_VIEWS]
   const others = makeTasks().map((t) => {
     const docs = new Set<string>()
     for (const d of t.docs) if (d.exists) docs.add(d.name)
     return [t.id, ...docs, ...TASK_VIEWS]
   })
-  return [billing, ...others].filter(([id]) => onlyTask === undefined || id === onlyTask)
+  return [main, ...others].filter(([id]) => onlyTask === undefined || id === onlyTask)
 }
 
 export function groups(): Group[] {

@@ -95,9 +95,12 @@ function renameValues(doc: Fields): Path[] {
 
 /** Commands that name `{tool:x}`: the shell got the token as it stands. */
 function toolTokens(doc: Fields): Path[] {
-  return places(doc, paths("ql:checks/suites/*/steps/*/run")[0] ?? []).filter((path) =>
-    /\{tool:[\w-]+\}/.test(String(path.reduce<unknown>(childOf, doc))),
+  const written = paths(
+    "ql:checks/suites/*/steps/*/run ql:commands/* blueprint/stages/*/ql:checks/*/run",
   )
+  return written
+    .flatMap((each) => places(doc, each))
+    .filter((path) => /\{tool:[\w-]+\}/.test(String(path.reduce<unknown>(childOf, doc))))
 }
 
 /** Reads the document as if the retired keys were never written, and says so in one line each. */

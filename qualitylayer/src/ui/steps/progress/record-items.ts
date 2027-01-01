@@ -2,6 +2,7 @@
 // for from the start, filled in as its record arrives; the checks of its suite are in suite-items.ts.
 // A tool that is not here and a result nobody can trust both read "Not run".
 
+import { unanswered } from "../../../core/stop/missed-words.ts"
 import { hintWords } from "../../../core/stop/smaller-words.ts"
 import {
   type CheckOutcome,
@@ -48,18 +49,18 @@ export type Spec = FactoryPlace["run"]["pinnedSpec"]
 export function recordItem(spec: Spec, record: ComponentCheckRecord, key: string): StageItem {
   const words = detailOf(spec, record)
   const review = record.point === "review"
+  const row = { key, title: checkName(spec, record), gist: gistOf(spec, record) }
+  if (unanswered(record)) return { ...row, state: "not-run", again: true }
   // A finding already says what its reviewer said.
   const said = review && record.findings.length > 0 ? null : words
   const missed = record.notChecked.map(({ path, reason }) =>
     path ? `${path} (${reason})` : reason,
   )
   return {
-    key,
-    title: checkName(spec, record),
+    ...row,
     state: onlySmaller(spec, record) ? "done" : OUTCOME_STATE[record.outcome],
     // Switched off, it holds nothing up and counts for nothing, but it was not run.
     ...(isSwitchedOff(record) ? { word: "Not run" } : {}),
-    gist: gistOf(spec, record),
     detail: filledDetail({
       findings:
         record.component === "ql/check/qlty"
@@ -90,6 +91,13 @@ export const idleHere = (
   { run, attempt }: Pick<FactoryPlace, "run" | "attempt">,
   id: string,
 ): boolean => attempt?.attemptId === run.executingAttemptId && notDue.includes(id)
+
+/** One that passed in an earlier stage on the very code of this round. */
+export const stoodBefore = (
+  { passedBefore = [] }: Pick<TaskDetail, "passedBefore">,
+  { run, attempt }: Pick<FactoryPlace, "run" | "attempt">,
+  id: string,
+): boolean => attempt?.attemptId === run.executingAttemptId && passedBefore.includes(id)
 
 /** Who read it: a verdict carried over from an earlier round is still its reader's. */
 const readerOf = (run: FactoryPlace["run"], id: string, record?: ComponentCheckRecord) =>

@@ -47,10 +47,6 @@ jobs:
         working-directory: qualitylayer
         run: bun install --frozen-lockfile --ignore-scripts
 
-      - name: Known vulnerabilities in production dependencies
-        working-directory: qualitylayer
-        run: bun audit --production --audit-level=high
-
       - name: Known vulnerabilities in dependencies
         working-directory: qualitylayer
         run: bun audit --audit-level=high

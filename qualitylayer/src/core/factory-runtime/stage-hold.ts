@@ -3,13 +3,15 @@
 // makes them that step. The CLI, the server and the App read the run through these helpers so a
 // factory's own stage is never taken for the approved Plan's build. Types only: the App imports it.
 
-import type {
-  FactoryEdgeDef,
-  FactoryGateDef,
-  FactoryStageDef,
-  ResolvedFactoryRun,
-  StageAttemptRecord,
+import {
+  type FactoryEdgeDef,
+  type FactoryGateDef,
+  type FactoryStageDef,
+  type ResolvedFactoryRun,
+  STANDARD_FACTORY_ID,
+  type StageAttemptRecord,
 } from "../../factory-contracts.ts"
+import type { FlowStepId } from "../flow.ts"
 
 type AttemptGate = StageAttemptRecord["gates"][number]
 
@@ -38,6 +40,34 @@ export function ownStageName(
 ): string | null {
   if (!factory?.surface || standardSurface({ surface: factory.surface })) return null
   return factory.stageLabel ?? null
+}
+
+/** The name of the stage a task of any factory but Standard stands on, whatever Standard step it stands for. */
+export const factoryStageName = (
+  factory: { id?: string; stageLabel?: string } | undefined,
+): string | null =>
+  factory?.id === undefined || factory.id === STANDARD_FACTORY_ID
+    ? null
+    : (factory.stageLabel ?? null)
+
+/**
+ * What a factory calls its stages in each of the three steps. Before its build begins an agent counts as
+ * planning, so without a Plan its first stage stands there.
+ */
+export function stepNames({
+  factoryId,
+  pinnedSpec,
+}: Pick<ResolvedFactoryRun, "factoryId" | "pinnedSpec">): Partial<Record<FlowStepId, string>> {
+  if (factoryId === STANDARD_FACTORY_ID) return {}
+  const { stageOrder, stages } = pinnedSpec.blueprint
+  const all = stageOrder.flatMap((id) => stages[id] ?? [])
+  const planned = all.some(({ stepProjection }) => stepProjection === "plan")
+  const names: Partial<Record<FlowStepId, string>> = {}
+  for (const [at, { stepProjection, displayName }] of all.entries()) {
+    const step = !planned && at === 0 ? "plan" : (stepProjection ?? "verify")
+    names[step] = [names[step], displayName].filter(Boolean).join(" · ")
+  }
+  return names
 }
 
 /** The stage an agent's start prompt names: a factory's own stage is no approved Plan to build. */

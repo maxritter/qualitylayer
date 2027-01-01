@@ -18,5 +18,6 @@ export async function readDisplayedGate(
   taskId: string,
 ) {
   const detail = await read(`/api/tasks/${encodeURIComponent(taskId)}`)
+  if (!detail.task) throw new Error(`The server showed no task: ${JSON.stringify(detail)}`)
   return displayedGate(detail.task as TaskDetail)
 }

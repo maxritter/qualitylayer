@@ -1,6 +1,5 @@
-// The source guard proves itself in a scratch repository: listed paths are refused in any form, a
-// private folder holds ciphertext only, and every pushed commit counts, not just the last one.
-// The hook runs here for real, against a repository whose middle commit carries a leak.
+// The pre-push hook runs here for real, against a repository whose middle commit carries a leak. The
+// guard's own cases are its self-test (`check_source_policy.py --self-test`), which CI runs.
 
 import { expect, test } from "bun:test"
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
@@ -8,21 +7,6 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
 const GITHUB = join(import.meta.dir, "..", "..", "..", ".github")
-
-test("the source guard refuses listed paths, open private folders and stray ciphertext", () => {
-  const run = Bun.spawnSync(
-    ["python3", join(GITHUB, "scripts/check_source_policy.py"), "--self-test"],
-    {
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  )
-  const output = run.stdout.toString() + run.stderr.toString()
-  expect(output).not.toContain("FAIL")
-  expect(output).toContain("a bad blob in the middle of a range is refused")
-  expect(output).toContain("a Functional Source License in between is refused")
-  expect(run.exitCode).toBe(0)
-})
 
 test("the pre-push hook stops a leak in an earlier commit and knows no switch", () => {
   const root = mkdtempSync(join(tmpdir(), "ql-pre-push-"))

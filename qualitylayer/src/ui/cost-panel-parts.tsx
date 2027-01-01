@@ -1,6 +1,6 @@
 import { ChevronDownIcon } from "lucide-react"
 import { Fragment } from "react"
-import { type CostHelper, type TaskCost, tokenWords } from "../core/cost/labels.ts"
+import { type CostHelper, type CostStep, type TaskCost, tokenWords } from "../core/cost/labels.ts"
 import { FLOW_STEPS, type FlowStepId } from "../core/flow.ts"
 
 export const unpricedTokens = (line: { unpriced?: { tokens: number }[] }) =>
@@ -34,7 +34,9 @@ export const NUM =
   "whitespace-nowrap py-1.5 pl-3 text-right font-mono tabular-nums @max-[400px]:pl-1.5 @max-[400px]:text-[11px]"
 const TITLE = "max-w-0 truncate py-1.5"
 
-const stepLabel = (id: string) => FLOW_STEPS.find((s) => s.id === id)?.label ?? id
+/** The factory's own names for the step, else Standard's. */
+export const stepLabel = ({ step, label }: Pick<CostStep, "step" | "label">): string =>
+  label ?? FLOW_STEPS.find(({ id }) => id === step)?.label ?? step
 const named = (h: CostHelper) => `${h.label} · ${h.modelLabel}`
 
 const GROUPS: { name: string; kinds: CostHelper["kind"][] }[] = [
@@ -258,7 +260,7 @@ export function CostStepSection({
                 onClick={() => onToggle(step.step)}
               >
                 <span className="size-2 shrink-0 rounded-[2px]" style={{ background: swatch }} />
-                {stepLabel(step.step)}
+                {stepLabel(step)}
                 {helpers.length > 0 ? (
                   <span className="text-[12px] font-normal text-dim">
                     {helpers.length} {helpers.length === 1 ? "helper" : "helpers"}
@@ -271,7 +273,7 @@ export function CostStepSection({
             ) : (
               <span className="flex items-center gap-2">
                 <span className="size-2 shrink-0 rounded-[2px]" style={{ background: swatch }} />
-                {stepLabel(step.step)}
+                {stepLabel(step)}
               </span>
             )}
           </td>

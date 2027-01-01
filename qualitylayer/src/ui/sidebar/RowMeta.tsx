@@ -37,7 +37,13 @@ function PrChip({ pr }: { pr: PrFacts }) {
 }
 
 /** Where a task stands in the three steps: its step (none once shipped), and whose move it is. */
-export type RowStrip = { step: FlowStepId | null; tone: RowTone; label: string }
+export type RowStrip = {
+  step: FlowStepId | null
+  tone: RowTone
+  label: string
+  /** The stage another factory ended with, in Verify's place. */
+  name?: string
+}
 
 const TONE_WORD: Record<RowTone, string> = {
   you: "needs you",
@@ -57,7 +63,7 @@ function StepOf({ strip }: { strip: RowStrip }) {
         step={strip.step ?? "verify"}
         tone={tone}
         size="sm"
-        named={strip.step === null ? true : strip.label}
+        named={strip.step === null ? (strip.name ?? true) : strip.label}
         label={`${strip.label}, ${TONE_WORD[tone]}`}
       />
     </span>

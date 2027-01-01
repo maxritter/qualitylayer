@@ -50,12 +50,52 @@ const bare = (words: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
 
-/** The page's main heading where it says more than the task's title, which a pull request already carries. */
-export function ownHeading(page: string, title: string): string {
+/** How much of the shorter one the other says too. */
+function shared(one: string, other: string): number {
+  const [a, b] = [new Set(bare(one).split(" ")), new Set(bare(other).split(" "))]
+  const [less, more] = a.size < b.size ? [a, b] : [b, a]
+  return [...less].filter((word) => more.has(word)).length / less.size
+}
+
+/** Above this, two lines say the same in another order. */
+const SAME = 0.8
+
+function headingOf(page: string, form: "markdown" | "plain"): string {
   const body = rootOf(page, {})
   const heading = body && readWithin(body).find(({ tagName }) => tagName === "h1")
-  const words = heading ? lineOf(heading.childNodes, "markdown") : ""
-  return bare(title).startsWith(bare(words)) || bare(words).startsWith(bare(title)) ? "" : words
+  return heading ? lineOf(heading.childNodes, form) : ""
+}
+
+/** A longer headline is cut in every list of pull requests. */
+const TITLE_MAX = 120
+
+/** The page's headline as the title of its pull request; null where it has none or a longer one. */
+export function headline(page: string): string | null {
+  const words = headingOf(page, "plain").replace(/\.$/, "")
+  return words === "" || words.length > TITLE_MAX ? null : words
+}
+
+/** The page's main heading where it says more than the title that stands above it already. */
+export function ownHeading(page: string, title: string): string {
+  const words = headingOf(page, "markdown")
+  return bare(words) === "" || shared(words, title) >= SAME ? "" : words
+}
+
+const CAUSE =
+  /^[*_\s]*(?:(?:the|root) )?(?:cause|what breaks|why it (?:broke|breaks))[*_\s]*:[*_\s]*(\S.*)/im
+
+/** Why it broke, for a bug whose Plan says it and whose text does not yet: a line of its own; else empty. */
+export function causeLine(plan: string, told: string): string {
+  const said = CAUSE.exec(plan)?.[1]?.split(/(?<=[.!?])\s/)[0] ?? ""
+  const spoken = told.split(/(?<=[.!?])\s/).some((each) => shared(each, said) >= SAME)
+  return said === "" || spoken ? "" : `Why it broke: ${said}`
+}
+
+/** Right below what the text says first. */
+export function afterLead(text: string, line: string): string {
+  if (line === "") return text
+  const [first = "", ...rest] = text.split("\n\n")
+  return (/^[#|![-]/.test(first) ? [line, first, ...rest] : [first, line, ...rest]).join("\n\n")
 }
 
 /** The result page's text (core/stop/markdown.ts) as a pull request's description. */

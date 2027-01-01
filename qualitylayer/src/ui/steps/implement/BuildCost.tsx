@@ -3,10 +3,10 @@
 
 import { ChevronRightIcon } from "lucide-react"
 import { useContext, useRef, useState } from "react"
-import { FLOW_STEPS, flowStepOf } from "../../../core/flow.ts"
+import { flowStepOf } from "../../../core/flow.ts"
 import type { TaskDetail } from "../../api.ts"
 import { API_COST_HINT, costHeadline } from "../../CostPanel.tsx"
-import { CostBar, costWords, LIVE_COLOUR, STEP_COLOUR } from "../../cost-panel-parts.tsx"
+import { CostBar, costWords, LIVE_COLOUR, STEP_COLOUR, stepLabel } from "../../cost-panel-parts.tsx"
 import { InfoHint } from "../../kit/InfoHint.tsx"
 import { TaskActionDialog } from "../../shell/TaskActionDialog.tsx"
 import { TaskCostContext } from "../context.ts"
@@ -35,7 +35,7 @@ export function BuildCost({ task }: { task: TaskDetail }) {
               style={{ background: line.step === live ? LIVE_COLOUR : STEP_COLOUR[line.step] }}
               aria-hidden="true"
             />
-            <span>{FLOW_STEPS.find(({ id }) => id === line.step)?.label}</span>
+            <span>{stepLabel(line)}</span>
             <b>{costWords(line)}</b>
           </li>
         ))}

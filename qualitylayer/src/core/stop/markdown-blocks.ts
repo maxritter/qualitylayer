@@ -1,8 +1,9 @@
 // The blocks of a drawn page as Markdown: headings, paragraphs, lists, tables, quotes and code.
 
 import { DIAGRAM_SOURCE, diagramText, isDiagram } from "../artifact/diagrams.ts"
+import { codeOf, looksLikeCode, rawText } from "./markdown-code.ts"
 import { type PageSection, sectionOf } from "./markdown-drawings.ts"
-import { lineOf, rawText } from "./markdown-inline.ts"
+import { lineOf } from "./markdown-inline.ts"
 import { cellText, definitions, list } from "./markdown-lists.ts"
 import {
   attrOf,
@@ -14,7 +15,7 @@ import {
   type Node,
   viewOf,
 } from "./markdown-nodes.ts"
-import { tableOf } from "./markdown-table.ts"
+import { hasDrawnColumn, tableOf } from "./markdown-table.ts"
 
 export type BlockOptions = {
   /** The level of the heading this text goes under; its own headings then start below it. */
@@ -51,11 +52,17 @@ function pictureOf(element: Element, options: BlockOptions): string[] {
     : []
 }
 
+const bare = (text: string): string => ` ${text.match(/[\p{L}\p{N}]+/gu)?.join(" ") ?? ""} `
+
+/** Whether a view opens with a heading that says its caption already. */
+const headedBy = (first = "", caption = ""): boolean =>
+  first.startsWith("#") && bare(first).toLowerCase().includes(bare(caption).toLowerCase())
+
 function block(element: Element, options: BlockOptions): string[] {
   if (options.without.includes(element)) return []
   const view = viewOf(element)
   const inner = own(element, options)
-  if (view === undefined || inner.length === 0) return inner
+  if (view === undefined || inner.length === 0 || headedBy(inner[0], view)) return inner
   return [`**${view}**`, ...inner]
 }
 
@@ -71,12 +78,14 @@ const reader =
   (element: Element): string[] =>
     block(element, options)
 
+const sayCell = (options: BlockOptions) => (cell: Element) => cellText(cell, reader(options))
+
 /** The elements with a Markdown form of their own; any other is read for the blocks inside it. */
 const FORMS: ReadonlyMap<string, (element: Element, options: BlockOptions) => string[]> = new Map([
   ["ul", (element, options) => [list(element, reader(options))]],
   ["ol", (element, options) => [list(element, reader(options))]],
   ["dl", (element, options) => [definitions(element, reader(options))]],
-  ["table", (element, options) => [tableOf(element, (cell) => cellText(cell, reader(options)))]],
+  ["table", (element, options) => [tableOf(element, sayCell(options))]],
   ["pre", (element) => [code(element)]],
   [
     "blockquote",
@@ -95,6 +104,7 @@ function own(element: Element, options: BlockOptions): string[] {
     return options.picture === undefined
       ? [fenced(diagram, "mermaid")]
       : pictureOf(element, options)
+  if (looksLikeCode(element)) return [codeOf(element)]
   const form = FORMS.get(element.tagName)
   if (form !== undefined) return form(element, options)
   return [...blocks(element.childNodes, options), ...pictureOf(element, options)]
@@ -104,37 +114,55 @@ function own(element: Element, options: BlockOptions): string[] {
 const opensCode = (node: Node): boolean =>
   isElement(node) && node.tagName === "p" && attrOf(node, "data-ql-code") !== undefined
 
+/** A sentence that explains drawn bars, beside a table whose bars stay behind. */
+const EXPLAINS_BARS = /\bbars?\b/i
+
+type Part = { text: string; row?: boolean; withoutBars?: boolean }
+
+const standsAlone = (node: Node): node is Element =>
+  isBlock(node) || (isElement(node) && viewOf(node) !== undefined)
+
+function partsOf(element: Element, options: BlockOptions): Part[] {
+  if (!isRead(element)) return []
+  const withoutBars = element.tagName === "table" && hasDrawnColumn(element, sayCell(options))
+  return block(element, options).map((text) => ({ text, row: opensCode(element), withoutBars }))
+}
+
+/** The lines that open files below each other, as the one list they are. */
+function asList(parts: readonly Part[]): string[] {
+  return parts.flatMap(({ text, row }, at) => {
+    const beside = parts[at - 1]?.row || parts[at + 1]?.row
+    return [row && beside ? `- ${text}` : text]
+  })
+}
+
 /** Blocks one after the other; the words between two of them are a paragraph. */
 export function blocks(nodes: readonly Node[], options: BlockOptions): string[] {
-  const parts: string[] = []
+  const all: Part[] = []
   let line: Node[] = []
-  let rows: string[] = []
   const close = () => {
-    const words = paragraph(line)
+    all.push({ text: paragraph(line) })
     line = []
-    if (words.trim() === "") return
-    closeRows()
-    parts.push(words)
-  }
-  const closeRows = () => {
-    parts.push(rows.length > 1 ? rows.map((row) => `- ${row}`).join("\n") : rows.join(""))
-    rows = []
   }
   for (const node of nodes) {
-    if (!isBlock(node) && !(isElement(node) && viewOf(node) !== undefined)) {
+    if (!standsAlone(node)) {
       line.push(node)
       continue
     }
     close()
-    if (!isRead(node as Element)) continue
-    const own = block(node as Element, options)
-    if (opensCode(node)) rows.push(...own)
-    else {
-      closeRows()
-      parts.push(...own)
-    }
+    all.push(...partsOf(node, options))
   }
   close()
-  closeRows()
-  return parts.filter((part) => part.trim() !== "")
+  const said = all.filter(({ text }) => text.trim() !== "")
+  const parts = said.filter(
+    ({ text }, at) =>
+      !(said[at + 1]?.withoutBars && EXPLAINS_BARS.test(text) && !text.startsWith("#")),
+  )
+  const lines = asList(parts)
+  return lines.reduce<string[]>((done, text, at) => {
+    const last = done.length - 1
+    if (parts[at]?.row && parts[at - 1]?.row) done[last] = `${done[last]}\n${text}`
+    else done.push(text)
+    return done
+  }, [])
 }

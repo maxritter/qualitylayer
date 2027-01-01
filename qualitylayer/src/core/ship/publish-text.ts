@@ -4,9 +4,10 @@
 import type { Ctx } from "../../ctx.ts"
 import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
-import { drawnLead } from "../stop/lead.ts"
+import { drawnLead, toldPage } from "../stop/lead.ts"
+import { finalStop } from "../stop/stops.ts"
 import { readmePath, type Task, taskDocPath, titleInFull } from "../task/store.ts"
-import { planSummary } from "./pr-body.ts"
+import { headline, planSummary } from "./pr-text.ts"
 
 const WIDTH = 72
 
@@ -34,11 +35,18 @@ function wrappedPoint(text: string): string {
   return lines.join("\n")
 }
 
-/** The task's name as a commit and a pull request say it, never cut short. */
+/** The task's name as a commit says it, never cut short. */
 export async function publicTitle(ctx: Ctx, task: Task): Promise<string> {
   const request = parseDoc(await ctx.fs.readFile(readmePath(task)).catch(() => "")).frontmatter
     ?.request
   return typeof request === "string" ? titleInFull(task.title, request) : task.title
+}
+
+/** The title of its pull request: the headline of the result page, else the task's name. */
+export async function requestTitle(ctx: Ctx, task: Task): Promise<string> {
+  const stop = await finalStop(ctx, task)
+  const page = stop === null ? null : await toldPage(ctx, task, stop)
+  return (page ? headline(page) : null) ?? publicTitle(ctx, task)
 }
 
 /** What the change does in one paragraph, for a commit message and a ticket: its page's words or its Plan's. */

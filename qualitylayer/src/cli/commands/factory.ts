@@ -23,7 +23,6 @@ import { doneCmd } from "./done.ts"
 import {
   bad,
   badCause,
-  flagValue,
   formatTable,
   positionalArgs,
   resolveScope,
@@ -38,6 +37,7 @@ import { handleRuns } from "./factory-runs.ts"
 import { handleBrief, handleShow } from "./factory-show.ts"
 import { handleTriggers, TRIGGERS_USAGE } from "./factory-trigger-cmds.ts"
 import { handleValidate, VALIDATE_USAGE } from "./factory-validate.ts"
+import { strictArgs } from "./shared.ts"
 import { RETRY_USAGE, retryStageCmd } from "./stage-decide.ts"
 
 const SUB_USAGES: Readonly<Record<string, string>> = {
@@ -85,8 +85,14 @@ function formatFactoryListTable(entries: readonly FactoryDiscoveryEntry[]): stri
  * person's and every registered repository's (`all`).
  */
 async function handleList(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  if (args.includes("--brief")) return handleBrief(ctx)
-  const listScope = flagValue(args, "--scope")
+  const parsed = strictArgs(args, SUB_USAGES.list as string, {
+    values: ["scope"],
+    switches: ["brief"],
+    max: 0,
+  })
+  if (!parsed.ok) return parsed
+  if (parsed.data.on("brief")) return handleBrief(ctx)
+  const listScope = parsed.data.values.scope
   if (listScope !== undefined && !["all", "builtin", "repo"].includes(listScope))
     return bad(`--scope must be all, builtin or repo (got "${listScope}")`)
   const scope = await resolveScope(ctx)

@@ -22,6 +22,7 @@ import { readReviewProgress } from "../core/review/review-only-progress.ts"
 import { readReviewRecord, readReviewStart } from "../core/review/review-only-task.ts"
 import { readReview } from "../core/review/threads.ts"
 import { readPullRequestRecord } from "../core/ship/pr-record.ts"
+import { requestTitle } from "../core/ship/publish-text.ts"
 import { shippedFacts } from "../core/ship/shipped.ts"
 import { stopViews } from "../core/stop/views.ts"
 import { taskPage } from "../core/task/items.ts"
@@ -190,7 +191,7 @@ export async function readDetailCollections(input: {
 }) {
   const { ctx, project, task, gateFile } = input
 
-  const [page, comments, events, prDescription, pr, changedFiles] = await Promise.all([
+  const [page, comments, events, prDescription, prTitle, pr, changedFiles] = await Promise.all([
     taskPage(ctx, task, gateFile).then(async (found) => ({
       items: found.items,
       parts: found.parts,
@@ -205,10 +206,11 @@ export async function readDetailCollections(input: {
     ),
     readEvents(ctx, task).then((all) => all.slice(-200)),
     defaultPrDescription(ctx, task),
+    requestTitle(ctx, task),
     cachedPullRequest(ctx, task),
     readTaskChangedFiles(ctx, task, input.proofFiles),
   ])
-  return { ...page, comments, events, prDescription, pr, changedFiles }
+  return { ...page, comments, events, prDescription, prTitle, pr, changedFiles }
 }
 
 export async function readReviewSection(input: {

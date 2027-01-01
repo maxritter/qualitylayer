@@ -310,17 +310,29 @@ test("a long conversation is not read again: a fresh session starts from the tas
     expect(await place(id)).toMatchObject({ say: "ready", stopped: true })
     server = await startCockpit(w.repo)
     const told = "QualityLayer: pull request #7 has failing checks (ci)."
+    const started = () => listRuns(w.home).find((run) => run.id !== w.id)
+    await until(() => started()?.status === "running")
+    const fresh = started() as RunRecord
+    // Its first event, as a real agent's session start reports it: the message waits for that.
+    const lead = readHost(w.home, fresh.id)?.lead
+    if (!lead) throw new Error("no lead")
+    const first = {
+      generation: 1,
+      sequence: 1,
+      at: new Date().toISOString(),
+      event: "SessionStart",
+    }
+    const owner = { nativeSession: "native-fresh", caller: lead, lead: true, accepted: true }
+    updateRun(w.home, fresh.id, 1, { runEvents: [{ ...first, ...owner }] })
     await until(() => typedText(w.typed).includes(told))
     expect(readRun(w.home, w.id)).toMatchObject({ status: "stopped", generation: 1 })
-    const fresh = listRuns(w.home).find((run) => run.id !== w.id) as RunRecord
     expect(fresh).toMatchObject({ agent: "codex", status: "running", generation: 1 })
     expect(readLaunch(w.home, fresh.id).argv.join(" ")).toContain(
       `continue the approved task ${slug}`,
     )
-    await stopWakeSession(w.ctx, fresh.id)
   } finally {
     await server?.kill()
-    await stopHost(w)
+    for (const run of listRuns(w.home)) await stopWakeSession(w.ctx, run.id)
     w.repo.cleanup()
   }
 })

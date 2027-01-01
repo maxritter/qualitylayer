@@ -1,4 +1,4 @@
-import { ownStageName } from "../core/factory-runtime/stage-hold.ts"
+import { factoryStageName } from "../core/factory-runtime/stage-hold.ts"
 import type { Status, StatusInput, StatusMaker } from "./live-status.ts"
 import { agentsAtWork } from "./live-status.ts"
 import { notesWorking, personVerify } from "./model.ts"
@@ -25,9 +25,9 @@ function workWords(task: StatusInput): string {
   return planOrDefaultWorkWords(task)
 }
 
-/** The words for a factory's own stage: its name, never the Standard step it stands for. */
+/** The words for a stage of another factory: its name, never the Standard step it stands for. */
 function stageWords(task: StatusInput): string {
-  const own = ownStageName(task.factory)
+  const own = personVerify(task) ? null : factoryStageName(task.factory)
   return own === null ? workWords(task) : `Working on ${own}`
 }
 

@@ -47,6 +47,8 @@ export type StageItem = {
   state: StageItemState
   /** The word for its state where the usual one does not fit: a check is `running`. */
   word?: string
+  /** It ran without an answer: while agents are on the stage it runs again. */
+  again?: true
   /** When its work began: `working · 18 min`. */
   since?: number
   /** A few words on the closed row: `3 findings`, `nothing it reads changed`. */
@@ -115,9 +117,10 @@ const settleState = (state: StageItemState, { active, fixing }: AtWork): StageIt
 
 /** Records name what was going on when they were written; who works now decides what the rows say. */
 export function settleItems(items: readonly StageItem[], at: AtWork): StageItem[] {
-  return items.map(({ word, ...item }) => ({
+  return items.map(({ word, again, ...item }) => ({
     ...item,
-    state: settleState(item.state, at),
+    ...(again && at.active ? { gist: `${item.gist}, runs again` } : {}),
+    state: again && at.active ? "waiting" : settleState(item.state, at),
     // The word goes with the state it was given for.
     ...(word && settleState(item.state, at) === item.state ? { word } : {}),
     ...(item.detail?.parts

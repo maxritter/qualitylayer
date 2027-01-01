@@ -3,13 +3,13 @@
 import type { PassJudgedOn } from "../proof-words.ts"
 import type { RedStanding } from "../red-checks.ts"
 import { names } from "../ship/commit-stopped.ts"
-import { LEFT_OPEN, withReason } from "./point-words.ts"
+import { withReason } from "./point-words.ts"
 import { smallerCount } from "./smaller-words.ts"
-import type { ProofRow, StopFacts } from "./types.ts"
+import type { StopFacts } from "./types.ts"
 
 type Counted = Omit<StopFacts, "words">
 
-const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`
+export const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`
 
 /** Whether a check that is still red was red before this change. */
 export const redBefore = ({ why }: { why?: string }): boolean =>
@@ -92,38 +92,6 @@ export const alsoSaid = ({
     besideWords(facts),
     ran,
   ].filter(Boolean)
-
-/** A point that failed and was left with a reason is told once, as left open. */
-const failedPoints = (rows: readonly ProofRow[]): number =>
-  rows.filter(({ state, otherwise }) => state === "failed" && !otherwise?.startsWith(LEFT_OPEN))
-    .length
-
-/**
- * The line for a pull request, whose readers know neither the App nor the task: what is proven and open,
- * how many checks passed, and by name what did not run. The text under it lists what is left open.
- */
-export function countedWords(facts: StopFacts | null, rows: readonly ProofRow[]): string {
-  if (facts === null) return ""
-  const { points, checks, notRun, left = [] } = facts
-  const failed = failedPoints(rows)
-  const counted = [
-    ...(points === null ? [] : [`${points.proven} of ${points.total} proven`]),
-    ...(failed > 0 ? [`${failed} failed`] : []),
-    ...(points !== null && points.yours > 0 ? [`${points.yours} to confirm by hand`] : []),
-    ...openChecks({ ...facts, notRun: [] }),
-    ...(left.length > 0 ? [`${left.length} left open`] : []),
-  ].join(", ")
-  const missed = notRun.map(({ name, why }) => (why ? `${name} (${why})` : name)).join(", ")
-  return [
-    counted,
-    checks !== null && checks.passed > 0 ? `${many(checks.passed, "check")} passed` : "",
-    missed === "" ? "" : `not run: ${missed}`,
-    besideWords(facts),
-    /the (?:code changed|Plan or its review changed) since(?: commit \w+)?/.exec(facts.words)?.[0],
-  ]
-    .filter(Boolean)
-    .join(" · ")
-}
 
 /** What moved where the code did not. */
 export const PLAN_MOVED = "the Plan or its review changed since"

@@ -165,7 +165,6 @@ const planMoves = (gate: PlanGate): Move[] => PLAN_GATE_MOVES[gate]
 const VERIFY_MOVES: Record<VerifyMode, Move[]> = {
   checking: [DONE, TAKE],
   fixing: [DONE, TAKE],
-  asked: [DONE, TAKE],
   yours: [
     wait("end your turn cleanly; QualityLayer wakes you when the person approves or comments"),
     APPROVED_HERE,

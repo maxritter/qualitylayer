@@ -1,6 +1,6 @@
 // Two people with a computer each: a home, a repository and the same stand-in for ShipStatic.
 
-import { type Bundle, contentDigest, sha256, textFile } from "../../src/core/share/bundle.ts"
+import { type Bundle, sha256, textFile } from "../../src/core/share/bundle.ts"
 import type { ShareOver } from "../../src/core/share/types.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { openShared } from "../../src/server/open-shared.ts"
@@ -43,21 +43,6 @@ export const made = (over: Partial<Bundle> = {}): Bundle => ({
   ...{ canvases: [], documents: [], designs: [], comments: [], omitted: [] },
   ...over,
 })
-
-/** The version after `bundle`. */
-export const later = (bundle: Bundle, over: Partial<Bundle>): Bundle => {
-  const next = { ...bundle, ...over }
-  const { id, revision, ancestors, round } = bundle.lineage
-  return {
-    ...next,
-    lineage: {
-      id,
-      revision: sha256(`${revision}${contentDigest(next)}`),
-      ancestors: [revision, ...ancestors],
-      round: round + 1,
-    },
-  }
-}
 
 export const homeOf = (w: World) => ({
   ...{ scope: "project" as const, root: w.cwd, repoId: w.repo.id },

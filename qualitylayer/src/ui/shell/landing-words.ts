@@ -1,6 +1,7 @@
 // The words an approved change gets: the line in the header, on Home and in the sidebar, and its pull
 // request's chip.
 
+import { endedWord } from "../../core/interaction-shell/shell-standstill.ts"
 import type { LandingState } from "../../core/ship/landing.ts"
 import { numberedName } from "../../core/ship/pr-address.ts"
 import { stillFollowed } from "../../core/ship/pr-gate-words.ts"
@@ -158,12 +159,13 @@ export function landingHeader(
  */
 export function shippedWord(
   task: Pick<TaskSummary, "pullRequest" | "closing"> & {
-    factory?: { kind?: string }
+    factory?: { kind?: string; background?: true }
     shipped?: { pr: unknown; choice: string | null } | null
     review?: { pr?: unknown } | null
   },
-): "Shipped" | "Approved" | "Reviewed" {
-  if (task.factory?.kind === "review") return "Reviewed"
+): "Shipped" | "Approved" | "Reviewed" | "Done" {
+  const ended = endedWord(task.factory)
+  if (ended !== null) return ended
   // The closing record's words: "approved" (or "approved, pushed by you") when no pull request was opened.
   const how = task.closing?.how
   const signs = [

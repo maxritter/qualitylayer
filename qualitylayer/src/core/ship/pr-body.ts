@@ -9,13 +9,15 @@ import { RECORDS_DIR } from "../docs/names.ts"
 import { sectionRanges } from "../docs/rules/types.ts"
 import { withDataAsText } from "../factory-runtime/data-text.ts"
 import { plural } from "../pages/lanes.ts"
+import { checkLines, passedLine } from "../stop/check-lines.ts"
+import { countedWords } from "../stop/counted-words.ts"
 import {
   evidenceNamed,
   type PlacedPicture,
   placedInFile,
   placedPictures,
 } from "../stop/evidence-pictures.ts"
-import { countedWords, openThings } from "../stop/facts-words.ts"
+import { openThings } from "../stop/facts-words.ts"
 import { recordedPictures } from "../stop/fill.ts"
 import { toldPage } from "../stop/lead.ts"
 import { pageMarkdown, pageStory } from "../stop/markdown.ts"
@@ -23,12 +25,19 @@ import { stopProof } from "../stop/proof.ts"
 import { fillProofSection } from "../stop/proof-section.ts"
 import { finalStop, type Stop } from "../stop/stops.ts"
 import type { StopFacts } from "../stop/types.ts"
-import { readmePath, type Task } from "../task/store.ts"
+import { readmePath, type Task, taskDocPath } from "../task/store.ts"
 import { type ClosingPass, descriptionPath } from "./closing-pass.ts"
 import { picturesIn } from "./pr-picture-names.ts"
-import { ownHeading, pageBody, planSummary, pullRequestBody, section } from "./pr-text.ts"
-
-export { planSummary } from "./pr-text.ts"
+import {
+  afterLead,
+  causeLine,
+  headline,
+  ownHeading,
+  pageBody,
+  planSummary,
+  pullRequestBody,
+  section,
+} from "./pr-text.ts"
 
 /** The result page's words with its proof as the closing pass has it; empty for a page without words. */
 async function drawnDescription(
@@ -67,6 +76,13 @@ const leftOpen = (facts: StopFacts | null): string =>
           .join("\n"),
       )
 
+/** The text with why it broke, for a bug whose Plan says it. */
+async function withCause(ctx: Ctx, task: Task, text: string): Promise<string> {
+  if (task.type !== "bugfix") return text
+  const plan = await ctx.fs.readFile(taskDocPath(task, "plan")).catch(() => "")
+  return afterLead(text, causeLine(plan, text))
+}
+
 async function pageAsText(
   ctx: Ctx,
   task: Task,
@@ -76,10 +92,13 @@ async function pageAsText(
 ): Promise<string> {
   const { rows, facts } = await stopProof(ctx, task, stop, { closing })
   // The agreed points are no news to a reviewer: the count says them, and what is open stands below.
-  const story = pageMarkdown(fillProofSection(page, [], countedWords(facts, rows)), {
-    title: false,
-  })
-  const told = [ownHeading(page, task.title), story.trimEnd(), leftOpen(facts)]
+  const passed = countedWords(facts, rows, passedLine(await checkLines(ctx, task, facts)))
+  const story = pageMarkdown(fillProofSection(page, [], passed), { title: false }).trimEnd()
+  const told = [
+    ownHeading(page, headline(page) ?? task.title),
+    await withCause(ctx, task, story),
+    leftOpen(facts),
+  ]
   return pageBody(told.filter(Boolean).join("\n\n"))
 }
 
@@ -144,8 +163,15 @@ async function fileAsText(
   const proof = stop === null ? null : await stopProof(ctx, task, stop, { closing })
   const facts = proof?.facts ?? null
   const told =
-    file === "" ? "" : pullRequestBody(file, countedWords(facts, proof?.rows ?? [])).trim()
-  const body = [told, told && pageBody(leftOpen(facts))].filter(Boolean).join("\n\n")
+    file === ""
+      ? ""
+      : pullRequestBody(
+          file,
+          countedWords(facts, proof?.rows ?? [], passedLine(await checkLines(ctx, task, facts))),
+        ).trim()
+  const body = [told && (await withCause(ctx, task, told)), told && pageBody(leftOpen(facts))]
+    .filter(Boolean)
+    .join("\n\n")
   if (sectionRanges(body).some(({ heading }) => ["Why", "What changed"].includes(heading)))
     return `${body}\n`
   const plan = await documentsFs(ctx, task)

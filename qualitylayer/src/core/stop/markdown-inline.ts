@@ -1,42 +1,29 @@
 // A line of a drawn page as Markdown: its words, bold, emphasis, code and links to the web.
 
-import {
-  attrOf,
-  type Element,
-  isElement,
-  isRead,
-  isShown,
-  type Node,
-  textOf,
-} from "./markdown-nodes.ts"
+import { codeOf, looksLikeCode } from "./markdown-code.ts"
+import { attrOf, type Element, isElement, isRead, type Node, textOf } from "./markdown-nodes.ts"
 
 /** `plain`: the words alone, for a commit message or a one-line summary. */
 export type Style = "markdown" | "plain"
 
-/** Characters that would turn the page's words into markup or HTML where they are read. */
-const escaped = (text: string): string =>
+/** An address on this computer: a link to it leads a reader of a pull request nowhere. */
+const HERE =
+  /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?![\w.-])[^\s,;)”"]*[^\s,;)”".:]/gi
+
+/** The page's words, without characters that would be read as markup or HTML; local addresses as code. */
+function escaped(text: string): string {
+  const addresses = text.match(HERE) ?? []
+  return text
+    .split(HERE)
+    .map((words, at) => `${escapedWords(words)}${addresses[at] ? `\`${addresses[at]}\`` : ""}`)
+    .join("")
+}
+
+const escapedWords = (text: string): string =>
   text
     .replace(/[\\`*]/g, "\\$&")
     .replace(/<(?=[a-z/!?])/gi, "\\<")
     .replace(/\](?=\()/g, "\\]")
-
-function codeText(text: string): string {
-  const words = text.replace(/\s+/g, " ").trim()
-  if (words === "") return ""
-  const longest = Math.max(0, ...(words.match(/`+/g) ?? []).map((run) => run.length))
-  const fence = "`".repeat(longest + 1)
-  return longest === 0 ? `\`${words}\`` : `${fence} ${words} ${fence}`
-}
-
-function raw(node: Node): string {
-  if (!isElement(node)) return textOf(node)
-  if (node.tagName === "br") return "\n"
-  // In code a short `<i>` is a coloured sign of it, never a pin.
-  return isShown(node) ? rawText(node) : ""
-}
-
-/** The words of an element as they stand, line breaks included: what a `<pre>` holds. */
-export const rawText = (element: Element): string => element.childNodes.map(raw).join("")
 
 /** Markup hugs its words: `**a** b`, never `**a **b`. */
 function wrapped(inner: string, mark: string): string {
@@ -51,13 +38,13 @@ function wrapped(inner: string, mark: string): string {
 function link(node: Element, inner: string): string {
   const href = attrOf(node, "href") ?? ""
   const words = inner.trim()
-  return words !== "" && /^(?:https?|mailto):/i.test(href)
+  return words !== "" && /^(?:https?|mailto):/i.test(href) && href.search(HERE) === -1
     ? `[${words}](${href.replace(/[()\s]/g, encodeURIComponent)})`
     : inner
 }
 
 const bold = (_node: Element, inner: string): string => wrapped(inner, "**")
-const codeOf = (node: Element): string => codeText(rawText(node))
+const struck = (_node: Element, inner: string): string => wrapped(inner, "~~")
 
 const MARKS: ReadonlyMap<string, (node: Element, inner: string) => string> = new Map([
   ["b", bold],
@@ -66,6 +53,11 @@ const MARKS: ReadonlyMap<string, (node: Element, inner: string) => string> = new
   ["code", codeOf],
   ["kbd", codeOf],
   ["samp", codeOf],
+  ["del", struck],
+  ["s", struck],
+  ["strike", struck],
+  ["ins", bold],
+  ["mark", bold],
   ["a", link],
 ])
 
@@ -74,6 +66,7 @@ function element(node: Element, style: Style): string {
   if (node.tagName === "br") return " "
   const inner = inlineOf(node.childNodes, style)
   if (style === "plain") return inner
+  if (looksLikeCode(node)) return codeOf(node)
   return MARKS.get(node.tagName)?.(node, inner) ?? inner
 }
 

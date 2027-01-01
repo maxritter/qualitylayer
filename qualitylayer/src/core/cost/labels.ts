@@ -36,6 +36,8 @@ export type HelperKind =
 
 export type CostStep = {
   step: FlowStepId
+  /** What a factory of its own calls its stages there. */
+  label?: string
   /** Minutes the agents worked in this step: the gaps between their calls, with idle waits left out. */
   ms: number
   /** The person's own session in this step; null when only helpers ran. */

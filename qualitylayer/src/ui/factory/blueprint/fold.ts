@@ -1,6 +1,7 @@
 // `checks` and `reviewed_by` on a stage are read as stages of their own (stage-shorthand.ts). The page
 // draws them where they are written: on the stage itself.
 import type { FactoryEdgeDef, FactorySpec, FactoryStageDef } from "../../../factory-contracts.ts"
+import { checkWords } from "../panel/panel-rows.ts"
 
 /** The stage an added one is written on; any other stage is its own. */
 export const holderOf = ({ blueprint }: FactorySpec, stageId: string): string => {
@@ -47,17 +48,11 @@ export function foldShortForm(spec: FactorySpec): FactorySpec {
   return { ...spec, blueprint: { ...blueprint, stageOrder: own, stages } }
 }
 
-const counted = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`
-
-/** "2 checks, 1 review" of a stage that holds them itself; "" on any other. */
+/** "2 checks, 1 review" of a stage that holds them itself, as the panel counts them; "" on any other. */
 export function heldWords(spec: FactorySpec, folded: FactorySpec, stageId: string): string {
-  const { stageOrder } = spec.blueprint
-  if (!stageOrder.some((id) => id !== stageId && holderOf(spec, id) === stageId)) return ""
   const stage = folded.blueprint.stages[stageId]
-  const checks = stage?.suite ? (folded.suites[stage.suite]?.steps.length ?? 0) : 0
-  const reviews = stage?.parallel?.length ?? 0
-  return [
-    ...(checks > 0 ? [counted(checks, "check")] : []),
-    ...(reviews > 0 ? [counted(reviews, "review")] : []),
-  ].join(", ")
+  const holds =
+    stage?.surface === "verify" ||
+    spec.blueprint.stageOrder.some((id) => id !== stageId && holderOf(spec, id) === stageId)
+  return stage && holds ? checkWords(folded, stage).join(", ") : ""
 }

@@ -10,7 +10,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { taskSummary } from "../../server/api.ts"
 import { statusOf } from "../../ui/live-status.ts"
 import { renderText, textWithLine } from "../output.ts"
-import { parseArgs } from "./shared.ts"
+import { strictArgs } from "./shared.ts"
 import { waitCmd } from "./tasks-wait.ts"
 
 /** `status` is the Plan's own ("approved" from the build on), so an open task also gets Home's words. */
@@ -146,27 +146,52 @@ export async function costRows(
   return { tasks, complete: pending === 0, pending }
 }
 
+const TASKS_USAGE =
+  "qualitylayer tasks [--all] [--status <status>] [--since <duration>] [--cost] | tasks --wait [<task>...]"
+
+type Listed = {
+  status: string | undefined
+  sinceMs: number | undefined
+  all: boolean
+  cost: boolean
+}
+
+function readList(args: string[]): Result<Listed> {
+  const parsed = strictArgs(args, TASKS_USAGE, {
+    values: ["status", "since"],
+    switches: ["all", "cost"],
+    max: 0,
+  })
+  if (!parsed.ok) return parsed
+  const { status, since } = parsed.data.values
+  const cost = parsed.data.on("cost")
+  const sinceMs = since === undefined ? (cost ? COST_PERIOD_MS : undefined) : parseDuration(since)
+  if (sinceMs === null)
+    return err({ code: "bad_args", message: "--since takes a duration like 12h, 30d or 2w" })
+  // Asking for the archived ones by status is asking for them.
+  return ok({ status, sinceMs, cost, all: parsed.data.on("all") || status === "archived" })
+}
+
 export async function tasksCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   if (args.includes("--wait")) return waitCmd(ctx, args)
-  const { flags } = parseArgs(args, ["status", "since"])
+  const list = readList(args)
+  if (!list.ok) return list
   const repo = await resolveRepo(ctx)
   if (!repo.ok) return repo
-  const withCost = flags.cost === true
-  let sinceMs: number | undefined = withCost ? COST_PERIOD_MS : undefined
-  if (typeof flags.since === "string") {
-    const parsed = parseDuration(flags.since)
-    if (parsed === null)
-      return err({ code: "bad_args", message: "--since takes a duration like 12h, 30d or 2w" })
-    sinceMs = parsed
-  }
-  const status = typeof flags.status === "string" ? flags.status : undefined
-  const entries = await withHomeWords(ctx, await scan(ctx, repo.data, { status, sinceMs }))
-  // Asking for the archived ones by status is asking for them.
-  const shown = {
-    all: flags.all === true || status === "archived",
-    again: ["qualitylayer tasks", ...args].join(" "),
-  }
-  if (!withCost) return withoutArchived({ tasks: entries }, "tasks", shown)
+  const entries = await withHomeWords(ctx, await scan(ctx, repo.data, list.data))
+  const shown = { all: list.data.all, again: ["qualitylayer tasks", ...args].join(" ") }
+  return list.data.cost
+    ? withCosts(ctx, repo.data, entries, shown)
+    : withoutArchived({ tasks: entries }, "tasks", shown)
+}
+
+/** The list with what each task took. */
+async function withCosts(
+  ctx: Ctx,
+  repo: RepoRef,
+  entries: Entry[],
+  shown: { all: boolean; again: string },
+): Promise<Result<unknown>> {
   // The bound can be set from the environment (tests and the acceptance run use 0).
   const given = ctx.env.get("QUALITYLAYER_COST_BUDGET_MS")
   const budgetMs = given === undefined || given.trim() === "" ? Number.NaN : Number(given)
@@ -175,12 +200,12 @@ export async function tasksCmd(ctx: Ctx, args: string[]): Promise<Result<unknown
   const hidden = (entry: Entry) => entry.archived === true && !shown.all
   const { tasks: seen, ...about } = await costRows(
     ctx,
-    repo.data,
+    repo,
     entries.filter((entry) => !hidden(entry)),
     { budgetMs: budget },
   )
   // What is not shown is read last, with the time that is left.
-  const rest = await costRows(ctx, repo.data, entries.filter(hidden), {
+  const rest = await costRows(ctx, repo, entries.filter(hidden), {
     budgetMs: budget - (ctx.clock.now() - start),
   })
   const rows = new Map([...seen, ...rest.tasks].map((row) => [row.path, row]))

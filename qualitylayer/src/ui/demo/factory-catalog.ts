@@ -33,7 +33,7 @@ export const DEMO_TREE_DIGEST =
 
 /** The folders in `factories/` each demo repository holds; the other repositories have none. */
 export const DEMO_REPO_FACTORIES: Readonly<Record<string, readonly string[]>> = {
-  platform: ["acme-delivery", "acme-bugfix", "api-review"],
+  platform: ["payments", "acme-delivery", "acme-bugfix", "api-review"],
   pay: ["pr-watcher"],
 }
 

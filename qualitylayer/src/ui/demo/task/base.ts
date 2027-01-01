@@ -4,7 +4,7 @@
 import { type DocRole, taskFiles } from "../../../core/docs/names.ts"
 import { implementPrompt } from "../../../core/handoff/prompt.ts"
 import type { TaskDetail } from "../../api.ts"
-import { DEMO_TASK_ID, ON_STANDARD } from "../identity.ts"
+import { DEMO_TASK_ID, ON_PAYMENTS } from "../identity.ts"
 import { ME } from "../person.ts"
 
 const SLUG = "no-double-charges"
@@ -23,7 +23,7 @@ export const implementStart = (slug = SLUG): NonNullable<TaskDetail["implementSt
 
 export function paymentsBase(written: (role: DocRole) => boolean, now: number): TaskDetail {
   return {
-    ...ON_STANDARD,
+    ...ON_PAYMENTS,
     id: DEMO_TASK_ID,
     answers: "app",
     title: "No double charges",

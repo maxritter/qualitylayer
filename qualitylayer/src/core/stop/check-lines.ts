@@ -93,3 +93,13 @@ export async function checkLines(ctx: Ctx, task: Task, facts: StopFacts | null):
   const smaller = found.length === 0 ? [] : ["- Smaller findings:", ...found]
   return [...checks, ...also, ...scans, ...own, ...missed, ...read, ...smaller, ...asked, ...beside]
 }
+
+/** The checks of those lines that passed, by name: a pull request lists the very ones 03-verify.md does. */
+export function passedLine(lines: readonly string[]): string {
+  const names = lines.flatMap((each) => {
+    const [, name = "", result] = /^- (.+?): (passed|nothing found|nothing new)\b/.exec(each) ?? []
+    if (result === undefined) return []
+    return [result === "passed" ? name : `the scan for ${name.toLowerCase()}`]
+  })
+  return names.length === 0 ? "" : `Passed: ${new Intl.ListFormat("en").format(names)}.`
+}

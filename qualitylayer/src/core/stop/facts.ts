@@ -15,8 +15,8 @@ import { aboutSecurity } from "../done/reviews.ts"
 import { readPointRuns } from "../done/runs.ts"
 import { type Smaller, smallerFindings } from "../done/smaller.ts"
 import { healthOnlyShown } from "../factory-runtime/settled.ts"
-import { secondFiles } from "../git/second-code.ts"
-import { buildOwnPaths, secretsCommitted } from "../git/task-change.ts"
+import { holdsNothing } from "../git/second-code.ts"
+import { secretsCommitted } from "../git/task-change.ts"
 import type { PassJudgedOn } from "../proof-words.ts"
 import { readRun, reasonOf } from "../review/cross.ts"
 import type { ReviewOnlyRecord } from "../review/review-only.ts"
@@ -81,12 +81,6 @@ const unsaid = (missed: NotRun, said: NotRun): NotRun =>
   [...new Map(missed.map((m) => [m.name, m])).values()].filter(
     ({ name }) => !said.some((each) => each.name === name),
   )
-
-/** Whether nothing was changed, here and in the Plan's other repositories. */
-async function holdsNothing(ctx: Ctx, task: Task): Promise<boolean> {
-  if ((await buildOwnPaths(ctx, task))?.length !== 0) return false
-  return (await secondFiles(ctx, task)).every(({ files }) => files.length === 0)
-}
 
 const smallerWords = ({ seat, text }: Smaller) => ({
   what: `${SEAT_NAMES[seat]}: ${text}`,

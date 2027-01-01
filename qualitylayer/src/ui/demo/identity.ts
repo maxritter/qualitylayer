@@ -10,7 +10,7 @@ type Factory = Pick<
   "factoryId" | "displayName" | "source" | "stageCount" | "isClassic" | "factory"
 >
 
-/** The demo's tasks run on Standard, as the server says it of a new task (`server/api-summary.ts`). */
+/** The demo's other tasks run on Standard, as the server says it of a new task (`server/api-summary.ts`). */
 export const ON_STANDARD: Factory = {
   factoryId: STANDARD_FACTORY_ID,
   displayName: "Standard",
@@ -18,6 +18,16 @@ export const ON_STANDARD: Factory = {
   stageCount: 3,
   isClassic: false,
   factory: { id: STANDARD_FACTORY_ID, name: "Standard", runId: "demo-run-standard" },
+}
+
+/** The payments task runs on its repository's own factory (`factories/payments`). */
+export const ON_PAYMENTS: Factory = {
+  factoryId: "payments",
+  displayName: "Payments",
+  source: "repository",
+  stageCount: 3,
+  isClassic: false,
+  factory: { id: "payments", name: "Payments", runId: "demo-run-payments" },
 }
 
 /** A Chat, a review on its own and a task of the earlier workflow run on no factory. */

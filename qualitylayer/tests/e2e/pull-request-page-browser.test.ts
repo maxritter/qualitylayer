@@ -123,11 +123,12 @@ test("the page shows what will be sent, then what GitHub holds, then the merge",
       `document.querySelector("${PAGE} a[href*=user-attachments]")?.innerText ?? ""`,
     ),
   ).toBe("Plan")
-  await says(PAGE, "CI · Linux")
 
   // A held comment waits closed; opened, it can be handed to the agent.
   const held = `[...document.querySelectorAll("${PAGE} [data-testid=stage-item]")].find((row) => row.innerText.includes("mallory"))`
   await page.waitFor(`!!${held}`)
+  // A check that passed needs nobody.
+  expect(await words(PAGE)).not.toContain("CI · Linux")
   expect(await words(PAGE)).not.toContain("Use my fork.")
   await page.evaluate(`${held}.querySelector("button.sl-head").click()`)
   await says(PAGE, "Use my fork.")

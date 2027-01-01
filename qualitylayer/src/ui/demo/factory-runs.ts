@@ -1,11 +1,7 @@
 // The demo's factory runs: its own tasks, acme's finished deliveries and the hourly watcher's report.
 
 import type { AutomationState } from "../../core/factory-runtime/round-terms.ts"
-import {
-  type AutomationRun,
-  type ResolvedFactoryRun,
-  STANDARD_FACTORY_ID,
-} from "../../factory-contracts.ts"
+import type { AutomationRun, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import type { TaskDetail } from "../api.ts"
 import { checkoutOf, notFound, repoFactory, standardSpec } from "./factory-catalog.ts"
 import { PROJECTS } from "./fixtures.ts"
@@ -21,11 +17,12 @@ function runStatus(task: TaskDetail): ResolvedFactoryRun["status"] {
   return task.action === null ? "running" : "waiting-human"
 }
 
-/** One of the demo's tasks as its Standard run; none once the task is deleted. */
+/** One of the demo's tasks as the run of its factory; none once the task is deleted. */
 function demoRun(
   runId: string,
   taskId: string,
   ago: { started: number; updated: number },
+  spec = standardSpec(),
 ): ResolvedFactoryRun[] {
   const task = taskInRuns(taskId)
   if (!task) return []
@@ -37,8 +34,8 @@ function demoRun(
       runId,
       projectId: task.project,
       projectName: task.projectName,
-      factoryId: STANDARD_FACTORY_ID,
-      factoryName: "Standard",
+      factoryId: spec.id,
+      factoryName: spec.name,
       status,
       waitingOnHuman: status === "waiting-human",
       taskId,
@@ -54,7 +51,7 @@ function demoRun(
       trigger: { kind: "manual", by: "app" },
       attempts: [],
       bindings: {},
-      pinnedSpec: standardSpec(),
+      pinnedSpec: spec,
     } as unknown as ResolvedFactoryRun,
   ]
 }
@@ -268,7 +265,13 @@ export const demoRuns = (): readonly ResolvedFactoryRun[] => [
   ...REPORTS.map(reportRun),
   ...roundsRuns(checkoutOf("pay"), PROJECTS.find((p) => p.id === "pay")?.name ?? "pay"),
   ...DELIVERED.map((run, index) => deliveredRun(run, index)),
-  ...demoRun("demo-run-payments", DEMO_TASK_ID, { started: 36, updated: 2 }),
+  ...demoRun(
+    "demo-run-payments",
+    DEMO_TASK_ID,
+    { started: 36, updated: 2 },
+    repoFactory("platform", "payments")?.spec,
+  ),
+  ...demoRun("demo-run-export", "export", { started: 48, updated: 4 }),
   ...demoRun("demo-run-webhook", "webhook", { started: 22, updated: 1 }),
 ]
 

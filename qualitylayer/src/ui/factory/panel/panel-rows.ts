@@ -1,5 +1,6 @@
 // What a stage has to say, read from its definition: the same rows for every stage of every factory.
 import type { FactorySpec, FactoryStageDef } from "../../../factory-contracts.ts"
+import { plural } from "../factory-helpers.ts"
 import { type ConfigRow, standardConfigGroups } from "../standard-config.ts"
 import { type BlockGroup, stageBlockGroups } from "./stage-blocks.ts"
 
@@ -87,6 +88,15 @@ export function stageLists(
     ...named("Its page", "Page"),
   ].filter(({ blocks }) => blocks.length > 0)
 }
+
+const COUNTED: Readonly<Record<string, string>> = { Checks: "check", Reviews: "review" }
+
+/** "2 checks" and "1 review" of a stage, without those a control sets. */
+export const checkWords = (spec: FactorySpec, stage: FactoryStageDef): string[] =>
+  stageLists(spec, stage, false).flatMap(({ title, blocks }) => {
+    const word = COUNTED[title]
+    return word ? [plural(blocks.length, word)] : []
+  })
 
 /** The rows of a stage, or of every one, with a value of their own; with the parameters that differ. */
 export const changedRows = (

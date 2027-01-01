@@ -26,6 +26,9 @@ import { resolveTask, type Task } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { documentsFs } from "../../src/publication-fs.ts"
 import { listAllTasks, taskDetail } from "../../src/server/api.ts"
+import { shippedWord } from "../../src/ui/shell/landing-words.ts"
+import { endedAlone, resultOf } from "../../src/ui/steps/RunResult.tsx"
+import { stageView } from "../../src/ui/steps/stage-view.ts"
 import { cleanWorlds, unwrap, type World, world } from "../helpers/stopWorld.ts"
 
 afterAll(cleanWorlds)
@@ -136,6 +139,18 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   const opened = async (slug: string) =>
     unwrap(await taskDetail(w.ctx, `${w.repo.id}~${slug}`)).title
   expect(await opened(alone.slug)).toBe("Round of alone")
+  // Opened from there it ends as done, never as shipped, with what its last stage said.
+  const ended = unwrap(await taskDetail(w.ctx, `${w.repo.id}~${alone.slug}`))
+  expect(shippedWord(ended)).toBe("Done")
+  const end = stageView(ended, "stage:report")
+  const run = end && endedAlone(end)
+  if (!run) throw new Error("No end of the run")
+  const output =
+    "# Report\n\nTwo requests wait.\n\n- One is red.\n- One has\n  no reader.\n- C.\n- D."
+  expect(resultOf(run)).toEqual(["The run is done"])
+  expect(resultOf({ ...run, attempts: run.attempts.map((each) => ({ ...each, output })) })).toEqual(
+    ["Two requests wait", "One is red.", "One has no reader.", "C."],
+  )
   // The answer after its last command is the run's too; what the same chat does later is not.
   const task = await w.load(alone.slug)
   // Its documents are read where they were kept, and nothing else of the home with them.

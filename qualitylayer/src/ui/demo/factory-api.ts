@@ -33,6 +33,7 @@ import { demoFactoryDrafts } from "./factory-draft.ts"
 import { demoAutomations, demoRuns, switchDemoAutomation } from "./factory-runs.ts"
 import { demoGitOf, saveDemoFactory, savedDemoFile, savedDemoSpec } from "./factory-saved.ts"
 import { demoStandardDefaultsApi } from "./factory-standard-defaults.ts"
+import { fileBefore, specBefore } from "./factory-typed.ts"
 import { PROJECTS } from "./fixtures.ts"
 
 export {
@@ -66,10 +67,9 @@ async function specFor(projectId: string, factoryId: string): Promise<FactorySpe
   if (builtin) return builtin
   const saved = demoFactoryDrafts.saved(factoryId)?.spec
   if (saved) return saved
-  const own = repoFactory(projectId, factoryId)
-  return own
-    ? savedDemoSpec({ projectId, factoryId }, own.spec)
-    : notFound(`Factory "${factoryId}"`)
+  const own = repoFactory(projectId, factoryId) ?? notFound(`Factory "${factoryId}"`)
+  const ref = { projectId, factoryId }
+  return savedDemoSpec(ref, specBefore(own.spec, savedDemoFile(ref, "factory.yaml")))
 }
 
 function readFactoryFile(projectId: string, factoryId: string, relPath: string) {
@@ -82,7 +82,7 @@ function readFactoryFile(projectId: string, factoryId: string, relPath: string) 
   const files = Object.keys(factory.files).sort((a, b) => a.localeCompare(b))
   const own = savedDemoFile({ projectId, factoryId }, relPath)
   return {
-    content: own ?? saved?.after ?? file.content,
+    content: own ?? saved?.after ?? fileBefore(factoryId, relPath, file.content),
     digest: own === undefined ? file.sha256 : `saved:${own.length}`,
     files,
   }

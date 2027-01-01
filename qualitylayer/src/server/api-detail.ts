@@ -2,6 +2,8 @@ import { readCheckProgress } from "../core/check-progress.ts"
 import { readConfig } from "../core/config.ts"
 import { type TaskCost, taskCost } from "../core/cost/index.ts"
 import { folderDoc } from "../core/docs/names.ts"
+import { stepNames } from "../core/factory-runtime/stage-hold.ts"
+import { pinnedRunOf } from "../core/factory-runtime/stage-text.ts"
 import {
   ensureFinalReview,
   FINAL,
@@ -203,6 +205,7 @@ async function readTaskDetail(
       ? { taskProgress: { lines: await saidLines(ctx, task, Math.max(since, task.created)) } }
       : {}),
     prDescription: col.prDescription,
+    prTitle: col.prTitle,
     showMe: filesInfo.showMe,
     evidence: filesInfo.evidence,
     records: filesInfo.records,
@@ -245,7 +248,14 @@ export async function postViewing(ctx: Ctx, id: string, body: unknown) {
 export async function taskCostOf(ctx: Ctx, id: string): Promise<Result<TaskCost>> {
   const found = await locate(ctx, id)
   if (!found.ok) return found
-  return ok(await taskCost(ctx, found.data.task))
+  const { task } = found.data
+  const [cost, run] = await Promise.all([taskCost(ctx, task), pinnedRunOf(ctx, task)])
+  const names = run === null ? {} : stepNames(run)
+  const steps = cost.steps.map((each) => {
+    const label = names[each.step]
+    return label === undefined ? each : { ...each, label }
+  })
+  return ok({ ...cost, steps })
 }
 
 export async function postNeedSet(ctx: Ctx, id: string, need: string, body: unknown) {

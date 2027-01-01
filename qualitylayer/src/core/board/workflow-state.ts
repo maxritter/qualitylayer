@@ -6,7 +6,8 @@ import { stageBlocked, stageGateHold } from "../factory-runtime/stage-hold.ts"
 import { openGate } from "../gate/gate-types.ts"
 import { shipStatePath } from "../ship/closing-record.ts"
 import { landingView } from "../ship/landing.ts"
-import { pageDue, recheckRuns } from "../stop/page-due.ts"
+import { agentsHold, stageWait } from "../status/waiting-on.ts"
+import { pageDue } from "../stop/page-due.ts"
 import { isArchived } from "../task/archive.ts"
 import { openQuestion } from "../task/question-store.ts"
 import { readmeFrontmatter, readSession, type Task } from "../task/store.ts"
@@ -40,13 +41,12 @@ async function shippedState(ctx: Ctx, task: Task): Promise<WorkflowState> {
 
 function waitingStatus(
   stage: string,
-  waits: { question: unknown; gate: unknown; session: { state?: string } | null | undefined },
+  waits: { question: unknown; gate: unknown; builds: boolean; rests: boolean },
 ) {
   if (waits.question) return "Answer a question"
   if (waits.gate) return stage === "plan" ? "Review the Plan" : "Review the change"
-  if (waits.session?.state === "waiting")
-    return stage === "implement" ? "Start the build" : "Continue task"
-  return undefined
+  if (waits.builds) return "Start the build"
+  return waits.rests ? "Continue task" : undefined
 }
 
 function activeStatus(stage: string) {
@@ -57,10 +57,6 @@ function activeStatus(stage: string) {
 /** The page of the open stop is still being drawn: the agents' work, as on every other surface. */
 const drawing = async (ctx: Ctx, task: Task): Promise<boolean> =>
   (await pageDue(ctx, task, await readSession(ctx, task))) !== null
-
-/** The open stop is still the agents': they draw its page or check the change again. */
-const agentsHold = async (ctx: Ctx, task: Task): Promise<boolean> =>
-  (await recheckRuns(ctx, task, await readSession(ctx, task))) || (await drawing(ctx, task))
 
 async function waitingNow(ctx: Ctx, task: Task, waits: Parameters<typeof waitingStatus>[1]) {
   const held = waits.gate && !waits.question && (await agentsHold(ctx, task))
@@ -79,12 +75,15 @@ export async function workflowState(ctx: Ctx, task: Task): Promise<WorkflowState
   if ((await isArchived(ctx, task)) || stage === "abandoned")
     return { stage, state: "archived", status: "Archived" }
   if (stage === "shipped") return shippedState(ctx, task)
-  const [gate, question, session] = await Promise.all([
+  const [gate, question, session, held] = await Promise.all([
     openGate(ctx, task),
     openQuestion(ctx, task),
     readSession(ctx, task),
+    stageWait(ctx, task),
   ])
-  const waiting = await waitingNow(ctx, task, { question, gate, session })
+  const builds = held?.reason === "build_start"
+  const rests = stage !== "implement" && session?.state === "waiting"
+  const waiting = await waitingNow(ctx, task, { question, gate, builds, rests })
   if (waiting) return { stage, state: "needs-you", status: waiting }
   return { stage, state: "active", status: activeStatus(stage) }
 }

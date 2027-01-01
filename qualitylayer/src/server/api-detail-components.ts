@@ -18,7 +18,7 @@ import { checkoutIdOf } from "../core/factory-runtime/paths.ts"
 import { readTaskFactoryRun } from "../core/factory-runtime/pin-store.ts"
 import { settledRecords } from "../core/factory-runtime/settled.ts"
 import { readSuiteProgress } from "../core/factory-runtime/suite-progress.ts"
-import { notDue } from "../core/pages/not-due.ts"
+import { knownAhead } from "../core/pages/known-ahead.ts"
 import { type Task, taskDocPath } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
 import type { ComponentRef, ComponentRenderSpec, ResolvedFactoryRun } from "../factory-contracts.ts"
@@ -124,6 +124,7 @@ export async function readFactoryFields(
     | "settledRecords"
     | "suiteProgress"
     | "notDue"
+    | "passedBefore"
     | "environment"
     | "componentSections"
     | "pageBlocks"
@@ -136,7 +137,7 @@ export async function readFactoryFields(
     ? await readEnvironment(ctx, task.runtimeDir)
     : null
   const suiteProgress = await readSuiteProgress(ctx, task, factoryRun.executingAttemptId)
-  const idle = await notDue(ctx, task, factoryRun).catch(() => [])
+  const ahead = await knownAhead(ctx, task, factoryRun).catch(() => null)
   const componentSections = await readComponentSections(ctx, task, factoryRun)
   const pageBlocks = await readPageBlocks(ctx, task, factoryRun)
   const settled = settledRecords(factoryRun, await leftNow(ctx, task))
@@ -144,7 +145,7 @@ export async function readFactoryFields(
     factoryRun,
     ...(settled.length > 0 ? { settledRecords: settled } : {}),
     ...(suiteProgress ? { suiteProgress } : {}),
-    ...(idle.length > 0 ? { notDue: idle } : {}),
+    ...(ahead ?? {}),
     ...(environment ? { environment: environmentView(environment, ctx.clock.now()) } : {}),
     ...(componentSections ? { componentSections } : {}),
     ...(pageBlocks.length > 0 ? { pageBlocks } : {}),

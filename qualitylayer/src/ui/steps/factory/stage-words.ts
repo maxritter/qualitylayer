@@ -3,6 +3,7 @@
 // ref or a commit.
 
 import { blockingFindings } from "../../../core/factory-runtime/blocking-findings.ts"
+import { missedWhy } from "../../../core/stop/missed-words.ts"
 import type {
   ComponentCheckRecord,
   ResolvedFactoryRun,
@@ -70,16 +71,20 @@ function foundWords(spec: Spec, record: ComponentCheckRecord): string {
   return `${serious} serious · ${findings.length - serious} smaller`
 }
 
+const plainSummary = (summary: string): string =>
+  REPEATS.test(summary) ? "" : summary.replace(/^[A-Z](?=[a-z])/, (a) => a.toLowerCase())
+
 /** One short line on a row: what was found, or why the check did not run. */
 export function gistOf(spec: Spec, record: ComponentCheckRecord): string {
   const { outcome, findings, summary, reason = "" } = record
-  if (outcome === "not-needed") return skippedWords(spec, reason || summary)
-  if (outcome === "failed" && findings.length > 0) return foundWords(spec, record)
   // Its mark says it; how a reviewer went about it is behind the row.
   if (outcome === "passed") return ""
+  if (outcome === "not-needed") return skippedWords(spec, reason || summary)
+  if (outcome === "failed" && findings.length > 0) return foundWords(spec, record)
   const didNotRun = outcome === "unavailable" || outcome === "unverified"
-  if (didNotRun || (record.point === "review" && reason)) return firstClause(reason)
-  return REPEATS.test(summary) ? "" : summary.replace(/^[A-Z](?=[a-z])/, (a) => a.toLowerCase())
+  return didNotRun || (record.point === "review" && reason)
+    ? firstClause(missedWhy(record))
+    : plainSummary(summary)
 }
 
 /** What the row opens to beside its findings: the output or the reviewer's words, when the gist cut them. */

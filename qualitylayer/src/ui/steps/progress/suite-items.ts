@@ -15,11 +15,18 @@ import {
   recordItem,
   recordsOf,
   type Spec,
+  stoodBefore,
 } from "./record-items.ts"
 
 type SuiteTask = Pick<
   TaskDetail,
-  "suiteProgress" | "checkProgress" | "stops" | "verifyActivity" | "settledRecords" | "notDue"
+  | "suiteProgress"
+  | "checkProgress"
+  | "stops"
+  | "verifyActivity"
+  | "settledRecords"
+  | "notDue"
+  | "passedBefore"
 >
 
 /** `12 of 40 test files`, while the project's own tests run. */
@@ -81,20 +88,28 @@ function liveItem(
   }
 }
 
+/** One that passed on this very code already stands as passed, also while it runs once more. */
+const keptItem = (item: StageItem, passed: boolean): StageItem =>
+  passed && (item.state === "waiting" || item.state === "working")
+    ? { key: item.key, title: item.title, state: "done" }
+    : item
+
 /** The checks of the stage's suite. While it runs, its live file counts; its records count after. */
 export function checkItems(task: SuiteTask, { run, stage, attempt }: FactoryPlace): StageItem[] {
   const spec = run.pinnedSpec
   const records = recordsOf(attempt).filter((record) => record.point !== "review")
   const live = task.suiteProgress?.attemptId === attempt?.attemptId ? task.suiteProgress : undefined
+  const ahead = (step: FactorySuiteStep, now: SuiteTask["suiteProgress"]): StageItem =>
+    keptItem(
+      liveItem(spec, step, now, executingCheck(task.checkProgress)),
+      stoodBefore(task, { run, attempt }, step.id),
+    )
   const steps = (spec.suites?.[stage.suite ?? ""]?.steps ?? []).filter(
     (step) => step.enabled !== false,
   )
   // What has nothing to do on this change never stands in the list, so no row of it goes again.
   const listed = (step: FactorySuiteStep) => !idleHere(task, { run, attempt }, step.id)
-  if (live) {
-    const running = executingCheck(task.checkProgress)
-    return steps.filter(listed).map((step) => liveItem(spec, step, live, running))
-  }
+  if (live) return steps.filter(listed).map((step) => ahead(step, live))
   // What is known of the latest checks says nothing about an earlier round.
   const newest = run.attempts.findLast((each) => each.stageId === stage.id)
   const excused = newest?.attemptId === attempt?.attemptId ? excusedChecks(task) : null
@@ -102,7 +117,7 @@ export function checkItems(task: SuiteTask, { run, stage, attempt }: FactoryPlac
     const record = records.findLast((each) => each.stepId === step.id)
     return record
       ? recordedItem(spec, step, record, excused, isSettled(task, attempt, record))
-      : liveItem(spec, step, undefined, null)
+      : ahead(step, undefined)
   })
   // A record of a check the pinned suite does not name (an older run) is never dropped.
   const known = new Set(steps.map((step) => step.id))

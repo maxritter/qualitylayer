@@ -18,6 +18,7 @@ import { resolveTaskAttention } from "../../src/core/interaction-shell/attention
 import { taskNotifications } from "../../src/core/interaction-shell/notification-items.ts"
 import { shellStatus } from "../../src/core/interaction-shell/status.ts"
 import { recordHook } from "../../src/core/live/record.ts"
+import { createRun } from "../../src/core/run/registry.ts"
 import { partOf } from "../../src/core/status/board.ts"
 import { managerStatus } from "../../src/core/status/manager.ts"
 import { DRAWING_MAX_MS } from "../../src/core/stop/drawing.ts"
@@ -241,6 +242,11 @@ describe("the last stop", () => {
     expect(during.detail.stops?.verify?.state).toBe("open")
     expect(during.detail.gate).toMatchObject({ target: "final", decision: "pending" })
     expect(headerLine(during.detail)).toBe("")
+    // Its turn is over, and somebody it sent still reads the change.
+    await agent.hook("SubagentStart", { agent_id: "r1", agent_type: "reviewer" })
+    await agent.ends()
+    expect((await surfaces(w, task, soon())).says).toEqual(every(false))
+    await agent.runs("bun test")
     // A question still reaches them.
     await showQuestion(w.ctx, task, { id: "q1", question: "Keep it?", choices: ["Yes", "No"] })
     expect(await called(w, task)).toBe(true)
@@ -506,6 +512,24 @@ describe("the other stops", () => {
     )
     await agent.draws()
     expect((await surfaces(w, task)).row.pageDue).toBeUndefined()
+  })
+
+  test.concurrent("an approved Plan waits for its build until a session comes up for it", async () => {
+    const w = await world()
+    const { task } = await planned(w)
+    const built = await approve(w, task.slug)
+    const calls = async () => {
+      const { home, cli, card, inbox } = (await surfaces(w, built, soon())).says
+      return { home, cli, card, inbox }
+    }
+    expect(await calls()).toMatchObject({ home: true, cli: true })
+    const purpose = { kind: "task", task: idOf(w, task) } as const
+    createRun(w.ctx.home, { agent: "claude-code", cwd: w.cwd, idempotencyKey: "builds", purpose })
+    expect(await calls()).toEqual({ home: false, cli: false, card: false, inbox: false })
+    // Nor does a gate an earlier step left open call anybody while the agents build.
+    const left = { target: "01-plan.md", opened: Date.now(), decision: "pending" }
+    await writeFile(join(task.runtimeDir, "gate.json"), JSON.stringify(left))
+    expect(await calls()).toMatchObject({ cli: false, card: false, inbox: false })
   })
 
   test.concurrent("an auto-approved Plan never waits, so no page is due", async () => {

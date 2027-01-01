@@ -49,7 +49,7 @@ function body(rows: readonly ProofRow[], facts: string): string {
   return [
     rows.length === 0 ? "" : STYLE,
     `<h2>${PROOF_HEADING}</h2>`,
-    facts === "" ? "" : `<p>${escapeHtml(facts)}</p>`,
+    facts === "" ? "" : `<p>${escapeHtml(facts).replace(/`([^`]+)`/g, "<code>$1</code>")}</p>`,
     open.length === 0 ? "" : table(open),
     held.length === 0
       ? ""

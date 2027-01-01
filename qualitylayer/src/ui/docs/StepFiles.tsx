@@ -12,6 +12,7 @@ import {
   type Step,
   type TaskFile,
 } from "../../core/docs/names.ts"
+import { unwrittenPlan } from "../../core/plan-written.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import { Segmented } from "../Segmented.tsx"
 import { STEP_ICON } from "../shell/StepTrack.tsx"
@@ -40,16 +41,24 @@ const READERS = [
   { id: "agents" as const, label: "For agents", icon: <BotIcon aria-hidden="true" /> },
 ]
 
-/** A build without slices leaves a line or two, which the result says as well: no file to read. */
-function isStub({ pages }: Pick<TaskDetail, "pages">, { role }: TaskFile): boolean {
-  const page = role === "implement" ? pages?.find(({ step }) => step === role) : undefined
-  if (page === undefined || (page.slices?.length ?? 0) > 0) return false
+/**
+ * A build without slices leaves a line or two, which the result says as well, and a run in the background
+ * only the request it began with: no file to read.
+ */
+function isStub(
+  { pages, factory }: Pick<TaskDetail, "pages" | "factory">,
+  { role }: TaskFile,
+): boolean {
+  const page = pages?.find(({ step }) => step === role)
+  if (page?.step === "plan")
+    return factory?.background === true && unwrittenPlan(page.body) !== null
+  if (page?.step !== "implement" || (page.slices?.length ?? 0) > 0) return false
   const text = page.body.replace(/<!--[\s\S]*?-->/g, "").trim()
   return text.length < 600 && !/^#{2,6} /m.test(text)
 }
 
 /** The steps' files worth opening. */
-export const writtenFiles = (task: Pick<TaskDetail, "files" | "pages">): TaskFile[] =>
+export const writtenFiles = (task: Pick<TaskDetail, "files" | "pages" | "factory">): TaskFile[] =>
   task.files.filter((file) => file.exists && stepFileOf(file.name) !== null && !isStub(task, file))
 
 export function StepFiles({

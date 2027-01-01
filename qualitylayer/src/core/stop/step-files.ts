@@ -6,8 +6,9 @@ import type { Ctx } from "../../ctx.ts"
 import { includingAdded } from "../docs/added.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
 import { agentsPart, slicesOf } from "../docs/slices.ts"
+import { holdsNothing } from "../git/second-code.ts"
 import { PROOF_MARKS, TAKEN_BEFORE } from "../proof-words.ts"
-import { planSummary } from "../ship/pr-text.ts"
+import { ownHeading, planSummary } from "../ship/pr-text.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
 import { line, section, writeBuild } from "./build-file.ts"
 import { checkLines } from "./check-lines.ts"
@@ -90,15 +91,19 @@ async function resultText(ctx: Ctx, task: Task): Promise<string | null> {
   const plan = await ctx.fs.readFile(taskDocPath(task, "plan")).catch(() => "")
   const page = (await toldPage(ctx, task, stop)) ?? ""
   const placed = placedPictures(page, new Set(evidenceNamed(page)))
-  const story = placed.write(pageStory(placed.html, { under: 2 }).trim())
+  const told = pageStory(placed.html, { under: 2 }).trim()
+  // The page's first sentence can be its heading: the file has the task's title in its place.
+  const lead = told === "" ? "" : ownHeading(page, task.title)
+  const story = [lead, placed.write(told)].filter(Boolean).join("\n\n")
   const points = pointLines(rows)
   const plain = story === "" ? await plainStory(ctx, task) : { said: story, shown: [story] }
   // The plan was written before anything was built: it speaks only where nobody said what came of it.
   const why = plain.said === "" ? planSummary(includingAdded(parseDoc(plan).body)) : ""
+  const heading = (await holdsNothing(ctx, task)) ? "What was found" : "What changed"
   // In the order of a pull request: what somebody wants to know first stands first.
   return written(task.title, [
     ...section("Why", why === "" ? [] : [why]),
-    ...section("What changed", plain.shown),
+    ...section(heading, plain.shown),
     ...section("Left open", leftLines(facts)),
     ...section("Checks", await checkLines(ctx, task, facts)),
     ...section("Done means", points),

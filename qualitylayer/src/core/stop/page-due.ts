@@ -66,7 +66,7 @@ export async function recheckRuns(ctx: Ctx, task: Task, session: Session | null)
     readBackground(ctx, task).catch(() => false),
   ])
   const now = ctx.clock.now()
-  if (mode === "rechecking") return workedOn({ signals, session, helpers }, now)
+  if (mode === "rechecking" && workedOn({ signals, session, helpers }, now)) return true
   return goesOn({ ...task, gate, session, helpers, live: { signals, backgroundRunning } }, now)
 }
 

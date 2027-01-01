@@ -48,25 +48,30 @@ function resultWords(task: TaskDetail, { stage, attempt }: Done): string {
     if (passed === needed.length) return "passed"
     return `${passed} of ${needed.length} ${reviews ? "reviews" : "checks"} passed`
   }
-  return stageText(attempt.output ?? "")?.gist ?? ""
+  const said = stageText(attempt.output ?? "")?.gist ?? ""
+  // A file goes by its name here.
+  return said.replace(/(?:[\w.-]+\/)+([\w-]+\.\w+)/g, "$1")
 }
 
 export function StagesBefore({
   task,
   place,
   last = 8,
+  told = false,
   onOpen,
 }: {
   task: TaskDetail
   place: FactoryPlace
   /** So many of them, the newest. */
   last?: number
+  /** Only what the factory's own stages wrote: the checks before it stand on this page themselves. */
+  told?: boolean
   onOpen?: ((stageId: string) => void) | undefined
 }) {
   // The steps' names stand in the row above: one without a line of its own says nothing here.
   const done = doneBefore(place)
     .map((each) => ({ ...each, words: resultWords(task, each) }))
-    .filter(({ words }) => words !== "")
+    .filter(({ words, stage }) => words !== "" && (!told || stage.surface === "stage"))
     .slice(-last)
   if (done.length === 0) return null
   return (

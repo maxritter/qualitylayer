@@ -48,11 +48,18 @@ export function prWaits(task: Pick<TaskSummary, "stage" | "pullRequest">): boole
   return task.stage === "shipped" && request !== undefined && isWaiting(request.waiting)
 }
 
-/** A shipped task whose change has not reached its base branch yet: the chat stays open for merge, deploy and tweaks. */
-export const landingOf = (
-  task: Pick<TaskSummary, "stage"> & { landing?: LandingState | null },
-): LandingState | null =>
-  task.stage === "shipped" && task.landing?.state === "landing" ? task.landing : null
+/**
+ * A shipped task whose change has not reached its base branch yet: the chat stays open for merge, deploy and
+ * tweaks. A run in the background asked nobody for an approval, so nothing of it waits for a merge.
+ */
+export const landingOf = ({
+  stage,
+  factory,
+  landing,
+}: Pick<TaskSummary, "stage" | "factory"> & {
+  landing?: LandingState | null
+}): LandingState | null =>
+  stage === "shipped" && landing?.state === "landing" && !factory?.background ? landing : null
 
 /** Two ids of one commit, one of them possibly shortened. */
 const sameCommit = (a: string, b: string | null): boolean =>

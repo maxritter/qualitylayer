@@ -13,6 +13,7 @@ import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { describeChange } from "../../src/core/ship/pr-body.ts"
+import { requestTitle } from "../../src/core/ship/publish-text.ts"
 import { loadTask, registerProject } from "../../src/core/task/store.ts"
 import { type Result, realCtx } from "../../src/ctx.ts"
 import { agentChat } from "../helpers/agentChat.ts"
@@ -125,14 +126,16 @@ test("where no browser opens, the person gets the page as the App shows it, else
   expect(html).not.toContain("The receipt lists the tax")
   expect(await readFile(source, "utf8")).toBe(PAGE)
 
-  // The pull request opens with the page's heading, unless its own title says the same.
+  // The page's heading is the title of the pull request, whose text begins below it; a longer one opens the text.
   const verify = join(task.dir, "artifacts/page-verify.html")
   const result = PAGE.replace("</h1>", "</h1><p>Rounded to the cent.</p>")
   await writeFile(verify, result)
-  const opens = "The tax line is missing\n\nRounded to the cent."
-  expect(await describeChange(ctx, task)).toStartWith(opens)
-  await writeFile(verify, result.replace("The tax line is missing", `${task.title}.`))
+  expect(await requestTitle(ctx, task)).toBe("The tax line is missing")
   expect(await describeChange(ctx, task)).toStartWith("Rounded to the cent.")
+  const long = `The tax line is missing ${"on every receipt ".repeat(8)}today`
+  await writeFile(verify, result.replace("The tax line is missing", long))
+  expect(await requestTitle(ctx, task)).toBe(task.title)
+  expect(await describeChange(ctx, task)).toStartWith(`${long}\n\nRounded to the cent.`)
 })
 
 test("a stage of the factory's own waits for the person with or without a page, and says where the drawn one is", async () => {

@@ -1,0 +1,69 @@
+schemaVersion: "0.2.0"
+name: Payments
+description: For every change that moves money.
+repositories: []
+workerDefaults: { model: ql/role }
+
+x-qualitylayer:
+  profile: 1
+  reviews:
+    code: { kind: independent, worker: reviewer }
+    second-opinion:
+      { kind: second-opinion, worker: second-opinion }
+    security: { kind: security, worker: reviewer }
+
+blueprint:
+  worker: builder
+  start:
+    to:
+      - { stage: implement, when: Small fix }
+      - { stage: plan, when: Everything else }
+  stages:
+    plan:
+      displayName: Plan
+      worker: planner
+      prompt: { file: stages/plan.md }
+      outputs: One page with everything that changes.
+      gates:
+        plan:
+          prompt: Review the Plan before code starts.
+          outputs: Approve, or ask for changes.
+          x-qualitylayer: { kind: approve }
+      to:
+        - stage: plan
+          when: You asked for changes.
+          x-qualitylayer:
+            { fact: gate.changes-requested, gate: plan }
+        - stage: implement
+          when: You approved the Plan.
+          x-qualitylayer: { fact: gate.approved, gate: plan }
+      x-qualitylayer: { surface: plan }
+    implement:
+      displayName: Implement
+      worker: builder
+      prompt: { file: stages/implement.md }
+      outputs: The change, with its tests.
+      to: verify
+      x-qualitylayer: { surface: build }
+    verify:
+      displayName: Verify
+      worker: builder
+      prompt: { file: stages/verify.md }
+      outputs: The result, and how it was proven.
+      gates:
+        final:
+          prompt: Review the result and its proof.
+          outputs: Approve, or ask for a fix.
+          x-qualitylayer: { kind: approve, final: true }
+      to:
+        - stage: implement
+          when: You asked for a fix.
+          x-qualitylayer:
+            { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: You approved the change.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer:
+        surface: verify
+        checks: [project-checks, betterleaks, opengrep]
+        reviewed_by: [code, second-opinion, security]

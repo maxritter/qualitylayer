@@ -90,6 +90,24 @@ function jsonOf(text: string): object | undefined {
 const NO_PROSE = /^\s*(?:#|`{3}|~{3}|\||<|[-*+] \[[ xX]\])/
 const MARKED = /^\s*(?:[-*+>]|\d+[.)])\s+/
 
+/** What a stage says, a sentence for each paragraph and each point of a list; its data or log in one line. */
+export function saidLines(output: string): string[] {
+  const text = stageText(output)
+  if (text === null) return []
+  if (text.kind === "data" || text.kind === "log") return [text.gist]
+  const points = text.markdown
+    .replace(/^(`{3}|~{3})[\s\S]*?^\1.*$/gm, "")
+    .replace(/^(?=\s*(?:#|[-*+] |\d+[.)] ))/gm, "\n")
+    .split(/\n\s*\n/)
+  return [toldHeading(text.markdown), ...points.map(firstSentence)].filter((each) => each !== "")
+}
+
+/** The document's title where it says what came out: a name of a few words tells nothing. */
+function toldHeading(text: string): string {
+  const title = /^\s*#{1,2} +(.+)/.exec(text)?.[1]?.trim() ?? ""
+  return title.split(/\s+/).length > 4 ? title : ""
+}
+
 /** A document's first sentence, without the mark of its list or quote. */
 function firstSentence(text: string): string {
   const lines = text.split("\n")
@@ -142,5 +160,9 @@ export function stageText(output: string): StageText | null {
   if (isLog(lines))
     return { kind: "log", markdown: fenced("text", text), gist: cell(lastLine(lines)) }
   const line = lines.length === 1 && text.length <= LINE_MAX && !BLOCK_START.test(text)
-  return { kind: line ? "line" : "document", markdown: text, gist: firstSentence(text) }
+  return {
+    kind: line ? "line" : "document",
+    markdown: text,
+    gist: toldHeading(text) || firstSentence(text),
+  }
 }

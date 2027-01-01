@@ -11,6 +11,7 @@ import { buildRevision } from "../gate/revision.ts"
 import { excusedChecks, type RedStanding } from "../red-checks.ts"
 import type { Task } from "../task/store.ts"
 import { checkChanged, redWhy } from "./facts-words.ts"
+import { missedWhy } from "./missed-words.ts"
 import type { Stop } from "./stops.ts"
 import type { StopFacts } from "./types.ts"
 
@@ -94,7 +95,7 @@ export function factoryChecks(
     if (record.outcome === "unavailable" || record.outcome === "unverified")
       found.notRun.push({
         name: label ?? nameOf(id),
-        ...(record.reason ? { why: record.reason } : {}),
+        ...(record.reason ? { why: missedWhy(record) } : {}),
       })
     // A review with findings is what the page is about, not a check that failed.
     else if (review || record.outcome === "not-needed") continue

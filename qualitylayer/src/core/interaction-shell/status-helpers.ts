@@ -1,6 +1,6 @@
 import agentsJson from "../agents/agents.json" with { type: "json" }
 import { isNativeAgent } from "../agents/ids.ts"
-import { ownStageName, promptStageOf } from "../factory-runtime/stage-hold.ts"
+import { factoryStageName, ownStageName, promptStageOf } from "../factory-runtime/stage-hold.ts"
 import { isAutonomousBuildStage } from "../flow.ts"
 import { type Liveness, type LiveSignals, livenessOf } from "../live/liveness.ts"
 import { launchAgent, stagePrompt } from "../run/launch-spec.ts"
@@ -144,6 +144,16 @@ const planDoingWords = (task: StatusInput): string =>
 export function doingWords(task: StatusInput, now = Date.now()): string {
   const own = workEnded(task) ? null : ownStageName(task.factory)
   if (own !== null) return `working on ${own}`
+  const words = stepDoingWords(task, now)
+  // A factory's stage goes by its name also where it stands for the Plan, the build or Verify.
+  const name = WORKS.has(words) ? factoryStageName(task.factory) : null
+  return name === null ? words : `working on ${name}`
+}
+
+/** What only says that the agent is at the step. */
+const WORKS: ReadonlySet<string> = new Set(["building", "checking the change", "writing the Plan"])
+
+function stepDoingWords(task: StatusInput, now: number): string {
   if (task.stage === "implement") return "building"
   if (task.stage === "verify") return verifyDoingWords(task, runningHelpers(task, now).length)
   if (task.stage === "plan") return planDoingWords(task)

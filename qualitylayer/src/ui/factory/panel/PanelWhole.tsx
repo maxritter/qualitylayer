@@ -11,7 +11,7 @@ import { Setting } from "./PanelSetting.tsx"
 import { RunsRow } from "./PanelStage.tsx"
 import { PanelWays } from "./PanelWays.tsx"
 import type { PanelModel } from "./panel-model.ts"
-import { asksPerson, stageLists, stageRows, stagesOf, wholeRows } from "./panel-rows.ts"
+import { asksPerson, checkWords, stageLists, stageRows, stagesOf, wholeRows } from "./panel-rows.ts"
 
 export function StageIcon({ stage, size = 14 }: { stage: FactoryStageDef; size?: number }) {
   const Icon = iconByName(stage.icon, surfaceIcon(stage.surface))
@@ -22,18 +22,17 @@ export function StageIcon({ stage, size = 14 }: { stage: FactoryStageDef; size?:
   )
 }
 
-const COUNTED: Readonly<Record<string, string>> = { Checks: "check", Reviews: "review" }
-
 /** What a stage has that is not a choice, in a few words. */
 function useGist({ spec }: PanelModel, stage: FactoryStageDef): string {
   const pages = useContext(FactoryPagesContext)
   const { approval } = stageRows(spec, stage.id)
-  const counts = stageLists(spec, stage, pages?.page(stage.id)?.from === "factory")
-    .filter(({ title }) => title !== "Page")
-    .map(({ title, blocks }) => plural(blocks.length, COUNTED[title] ?? "block"))
+  const own = stageLists(spec, stage, pages?.page(stage.id)?.from === "factory")
+    .filter(({ title }) => title === "Building blocks")
+    .map(({ blocks }) => plural(blocks.length, "block"))
   return [
     ...(!approval && !spec.background && asksPerson(stage) ? ["asks you"] : []),
-    ...counts,
+    ...checkWords(spec, stage),
+    ...own,
   ].join(", ")
 }
 

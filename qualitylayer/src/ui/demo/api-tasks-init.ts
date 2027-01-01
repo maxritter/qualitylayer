@@ -7,7 +7,7 @@ import type { RunStart } from "../run-context.tsx"
 import { clone } from "./api-config.ts"
 import { withApproveChoices } from "./approve-choices.ts"
 import { makeTasks, momentTasks } from "./fixtures.ts"
-import { NO_FACTORY } from "./identity.ts"
+import { NO_FACTORY, ON_PAYMENTS, ON_STANDARD } from "./identity.ts"
 import { CROWD_TASKS, type DemoVariant, EXPORT_TASK, exportItems, extraTask } from "./items.ts"
 import { liveReportOf, signalsOf, todoOf } from "./live-rows.ts"
 import { applyReviewOnlyFixture } from "./review-only.ts"
@@ -139,7 +139,9 @@ export function allocateDemoTask(
     ...fresh,
     ...(request.purpose.type === "chat"
       ? { ...NO_FACTORY, type: "chat" as const, stage: "chat" as const }
-      : {}),
+      : request.factory?.ref.factoryId === ON_PAYMENTS.factoryId
+        ? ON_PAYMENTS
+        : ON_STANDARD),
     id,
     slug,
     title: request.purpose.title ?? request.purpose.request,

@@ -12,9 +12,9 @@ import { runningHelpers, shellStatus } from "../../../core/interaction-shell/sta
 import { UNSAID_REQUEST } from "../../../core/items.ts"
 import { agentName, atNow } from "../../../core/live/liveness.ts"
 import { stopWhy } from "../../../core/run/stop-why.ts"
-import { agentsHold } from "../../../core/stop/drawing.ts"
+import { drawsPage, rechecks } from "../../../core/stop/drawing.ts"
 import { approvedThere } from "../../../core/task/asked-there.ts"
-import type { FactoryStageDef } from "../../../factory-contracts.ts"
+import { type FactoryStageDef, STANDARD_FACTORY_ID } from "../../../factory-contracts.ts"
 import type { TaskDetail } from "../../api.ts"
 import { metaLine } from "../meta-line.ts"
 import { agentsOn, isCurrent, type StagePlace } from "../progress/place.ts"
@@ -102,9 +102,11 @@ function wordsOf({ surface, run, stage }: StagePlace) {
   const kind = surface in WORDS ? WORDS[surface as keyof typeof WORDS] : WORDS.stage
   const own = {
     ...kind,
-    ...(kind === WORDS.stage && stage
-      ? { works: `is working on “${stage.displayName}”`, below: decidesAfter(stage) }
+    // A factory's stage goes by its name, also where it stands for the Plan, the build or Verify.
+    ...(stage && run?.factoryId !== STANDARD_FACTORY_ID
+      ? { works: `is working on “${stage.displayName}”` }
       : {}),
+    ...(kind === WORDS.stage && stage ? { below: decidesAfter(stage) } : {}),
   }
   const sent = surface === "verify" && run ? sentBackByPerson(run) : null
   if (sent === null) return own
@@ -216,11 +218,12 @@ export function resultNow(task: TaskDetail, place: StagePlace, now: number): Bui
   const at = buildNow(task, place, now, false)
   if (at === null) return null
   if (resultPending(task) && approvalAsked(task, now)) return approveThere(task, "result", now)
-  const works = at.state === "working" || agentsHold(task, now)
-  if (at.asks || !works) return at.asks ? at : null
+  if (at.asks) return at
   if (runningHelpers(task, now).length > 0) return { ...at, ...REVIEWED, state: "working" }
-  // What the person sent back stands right below and says why it changes.
-  return overPage(at, "result", place.run && sentBackByPerson(place.run) ? "" : NOT_YET)
+  // What the person sent back stands right below and says why it changes. With nothing open any more the
+  // approval is asked for next, and the page can be read as it is.
+  const words = place.run && sentBackByPerson(place.run) ? "" : NOT_YET
+  return drawsPage(task, now) || rechecks(task, now) ? overPage(at, "result", words) : null
 }
 
 /** The same over a plan that can be read already: that it can still change, or where it is approved. */

@@ -86,20 +86,27 @@ function StageItemsBody({
 }: Pick<StageProgressProps, "task" | "view" | "onOpenStage"> & { now: number }) {
   const { title, items } = useSteadyItems(task, view, now)
   const lead = useLead(task, view, now)
-  if (view.surface === "verify")
-    return (
-      <WorkPage
+  const place = factoryPlace(view)
+  const before =
+    place === null ? null : (
+      <StagesBefore
         task={task}
-        at={checkNow(task, view, items, now)}
-        list={{ title, items }}
-        now={now}
+        place={place}
+        last={3}
+        told={view.surface === "verify"}
+        onOpen={onOpenStage}
       />
     )
-  const place = factoryPlace(view)
+  if (view.surface === "verify")
+    return (
+      <WorkPage task={task} at={checkNow(task, view, items, now)} list={{ title, items }} now={now}>
+        {lead === null ? null : before}
+      </WorkPage>
+    )
   if (place !== null && lead !== null && view.surface !== "plan")
     return (
       <WorkPage task={task} at={lead} list={{ title, items }} now={now} own>
-        <StagesBefore task={task} place={place} last={3} onOpen={onOpenStage} />
+        {before}
       </WorkPage>
     )
   if (place !== null && view.surface === "stage")
@@ -162,7 +169,14 @@ export function StageProgress(props: StageProgressProps): ReactElement {
       }
     >
       {view.surface === "build" ? (
-        <BuildPage task={task} place={view} now={now} document={document} live={live} />
+        <BuildPage
+          task={task}
+          place={view}
+          now={now}
+          document={document}
+          live={live}
+          onOpenStage={props.onOpenStage}
+        />
       ) : (
         <StageItemsBody task={task} view={view} now={now} onOpenStage={props.onOpenStage} />
       )}

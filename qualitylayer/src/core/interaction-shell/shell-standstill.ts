@@ -10,14 +10,27 @@ export type ShellTask = StatusInput & { startupPrompt?: StartupPrompt }
 
 export type ShellBase = Omit<AgentStatus, "state" | "doing">
 
+/** How a run ends that ships nothing: one in the background, or a review of someone's pull request; null for any other. */
+export function endedWord({
+  background,
+  kind,
+}: {
+  background?: true
+  kind?: string
+} = {}): "Done" | "Reviewed" | null {
+  if (background) return "Done"
+  return kind === "review" ? "Reviewed" : null
+}
+
 /** The task's work is over: archived, shipped or closed. */
 function finishedStatus(task: ShellTask, base: ShellBase): AgentStatus | null {
   const done = { ...base, state: "step-done" as const, openItems: 0, blocked: false }
   if (task.archived) return { ...done, doing: "Archived" }
   if (!workEnded(task)) return null
-  // A review factory reads someone's pull request and ships nothing of its own.
-  const finished = task.factory?.kind === "review" ? "Reviewed" : "Shipped"
-  return { ...done, doing: task.stage === "shipped" ? finished : "Closed" }
+  return {
+    ...done,
+    doing: task.stage === "shipped" ? (endedWord(task.factory) ?? "Shipped") : "Closed",
+  }
 }
 
 /** Nothing can go on before the person decides, whatever the agent's signals say. */

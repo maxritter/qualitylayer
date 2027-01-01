@@ -46,7 +46,6 @@ type StepAt = keyof typeof STEP
 const IN_VERIFY: Record<VerifyMode, string> = {
   checking: "checking the change",
   fixing: "checking the fix",
-  asked: "waits for you",
   yours: "waits for your review",
   rechecking: "checking again",
 }

@@ -1,6 +1,39 @@
 {
   "entries": [
     {
+      "id": "payments",
+      "name": "Payments",
+      "description": "For every change that moves money.",
+      "builtIn": false,
+      "contentDigest": "6d24c65382d74f1343a6508d8fe64495cf41e90feedd26edf15e39501a70cde1",
+      "kind": "task",
+      "taskTypes": ["feature", "bugfix"],
+      "relDir": ".qualitylayer/factories/payments",
+      "valid": true,
+      "errorCount": 0,
+      "warningCount": 0,
+      "stageCount": 3,
+      "stages": [
+        {
+          "id": "plan",
+          "displayName": "Plan",
+          "surface": "plan"
+        },
+        {
+          "id": "implement",
+          "displayName": "Implement",
+          "surface": "build"
+        },
+        {
+          "id": "verify",
+          "displayName": "Verify",
+          "surface": "verify"
+        }
+      ],
+      "triggerSummary": "Manual · Board · Issue",
+      "gitShareState": "committed"
+    },
+    {
       "id": "acme-delivery",
       "name": "acme-delivery",
       "description": "For features in this repository. The Plan shows every API change, and the code gets a clean-up, checks and two reviews before Verify.",
@@ -138,6 +171,352 @@
     }
   ],
   "factories": {
+    "payments": {
+      "spec": {
+        "id": "payments",
+        "schemaVersion": "0.2.0",
+        "profile": 1,
+        "name": "Payments",
+        "description": "For every change that moves money.",
+        "builtIn": false,
+        "relDir": ".qualitylayer/factories/payments",
+        "kind": "task",
+        "taskTypes": ["feature", "bugfix"],
+        "repositories": [],
+        "parameters": {},
+        "suites": {
+          "verify": {
+            "id": "verify",
+            "label": "Checks",
+            "steps": [
+              {
+                "id": "project-checks",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "recover",
+                "onFail": "loop-to-implement",
+                "kind": "builtin",
+                "use": "project-checks"
+              },
+              {
+                "id": "betterleaks",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "loop-to-implement",
+                "kind": "builtin",
+                "use": "betterleaks",
+                "mode": "always"
+              },
+              {
+                "id": "opengrep",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "loop-to-implement",
+                "kind": "builtin",
+                "use": "opengrep",
+                "mode": "always"
+              }
+            ]
+          }
+        },
+        "reviews": {
+          "code": {
+            "id": "code",
+            "kind": "independent",
+            "worker": "reviewer",
+            "familyConstraint": "any",
+            "fallbackOtherwise": "fresh-session",
+            "required": true,
+            "writes": "tests-and-docs",
+            "recheck": "failed-only"
+          },
+          "second-opinion": {
+            "id": "second-opinion",
+            "kind": "second-opinion",
+            "worker": "second-opinion",
+            "familyConstraint": "different-family",
+            "fallbackOtherwise": "fresh-session",
+            "required": false,
+            "writes": "none",
+            "recheck": "failed-only"
+          },
+          "security": {
+            "id": "security",
+            "kind": "security",
+            "worker": "reviewer",
+            "familyConstraint": "any",
+            "fallbackOtherwise": "fresh-session",
+            "required": true,
+            "writes": "none",
+            "recheck": "failed-only"
+          }
+        },
+        "blueprint": {
+          "foreman": "builder",
+          "start": [
+            {
+              "stage": "implement",
+              "when": "Small fix",
+              "choice": true,
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 19,
+                "endLine": 19
+              }
+            },
+            {
+              "stage": "plan",
+              "when": "Everything else",
+              "choice": true,
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 20,
+                "endLine": 20
+              }
+            }
+          ],
+          "stages": {
+            "plan": {
+              "id": "plan",
+              "displayName": "Plan",
+              "worker": "planner",
+              "outputs": "One page with everything that changes.",
+              "promptFile": "stages/plan.md",
+              "gates": {
+                "plan": {
+                  "id": "plan",
+                  "prompt": "Review the Plan before code starts.",
+                  "outputs": "Approve, or ask for changes.",
+                  "kind": "approve",
+                  "final": false,
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 29,
+                    "endLine": 31
+                  }
+                }
+              },
+              "gateOrder": ["plan"],
+              "to": [
+                {
+                  "stage": "plan",
+                  "when": "You asked for changes.",
+                  "fact": "gate.changes-requested",
+                  "gate": "plan",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 33,
+                    "endLine": 36
+                  }
+                },
+                {
+                  "stage": "implement",
+                  "when": "You approved the Plan.",
+                  "fact": "gate.approved",
+                  "gate": "plan",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 37,
+                    "endLine": 39
+                  }
+                }
+              ],
+              "surface": "plan",
+              "stepProjection": "plan",
+              "runner": "ql/local-cli",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 23,
+                "endLine": 40
+              }
+            },
+            "implement": {
+              "id": "implement",
+              "displayName": "Implement",
+              "worker": "builder",
+              "outputs": "The change, with its tests.",
+              "promptFile": "stages/implement.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "verify"
+                }
+              ],
+              "surface": "build",
+              "stepProjection": "implement",
+              "runner": "ql/local-cli",
+              "session": {
+                "start": "inherit",
+                "writes": "workspace"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 42,
+                "endLine": 47
+              }
+            },
+            "verify": {
+              "id": "verify",
+              "displayName": "Verify",
+              "worker": "builder",
+              "outputs": "The result, and how it was proven.",
+              "promptFile": "stages/verify.md",
+              "gates": {
+                "final": {
+                  "id": "final",
+                  "prompt": "Review the result and its proof.",
+                  "outputs": "Approve, or ask for a fix.",
+                  "kind": "approve",
+                  "final": true,
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 55,
+                    "endLine": 57
+                  }
+                }
+              },
+              "gateOrder": ["final"],
+              "to": [
+                {
+                  "stage": "implement",
+                  "when": "You asked for a fix.",
+                  "fact": "gate.changes-requested",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 59,
+                    "endLine": 62
+                  }
+                },
+                {
+                  "stage": "end",
+                  "when": "You approved the change.",
+                  "fact": "gate.approved",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 63,
+                    "endLine": 65
+                  }
+                }
+              ],
+              "surface": "verify",
+              "stepProjection": "verify",
+              "runner": "ql/local-cli",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "suite": "verify",
+              "parallel": ["code", "second-opinion", "security"],
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 49,
+                "endLine": 69
+              }
+            }
+          },
+          "stageOrder": ["plan", "implement", "verify"]
+        },
+        "workers": {
+          "builder": {
+            "id": "builder",
+            "workerRole": "foreman",
+            "uses": "ql/builder",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/builder/worker.md"
+          },
+          "planner": {
+            "id": "planner",
+            "workerRole": "spec",
+            "uses": "ql/planner",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/planner/worker.md"
+          },
+          "reviewer": {
+            "id": "reviewer",
+            "workerRole": "review",
+            "uses": "ql/reviewer",
+            "allowOverride": true,
+            "readOnly": true,
+            "instructionsFile": "workers/reviewer/worker.md"
+          },
+          "second-opinion": {
+            "id": "second-opinion",
+            "workerRole": "review",
+            "uses": "ql/reviewer",
+            "allowOverride": true,
+            "readOnly": true,
+            "instructionsFile": "workers/second-opinion/worker.md"
+          }
+        },
+        "dispatchMode": "task",
+        "automations": {},
+        "components": {},
+        "preservedFiles": [],
+        "diagnostics": [],
+        "valid": true
+      },
+      "treeDigest": "6d24c65382d74f1343a6508d8fe64495cf41e90feedd26edf15e39501a70cde1",
+      "files": {
+        "factory.yaml": {
+          "content": "schemaVersion: \"0.2.0\"\nname: Payments\ndescription: For every change that moves money.\nrepositories: []\nworkerDefaults: { model: ql/role }\n\nx-qualitylayer:\n  profile: 1\n  reviews:\n    code: { kind: independent, worker: reviewer }\n    second-opinion:\n      { kind: second-opinion, worker: second-opinion }\n    security: { kind: security, worker: reviewer }\n\nblueprint:\n  worker: builder\n  start:\n    to:\n      - { stage: implement, when: Small fix }\n      - { stage: plan, when: Everything else }\n  stages:\n    plan:\n      displayName: Plan\n      worker: planner\n      prompt: { file: stages/plan.md }\n      outputs: One page with everything that changes.\n      gates:\n        plan:\n          prompt: Review the Plan before code starts.\n          outputs: Approve, or ask for changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: You asked for changes.\n          x-qualitylayer:\n            { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: You approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer: { surface: plan }\n    implement:\n      displayName: Implement\n      worker: builder\n      prompt: { file: stages/implement.md }\n      outputs: The change, with its tests.\n      to: verify\n      x-qualitylayer: { surface: build }\n    verify:\n      displayName: Verify\n      worker: builder\n      prompt: { file: stages/verify.md }\n      outputs: The result, and how it was proven.\n      gates:\n        final:\n          prompt: Review the result and its proof.\n          outputs: Approve, or ask for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n      to:\n        - stage: implement\n          when: You asked for a fix.\n          x-qualitylayer:\n            { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        checks: [project-checks, betterleaks, opengrep]\n        reviewed_by: [code, second-opinion, security]\n",
+          "sha256": "8f2dfbef1844a0e5406769a2a9b0aea62599a70e3273531dce561d95894ecefc"
+        },
+        "stages/implement.md": {
+          "content": "# Implement\n\nBuild the change in your own order, with a failing test before each part. Never call the real bank in a test.\n",
+          "sha256": "828fd0120152f2af6425c01fb9b1361718a29d8b14eb2dc23e60f7493b62c4c1"
+        },
+        "stages/plan.md": {
+          "content": "# Plan\n\nRead the code, ask what only the person can answer, then write the Plan. Say for every change what happens when the bank does not answer.\n",
+          "sha256": "7abae6fe7c737dca634ad8826d598178ed086b3a0ee3a5ed0c04bb6e311fd27a"
+        },
+        "stages/verify.md": {
+          "content": "# Verify\n\nProve each Done means point on the final code and replay November's payments. The person approves the change and creates the pull request.\n",
+          "sha256": "01ad7149e2d7040e40e00abf56aa51569e871683f7d9f358f27a30ec48cf9b88"
+        },
+        "workers/builder/worker.md": {
+          "content": "---\nworkerRole: foreman\ndescription: Builds the approved Plan and fixes what checks and reviews find.\nx-qualitylayer:\n  uses: ql/builder\n  allowOverride: true\n---\n\nYou build the approved Plan and fix every blocking finding in code.\n",
+          "sha256": "a9e012f22173daeacd72fbcd40b8f51aebddf17beaf8c3a95cde38ae83672c15"
+        },
+        "workers/planner/worker.md": {
+          "content": "---\nworkerRole: spec\ndescription: Reads the code, asks the open questions and writes the Plan.\nx-qualitylayer:\n  uses: ql/planner\n  allowOverride: true\n---\n\nYou write the Plan. Settle every open question with the person before they approve it.\n",
+          "sha256": "348739f7542199e9b7a0ee3c527c737ab3af789a4bc80319d4a3951ebacd5b5a"
+        },
+        "workers/reviewer/worker.md": {
+          "content": "---\nworkerRole: review\ndescription: Reviews the change without editing it.\nx-qualitylayer:\n  uses: ql/reviewer\n  allowOverride: true\n  readOnly: true\n---\n\nYou review the change and edit nothing. Name the file and line of each finding, and what goes wrong there.\n",
+          "sha256": "5f24841806599f584f296ba91b283fa771da11b97498f6f31e20f9c00ccde0ef"
+        },
+        "workers/second-opinion/worker.md": {
+          "content": "---\ndescription: Another model family reads the Plan or the built change for what would break.\nworkerRole: review\nx-qualitylayer:\n  uses: ql/reviewer       # which CLI and model reads whose work is the machine's pairing, never this file's\n  readOnly: true\n---\nRead for bugs, regressions, claims the code does not support and tests that would pass without the\nchange. Change nothing.\n",
+          "sha256": "227606e1e528837d12ca6da2df14c7fba4765953764464fdbd246171431f245f"
+        }
+      }
+    },
     "acme-delivery": {
       "spec": {
         "id": "acme-delivery",

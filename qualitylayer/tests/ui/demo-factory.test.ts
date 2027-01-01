@@ -123,6 +123,7 @@ describe("the demo's repository factories", () => {
       await writeFile(REPO_FIXTURE, `${JSON.stringify(live, null, 2)}\n`)
     else expect(repoCatalog as unknown as DemoRepoCatalog).toEqual(live)
     expect(live.entries.map((e) => [e.id, e.valid, e.stageCount])).toEqual([
+      ["payments", true, 3],
       ["acme-delivery", true, 6],
       ["acme-bugfix", true, 3],
       ["api-review", true, 2],

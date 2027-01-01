@@ -7,7 +7,7 @@ import type { Task } from "../task/store.ts"
 import { readRecord } from "./landing-record.ts"
 import { waitsForCommit } from "./landing-uncommitted.ts"
 import { textToSend } from "./pr-pictures.ts"
-import { publicTitle } from "./publish-text.ts"
+import { requestTitle } from "./publish-text.ts"
 import { branchHolds } from "./pull-request-commands.ts"
 import { nothingToPush, openRequest } from "./pull-request-open.ts"
 import { goesNow, type PushTarget, pushShown, pushTarget } from "./push-target.ts"
@@ -119,7 +119,7 @@ export async function pushAndOpen(
     .catch(() => undefined)
   const { host, project } = target.request
   const made = await openRequest(ctx, task, {
-    title: await publicTitle(ctx, task),
+    title: await requestTitle(ctx, task),
     body: text,
     branch: target.headOf(branch),
     ...(host === "" ? {} : { repository: `${host}/${project}` }),

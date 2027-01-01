@@ -45,9 +45,16 @@ function hasNoStep(task: TaskSummary): boolean {
 function stripOf(task: TaskSummary, look: RowLook): RowStrip | undefined {
   if (hasNoStep(task)) return undefined
   if (task.stage === "shipped")
-    return task.factory?.kind === "review"
+    return task.factory?.kind === "review" || task.factory?.background
       ? undefined
-      : { step: null, tone: "done", label: "Shipped" }
+      : {
+          step: null,
+          tone: "done",
+          label: "Shipped",
+          ...(task.factory?.id !== STANDARD_FACTORY_ID && task.factory?.lastStage
+            ? { name: task.factory.lastStage }
+            : {}),
+        }
   const step = flowStepOf(task.stage)
   if (step === null) return undefined
   // Another factory's stage goes by its name, as on the task's track: Root cause, not Plan.

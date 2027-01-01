@@ -24,7 +24,8 @@ import { parseDrafts } from "./factory/review-drafts.ts"
 import { StageMemory } from "./factory/StageMemory.tsx"
 import { StageProgress } from "./progress/StageProgress.tsx"
 import { workFacts } from "./progress/work-facts.ts"
-import type { StageFrameProps } from "./StageFrame.tsx"
+import { endedAlone, RunResult, resultFacts } from "./RunResult.tsx"
+import { StageFrame, type StageFrameProps } from "./StageFrame.tsx"
 import { StageRounds } from "./StageRounds.tsx"
 import type { StageView } from "./stage-view.ts"
 import { DocumentRevisions } from "./stop/DocumentRevisions.tsx"
@@ -183,6 +184,14 @@ export function StagePage(props: StagePageProps): ReactElement {
     decision: reviewMoves(props),
     banner: <EnvironmentLine task={task} view={view} />,
   }
+
+  const ended = endedAlone(view)
+  if (ended !== null)
+    return (
+      <StageFrame {...frame} facts={resultFacts(ended)} lines={memory}>
+        <RunResult task={task} run={ended} now={now} />
+      </StageFrame>
+    )
 
   if (view.body === "list")
     return (

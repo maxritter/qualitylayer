@@ -12,7 +12,8 @@ import { startingRun } from "../../shell/nobody.ts"
 import type { StepDocument } from "../../step-page/document.ts"
 import type { StepLive } from "../../step-page/live.ts"
 import { spanWords } from "../progress/items.ts"
-import type { StagePlace } from "../progress/place.ts"
+import { factoryPlace, type StagePlace } from "../progress/place.ts"
+import { StagesBefore } from "../stage-card/StagesBefore.tsx"
 import { StopDocument } from "../stop/StopDocument.tsx"
 import { ApprovedPage } from "./ApprovedPage.tsx"
 import { BuildCost } from "./BuildCost.tsx"
@@ -171,24 +172,29 @@ export function BuildPage({
   now,
   document,
   live,
+  onOpenStage,
 }: {
   task: TaskDetail
   place: StagePlace
   now: number
   document: StepDocument | null
   live: StepLive | undefined
+  /** Opens another step of the task. */
+  onOpenStage?: ((stageId: string) => void) | undefined
 }) {
   const starting = startingRun(task, useOptionalRuns()?.runs ?? []) !== undefined
   const at = buildNow(task, place, now, starting)
   const slices = task.pages?.find(({ step }) => step === "implement")?.slices ?? []
   const sliced = slices.length > 0
   const beside = sliced || at !== null
+  const own = factoryPlace(place)
   const old = document?.markers.some(({ name }) => name === "slices") ? document : null
   return (
     <div className="bp" data-testid="build-page">
       <div className="bp-main">
         {sliced ? <SlicedWork task={task} slices={slices} at={at} now={now} /> : null}
         {!sliced && at ? <Work task={task} at={at} now={now} /> : null}
+        {own && at ? <StagesBefore task={task} place={own} last={3} onOpen={onOpenStage} /> : null}
         {beside ? null : <ChangedFiles task={task} first={14} />}
         {old ? <OldRecord document={old} live={live} sliced={sliced} /> : null}
       </div>

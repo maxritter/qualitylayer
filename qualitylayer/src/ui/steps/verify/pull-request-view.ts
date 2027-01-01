@@ -18,8 +18,8 @@ const draftOf = (task: Pick<TaskDetail, "prDescription">): string =>
   publicDescription(task.prDescription ?? "")
 
 export const pullRequestText = (
-  task: Pick<TaskDetail, "title" | "prDescription" | "prText">,
-): PrText => task.prText ?? { title: task.title, body: draftOf(task) }
+  task: Pick<TaskDetail, "title" | "prTitle" | "prDescription" | "prText">,
+): PrText => task.prText ?? { title: task.prTitle ?? task.title, body: draftOf(task) }
 
 export type PrSection = {
   /** Empty for words written above the first heading. */

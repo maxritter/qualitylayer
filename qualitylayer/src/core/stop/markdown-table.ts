@@ -3,7 +3,7 @@
 
 import { attrOf, type Element, isElement, readWithin } from "./markdown-nodes.ts"
 
-type Cell = { text: string; head: boolean }
+type Cell = { text: string; head: boolean; drawn?: boolean }
 
 const spanOf = (cell: Element, name: string): number =>
   Math.min(50, Math.max(1, Number.parseInt(attrOf(cell, name) ?? "1", 10) || 1))
@@ -28,7 +28,9 @@ function gridOf(table: Element, say: (cell: Element) => string): Cell[][] {
       if (!isElement(cell) || !/^t[dh]$/.test(cell.tagName)) continue
       while (line[x] !== undefined) x++
       const reached = grid.slice(y, y + spanOf(cell, "rowspan"))
-      x = place(cell, { text: say(cell), head: cell.tagName === "th" }, reached, x)
+      const text = say(cell)
+      const drawn = text === "" && cell.childNodes.some(isElement)
+      x = place(cell, { text, head: cell.tagName === "th", drawn }, reached, x)
     }
   }
   return grid.map((line) => Array.from(line, (cell) => cell ?? { text: "", head: false }))
@@ -37,8 +39,25 @@ function gridOf(table: Element, say: (cell: Element) => string): Cell[][] {
 const row = (texts: readonly string[]): string =>
   `| ${texts.map((text) => text.replaceAll("|", "\\|")).join(" | ")} |`
 
+/** The table without the columns that hold only drawn bars: in Markdown they would be empty. */
+function withoutDrawn(grid: readonly Cell[][]): Cell[][] {
+  const [, ...body] = grid
+  const drawn = (column: number) =>
+    body.some((line) => line[column]?.drawn) &&
+    body.every((line) => line[column]?.drawn || (line[column]?.text ?? "") === "")
+  return grid.map((line) => line.filter((_, column) => !drawn(column)))
+}
+
+/** Whether a column of it shows nothing but drawings. */
+export const hasDrawnColumn = (table: Element, say: (cell: Element) => string): boolean => {
+  const grid = gridOf(table, say)
+  return withoutDrawn(grid)[0]?.length !== grid[0]?.length
+}
+
 export function tableOf(table: Element, say: (cell: Element) => string): string {
-  const [first, ...rest] = gridOf(table, say).filter((line) => line.some(({ text }) => text !== ""))
+  const [first, ...rest] = withoutDrawn(gridOf(table, say)).filter((line) =>
+    line.some(({ text }) => text !== ""),
+  )
   if (first === undefined) return ""
   if (!first.every(({ head, text }) => head || text === ""))
     return [first, ...rest]

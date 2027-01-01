@@ -1,12 +1,13 @@
 import type { Ctx } from "../../ctx.ts"
 import { baseWhenOn, suggestedBranch } from "../git/branch.ts"
 import { currentBranch } from "../git/repo.ts"
+import { holdsNothing } from "../git/second-code.ts"
 import { reviewDestination } from "../integrations/review-destination.ts"
 import { shellQuote } from "../shell.ts"
 import type { Task } from "../task/store.ts"
 import { readRecord } from "./landing-record.ts"
 import { pullRequestBodyFile } from "./pr-body.ts"
-import { publicTitle } from "./publish-text.ts"
+import { publicTitle, requestTitle } from "./publish-text.ts"
 import { ghInstalled } from "./pull-request-run.ts"
 
 /** The address that opens a pull request for `branch` on the origin's host, when the host is GitHub. */
@@ -102,7 +103,7 @@ async function commitAndPush(
     ...(onBase ? [`git switch -c ${shellQuote(own)}`] : []),
     `git add -- ${paths}`,
     `git commit -m ${shellQuote(title)} -- ${paths}`,
-    ...manualCommands({ title }, own, {
+    ...manualCommands({ title: await requestTitle(ctx, task) }, own, {
       gh,
       descriptionFile: await pullRequestBodyFile(ctx, task),
       compare: gh ? null : await compareUrl(ctx, task, own),
@@ -120,7 +121,7 @@ export async function commandsFor(ctx: Ctx, task: Task, branch: string): Promise
   const open = Object.keys(record?.change?.open ?? {})
   if (open.length > 0) return commitAndPush(ctx, task, branch, open, record?.base === branch)
   const held = approved !== undefined && (await branchHolds(ctx, task, branch, approved)) === true
-  return manualCommands({ title: await publicTitle(ctx, task) }, branch, {
+  return manualCommands({ title: await requestTitle(ctx, task) }, branch, {
     gh,
     descriptionFile: await pullRequestBodyFile(ctx, task),
     compare: gh ? null : await compareUrl(ctx, task, branch),
@@ -139,11 +140,11 @@ export function wrongBranch(task: Pick<Task, "branch">, branch: string | null): 
 
 /**
  * Whether the approval can open the pull request here, as the Review card's Approve menu decides
- * it: `gh` is installed and the checkout is on the task's own branch, which is not the base.
+ * it: `gh` is installed, the checkout is on the task's own branch, which is not the base, and something changed.
  */
 export async function pullRequestPossible(ctx: Ctx, task: Task): Promise<boolean> {
   if (!ghInstalled(ctx)) return false
   const branch = await currentBranch(ctx, task.repoRoot)
   if (branch === null || wrongBranch(task, branch) !== null) return false
-  return (await baseWhenOn(ctx, task)) === null
+  return (await baseWhenOn(ctx, task)) === null && !(await holdsNothing(ctx, task))
 }

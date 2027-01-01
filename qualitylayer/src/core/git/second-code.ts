@@ -10,6 +10,7 @@ import { fileRevision } from "./entry-revision.ts"
 import { approvedCheckouts, type ExtraCheckout } from "./implement-repository.ts"
 import { headSha } from "./repo.ts"
 import { foreignEdits, ownEdits, toolHooksSeen } from "./session-edits.ts"
+import { buildOwnPaths } from "./task-change.ts"
 import { EMPTY_TREE } from "./workflow-net-patch.ts"
 
 /**
@@ -110,4 +111,10 @@ export async function secondChangesSection(ctx: Ctx, task: Task): Promise<string
     })
   if (lines.length === 0) return null
   return `## The change in the Plan's other repositories\n\nThe same change continues here. Review it with the rest:\n\n${lines.join("\n")}`
+}
+
+/** Whether nothing was changed, here and in the Plan's other repositories: a report, or nothing to do. */
+export async function holdsNothing(ctx: Ctx, task: Task): Promise<boolean> {
+  if ((await buildOwnPaths(ctx, task))?.length !== 0) return false
+  return (await secondFiles(ctx, task)).every(({ files }) => files.length === 0)
 }

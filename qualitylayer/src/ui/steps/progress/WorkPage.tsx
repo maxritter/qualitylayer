@@ -27,8 +27,10 @@ export function WorkPage({
   /** What stands below the rows. */
   children?: ReactNode
 }) {
-  // What cannot run here is told at the end, with the result.
-  const shown = items.filter(({ state }) => state !== "not-run" && state !== "not-needed")
+  // What was due and has no row of its own is told at the end, with the result.
+  const shown = items.filter(
+    ({ key, state }) => state !== "not-needed" && !key.startsWith("not-run-"),
+  )
   return (
     <div className="bp" data-testid="work-page">
       <div className="bp-main">

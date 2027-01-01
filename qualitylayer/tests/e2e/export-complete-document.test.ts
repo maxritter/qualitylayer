@@ -208,11 +208,14 @@ test.skipIf(!chrome)(
         )
         await entered(page)
         await page.screenshot({ path: join(proof, `${step}-source.png`) })
-        for (const [choice, extension] of [
+        // Both steps go through one exporter: the Plan proves every format and the rich paste, the
+        // Verify page that it exports too.
+        const formats = [
           ["HTML Opens offline", "html"],
           ["PDF Document", "pdf"],
           ["Markdown With pictures", "zip"],
-        ]) {
+        ]
+        for (const [choice, extension] of step === "PLAN" ? formats : formats.slice(0, 1)) {
           await page.getByRole("button", { name: "Share", exact: true }).click()
           await page.getByRole("radio", { name: "File", exact: true }).click()
           await page.getByRole("radio", { name: choice, exact: true }).check()
@@ -265,40 +268,45 @@ test.skipIf(!chrome)(
           await sameByCommand(repo, task.slug, target)
           await page.getByRole("button", { name: "Close share" }).click()
         }
-        await page.getByTestId("task-more").click()
-        await page.getByTestId("copy-menu").click()
-        await page.getByText("Copy formatted", { exact: true }).click()
-        await page.getByText(/Copied with 3 diagrams and 2 mockups/).waitFor()
+        const rich = step === "PLAN"
+        if (rich) {
+          await page.getByTestId("task-more").click()
+          await page.getByTestId("copy-menu").click()
+          await page.getByText("Copy formatted", { exact: true }).click()
+          await page.getByText(/Copied with 3 diagrams and 2 mockups/).waitFor()
+        }
         await page.close()
         await cockpit.kill()
         cockpit = undefined
-        const pasted = await context.newPage()
-        await pasted.goto(editor.url.href)
-        await pasted.getByRole("textbox", { name: "Pasted export" }).click()
-        await pasted.keyboard.press(process.platform === "darwin" ? "Meta+V" : "Control+V")
-        await pasted.locator("#paste img").first().waitFor()
-        const paste = await pasted.locator("#paste").evaluate(async (element) => {
-          const images = [...element.querySelectorAll("img")]
-          await Promise.all(images.map((image) => image.decode()))
-          return {
-            text: element.textContent,
-            images: images.map((image) => ({
-              width: image.naturalWidth,
-              height: image.naturalHeight,
-              src: image.src.slice(0, 22),
-            })),
-          }
-        })
-        expect(paste.images.length).toBeGreaterThanOrEqual(9)
-        expect(
-          paste.images.every(
-            (image) => image.width > 0 && image.src.startsWith("data:image/png;base64,"),
-          ),
-        ).toBe(true)
-        expect(paste.text).toContain(`${step}-LAST-SENTINEL`)
-        await pasted.screenshot({ path: join(proof, `${step}-paste.png`) })
-        results.push({ step, paste })
-        await pasted.close()
+        if (rich) {
+          const pasted = await context.newPage()
+          await pasted.goto(editor.url.href)
+          await pasted.getByRole("textbox", { name: "Pasted export" }).click()
+          await pasted.keyboard.press(process.platform === "darwin" ? "Meta+V" : "Control+V")
+          await pasted.locator("#paste img").first().waitFor()
+          const paste = await pasted.locator("#paste").evaluate(async (element) => {
+            const images = [...element.querySelectorAll("img")]
+            await Promise.all(images.map((image) => image.decode()))
+            return {
+              text: element.textContent,
+              images: images.map((image) => ({
+                width: image.naturalWidth,
+                height: image.naturalHeight,
+                src: image.src.slice(0, 22),
+              })),
+            }
+          })
+          expect(paste.images.length).toBeGreaterThanOrEqual(9)
+          expect(
+            paste.images.every(
+              (image) => image.width > 0 && image.src.startsWith("data:image/png;base64,"),
+            ),
+          ).toBe(true)
+          expect(paste.text).toContain(`${step}-LAST-SENTINEL`)
+          await pasted.screenshot({ path: join(proof, `${step}-paste.png`) })
+          results.push({ step, paste })
+          await pasted.close()
+        }
         results.push({ step, offline: await offlineProof(browser, proof, step as string) })
         cockpit = await startCockpit(repo)
         page = await context.newPage()

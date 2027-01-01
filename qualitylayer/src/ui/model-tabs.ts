@@ -121,7 +121,7 @@ function verifyTabTone(
   mode: ReturnType<typeof verifyModeOf>,
   changesWorking: boolean,
 ): TabTone {
-  if (pending === "final" || mode === "asked" || mode === "yours") return "you"
+  if (pending === "final" || mode === "yours") return "you"
   if (changesWorking || mode === "checking" || mode === "fixing" || mode === "rechecking")
     return "live"
   if (task.stage === "shipped") return prWaits(task) ? "you" : "done"
@@ -132,14 +132,7 @@ function buildVerifyTab(task: TaskDetail, at: number, pending: string | null): S
   const mode = verifyModeOf(task)
   const changesWorking = personVerify(task) && pending === null && notesWorking(task)
   const tone = verifyTabTone(task, at, pending, mode, changesWorking)
-  const state =
-    pending === "final"
-      ? "your review"
-      : mode === "asked"
-        ? "needs you"
-        : changesWorking
-          ? "changes"
-          : verifyState(task)
+  const state = pending === "final" ? "your review" : changesWorking ? "changes" : verifyState(task)
   return {
     ...makeStageTab({
       step: "verify",

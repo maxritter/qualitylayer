@@ -176,8 +176,12 @@ export type TaskSummary = TaskFactoryIdentity & {
     runId: string
     /** A review reads someone's pull request and ships nothing of its own. */
     kind?: ResolvedFactoryRun["pinnedSpec"]["kind"]
+    /** Its agent works alone: nothing is approved or published, and it ends as done. */
+    background?: true
     stageId?: string
     stageLabel?: string
+    /** The stage it ended with, once none runs. */
+    lastStage?: string | undefined
     surface?: StageSurface
     /** Why the agent took this factory (`task start --why`). */
     why?: string
@@ -261,6 +265,8 @@ export type TaskDetail = TaskSummary & {
   events: Record<string, unknown>[]
   /** What Create pull request offers as its description, made from the task's records. */
   prDescription: string | null
+  /** The title it offers: the result page's headline, else the task's. */
+  prTitle?: string
   /** The title and description as they stand on GitHub; absent before a pull request was read there. */
   prText?: PrText
   showMe: { name: string; title: string }[]
@@ -292,6 +298,8 @@ export type TaskDetail = TaskSummary & {
   suiteProgress?: SuiteProgress
   /** The checks and reviews of the stage at work that have nothing to do on this change. */
   notDue?: readonly string[]
+  /** Those of its checks that passed in an earlier stage on the code as it is. */
+  passedBefore?: readonly string[]
   /** The running product, where the task's factory declares one and it was started. */
   environment?: EnvironmentView
   componentSections?: readonly ComponentSectionView[]

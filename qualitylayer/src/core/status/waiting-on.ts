@@ -11,7 +11,7 @@ import { openNeeds, type readNeeds } from "../need/need.ts"
 import { taskHelperWait } from "../run/helper-wait.ts"
 import { pageDue, recheckRuns } from "../stop/page-due.ts"
 import type { openQuestion } from "../task/question.ts"
-import type { Session, Task } from "../task/store.ts"
+import { readSession, type Session, type Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { permissionAsked } from "./permission-wait.ts"
 
@@ -51,6 +51,12 @@ async function agentsHaveIt(ctx: Ctx, task: Task, session: Session | null): Prom
   const mode = (await readVerifyMode(ctx, task)) ?? undefined
   if (mode === "rechecking" || mode === "yours") return recheckRuns(ctx, task, session)
   return isAutonomousBuildStage(task.stage, mode)
+}
+
+/** The open stop is still the agents': they check the change or draw its page, and call nobody yet. */
+export async function agentsHold(ctx: Ctx, task: Task): Promise<boolean> {
+  const session = await readSession(ctx, task)
+  return (await agentsHaveIt(ctx, task, session)) || (await pageDue(ctx, task, session)) !== null
 }
 
 async function gateOrQuestionWait(

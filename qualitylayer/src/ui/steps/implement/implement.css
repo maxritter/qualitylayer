@@ -321,6 +321,15 @@
     transform: rotate(90deg);
   }
 
+  .bp-stays {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--ql-text-muted);
+    font-size: 13px;
+  }
+
   /* ── What you approved ───────────────────────────────────── */
   .bp-plan {
     display: block;

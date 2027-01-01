@@ -26,11 +26,10 @@ export type TaskEvent =
  * - `checking`: no judgement stands and none failed last (the first check, or after the person's
  *   amendment or their request that an earlier stage took up);
  * - `fixing`: the last judgement failed;
- * - `asked`: only the person can do what is left, and the exit question is theirs;
  * - `yours`: the last judgement passed and stands, so the person reviews;
  * - `rechecking`: a pass stood, then the person's comment or a moved base reopened it; their approval still saves.
  */
-export type VerifyMode = "checking" | "fixing" | "asked" | "yours" | "rechecking"
+export type VerifyMode = "checking" | "fixing" | "yours" | "rechecking"
 
 function reopensVerifyReview(event: Record<string, unknown>): boolean {
   if (event.event === "verify_reopened") return true

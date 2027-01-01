@@ -42,9 +42,13 @@ export function factorySummaryOf(task: Task, run: FactoryRun): TaskSummary["fact
     name: run.factoryName,
     runId: run.runId,
     kind: run.pinnedSpec.kind,
+    ...(run.pinnedSpec.background ? { background: true as const } : {}),
     ...(task.factory?.why ? { why: task.factory.why } : {}),
     ...(attempt
       ? { stageId: attempt.stageId, stageLabel: attempt.stageLabel, surface: attempt.surface }
+      : {}),
+    ...(run.executingAttemptId === null && run.attempts.length > 0
+      ? { lastStage: run.attempts.at(-1)?.stageLabel }
       : {}),
     ...(gate ? { gate } : {}),
   }

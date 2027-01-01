@@ -1,18 +1,16 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
-import { ArrowRight, Brain, Expand, ExternalLink, GitPullRequest, House, Columns3, Settings, Shapes, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, Brain, GitPullRequest, House, Columns3, Settings, Shapes, type LucideIcon } from "lucide-react";
 import { STEP_ICONS } from "@/lib/step-icons";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/useTheme";
 import { listTarget } from "@/lib/list-keys";
 import { CHAT_GUIDANCE } from "@/lib/product";
 import { OVERVIEW_VIDEO_URL } from "@/lib/videos";
 import { STEPS, WHO, type Who } from "@/lib/steps";
 import { scrollAndFocusSection } from "@/utils/navigateToSection";
+import { ImageDialog, Inline, type Shot } from "./Shots";
 import "@/styles/editorial.css";
 
-type Shot = { id: string; title: string; alt: string };
 /** Where the desktop crop sits in the capture, as percentages of its own box: the image's width in the frame, and how far it is moved left and up. */
 type Crop = { w: string; x: string; y: string };
 type Extra = { id: string; name: string; icon: LucideIcon; who: Who; line: string; text: string; shot: Shot; crop: Crop; link: { to: string; label: string } };
@@ -21,7 +19,7 @@ type Extra = { id: string; name: string; icon: LucideIcon; who: Who; line: strin
 const EXTRAS: Extra[] = [
   { id: "board", who: "you", name: "Board", icon: Columns3, line: "Choose what agents plan next", text: "Save ideas and customer feedback, then rank them. Press Start on an idea, and an agent plans it from its notes and feedback.", shot: { id: "board", title: "Board", alt: "Board for a sample payments project with ideas, work assigned to agents, decisions waiting for you and shipped tasks. On phones, the invoice idea with feedback and its planning agent." }, crop: { w: "130.95%", x: "-20.53%", y: "-3.2%" }, link: { to: "/app-demo/#/board/pay", label: "Try Board in the demo" } },
   { id: "home", who: "you", name: "Home", icon: House, line: "See what needs your review", text: "Answer questions and open the pages that wait for you, across projects. See what your agents are working on.", shot: { id: "home", title: "Home", alt: "Home with two tasks that need you and one running task. Illustrative project data." }, crop: { w: "127.5%", x: "-19.5%", y: "-3.5%" }, link: { to: "/docs/app", label: "Read about the App" } },
-  { id: "artifacts", who: "agent", name: "Artifacts", icon: Shapes, line: "Try the screen before it is built", text: "Click through a mockup, change it and share it as a link or a file. The design you choose goes into your Plan or starts a new task.", shot: { id: "artifact", title: "Artifact", alt: "QualityLayer artifact viewer: a backend request diagram on desktop. On phones, the artifact's Conversation with a change request for the billing page. Illustrative data." }, crop: { w: "130.95%", x: "-20.18%", y: "-8.72%" }, link: { to: "/docs/artifacts", label: "Read about artifacts" } },
+  { id: "artifacts", who: "agent", name: "Artifacts", icon: Shapes, line: "Try the screen before it is built", text: "Click through a mockup, change it and share it as a link or a file. The design you choose goes into your Plan or starts a new task.", shot: { id: "plan-screen", phone: "artifact", title: "A screen in the Plan", alt: "The screen Finance will use to switch an account, drawn in the Plan with a switch between Before and After. On phones, an artifact's Conversation with a change request for the billing page. Illustrative data." }, crop: { w: "126.86%", x: "-19.29%", y: "-14.12%" }, link: { to: "/docs/artifacts", label: "Read about artifacts" } },
   { id: "memory", who: "agent", name: "Memory", icon: Brain, line: "Keep useful project lessons", text: "Agents reuse lessons about each project and how you work. Export them to Git when you choose.", shot: { id: "memory", title: "Project memory", alt: "The Memory settings: agents save useful lessons and start with them, and each project chooses whether its lessons are stored in Git; illustrative project data" }, crop: { w: "172%", x: "-20.6%", y: "-2.7%" }, link: { to: "/docs/memory", label: "Read about project memory" } },
   { id: "setup", who: "you", name: "Settings", icon: Settings, line: "Approvals, agents and models", text: "Set when you approve, your standing instructions and each agent's models.", shot: { id: "setup", title: "Settings", alt: "Settings with its sections in the sidebar's place, showing the factory for new tasks, your instructions and where you answer and approve" }, crop: { w: "160.58%", x: "-19.64%", y: "-13.6%" }, link: { to: "/docs/reference/settings", label: "Read about settings" } },
 ];
@@ -29,53 +27,6 @@ const EXTRAS: Extra[] = [
 const cropStyle = ({ w, x, y }: Crop) => ({ "--crop-w": w, "--crop-x": x, "--crop-y": y }) as CSSProperties;
 
 const shotOf = (step: (typeof STEPS)[number]): Shot => ({ id: step.id, title: step.name, alt: step.alt });
-
-const src = (shot: Shot, theme: "light" | "dark") => `/product/${shot.id}-${theme}.webp`;
-/** The App's own phone layout, captured at 390 px, so phones get a picture they can read. */
-const phoneSrc = (shot: Shot, theme: "light" | "dark") => `/product/${shot.id}-phone-${theme}.webp`;
-const PHONE = "(max-width: 640px)";
-const DESKTOP_HEIGHTS: Record<string, number> = { board: 1752, artifact: 1944, "artifacts-open": 1944, memory: 2264, "implement-start": 1664, ...Object.fromEntries(STEPS.map(({ id }) => [id, 1664])), plan: 2024 };
-
-/** The desktop capture, or on a phone the phone capture. In the preview dialog a failure points at its full-size link. */
-function Picture({ shot, theme, eager, inDialog }: { shot: Shot; theme: "light" | "dark"; eager?: boolean; inDialog?: boolean }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <>
-    <picture>
-      <source media={PHONE} srcSet={phoneSrc(shot, theme)} width={shot.id === "plan" ? 680 : 836} height={shot.id === "plan" ? 282 : 1456} />
-      <img src={src(shot, theme)} alt={shot.alt} width={2664} height={DESKTOP_HEIGHTS[shot.id] ?? 1496} loading={eager || inDialog ? undefined : "lazy"} decoding="async" onError={() => setFailed(true)} onLoad={() => setFailed(false)} />
-    </picture>
-    {failed ? <span className="ed-image-error">{shot.title} image unavailable. {inDialog ? "Use Full size to retry." : "Open the preview to retry."}</span> : null}
-    </>
-  );
-}
-
-function ImageDialog({ shot, theme, onClose, opener }: { shot: Shot; theme: "light" | "dark"; onClose: () => void; opener: HTMLElement | null }) {
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent aria-modal="true" className="ed-image-dialog" showCloseButton={false} onCloseAutoFocus={(event) => { event.preventDefault(); opener?.focus(); }}>
-        {/* Both actions sit in the header, so on a phone neither waits below the picture. */}
-        <div className="ed-dialog-header">
-          <DialogTitle>{shot.title}</DialogTitle>
-          <Button asChild variant="outline" size="xl"><a href={src(shot, theme)} target="_blank" rel="noopener noreferrer" aria-label="Open the full-size image"><ExternalLink size={16} aria-hidden="true" />Full size</a></Button>
-          <DialogClose asChild><Button type="button" variant="outline" size="xl" aria-label="Close preview"><X size={18} aria-hidden="true" />Close</Button></DialogClose>
-        </div>
-        <Picture shot={shot} theme={theme} inDialog />
-        <DialogDescription>{shot.id === "memory" ? "Illustrative projects in the Memory settings." : "Example task in the QualityLayer App."}</DialogDescription>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** A screenshot in the flow of the text: tap or click to enlarge it. */
-function Inline({ shot, theme, eager, onOpen, style }: { shot: Shot; theme: "light" | "dark"; eager?: boolean; onOpen: (shot: Shot, el: HTMLElement) => void; style?: CSSProperties }) {
-  return (
-    <button type="button" className="ed-frame ed-inline" style={style} aria-label={`Enlarge ${shot.title}`} onClick={(event) => onOpen(shot, event.currentTarget)}>
-      <Picture shot={shot} theme={theme} eager={eager} />
-      <span className="ed-enlarge"><Expand size={14} aria-hidden="true" />Enlarge</span>
-    </button>
-  );
-}
 
 /**
  * The three steps as the App shows them: each step's page beside what happens in it, one row a

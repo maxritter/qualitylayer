@@ -1,9 +1,10 @@
 /** After the hero: the agents QualityLayer works with, the models you already pay for, the skills it adds and where it runs. */
 import type { LucideIcon } from "lucide-react";
-import { ArrowLeft, ArrowRight, FileText, KeyRound, Laptop, MessageCircle, Palette, ShieldCheck, SquareTerminal, Workflow } from "lucide-react";
+import { ArrowRight, FileText, KeyRound, Laptop, MessageCircle, Palette, ShieldCheck, SquareTerminal, Workflow } from "lucide-react";
 import type { NativeAgent } from "@ql/core/agents/ids";
 import { AGENT_LOGOS } from "@ql/ui/kit/marks/agent-logos";
 import { SHOWN_AGENTS } from "@/lib/shown-agents";
+import SecondOpinion from "./SecondOpinion";
 
 type Chip = [label: string, icon: string];
 
@@ -46,44 +47,6 @@ const SKILLS: { icon: LucideIcon; title: string; ask: string }[] = [
   { icon: ShieldCheck, title: "Security", ask: "Scan this repository for leaked secrets." },
   { icon: Laptop, title: "Tasks", ask: "Show my open tasks." },
 ];
-
-type Line = { kind: "you" | "did"; text: string } | { kind: "msg"; from: NativeAgent; label: string; verdict?: string; text: string };
-
-/** An example cross-model second opinion during Verify, labelled as an example on the page. */
-const EXCHANGE: { agent: NativeAgent; name: string; lines: Line[] }[] = [
-  {
-    agent: "claude-code",
-    name: "Claude Code",
-    lines: [
-      { kind: "you", text: "Using QualityLayer, add rate limits to the export API." },
-      { kind: "did", text: "Built the change and ran ql verify." },
-      { kind: "msg", from: "codex", label: "Second opinion · Codex", verdict: "1 finding", text: "The limit resets per process, not per account." },
-      { kind: "did", text: "Fixed it and ran the checks again." },
-    ],
-  },
-  {
-    agent: "codex",
-    name: "Codex",
-    lines: [
-      { kind: "msg", from: "claude-code", label: "Second opinion", text: "Review the diff on feat/export-limits." },
-      { kind: "did", text: "Read the diff and ran its tests." },
-      { kind: "msg", from: "codex", label: "Reply to Claude Code", verdict: "1 finding", text: "The limit resets per process, not per account." },
-    ],
-  },
-];
-
-const Session = ({ agent, name, lines }: (typeof EXCHANGE)[number]) => (
-  <div className="sk-win" data-agent={agent}>
-    <div className="sk-bar"><span className="sk-logo"><Logo agent={agent} /></span><b>{name}</b><span className="sk-path">export-api</span></div>
-    <ol className="sk-log">
-      {lines.map((line) => line.kind === "msg" ? (
-        <li key={line.label + line.text} className="sk-msg" data-from={line.from}><small>{line.label}</small>{line.verdict ? <span className="sk-verdict">{line.verdict}</span> : null}{line.text}</li>
-      ) : (
-        <li key={line.text} className={`sk-${line.kind}`}>{line.text}</li>
-      ))}
-    </ol>
-  </div>
-);
 
 const Icon = ({ name }: { name: string }) => <i className={`mx-ic mx-i-${name}`} aria-hidden="true" />;
 
@@ -132,22 +95,7 @@ export default function Intro() {
         </div>
       </section>
 
-      {/* Right after the agents and their models: the skills QualityLayer adds to them, led by cross-model second opinion in Verify. */}
-      <section id="skills" data-screen-label="Skills" className="mx-wrap mx-sec" aria-labelledby="skills-h">
-        <div className="mx-head">
-          <h2 id="skills-h" className="mx-h2">Independent review across models</h2>
-          <p className="mx-lead">Turn on a second opinion, and another model reviews the change before you approve it.</p>
-        </div>
-        <figure className="sk-stage" aria-label="Example: Codex reviews a change built by Claude Code">
-          <span className="sk-tag">Example</span>
-          <Session {...EXCHANGE[0]} />
-          <div className="sk-wire" aria-hidden="true">
-            <span className="sk-hop">Review <ArrowRight size={14} strokeWidth={1.75} /></span>
-            <span className="sk-hop"><ArrowLeft size={14} strokeWidth={1.75} /> Reply</span>
-          </div>
-          <Session {...EXCHANGE[1]} />
-        </figure>
-      </section>
+      <SecondOpinion />
     </>
   );
 }

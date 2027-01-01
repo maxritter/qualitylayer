@@ -1,32 +1,10 @@
-/** The factory diagrams: the cycle with your decisions, and the tabbed system overview and layers. */
+/** The tabbed views of a factory: on your computer, how it runs and what it is made of. */
 import { useRef, useState, type KeyboardEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
 import { listTarget } from "@/lib/list-keys";
 import { LocalChain } from "./Intro";
 import "@/styles/factory-explorer.css";
-
-export function FactoryCycle() {
-  const { theme } = useTheme();
-  return (
-    <section id="factory-cycle" className="ed-section mx-wrap" aria-labelledby="fc-h">
-      <div className="ed-head">
-        <h2 id="fc-h">Your local software factory</h2>
-        <p>A factory defines the steps, the checks and where it stops for you. Standard needs no YAML.</p>
-      </div>
-      <figure className="fd-frame" aria-label="Your local software factory cycle">
-        <img
-          src={`/img/factory-cycle-${theme}.svg`}
-          alt="A cycle: a new idea, bug or trigger, then Plan, Implement, Verify, and Watch and remember. Amber marks three decisions: you approve the Plan, you review the change, and you open and merge the pull request."
-          width={1120}
-          height={560}
-          loading="lazy"
-          decoding="async"
-        />
-      </figure>
-    </section>
-  );
-}
 
 type ArchTab = "local" | "system" | "stack";
 const ARCH: [ArchTab, string][] = [["local", "On your computer"], ["system", "How a factory runs"], ["stack", "What it is made of"]];

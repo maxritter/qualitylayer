@@ -9,7 +9,6 @@ workerDefaults:
 x-qualitylayer:
   profile: 1
   kind: task
-  category: Maintenance
   icon: activity
   taskTypes: [bugfix]
   parameters:
@@ -54,16 +53,9 @@ x-qualitylayer:
   pr:
     forge: github
     mode: { param: pullRequest }
-    autoMerge: never
     merge: never
-    requires:
-      suites: [soak]
-      finalTree: true
     create: { gate: publish, confirm: per-run }
-    watch: { mode: true, wake: true }
-  triggers:
-    from: [new-task, board, issue-link]
-    localActivation: required
+    watch: { mode: true }
 
 blueprint:
   worker: lead
@@ -94,8 +86,6 @@ blueprint:
           x-qualitylayer: { fact: gate.skipped, gate: plan }
       x-qualitylayer:
         surface: plan
-        uses: ql/planner
-        questions: non-blocking
         memory: auto
     fix:
       displayName: Root-Cause Fix

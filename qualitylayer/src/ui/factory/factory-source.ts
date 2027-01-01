@@ -41,12 +41,8 @@ export function findStageAtLine(
 
 const slashed = (path: string): string => path.replace(/\\/g, "/")
 
-/** The stage reads this prompt file itself, or one of the stages inside it does. */
-function readsPrompt(stage: FactoryStageDef, path: string): boolean {
-  return [stage, ...Object.values(stage.scope?.stages ?? {})].some(
-    ({ promptFile }) => promptFile && slashed(promptFile) === path,
-  )
-}
+const readsPrompt = ({ promptFile }: FactoryStageDef, path: string): boolean =>
+  promptFile !== undefined && slashed(promptFile) === path
 
 export function stageIdForFile(spec: FactorySpec, relPath: string): string | null {
   const path = slashed(relPath)

@@ -8,8 +8,9 @@
 // - Host-owned `CheckOutcome` verdict integrity (`readCheckOutput` never trusts a self-reported pass)
 
 import { lstatSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type {
   ComponentCheckRecord,
@@ -19,6 +20,7 @@ import type {
   ReviewFindingClass,
 } from "../../factory-contracts.ts"
 import { MAX_CHECK_OUTPUT_BYTES, readCheckOutput } from "../factory/components/result.ts"
+import { atFolder, ownScripts } from "../factory/own-scripts.ts"
 import { type Ran, runBounded } from "./bounded-process.ts"
 import { shellArgv } from "./check-command-line.ts"
 import { buildScrubbedCheckEnv } from "./check-environment.ts"
@@ -50,6 +52,37 @@ export type RunCheckCommandInput = {
   failOn?: FindingSeverity
   candidateDigest: string
   signal?: AbortSignal
+}
+
+/** Files in a folder of their own for one run, each one a program its command may start. */
+export async function withOwnFiles<T>(
+  files: Readonly<Record<string, { content: string }>>,
+  use: (dir: string) => Promise<T>,
+): Promise<T> {
+  const dir = await mkdtemp(join(tmpdir(), "ql-block-"))
+  try {
+    for (const [path, { content }] of Object.entries(files)) {
+      await mkdir(dirname(join(dir, path)), { recursive: true })
+      await writeFile(join(dir, path), content, { mode: 0o755 })
+    }
+    return await use(dir)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+/** Runs a command of the factory with its own scripts beside it, as the task started with them. */
+export function withOwnScripts<T>(
+  command: string,
+  texts: Readonly<Record<string, string>> | undefined,
+  use: (command: string) => Promise<T>,
+): Promise<T> {
+  const scripts = ownScripts(command, texts)
+  if (scripts === null) return use(command)
+  const files = Object.fromEntries(
+    Object.entries(scripts).map(([path, content]) => [path, { content }]),
+  )
+  return withOwnFiles(files, (dir) => use(atFolder(command, scripts, dir)))
 }
 
 /** A command that never ran: why, and nothing claimed about the code. */

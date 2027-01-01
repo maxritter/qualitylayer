@@ -2,7 +2,7 @@
 
 import type { AttentionTarget, TaskAttention } from "../../interaction/contracts.ts"
 import { stageBlocked, stageGateHold, standardDecides } from "../factory-runtime/stage-hold.ts"
-import { rechecks } from "../stop/drawing.ts"
+import { agentsHold, rechecks } from "../stop/drawing.ts"
 import {
   type AttentionTaskInput,
   planApproval,
@@ -71,7 +71,7 @@ function gateAttention(
   const standard = stage && gate ? standardDecides(stage, gate) : false
   // The Plan holds no change to review: its approval is the header's.
   if (standard && stage?.surface === "plan") return planApproval(task, now)
-  if (standard && rechecks(task, now)) return null
+  if (standard && (rechecks(task, now) || agentsHold(task, now))) return null
   const [summary, actionLabel] = gateWords(run, attempt, gate?.kind === "publish")
   return {
     kind: "factory-gate",

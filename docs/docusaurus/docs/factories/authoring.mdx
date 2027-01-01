@@ -26,6 +26,31 @@ qualitylayer factory inspect ql/delivery
 
 The built-in `factory-authoring` skill has your agent read the pinned schemas first, with `qualitylayer factory schema --list`.
 
+## Let a stage check its own work {#checks}
+
+Name your commands once, then say on a stage what has to pass and who reads the result:
+
+```yaml
+x-qualitylayer:
+  setup: pnpm install
+  commands:
+    test: pnpm test
+    size: scripts/bundle-size.sh 500
+blueprint:
+  stages:
+    implement:
+      x-qualitylayer:
+        checks: [test, size, betterleaks]
+        reviewed_by: [code]
+        rounds: 3
+```
+
+- A failed check or a finding that blocks goes back to `implement`, here at most three times each.
+- `setup` prepares a new worktree before your agent starts in it.
+- Programs of the factory's own go into its `scripts/` folder, know-how for the agent into `skills/<name>/SKILL.md`.
+
+[The reference](../reference/factory-schema.mdx#short-form) has the whole example and every key.
+
 ## One factory for several repositories {#personal}
 
 A factory of your own can lie on your computer instead, in `~/.qualitylayer/factories/<name>/`. It has the same files, works in every project and reads **This computer** in **Factories**:
@@ -174,7 +199,7 @@ A task runs the commands its factory had when you started it. [All keys](../refe
 qualitylayer factory validate delivery
 ```
 
-Pass `--json` for structured line-level errors and fix hints.
+A typing mistake gets one line with the word you probably meant. Pass `--json` for structured line-level errors and fix hints.
 
   </Step>
   <Step title="Open in Factories">Open the factory and choose **Split** to edit the YAML beside its Blueprint. In **Visual**, select a stage to see and change its settings in the panel beside the drawing. **Save** writes them to `factory.yaml`.</Step>
@@ -197,7 +222,7 @@ qualitylayer factory check-ignore delivery --apply
 
 | Path | Commit to Git? | Contains |
 | --- | --- | --- |
-| `.qualitylayer/factories/<name>/` | Yes | `factory.yaml`, stage prompts, worker briefs |
+| `.qualitylayer/factories/<name>/` | Yes | `factory.yaml`, stage prompts, worker briefs, scripts, skills |
 | `.qualitylayer/components/<name>/` | Yes | Shared custom building blocks |
 | `.qualitylayer/pages/` | Yes | What your pages always show or leave out, for every factory in this repository |
 | `~/.qualitylayer/projects/<id>/factories.local.json` | No (local) | Which triggers are on here, your agent roles and tool paths |

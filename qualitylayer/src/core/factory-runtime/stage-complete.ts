@@ -9,6 +9,7 @@ import type {
   ResolvedFactoryRun,
 } from "../../factory-contracts.ts"
 import { leftNow } from "../done/left-open.ts"
+import type { Way } from "../engine-client/contract.ts"
 import { refused } from "../next/refusal.ts"
 import { consumePendingWakes, readPendingWakes } from "../run/pending-wake.ts"
 import { notedPage } from "../stop/reply.ts"
@@ -31,11 +32,12 @@ import {
 import { keepSuite } from "./stage-suite.ts"
 import { type At, type StageResult, suiteResult } from "./stage-suite-result.ts"
 import { pinnedRunOf } from "./stage-text.ts"
+import { wayProblem } from "./ways.ts"
 
 const bad = (message: string) => err({ code: "bad_args", message })
 
-/** The factory's own stage at work, named by its attempt. */
-async function stageAtWork(ctx: Ctx, task: Task, attemptId?: string): Promise<Result<At>> {
+/** The factory's own stage at work, named by its attempt, and left by a way it has. */
+async function stageAtWork(ctx: Ctx, task: Task, { attemptId, way }: Given): Promise<Result<At>> {
   const run = await pinnedRunOf(ctx, task)
   const attempt = run?.attempts.find((each) => each.attemptId === run.executingAttemptId)
   const stage = attempt ? run?.pinnedSpec.blueprint.stages[attempt.stageId] : undefined
@@ -52,7 +54,8 @@ async function stageAtWork(ctx: Ctx, task: Task, attemptId?: string): Promise<Re
     ])
   if (standardSurface(stage))
     return bad("This stage is the task's Plan, build or Verify, not one of the factory's own.")
-  return ok({ run, stage, attempt })
+  const unnamed = wayProblem(run, stage, way)
+  return unnamed === null ? ok({ run, stage, attempt }) : bad(unnamed)
 }
 
 /** The stage's reviews as records, or the refusal that names the ones without a verdict. */
@@ -144,6 +147,8 @@ type Given = {
   attemptId?: string
   notRun?: string
   output?: string
+  /** The way the stage is left by, where the factory has several in words. */
+  way?: Way
   /** For a round: where its checks run instead of the checkout (round-frozen.ts). */
   suiteIn?: () => Promise<{ ctx: Ctx; root: string }>
 }
@@ -212,7 +217,7 @@ export async function completeStage(
   task: Task,
   given: Given,
 ): Promise<Result<CompletedStage>> {
-  const found = await stageAtWork(ctx, task, given.attemptId)
+  const found = await stageAtWork(ctx, task, given)
   if (!found.ok) return found
   const { stage, attempt } = found.data
   if (given.output) {
@@ -227,7 +232,7 @@ export async function completeStage(
   const moved = await advance(ctx, task, {
     inputId: `complete:${attempt.attemptId}`,
     expectedRevision: run.revision,
-    event: event.data,
+    event: { ...event.data, ...(given.way ? { way: given.way } : {}) } as ReducerEvent,
   })
   if (!moved.ok) return bad(moved.message)
   await decisionHeard(ctx, task, moved.run.runId)

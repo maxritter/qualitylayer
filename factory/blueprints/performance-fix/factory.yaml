@@ -9,7 +9,6 @@ workerDefaults:
 x-qualitylayer:
   profile: 1
   kind: task
-  category: Maintenance
   icon: gauge
   # A slow path has no red test, so it does not take the bug fix sections.
   taskTypes: [feature]
@@ -49,16 +48,9 @@ x-qualitylayer:
   pr:
     forge: github
     mode: { param: pullRequest }
-    autoMerge: never
     merge: never
-    requires:
-      suites: [compare]
-      finalTree: true
     create: { gate: publish, confirm: per-run }
-    watch: { mode: true, wake: true }
-  triggers:
-    from: [new-task, board, issue-link]
-    localActivation: required
+    watch: { mode: true }
 
 blueprint:
   worker: lead
@@ -85,8 +77,6 @@ blueprint:
           x-qualitylayer: { fact: gate.approved, gate: pick }
       x-qualitylayer:
         surface: plan
-        uses: ql/planner
-        questions: ask
         memory: auto
     build:
       displayName: Build

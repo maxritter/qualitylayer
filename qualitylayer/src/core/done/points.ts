@@ -1,8 +1,8 @@
 // What proves each point of Done means. A point reads proven only when a fresh reviewer passed it, a
 // command QualityLayer ran is green on the code as it is, or a picture of the changed product shows it. One a
 // reviewer failed takes a proof from after the fix.
-// An agent's word, also as a file it brought, never does. Proof is kept with the point's words: reworded
-// or renumbered, the point has none.
+// An agent's word, also as a file it brought, never does. Proof is kept with the point's words: reworded,
+// the point has none; under another number it keeps what it had.
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { type DonePoint, doneMeansOf } from "../docs/done-means.ts"
@@ -145,11 +145,11 @@ async function pointState(
   point: DonePoint,
   { now, runs, rows, left, verdicts, isFixed }: Records,
 ): Promise<PointState> {
-  const said = verdicts.findLast(({ n, outcome }) => n === point.n && outcome === point.outcome)
+  const said = verdicts.findLast(({ outcome }) => outcome === point.outcome)
   const refuted = said !== undefined && isFixed(said) ? said.entry : undefined
   // What was there when the reviewer failed the point shows nothing of the fix.
-  const counts = (each: { at: number; point?: number; asked?: string }): boolean =>
-    each.point === point.n && each.asked === point.outcome && each.at > (refuted?.at ?? 0)
+  const counts = (each: { at: number; asked?: string }): boolean =>
+    each.asked === point.outcome && each.at > (refuted?.at ?? 0)
   // `done` runs a command again on moved code. Green before the fix too, it shows the fix only once named for it.
   const last = runs.findLast(({ named, ...run }) => counts({ ...run, at: named ?? run.at }))
   const proof = [

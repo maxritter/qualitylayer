@@ -41,7 +41,6 @@ const DOC_SCALERS: Record<string, (text: string) => string> = {
   [TASK_FILES.implement]: (text) =>
     mapSections(growSlices(text), {
       "What was done": (t) => growBullets(t, 12),
-      "Changed files": (t) => growBullets(t, 60),
     }),
   [TASK_FILES.verify]: (text) =>
     mapSections(text, {

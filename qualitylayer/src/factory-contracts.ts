@@ -87,21 +87,6 @@ export type PlanBuiltinSlotId =
   | "first-release"
   | "done-means"
 
-export type CheckBlockId =
-  // The checks QualityLayer runs itself, then the blocks with a script of their own.
-  | `ql/check/${FactoryBuiltinCheckUse}`
-  | "ql/check/shell"
-  | "ql/check/flake-soak"
-  | "ql/check/bundle-budget"
-  | "ql/check/migration-dry-run"
-  | "ql/check/docs-links"
-  | "ql/check/a11y-contrast"
-  | "ql/check/compare-with-base"
-  | "ql/check/dead-code-check"
-  | "ql/check/i18n-key-parity"
-  | "ql/check/license-compliance"
-  | "ql/check/openapi-breaking-diff"
-
 /** Single source of truth shared by validator (WS1) and PlanStepPage renderer (WS4). */
 export const IMMOVABLE_PLAN_SLOTS: readonly PlanBuiltinSlotId[] = [
   "your-turn",
@@ -482,7 +467,6 @@ export type FactoryCheckCommon = {
   onFail: "loop-to-implement" | "evidence-only"
   when?: WhenCondition
   whenChanged?: readonly string[]
-  cleanup?: readonly string[]
   /** A false value or parameter turns the step off; it records `not-needed` without running. */
   enabled?: boolean | ParamRef
   span?: SourceSpan
@@ -505,7 +489,6 @@ export type FactorySuiteStep =
       run: string
       cwd: string
       since?: "base" | string
-      localTools?: readonly string[]
     })
   | (FactoryCheckCommon & {
       kind: "component"
@@ -538,14 +521,12 @@ export type FactoryReviewDef = {
   /** The role the reviewer runs on, or a parameter naming one. */
   uses?: FactoryRoleId | ParamRef
   briefFile?: string
-  isolation: "auto" | "read-only-worktree" | "read-only-copy"
   familyConstraint: "different-family" | "any"
   fallbackOtherwise: "fresh-session" | "not-run" | "block"
   required: boolean
   writes: "none" | "tests-and-docs"
   blockingSeverities?: readonly FindingSeverity[]
   recheck: "failed-only" | "full"
-  timeoutSeconds?: number
   /** Its reviewer looks at the running product. */
   needs?: "environment"
 }
@@ -584,7 +565,7 @@ export type FactoryGateDef = {
   when?: string
   prompt: string
   outputs: string
-  kind: "approve" | "publish" | "choice"
+  kind: "approve" | "publish"
   final: boolean
   skipWhen?: ParamCondition
   action?: OutwardAction
@@ -596,6 +577,8 @@ export type FactoryEdgeDef = {
   when?: string
   fact?: DeterministicEdgeFact
   gate?: string
+  /** One of several ways in words: whoever finishes the stage names the one it takes. */
+  choice?: true
   span?: SourceSpan
 }
 
@@ -639,20 +622,15 @@ export type FactoryStageDef = {
   outputs?: string
   promptFile?: string
   promptInline?: string
-  scope?: {
-    start: readonly FactoryEdgeDef[]
-    stages: Readonly<Record<string, FactoryStageDef>>
-    stageOrder: readonly string[]
-  }
+  /** The stage whose own checks or reviews these are: written there as `checks` or `reviewed_by`. */
+  partOf?: string
   gates: Readonly<Record<string, FactoryGateDef>>
   gateOrder: readonly string[]
   to: readonly FactoryEdgeDef[]
   surface: StageSurface
   stepProjection: LegacyStepProjection | null
   icon?: string
-  usesOverride?: FactoryRoleId
   runner: "ql/local-cli" | "ql/local-shell" | string
-  questions: "off" | "ask" | "non-blocking"
   session: {
     start: "inherit" | "continue" | "same" | "fresh" | ParamRef
     writes: "none" | "workspace"
@@ -669,12 +647,6 @@ export type FactoryStageDef = {
   noPage?: true
   /** The person's own build blocks this stage lists; QualityLayer ships none. */
   buildBlocks?: readonly ComponentRef[]
-  whileBuilding?: {
-    onSlice?: readonly (CheckBlockId | ComponentRef)[]
-    onTurnEnd?: readonly (CheckBlockId | ComponentRef)[]
-    /** The checks above run only while this condition holds. */
-    when?: ParamCondition
-  }
   verifyBlocks?: readonly ComponentRef[]
   /** Stage component this stage instantiates (data schema + Tier 1/2 renderer resolve through it). */
   component?: ComponentRef
@@ -682,7 +654,6 @@ export type FactoryStageDef = {
   /** Rounds only: the command that prints what is open for this stage; nothing printed, nothing to do. */
   work?: string
   parallel?: readonly string[]
-  concurrencyMax?: number
   /** Every review of this stage, and its agent, look at the running product. */
   needs?: "environment"
   span?: SourceSpan
@@ -695,10 +666,7 @@ export type FactoryWorkerDef = {
   pin?: WorkerBindingSpec
   allowOverride: boolean
   fallback?: readonly WorkerFallbackEntry[]
-  smallChangeRole?: FactoryRoleId
-  subagentRole?: FactoryRoleId
   readOnly: boolean
-  permissionMax?: PermissionCeiling
   instructionsFile: string
 }
 
@@ -724,7 +692,6 @@ export type AutomationPolicy = {
   commands?: Readonly<Record<string, string>>
   /** Rounds only: folders in the home (`~/.bun`) its tools need; the rest of the home is closed. */
   read?: readonly string[]
-  escalations?: { mode: "runs-inbox"; on?: readonly string[] }
 }
 export type FactoryAutomationDef = AutomationPolicy & {
   repositories?: readonly string[]
@@ -753,37 +720,18 @@ export type FactoryPrPolicy = {
   target?: string | ParamRef
   draft?: boolean
   mode?: "draft" | "ready" | ParamRef
-  autoMerge?: "never"
   writing?: { maxWords?: number; firstPerson?: boolean; noEmDash?: boolean }
   text?: {
-    skill?: string
     voice?: "first-person-singular" | "neutral"
     titleMaxLength?: number
     bodyMaxWords?: number
-    checksSummary?: "one-line-per-check" | "table" | "none"
-    visuals?: "required-when-visible" | "optional" | "none"
-  }
-  media?: {
-    mode: "none" | "forge-upload"
-    scale?: 1 | 2
   }
   reviewers?: { assign: readonly string[]; excludeAuthor: true; min: number }
-  requires?: { suites?: readonly string[]; reviews?: readonly string[]; finalTree: true }
   create?: { gate: string; confirm: "per-run" }
   merge: "never" | "own-on-request"
   watch?: {
     mode: boolean | ParamRef
-    wake: boolean
     gates?: Readonly<Record<string, FactoryPrGate>>
-  }
-}
-
-export type FactoryJiraPolicy = {
-  projects?: readonly string[]
-  read: "off" | "on-link"
-  writeBack?: {
-    mode: "off" | "manual"
-    include: readonly ("summary" | "decisions" | "acceptance" | "release-note" | "pr-link")[]
   }
 }
 
@@ -796,6 +744,9 @@ export type FactoryDiagnostic = {
   column?: number
   hint?: string
 }
+
+/** `skills/<name>/SKILL.md` of a factory. */
+export type FactorySkill = { name: string; description: string; file: string }
 
 export type FactorySpec = AutomationPolicy & {
   id: string
@@ -811,23 +762,17 @@ export type FactorySpec = AutomationPolicy & {
   kind: "task" | "review" | "automation"
   /** `runs: background`: an agent works through it alone. Nothing asks the person, and the App lists it under Runs only. */
   background?: true
-  category?: string
   icon?: string
   taskTypes: readonly ("feature" | "bugfix")[]
   baseBranch?: string
-  workspace: {
-    mode: "launch-choice" | "checkout" | "branch" | "worktree"
-    locked: boolean
-    branchTemplate: string
-    worktreeRoot?: string
-    cleanup?: {
-      when: "never" | "merged"
-      requireClean: true
-      requireOwned: true
-      requireInactive: true
-    }
-  }
-  permissions?: { max?: PermissionCeiling; unattendedMax: PermissionCeiling }
+  /** The time zone its schedules are written in, such as Europe/Berlin; UTC without one. */
+  timezone?: string
+  /** Runs once in a fresh copy of the repository, before an agent works there. */
+  setup?: string
+  /** The factory's own commands, by the name a stage's `checks` use. */
+  commands?: Readonly<Record<string, string>>
+  /** Know-how in the factory's folder that an agent opens when it needs it. */
+  skills?: readonly FactorySkill[]
   repositories: ReadonlyArray<{
     owner: string
     name: string
@@ -839,7 +784,6 @@ export type FactorySpec = AutomationPolicy & {
   reviews: Readonly<Record<string, FactoryReviewDef>>
   environment?: FactoryEnvironmentDef
   pr?: FactoryPrPolicy
-  jira?: FactoryJiraPolicy
   blueprint: {
     foreman: string
     start: readonly FactoryEdgeDef[]
@@ -1075,6 +1019,8 @@ export type ResolvedFactoryRun = {
   /** The shared pages with an error, left aside when the task started. */
   skippedPages?: readonly SkippedPage[]
   scopeStack: ReadonlyArray<{ frameId: string; scopeStageId: string | null; workerId: string }>
+  /** The way into the first stage and why, where the factory leaves its start to a choice. */
+  startTaken?: { to: string; reason: string }
   revision: number
   executingStageId: string | null
   executingAttemptId: string | null
@@ -1242,6 +1188,8 @@ export type FactoryDraftState = {
   problems: readonly FactoryDiagnostic[]
   /** The factory as the draft draws it; absent while it has problems. */
   spec?: FactorySpec
+  /** What the draft allows that the factory does not; absent while it has problems. */
+  looser?: readonly import("./core/factory/allowed.ts").Loosening[]
 }
 
 export type FactoryDraftSaved =

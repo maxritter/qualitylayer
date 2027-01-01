@@ -2,6 +2,7 @@
 // example-result.json, and what a stage or skill component must bring.
 import type { CatalogKind } from "../../../factory-contracts.ts"
 import { errorText, isRecord } from "../plain-record.ts"
+import { stageWithoutRetired } from "../retired-keys.ts"
 import { validateAgainstCustomDataSchema, validateQlDef, validateQlSchemaFile } from "../schemas.ts"
 import { parseYamlCst } from "../yaml-cst.ts"
 import { fileProblem, type ManifestSource } from "./manifest-source.ts"
@@ -121,14 +122,12 @@ function checkStageYaml({ rawFiles, diagnostics }: ManifestSource): void {
     return
   }
   const parsedStage = parseYamlCst(stageFile.content, "stage.yaml", diagnostics)
-  if (isRecord(parsedStage.value) && isRecord(parsedStage.value["x-qualitylayer"])) {
-    validateQlDef(
-      "stage",
-      parsedStage.value["x-qualitylayer"],
-      "stage.yaml#/x-qualitylayer",
-      diagnostics,
-      { parsed: parsedStage, basePath: ["x-qualitylayer"] },
-    )
+  const stage = isRecord(parsedStage.value) ? stageWithoutRetired(parsedStage.value) : {}
+  if (isRecord(stage["x-qualitylayer"])) {
+    validateQlDef("stage", stage["x-qualitylayer"], "stage.yaml#/x-qualitylayer", diagnostics, {
+      parsed: parsedStage,
+      basePath: ["x-qualitylayer"],
+    })
   }
 }
 

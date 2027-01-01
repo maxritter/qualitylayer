@@ -61,6 +61,17 @@ export type PersonAsked = { by: CallerSession | null; at: number }
 /** The person's message a decision rests on, and when they typed it. */
 export type Said = { at: number; message: string }
 
+/** Whether this very chat is the one named: what an agent began itself, it may also end. */
+export function isOwnSession(
+  ctx: Ctx,
+  by: Pick<CallerSession, "agent" | "session"> | null | undefined,
+): boolean {
+  const caller = by ? sessionCaller(ctx) : null
+  return (
+    caller?.ok === true && caller.data?.agent === by?.agent && caller.data?.session === by?.session
+  )
+}
+
 /** The agent session that runs this command, or null for the person at a terminal of their own. */
 export function whoDecides(ctx: Ctx, what: string): Result<CallerSession | null> {
   const caller = sessionCaller(ctx)

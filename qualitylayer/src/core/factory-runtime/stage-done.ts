@@ -4,17 +4,19 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { ComponentCheckRecord, ResolvedFactoryRun } from "../../factory-contracts.ts"
+import { noteBuilder, recordApprovedBuild } from "../done/build.ts"
 import { fileBriefs, stageAtWork } from "../done/handout.ts"
 import { leftNow, NO_ANSWER } from "../done/left-open.ts"
 import type { DoneOptions, DoneReply } from "../done/types.ts"
 import { GATE_WAIT } from "../gate/outside-wait.ts"
 import { startHelpers } from "../helpers.ts"
 import { stageWords } from "../integrations/ticket-file.ts"
+import { advance } from "../task/machine.ts"
 import type { Task } from "../task/store.ts"
 import { backgroundEnd, runIsOver } from "./background.ts"
 import { changedSinceRound, foundBlock } from "./found-block.ts"
 import { personRequest } from "./person-request.ts"
-import { sentBack, stageCompassOf, waitOf } from "./stage-compass.ts"
+import { sentBack, stageCompassOf, waitOf, waysOn } from "./stage-compass.ts"
 import { completeStage } from "./stage-complete.ts"
 import { ownStageRunning } from "./stage-hold.ts"
 import { resultLine } from "./stage-result-line.ts"
@@ -22,6 +24,7 @@ import { handOutReviews } from "./stage-review-handout.ts"
 import { outsideWait } from "./stage-review-outside.ts"
 import { pinnedRunOf, runsItself } from "./stage-text.ts"
 import { doneCommand, saysResult } from "./stage-work.ts"
+import { choicesOf, startWays, wayProblem } from "./ways.ts"
 
 type OwnStage = NonNullable<ReturnType<typeof ownStageRunning>>
 type Reply = Promise<Result<DoneReply> | null>
@@ -86,7 +89,7 @@ async function compassReply(
   return {
     ...base,
     kind: "stage",
-    stage: run.pinnedSpec.blueprint.stages[run.executingStageId ?? ""]?.displayName ?? "",
+    stage: run.pinnedSpec.blueprint.stages[run.executingStageId ?? ""]?.displayName ?? "The start",
     instructions: own.moves.map(({ command, does }) => `- \`${command}\`: ${does}`).join("\n"),
     then_do: own.moves[0]?.command ?? "qualitylayer next",
   }
@@ -101,6 +104,13 @@ async function stepReply(
 ): Promise<DoneReply | null> {
   const stage = run.pinnedSpec.blueprint.stages[run.executingStageId ?? ""]
   if (lead.length === 0 || !stage || stage.surface === "verify") return null
+  const builds = run.attempts.filter(({ surface }) => surface === "build")
+  const unplanned = builds.length === 1 && run.attempts.every(({ surface }) => surface !== "plan")
+  // Without a Plan no approval opened the build: what the checkout holds before it is recorded here.
+  if (stage.surface === "build" && unplanned) {
+    await recordApprovedBuild(ctx, task)
+    await noteBuilder(ctx, task)
+  }
   return {
     task: task.slug,
     kind: "stage",
@@ -108,6 +118,10 @@ async function stepReply(
     say: said(
       ...lead,
       (await personRequest(ctx, task, run)) ?? sentBack(run, await leftNow(ctx, task)),
+      stage.surface === "build" && unplanned
+        ? "There is no Plan on this way: what the request says is what is agreed."
+        : "",
+      waysOn(run),
     ),
     instructions: await stageWords(ctx, task, run),
     then_do: stage.surface === "plan" ? "qualitylayer gate open plan" : DONE,
@@ -205,7 +219,8 @@ function mayEnd(own: OwnStage, given: DoneOptions, passed: ReadonlySet<string>):
   if (runsItself(stage)) return !passed.has(stage.id)
   if (given.entered || passed.size > 0) return false
   // What only the agent can say is done takes its attempt, so a repeated or early call skips nothing.
-  return given.attemptId === attempt.attemptId || (!given.attemptId && !saysResult(stage))
+  if (given.attemptId) return given.attemptId === attempt.attemptId
+  return !saysResult(stage) || choicesOf(stage.to).some(({ stage: to }) => to === given.way?.to)
 }
 
 /** What this call did so far: what it says, the stages it ended, and those whose reviews were asked for. */
@@ -220,8 +235,8 @@ async function endStage(
   { given, went }: { given: DoneOptions; went: Went },
 ): Promise<Awaited<Reply> | "ended"> {
   const { attemptId } = own.attempt
-  const { output, notRun } = went.passed.size === 0 ? given : {}
-  const done = await completeStage(ctx, task, { attemptId, output, notRun })
+  const { output, notRun, way } = went.passed.size === 0 ? given : {}
+  const done = await completeStage(ctx, task, { attemptId, output, notRun, way })
   if (done.ok) {
     went.lead.push(resultLine(done.data))
     went.passed.add(own.stage.id)
@@ -235,6 +250,26 @@ async function endStage(
   return (await reviewsReply(ctx, task, run, own, went.lead)) ?? "ended"
 }
 
+/** The way into the first stage is named: the run begins there. */
+async function begin(
+  ctx: Ctx,
+  task: Task,
+  run: ResolvedFactoryRun,
+  { given: { way }, went }: { given: DoneOptions; went: Went },
+): Promise<Awaited<Reply> | "ended"> {
+  const unnamed = wayProblem(run, null, way)
+  if (unnamed !== null || !way) return err({ code: "bad_args", message: unnamed ?? "" })
+  const moved = await advance(ctx, task, {
+    inputId: `begin:${run.runId}`,
+    expectedRevision: run.revision,
+    event: { type: "start", way },
+  })
+  if (!moved.ok) return err({ code: "bad_args", message: moved.message })
+  went.passed.add("")
+  went.lead.push(`Begun with ${moved.run.attempts[0]?.stageLabel}.`)
+  return "ended"
+}
+
 /** Ends the stage at work and goes on to the next one with work; null when a Standard step holds the task. */
 export async function doneOwnStage(ctx: Ctx, task: Task, given: DoneOptions): Reply {
   if (given.notRun !== undefined && given.notRun.trim() === "")
@@ -244,10 +279,14 @@ export async function doneOwnStage(ctx: Ctx, task: Task, given: DoneOptions): Re
     const run = await pinnedRunOf(ctx, task)
     if (run === null) return null
     const own = ownStageRunning(run)
-    if (own === null) return noStageReply(ctx, task, run, went.lead)
-    const reply = mayEnd(own, given, went.passed)
-      ? await endStage(ctx, task, run, own, { given, went })
-      : await stageReply(ctx, task, run, own, went.lead)
+    const begins = startWays(run).length > 0
+    if (own === null && !begins) return noStageReply(ctx, task, run, went.lead)
+    const reply =
+      own === null
+        ? await begin(ctx, task, run, { given, went })
+        : mayEnd(own, given, went.passed)
+          ? await endStage(ctx, task, run, own, { given, went })
+          : await stageReply(ctx, task, run, own, went.lead)
     if (reply !== "ended") return reply
   }
 }

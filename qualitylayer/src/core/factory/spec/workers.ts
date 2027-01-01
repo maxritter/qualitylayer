@@ -2,16 +2,12 @@
 import type {
   FactoryWorkerDef,
   OfsWorkerRole,
-  PermissionCeiling,
   WorkerBindingSpec,
   WorkerFallbackEntry,
 } from "../../../factory-contracts.ts"
-import { extensionOf, flagOf, given, oneOf, recordOf, textOf } from "../document-values.ts"
+import { extensionOf, flagOf, given, recordOf, textOf } from "../document-values.ts"
 import { recordOrEmpty } from "../plain-record.ts"
 import type { FrontmatterDocument } from "../yaml-cst.ts"
-
-export const permissionCeilingOf = (value: unknown): PermissionCeiling | undefined =>
-  oneOf(value, ["own", "fewer"] as const)
 
 function buildWorker(id: string, frontmatter: unknown): FactoryWorkerDef {
   const ext = extensionOf(frontmatter)
@@ -23,11 +19,8 @@ function buildWorker(id: string, frontmatter: unknown): FactoryWorkerDef {
     allowOverride: flagOf(ext.allowOverride) ?? pin === undefined,
     ...given({
       fallback: Array.isArray(ext.fallback) ? (ext.fallback as WorkerFallbackEntry[]) : undefined,
-      smallChangeRole: textOf(ext.smallChangeRole) as FactoryWorkerDef["smallChangeRole"],
-      subagentRole: textOf(ext.subagentRole) as FactoryWorkerDef["subagentRole"],
     }),
     readOnly: ext.readOnly === true,
-    ...given({ permissionMax: permissionCeilingOf(recordOrEmpty(ext.permission).max) }),
     instructionsFile: `workers/${id}/worker.md`,
   }
 }

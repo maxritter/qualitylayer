@@ -73,7 +73,6 @@ test.describe("Factory Studio", () => {
         relDir: ".qualitylayer/factories/feature-delivery",
         kind: "task",
         taskTypes: ["feature", "bugfix"],
-        workspace: { mode: "launch-choice", locked: false, branchTemplate: "feat/{slug}" },
         repositories: [],
         parameters: {
           gateMode: {
@@ -154,7 +153,6 @@ test.describe("Factory Studio", () => {
               loop: { maxRounds: 2, onBlocked: "handback" },
               memory: "auto",
               suite: "prePr",
-              whileBuilding: { onSlice: ["ql/check/qlty"] },
               span: { file: "factory.yaml", startLine: 12, endLine: 15 },
             },
             verify: {
@@ -549,6 +547,10 @@ test.describe("Factory Studio", () => {
       page.locator('[data-mark="removed"]').filter({ hasText: "Simplify" }),
     ).toBeVisible()
     await expect(page.getByText(request, { exact: true })).toBeVisible()
+    // What it may do from now on stands there before the person presses Use it.
+    await expect(draft.getByRole("list", { name: "What this draft newly allows" })).toContainText(
+      "Skip Simplify",
+    )
 
     await draft.getByRole("button", { name: "Show changes" }).click()
     await expect(page.getByTestId("factory-diff")).toContainText("factory.yaml")
@@ -589,6 +591,19 @@ test.describe("Factory Studio", () => {
     await expect(draft).toBeHidden()
     await expect(page.locator('[data-bp-node="contract"]')).toBeVisible()
     await expect(page.locator('[data-bp-node="simplify"]')).toHaveCount(0)
+
+    // A stage's instructions are edited where they are read.
+    await page.getByRole("tab", { name: "Definition", exact: true }).click()
+    const definition = page.getByTestId("factory-definition-tab")
+    await definition
+      .getByRole("button", { name: /^stages\/.*\.md$/ })
+      .first()
+      .click()
+    const text = definition.getByRole("textbox", { name: /^stages\// })
+    await text.fill("Write down who decided what.\n")
+    await definition.getByRole("button", { name: "Save", exact: true }).click()
+    await expect(definition.getByRole("button", { name: "Save", exact: true })).toHaveCount(0)
+    await expect(text).toHaveValue("Write down who decided what.\n")
 
     // A built-in factory's schedule takes its repository where its switch stands.
     await page.goto("/app-demo/#/factories/ql%2Fcontinuous-pr-maintainer?tab=automations")

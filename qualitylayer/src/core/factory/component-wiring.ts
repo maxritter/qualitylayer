@@ -18,6 +18,7 @@ import { loadFactoryForCheckout } from "./discovery.ts"
 import { parsePageOutline } from "./page-outline.ts"
 import { personalDir } from "./personal-dir.ts"
 import { isRecord, recordOrEmpty } from "./plain-record.ts"
+import { stageWithoutRetired } from "./retired-keys.ts"
 import { titleCase } from "./title-case.ts"
 import {
   appendYamlSeqAt,
@@ -200,12 +201,12 @@ function wireStage(wiring: Wiring): void {
   const { input, comp, aliasId } = wiring
   const promptPath = `stages/${aliasId}.md`
   putFile(wiring, promptPath, comp.rawFiles["prompt.md"]?.content ?? `# ${comp.descriptor.title}\n`)
-  // A stage component's own stage.yaml says how it runs (session, writes, loop, questions);
+  // A stage component's own stage.yaml says how it runs (session, writes, loop);
   // carry that over so e.g. a writing docs stage can still write once wired in.
   const stageDoc = parseYaml(comp.rawFiles["stage.yaml"]?.content ?? "") as unknown
-  const stageExt = recordOrEmpty(recordOrEmpty(stageDoc)["x-qualitylayer"])
+  const stageExt = recordOrEmpty(stageWithoutRetired(recordOrEmpty(stageDoc))["x-qualitylayer"])
   const carried = Object.fromEntries(
-    ["icon", "questions", "session", "loop", "memory"]
+    ["icon", "session", "loop", "memory"]
       .filter((key) => stageExt[key] !== undefined)
       .map((key) => [key, stageExt[key]]),
   )
@@ -215,7 +216,6 @@ function wireStage(wiring: Wiring): void {
     prompt: { file: promptPath },
     to: input.anchor?.target ?? "verify",
     "x-qualitylayer": {
-      questions: "off",
       memory: "read-only",
       ...carried,
       surface: "stage",

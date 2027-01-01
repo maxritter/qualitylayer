@@ -1,11 +1,11 @@
 // The whole factory: who works in it, and every stage with what can be set there, on one page.
 import { ArrowUpRightIcon, ChevronRightIcon, FolderIcon } from "lucide-react"
 import { useContext } from "react"
+import { computeFigures } from "../../../core/factory-runs/figures.ts"
 import type { FactoryRunRow, FactoryStageDef } from "../../../factory-contracts.ts"
-import { plural } from "../factory-format.ts"
+import { formatDuration, plural } from "../factory-format.ts"
 import { iconByName, surfaceIcon, surfaceTone } from "../factory-icons.ts"
 import { FactoryPagesContext } from "../factory-pages.ts"
-import { computeTelemetryStrip } from "../run-telemetry.ts"
 import { Who } from "./PanelAgents.tsx"
 import { Setting } from "./PanelSetting.tsx"
 import { RunsRow } from "./PanelStage.tsx"
@@ -84,8 +84,8 @@ function Files({ model }: { model: PanelModel }) {
 
 function runWords(runs: readonly FactoryRunRow[]): string {
   if (runs.length === 0) return "None yet"
-  const usual = computeTelemetryStrip(runs)?.medianDuration
-  return [plural(runs.length, "run"), ...(usual && usual !== "—" ? [`usually ${usual}`] : [])].join(
+  const usual = runs.length < 3 ? null : computeFigures(runs).medianMs
+  return [plural(runs.length, "run"), ...(usual ? [`usually ${formatDuration(usual)}`] : [])].join(
     " · ",
   )
 }

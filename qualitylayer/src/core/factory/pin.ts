@@ -141,7 +141,7 @@ export async function pinFactoryClosureForCheckout(
     readiness.bindings.map((binding) => [binding.workerId, binding]),
   )
 
-  const pinnedTexts = await pinnedTextsOf(ctx, checkoutRoot, scope, spec, loaded.rawFiles)
+  const pinnedTexts = await pinnedTextsOf(ctx, checkoutRoot, scope, spec, loaded.files)
   const now = ctx.clock.now()
   return {
     reducerVersion: 1,

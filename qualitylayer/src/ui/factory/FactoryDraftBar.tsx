@@ -1,7 +1,23 @@
 // The draft an agent made of this factory: what it does to the stages, its text one click away, what
-// keeps it from being saved, and the two ways out.
-import { CheckIcon, FileDiffIcon, PencilLineIcon, Trash2Icon, WorkflowIcon } from "lucide-react"
+// it newly allows, what keeps it from being saved, and the two ways out.
+import {
+  CheckIcon,
+  EyeOffIcon,
+  FileDiffIcon,
+  FolderGit2Icon,
+  HandIcon,
+  type LucideIcon,
+  PencilLineIcon,
+  RepeatIcon,
+  ScrollTextIcon,
+  SendIcon,
+  SquareTerminalIcon,
+  Trash2Icon,
+  WorkflowIcon,
+  ZapIcon,
+} from "lucide-react"
 import { useState } from "react"
+import type { Loosening } from "../../core/factory/allowed.ts"
 import type { FactoryDiagnostic, FactoryDraftState } from "../../factory-contracts.ts"
 import { Button } from "../components/ui/button.tsx"
 import {
@@ -12,6 +28,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/ui/dialog.tsx"
+import { WithCode } from "../setup-parts.tsx"
 import { countMarks, type DrawnStage, type StageMark } from "./draft-marks.ts"
 import { plainProblems } from "./draft-problems.ts"
 import { plural } from "./factory-helpers.ts"
@@ -40,6 +57,47 @@ function DraftSummary({
         </li>
       ))}
     </ul>
+  )
+}
+
+const LOOSER_ICONS: Readonly<Record<Loosening["what"], LucideIcon>> = {
+  approval: HandIcon,
+  review: EyeOffIcon,
+  check: EyeOffIcon,
+  command: SquareTerminalIcon,
+  script: ScrollTextIcon,
+  event: ZapIcon,
+  outward: SendIcon,
+  repositories: FolderGit2Icon,
+}
+const SHOWN_LOOSER = 6
+
+/** What the factory may do from now on that it may not do today, before the person presses Use it. */
+function NewlyAllowed({ looser }: { looser: readonly Loosening[] }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? looser : looser.slice(0, SHOWN_LOOSER)
+  return (
+    <div className="fac-draft-row fac-draft-allows">
+      <strong>Newly allowed</strong>
+      <ul aria-label="What this draft newly allows">
+        {shown.map(({ what, where, because }) => {
+          const Icon = because.endsWith("rounds") ? RepeatIcon : LOOSER_ICONS[what]
+          return (
+            <li key={`${where} ${because}`} title={where}>
+              <Icon size={14} className="fac-draft-allows-icon" aria-hidden="true" />
+              <span>
+                <WithCode text={because} />
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {shown.length < looser.length ? (
+        <Button size="xs" variant="ghost" onClick={() => setAll(true)}>
+          {looser.length - shown.length} more
+        </Button>
+      ) : null}
+    </div>
   )
 }
 
@@ -89,7 +147,7 @@ export function FactoryDraftBar({
   onDiscard: () => void
 }) {
   const [asking, setAsking] = useState(false)
-  const { problems } = draft
+  const { problems, looser = [] } = draft
   const askToFix = () =>
     onAsk(
       `The draft cannot be saved yet. Please fix:\n${problems
@@ -128,6 +186,7 @@ export function FactoryDraftBar({
           </Button>
         </div>
       </div>
+      {looser.length > 0 ? <NewlyAllowed looser={looser} /> : null}
       {problems.length > 0 ? (
         <div className="fac-draft-row" data-tone="danger" role="status">
           <Problems problems={problems} />

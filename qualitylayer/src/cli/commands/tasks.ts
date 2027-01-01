@@ -11,6 +11,7 @@ import { taskSummary } from "../../server/api.ts"
 import { statusOf } from "../../ui/live-status.ts"
 import { renderText, textWithLine } from "../output.ts"
 import { parseArgs } from "./shared.ts"
+import { waitCmd } from "./tasks-wait.ts"
 
 /** `status` is the Plan's own ("approved" from the build on), so an open task also gets Home's words. */
 async function withHomeWords(ctx: Ctx, entries: readonly Entry[]): Promise<Entry[]> {
@@ -146,6 +147,7 @@ export async function costRows(
 }
 
 export async function tasksCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  if (args.includes("--wait")) return waitCmd(ctx, args)
   const { flags } = parseArgs(args, ["status", "since"])
   const repo = await resolveRepo(ctx)
   if (!repo.ok) return repo

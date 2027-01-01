@@ -64,9 +64,3 @@
   color: var(--ql-text);
   font-size: 13px;
 }
-.at > footer {
-  margin: 22px 0 0;
-  padding-left: 34px;
-  color: var(--ql-text-dim);
-  font-size: 12.5px;
-}

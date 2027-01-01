@@ -5,10 +5,6 @@ x-qualitylayer:
   surface: reviews
   icon: users
   parallel: [independent]
-  concurrency:
-    max: 3
-  questions: "off"
   loop:
     maxRounds: null
-    onBlocked: handback
   memory: read-only

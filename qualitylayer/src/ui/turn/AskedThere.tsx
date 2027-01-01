@@ -3,7 +3,6 @@
 // pictures the answers are about open on request, because a terminal cannot show them.
 
 import type { Question } from "../../core/task/question.ts"
-import { routeHash } from "../hooks-route.ts"
 import { AgentMark } from "../kit/marks/AgentMark.tsx"
 import { agentInfo } from "../model.ts"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
@@ -53,7 +52,7 @@ export function AskedThere({
         <AgentMark agent={agent} size={22} />
         <div>
           <h2>{title}</h2>
-          <p>Answer in the window where {name} runs. This page goes on by itself.</p>
+          <p>Answer in the window where {name} runs.</p>
         </div>
       </header>
       <ol data-many={many || undefined}>
@@ -64,13 +63,6 @@ export function AskedThere({
           </li>
         ))}
       </ol>
-      <footer>
-        Rather answer in the App? Choose it for your next tasks in{" "}
-        <a className="q-link" href={routeHash({ view: "settings", tab: "general" })}>
-          Settings › General
-        </a>
-        .
-      </footer>
     </section>
   )
 }

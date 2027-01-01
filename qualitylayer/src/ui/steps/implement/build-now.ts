@@ -7,10 +7,12 @@ import {
   sentBackByPerson,
   stageGateHold,
 } from "../../../core/factory-runtime/stage-hold.ts"
+import { unnamedWork } from "../../../core/interaction-shell/background-agents.ts"
 import { runningHelpers, shellStatus } from "../../../core/interaction-shell/status.ts"
 import { UNSAID_REQUEST } from "../../../core/items.ts"
 import { agentName, atNow } from "../../../core/live/liveness.ts"
 import { stopWhy } from "../../../core/run/stop-why.ts"
+import { agentsHold } from "../../../core/stop/drawing.ts"
 import { approvedThere } from "../../../core/task/asked-there.ts"
 import type { TaskDetail } from "../../api.ts"
 import { metaLine } from "../meta-line.ts"
@@ -56,8 +58,6 @@ function haltWords(task: TaskDetail, { signals }: Status, now: number): string {
   )
 }
 
-const AGREED = "It works from the plan you approved"
-
 /** What stands in for the agent's own words, by what the stage does. */
 const WORDS = {
   plan: {
@@ -70,13 +70,13 @@ const WORDS = {
     works: "is building the change",
     halted: "built until here",
     idle: "The build",
-    below: AGREED,
+    below: "",
   },
   verify: {
     works: "is checking the change",
     halted: "checked until here",
     idle: "The checks",
-    below: AGREED,
+    below: "",
   },
   stage: {
     works: "is working on this step",
@@ -92,19 +92,12 @@ const WORDS = {
   },
 } as const
 
-/** Whether the person approved a plan this step works from. */
-const planned = (task: TaskDetail): boolean => {
-  const { phase, decided } = planApproval(task)
-  return phase === "decided" && !decided?.unasked
-}
-
 /** Until the agent says something: Verify also takes up what the person asked to change. */
-function wordsOf(task: TaskDetail, { surface, run, stage }: StagePlace) {
+function wordsOf({ surface, run, stage }: StagePlace) {
   const kind = surface in WORDS ? WORDS[surface as keyof typeof WORDS] : WORDS.stage
   const own = {
     ...kind,
     ...(kind === WORDS.stage && stage ? { works: `is working on “${stage.displayName}”` } : {}),
-    ...(kind.below === AGREED && !planned(task) ? { below: "" } : {}),
   }
   const sent = surface === "verify" && run ? sentBackByPerson(run) : null
   if (sent === null) return own
@@ -123,6 +116,10 @@ function asksApproval({ run, stage }: StagePlace): Pick<BuildNow, "title" | "wor
   }
 }
 
+/** When the person last answered or decided: what the agent said before it is over, a question above all. */
+const lastAnswer = ({ answeredQuestions = [], gate }: TaskDetail): number =>
+  Math.max(0, gate?.decided ?? 0, ...answeredQuestions.map(({ at }) => at))
+
 /** `starting`: an agent is on its way and has not given a sign yet. `null` once the stage is over. */
 export function buildNow(
   task: TaskDetail,
@@ -134,10 +131,12 @@ export function buildNow(
   const status = shellStatus(task, now)
   const { agent, signals } = status
   const name = agentName(agent)
-  const own = wordsOf(task, place)
-  const since = place.attempt?.startedAt ?? 0
+  const own = wordsOf(place)
+  const since = Math.max(place.attempt?.startedAt ?? 0, lastAnswer(task))
   const said = (task.taskProgress?.lines ?? []).filter((each) => each.at >= since)
-  const at = atNow(signals?.todo, said.at(-1), since)
+  // The agent's list is the build's: while the change is checked only its own words say what it does.
+  const todo = place.surface === "verify" ? undefined : signals?.todo
+  const at = atNow(todo, said.at(-1), since)
   if (agentsOn(task, place, now).active)
     return {
       agent,
@@ -190,21 +189,27 @@ function approveThere(task: TaskDetail, what: "plan" | "result", now: number): B
   }
 }
 
-/** Over a page that can be read already, what the agent said last stands small: the page is the news. */
+/** Over a page that can be read already the page is the news; what the agent says of its work is the line below. */
 const overPage = (at: BuildNow, what: "plan" | "result", words: string): BuildNow => ({
   ...at,
+  state: "working",
   title: `${agentName(at.agent)} is still working on the ${what}`,
-  words,
+  words: at.said.at(-1)?.line ?? words,
 })
 
-const NOT_YET = "It can still change. You are asked for your approval when it is ready."
+const NOT_YET = "It can still change."
+
+/** Somebody fresh reads the change, whoever started them. */
+export const REVIEWED = { agent: null, title: "The change is being reviewed", words: "" } as const
 
 /** The same over the result: where it is approved, or that an agent still works on it. */
 export function resultNow(task: TaskDetail, place: StagePlace, now: number): BuildNow | null {
   const at = buildNow(task, place, now, false)
   if (at === null) return null
   if (resultPending(task) && approvalAsked(task, now)) return approveThere(task, "result", now)
-  if (at.state !== "working") return at.asks ? at : null
+  const works = at.state === "working" || agentsHold(task, now)
+  if (at.asks || !works) return at.asks ? at : null
+  if (runningHelpers(task, now).length > 0) return { ...at, ...REVIEWED, state: "working" }
   // What the person sent back stands right below and says why it changes.
   return overPage(at, "result", place.run && sentBackByPerson(place.run) ? "" : NOT_YET)
 }
@@ -229,18 +234,15 @@ export function planNow(task: TaskDetail, place: StagePlace, now: number): Build
   }
 }
 
-/** Its last sentence, unless the page leads with it: older ones tell of work that is over. */
-export const saidBefore = ({ said, title }: BuildNow): SaidLine[] =>
-  said.filter(({ line }) => line !== title).slice(-1)
-
 export type BuildHelper = {
   id: string
   words: string
   started: number | null
 }
 
-/** The helpers at work, by what they were given to do, the newest first. */
+/** The helpers at work, by what they were given to do, the newest first; one nobody named says nothing. */
 export const helpersNow = (task: TaskDetail, now: number): BuildHelper[] =>
   runningHelpers(task, now)
+    .filter(({ subject }) => subject !== unnamedWork(task))
     .map(({ id, subject, started }) => ({ id, words: subject, started }))
     .sort((a, b) => (b.started ?? 0) - (a.started ?? 0))

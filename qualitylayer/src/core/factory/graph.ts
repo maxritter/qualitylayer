@@ -9,7 +9,15 @@ export function stageOrderFrom(start: Blueprint["start"], stages: Blueprint["sta
     seen.add(id)
     for (const edge of stages[id]?.to ?? []) visit(edge.stage)
   }
-  for (const edge of start) visit(edge.stage)
+  // With a choice at the start, a stage that leads to another start stands before it.
+  const reached = (from: string, seenHere = new Set<string>()): Set<string> => {
+    for (const { stage } of (Object.hasOwn(stages, from) && stages[from]?.to) || [])
+      if (!seenHere.has(stage)) reached(stage, seenHere.add(stage))
+    return seenHere
+  }
+  const starts = start.map(({ stage }) => stage)
+  const before = (a: string, b: string) => reached(a).has(b) && !reached(b).has(a)
+  for (const id of starts.toSorted((a, b) => Number(before(b, a)) - Number(before(a, b)))) visit(id)
   for (const id of Object.keys(stages)) visit(id)
   return [...seen]
 }

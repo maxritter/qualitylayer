@@ -11,8 +11,9 @@ import { projectLabel } from "../sidebar/project-model.ts"
 import { FactoryRunsTable } from "./FactoryRunsTable.tsx"
 import { FactoryStageOverview } from "./FactoryStageOverview.tsx"
 import {
-  computeTelemetryStrip,
-  type FactoryTelemetryStrip,
+  computeFigures,
+  type Figures,
+  formatDuration,
   formatRelativeTime,
 } from "./factory-helpers.ts"
 import { roleName } from "./factory-words.ts"
@@ -48,20 +49,21 @@ const STATUS_FILTERS = [
   { value: "blocked-recovery", label: "Blocked" },
 ]
 
-function TelemetryStrip({ strip }: { strip: FactoryTelemetryStrip }) {
+/** The figures of the runs the table shows, from three on. */
+function TelemetryStrip({ figures }: { figures: Figures }) {
   return (
     <div className="fac-tel-strip" data-testid="factory-telemetry-strip">
       <span>
-        <b>{strip.runCount}</b> runs
+        <b>{figures.runs}</b> runs
       </span>
       <span>
-        <b>{strip.firstPassPct}%</b> right the first time
+        <b>{figures.firstTimeRight}%</b> right the first time
       </span>
       <span>
-        <b>{strip.avgFixRounds}</b> fix rounds each
+        <b>{figures.rounds.toFixed(1)}</b> fix rounds each
       </span>
       <span>
-        <b>{strip.medianDuration}</b> to finish
+        <b>{figures.medianMs === null ? "—" : formatDuration(figures.medianMs)}</b> to finish
       </span>
     </div>
   )
@@ -156,12 +158,12 @@ export function FactoryRunsTab({
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [repoFilter, setRepoFilter] = useState<string>("all")
   const repos = [...new Map(runs.map((r) => [r.projectId, r.projectName] as const)).entries()]
-  const strip = computeTelemetryStrip(runs.filter((r) => !r.automationRun))
   const inRepos = runs.filter((r) => repoFilter === "all" || r.projectId === repoFilter)
   const filteredRuns = inRepos.filter(
     (r) => matchesStatus(r, statusFilter) && reachedStage(r, stageId),
   )
   const taskRuns = filteredRuns.filter((r) => !r.automationRun)
+  const figures = taskRuns.length < 3 ? null : computeFigures(taskRuns)
 
   return (
     <div className="fac-scroll-pane" data-testid="factory-runs-tab">
@@ -194,7 +196,7 @@ export function FactoryRunsTab({
           ) : null}
         </div>
 
-        {strip ? <TelemetryStrip strip={strip} /> : null}
+        {figures ? <TelemetryStrip figures={figures} /> : null}
 
         <FactoryStageOverview spec={spec} runs={inRepos} stageId={stageId} onStage={onStage} />
 

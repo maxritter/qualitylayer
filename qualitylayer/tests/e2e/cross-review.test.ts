@@ -257,7 +257,6 @@ x-qualitylayer:
   profile: 1
   kind: review
   runs: background
-  triggers: { from: [new-task], localActivation: required }
   reviews:
     any: { kind: code, label: Code review, worker: codex, required: true }
     other:

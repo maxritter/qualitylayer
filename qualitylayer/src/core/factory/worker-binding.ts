@@ -4,7 +4,6 @@ import type {
   FactoryRoleId,
   FactoryWorkerDef,
   LocalRoleBinding,
-  PermissionCeiling,
   WorkerBindingSpec,
 } from "../../factory-contracts.ts"
 import { isNativeAgent, NATIVE_AGENTS, type NativeAgent } from "../agents/ids.ts"
@@ -19,14 +18,6 @@ import {
   type Staffing,
   tryWorkerBinding,
 } from "./worker-attempt.ts"
-
-function effectiveCeiling(
-  factoryMax: PermissionCeiling | undefined,
-  workerMax: PermissionCeiling | undefined,
-): PermissionCeiling {
-  if (factoryMax === "own" || workerMax === "own") return "own"
-  return "fewer"
-}
 
 function defaultBindingForRole(
   config: Config,
@@ -170,7 +161,7 @@ export function resolveWorkerCandidate(
     ...staffing,
     ...review,
     worker,
-    ceiling: effectiveCeiling(staffing.factoryPermissionMax, worker.permissionMax),
+    ceiling: "fewer",
     requiresPerRunBypassConfirm: staffing.config.perm === "bypass",
   }
   const override = localOverrideBinding(c)

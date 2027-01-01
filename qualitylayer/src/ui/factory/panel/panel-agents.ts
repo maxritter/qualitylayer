@@ -121,7 +121,7 @@ function once(lines: readonly (AgentLine | null)[]): AgentLine[] {
 }
 
 const workersOf = (spec: FactorySpec, stage: FactoryStageDef): string[] => [
-  ...(runsWithoutAgent(stage) ? [] : [stage.usesOverride ?? stage.worker]),
+  ...(runsWithoutAgent(stage) ? [] : [stage.worker]),
   ...reviewsOn(spec, stage).flatMap((id) => spec.reviews[id]?.worker ?? []),
 ]
 

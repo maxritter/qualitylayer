@@ -4,9 +4,14 @@ import { type Document, isCollection, stringify as stringifyYaml } from "yaml"
 import { type FactoryDiagnostic, STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import { byCode } from "../code-order.ts"
 import { satisfiesBlueprintRequires } from "./blueprint-requires.ts"
-import { type RawTreeFile, sha256Text } from "./components/digest.ts"
+import type { RawTreeFile } from "./components/digest.ts"
+import type { Fields } from "./document-values.ts"
 import { isRecord, recordOrEmpty } from "./plain-record.ts"
+import { withoutRetiredKeys } from "./retired-keys.ts"
 import { dropRetiredFromOverlay } from "./retired-parameters.ts"
+import type { StageParts } from "./stage-checks.ts"
+import { expandStages, hasShorthand } from "./stage-shorthand.ts"
+import { nameSurfaces } from "./stage-surfaces.ts"
 import {
   BUILTIN_BLUEPRINT_NAMES,
   type BuiltinBlueprintName,
@@ -37,30 +42,14 @@ function deepMergeOverlay(
   return out
 }
 
-export type OverlayExpansion = {
+/** A factory with everything it builds on: one document, and the files that belong to it. */
+export type Definition = {
+  doc: Fields
   files: Record<string, RawTreeFile>
+  /** What a built-in's own short form stands for here. */
+  parts: StageParts
   extendsRef?: string
   extendsRequires?: string
-}
-
-type OverlayDoc = {
-  value: Record<string, unknown>
-  extendsRef: string
-  requires: string | undefined
-}
-
-/** The factory's document when it extends a blueprint, or null when it stands on its own. */
-function readOverlayDoc(content: string): OverlayDoc | null {
-  const { value } = parseYamlCst(content, "factory.yaml", [])
-  if (!isRecord(value)) return null
-  const blueprint = recordOrEmpty(value.blueprint)
-  if (typeof blueprint.extends !== "string" || blueprint.extends === "") return null
-  const { requires } = recordOrEmpty(blueprint["x-qualitylayer"])
-  return {
-    value,
-    extendsRef: blueprint.extends,
-    requires: typeof requires === "string" ? requires : undefined,
-  }
 }
 
 function builtinBlueprintOf(extendsRef: string): BuiltinBlueprintName | undefined {
@@ -68,44 +57,46 @@ function builtinBlueprintOf(extendsRef: string): BuiltinBlueprintName | undefine
   return BUILTIN_BLUEPRINT_NAMES.find((name) => extendsRef === `ql/blueprint/${name}`)
 }
 
-/** The built-in blueprint's files with the overlay's fields and files laid over them. */
+/** The built-in blueprint's document and files with the factory's own laid over them. */
 function mergeOverBlueprint(
   name: BuiltinBlueprintName,
-  overlay: Record<string, unknown>,
+  own: Fields,
   rawFiles: Record<string, RawTreeFile>,
-): Record<string, RawTreeFile> {
-  const baseTree = readBuiltinBlueprintFiles(name)
-  const baseParsed = parseYamlCst(baseTree.files["factory.yaml"]?.content ?? "", "factory.yaml", [])
+): Definition {
+  const { files } = readBuiltinBlueprintFiles(name)
+  const parsed = parseYamlCst(files["factory.yaml"]?.content ?? "", "factory.yaml", [])
+  const shipped = withoutRetiredKeys(recordOrEmpty(parsed.value), "factory")
+  nameSurfaces(shipped)
+  // A factory that does not use the short form itself may change the stages a built-in's stands for.
+  const base = hasShorthand(own)
+    ? { doc: shipped, parts: { stages: {}, suites: {} } }
+    : expandStages(shipped, { ...files, ...rawFiles }, [])
 
-  // Strip `extends` and `blueprint.x-qualitylayer` in the expanded executable representation while
-  // preserving every overlay field and file override.
-  const overlayDoc = structuredClone(overlay)
-  if (isRecord(overlayDoc.blueprint)) {
-    delete overlayDoc.blueprint.extends
-    delete overlayDoc.blueprint["x-qualitylayer"]
+  // Without `extends` and `blueprint.x-qualitylayer`: the document stands on its own from here.
+  const overlay = structuredClone(own)
+  if (isRecord(overlay.blueprint)) {
+    delete overlay.blueprint.extends
+    delete overlay.blueprint["x-qualitylayer"]
   }
-  dropRetiredFromOverlay(overlayDoc, rawFiles)
-  const mergedDoc = deepMergeOverlay(recordOrEmpty(baseParsed.value), overlayDoc)
-  const mergedYaml = stringifyYaml(mergedDoc, { version: "1.1", lineWidth: 120 })
+  dropRetiredFromOverlay(overlay, rawFiles)
   return {
-    ...baseTree.files,
-    ...rawFiles,
-    "factory.yaml": { content: mergedYaml, sha256: sha256Text(mergedYaml) },
+    doc: deepMergeOverlay(base.doc, overlay),
+    files: { ...files, ...rawFiles },
+    parts: base.parts,
   }
 }
 
-/**
- * Expands a thin overlay factory (`blueprint.extends: ql/standard` + `x-qualitylayer.requires`)
- * against the built-in open catalog blueprint so validation and execution see the complete tree.
- */
-export function expandFactoryOverlay(
+/** The factory with the built-in it extends, so that checking and running see all of it. */
+export function mergeBlueprint(
+  own: Fields,
   rawFiles: Record<string, RawTreeFile>,
   diagnostics: FactoryDiagnostic[],
-): OverlayExpansion {
-  const factoryFile = rawFiles["factory.yaml"]
-  const overlay = factoryFile ? readOverlayDoc(factoryFile.content) : null
-  if (!overlay) return { files: rawFiles }
-  const { extendsRef, requires } = overlay
+): Definition {
+  const alone: Definition = { doc: own, files: rawFiles, parts: { stages: {}, suites: {} } }
+  const blueprint = recordOrEmpty(own.blueprint)
+  const extendsRef = blueprint.extends
+  if (typeof extendsRef !== "string" || extendsRef === "") return alone
+  const { requires } = recordOrEmpty(blueprint["x-qualitylayer"])
 
   // Explicitly catch the v2 mistake `ql/standard@^1` (OFS forbids @ on non-warp aliases).
   if (extendsRef.startsWith("ql/") && extendsRef.includes("@")) {
@@ -116,14 +107,20 @@ export function expandFactoryOverlay(
       file: "factory.yaml",
       hint: 'Write `extends: ql/standard` with `blueprint.x-qualitylayer.requires: "^1"` instead.',
     })
-    return { files: rawFiles, extendsRef }
+    return { ...alone, extendsRef }
   }
 
-  const source = { extendsRef, ...(requires ? { extendsRequires: requires } : {}) }
+  const source = {
+    extendsRef,
+    ...(typeof requires === "string" ? { extendsRequires: requires } : {}),
+  }
   const builtinName = builtinBlueprintOf(extendsRef)
-  if (!builtinName) return { files: rawFiles, ...source }
+  if (!builtinName) return { ...alone, ...source }
 
-  if (requires && !satisfiesBlueprintRequires(requires, STANDARD_BLUEPRINT_VERSION)) {
+  if (
+    typeof requires === "string" &&
+    !satisfiesBlueprintRequires(requires, STANDARD_BLUEPRINT_VERSION)
+  ) {
     diagnostics.push({
       severity: "error",
       code: "ql.extends-requires",
@@ -131,7 +128,7 @@ export function expandFactoryOverlay(
       file: "factory.yaml",
     })
   }
-  return { files: mergeOverBlueprint(builtinName, overlay.value, rawFiles), ...source }
+  return { ...mergeOverBlueprint(builtinName, own, rawFiles), ...source }
 }
 
 type EjectNaming = { displayName?: string; repoOwner?: string; repoName?: string }
@@ -174,8 +171,16 @@ function withCopyHeader(content: string): string {
 export function buildEjectedFactoryFiles(
   input: { sourceFiles: Record<string, RawTreeFile>; targetName: string } & EjectNaming,
 ): ReadonlyArray<{ relPath: string; content: string }> {
-  const { files } = expandFactoryOverlay(input.sourceFiles, [])
-  return Object.entries(files)
+  const source = input.sourceFiles["factory.yaml"]?.content ?? ""
+  const own = recordOrEmpty(parseYamlCst(source, "factory.yaml", []).value)
+  const { doc, files, extendsRef } = mergeBlueprint(
+    withoutRetiredKeys(own, "factory"),
+    input.sourceFiles,
+    [],
+  )
+  const text =
+    extendsRef && doc !== own ? stringifyYaml(doc, { version: "1.1", lineWidth: 120 }) : source
+  return Object.entries({ ...files, "factory.yaml": { content: text } })
     .filter(([relPath]) => relPath !== "component.yaml")
     .map(([relPath, file]) => ({
       relPath,

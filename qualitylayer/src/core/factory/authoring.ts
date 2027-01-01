@@ -38,7 +38,7 @@ export type BlueprintTemplate = {
   extendsRef: string | null
 }
 
-/** Built-in blueprints a thin overlay can `extends:` (resolved by `expandFactoryOverlay`). */
+/** Built-in blueprints a thin overlay can `extends:` (resolved by `mergeBlueprint`). */
 const OVERLAY_EXTENDS: Readonly<Record<string, string>> = Object.fromEntries(
   BUILTIN_BLUEPRINT_NAMES.map((name) => [
     name,

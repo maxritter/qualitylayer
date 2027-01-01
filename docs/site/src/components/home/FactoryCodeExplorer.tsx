@@ -128,7 +128,6 @@ blueprint:
   profile: 1
   kind: automation
   triggers:
-    localActivation: required
     dispatchMode: run-log  # a report under Runs, no Task
     missed: coalesce       # merges ticks missed while sleeping
     overlap: skip

@@ -24,7 +24,7 @@ export type CardDraft = {
   branch: string
   allowOriginBehind: boolean
   agent: string
-  dependsOn: string
+  dependsOn: string[]
   factoryId: string
   context: BoardContext[]
 }
@@ -38,7 +38,7 @@ export function newDraft(board: BoardState, context: BoardContext[]): CardDraft 
     branch: "",
     allowOriginBehind: false,
     agent: board.agents?.[0] ?? "codex",
-    dependsOn: "",
+    dependsOn: [],
     factoryId: "",
     context,
   }
@@ -53,7 +53,7 @@ export function draftOf(card: BoardCard): CardDraft {
     branch: card.branch ?? "",
     allowOriginBehind: card.allowOriginBehind === true,
     agent: card.agent,
-    dependsOn: card.dependsOn ?? "",
+    dependsOn: card.dependsOn ?? [],
     factoryId: card.factory?.id ?? "",
     context: card.context,
   }
@@ -67,7 +67,9 @@ export function isEdited(draft: CardDraft, saved: CardDraft, isNew: boolean) {
   return (
     draft.title.trim() !== saved.title ||
     draft.label.trim() !== saved.label ||
-    (isNew ? NEW_FIELDS : CARD_FIELDS).some((field) => draft[field] !== saved[field]) ||
+    (isNew ? NEW_FIELDS : CARD_FIELDS).some(
+      (field) => String(draft[field]) !== String(saved[field]),
+    ) ||
     JSON.stringify(draft.context) !== JSON.stringify(saved.context)
   )
 }
@@ -88,28 +90,6 @@ export function cardFingerprint(card?: BoardCard) {
 export function isEditable(card?: BoardCard) {
   if (!card || card.state === "idea" || card.state === "scheduled") return true
   return card.state === "failed" && !card.task
-}
-
-function wouldCycle(cards: BoardCard[], cardId: string | undefined, candidateId: string) {
-  if (!cardId) return false
-  const seen = new Set([cardId])
-  let next: string | undefined = candidateId
-  while (next) {
-    if (seen.has(next)) return true
-    seen.add(next)
-    next = cards.find((entry) => entry.id === next)?.dependsOn
-  }
-  return false
-}
-
-/** The cards this one may wait for; the one it already waits for always stays listed. */
-export function dependencyChoices(cards: BoardCard[], cardId: string | undefined, chosen: string) {
-  return cards.filter((entry) => {
-    if (entry.id === cardId) return false
-    if (entry.id === chosen) return true
-    if (entry.state === "archived" || entry.state === "shipped") return false
-    return !wouldCycle(cards, cardId, entry.id)
-  })
 }
 
 /** The hint under an editable card: what Save does, and who plans once it starts. */
@@ -183,7 +163,7 @@ export function draftFields(draft: CardDraft, card: BoardCard | undefined, showM
           allowOriginBehind: machine ? draft.allowOriginBehind : false,
         }
       : {}),
-    dependsOn: draft.dependsOn || null,
+    dependsOn: draft.dependsOn.length ? draft.dependsOn : null,
     factory: factoryId ? { ...factory, id: factoryId } : null,
     context: draft.context,
   }

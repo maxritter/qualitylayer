@@ -4,6 +4,7 @@
 import type { VerificationRun } from "../../../core/review/screen-evidence.ts"
 import type { VerifyCheck } from "../../../core/verify-activity.ts"
 import type { TaskDetail } from "../../api.ts"
+import { liveReportOf, signalsOf } from "../live-rows.ts"
 import { screenFile } from "../recorded-screens.ts"
 import type { Area } from "./area.ts"
 import { TASK_FILES } from "./documents.ts"
@@ -94,6 +95,9 @@ export const verify: Area = {
     return {
       ...task,
       verifyLanes: demoLanes(stage),
+      ...(moment === "verify-rechecking"
+        ? { live: liveReportOf(signalsOf("claude-code", Date.now())) }
+        : {}),
       ...(running
         ? { checkProgress: runningChecks(Date.now()) }
         : { verifyActivity: checkReceipt(stage) }),

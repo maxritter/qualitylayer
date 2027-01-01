@@ -1,9 +1,9 @@
 // Projects validated OFS v0.2.0 + x-qualitylayer documents into the frozen `FactorySpec` DTO.
 import {
   type FactoryDiagnostic,
-  type FactoryJiraPolicy,
   type FactoryParameterDef,
   type FactoryPrPolicy,
+  type FactorySkill,
   type FactorySpec,
   OFS_SCHEMA_VERSION,
   QL_FACTORY_PROFILE,
@@ -17,49 +17,18 @@ import {
   listOf,
   oneOf,
   recordOf,
-  stringsOf,
   textOf,
 } from "./document-values.ts"
 import { stageOrderFrom } from "./graph.ts"
-import { isRecord, recordOrEmpty } from "./plain-record.ts"
+import { recordOrEmpty } from "./plain-record.ts"
 import { buildAutomations, factoryPolicy } from "./spec/automations.ts"
 import { parseEdges } from "./spec/conditions.ts"
 import { buildEnvironment } from "./spec/environment.ts"
 import { buildReviews } from "./spec/reviews.ts"
 import { buildStagesMap, type StageSources } from "./spec/stages.ts"
 import { buildSuites } from "./spec/suites.ts"
-import { buildWorkers, permissionCeilingOf } from "./spec/workers.ts"
+import { buildWorkers } from "./spec/workers.ts"
 import type { FrontmatterDocument } from "./yaml-cst.ts"
-
-function workspaceOf(raw: unknown): FactorySpec["workspace"] {
-  const workspace = recordOrEmpty(raw)
-  const worktree = recordOrEmpty(workspace.worktree)
-  return {
-    mode: oneOf(workspace.mode, ["checkout", "branch", "worktree"] as const) ?? "launch-choice",
-    locked: workspace.locked === true,
-    branchTemplate: textOf(workspace.branch) ?? "{type}/{slug}",
-    ...given({
-      worktreeRoot: textOf(worktree.root),
-      // Cleanup never takes a dirty, foreign or active worktree, whatever the file asks for.
-      cleanup: isRecord(worktree.cleanup)
-        ? {
-            when: oneOf(worktree.cleanup.when, ["merged"] as const) ?? "never",
-            requireClean: true as const,
-            requireOwned: true as const,
-            requireInactive: true as const,
-          }
-        : undefined,
-    }),
-  }
-}
-
-function permissionsOf(raw: unknown): FactorySpec["permissions"] {
-  if (!isRecord(raw)) return undefined
-  return {
-    ...given({ max: permissionCeilingOf(raw.max) }),
-    unattendedMax: raw.unattendedMax === "own" ? "own" : "fewer",
-  }
-}
 
 const repositoriesOf = (raw: unknown) =>
   listOf(raw).flatMap((entry) => {
@@ -67,23 +36,6 @@ const repositoriesOf = (raw: unknown) =>
     if (typeof owner !== "string" || typeof name !== "string") return []
     return [{ owner, name, ...given({ codeForge: textOf(codeForge), deferred: flagOf(deferred) }) }]
   })
-
-function jiraWriteBackOf(raw: unknown): FactoryJiraPolicy["writeBack"] {
-  if (!isRecord(raw)) return undefined
-  return {
-    mode: raw.mode === "manual" ? "manual" : "off",
-    include: listOf(raw.include) as NonNullable<FactoryJiraPolicy["writeBack"]>["include"],
-  }
-}
-
-function jiraOf(raw: unknown): FactoryJiraPolicy | undefined {
-  if (!isRecord(raw)) return undefined
-  return {
-    ...given({ projects: stringsOf(raw.projects) }),
-    read: raw.read === "off" || raw.read === false ? "off" : "on-link",
-    ...given({ writeBack: jiraWriteBackOf(raw.writeBack) }),
-  }
-}
 
 function blueprintOf(raw: unknown, sources: StageSources): FactorySpec["blueprint"] {
   const blueprint = recordOrEmpty(raw)
@@ -112,6 +64,7 @@ export function assembleFactorySpec(
     workers: Record<string, FrontmatterDocument>
     automations: Record<string, FrontmatterDocument>
     preservedFiles: readonly string[]
+    skills: readonly FactorySkill[]
     diagnostics: readonly FactoryDiagnostic[]
   },
 ): FactorySpec {
@@ -131,13 +84,17 @@ export function assembleFactorySpec(
     relDir: input.relDir,
     kind: oneOf(root.kind, ["review", "automation"] as const) ?? "task",
     ...given({ background: root.runs === "background" ? (true as const) : undefined }),
-    ...given({ category: textOf(root.category), icon: textOf(root.icon) }),
+    ...given({ icon: textOf(root.icon) }),
     taskTypes: Array.isArray(root.taskTypes)
       ? (root.taskTypes as ("feature" | "bugfix")[])
       : ["feature", "bugfix"],
     ...given({ baseBranch: textOf(root.baseBranch) }),
-    workspace: workspaceOf(root.workspace),
-    ...given({ permissions: permissionsOf(root.permissions) }),
+    ...given({
+      timezone: textOf(root.timezone),
+      setup: textOf(root.setup),
+      commands: recordOf(root.commands) as FactorySpec["commands"],
+      skills: input.skills.length > 0 ? input.skills : undefined,
+    }),
     repositories: repositoriesOf(input.doc.repositories),
     parameters: parseParameterDefs(root.parameters) as Record<string, FactoryParameterDef>,
     suites: buildSuites(root, input.parsedDoc),
@@ -145,7 +102,6 @@ export function assembleFactorySpec(
     ...given({
       environment: buildEnvironment(root.environment),
       pr: recordOf(root.pr) as FactoryPrPolicy | undefined,
-      jira: jiraOf(root.jira),
     }),
     blueprint: blueprintOf(input.doc.blueprint, input),
     workers: buildWorkers(input.workers),

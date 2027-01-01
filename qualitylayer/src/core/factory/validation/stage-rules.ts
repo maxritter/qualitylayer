@@ -24,8 +24,6 @@ function checkReferences(context: RuleContext, ext: Fields, where: string): void
   checkSuiteRefs(context, [ext.suite], where)
   checkReviewRefs(context, ext.parallel, where)
   expectIfParameter(context, recordOrEmpty(ext.session).start, SESSION_STARTS, where)
-  const { when } = recordOrEmpty(ext.whileBuilding)
-  if (isRecord(when)) expectParameter(context, when, null, `${where}/whileBuilding/when`)
 }
 
 function checkRunner(
@@ -71,22 +69,13 @@ const sitesOf = (
     .filter(isText)
     .map((ref) => ({ ref: ref as ComponentRef, ...site }))
 
-/** The building blocks and checks a stage names; a Plan with a page of its own names its blocks there. */
+/** The building blocks a stage names; a Plan with a page of its own names its blocks there. */
 function blockSites(ext: Fields, where: string): ComponentReferenceSite[] {
-  const { onSlice, onTurnEnd } = recordOrEmpty(ext.whileBuilding)
   const isPagedPlan = ext.surface === "plan" && ext.page !== undefined
-  return [
-    ...sitesOf(isPagedPlan ? [] : ext.blocks, {
-      expectedKinds: ["plan-block", "build-block", "check", "review", "verify-block"],
-      where,
-    }),
-    ...sitesOf(onSlice, {
-      expectedKinds: ["check"],
-      where: `${where}/whileBuilding/onSlice`,
-      requireOnSlice: true,
-    }),
-    ...sitesOf(onTurnEnd, { expectedKinds: ["check"], where: `${where}/whileBuilding/onTurnEnd` }),
-  ]
+  return sitesOf(isPagedPlan ? [] : ext.blocks, {
+    expectedKinds: ["plan-block", "build-block", "check", "review", "verify-block"],
+    where,
+  })
 }
 
 function checkEdgeGates({ out }: RuleContext, stage: Fields, where: string): void {
@@ -115,6 +104,14 @@ function checkStage(context: RuleContext, { key, stage, path }: FlatStage): void
       "QualityLayer stage keys are lower-case kebab, 2 to 32 characters",
     )
   }
+  if (isRecord(stage.stages)) addDiag(out, "ql.nested", where, "a stage holds no stages of its own")
+  if (stage.extends !== undefined)
+    addDiag(
+      out,
+      "ql.nested",
+      where,
+      `nothing brings in ${String(stage.extends)}: write the stage here`,
+    )
   checkReferences(context, ext, where)
   checkRunner(context, ext, where)
   const promptExt = stagePromptOf(model, stage).ext

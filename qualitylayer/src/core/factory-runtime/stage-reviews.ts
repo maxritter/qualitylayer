@@ -22,6 +22,7 @@ import { advance } from "../task/machine.ts"
 import type { Task } from "../task/store.ts"
 import { skipReason } from "./conditions.ts"
 import type { ReducerEvent } from "./reducer.ts"
+import { holdsStage } from "./stage-findings.ts"
 import { lastReading, type Since, staysRead, stillFound } from "./stage-review-standing.ts"
 import { pinnedRunOf } from "./stage-text.ts"
 import { offWhere, switchedOff } from "./switched-off.ts"
@@ -113,10 +114,14 @@ function standingOf(
   run: ResolvedFactoryRun,
   attempt: StageAttemptRecord,
   review: FactoryReviewDef,
-  { digest, since }: { digest: string; since: Since },
+  { digest, since, goesBack }: { digest: string; since: Since; goesBack: boolean },
 ): ReviewStanding {
   const last = lastReading(run, review.id)
-  if (last?.record.candidateDigest === digest)
+  const handed = attempt.reviewAssignments?.findLast((each) => each.reviewId === review.id)
+  // Who still reads goes on reading while code moves, and one that was left is not asked for again.
+  const unanswered = handed !== undefined && !since.answered.has(handed.id)
+  const left = unanswered && last?.record.candidateDigest === handed.candidateDigest
+  if (last && (left || last.record.candidateDigest === digest))
     return { review, state: "settled", record: last.record }
   if (last && staysRead(last, review, since)) {
     const { record } = last
@@ -126,10 +131,14 @@ function standingOf(
     const reason = "Passed in an earlier round; only what failed is read again."
     return { review, state: "settled", record: carried ? { ...record, reason } : record }
   }
-  const assignment = attempt.reviewAssignments?.findLast(
-    (each) => each.reviewId === review.id && each.candidateDigest === digest,
-  )
-  return assignment ? { review, state: "at-work", assignment } : { review, state: "open" }
+  if (last && goesBack && last.attempt.attemptId === attempt.attemptId) {
+    // What it found goes back to be fixed now; its second look comes with the fix.
+    const record = stillFound(last, review, since)
+    if (holdsStage(review, record, since.left)) return { review, state: "settled", record }
+  }
+  return handed && (unanswered || handed.candidateDigest === digest)
+    ? { review, state: "at-work", assignment: handed }
+    : { review, state: "open" }
 }
 
 /** What this review found on code that changed before its stage could end: nobody was shown it yet. */
@@ -150,6 +159,7 @@ export function stageReviews(
   attempt: StageAttemptRecord,
   change: { files: readonly string[]; digest: string; since: Since },
 ): ReviewStanding[] {
+  const goesBack = stage.to.some(({ fact }) => fact === "reviews.blocking")
   return (stage.parallel ?? []).flatMap((id): ReviewStanding[] => {
     const review = run.pinnedSpec.reviews[id]
     if (!review) return []
@@ -168,7 +178,7 @@ export function stageReviews(
     // What a factory adds to Verify is read by helpers only.
     if (needsOtherFamily(review) && attempt.surface === "verify")
       return settled({ reason: noOtherFamily("none was available here") })
-    return [standingOf(run, attempt, review, change)]
+    return [standingOf(run, attempt, review, { ...change, goesBack })]
   })
 }
 

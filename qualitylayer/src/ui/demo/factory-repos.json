@@ -5,7 +5,7 @@
       "name": "acme-delivery",
       "description": "For features in this repository. The Plan shows every API change, and the code gets a clean-up, checks and two reviews before Verify.",
       "builtIn": false,
-      "contentDigest": "a0c984e15b4cb230473676f96e79f7ed03a13d3c2ba362b010b5c1fda616e344",
+      "contentDigest": "bc8d48f7cb69e3ac45d5fbb91dc80054394a2c392141c39a2c5773e494cf6719",
       "kind": "task",
       "taskTypes": ["feature", "bugfix"],
       "relDir": ".qualitylayer/factories/acme-delivery",
@@ -54,7 +54,7 @@
       "name": "acme-bugfix",
       "description": "For a bug in this repository. A failing test shows it first, then comes the smallest fix.",
       "builtIn": false,
-      "contentDigest": "df69dfc65410021d3476aade88addbbc7151624f504077836374babc21b06159",
+      "contentDigest": "afe16c1cd57f56d15ce2afba84fb42554e8317811ff1123bfb320ac937a5e9df",
       "kind": "task",
       "taskTypes": ["bugfix"],
       "relDir": ".qualitylayer/factories/acme-bugfix",
@@ -88,7 +88,7 @@
       "name": "API review",
       "description": "For a pull request that changes the public API. You get draft comments on every change that breaks a client.",
       "builtIn": false,
-      "contentDigest": "de256b792beec2f58e269f65566a28b8c046e9f7cf026cdfee1fcdda4c1478f3",
+      "contentDigest": "7b3558b3172e2c71ce5c0f058cca6ebbc75dc129c59ac336297c2333de186dcb",
       "kind": "review",
       "taskTypes": ["feature", "bugfix"],
       "relDir": ".qualitylayer/factories/api-review",
@@ -117,7 +117,7 @@
       "name": "Pull request watcher",
       "description": "Every hour, a report when one of your own open pull requests changed: what is new and what needs you. It only reads.",
       "builtIn": false,
-      "contentDigest": "0d23c21808580a96dccae63a7d586a4a72c8d180ec7eea13e4e340320602088f",
+      "contentDigest": "2c7a04aff3cdb939245ed1a3680bc84853030a18095d3f59af022da10f77824e",
       "kind": "automation",
       "taskTypes": ["feature", "bugfix"],
       "relDir": ".qualitylayer/factories/pr-watcher",
@@ -149,11 +149,6 @@
         "relDir": ".qualitylayer/factories/acme-delivery",
         "kind": "task",
         "taskTypes": ["feature", "bugfix"],
-        "workspace": {
-          "mode": "launch-choice",
-          "locked": false,
-          "branchTemplate": "{type}/{slug}"
-        },
         "repositories": [],
         "parameters": {
           "runSecurity": {
@@ -228,7 +223,6 @@
             "label": "Code review",
             "mode": "always",
             "worker": "reviewer",
-            "isolation": "auto",
             "familyConstraint": "any",
             "fallbackOtherwise": "fresh-session",
             "required": true,
@@ -247,7 +241,6 @@
               "is": true
             },
             "worker": "reviewer",
-            "isolation": "auto",
             "familyConstraint": "any",
             "fallbackOtherwise": "fresh-session",
             "required": true,
@@ -287,8 +280,8 @@
                   "final": false,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 62,
-                    "endLine": 64
+                    "startLine": 59,
+                    "endLine": 61
                   }
                 }
               },
@@ -301,8 +294,8 @@
                   "gate": "plan",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 66,
-                    "endLine": 68
+                    "startLine": 63,
+                    "endLine": 65
                   }
                 },
                 {
@@ -312,15 +305,14 @@
                   "gate": "plan",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 69,
-                    "endLine": 71
+                    "startLine": 66,
+                    "endLine": 68
                   }
                 }
               ],
               "surface": "plan",
               "stepProjection": "plan",
               "runner": "ql/local-cli",
-              "questions": "ask",
               "session": {
                 "start": "inherit",
                 "writes": "none"
@@ -337,8 +329,8 @@
               },
               "span": {
                 "file": "factory.yaml",
-                "startLine": 56,
-                "endLine": 75
+                "startLine": 53,
+                "endLine": 72
               }
             },
             "implement": {
@@ -357,7 +349,6 @@
               "surface": "build",
               "stepProjection": "implement",
               "runner": "ql/local-cli",
-              "questions": "off",
               "session": {
                 "start": "inherit",
                 "writes": "workspace"
@@ -374,8 +365,8 @@
               },
               "span": {
                 "file": "factory.yaml",
-                "startLine": 77,
-                "endLine": 82
+                "startLine": 74,
+                "endLine": 79
               }
             },
             "simplify": {
@@ -395,7 +386,6 @@
               "stepProjection": "implement",
               "icon": "sparkles",
               "runner": "ql/local-cli",
-              "questions": "off",
               "session": {
                 "start": "inherit",
                 "writes": "none"
@@ -407,8 +397,8 @@
               "memory": "read-only",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 84,
-                "endLine": 89
+                "startLine": 81,
+                "endLine": 86
               }
             },
             "checks": {
@@ -426,8 +416,8 @@
                   "fact": "suite.failed",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 96,
-                    "endLine": 98
+                    "startLine": 93,
+                    "endLine": 95
                   }
                 },
                 {
@@ -436,15 +426,14 @@
                   "fact": "suite.passed",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 99,
-                    "endLine": 101
+                    "startLine": 96,
+                    "endLine": 98
                   }
                 }
               ],
               "surface": "checks",
               "stepProjection": "verify",
               "runner": "ql/local-shell",
-              "questions": "off",
               "session": {
                 "start": "inherit",
                 "writes": "none"
@@ -457,8 +446,8 @@
               "suite": "pre-pr",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 91,
-                "endLine": 107
+                "startLine": 88,
+                "endLine": 104
               }
             },
             "reviews": {
@@ -476,8 +465,8 @@
                   "fact": "reviews.blocking",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 114,
-                    "endLine": 116
+                    "startLine": 111,
+                    "endLine": 113
                   }
                 },
                 {
@@ -486,15 +475,14 @@
                   "fact": "reviews.clear",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 117,
-                    "endLine": 119
+                    "startLine": 114,
+                    "endLine": 116
                   }
                 }
               ],
               "surface": "reviews",
               "stepProjection": "verify",
               "runner": "ql/local-cli",
-              "questions": "off",
               "session": {
                 "start": "inherit",
                 "writes": "none"
@@ -507,8 +495,8 @@
               "parallel": ["code", "security"],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 109,
-                "endLine": 124
+                "startLine": 106,
+                "endLine": 121
               }
             },
             "verify": {
@@ -526,8 +514,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 132,
-                    "endLine": 134
+                    "startLine": 129,
+                    "endLine": 131
                   }
                 },
                 "publish": {
@@ -540,8 +528,8 @@
                   "action": "pr.create",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 136,
-                    "endLine": 139
+                    "startLine": 133,
+                    "endLine": 136
                   }
                 }
               },
@@ -554,8 +542,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 141,
-                    "endLine": 143
+                    "startLine": 138,
+                    "endLine": 140
                   }
                 },
                 {
@@ -565,15 +553,14 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 144,
-                    "endLine": 146
+                    "startLine": 141,
+                    "endLine": 143
                   }
                 }
               ],
               "surface": "verify",
               "stepProjection": "verify",
               "runner": "ql/local-cli",
-              "questions": "off",
               "session": {
                 "start": "inherit",
                 "writes": "none"
@@ -591,8 +578,8 @@
               "suite": "pre-pr",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 126,
-                "endLine": 147
+                "startLine": 123,
+                "endLine": 144
               }
             }
           },
@@ -650,11 +637,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "a0c984e15b4cb230473676f96e79f7ed03a13d3c2ba362b010b5c1fda616e344",
+      "treeDigest": "bc8d48f7cb69e3ac45d5fbb91dc80054394a2c392141c39a2c5773e494cf6719",
       "files": {
         "factory.yaml": {
-          "content": "schemaVersion: \"0.2.0\"\nname: acme-delivery\ndescription: For features in this repository. The Plan shows every API change, and the code gets a clean-up, checks and two reviews before Verify.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  parameters:\n    runSecurity:\n      type: boolean\n      label: Security review\n      description: A separate agent also reviews inputs, access and secrets.\n      default: true\n      scope: task\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement }\n          - { use: qlty, required: true, onFail: loop-to-implement, onUnavailable: warn, with: { failOnNew: true } }\n          - { use: betterleaks, required: true, onFail: loop-to-implement, onUnavailable: warn }\n  reviews:\n    code:\n      component: ql/review/independent\n      label: Code review\n      mode: always\n      worker: reviewer\n      required: true\n      blocking: { severities: [critical, high] }\n    security:\n      component: ql/review/security\n      label: Security review\n      mode: always\n      when: { param: runSecurity, is: true }\n      worker: reviewer\n      required: true\n      blocking: { severities: [critical, high] }\n  pr:\n    forge: github\n    create: { gate: publish, confirm: per-run }\n    merge: never\n  triggers:\n    from: [new-task, board]\n    localActivation: required\n\nblueprint:\n  worker: builder\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Plan\n      worker: planner\n      prompt: { file: stages/plan.md }\n      outputs: The Plan with diagrams, mockups, the API changes and Done means.\n      gates:\n        plan:\n          prompt: Review the Plan before code starts.\n          outputs: Approve, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: You requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: You approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        page: pages/plan.md\n        memory: auto\n    implement:\n      displayName: Implement\n      worker: builder\n      prompt: { file: stages/implement.md }\n      outputs: The built change, with its tests.\n      to: simplify\n      x-qualitylayer: { surface: build, page: pages/implement.md, memory: auto }\n    simplify:\n      displayName: Simplify\n      worker: builder\n      prompt: { file: stages/simplify.md }\n      outputs: The same behavior in less code.\n      to: checks\n      x-qualitylayer: { surface: stage, icon: sparkles, memory: read-only }\n    checks:\n      displayName: Pre-PR Checks\n      worker: builder\n      prompt: { file: stages/checks.md }\n      outputs: A recorded result for every check.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: reviews\n          when: Every required check passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: pre-pr\n        loop: { maxRounds: 5, onBlocked: ask }\n        memory: \"off\"\n    reviews:\n      displayName: Parallel Reviews\n      worker: builder\n      prompt: { file: stages/reviews.md }\n      outputs: Findings with file and line, each fixed or answered.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: No blocking finding is left.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [code, security]\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: read-only\n    verify:\n      displayName: Verify & PR\n      worker: builder\n      prompt: { file: stages/verify.md }\n      outputs: Proof of each Done means point, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the change and the proof of each Done means point.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: You chose to open a pull request.\n          prompt: Show the repository, branch, commits, title and description.\n          outputs: Commit, push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: You asked for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer: { surface: verify, page: pages/verify.md, suite: pre-pr, memory: auto }\n",
-          "sha256": "bffe26fb01b46b6f166ef02fac1a713712438329b2d779f1c5955898dc8f6133"
+          "content": "schemaVersion: \"0.2.0\"\nname: acme-delivery\ndescription: For features in this repository. The Plan shows every API change, and the code gets a clean-up, checks and two reviews before Verify.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  parameters:\n    runSecurity:\n      type: boolean\n      label: Security review\n      description: A separate agent also reviews inputs, access and secrets.\n      default: true\n      scope: task\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement }\n          - { use: qlty, required: true, onFail: loop-to-implement, onUnavailable: warn, with: { failOnNew: true } }\n          - { use: betterleaks, required: true, onFail: loop-to-implement, onUnavailable: warn }\n  reviews:\n    code:\n      component: ql/review/independent\n      label: Code review\n      mode: always\n      worker: reviewer\n      required: true\n      blocking: { severities: [critical, high] }\n    security:\n      component: ql/review/security\n      label: Security review\n      mode: always\n      when: { param: runSecurity, is: true }\n      worker: reviewer\n      required: true\n      blocking: { severities: [critical, high] }\n  pr:\n    forge: github\n    create: { gate: publish, confirm: per-run }\n    merge: never\n\nblueprint:\n  worker: builder\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Plan\n      worker: planner\n      prompt: { file: stages/plan.md }\n      outputs: The Plan with diagrams, mockups, the API changes and Done means.\n      gates:\n        plan:\n          prompt: Review the Plan before code starts.\n          outputs: Approve, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: You requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: You approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        page: pages/plan.md\n        memory: auto\n    implement:\n      displayName: Implement\n      worker: builder\n      prompt: { file: stages/implement.md }\n      outputs: The built change, with its tests.\n      to: simplify\n      x-qualitylayer: { surface: build, page: pages/implement.md, memory: auto }\n    simplify:\n      displayName: Simplify\n      worker: builder\n      prompt: { file: stages/simplify.md }\n      outputs: The same behavior in less code.\n      to: checks\n      x-qualitylayer: { surface: stage, icon: sparkles, memory: read-only }\n    checks:\n      displayName: Pre-PR Checks\n      worker: builder\n      prompt: { file: stages/checks.md }\n      outputs: A recorded result for every check.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: reviews\n          when: Every required check passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: pre-pr\n        loop: { maxRounds: 5, onBlocked: ask }\n        memory: \"off\"\n    reviews:\n      displayName: Parallel Reviews\n      worker: builder\n      prompt: { file: stages/reviews.md }\n      outputs: Findings with file and line, each fixed or answered.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: No blocking finding is left.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [code, security]\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: read-only\n    verify:\n      displayName: Verify & PR\n      worker: builder\n      prompt: { file: stages/verify.md }\n      outputs: Proof of each Done means point, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the change and the proof of each Done means point.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: You chose to open a pull request.\n          prompt: Show the repository, branch, commits, title and description.\n          outputs: Commit, push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: You asked for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer: { surface: verify, page: pages/verify.md, suite: pre-pr, memory: auto }\n",
+          "sha256": "852027d792e28b5ac5cccb46fd8f4c33c6cde86b6a0524a57d89cfd0f764986a"
         },
         "pages/implement.md": {
           "content": "# Implement\n\n## How to try it (steps)\n\nCommands from a clean checkout.\n\n## Where to look first (files)\n\nAt most five, the ones that carry the change.\n\n## Decided while building\n",
@@ -717,11 +704,6 @@
         "relDir": ".qualitylayer/factories/acme-bugfix",
         "kind": "task",
         "taskTypes": ["bugfix"],
-        "workspace": {
-          "mode": "launch-choice",
-          "locked": false,
-          "branchTemplate": "{type}/{slug}"
-        },
         "repositories": [],
         "parameters": {},
         "suites": {
@@ -792,8 +774,8 @@
                   "final": false,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 39,
-                    "endLine": 41
+                    "startLine": 36,
+                    "endLine": 38
                   }
                 }
               },
@@ -806,8 +788,8 @@
                   "gate": "repro",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 43,
-                    "endLine": 45
+                    "startLine": 40,
+                    "endLine": 42
                   }
                 },
                 {
@@ -817,8 +799,8 @@
                   "gate": "repro",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 46,
-                    "endLine": 48
+                    "startLine": 43,
+                    "endLine": 45
                   }
                 }
               ],
@@ -826,7 +808,6 @@
               "stepProjection": "implement",
               "icon": "bug-play",
               "runner": "ql/local-cli",
-              "questions": "off",
               "session": {
                 "start": "inherit",
                 "writes": "none"
@@ -838,8 +819,8 @@
               "memory": "auto",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 33,
-                "endLine": 49
+                "startLine": 30,
+                "endLine": 46
               }
             },
             "fix": {
@@ -858,7 +839,6 @@
               "surface": "build",
               "stepProjection": "implement",
               "runner": "ql/local-cli",
-              "questions": "off",
               "session": {
                 "start": "inherit",
                 "writes": "workspace"
@@ -870,8 +850,8 @@
               "memory": "auto",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 51,
-                "endLine": 56
+                "startLine": 48,
+                "endLine": 53
               }
             },
             "verify": {
@@ -889,8 +869,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 64,
-                    "endLine": 66
+                    "startLine": 61,
+                    "endLine": 63
                   }
                 },
                 "publish": {
@@ -903,8 +883,8 @@
                   "action": "pr.create",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 68,
-                    "endLine": 71
+                    "startLine": 65,
+                    "endLine": 68
                   }
                 }
               },
@@ -917,8 +897,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 73,
-                    "endLine": 75
+                    "startLine": 70,
+                    "endLine": 72
                   }
                 },
                 {
@@ -928,15 +908,14 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 76,
-                    "endLine": 78
+                    "startLine": 73,
+                    "endLine": 75
                   }
                 }
               ],
               "surface": "verify",
               "stepProjection": "verify",
               "runner": "ql/local-cli",
-              "questions": "off",
               "session": {
                 "start": "inherit",
                 "writes": "none"
@@ -949,8 +928,8 @@
               "suite": "pre-pr",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 58,
-                "endLine": 79
+                "startLine": 55,
+                "endLine": 76
               }
             }
           },
@@ -973,11 +952,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "df69dfc65410021d3476aade88addbbc7151624f504077836374babc21b06159",
+      "treeDigest": "afe16c1cd57f56d15ce2afba84fb42554e8317811ff1123bfb320ac937a5e9df",
       "files": {
         "factory.yaml": {
-          "content": "schemaVersion: \"0.2.0\"\nname: acme-bugfix\ndescription: For a bug in this repository. A failing test shows it first, then comes the smallest fix.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  taskTypes: [bugfix]\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement }\n          - { use: betterleaks, required: true, onFail: loop-to-implement, onUnavailable: warn }\n  pr:\n    forge: github\n    create: { gate: publish, confirm: per-run }\n    merge: never\n  triggers:\n    from: [new-task, board]\n    localActivation: required\n\nblueprint:\n  worker: builder\n  start:\n    to: reproduce\n  stages:\n    reproduce:\n      displayName: Reproduce\n      worker: builder\n      prompt: { file: stages/reproduce.md }\n      outputs: A test that fails because of the bug.\n      gates:\n        repro:\n          prompt: Review the failing test. No code has changed yet.\n          outputs: Confirm it, or correct it.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: reproduce\n          when: You corrected the reproduction.\n          x-qualitylayer: { fact: gate.changes-requested, gate: repro }\n        - stage: fix\n          when: You confirmed the reproduction.\n          x-qualitylayer: { fact: gate.approved, gate: repro }\n      x-qualitylayer: { surface: stage, icon: bug-play, memory: auto }\n    fix:\n      displayName: Fix\n      worker: builder\n      prompt: { file: stages/fix.md }\n      outputs: The smallest fix, with the test green.\n      to: verify\n      x-qualitylayer: { surface: build, memory: auto }\n    verify:\n      displayName: Verify & PR\n      worker: builder\n      prompt: { file: stages/verify.md }\n      outputs: The test red before and green after, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the fix and its proof.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: You chose to open a pull request.\n          prompt: Show the repository, branch, commits, title and description.\n          outputs: Commit, push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: fix\n          when: You asked for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer: { surface: verify, suite: pre-pr, memory: auto }\n",
-          "sha256": "42efaf5a6be086d460e78c738fa33be531093ccf1ac245105d6faba116d5b5ba"
+          "content": "schemaVersion: \"0.2.0\"\nname: acme-bugfix\ndescription: For a bug in this repository. A failing test shows it first, then comes the smallest fix.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  taskTypes: [bugfix]\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement }\n          - { use: betterleaks, required: true, onFail: loop-to-implement, onUnavailable: warn }\n  pr:\n    forge: github\n    create: { gate: publish, confirm: per-run }\n    merge: never\n\nblueprint:\n  worker: builder\n  start:\n    to: reproduce\n  stages:\n    reproduce:\n      displayName: Reproduce\n      worker: builder\n      prompt: { file: stages/reproduce.md }\n      outputs: A test that fails because of the bug.\n      gates:\n        repro:\n          prompt: Review the failing test. No code has changed yet.\n          outputs: Confirm it, or correct it.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: reproduce\n          when: You corrected the reproduction.\n          x-qualitylayer: { fact: gate.changes-requested, gate: repro }\n        - stage: fix\n          when: You confirmed the reproduction.\n          x-qualitylayer: { fact: gate.approved, gate: repro }\n      x-qualitylayer: { surface: stage, icon: bug-play, memory: auto }\n    fix:\n      displayName: Fix\n      worker: builder\n      prompt: { file: stages/fix.md }\n      outputs: The smallest fix, with the test green.\n      to: verify\n      x-qualitylayer: { surface: build, memory: auto }\n    verify:\n      displayName: Verify & PR\n      worker: builder\n      prompt: { file: stages/verify.md }\n      outputs: The test red before and green after, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the fix and its proof.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: You chose to open a pull request.\n          prompt: Show the repository, branch, commits, title and description.\n          outputs: Commit, push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: fix\n          when: You asked for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer: { surface: verify, suite: pre-pr, memory: auto }\n",
+          "sha256": "9579b2af26be4b4055ee0514da2483be2b39216422f7b7493cde7fe47fb2c01d"
         },
         "stages/fix.md": {
           "content": "# Fix\n\nFind the root cause and make the smallest fix that turns the test green.\n",
@@ -1008,11 +987,6 @@
         "relDir": ".qualitylayer/factories/api-review",
         "kind": "review",
         "taskTypes": ["feature", "bugfix"],
-        "workspace": {
-          "mode": "launch-choice",
-          "locked": false,
-          "branchTemplate": "{type}/{slug}"
-        },
         "repositories": [],
         "parameters": {},
         "suites": {},
@@ -1024,7 +998,6 @@
             "label": "Breaking changes",
             "mode": "always",
             "worker": "reviewer",
-            "isolation": "auto",
             "familyConstraint": "any",
             "fallbackOtherwise": "fresh-session",
             "required": true,
@@ -1059,15 +1032,14 @@
                   "fact": "always",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 36,
-                    "endLine": 38
+                    "startLine": 33,
+                    "endLine": 35
                   }
                 }
               ],
               "surface": "reviews",
               "stepProjection": "verify",
               "runner": "ql/local-cli",
-              "questions": "off",
               "session": {
                 "start": "inherit",
                 "writes": "none"
@@ -1080,8 +1052,8 @@
               "parallel": ["api"],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 31,
-                "endLine": 42
+                "startLine": 28,
+                "endLine": 39
               }
             },
             "findings": {
@@ -1099,8 +1071,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 50,
-                    "endLine": 52
+                    "startLine": 47,
+                    "endLine": 49
                   }
                 }
               },
@@ -1113,8 +1085,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 54,
-                    "endLine": 56
+                    "startLine": 51,
+                    "endLine": 53
                   }
                 },
                 {
@@ -1124,8 +1096,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 57,
-                    "endLine": 59
+                    "startLine": 54,
+                    "endLine": 56
                   }
                 }
               ],
@@ -1133,7 +1105,6 @@
               "stepProjection": "verify",
               "icon": "message-square-code",
               "runner": "ql/local-cli",
-              "questions": "off",
               "session": {
                 "start": "inherit",
                 "writes": "none"
@@ -1145,8 +1116,8 @@
               "memory": "read-only",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 44,
-                "endLine": 60
+                "startLine": 41,
+                "endLine": 57
               }
             }
           },
@@ -1184,11 +1155,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "de256b792beec2f58e269f65566a28b8c046e9f7cf026cdfee1fcdda4c1478f3",
+      "treeDigest": "7b3558b3172e2c71ce5c0f058cca6ebbc75dc129c59ac336297c2333de186dcb",
       "files": {
         "factory.yaml": {
-          "content": "schemaVersion: \"0.2.0\"\nname: API review\ndescription: For a pull request that changes the public API. You get draft comments on every change that breaks a client.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: review\n  reviews:\n    api:\n      component: ql/review/api-breaking\n      label: Breaking changes\n      mode: always\n      worker: reviewer\n      required: true\n  pr:\n    forge: github\n    merge: never\n  triggers:\n    from: [new-task, board]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: reviews\n  stages:\n    reviews:\n      displayName: API Review\n      worker: lead\n      prompt: { file: stages/reviews.md }\n      outputs: Every breaking change with its file and line.\n      to:\n        - stage: findings\n          when: The review ran.\n          x-qualitylayer: { fact: always }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [api]\n        memory: read-only\n    findings:\n      displayName: Draft Comments\n      worker: lead\n      prompt: { file: stages/findings.md }\n      outputs: Inline comments on the changed lines, all as drafts.\n      gates:\n        final:\n          prompt: Review the drafts together.\n          outputs: Confirm the drafts, or ask for changes.\n          x-qualitylayer: { kind: approve, final: true }\n      to:\n        - stage: findings\n          when: You asked for changes to the drafts.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You confirmed the drafts.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer: { surface: stage, icon: message-square-code, questions: \"off\", memory: read-only }\n",
-          "sha256": "fc30bc85a936067bb30896dba751a68168c8effbd95816519fda65fa302da4cf"
+          "content": "schemaVersion: \"0.2.0\"\nname: API review\ndescription: For a pull request that changes the public API. You get draft comments on every change that breaks a client.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: review\n  reviews:\n    api:\n      component: ql/review/api-breaking\n      label: Breaking changes\n      mode: always\n      worker: reviewer\n      required: true\n  pr:\n    forge: github\n    merge: never\n\nblueprint:\n  worker: lead\n  start:\n    to: reviews\n  stages:\n    reviews:\n      displayName: API Review\n      worker: lead\n      prompt: { file: stages/reviews.md }\n      outputs: Every breaking change with its file and line.\n      to:\n        - stage: findings\n          when: The review ran.\n          x-qualitylayer: { fact: always }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [api]\n        memory: read-only\n    findings:\n      displayName: Draft Comments\n      worker: lead\n      prompt: { file: stages/findings.md }\n      outputs: Inline comments on the changed lines, all as drafts.\n      gates:\n        final:\n          prompt: Review the drafts together.\n          outputs: Confirm the drafts, or ask for changes.\n          x-qualitylayer: { kind: approve, final: true }\n      to:\n        - stage: findings\n          when: You asked for changes to the drafts.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You confirmed the drafts.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer: { surface: stage, icon: message-square-code, memory: read-only }\n",
+          "sha256": "7fb40d76ad8055b21e14cc2d834f6b7ec27be47e30491e812e51f07338eb1adf"
         },
         "stages/findings.md": {
           "content": "# Draft Comments\n\nCheck each finding in the code and draft it as an inline comment on its line. Nothing is posted.\n",
@@ -1219,11 +1190,6 @@
         "relDir": ".qualitylayer/factories/pr-watcher",
         "kind": "automation",
         "taskTypes": ["feature", "bugfix"],
-        "workspace": {
-          "mode": "launch-choice",
-          "locked": false,
-          "branchTemplate": "{type}/{slug}"
-        },
         "repositories": [],
         "parameters": {},
         "suites": {},
@@ -1254,7 +1220,6 @@
               "stepProjection": "implement",
               "icon": "git-pull-request",
               "runner": "ql/local-cli",
-              "questions": "off",
               "session": {
                 "start": "inherit",
                 "writes": "none"
@@ -1266,8 +1231,8 @@
               "memory": "read-only",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 25,
-                "endLine": 31
+                "startLine": 23,
+                "endLine": 29
               }
             }
           },
@@ -1321,15 +1286,15 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "0d23c21808580a96dccae63a7d586a4a72c8d180ec7eea13e4e340320602088f",
+      "treeDigest": "2c7a04aff3cdb939245ed1a3680bc84853030a18095d3f59af022da10f77824e",
       "files": {
         "automations/open-pull-requests/automation.md": {
           "content": "---\ndisplayName: Report on my pull requests\nenabled: true\nstage: triage\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      name: hourly\n      cron: \"13 * * * *\"\nx-qualitylayer:\n  enabledLocally: false\n  missed: coalesce\n  overlap: skip\n  pullRequests: authored-by-me\n  dispatchMode: run-log\n  delta: { heads: true, comments: true, builds: true, approvals: true }\n---\n\nAt minute 13 of every hour (UTC), compare your open pull requests with the last check. When nothing changed, no agent starts.\n",
           "sha256": "50ebb16b4ecb139743256b8d2d2db435c603a122f8c5b95d66ffbd2d25b9e255"
         },
         "factory.yaml": {
-          "content": "schemaVersion: \"0.2.0\"\nname: Pull request watcher\ndescription: \"Every hour, a report when one of your own open pull requests changed: what is new and what needs you. It only reads.\"\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: automation\n  triggers:\n    from: []\n    localActivation: required\n    missed: coalesce\n    overlap: skip\n    minPlanLeftPercent: 10\n    dispatchMode: run-log\n\nblueprint:\n  worker: reader\n  start:\n    to: triage\n  stages:\n    triage:\n      displayName: Triage\n      worker: reader\n      prompt: { file: stages/triage.md }\n      inputs: Your open pull requests that changed since the last check.\n      outputs: One line per pull request with what changed and what needs you.\n      to: end\n      x-qualitylayer: { surface: stage, icon: git-pull-request, questions: \"off\", memory: read-only }\n",
-          "sha256": "89d226f56a4a4c18776d13a8ff99082c8d13d0ebde429035dd21430fd167fa96"
+          "content": "schemaVersion: \"0.2.0\"\nname: Pull request watcher\ndescription: \"Every hour, a report when one of your own open pull requests changed: what is new and what needs you. It only reads.\"\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: automation\n  triggers:\n    missed: coalesce\n    overlap: skip\n    minPlanLeftPercent: 10\n    dispatchMode: run-log\n\nblueprint:\n  worker: reader\n  start:\n    to: triage\n  stages:\n    triage:\n      displayName: Triage\n      worker: reader\n      prompt: { file: stages/triage.md }\n      inputs: Your open pull requests that changed since the last check.\n      outputs: One line per pull request with what changed and what needs you.\n      to: end\n      x-qualitylayer: { surface: stage, icon: git-pull-request, memory: read-only }\n",
+          "sha256": "76984ceb38391e5b0887c338e0211d1ea000a21b1b8f2f853acc7bb56ac3f5fd"
         },
         "stages/triage.md": {
           "content": "# Triage\n\nFor each pull request that changed, say in one line what changed and what it needs from the person: a red build, requested changes, a comment without an answer, or an approval that makes it ready to merge.\n\nRead only. Push, post and merge nothing.\n",

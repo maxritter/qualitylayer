@@ -1,6 +1,6 @@
 import { agentIdOf, shellStatus } from "../core/interaction-shell/status.ts"
 import { stoppedReason } from "../core/run/contracts.ts"
-import { drawsPage } from "../core/stop/drawing.ts"
+import { agentsHold } from "../core/stop/drawing.ts"
 import type { TaskSummary } from "./api.ts"
 import { askingYou, autonomous, type ForYouItem, forYouIn } from "./model.ts"
 import { type ManagedRunGroups, projectBuildGroups } from "./run-attention-groups.ts"
@@ -24,7 +24,7 @@ function hasOpenTaskNeeds(task: TaskSummary): boolean {
 
 /** The person's own decision or answer waits: it comes before what became of the agent. */
 export function explicitAttention(task: TaskSummary): boolean {
-  if (autonomous(task) || drawsPage(task, Date.now())) return false
+  if (autonomous(task) || agentsHold(task, Date.now())) return false
   if (hasOpenTaskNeeds(task)) return true
   return task.gate?.decision === "pending" && !task.gate.settled
 }

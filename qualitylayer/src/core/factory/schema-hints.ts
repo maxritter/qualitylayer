@@ -42,7 +42,7 @@ function unknownPropertyHint({ path, params, command }: Violation): string {
   const property = String(params.additionalProperty ?? params.unevaluatedProperty ?? "")
   return (
     UNKNOWN_PROPERTY_HINTS.get(property) ??
-    `Remove unknown property "${property}" at ${path} (inspect allowed keys with \`${command}\`).`
+    `Correct or remove "${property}" at ${path} (inspect allowed keys with \`${command}\`).`
   )
 }
 
@@ -94,6 +94,7 @@ function constantHint({ path, params }: Violation): string {
 
 const typeHint = ({ path, params, command }: Violation): string =>
   byPathEnd(path, [
+    ["/parallel", "List the reviews the stage hands out, such as `parallel: [code]`."],
     [
       "/start",
       `OFS requires \`start: { to: <stage-id> }\` (or \`to: [{ stage: <id>, when: ... }]\`).`,

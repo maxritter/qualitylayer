@@ -427,10 +427,8 @@ function plan(story: DemoStory, bug: boolean): string {
   })
 }
 
-const build = (id: string, { title, slices, ticked, said = [], files = [] }: DemoStory): string =>
-  id === "audit"
-    ? AUDIT_BUILD
-    : buildText(title, { slices, ticked, said, files: files.map(([path]) => path) })
+const build = (id: string, { title, slices, ticked, said = [] }: DemoStory): string =>
+  id === "audit" ? AUDIT_BUILD : buildText(title, { slices, ticked, said })
 
 const result = (id: string, { title, problem, summary = "", reviewed }: DemoStory): string =>
   resultText(title, {
@@ -441,7 +439,7 @@ const result = (id: string, { title, problem, summary = "", reviewed }: DemoStor
       ...PROJECT_CHECKS.map((command) => `\`${command}\`: passed`),
       "Betterleaks: nothing found",
       "OpenGrep: nothing found",
-      ...(reviewed ? ["Fresh reviewer: found something open"] : []),
+      ...(reviewed ? ["Independent review: found something open"] : []),
     ],
   })
 

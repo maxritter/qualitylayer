@@ -99,16 +99,8 @@ function checkPublishGates(
   }
 }
 
-function checkAutomationFactory({ model, root, kind, out }: RuleContext): void {
+function checkAutomationFactory({ model, kind, out }: RuleContext): void {
   if (kind !== "automation") return
-  if (listOf(recordOrEmpty(root.triggers).from).length > 0) {
-    addDiag(
-      out,
-      "ql.automation",
-      `factory.yaml#/${EXT}/triggers`,
-      "an automation factory is not started by hand",
-    )
-  }
   if (Object.keys(model.automations).length === 0) {
     addDiag(out, "ql.automation", "automations/", "an automation factory needs an automation")
   }
@@ -123,9 +115,7 @@ function checkRound({ model, root, stages, out }: RuleContext): void {
       ? `a trigger cannot start a ${surface} stage`
       : listOf(parallel).length > 0
         ? "a stage a trigger starts hands out no reviews"
-        : isRecord(stage.stages)
-          ? "a stage a trigger starts holds no stages of its own"
-          : null
+        : null
     if (why !== null) addDiag(out, "ql.round", `factory.yaml#${path}`, why)
   }
 }

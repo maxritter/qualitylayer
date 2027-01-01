@@ -18,9 +18,6 @@ x-qualitylayer:
   pr:
     forge: github
     merge: never
-  triggers:
-    from: [new-task, board]
-    localActivation: required
 
 blueprint:
   worker: lead
@@ -57,4 +54,4 @@ blueprint:
         - stage: end
           when: You confirmed the drafts.
           x-qualitylayer: { fact: gate.approved, gate: final }
-      x-qualitylayer: { surface: stage, icon: message-square-code, questions: "off", memory: read-only }
+      x-qualitylayer: { surface: stage, icon: message-square-code, memory: read-only }

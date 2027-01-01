@@ -131,6 +131,7 @@
     color: var(--ql-danger);
   }
   .stop-decided,
+  .stop-found,
   .stop-comments {
     margin: 0;
     padding: 0;

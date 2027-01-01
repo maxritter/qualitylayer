@@ -20,17 +20,17 @@ export const blockName = (ref: string): string =>
 export const roleName = (id: string): string => humanizeKey(blockId(id))
 
 /** A stage no agent runs: QualityLayer runs its commands itself. */
-export const runsWithoutAgent = (stage: Pick<FactoryStageDef, "runner" | "usesOverride">) =>
-  stage.runner === "ql/local-shell" && !stage.usesOverride
+export const runsWithoutAgent = (stage: Pick<FactoryStageDef, "runner">) =>
+  stage.runner === "ql/local-shell"
 
 /** Who runs a stage, by the role Settings › Models names: a worker of the factory's own has one too. */
 export const stageRunner = (
-  stage: Pick<FactoryStageDef, "runner" | "usesOverride" | "worker">,
+  stage: Pick<FactoryStageDef, "runner" | "worker">,
   workers: FactorySpec["workers"],
 ): string =>
   runsWithoutAgent(stage)
     ? "QualityLayer, no agent"
-    : roleName(stage.usesOverride ?? ownValue(workers, stage.worker)?.uses ?? stage.worker)
+    : roleName(ownValue(workers, stage.worker)?.uses ?? stage.worker)
 
 /** What a stage does or hands over, in the factory's own sentence. */
 export const stageLine = (

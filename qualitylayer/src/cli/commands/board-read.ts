@@ -67,7 +67,8 @@ export async function readBoard({ ctx, repo, id, flags, typed }: CardCall, op: s
   if (op === "activity") return ok({ revision: state.revision, activity: state.activity })
   const waits = waitingFor(state)
   selectCards(state, op, id, flags as Record<string, string>)
-  return { ok: true as const, data: state, terminalText: boardLines(state, waits, typed) }
+  const { activity: _events, ...listed } = state
+  return { ok: true as const, data: listed, terminalText: boardLines(state, waits, typed) }
 }
 
 /** `board next`: the idea to go on with, and how; it reads only, also while starts are paused. */

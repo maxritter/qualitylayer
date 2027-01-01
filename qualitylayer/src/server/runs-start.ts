@@ -12,6 +12,7 @@ import { acquireRunLeases, runTaskLeaseKey } from "../core/run/lease.ts"
 import { identityState, readRun, runDir, setLaunchPhase, updateRun } from "../core/run/registry.ts"
 import { allocatePlanningTask } from "../core/run/start-task.ts"
 import { nativeWorktree } from "../core/run/worktree.ts"
+import { setUpWorktree } from "../core/run/worktree-setup.ts"
 import { designPrompt } from "../core/share/task-design.ts"
 import { VERSION } from "../core/version.ts"
 import type { Ctx } from "../ctx.ts"
@@ -130,6 +131,8 @@ async function prepareWorkspacesAndTask(ctx: Ctx, prep: WorkspacePrep): Promise<
     })
     prep.recorded?.(active)
   }
+  // It may take minutes: whoever asked for the start hears of the run first.
+  await setUpWorktree(ctx, active.id, context, () => prep.recorded?.(active))
   return active
 }
 
@@ -229,7 +232,6 @@ export async function startAgentRun(
       ? launchDiagnostic(current.agent, VERSION)
       : null
     try {
-      const deadline = Date.now() + 10_000
       current = await prepareWorkspacesAndTask(ctx, {
         run,
         current,
@@ -242,7 +244,7 @@ export async function startAgentRun(
       })
       const ready = await launchAndAwaitHost(ctx, current, input, context, {
         nowConfig: locked.nowConfig,
-        deadline,
+        deadline: Date.now() + 10_000,
         diagnostic,
         recorded: options.recorded,
       })

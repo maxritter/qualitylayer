@@ -10,11 +10,8 @@ workerDefaults:
 x-qualitylayer:
   profile: 1
   kind: task
-  category: Security
   icon: shield-half
   taskTypes: [feature, bugfix]
-  permissions:
-    unattendedMax: own
   parameters:
     securityScans:
       type: enum
@@ -63,7 +60,6 @@ x-qualitylayer:
       mode: always
       when: { param: blockOnMedium, is: false }
       worker: security-reviewer
-      isolation: read-only-copy
       required: true
       fallback: { otherwise: fresh-session }
       blocking: { severities: [critical, high] }
@@ -73,7 +69,6 @@ x-qualitylayer:
       mode: always
       when: { param: blockOnMedium, is: true }
       worker: security-reviewer
-      isolation: read-only-copy
       required: true
       fallback: { otherwise: fresh-session }
       blocking: { severities: [critical, high, medium] }
@@ -106,20 +101,10 @@ x-qualitylayer:
   pr:
     forge: github
     mode: { param: pullRequest }
-    autoMerge: never
     merge: never
     writing: { maxWords: 300, firstPerson: true, noEmDash: true }
-    text:
-      checksSummary: one-line-per-check
-    requires:
-      suites: [security]
-      reviews: [audit, audit-strict]
-      finalTree: true
     create: { gate: publish, confirm: per-run }
-    watch: { mode: true, wake: true }
-  triggers:
-    from: [new-task, board, issue-link]
-    localActivation: required
+    watch: { mode: true }
 
 blueprint:
   worker: lead
@@ -145,8 +130,6 @@ blueprint:
           x-qualitylayer: { fact: gate.approved, gate: plan }
       x-qualitylayer:
         surface: plan
-        uses: ql/planner
-        questions: ask
         memory: auto
         sections:
           - { component: ql/plan/threat-matrix, after: approach }
@@ -193,7 +176,6 @@ blueprint:
       x-qualitylayer:
         surface: reviews
         parallel: [security, security-strict, audit, audit-strict]
-        concurrency: { max: 3 }
         memory: read-only
     verify:
       displayName: Human Security Sign-Off

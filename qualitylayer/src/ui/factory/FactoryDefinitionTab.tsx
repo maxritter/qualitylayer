@@ -4,6 +4,7 @@
 import {
   BlocksIcon,
   BotIcon,
+  CheckIcon,
   CopyIcon,
   LockIcon,
   type LucideIcon,
@@ -29,6 +30,12 @@ export type FactoryDefinitionTabProps = {
   selectedFile: string
   fileContent: string
   fileLoading: boolean
+  /** The person's own text of this file, until it is saved. */
+  edited: string | undefined
+  saving: boolean
+  /** Null takes the text back. */
+  onEdit: (text: string | null) => void
+  onSave: () => Promise<void>
   components: readonly ComponentDescriptor[]
   componentsApi: ComponentBrowserApi
   renderComponent?: (section: ComponentSectionView) => ReactElement | null
@@ -175,6 +182,10 @@ type FileViewProps = Pick<
   | "selectedFile"
   | "fileContent"
   | "fileLoading"
+  | "edited"
+  | "saving"
+  | "onEdit"
+  | "onSave"
   | "onRevealInBlueprint"
   | "onCopyOrEject"
   | "onAsk"
@@ -185,11 +196,17 @@ function FileView({
   selectedFile,
   fileContent,
   fileLoading,
+  edited,
+  saving,
+  onEdit,
+  onSave,
   onRevealInBlueprint,
   onCopyOrEject,
   onAsk,
 }: FileViewProps) {
   const revealTarget = stageIdForFile(spec, selectedFile)
+  // factory.yaml has its own editor, which checks it, beside the drawing.
+  const editable = !spec.builtIn && selectedFile !== "factory.yaml"
   return (
     <>
       <div className="fac-yaml-bar">
@@ -216,20 +233,32 @@ function FileView({
             <BotIcon size={12} aria-hidden="true" />
             <span>{spec.builtIn ? "Adapt with agent" : "Refine with agent"}</span>
           </Button>
+          {edited === undefined ? null : (
+            <>
+              <Button size="xs" variant="outline" disabled={saving} onClick={() => onEdit(null)}>
+                Discard
+              </Button>
+              <Button size="xs" disabled={saving} onClick={() => void onSave()}>
+                <CheckIcon size={13} aria-hidden="true" />
+                <span>{saving ? "Saving…" : "Save"}</span>
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
       {fileLoading ? (
         <div className="fac-empty">Loading {selectedFile}…</div>
       ) : (
-        // A read-only text field is natively focusable, so keyboard users scroll and select the file.
+        // A text field is natively focusable, so keyboard users scroll and select a read-only file too.
         <textarea
           className="fac-def-code"
           aria-label={selectedFile}
           tabIndex={0}
-          readOnly
+          readOnly={!editable || saving}
           spellCheck={false}
-          value={fileContent || "(empty file)"}
+          value={edited ?? (fileContent || (editable ? "" : "(empty file)"))}
+          onChange={(event) => onEdit(event.target.value)}
         />
       )}
     </>

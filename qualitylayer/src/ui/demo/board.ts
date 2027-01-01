@@ -13,7 +13,8 @@ function nextToPlan(board: BoardState): BoardCard | undefined {
     board.cards.filter((entry) => entry.state === "shipped").map((entry) => entry.id),
   )
   return board.cards.find(
-    (entry) => entry.state === "scheduled" && (!entry.dependsOn || shipped.has(entry.dependsOn)),
+    (entry) =>
+      entry.state === "scheduled" && (entry.dependsOn ?? []).every((id) => shipped.has(id)),
   )
 }
 

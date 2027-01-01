@@ -7,6 +7,8 @@ import { drawsPage } from "../../../core/stop/drawing.ts"
 import type { Api, DocSections, TaskDetail } from "../../api.ts"
 import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
 import { editHint } from "../../artifact/edit/edit-notes.ts"
+import { agentInfo } from "../../model-core.ts"
+import { approvesOutside } from "../../outside.ts"
 import { openReviewWorkspace } from "../../review-workspace/open.ts"
 import { useBarEditing } from "../../shell/bar-slots.tsx"
 import { finalApproved } from "../../shell/lines.ts"
@@ -31,6 +33,7 @@ import { IN_LINES } from "./plain-document.ts"
 import { StopCompare } from "./StopCompare.tsx"
 import { StopDocument } from "./StopDocument.tsx"
 import { StopFactsLine } from "./StopFactsLine.tsx"
+import { DecidedList } from "./StopLines.tsx"
 import { StopPageLines } from "./StopPageLines.tsx"
 import type { DrawTools, ShownPage } from "./StopTools.tsx"
 import { useSavePage } from "./save-page.tsx"
@@ -169,7 +172,8 @@ function OwnStage({ props, stop, place }: Part & { place: FactoryPlace }) {
 
 /** Under the drawn page its results; without one, the document that says the same. */
 function UnderPage({ props, stop }: Part) {
-  const { proof, drawn, editing } = stop
+  const { drawn, editing } = stop
+  const proof = stop.held ? [] : stop.proof
   // The variations stand in the page's place, also while the page behind them is read again.
   if (editing.aside) return null
   if (stop.shown !== null)
@@ -209,6 +213,29 @@ function UnderPage({ props, stop }: Part) {
   )
 }
 
+/** The person's own answers, open under the Plan they approve: what it rests on is theirs to check. */
+function YouDecided({ props, stop }: Part) {
+  const { task, view, decided, live } = props
+  if (view.surface !== "plan" || decided.length === 0 || stop.editing.aside) return null
+  const column = stop.shown === null ? null : (stop.drawn?.column ?? null)
+  return (
+    <section
+      className="stop-proof-section bh"
+      data-testid="decided-with-you"
+      aria-label="You decided"
+      style={column === null ? undefined : { marginLeft: column.left, maxWidth: column.width }}
+    >
+      <h2>You decided</h2>
+      <DecidedList
+        rows={decided}
+        taskId={task.id}
+        who={agentInfo(task.session?.agent).name}
+        live={live}
+      />
+    </section>
+  )
+}
+
 function Dialogs({ props, stop }: Part) {
   const { task, live, api, host } = props
   const { page, proof, facts, point, setPoint } = stop
@@ -240,7 +267,10 @@ function Dialogs({ props, stop }: Part) {
 export function StopPage(props: StopPageProps): ReactElement {
   const { task, view, frame } = props
   const stop = useStopPage(props)
-  const { page, facts, proof, working, setBeside } = stop
+  const { page, facts, proof, working, held, setBeside } = stop
+  // The agents go on: what was proven of the code before says nothing now. It stays only beside a decision.
+  const told = held && approvesOutside(task) ? null : facts
+  const approved = view.surface === "verify" && finalApproved(task)
   const commentsOnly = stop.drawn?.editor?.commentsOnly === true
   useBarEditing(stop.editing.on ? editHint({ commentsOnly }) : null)
   return (
@@ -248,10 +278,11 @@ export function StopPage(props: StopPageProps): ReactElement {
       {...frame}
       lines={
         <>
-          {facts === null ? null : (
+          {told === null ? null : (
             <StopFactsLine
-              facts={facts}
-              approved={view.surface === "verify" && finalApproved(task)}
+              facts={told}
+              proven={proof.length > 0}
+              approved={approved}
               rechecking={view.surface === "verify" && reviewRechecking(task)}
               behind={factsPanels({ task, view, now: stop.now })}
             />
@@ -271,8 +302,8 @@ export function StopPage(props: StopPageProps): ReactElement {
           {frame.banner}
           {props.above}
           <PageNotes
-            page={page}
-            working={working}
+            page={held ? null : page}
+            approved={approved}
             change={{
               compare: () => setBeside("compare"),
               code: (file) => openReviewWorkspace(task.id, { file }),
@@ -285,7 +316,8 @@ export function StopPage(props: StopPageProps): ReactElement {
     >
       <Drawn props={props} stop={stop} />
       <UnderPage props={props} stop={stop} />
-      {stop.editing.aside ? null : (
+      <YouDecided props={props} stop={stop} />
+      {stop.editing.aside || held ? null : (
         <BehindPage column={stop.shown === null ? null : (stop.drawn?.column ?? null)} />
       )}
       <Dialogs props={props} stop={stop} />

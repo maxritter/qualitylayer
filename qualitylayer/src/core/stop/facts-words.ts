@@ -83,9 +83,7 @@ export const alsoSaid = (
   [
     facts.empty ? "Nothing was changed: no file differs from before the task" : "",
     changedWords(facts),
-    facts.unread?.length
-      ? `Nobody read these files again after they changed: ${facts.unread.join(", ")}`
-      : "",
+    facts.unread?.length ? `Changed after the review: ${facts.unread.join(", ")}` : "",
     secretWords(facts.secrets ?? []),
     besideWords(facts),
   ].filter(Boolean)

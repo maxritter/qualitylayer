@@ -9,7 +9,6 @@ workerDefaults:
 x-qualitylayer:
   profile: 1
   kind: task
-  category: Data
   icon: scale
   taskTypes: [feature]
   parameters:
@@ -49,16 +48,9 @@ x-qualitylayer:
   pr:
     forge: github
     mode: { param: pullRequest }
-    autoMerge: never
     merge: never
-    requires:
-      suites: [compare]
-      finalTree: true
     create: { gate: publish, confirm: per-run }
-    watch: { mode: true, wake: true }
-  triggers:
-    from: [new-task, board, issue-link]
-    localActivation: required
+    watch: { mode: true }
 
 blueprint:
   worker: lead
@@ -84,8 +76,6 @@ blueprint:
           x-qualitylayer: { fact: gate.approved, gate: plan }
       x-qualitylayer:
         surface: plan
-        uses: ql/planner
-        questions: ask
         memory: auto
         sections:
           - { add: worked-examples, title: Worked examples, as: table, after: summary, hint: "Five to eight real rows: which row, its value today, the value it should have, and why." }

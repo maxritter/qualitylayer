@@ -1,19 +1,22 @@
 // What an edit from the demo Board does to one card: its words, its place, its dependency and its context.
 
 import { isNativeAgent } from "../../core/agents/ids.ts"
+import { dependencyIds } from "../../core/board/card-edit.ts"
 import type { BoardAction, BoardCard, BoardState } from "../../core/board/types.ts"
 import { DemoRefusal } from "./refusal.ts"
 
-/** The card waits for another one; a chain that comes back to it is refused. */
-function dependOn(board: BoardState, idea: BoardCard, dependsOn: string | null) {
-  const seen = new Set([idea.id])
-  let next = dependsOn
-  while (next) {
-    if (seen.has(next)) throw new DemoRefusal("dependency-cycle")
-    seen.add(next)
-    next = board.cards.find((entry) => entry.id === next)?.dependsOn ?? null
+/** The card waits for others; a chain that comes back to it is refused. */
+function dependOn(board: BoardState, idea: BoardCard, value: BoardAction["dependsOn"]) {
+  const ids = dependencyIds(value)
+  const seen = new Set<string>()
+  const walk = (id: string) => {
+    if (id === idea.id) throw new DemoRefusal("dependency-cycle")
+    if (seen.has(id)) return
+    seen.add(id)
+    for (const next of board.cards.find((entry) => entry.id === id)?.dependsOn ?? []) walk(next)
   }
-  idea.dependsOn = dependsOn ?? undefined
+  for (const id of ids) walk(id)
+  idea.dependsOn = ids.length ? ids : undefined
 }
 
 export function editCard(board: BoardState, idea: BoardCard, action: BoardAction) {

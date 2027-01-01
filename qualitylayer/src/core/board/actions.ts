@@ -6,6 +6,7 @@ import type { RepoRef } from "../paths.ts"
 import { loadTask, registerProject } from "../task/store.ts"
 import { getCard } from "./card-input.ts"
 import { type CardChange, manageCard, type TaskChange } from "./card-manage.ts"
+import { refuseStarted } from "./card-session.ts"
 import { apply } from "./ledger-actions.ts"
 import { type Actor, markOrigin } from "./origin.ts"
 import { newCardAgent } from "./planners.ts"
@@ -52,6 +53,7 @@ async function linkTask(input: CardChange, ref: string) {
 }
 
 async function applyWithDefaultAgent({ ctx, db, action, actor }: CardChange) {
+  refuseStarted(ctx, db, action)
   const chosen = !action.id && !action.agent ? await newCardAgent(ctx) : undefined
   apply(db, isNativeAgent(chosen) ? { ...action, agent: chosen } : action, actor, ctx.clock.now())
 }
@@ -74,7 +76,7 @@ async function settleChangedCard(input: CardChange, by: Actor) {
   if (!changed) return
   if (!action.id && action.op !== "link-task") markOrigin(db, getCard(db, changed), by)
   if (action.op === "start") await claimStart(input, changed)
-  if (action.op === "withdraw" || action.op === "archive") delete db.claims[changed]
+  if (["withdraw", "archive", "merge"].includes(action.op)) delete db.claims[changed]
   if (action.context || action.op === "start" || action.op === "retry")
     await resolveSources(input.ctx, input.repo, getCard(db, changed).context)
 }

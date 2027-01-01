@@ -9,7 +9,6 @@ workerDefaults:
 x-qualitylayer:
   profile: 1
   kind: task
-  category: Delivery
   icon: bug
   taskTypes: [bugfix]
   parameters:
@@ -69,7 +68,6 @@ x-qualitylayer:
       label: Root-cause review
       mode: always
       worker: reviewer
-      isolation: auto
       required: true
       blocking: { severities: [critical, high] }
     security:
@@ -81,7 +79,6 @@ x-qualitylayer:
         any:
           - { param: securityScans, is: always }
           - { changed: ["**/auth/**", "**/security/**", "**/permissions/**", "**/*token*", "**/*secret*", "**/middleware/**"] }
-      isolation: auto
       required: true
       fallback: { otherwise: fresh-session }
       blocking: { severities: [critical, high] }
@@ -96,16 +93,9 @@ x-qualitylayer:
 
   pr:
     forge: github
-    requires:
-      suites: [pre-pr]
-      reviews: [code]
-      finalTree: true
     create: { gate: publish, confirm: per-run }
     merge: never
-    watch: { mode: true, wake: true }
-  triggers:
-    from: [new-task, board, issue-link]
-    localActivation: required
+    watch: { mode: true }
 
 blueprint:
   worker: lead
@@ -133,9 +123,7 @@ blueprint:
       x-qualitylayer:
         surface: stage
         icon: bug-play
-        uses: ql/planner
         session: { writes: none }
-        questions: ask
         memory: auto
     root-cause:
       displayName: Root cause
@@ -162,8 +150,6 @@ blueprint:
           x-qualitylayer: { fact: gate.skipped, gate: plan }
       x-qualitylayer:
         surface: plan
-        uses: ql/planner
-        questions: non-blocking
         memory: auto
         sections:
           - { add: reproduction, title: Reproduction, as: text, after: summary, hint: "What someone does, what happens then in the telling lines of its output, and what should happen instead." }
@@ -205,7 +191,4 @@ blueprint:
         surface: verify
         suite: pre-pr
         parallel: [code, security, races, sql]
-        concurrency: { max: 3 }
         memory: { read: true, capture: true, maintain: true }
-        artifacts:
-          compare: { baseline: previous-round, modes: [before, after] }

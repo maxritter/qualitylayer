@@ -3,6 +3,7 @@
 import type { ComponentRef } from "../../../factory-contracts.ts"
 import { ownValue } from "../../own-value.ts"
 import { EXT, type Fields, isText, listOf } from "../document-values.ts"
+import { didYouMean } from "../near-name.ts"
 import { isRecord, recordOrEmpty } from "../plain-record.ts"
 import type { RuleContext } from "./context.ts"
 import { addDiag } from "./diagnostics.ts"
@@ -16,37 +17,26 @@ const PR_MODES: readonly unknown[] = ["draft", "ready"]
 /** The suites a list names that the factory does not declare. */
 export function checkSuiteRefs({ suites, out }: RuleContext, ids: unknown, where: string): void {
   for (const id of listOf(ids).filter(isText))
-    if (!ownValue(suites, id)) addDiag(out, "ql.suite-ref", where, `no suite ${id}`)
+    if (!ownValue(suites, id))
+      addDiag(out, "ql.suite-ref", where, `no suite ${id}.${didYouMean(id, Object.keys(suites))}`)
 }
 
 export function checkReviewRefs({ reviews, out }: RuleContext, ids: unknown, where: string): void {
   for (const id of listOf(ids).filter(isText))
-    if (!ownValue(reviews, id)) addDiag(out, "ql.review-ref", where, `no review ${id}`)
+    if (!ownValue(reviews, id))
+      addDiag(
+        out,
+        "ql.review-ref",
+        where,
+        `no review ${id}.${didYouMean(id, Object.keys(reviews))}`,
+      )
 }
 
 const withParamsOf = (raw: Fields) => (isRecord(raw.with) ? { withParams: raw.with } : {})
 
-/** Every `{tool:<name>}` of a command is declared, and every declared tool is used. */
-function checkLocalTools({ out }: RuleContext, step: Fields, where: string): void {
-  if (typeof step.run !== "string") return
-  const used = [...step.run.matchAll(/\{tool:([a-z][a-z0-9-]*)\}/g)].flatMap(
-    ([, name]) => name ?? [],
-  )
-  const declared = listOf(step.localTools).map(String)
-  if (used.every((tool) => declared.includes(tool)) && declared.every((t) => used.includes(t)))
-    return
-  addDiag(
-    out,
-    "ql.local-tools",
-    where,
-    "localTools and the {tool:<name>} tokens of run must name the same tools",
-  )
-}
-
 function checkStep(context: RuleContext, step: Fields, where: string): void {
   expectIfParameter(context, step.mode, MODES, where)
   expectIfParameter(context, step.enabled, BOOLEANS, where)
-  checkLocalTools(context, step, where)
   if (typeof step.component !== "string") return
   context.componentSites.push({
     ref: step.component as ComponentRef,
@@ -59,8 +49,12 @@ function checkStep(context: RuleContext, step: Fields, where: string): void {
 
 export function checkSuites(context: RuleContext): void {
   for (const [id, suite] of Object.entries(context.suites)) {
+    const stage = ownValue(context.model.parts.suites, id)
+    const place = stage
+      ? `blueprint/stages/${stage}/${EXT}/checks`
+      : `${EXT}/checks/suites/${id}/steps`
     for (const [at, step] of listOf(recordOrEmpty(suite).steps).entries()) {
-      const where = `factory.yaml#/${EXT}/checks/suites/${id}/steps/${at}`
+      const where = `factory.yaml#/${place}/${at}`
       if (isRecord(step)) checkStep(context, step, where)
     }
   }
@@ -73,7 +67,8 @@ function checkReviewWorker(
 ): void {
   if (typeof worker !== "string") return
   if (!ownValue(model.workers, worker)) {
-    addDiag(out, "ql.review-worker", where, `no workers/${worker}/worker.md`)
+    const meant = didYouMean(worker, Object.keys(model.workers))
+    addDiag(out, "ql.review-worker", where, `no workers/${worker}/worker.md.${meant}`)
   } else if (worker === foreman) {
     addDiag(out, "ql.review-worker", where, "the worker that builds the change cannot review it")
   }
@@ -92,7 +87,6 @@ function checkReview(context: RuleContext, review: Fields, where: string): void 
     ref: review.component as ComponentRef,
     expectedKinds: ["review", "check"],
     where,
-    ...withParamsOf(review),
   })
 }
 
@@ -104,10 +98,7 @@ export function checkReviews(context: RuleContext): void {
 
 export function checkPullRequest(context: RuleContext): void {
   const pr = recordOrEmpty(context.root.pr)
-  const requires = recordOrEmpty(pr.requires)
   const where = `factory.yaml#/${EXT}/pr`
   expectIfParameter(context, recordOrEmpty(pr.watch).mode, BOOLEANS, `${where}/watch`)
   expectIfParameter(context, pr.mode, PR_MODES, `${where}/mode`)
-  checkSuiteRefs(context, requires.suites, `${where}/requires`)
-  checkReviewRefs(context, requires.reviews, `${where}/requires`)
 }

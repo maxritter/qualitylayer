@@ -31,7 +31,7 @@ import {
 import { demoComponentsApi } from "./factory-components.ts"
 import { demoFactoryDrafts } from "./factory-draft.ts"
 import { demoAutomations, demoRuns, switchDemoAutomation } from "./factory-runs.ts"
-import { demoGitOf, saveDemoFactory, savedDemoSpec, savedDemoYaml } from "./factory-saved.ts"
+import { demoGitOf, saveDemoFactory, savedDemoFile, savedDemoSpec } from "./factory-saved.ts"
 import { demoStandardDefaultsApi } from "./factory-standard-defaults.ts"
 import { PROJECTS } from "./fixtures.ts"
 
@@ -80,10 +80,10 @@ function readFactoryFile(projectId: string, factoryId: string, relPath: string) 
     notFound(`Factory "${factoryId}"`)
   const file = factory.files[relPath] ?? notFound(`File "${relPath}"`)
   const files = Object.keys(factory.files).sort((a, b) => a.localeCompare(b))
-  const yaml = savedDemoYaml({ projectId, factoryId }, relPath)
+  const own = savedDemoFile({ projectId, factoryId }, relPath)
   return {
-    content: yaml ?? saved?.after ?? file.content,
-    digest: yaml === undefined ? file.sha256 : `saved:${yaml.length}`,
+    content: own ?? saved?.after ?? file.content,
+    digest: own === undefined ? file.sha256 : `saved:${own.length}`,
     files,
   }
 }

@@ -21,16 +21,22 @@ export type SuiteFact = Extract<
   "suite.passed" | "suite.failed" | "suite.incomplete"
 >
 
+/** One of a factory's ways in words, as whoever ended the stage named it, and why. */
+export type Way = { to: string; why: string }
+
 export type ReducerEvent =
   | { type: "follow_up" }
   | {
+      /** Without `way` a run whose start is a choice waits before its first stage. */
       type: "start"
+      way?: Way
       sessionId?: string | null
       sessionMode?: StageAttemptRecord["sessionMode"]
     }
   | {
       type: "stage.completed"
       attemptId: string
+      way?: Way
       fact?: DeterministicEdgeFact
       candidate?: CandidateProofDigest | null
       evidenceRefs?: readonly string[]
@@ -39,6 +45,7 @@ export type ReducerEvent =
   | {
       type: "suite.completed"
       attemptId: string
+      way?: Way
       records: readonly ComponentCheckRecord[]
       /** The runner's own result: `suite.incomplete` goes on with a check recorded as not run. */
       fact: SuiteFact
@@ -57,6 +64,7 @@ export type ReducerEvent =
   | {
       type: "reviews.completed"
       attemptId: string
+      way?: Way
       records?: readonly ComponentCheckRecord[]
       unambiguousFindings: number
       ambiguousFindings: number

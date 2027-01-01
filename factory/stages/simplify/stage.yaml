@@ -5,11 +5,9 @@ outputs: A cleaner diff with all project checks still green.
 x-qualitylayer:
   surface: stage
   icon: sparkles
-  questions: "off"
   session:
     start: continue
     writes: workspace
   loop:
     maxRounds: 1
-    onBlocked: handback
   memory: read-only

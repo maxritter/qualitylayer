@@ -15,6 +15,7 @@ import { chosenParameters } from "../factory/task-settings.ts"
 import { secondCode } from "../git/second-code.ts"
 import type { Task } from "../task/store.ts"
 import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
+import { taskCandidate } from "./candidate-digest.ts"
 import { changedInputs } from "./input-digest.ts"
 import { checkoutIdOf } from "./paths.ts"
 import { keepOnAttempt, type StageChange, stageChange } from "./stage-reviews.ts"
@@ -30,8 +31,8 @@ function suiteBase(run: ResolvedFactoryRun, stage: FactoryStageDef, fallback: st
 
 /**
  * What the stage's suite runs with beside the code: its own steps, the task's choices, the commit it
- * compares with, the commands the Plan names and its code in other repositories. Another suite, an
- * amended Plan or an edit there reads different.
+ * compares with, the Plan's commands where it runs them and its code in other repositories. Another
+ * suite or an edit there reads different; a Plan amended elsewhere takes back no result.
  */
 export async function suiteInputs(
   ctx: Ctx,
@@ -40,9 +41,11 @@ export async function suiteInputs(
   stage: FactoryStageDef,
 ): Promise<string> {
   const { base } = await stageChange(ctx, task)
-  const planned = await commandsFor(ctx, task).catch(() => null)
+  const suite = run.pinnedSpec.suites[stage.suite ?? ""] ?? null
+  const runsProject = suite?.steps.some((step) => "use" in step && step.use === "project-checks")
+  const planned = runsProject ? await commandsFor(ctx, task).catch(() => null) : null
   const inputs = {
-    suite: run.pinnedSpec.suites[stage.suite ?? ""] ?? null,
+    suite,
     params: chosenParameters(run),
     taskType: run.taskType,
     base: suiteBase(run, stage, base),
@@ -113,6 +116,7 @@ export async function runStageSuite(
     },
     repoRoot: task.repoRoot,
     suite,
+    state: () => taskCandidate(ctx, task),
     left: await leftNow(ctx, task),
     base: suiteBase(run, stage, change.base),
     changedFiles: change.files,
@@ -121,6 +125,7 @@ export async function runStageSuite(
     origins: run.parameters,
     factoryId: run.factoryId,
     pinned: run.pinnedSpec.components,
+    texts: run.pinnedTexts,
     ownOutput: run.attempts
       .findLast(
         (attempt) =>

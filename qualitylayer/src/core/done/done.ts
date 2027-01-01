@@ -80,7 +80,7 @@ const ownStages =
   }
 
 const verifyBegins: Step = async (ctx, at) => {
-  const moved = await toVerify(ctx, at.task)
+  const moved = await toVerify(ctx, at.task, at.options.way)
   if (!moved.ok) return moved
   at.task = moved.data
   return null

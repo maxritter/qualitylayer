@@ -6,7 +6,6 @@ import type {
   FactorySpec,
   FactoryTeammateReadiness,
 } from "../../factory-contracts.ts"
-import { ownValue } from "../own-value.ts"
 import { type RawTreeFile, readRepoFolder } from "./components/digest.ts"
 import { resolveComponent } from "./components/resolve.ts"
 import { recordOrEmpty } from "./plain-record.ts"
@@ -56,34 +55,6 @@ export const unsupportedCapabilitiesOf = (
   rawFiles: Record<string, RawTreeFile>,
 ): UnsupportedCapability[] => [...unsuppliedCapabilities(rawFiles), ...foreignRunners(rawFiles)]
 
-/** Each local tool the suites use, once, as required as the first step that names it. */
-function localToolNeeds(spec: FactorySpec): Map<string, boolean> {
-  const needs = new Map<string, boolean>()
-  for (const step of Object.values(spec.suites).flatMap((suite) => suite.steps)) {
-    if (step.kind !== "custom") continue
-    for (const tool of step.localTools ?? []) if (!needs.has(tool)) needs.set(tool, step.required)
-  }
-  return needs
-}
-
-async function localTool(
-  ctx: Ctx,
-  tool: string,
-  required: boolean,
-  mapped: string | undefined,
-): Promise<RequiredTool> {
-  if (mapped && (await ctx.fs.exists(mapped))) return { tool, available: true, required }
-  return {
-    tool,
-    available: false,
-    required,
-    reason: mapped
-      ? `Mapped path ${mapped} does not exist.`
-      : `Local tool "${tool}" is not mapped in factories.local.json.`,
-    remediation: `Map tool "${tool}" in Factory Readiness or Settings.`,
-  }
-}
-
 function forgeCliTool(ctx: Ctx, { forge }: NonNullable<FactorySpec["pr"]>): RequiredTool {
   const tool = forge === "bitbucket" ? "bkt" : "gh"
   if (Bun.which(tool, { PATH: ctx.env.get("PATH") ?? "" }) !== null)
@@ -97,18 +68,9 @@ function forgeCliTool(ctx: Ctx, { forge }: NonNullable<FactorySpec["pr"]>): Requ
   }
 }
 
-/** The local tools of the suites, then the forge's CLI. */
-export async function requiredToolsOf(
-  ctx: Ctx,
-  spec: FactorySpec,
-  toolPaths: Readonly<Record<string, string>>,
-): Promise<RequiredTool[]> {
-  const tools: RequiredTool[] = []
-  for (const [tool, required] of localToolNeeds(spec))
-    tools.push(await localTool(ctx, tool, required, ownValue(toolPaths, tool)))
-  if (spec.pr) tools.push(forgeCliTool(ctx, spec.pr))
-  return tools
-}
+/** What the factory starts beside its agents: the forge's CLI. */
+export const requiredToolsOf = (ctx: Ctx, { pr }: FactorySpec): RequiredTool[] =>
+  pr ? [forgeCliTool(ctx, pr)] : []
 
 /** The files of the repository's own components a factory uses. */
 export async function localComponentFiles(

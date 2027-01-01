@@ -6,10 +6,10 @@ import type { Ctx } from "../../ctx.ts"
 import { readGate } from "../gate/gate-types.ts"
 import { activity } from "../helpers-activity.ts"
 import type { LiveSignals } from "../live/liveness.ts"
-import { readLive } from "../live/read.ts"
+import { readBackground, readLive } from "../live/read.ts"
 import type { Session, Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
-import { agentDraws, workedOn } from "./drawing.ts"
+import { agentDraws, goesOn, workedOn } from "./drawing.ts"
 import { lookAtStopPage } from "./page.ts"
 import { pageOlderThan } from "./record.ts"
 import { stopState } from "./standing.ts"
@@ -52,14 +52,22 @@ export async function pageDue(
   return (await pageOlderThan(ctx, task, stop, page)) === null ? null : { since }
 }
 
-/** An agent is checking the finished change again; one that only moved since its review waits for the person. */
+/**
+ * An agent checks the finished change again, or goes on with it before it asks; one that only moved since
+ * its review waits for the person.
+ */
 export async function recheckRuns(ctx: Ctx, task: Task, session: Session | null): Promise<boolean> {
-  if ((await readVerifyMode(ctx, task)) !== "rechecking") return false
-  const [signals, helpers] = await Promise.all([
+  const mode = await readVerifyMode(ctx, task)
+  if (mode !== "rechecking" && mode !== "yours") return false
+  const [signals, helpers, gate, backgroundRunning] = await Promise.all([
     readLive(ctx, task).catch(() => null),
     activity(ctx, task),
+    readGate(ctx, task),
+    readBackground(ctx, task).catch(() => false),
   ])
-  return workedOn({ signals, session, helpers }, ctx.clock.now())
+  const now = ctx.clock.now()
+  if (mode === "rechecking") return workedOn({ signals, session, helpers }, now)
+  return goesOn({ ...task, gate, session, helpers, live: { signals, backgroundRunning } }, now)
 }
 
 /** `pageDue` for the task's summary, read only for one that waits for the person: no other has a stop open. */

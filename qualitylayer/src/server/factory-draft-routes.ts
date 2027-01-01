@@ -1,7 +1,9 @@
 // `POST /api/factories/commit`: writes a reviewed draft where its factory lies, unless its files moved on.
 
 import { dirname } from "node:path"
-import { followLiveFactory } from "../core/factory/draft.ts"
+import { noteAccepted } from "../core/factory/accepted.ts"
+import { allowedBy, givenUp, type Loosening } from "../core/factory/allowed.ts"
+import { followLiveFactory, liveDefinition } from "../core/factory/draft.ts"
 import { factoryEngine } from "../core/factory/index.ts"
 import { draftedFolder, NOT_IN_GIT, type OwnFolder } from "../core/factory/personal.ts"
 import { personalDir } from "../core/factory/personal-dir.ts"
@@ -23,6 +25,24 @@ import {
 } from "./factory-helpers.ts"
 import type { FactoryRouteDeps } from "./factory-routes.ts"
 import { body } from "./http-result.ts"
+
+/**
+ * The refusal where a save takes an approval or a review from the person and no browser of theirs asks for
+ * it: an agent has this computer's key as well, and passes on their words on the command line.
+ */
+export function theirsToSave(
+  { humanSessionId }: FactoryRouteDeps,
+  factory: string,
+  looser: readonly Loosening[],
+): Response | null {
+  const less = givenUp(looser)
+  if (less.length === 0 || humanSessionId !== null) return null
+  return errJson(
+    403,
+    "not_owner",
+    `Only the person gives up ${new Intl.ListFormat("en").format(less)}. They save it in the QualityLayer App, or say so in your chat: \`qualitylayer factory draft save ${factory} --asked "<their exact words>"\`.`,
+  )
+}
 
 /** Where the draft's factory is looked for; without a project only the person's own is changed. */
 async function checkoutOf(ctx: Ctx, { ref, baseTreeDigest }: FactoryDraftPayload) {
@@ -98,6 +118,11 @@ export async function handleCommitDraft(
 
   const factoryName = ref.factoryId.replace(/^local\//, "")
   assertValidRepoItemName(factoryName)
+  const place = { ...ref, root: factory.root }
+  const before = await liveDefinition(deps.ctx, place, factoryName)
+  const { looser } = allowedBy(before, { spec: validated.spec })
+  const refused = theirsToSave(deps, factoryName, looser)
+  if (refused) return refused
   const folder = await draftedFolder(deps.ctx, factory.root, draft)
   const { conflicts, resolvedTargets } = await draftTargets(deps.ctx, folder, draft.files)
 
@@ -112,8 +137,10 @@ export async function handleCommitDraft(
     await deps.ctx.fs.mkdir(dirname(target.abs))
     await deps.ctx.fs.atomicWrite(target.abs, target.content)
   }
-  if (ref.projectId !== "")
-    await followLiveFactory(deps.ctx, { ...ref, root: factory.root }, factoryName)
+  if (ref.projectId !== "") {
+    await followLiveFactory(deps.ctx, place, factoryName)
+    if (givenUp(looser).length > 0) await noteAccepted(deps.ctx, ref, validated.spec)
+  }
 
   const reloaded = await factoryEngine.loadFactory(deps.ctx, ref)
   const relPaths = resolvedTargets.map((t) => `${folder.relDir}/${t.relPath}`)

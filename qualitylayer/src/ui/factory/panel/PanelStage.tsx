@@ -12,6 +12,7 @@ import {
   SparklesIcon,
 } from "lucide-react"
 import { Fragment, useState } from "react"
+import { usualStage } from "../../../core/factory-runs/figures.ts"
 import type {
   FactoryRunRow,
   FactoryStageDef,
@@ -19,7 +20,6 @@ import type {
 } from "../../../factory-contracts.ts"
 import { formatDuration, plural } from "../factory-format.ts"
 import { describeMemoryPolicy } from "../factory-helpers.ts"
-import { usualStage } from "../run-telemetry.ts"
 import { Who } from "./PanelAgents.tsx"
 import { Lists, OwnPage, PromptRow } from "./PanelBlocks.tsx"
 import { Choice, type Option } from "./PanelControls.tsx"

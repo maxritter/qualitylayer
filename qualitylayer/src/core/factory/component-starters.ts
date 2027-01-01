@@ -98,7 +98,6 @@ export function scaffoldStageComponent(name: string, title: string, tier: 1 | 2)
     `x-qualitylayer:`,
     `  surface: stage`,
     `  icon: layers`,
-    `  questions: "off"`,
     `  memory: read-only`,
     ``,
   ].join("\n")

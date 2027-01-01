@@ -51,8 +51,19 @@ async function dependencyReady(
   board: Pick<BoardState, "cards">,
   card: BoardCard,
 ): Promise<boolean> {
-  if (!card.dependsOn) return true
-  const parent = board.cards.find((x) => x.id === card.dependsOn)
+  for (const id of card.dependsOn ?? [])
+    if (!(await parentReady(ctx, repo, board, card, id))) return false
+  return true
+}
+
+async function parentReady(
+  ctx: Ctx,
+  repo: RepoRef,
+  board: Pick<BoardState, "cards">,
+  card: BoardCard,
+  id: string,
+): Promise<boolean> {
+  const parent = board.cards.find((x) => x.id === id)
   if (parent?.state !== "shipped") return false
   if (cardTarget(parent) === cardTarget(card)) return true
   return isCrossMachineDependencyLanded(ctx, repo, parent, card.branch)

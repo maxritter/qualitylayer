@@ -59,7 +59,7 @@ export function waitingMove(card: BoardCard): { trouble?: string; move: string }
 export function cardWait(board: BoardState, card: BoardCard) {
   const id = waitingFor(board).get(card.id)
   if (id === undefined) return undefined
-  return { id, words: `Waiting for ${id}${blocked(board, id) ? "" : " to merge"}` }
+  return { id, words: `Waiting for ${id}${blocked(board, card.dependsOn) ? "" : " to merge"}` }
 }
 
 /** The moves that leave the planner's place taken: the next start still waits for it. */
@@ -85,7 +85,7 @@ type StartTarget = {
 export function startTiming(
   board: BoardState,
   agent: string,
-  dependsOn?: string,
+  dependsOn: readonly string[] = [],
   except?: string,
   opts: StartTarget = {},
 ) {
@@ -99,14 +99,17 @@ export function startTiming(
   )
 }
 
-function dependencyWait(board: BoardState, dependsOn: string | undefined, target: StartTarget) {
-  if (blocked(board, dependsOn)) return `Planning waits for ${dependsOn} to ship.`
-  const parent = dependsOn ? dependency(board, dependsOn) : undefined
-  if (parent?.state !== "shipped") return ""
-  const elsewhere = (cardMachine(parent) ?? "local") !== (target.machine || "local")
-  const landed = parent.landed === true || parent.remote?.landed === true
-  if (!elsewhere || landed) return ""
-  return `Planning waits for ${dependsOn} to merge before starting on ${target.machineName ?? "this machine"}.`
+function dependencyWait(board: BoardState, dependsOn: readonly string[], target: StartTarget) {
+  const open = dependsOn.filter((id) => blocked(board, [id]))
+  if (open.length) return `Planning waits for ${open.join(" and ")} to ship.`
+  const unmerged = dependsOn.filter((id) => {
+    const parent = dependency(board, id)
+    const here = (parent && cardMachine(parent)) ?? "local"
+    const landed = parent?.landed === true || parent?.remote?.landed === true
+    return here !== (target.machine || "local") && !landed
+  })
+  if (!unmerged.length) return ""
+  return `Planning waits for ${unmerged.join(" and ")} to merge before starting on ${target.machineName ?? "this machine"}.`
 }
 
 function reachWait(

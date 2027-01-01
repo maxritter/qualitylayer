@@ -59,7 +59,7 @@ export const MOMENT_IDS = [
   "verify-checking",
   /** A project check was already red: it reaches the independent review as context (`verify.ts`). */
   "verify-red",
-  /** The agent fixed what the reviewer found: the reviewer looks at the fixes only (`verify.ts`). */
+  /** The agent fixes what the reviewer found; the checks run again on the new code (`verify.ts`). */
   "verify-fixing",
   /** Verify of a small change: its checks run, and no reviewer is due (`light.ts`). */
   "verify-light",
@@ -268,7 +268,7 @@ export const MOMENTS: Record<Moment, Where> = {
     stage: "verify",
     mode: "fixing",
     session: "busy",
-    words: "the reviewer looks at the fix",
+    words: "fixing what the review found",
   },
   "verify-light": {
     stage: "verify",

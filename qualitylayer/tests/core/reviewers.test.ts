@@ -134,7 +134,7 @@ test.concurrent("with helpers set to this session its own reading proves nothing
   )
   expect(result).toMatchObject({ independent: false, judge: "the session that built it" })
   expect(await w.page()).toContain("Read by the session that built it")
-  expect(await w.page()).not.toMatch(/Fresh reviewer:|passed the independent review/)
+  expect(await w.page()).not.toMatch(/Independent review:|passed the independent review/)
 
   // A wish in the chat is dealt with once the code moved; after the approval nothing is left to run.
   const decide = async (typed: string, ...decision: string[]) => {
@@ -158,10 +158,16 @@ test.concurrent("with helpers set to this session its own reading proves nothing
     words: "Proven earlier",
     otherwise: "Shown in a picture from before the last change",
   })
+  // A point put before the others renumbers them, and a picture still shows the one it was taken for.
+  const plan = `${before.dir}/01-plan.md`
+  const words = await Bun.file(plan).text()
+  await Bun.write(plan, words.replace(/^1\. .*\n/m, "1. Something new.\n$&"))
+  expect((await pointStates(w.ctx, before))[2]?.state).toBe("proven")
+  await Bun.write(plan, words)
   // A small wish calls no reader back, and the person hears which file nobody read again.
   expect(await w.done()).toMatchObject({
     kind: "ready",
-    say: expect.stringContaining("read these files again after they changed: src/main.ts"),
+    say: expect.stringContaining("Changed after the review: src/main.ts"),
   })
   await decide("passt so", "approve")
   expect(await w.done("--prove", "1: false")).toMatchObject({
@@ -283,7 +289,7 @@ test.concurrent("a finding left open and a reviewer that never answers reach the
   const named = await w.done()
   expect(named.kind).toBe("ready")
   expect(named.say).toContain("Security review: low src/main.ts:2 a signed-in session")
-  expect(named.say).toContain("read these files again after they changed: src/main.ts")
+  expect(named.say).toContain("Changed after the review: src/main.ts")
   expect((await w.done()).say).not.toContain("outlives the reset")
   expect(await w.page()).toMatch(/- Smaller findings:\n {2}- Security review: low src\/main\.ts:2/)
   const securityLane = async () =>

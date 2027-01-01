@@ -5,7 +5,7 @@ import { ChevronRightIcon } from "lucide-react"
 import { useContext, useRef, useState } from "react"
 import { FLOW_STEPS, flowStepOf } from "../../../core/flow.ts"
 import type { TaskDetail } from "../../api.ts"
-import { API_COST_HINT, costHeadline, tokenWords } from "../../CostPanel.tsx"
+import { API_COST_HINT, costHeadline } from "../../CostPanel.tsx"
 import { CostBar, costWords, LIVE_COLOUR, STEP_COLOUR } from "../../cost-panel-parts.tsx"
 import { InfoHint } from "../../kit/InfoHint.tsx"
 import { TaskActionDialog } from "../../shell/TaskActionDialog.tsx"
@@ -25,7 +25,6 @@ export function BuildCost({ task }: { task: TaskDetail }) {
     <section className="bp-part" aria-label="Equivalent API cost" data-testid="build-cost">
       <h3>
         Equivalent API cost <InfoHint text={API_COST_HINT} />
-        <span className="bp-tokens">{tokenWords(cost.total.all)} tokens</span>
         <b className="bp-total">{total}</b>
       </h3>
       <CostBar cost={cost} {...(live ? { live } : {})} />
@@ -37,7 +36,6 @@ export function BuildCost({ task }: { task: TaskDetail }) {
               aria-hidden="true"
             />
             <span>{FLOW_STEPS.find(({ id }) => id === line.step)?.label}</span>
-            <span className="bp-tokens">{tokenWords(line.all)}</span>
             <b>{costWords(line)}</b>
           </li>
         ))}

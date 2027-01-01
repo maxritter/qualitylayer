@@ -9,11 +9,8 @@ workerDefaults:
 x-qualitylayer:
   profile: 1
   kind: task
-  category: Delivery
   icon: rocket
   taskTypes: [feature, bugfix]
-  permissions:
-    unattendedMax: fewer
   parameters:
     approvalCadence:
       type: enum
@@ -68,7 +65,6 @@ x-qualitylayer:
       label: Code review
       mode: always
       worker: reviewer
-      isolation: auto
       required: true
       blocking: { severities: [critical, high] }
     security:
@@ -77,7 +73,6 @@ x-qualitylayer:
       mode: always
       worker: security-reviewer
       brief: { file: prompts/security-review.md }
-      isolation: auto
       required: true
       fallback: { otherwise: fresh-session }
       blocking: { severities: [critical, high] }
@@ -88,7 +83,6 @@ x-qualitylayer:
       when: { param: riskyChange, is: true }
       worker: reviewer
       brief: { file: prompts/adversarial-review.md }
-      isolation: auto
       required: true
       fallback: { otherwise: fresh-session }
     second-opinion:
@@ -105,18 +99,9 @@ x-qualitylayer:
     text:
       voice: first-person-singular
       titleMaxLength: 70
-      checksSummary: one-line-per-check
-      visuals: required-when-visible
-    requires:
-      suites: [pre-pr]
-      reviews: [code, security]
-      finalTree: true
     create: { gate: publish, confirm: per-run }
     merge: never
-    watch: { mode: true, wake: true }
-  triggers:
-    from: [new-task, board, issue-link]
-    localActivation: required
+    watch: { mode: true }
 
 blueprint:
   worker: lead
@@ -147,11 +132,8 @@ blueprint:
           x-qualitylayer: { fact: gate.skipped, gate: plan }
       x-qualitylayer:
         surface: plan
-        questions: ask
         memory: auto
         parallel: [second-opinion]
-        artifacts:
-          expect: { interface: when-ui, diagrams: when-cross-part }
     implement:
       displayName: Implement
       worker: lead
@@ -206,7 +188,6 @@ blueprint:
       x-qualitylayer:
         surface: reviews
         parallel: [code, security, adversarial]
-        concurrency: { max: 3 }
         memory: read-only
     verify:
       displayName: Verify & PR
@@ -235,5 +216,3 @@ blueprint:
         suite: pre-pr
         parallel: [second-opinion]
         memory: { read: true, capture: true, maintain: true }
-        artifacts:
-          compare: { baseline: approved-design, modes: [before, split, side-by-side, after] }

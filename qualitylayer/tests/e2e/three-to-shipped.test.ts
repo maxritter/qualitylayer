@@ -292,7 +292,5 @@ test("a fresh reviewer reads the whole change once, and its fix opens the review
   const found = JSON.stringify(said.found?.json)
   expect(found).toContain("src/version.ts:1 The reviewer quoted a secret here")
   expect(found).not.toContain(SECRET)
-  expect(String(said.ready?.json.say)).toContain(
-    "read these files again after they changed: src/version.ts",
-  )
+  expect(String(said.ready?.json.say)).toContain("Changed after the review: src/version.ts")
 })

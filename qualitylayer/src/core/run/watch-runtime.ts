@@ -97,13 +97,18 @@ function makeCoalescedRunner<T>(
   }
 }
 
+const fallbackMs = (endless: boolean, watching: boolean): number => {
+  if (endless) return ENDLESS_FALLBACK_MS
+  return watching ? REAL_WATCH_FALLBACK_MS : VIRTUAL_FALLBACK_MS
+}
+
 /**
  * Wait until `ready()` returns a non-null value or `timeoutMs` elapses (returning `null`).
- * Watches `dir` with `node:fs` `watch()` when available on disk, backed by a low-frequency fallback
+ * Watches `dir`, or each of several, with `node:fs` `watch()` when available on disk, backed by a low-frequency fallback
  * interval, and cleans up watcher, timers, and signal listeners on exit.
  */
 export async function waitForRuntimeChange<T>(
-  dir: string,
+  dir: string | readonly string[],
   ready: () => Promise<T | null>,
   timeoutMs: number,
 ): Promise<T | null> {
@@ -118,17 +123,14 @@ export async function waitForRuntimeChange<T>(
     // A wait the agent or the person ends hands over nothing: an answer it took now would be lost.
     const onSignal = () => process.exit(143)
     const trigger = makeCoalescedRunner(check, () => settled, finish)
-    const watcher = tryWatchDir(dir, trigger)
-    const fallback = setInterval(
-      trigger,
-      endless ? ENDLESS_FALLBACK_MS : watcher ? REAL_WATCH_FALLBACK_MS : VIRTUAL_FALLBACK_MS,
-    )
+    const watchers = [dir].flat().flatMap((each) => tryWatchDir(each, trigger) ?? [])
+    const fallback = setInterval(trigger, fallbackMs(endless, watchers.length > 0))
     const deadline = endless ? undefined : setTimeout(() => finish(null), timeoutMs)
 
     function finish(value: T | null) {
       if (settled) return
       settled = true
-      watcher?.close()
+      for (const watcher of watchers) watcher.close()
       clearInterval(fallback)
       clearTimeout(deadline)
       process.off("SIGINT", onSignal)
@@ -138,7 +140,7 @@ export async function waitForRuntimeChange<T>(
 
     process.once("SIGINT", onSignal)
     process.once("SIGTERM", onSignal)
-    // Re-check once after attaching the watcher so a write right before watch() is never missed.
+    // Re-check once after attaching the watchers so a write right before watch() is never missed.
     trigger()
   })
 }

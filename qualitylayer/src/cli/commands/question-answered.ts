@@ -3,6 +3,9 @@
 import { sessionIdentity } from "../../core/agents/detect.ts"
 import { foreignBuildLead } from "../../core/handoff/outside.ts"
 import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
+import { aboutTask } from "../../core/run/asked-about.ts"
+import { personAsked } from "../../core/run/person-asked.ts"
+import { sessionCaller } from "../../core/run/session-caller.ts"
 import { typedByApp } from "../../core/run/typed-by-app.ts"
 import { PLACE_QUESTION, PLACE_QUESTION_ID } from "../../core/task/place-question.ts"
 import { ASK_REFUSAL, heldIn, quoteAsked } from "../../core/task/prompts.ts"
@@ -84,8 +87,7 @@ async function resolvePendingAnswerTarget(
   const foreign = await foreignBuildLead(ctx, task)
   if (foreign !== null) {
     const asked = await findPending()
-    const mine = [agentSession(ctx.env), sessionIdentity(ctx.env)?.id]
-    if (!asked?.session || !mine.includes(asked.session))
+    if (!asked?.session || !ownSessions(ctx).includes(asked.session))
       return foreignLeadRefusal(foreign.message, task.slug, "the person's answer in the App")
   }
   const pending = await findPending()
@@ -157,6 +159,18 @@ async function recordAgentAskedAnswer(
       code: "bad_args",
       message: `Quote the person's words exactly as they typed them in this chat since the question was asked (any of their messages since then counts), or ask them to answer in the App; nothing changed (${unproven})`,
     })
+  const saved = await keepTyped(ctx, task, open, { batch, raw })
+  return saved.ok ? ok({ ...(saved.data as object), ...(await takeMeanwhile(ctx, task)) }) : saved
+}
+
+/** The person's words as the answer: one of the choices where they name it, else their own text. */
+async function keepTyped(
+  ctx: Ctx,
+  task: Host,
+  open: Question,
+  { batch, raw }: { batch: LoadedBatch; raw: string },
+): Promise<Result<unknown>> {
+  const member = batch?.questions.some((q) => q.id === open.id) ? batch : null
   // A review, hold or prerequisite question settles something only through one of its choices.
   const typed = typedAnswer(raw, open.choices)
   if (
@@ -187,9 +201,7 @@ async function recordAgentAskedAnswer(
   const saved = member
     ? await answerBatch(ctx, task, answer, options)
     : await answerFromApp(ctx, task, singleAnswer, options)
-  return saved.ok
-    ? ok({ ...saved.data, recorded: true, ...(await takeMeanwhile(ctx, task)) })
-    : saved
+  return saved.ok ? ok({ ...saved.data, recorded: true }) : saved
 }
 
 async function recordAppAskedAnswer(
@@ -221,6 +233,43 @@ async function recordAppAskedAnswer(
   })
 }
 
+/** The sessions this command may speak for, by the names a question keeps them under. */
+const ownSessions = (ctx: Ctx) => [agentSession(ctx.env), sessionIdentity(ctx.env)?.id]
+
+/**
+ * The answer to a question another chat asked, passed on by the agent the person told it: their words must
+ * say that they mean this task, as an approval from the Inbox does. An approval is never answered so. Null
+ * for a question of this chat's own, which goes its usual way.
+ */
+async function answeredElsewhere(
+  ctx: Ctx,
+  task: Host,
+  { raw, id, choice, batch }: { raw: string; batch: LoadedBatch } & Asked,
+): Promise<Result<unknown> | null> {
+  const caller = sessionCaller(ctx)
+  if (!caller.ok || caller.data === null || !("slug" in task)) return null
+  const open = batch?.questions.find((q) => q.id === id) ?? (await openQuestion(ctx, task))
+  if (!open?.session || (id && open.id !== id) || ownSessions(ctx).includes(open.session))
+    return null
+  if (open.gate !== undefined || requiresChoice(open)) return null
+  const allowed = await personAsked(ctx, {
+    ...{ quote: raw, what: "answers a question of another task", passedOn: true },
+    ...{ about: aboutTask(ctx, task), since: open.asked },
+  })
+  if (!allowed.ok) return allowed
+  if (choice === undefined) return keepTyped(ctx, task, open, { batch, raw })
+  if (open.choices[choice - 1] === undefined)
+    return err({ code: "bad_args", message: `--choice takes 1 to ${open.choices.length}.` })
+  const answer = { id: open.id, choice: choice - 1 }
+  const options = { via: "chat" as const, expected: open, note: raw }
+  const saved = batch?.questions.includes(open)
+    ? await answerBatch(ctx, task, { ...answer, batch: batch.id }, options)
+    : await answerFromApp(ctx, task, answer, options)
+  return saved.ok ? ok({ ...saved.data, recorded: true }) : saved
+}
+
+type Asked = { id: string | undefined; choice: number | undefined }
+
 export async function answeredQuestionCmd(
   ctx: Ctx,
   task: Host,
@@ -231,6 +280,8 @@ export async function answeredQuestionCmd(
   const picked = await pickedAnswer(ctx, task, raw, id)
   if (picked !== null) return picked
   const batch = id ? await readBatch(ctx, task) : null
+  const elsewhere = await answeredElsewhere(ctx, task, { raw, id, choice, batch })
+  if (elsewhere !== null) return elsewhere
   const pending = await resolvePendingAnswerTarget(ctx, task, id, batch)
   if (!pending.ok) return pending
   if (asksPlace(pending.data)) return recordPlace(ctx, task, pending.data, raw, choice)

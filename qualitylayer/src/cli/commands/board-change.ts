@@ -13,12 +13,13 @@ import { mayLoosen } from "../../core/run/asked-to-loosen.ts"
 import { type PersonAsked, personAsked, type Said } from "../../core/run/person-asked.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { manageTask } from "../../server/board-tasks.ts"
+import { applyActionFlags, applySortFlags, type Flags, oneCard } from "./board-action.ts"
 import { cardFactory } from "./board-factory.ts"
 import { askBoardServer } from "./board-server.ts"
 import { chooseFolder, machineId } from "./board-targets.ts"
 import { withWords } from "./shared.ts"
 
-export type Flags = Record<string, string | true>
+export type { Flags }
 export type CardCall = {
   ctx: Ctx
   repo: RepoRef
@@ -26,6 +27,8 @@ export type CardCall = {
   id: string | undefined
   flags: Flags
   params: string[]
+  /** The values of every `--option`. */
+  options?: string[]
   /** The command as it was typed, to be shown again. */
   typed: string
 }
@@ -38,22 +41,7 @@ function requireActionFlags(op: string, f: Record<string, string>, params: strin
     throw Error(
       "Specify --agent <id>, --machine <id|this>, --branch <name|default>, --folder <path>, or --factory <ref|default>.",
     )
-  if (op === "depend" && !f["depends-on"]) throw Error("Specify --depends-on <B-2|none>.")
-}
-
-const nullWhen = (value: string, ...words: string[]) => (words.includes(value) ? null : value)
-
-function applyActionFlags(action: BoardAction, f: Record<string, string>, flags: Flags) {
-  if (f.confirm) action.confirm = f.confirm
-  if (f.label !== undefined) action.label = nullWhen(f.label, "none")
-  for (const key of ["agent", "priority", "title"] as const) if (f[key]) action[key] = f[key]
-  if (f.branch) action.branch = nullWhen(f.branch, "default", "none")
-  if (flags["allow-origin-behind"] === true) action.allowOriginBehind = true
-  if (f["if-match"]) action.revision = Number(f["if-match"])
-  if (f["request-id"]) action.requestId = f["request-id"]
-  if (f.note) action.context = [{ kind: "note", text: f.note }]
-  if (f["depends-on"]) action.dependsOn = nullWhen(f["depends-on"], "none")
-  if (f.index) action.index = Number(f.index)
+  if (op === "depend" && !f["depends-on"]) throw Error("Specify --depends-on <B-2,B-3|none>.")
 }
 
 async function linkContext(
@@ -184,12 +172,16 @@ export async function changeCard(call: CardCall): Promise<Result<unknown>> {
   }
   const elsewhere = await nameTask(call, action)
   applyActionFlags(action, f, flags)
+  applySortFlags(action, f, flags)
+  if (call.options?.length) action.options = call.options
   const placed = f.machine || f.factory || f.folder || params.length > 0
   const said = placed ? await applyTarget(call, action) : null
   if (op === "link") action.context = await linkContext(ctx, repo, f)
   const changed = await send(call, action, elsewhere)
-  if (!changed.ok || said !== null) return withWords(changed, said)
-  // The change in its Activity line; the whole Board again would only cost the agent.
+  if (!changed.ok) return changed
+  const reply = { ...changed, data: oneCard(changed.data, action) }
+  if (said !== null) return withWords(reply, said)
+  // The change in its Activity line.
   const [last] = changed.data.activity
-  return { ...changed, terminalText: last?.text ?? "Changed." }
+  return { ...reply, terminalText: last?.text ?? "Changed." }
 }

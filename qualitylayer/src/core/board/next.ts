@@ -16,6 +16,14 @@ const contextOf = (ctx: Ctx, repo: RepoRef, card: BoardCard) =>
     (cause: Error) => `${cause.message}\n${JSON.stringify(card.context, null, 2)}`,
   )
 
+/** The cards still to ship, each by id and title; all of them when only a merge is missing. */
+function waitsFor(board: BoardState, ids: string[]) {
+  const open = ids.filter((id) => dependency(board, id)?.state !== "shipped")
+  return (open.length ? open : ids)
+    .map((id) => [id, dependency(board, id)?.title].filter(Boolean).join(" · "))
+    .join("; ")
+}
+
 /** The first idea that waits for nothing, by priority and then the Board's order. It only reads. */
 export async function nextIdea(
   ctx: Ctx,
@@ -30,9 +38,10 @@ export async function nextIdea(
   if (card)
     return { card, ...(card.context.length > 0 && { context: await contextOf(ctx, repo, card) }) }
   return {
-    waiting: ideas.map(({ id, title, dependsOn = "" }) => {
-      const parent = dependency(board, dependsOn)
-      return { id, title, waits_for: parent ? `${dependsOn} · ${parent.title}` : dependsOn }
-    }),
+    waiting: ideas.map(({ id, title, dependsOn = [] }) => ({
+      id,
+      title,
+      waits_for: waitsFor(board, dependsOn),
+    })),
   }
 }

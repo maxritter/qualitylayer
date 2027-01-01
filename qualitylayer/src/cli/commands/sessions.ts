@@ -1,16 +1,20 @@
 // `qualitylayer sessions`: the agent sessions on this computer, as Settings › Sessions lists them,
-// and what may be done with one. Reading needs nothing. Stopping, resuming, changing or writing to a
-// session is the person's: from an agent it takes their words, read in that agent's own record.
+// and what may be done with one. Reading needs nothing, and an agent may stop or resume a session it
+// started itself. All else is the person's: it takes their words, read in that agent's own record.
 
 import { AGENT_NAMES } from "../../core/agents/ids.ts"
+import { readLedger } from "../../core/board/store.ts"
 import { ownValue } from "../../core/own-value.ts"
+import { resolveRepo } from "../../core/paths.ts"
 import { type Subject, taskNames } from "../../core/run/asked-about.ts"
 import type { RunRecord } from "../../core/run/contracts.ts"
 import { listedRun } from "../../core/run/listed-run.ts"
 import { type PersonAsked, personAsked, type Wish } from "../../core/run/person-asked.ts"
 import { listRuns, readRun } from "../../core/run/registry.ts"
+import { sessionCaller } from "../../core/run/session-caller.ts"
 import { wordsId } from "../../core/run/session-words.ts"
 import type { StopOutcome } from "../../core/run/sessions-view.ts"
+import { answersTo } from "../../core/task/session-commands.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { describeRun } from "../../server/agent-sessions.ts"
 import { askServer } from "./local-server.ts"
@@ -20,8 +24,8 @@ import { strictArgs } from "./shared.ts"
 const ASKED = `--asked "<the person's words>"`
 export const SESSIONS_USAGE: Record<string, string> = {
   list: "qualitylayer sessions list [--all]",
-  stop: `qualitylayer sessions stop <id> | --idle ${ASKED}`,
-  resume: `qualitylayer sessions resume <id> ${ASKED}`,
+  stop: `qualitylayer sessions stop <id> [${ASKED}] | --idle ${ASKED}   (one you started yourself needs no words)`,
+  resume: `qualitylayer sessions resume <id> [${ASKED}]   (one you started yourself needs no words)`,
   set: `qualitylayer sessions set <id> [--model <id>] [--effort <level>] ${ASKED}`,
   send: `qualitylayer sessions send <id> --asked "<the person's words, sent as they are>"`,
 }
@@ -81,8 +85,51 @@ async function aboutSession(ctx: Ctx, run: RunRecord): Promise<Subject> {
   }
 }
 
+/** When the Board was last told to start the card this session works for, and that card. */
+async function boardStart(ctx: Ctx, run: RunRecord): Promise<{ card: string; at: number } | null> {
+  const cwd = run.sourceCheckout ?? run.cwd
+  const repo = await resolveRepo({ ...ctx, env: { ...ctx.env, cwd: () => cwd } })
+  if (!repo.ok) return null
+  const { claims, activity } = await readLedger(ctx, repo.data)
+  const card = Object.keys(claims).find((id) => claims[id]?.run === run.id)
+  const began = Date.parse(run.startedAt)
+  const told = activity.find(
+    (each) => each.card === card && each.at <= began && /^(?:Scheduled|Retried) /.test(each.text),
+  )
+  return card && told ? { card, at: told.at } : null
+}
+
+/** The Board and the chat write down the same command a moment apart. */
+const SAME_MOMENT_MS = 60_000
+
+/**
+ * The session that asks, when its own `build start` or `board start` opened this one: its chat record
+ * says so. Null for every other, and where that record cannot tell.
+ */
+async function starterOf(ctx: Ctx, run: RunRecord): Promise<PersonAsked["by"]> {
+  const caller = sessionCaller(ctx)
+  if (!caller.ok || caller.data === null) return null
+  const builds = await answersTo(ctx, caller.data, {
+    asks: /\bbuild start\b/,
+    says: new RegExp(run.id),
+  })
+  if (builds.length > 0) return caller.data
+  const told = await boardStart(ctx, run)
+  if (!told) return null
+  const starts = await answersTo(ctx, caller.data, { asks: /\bboard start\b/, says: /scheduled/i })
+  const own = new RegExp(`\\b${told.card}(?!\\d)`)
+  return starts.some(
+    ({ command, at }) => own.test(command) && Math.abs(at - told.at) < SAME_MOMENT_MS,
+  )
+    ? caller.data
+    : null
+}
+
 const command = (ctx: Ctx, action: string, body: object) =>
   askServer(ctx, `/api/agent-sessions/command/${action}`, body)
+
+/** What an agent may do by itself with a session it started. */
+const ENDS_OR_GOES_ON = new Set(["stop", "resume"])
 
 /** One action on one session, once the person's wish is proven. */
 async function act(
@@ -92,8 +139,11 @@ async function act(
   wish: Pick<Wish, "quote" | "what" | "passedOn">,
   more: (asking: PersonAsked) => object = () => ({}),
 ) {
+  const own = ENDS_OR_GOES_ON.has(action) ? await starterOf(ctx, run) : null
   const about = await aboutSession(ctx, run)
-  const asking = await personAsked(ctx, { ...wish, about, began: Date.parse(run.startedAt) })
+  const asking = own
+    ? ok<PersonAsked>({ by: own, at: ctx.clock.now() })
+    : await personAsked(ctx, { ...wish, about, began: Date.parse(run.startedAt) })
   if (!asking.ok) return asking
   return command(ctx, action, {
     run: run.id,

@@ -118,7 +118,15 @@ function EntryTile({
   const { machineLabel, machineOffline, agentMissing } = cardReach(card, board, machines)
   const queue = board.cards.filter(({ state }) => state === "scheduled")
   const rank = queue.findIndex(({ id }) => id === card.id) + 1
-  const move = cardMove(entry, machineOffline)
+  const asks = card.question !== undefined && card.question.answer === undefined
+  // The card it may repeat, while it can still take what this one holds.
+  const kept = board.cards.find(
+    (other) => other.id === card.overlaps && !other.task && other.state !== "archived",
+  )
+  // A card that still asks something offers no Start beside its question.
+  const move = asks || kept ? undefined : cardMove(entry, machineOffline)
+  const change = (action: { op: string; answer?: string }) =>
+    void write(owner, { id: card.id, revision: board.revision, ...action })
   return (
     <>
       {showDropLine && <div className="bb-drop-line" aria-hidden="true" />}
@@ -132,6 +140,8 @@ function EntryTile({
         machineOffline={machineOffline}
         dragging={dragging}
         rank={card.state === "scheduled" ? rank : undefined}
+        answer={busy ? undefined : (answer) => change({ op: "answer", answer })}
+        merge={kept && !busy ? () => change({ op: "merge" }) : undefined}
         move={
           move && {
             title: move.title,

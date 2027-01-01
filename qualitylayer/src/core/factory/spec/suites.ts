@@ -52,7 +52,6 @@ function commonStepFields(step: Fields, idx: number) {
     ...given({
       when: when as WhenCondition | undefined,
       whenChanged: stringsOf(when?.changed),
-      cleanup: stringsOf(step.cleanup),
       enabled: flagOf(step.enabled) ?? paramRefOf(step.enabled),
     }),
   }
@@ -93,7 +92,7 @@ function buildStep(
     kind: "custom",
     run: step.run,
     cwd: textOf(step.cwd) ?? ".",
-    ...given({ since: textOf(step.since), localTools: stringsOf(step.localTools) }),
+    ...given({ since: textOf(step.since) }),
   }
 }
 

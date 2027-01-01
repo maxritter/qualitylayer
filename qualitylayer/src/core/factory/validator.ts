@@ -17,13 +17,17 @@ import {
   type PinnedComponentClosure,
   resolveFactoryComponentClosure,
 } from "./components/expand.ts"
-import { given } from "./document-values.ts"
-import { unwatchedCycle } from "./graph.ts"
-import { expandFactoryOverlay } from "./overlay.ts"
+import { given, recordOf } from "./document-values.ts"
+import { type Definition, mergeBlueprint } from "./overlay.ts"
 import { draftedFolder } from "./personal.ts"
 import { personalDir } from "./personal-dir.ts"
+import { withoutRetiredKeys } from "./retired-keys.ts"
+import { expandStages } from "./stage-shorthand.ts"
+import { nameSurfaces } from "./stage-surfaces.ts"
 import { readBuiltinBlueprintFiles } from "./standard.ts"
-import { readFactoryTree } from "./validation/read-tree.ts"
+import { enrichDiagnostics } from "./validation/diagnostics.ts"
+import { graphProblem } from "./validation/graph-rules.ts"
+import { type ReadDefinition, readFactoryTree } from "./validation/read-tree.ts"
 import { runFactoryValidationRules } from "./validator-rules.ts"
 import { assembleFactorySpec } from "./validator-spec.ts"
 import { parseYamlCst } from "./yaml-cst.ts"
@@ -35,6 +39,8 @@ export type ValidateFactoryInput = {
   rawFiles: Record<string, RawTreeFile>
   /** Links found instead of files, as paths from the checkout: none of them was read. */
   links?: readonly string[]
+  /** It lies saved where it runs: a key that promises what nobody can hold is a warning, no refusal. */
+  saved?: boolean
   ctx?: Ctx
   checkoutRoot?: string
   scope?: ComponentScope
@@ -91,42 +97,85 @@ const personalTriggerProblems = ({ automations, background }: FactorySpec): Fact
     hint: `Remove it, or copy the factory to the ${FACTORIES_REPO_DIR}/ folder of the repository it should work in.`,
   }))
 
-export async function validateFactoryFiles(
-  input: ValidateFactoryInput,
-): Promise<{ valid: boolean; diagnostics: FactoryDiagnostic[]; spec: FactorySpec }> {
+export type ValidatedFactory = {
+  valid: boolean
+  diagnostics: FactoryDiagnostic[]
+  spec: FactorySpec
+  /** The factory's files with those it inherits. */
+  files: Record<string, RawTreeFile>
+}
+
+/** What the file says, with what it extends and every stage written out. */
+function readDefinition(
+  { builtIn, saved = false, rawFiles }: ValidateFactoryInput,
+  diagnostics: FactoryDiagnostic[],
+): ReadDefinition & Pick<Definition, "files" | "extendsRef" | "extendsRequires"> {
+  const source = rawFiles["factory.yaml"]
+  const parsed = source ? parseYamlCst(source.content, "factory.yaml", diagnostics) : null
+  const read = recordOf(parsed?.value)
+  const none = { stages: {}, suites: {} }
+  if (!read) return { files: rawFiles, parsed, written: null, doc: null, parts: none }
+  const report = { file: "factory.yaml", parsed, saved, out: diagnostics }
+  const own = withoutRetiredKeys(read, "factory", builtIn ? undefined : report)
+  const merged = mergeBlueprint(own, rawFiles, diagnostics)
+  // Until version 17: a saved factory that extends was never told about a bare `off`.
+  if (saved && merged.extendsRef)
+    for (const each of diagnostics) if (each.code === "ql.yaml11") each.severity = "warning"
+  const written = structuredClone(merged.doc)
+  nameSurfaces(written)
+  const { doc, parts } = expandStages(written, merged.files, diagnostics)
+  return {
+    ...merged,
+    parsed,
+    written,
+    doc,
+    parts: {
+      stages: { ...merged.parts.stages, ...parts.stages },
+      suites: { ...merged.parts.suites, ...parts.suites },
+    },
+  }
+}
+
+export async function validateFactoryFiles(input: ValidateFactoryInput): Promise<ValidatedFactory> {
   const links = input.links ?? []
   const diagnostics: FactoryDiagnostic[] = links.map(linkProblem)
   if (!input.builtIn && RESERVED_FACTORY_NAMES.includes(input.id))
     diagnostics.push(reservedNameProblem(input.id))
 
-  // Expand thin overlay (`blueprint.extends: ql/standard` + `x-qualitylayer.requires`) if present.
-  const { files, extendsRef, extendsRequires } = expandFactoryOverlay(input.rawFiles, diagnostics)
-  const thinOverlay = extendsRef ? input.rawFiles["factory.yaml"] : undefined
-  const overlayParsed = thinOverlay ? parseYamlCst(thinOverlay.content, "factory.yaml", []) : null
+  const definition = readDefinition(input, diagnostics)
+  const { files } = definition
   // A link in the place of factory.yaml is reported as the link it is.
   if (!files["factory.yaml"] && links.length === 0) diagnostics.push({ ...MISSING_FACTORY_YAML })
 
-  const { model, preservedFiles } = readFactoryTree(files, overlayParsed, diagnostics)
+  const { model, preservedFiles } = readFactoryTree(
+    definition,
+    { saved: input.saved === true, builtIn: input.builtIn },
+    diagnostics,
+  )
   const { componentSites } = runFactoryValidationRules(model, diagnostics)
   const spec = assembleFactorySpec({
     id: input.id,
     builtIn: input.builtIn,
     relDir: input.relDir,
-    ...given({ extendsRef, extendsRequires }),
+    ...given({ extendsRef: definition.extendsRef, extendsRequires: definition.extendsRequires }),
     doc: model.factory ?? {},
     parsedDoc: model.factoryParsed,
+    partOf: model.parts.stages,
     workers: model.workers,
     automations: model.automations,
     prompts: model.prompts,
     pages: model.pages,
     components: await componentClosure(input, componentSites, diagnostics),
     preservedFiles: preservedFiles.sort(byCode),
+    skills: model.skills,
     diagnostics,
   })
 
-  const cycle = unwatchedCycle(spec)
-  if (cycle) {
-    diagnostics.push({ severity: "error", code: "ql.loop", file: "factory.yaml", message: cycle })
+  // A mistake already named would only be named again by what it leads to.
+  const stuck = spec.valid ? graphProblem(spec) : null
+  if (stuck) {
+    enrichDiagnostics(model, [stuck])
+    diagnostics.push(stuck)
     spec.valid = false
   }
   const triggers = personalDir(input.relDir) === undefined ? [] : personalTriggerProblems(spec)
@@ -134,7 +183,7 @@ export async function validateFactoryFiles(
     diagnostics.push(...triggers)
     spec.valid = false
   }
-  return { valid: spec.valid, diagnostics, spec }
+  return { valid: spec.valid, diagnostics, spec, files }
 }
 
 export async function validateFactoryDraftPayload(

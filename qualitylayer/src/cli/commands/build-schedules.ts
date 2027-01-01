@@ -4,6 +4,8 @@
 import { taskNames } from "../../core/run/asked-about.ts"
 import type { ScheduledBuildSummary } from "../../core/run/build-schedule.ts"
 import { personAsked } from "../../core/run/person-asked.ts"
+import { sessionCaller } from "../../core/run/session-caller.ts"
+import { answersTo } from "../../core/task/session-commands.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { type BuildLaunch, buildLaunch } from "./build-launch.ts"
 import { LAUNCH_USAGE, takeLaunchOptions } from "./launch-options.ts"
@@ -14,9 +16,9 @@ const ASKED = `--asked "<the person's words>"`
 export const SCHEDULE_USAGE = {
   schedule: `qualitylayer build schedule [<task>] --at <ISO time> [--agent <id>] ${LAUNCH_USAGE}`,
   schedules: "qualitylayer build schedules",
-  reschedule: `qualitylayer build reschedule <task> --at <ISO time> ${ASKED}`,
-  "start-now": `qualitylayer build start-now <task> ${ASKED}`,
-  unschedule: `qualitylayer build unschedule <task> ${ASKED}`,
+  reschedule: `qualitylayer build reschedule <task> --at <ISO time> [${ASKED}]   (a schedule you set yourself needs no words)`,
+  "start-now": `qualitylayer build start-now <task> [${ASKED}]   (a schedule you set yourself needs no words)`,
+  unschedule: `qualitylayer build unschedule <task> [${ASKED}]   (a schedule you set yourself needs no words)`,
 }
 
 const LAUNCH_FLAGS = ["agent", "model", "effort", "workers", "branch", "worktree"] as const
@@ -97,7 +99,7 @@ async function keepSchedule(
   return kept.ok
     ? ok({
         ...scheduleRow(kept.data.schedule as ScheduledBuildSummary),
-        message: "The build starts then by itself, while QualityLayer runs on this computer.",
+        message: `${SET}, while QualityLayer runs on this computer.`,
       })
     : kept
 }
@@ -142,24 +144,43 @@ function savedSchedule(
 const scheduleNames = (row: ScheduledBuildSummary): string[] =>
   taskNames({ repoId: row.repoId, slug: row.taskSlug, title: row.taskTitle })
 
-/** A saved schedule is the person's: whoever changes it needs their words about this build. */
-const allowChange = (
+const SET = "The build starts then by itself"
+/** The server and the chat write down the same command a moment apart. */
+const SAME_MOMENT_MS = 60_000
+
+/** Whether this very chat set the schedule, by its own record; one the App touched since is the person's. */
+async function setHere(ctx: Ctx, row: ScheduledBuildSummary): Promise<boolean> {
+  const caller = sessionCaller(ctx)
+  if (!caller.ok || caller.data === null || row.changedBy !== "command") return false
+  const own = await answersTo(ctx, caller.data, {
+    asks: /\bbuild schedule\b/,
+    says: new RegExp(SET),
+  })
+  return own.some(
+    ({ at, text }) => text.includes(row.taskSlug) && Math.abs(at - row.createdAt) < SAME_MOMENT_MS,
+  )
+}
+
+/** A schedule another session or the person set is the person's: changing it takes their words about it. */
+const allowChange = async (
   ctx: Ctx,
   row: ScheduledBuildSummary,
   rows: readonly ScheduledBuildSummary[],
   wish: { quote: string | undefined; what: string },
-) =>
-  personAsked(ctx, {
-    ...wish,
-    about: {
-      task: row.taskId,
-      names: scheduleNames(row),
-      others: async () => {
-        const others = rows.filter((other) => other !== row)
-        return { names: others.flatMap(scheduleNames), several: others.length > 0 }
-      },
-    },
-  })
+): Promise<Result<unknown>> =>
+  (await setHere(ctx, row))
+    ? ok(null)
+    : personAsked(ctx, {
+        ...wish,
+        about: {
+          task: row.taskId,
+          names: scheduleNames(row),
+          others: async () => {
+            const others = rows.filter((other) => other !== row)
+            return { names: others.flatMap(scheduleNames), several: others.length > 0 }
+          },
+        },
+      })
 
 /** Whether the task has a schedule this one takes the place of; a first one needs no words. */
 async function mayReplace(

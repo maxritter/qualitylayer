@@ -202,8 +202,9 @@ function NonAppAnsweredReceipt({
         icon={inChat ? <TerminalIcon aria-hidden="true" /> : undefined}
         lineTestId="focus-answered"
         chosenTestId="focus-chosen"
-        label={inChat ? `Question ${last.number} · answered in ${who}` : `Question ${last.number}`}
+        label={<InlineMarkdown text={last.question} />}
         chosen={chosen}
+        state={inChat ? `answered in ${who}` : undefined}
         action={
           change !== undefined ? (
             <button type="button" className="q-link" onClick={change}>

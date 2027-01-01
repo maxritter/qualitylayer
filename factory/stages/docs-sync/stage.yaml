@@ -5,11 +5,9 @@ outputs: Updated docs and changelog in the working tree, and the list of surface
 x-qualitylayer:
   surface: stage
   icon: book-open-check
-  questions: "off"
   session:
     start: continue
     writes: workspace
   loop:
     maxRounds: 1
-    onBlocked: handback
   memory: read-only

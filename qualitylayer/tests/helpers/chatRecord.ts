@@ -1,0 +1,40 @@
+// A Claude Code chat whose record a test writes as it goes: what the person types, what the agent says,
+// and the commands it runs with what they print.
+
+import { mkdir, writeFile } from "node:fs/promises"
+import { dirname, join } from "node:path"
+import type { Ctx } from "../../src/ctx.ts"
+import { agentChat, SESSION } from "./agentChat.ts"
+import { claudeTranscript } from "./pickerTranscript.ts"
+
+export type Chat = {
+  ctx: Ctx
+  types(words: string): Promise<void>
+  says(words: string): Promise<void>
+  /** A command the agent ran, and what it printed. */
+  runs(command: string, output: string): Promise<void>
+}
+
+export async function chatRecord(root: string, cwd: string, session = SESSION): Promise<Chat> {
+  const rows: object[] = []
+  const file = claudeTranscript(join(root, "home"), cwd, session)
+  /** One more row, a moment after what came before it. */
+  async function record(type: string, content: unknown): Promise<void> {
+    await Bun.sleep(3)
+    const message = { role: type, content }
+    rows.push({ type, sessionId: session, timestamp: new Date().toISOString(), message })
+    await mkdir(dirname(file), { recursive: true })
+    await writeFile(file, `${rows.map((row) => JSON.stringify(row)).join("\n")}\n`)
+    await Bun.sleep(3)
+  }
+  return {
+    ctx: await agentChat(root, cwd, [], { CLAUDE_CODE_SESSION_ID: session }),
+    types: (words) => record("user", words),
+    says: (text) => record("assistant", [{ type: "text", text }]),
+    runs: async (command, output) => {
+      const id = `toolu_${rows.length}`
+      await record("assistant", [{ type: "tool_use", id, name: "Bash", input: { command } }])
+      await record("user", [{ type: "tool_result", tool_use_id: id, content: output }])
+    },
+  }
+}

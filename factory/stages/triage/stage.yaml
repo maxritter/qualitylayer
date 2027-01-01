@@ -4,7 +4,6 @@ outputs: A short brief of intent, touched areas, risky files and what the review
 x-qualitylayer:
   surface: stage
   icon: scan-search
-  questions: "off"
   session:
     start: fresh
     writes: none

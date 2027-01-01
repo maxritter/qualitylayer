@@ -1,7 +1,5 @@
-// How a stage runs: its session, questions, loop, memory, runner and the checks while it builds.
+// How a stage runs: its session, loop, memory and runner.
 import type {
-  CheckBlockId,
-  ComponentRef,
   FactoryStageDef,
   MemoryStagePolicy,
   StageSurface,
@@ -16,7 +14,6 @@ import {
   textOf,
 } from "../document-values.ts"
 import { isRecord, recordOrEmpty } from "../plain-record.ts"
-import { parseCondition } from "./conditions.ts"
 
 const SESSION_STARTS = ["continue", "same", "fresh", "inherit"] as const
 
@@ -43,12 +40,6 @@ export function sessionOf(ext: Fields, surface: StageSurface): FactoryStageDef["
   }
 }
 
-export function questionsOf(value: unknown, surface: StageSurface): FactoryStageDef["questions"] {
-  if (value === "ask" || value === "non-blocking") return value
-  if (value === "off" || value === false) return "off"
-  return surface === "plan" ? "ask" : "off"
-}
-
 export function loopOf(ext: Fields): FactoryStageDef["loop"] {
   const loop = recordOrEmpty(ext.loop)
   return {
@@ -59,13 +50,3 @@ export function loopOf(ext: Fields): FactoryStageDef["loop"] {
 
 export const runnerOf = (ext: Fields, surface: StageSurface): string =>
   textOf(ext.runner) ?? (surface === "checks" ? "ql/local-shell" : "ql/local-cli")
-
-export function whileBuildingOf(ext: Fields): FactoryStageDef["whileBuilding"] {
-  if (!isRecord(ext.whileBuilding)) return undefined
-  const { onSlice, onTurnEnd, when } = ext.whileBuilding
-  return given({
-    onSlice: stringsOf(onSlice) as (CheckBlockId | ComponentRef)[] | undefined,
-    onTurnEnd: stringsOf(onTurnEnd) as (CheckBlockId | ComponentRef)[] | undefined,
-    when: parseCondition(when),
-  })
-}

@@ -1,37 +1,36 @@
-// The factory.yaml a person saved in this demo session, by repository and factory: the panel's values
-// stand there as in a real repository, saved and not committed yet.
+// The factory files a person saved in this demo session, by repository and factory: they stand there as
+// in a real repository, saved and not committed yet.
 import type { FactoryGitVisibility, FactoryRef, FactorySpec } from "../../factory-contracts.ts"
 import { editedSpec } from "../factory/factory-yaml-read.ts"
 
-const YAML = "factory.yaml"
-const texts = new Map<string, string>()
-const keyOf = ({ projectId, factoryId }: Pick<FactoryRef, "projectId" | "factoryId">) =>
-  `${projectId}:${factoryId}`
-
 type Named = Pick<FactoryRef, "projectId" | "factoryId">
+
+const saved = new Map<string, Map<string, string>>()
+const keyOf = ({ projectId, factoryId }: Named) => `${projectId}:${factoryId}`
+const filesOf = (ref: Named): ReadonlyMap<string, string> => saved.get(keyOf(ref)) ?? new Map()
 
 export function saveDemoFactory(
   ref: Named,
   files: readonly { relPath: string; content: string }[],
 ) {
-  const yaml = files.find(({ relPath }) => relPath === YAML)
-  if (yaml) texts.set(keyOf(ref), yaml.content)
+  const written = files.map(({ relPath, content }) => [relPath, content] as const)
+  saved.set(keyOf(ref), new Map([...filesOf(ref), ...written]))
 }
 
-export const savedDemoYaml = (ref: Named, relPath = YAML): string | undefined =>
-  relPath === YAML ? texts.get(keyOf(ref)) : undefined
+export const savedDemoFile = (ref: Named, relPath: string): string | undefined =>
+  filesOf(ref).get(relPath)
 
 /** The factory with what was saved in it. */
 export function savedDemoSpec(ref: Named, spec: FactorySpec): FactorySpec {
-  const yaml = savedDemoYaml(ref)
+  const yaml = savedDemoFile(ref, "factory.yaml")
   return yaml === undefined ? spec : editedSpec(spec, yaml)
 }
 
 export const demoGitOf = (ref: Named): FactoryGitVisibility => {
-  const changed = savedDemoYaml(ref) !== undefined
+  const files = [...filesOf(ref).keys()]
   return {
-    overall: changed ? "uncommitted" : "committed",
+    overall: files.length > 0 ? "uncommitted" : "committed",
     runtimeFilesStillIgnored: false,
-    files: changed ? [{ relPath: YAML, state: "tracked-dirty" }] : [],
+    files: files.map((relPath) => ({ relPath, state: "tracked-dirty" })),
   }
 }

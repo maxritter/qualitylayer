@@ -124,6 +124,12 @@ function DefinitionTab({ props, studio, loaded }: TabProps) {
       selectedFile={definition.selected}
       fileContent={definition.content}
       fileLoading={definition.loading}
+      edited={definition.edited}
+      saving={definition.saving}
+      onEdit={definition.edit}
+      onSave={async () => {
+        if (await definition.save(detail.treeDigest)) await studio.refresh()
+      }}
       components={detail.components}
       componentsApi={api.components}
       renderComponent={props.renderComponent}

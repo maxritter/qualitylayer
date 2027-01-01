@@ -149,13 +149,12 @@ export async function resolveTeammateReadiness(
     available,
     localRoleMaps: local?.roleMaps ?? {},
     factoryId: spec.id,
-    factoryPermissionMax: spec.permissions?.max,
   }
 
   const needs: MachineNeeds = {
     unsupportedCapabilities: unsupportedCapabilitiesOf(rawFiles),
     bindings: staffWorkers(staffing, spec, selection.parameters),
-    requiredTools: await requiredToolsOf(ctx, spec, local?.localTools ?? {}),
+    requiredTools: requiredToolsOf(ctx, spec),
   }
   return {
     ref: selection.ref,

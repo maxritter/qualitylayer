@@ -4,10 +4,13 @@ import type { Ctx } from "../../ctx.ts"
 import type { FactoryDraftSaved, FactoryDraftState } from "../../factory-contracts.ts"
 import { factoryLeaseKey, runTaskLeaseKey } from "../run/lease-checks.ts"
 import { activeRun, listRuns } from "../run/registry.ts"
+import { noteAccepted } from "./accepted.ts"
+import { givenUp } from "./allowed.ts"
 import {
   type DraftPlace,
   discardFactoryDraft,
   readFactoryDraft,
+  savedDraftAllows,
   saveFactoryDraft,
 } from "./draft.ts"
 
@@ -33,14 +36,20 @@ export async function waitingDraft(
   return open ? draft : null
 }
 
-/** Save it into the repository; a saved draft goes, unless its agent works on. */
+/**
+ * Save it into the repository; a saved draft goes, unless its agent works on. The caller has asked the
+ * person for what it takes from them, so the version saved is one they accepted.
+ */
 export async function saveWaitingDraft(
   ctx: Ctx,
   place: DraftPlace,
   factory: string,
   over: boolean,
 ): Promise<FactoryDraftSaved | null> {
+  const allows = await savedDraftAllows(ctx, place, factory)
   const result = await saveFactoryDraft(ctx, place, factory, over)
+  if (result && "saved" in result && allows && givenUp(allows.looser).length > 0)
+    await noteAccepted(ctx, { projectId: place.projectId, factoryId: factory }, allows.after)
   if (result && "saved" in result && !agentWorksOnDraft(ctx, place, factory))
     await discardFactoryDraft(ctx, place, factory)
   return result

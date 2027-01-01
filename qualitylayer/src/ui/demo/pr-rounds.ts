@@ -27,7 +27,6 @@ x-qualitylayer:
   kind: review
   runs: background
   triggers:
-    localActivation: required
     minPlanLeftPercent: 20
     repositories: [acme/payments, acme/payments-web]
     prPolicy:
@@ -110,7 +109,6 @@ const stage = (
   surface: "stage",
   stepProjection: "implement",
   runner: "ql/local-cli",
-  questions: "off",
   session: { start: "inherit", writes: "none" },
   loop: { maxRounds: null, onBlocked: "handback" },
   memory: "auto",
@@ -160,7 +158,6 @@ const SPEC: FactorySpec = {
   kind: "review",
   background: true,
   taskTypes: ["feature", "bugfix"],
-  workspace: { mode: "launch-choice", locked: false, branchTemplate: "{type}/{slug}" },
   repositories: [],
   parameters: {},
   suites: {

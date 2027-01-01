@@ -26,6 +26,7 @@ import {
 } from "./stage-hold.ts"
 import { pinnedRunOf } from "./stage-text.ts"
 import { doneCommand, foundBefore, ONLY_THIS, stageMove, stageWork } from "./stage-work.ts"
+import { startWays, TO_WAY, wayLines, waysNow } from "./ways.ts"
 
 /** The findings the agent settled with a reason, by their id. */
 type Settled = ReadonlyMap<unknown, unknown>
@@ -49,6 +50,30 @@ function blockedCompass(run: ResolvedFactoryRun): StageCompass | null {
       },
     ],
   }
+}
+
+/** A run that waits for the way into its first stage, which its agent names from the request. */
+function startCompass(run: ResolvedFactoryRun): StageCompass | null {
+  const ways = startWays(run)
+  if (ways.length === 0) return null
+  return {
+    message: `The ${run.factoryName} factory begins one of these ways. Look at the request and the code it is about, then name the one that fits, before anything else:\n${wayLines(run.pinnedSpec, ways)}`,
+    moves: [
+      {
+        command: `qualitylayer done ${TO_WAY}`,
+        does: "begin that way; the sentence stands on the task for the person",
+        by: "agent",
+      },
+    ],
+  }
+}
+
+/** The ways the Standard build or Plan of a factory ends in, for the reply that hands it over; empty for one way. */
+export function waysOn(run: ResolvedFactoryRun): string {
+  const ways = waysNow(run)
+  return ways.length === 0
+    ? ""
+    : `This stage ends one of these ways, named with \`qualitylayer done ${TO_WAY}\`:\n${wayLines(run.pinnedSpec, ways)}`
 }
 
 /**
@@ -82,8 +107,8 @@ export function stageCompassOf(
       ],
     }
   }
-  const blocked = blockedCompass(run)
-  if (blocked !== null) return blocked
+  const held = blockedCompass(run) ?? startCompass(run)
+  if (held !== null) return held
   const own = ownStageRunning(run)
   if (own === null) return null
   const { stage, attempt } = own
@@ -130,6 +155,7 @@ export async function stageStands(ctx: Ctx, task: Task): Promise<string | null> 
   const own = run && stageCompassOf(run, await leftNow(ctx, task), waitOf(ctx, task))
   if (!run || !own) return null
   const at = ownStageRunning(run)
+  if (startWays(run).length > 0) return `${own.message}\nTake it with \`${own.moves[0]?.command}\`.`
   return at === null
     ? own.message
     : `${own.message}\nAs soon as it is done, ${ONLY_THIS}: \`${doneCommand(at.stage, at.attempt.attemptId)}\`.`
@@ -154,6 +180,7 @@ export async function ownStagePayload(
   if (!run || own === null) return null
   const stageId = run.executingStageId ?? ""
   const label = run.pinnedSpec.blueprint.stages[stageId]?.displayName ?? stageId
+  const stage = stageId === "" ? {} : { factory_stage: { id: stageId, label } }
   const asked = own.waiting_for ? null : await personRequest(ctx, task, run)
   const before = [lead, asked].filter(Boolean).join("\n\n")
   const message = [before, own.message].filter(Boolean).join(before.includes("\n") ? "\n\n" : " ")
@@ -163,7 +190,7 @@ export async function ownStagePayload(
     title: await titleForAgent(ctx, task),
     step: flowStepOf(task.stage),
     stage: task.stage,
-    factory_stage: { id: stageId, label },
+    ...stage,
     message,
     ...(text ? { instructions: text } : {}),
     ...(own.waiting_for ? { waiting_for: own.waiting_for } : await designField(ctx, task)),
@@ -196,8 +223,8 @@ export async function withFactoryStage<
       return { ok: true, data: { ...reply.data, moves, message: `${reply.data.message} ${words}` } }
     }
     const found = asked ?? (run && sentBack(run, await leftNow(ctx, task)))
-    if (found === null) return reply
-    return { ok: true, data: { ...reply.data, message: `${found}\n\n${reply.data.message}` } }
+    const message = [found, reply.data.message, run && waysOn(run)].filter(Boolean).join("\n\n")
+    return { ok: true, data: { ...reply.data, message } }
   }
   const { waiting_for: _waiting, brief: _brief, ...rest } = reply.data
   return {

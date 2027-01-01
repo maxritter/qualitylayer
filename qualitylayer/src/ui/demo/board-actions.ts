@@ -1,5 +1,7 @@
 // The demo Board's actions: what each one changes, and its Activity line.
 
+import { answerCard, mergeCard } from "../../core/board/card-sort.ts"
+import type { Ledger } from "../../core/board/store.ts"
 import type { BoardAction, BoardCard, BoardState } from "../../core/board/types.ts"
 import type { TaskDetail } from "../api.ts"
 import { editCard, moveCard } from "./board-card-edit.ts"
@@ -29,10 +31,16 @@ const DEMO_VERBS: Record<string, string> = {
   restore: "Restored",
   archive: "Archived",
   reorder: "Reordered",
+  answer: "Answered",
+  merge: "Merged",
 }
 
 /** Pause and resume change the board, not a card: the activity line, or null. */
 function boardWideOp(board: BoardState, action: BoardAction): string | null {
+  if (action.op === "sort-new") {
+    board.sortNew = action.sortNew === true
+    return `Turned sorting new ideas ${board.sortNew ? "on" : "off"}`
+  }
   if (action.op !== "pause" && action.op !== "resume") return null
   board.paused = action.op === "pause"
   return board.paused ? "Paused new starts" : "Resumed planning"
@@ -66,14 +74,15 @@ function cardFor(board: BoardState, action: BoardAction, session: BoardSession):
   if (existing) return existing
   const opensNew = !action.id && (action.op === "create" || action.op === "start")
   if (!task && !opensNew) throw new DemoRefusal("idea-unknown")
-  const idea = card(board.revision + 24, task?.title ?? "", task ? linkedCard(task) : {})
+  const next = Math.max(0, ...board.cards.map((entry) => Number(entry.id.slice(2)))) + 1
+  const idea = card(next, task?.title ?? "", task ? linkedCard(task) : {})
   board.cards.push(idea)
   return idea
 }
 
 function deleteIdea(board: BoardState, idea: BoardCard) {
   if (idea.task || idea.state !== "archived") throw new DemoRefusal("delete-active")
-  if (board.cards.some((entry) => entry.dependsOn === idea.id))
+  if (board.cards.some((entry) => entry.dependsOn?.includes(idea.id)))
     throw new DemoRefusal("delete-linked")
   board.cards = board.cards.filter((entry) => entry !== idea)
   for (const entry of board.activity) if (entry.card === idea.id) delete entry.card
@@ -106,6 +115,8 @@ function cardChange(board: BoardState, action: BoardAction, session: BoardSessio
   const tier = idea.priority
   if (action.op === "delete-idea") deleteIdea(board, idea)
   else if (TASK_OPS.has(action.op)) changeLinkedTask(idea, action, session)
+  else if (action.op === "answer") answerCard(idea, action)
+  else if (action.op === "merge") mergeCard(board as Ledger, idea)
   else editCard(board, idea, action)
   const state = ownEntry(DEMO_MOVES, action.op)
   if (state) idea.state = state

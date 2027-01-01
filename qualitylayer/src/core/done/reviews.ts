@@ -204,9 +204,7 @@ export async function pointVerdicts(
 /** The points no reviewer was given in these words. */
 export async function newPoints(ctx: Ctx, task: Task): Promise<DonePoint[]> {
   const given = new Set(
-    (await readReviews(ctx, task)).flatMap(({ points }) =>
-      points.map(({ n, outcome }) => `${n}\n${outcome}`),
-    ),
+    (await readReviews(ctx, task)).flatMap(({ points }) => points.map(({ outcome }) => outcome)),
   )
-  return (await doneMeansOf(ctx, task)).filter(({ n, outcome }) => !given.has(`${n}\n${outcome}`))
+  return (await doneMeansOf(ctx, task)).filter(({ outcome }) => !given.has(outcome))
 }

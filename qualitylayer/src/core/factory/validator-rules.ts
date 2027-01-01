@@ -4,6 +4,7 @@ import type { FactoryDiagnostic } from "../../factory-contracts.ts"
 import type { ComponentReferenceSite } from "./components/expand.ts"
 import { EXT, textOf } from "./document-values.ts"
 import { isRecord, recordOrEmpty } from "./plain-record.ts"
+import { checkOwnCommands } from "./validation/command-rules.ts"
 import type { RuleContext } from "./validation/context.ts"
 import { enrichDiagnostics } from "./validation/diagnostics.ts"
 import { checkEnvironment } from "./validation/environment-rules.ts"
@@ -15,11 +16,12 @@ import { checkParameters } from "./validation/parameter-rules.ts"
 import { checkPlanSections } from "./validation/plan-section-rules.ts"
 import { checkSidecars } from "./validation/sidecar-schemas.ts"
 import { checkStages } from "./validation/stage-rules.ts"
-import { collectScopes, type LoadedFactoryTree, stagesOf } from "./validation/tree.ts"
+import { type LoadedFactoryTree, scopeOf, stagesOf } from "./validation/tree.ts"
 import { checkPullRequest, checkReviews, checkSuites } from "./validation/work-rules.ts"
 
 function checkQualityLayerRules(context: RuleContext): void {
   checkParameters(context)
+  checkOwnCommands(context)
   checkSuites(context)
   checkReviews(context)
   checkEnvironment(context)
@@ -35,21 +37,20 @@ export function runFactoryValidationRules(
   out: FactoryDiagnostic[],
 ): { componentSites: ComponentReferenceSite[] } {
   const componentSites: ComponentReferenceSite[] = []
-  const doc = model.factory
-  if (!doc) return { componentSites }
+  const { factory: doc, written } = model
+  if (!doc || !written) return { componentSites }
 
-  const firstOwn = out.length
   const root = doc[EXT]
-  const scopes = collectScopes(doc.blueprint)
-  const stages = stagesOf(scopes)
+  const scope = scopeOf(doc.blueprint)
+  const stages = stagesOf(scope, model.parts)
   const stageKeys = new Set(stages.map(({ key }) => key))
   const foremen = foremenOf(model)
 
-  const readAt = checkFactoryYaml(model, doc, scopes, out)
-  checkIcons(doc, "", out)
-  checkExtensionPlaces(doc, readAt, out)
+  const readAt = checkFactoryYaml(model, written, scopeOf(written.blueprint), out)
+  checkIcons(written, "", out)
+  checkExtensionPlaces(written, readAt, out)
   checkSidecars(model, root !== undefined, out)
-  checkOfsRules({ model, doc, scopes, stages, stageKeys, foremen, out })
+  checkOfsRules({ model, doc, scope, stages, stageKeys, foremen, out })
   if (isRecord(root)) {
     checkQualityLayerRules({
       model,
@@ -65,6 +66,6 @@ export function runFactoryValidationRules(
       componentSites,
     })
   }
-  enrichDiagnostics(model, out.slice(firstOwn))
+  enrichDiagnostics(model, out)
   return { componentSites }
 }

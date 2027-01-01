@@ -108,13 +108,14 @@ export function Slices({
 }) {
   const [touched, setTouched] = useState<Readonly<Record<string, boolean>>>({})
   const at = openTask(slices)
+  const finished = slices.filter(isDone).length
   const long = slices.reduce((sum, { tasks }) => sum + tasks.length, 0) > LONG
   return (
     <section className="bs" aria-labelledby="build-slices">
       <h2 id="build-slices" className="bs-h">
         Slices
         <span className="bd-n">
-          {slices.filter(isDone).length} of {slices.length} done
+          {finished > 0 ? `${finished} of ${slices.length} done` : slices.length}
         </span>
       </h2>
       <ol className="bs-list">

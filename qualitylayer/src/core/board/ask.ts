@@ -1,6 +1,10 @@
 import { isNativeAgent } from "../agents/ids.ts"
 import type { StartRequest } from "../run/contracts.ts"
 
+/** What an agent is asked to do with an idea the person just added. */
+export const sortRequest = (id: string) =>
+  `Sort the new idea ${id} with qualitylayer board sort ${id}: ask one question, name the idea it repeats, or mark it ready. Start no work.`
+
 type ChatRequestInput = {
   project: string
   cwd: string

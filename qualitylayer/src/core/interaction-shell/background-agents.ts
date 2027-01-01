@@ -45,7 +45,7 @@ const WORK_IN: Partial<Record<StatusInput["stage"], string>> = {
 }
 
 /** What a helper does whose agent did not say what it was given: "Codex helper builds". */
-function unnamedWork({ live, session, stage }: StatusInput): string {
+export function unnamedWork({ live, session, stage }: StatusInput): string {
   const agent = live?.signals?.agent ?? session?.agent ?? null
   const name = agent === null ? undefined : AGENT_NAMES[agent as keyof typeof AGENT_NAMES]
   return `${name === undefined ? "Helper" : `${name} helper`} ${WORK_IN[stage] ?? "works"}`

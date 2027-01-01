@@ -155,7 +155,8 @@ export function liveRow(task: LiveTask, now = Date.now()): LiveRow | null {
   const row: RowBuilder = (state, line) => ({
     state,
     line,
-    todo: signals.todo?.items ?? null,
+    // The list is the build's: nobody ticks it while the change is checked.
+    todo: task.stage === "verify" ? null : (signals.todo?.items ?? null),
     helpers: helpersOf(signals),
     recheckAt: null,
   })

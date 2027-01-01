@@ -4,7 +4,7 @@ import { parse } from "yaml"
 import type { Ctx, Result } from "../../ctx.ts"
 import type { RepoRef } from "../paths.ts"
 import { registerProject } from "../task/store.ts"
-import { edit } from "./card-edit.ts"
+import { dependencyIds, edit } from "./card-edit.ts"
 import { newCard } from "./ledger-actions.ts"
 import { type Actor, markOrigin } from "./origin.ts"
 import { newCardAgent } from "./planners.ts"
@@ -12,7 +12,17 @@ import { dependency } from "./search.ts"
 import { type Ledger, record, snapshot, transact } from "./store.ts"
 import type { BoardCard, BoardState } from "./types.ts"
 
-const FIELDS = ["id", "title", "note", "priority", "label", "agent", "after"] as const
+const FIELDS = [
+  "id",
+  "title",
+  "note",
+  "priority",
+  "label",
+  "agent",
+  "after",
+  "repository",
+  "partOf",
+] as const
 type Entry = Partial<Record<(typeof FIELDS)[number], string>>
 
 export const IDEAS_MAX = 50
@@ -29,8 +39,9 @@ function entryOf(raw: unknown): Entry {
   for (const [key, value] of Object.entries(raw)) {
     const name = FIELDS.find((field) => field === key)
     if (!name) throw Error(`"${key}" is no field of an idea. ${SHAPE}`)
-    if (typeof value !== "string") throw Error(`${name} takes one text.`)
-    if (!EMPTY.has(value.trim())) entry[name] = value.trim()
+    const text = name === "after" && Array.isArray(value) ? value.join(",") : value
+    if (typeof text !== "string") throw Error(`${name} takes one text.`)
+    if (!EMPTY.has(text.trim())) entry[name] = text.trim()
   }
   if (entry.id && CARD_ID.test(entry.id))
     throw Error(`"${entry.id}" names a card of the Board. Use another id.`)
@@ -86,6 +97,26 @@ function addIdea(db: Ledger, entry: Entry, agent: string, at: number): BoardCard
   return card
 }
 
+/** What an entry says of other cards: by another entry's id, or a card of the Board. */
+function link(
+  db: Ledger,
+  card: BoardCard,
+  entries: readonly Entry[],
+  created: readonly BoardCard[],
+  place: number,
+) {
+  const { after, partOf, repository } = entries[place] ?? {}
+  const idOf = (field: string, name: string) => {
+    const named = created[entries.findIndex(({ id }) => id === name)]
+    if (!named && !dependency(db, name)) throw Error(`${field}: there is no "${name}".`)
+    return named?.id ?? name
+  }
+  if (repository) card.repository = repository
+  if (partOf) card.partOf = idOf("partOf", partOf)
+  const dependsOn = dependencyIds(after).map((name) => idOf("after", name))
+  if (dependsOn.length) edit(db, card, { op: "edit", dependsOn })
+}
+
 /** All of the ideas, in their order and as one change of the Board, or none. */
 export async function addIdeas(
   ctx: Ctx,
@@ -99,11 +130,7 @@ export async function addIdeas(
     const created = eachEntry(entries, (entry) => addIdea(db, entry, agent, at))
     eachEntry(created, (card, place) => {
       markOrigin(db, card, by)
-      const after = entries[place]?.after
-      if (!after) return
-      const named = created[entries.findIndex(({ id }) => id === after)]
-      if (!named && !dependency(db, after)) throw Error(`after: there is no "${after}".`)
-      edit(db, card, { op: "edit", dependsOn: named?.id ?? after })
+      link(db, card, entries, created, place)
     })
     const [first, last] = [created[0]?.id, created.at(-1)?.id]
     const which = first === last ? `${first} · ${created[0]?.title}` : `${first} to ${last}`

@@ -1,6 +1,7 @@
 // What `done` says. One reply names one state and one next move; the CLI prints it, the App never
 // reads it.
 
+import type { Way } from "../engine-client/contract.ts"
 import type { ChatQuestions } from "../task/chat-questions.ts"
 
 export type MissingItem = {
@@ -53,4 +54,6 @@ export type DoneOptions = {
   entered?: true
   output?: string
   notRun?: string
+  /** The way the stage at work is left by, or a run is begun with, where the factory has several. */
+  way?: Way
 }

@@ -6,7 +6,8 @@ import { AgentMark } from "../kit/marks/AgentMark.tsx"
 import { approvalSentence, type useTaskFactory } from "../new-task-factory.ts"
 import { agentGap, gapWords } from "./agent-words.ts"
 import type { BoardTargetMachine } from "./api.ts"
-import { agentOn, type CardDraft, dependencyChoices, labelsInUse } from "./card-draft.ts"
+import { dependencyChoices } from "./card-depends.ts"
+import { agentOn, type CardDraft, labelsInUse } from "./card-draft.ts"
 import { agentName } from "./presentation.ts"
 
 type TaskFactory = ReturnType<typeof useTaskFactory>
@@ -128,27 +129,40 @@ function LabelField({ draft, edit, cards }: FieldsProps) {
   )
 }
 
+/** One field for each card this one waits for, and one more to add the next. */
 function DependencyField({ draft, edit, card, cards }: FieldsProps) {
   const { dependsOn } = draft
-  return (
-    <label>
-      <span>
-        <GitBranch size={15} />
-        Depends on
-      </span>
-      <select value={dependsOn} onChange={(event) => edit({ dependsOn: event.target.value })}>
-        <option value="">None</option>
-        {dependencyChoices(cards, card?.id, dependsOn).map((entry) => (
-          <option key={entry.id} value={entry.id}>
-            {entry.id} · {entry.title}
-          </option>
-        ))}
-        {dependsOn && !cards.some((entry) => entry.id === dependsOn) && (
-          <option value={dependsOn}>{dependsOn} · Unavailable</option>
-        )}
-      </select>
-    </label>
-  )
+  const more = dependencyChoices(cards, card?.id, "", dependsOn).length > 0
+  const slots = !dependsOn.length || more ? [...dependsOn, ""] : dependsOn
+  const choose = (at: number, id: string) =>
+    edit({ dependsOn: Object.assign([...dependsOn], { [at]: id }).filter(Boolean) })
+  return slots.map((chosen, at) => {
+    const others = dependsOn.filter((id) => id !== chosen)
+    const name = at ? "Also depends on" : "Depends on"
+    return (
+      <label key={chosen || "next"}>
+        <span>
+          <GitBranch size={15} />
+          {name}
+        </span>
+        <select
+          aria-label={name}
+          value={chosen}
+          onChange={(event) => choose(at, event.target.value)}
+        >
+          <option value="">None</option>
+          {dependencyChoices(cards, card?.id, chosen, others).map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.id} · {entry.title}
+            </option>
+          ))}
+          {chosen && !cards.some((entry) => entry.id === chosen) && (
+            <option value={chosen}>{chosen} · Unavailable</option>
+          )}
+        </select>
+      </label>
+    )
+  })
 }
 
 export function CardFields(props: FieldsProps) {

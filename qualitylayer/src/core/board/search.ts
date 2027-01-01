@@ -11,31 +11,35 @@ export function cardMachine(card: Pick<BoardCard, "machine" | "remote">): string
   return card.remote?.machine ?? card.machine
 }
 
-/** True when `card` depends on a shipped task on a different machine that has not landed/merged yet. */
-export function crossMachineWaiting(board: BoardState, card: BoardCard): BoardCard | undefined {
-  if (!card.dependsOn) return undefined
-  const parent = dependency(board, card.dependsOn)
-  if (parent?.state !== "shipped") return undefined
-  if ((cardMachine(parent) ?? "local") === (cardMachine(card) ?? "local")) return undefined
-  if (parent.landed === true || parent.remote?.landed === true) return undefined
-  return parent
-}
+const landedElsewhere = (card: BoardCard, parent: BoardCard) =>
+  (cardMachine(parent) ?? "local") === (cardMachine(card) ?? "local") ||
+  parent.landed === true ||
+  parent.remote?.landed === true
 
 /** Two labels are the same whatever their case. */
 export const hasLabel = ({ label }: Pick<BoardCard, "label">, wanted: string) =>
   label?.toLowerCase() === wanted.trim().toLowerCase()
 
-export function blocked(board: BoardState, id?: string) {
-  return id !== undefined && dependency(board, id)?.state !== "shipped"
+/** True while one of the cards has not shipped. */
+export function blocked(board: BoardState, ids: readonly string[] = []) {
+  return ids.some((id) => dependency(board, id)?.state !== "shipped")
 }
 
-/** The card each idea or queued start waits for, by its own ID. */
+/** The cards one still waits for: those to ship, else those to merge on its machine. */
+export function unmet(board: BoardState, card: BoardCard): string[] {
+  return (card.dependsOn ?? []).filter((id) => {
+    const parent = dependency(board, id)
+    return parent?.state !== "shipped" || !landedElsewhere(card, parent)
+  })
+}
+
+/** What each idea or queued start waits for, by its own ID. */
 export function waitingFor(board: BoardState): Map<string, string> {
   const waits = new Map<string, string>()
   for (const card of board.cards) {
-    if (!card.dependsOn || (card.state !== "idea" && card.state !== "scheduled")) continue
-    if (blocked(board, card.dependsOn) || crossMachineWaiting(board, card))
-      waits.set(card.id, card.dependsOn)
+    if (card.state !== "idea" && card.state !== "scheduled") continue
+    const ids = unmet(board, card)
+    if (ids.length) waits.set(card.id, ids.join(", "))
   }
   return waits
 }
@@ -86,7 +90,7 @@ export function matchingCards(
       case "needs-you":
         return card.state === "needs-you" || card.state === "failed"
       case "blocked":
-        return blocked(board, card.dependsOn) || Boolean(crossMachineWaiting(board, card))
+        return unmet(board, card).length > 0
       case "high":
         return card.priority === "high"
       default:

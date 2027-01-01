@@ -19,10 +19,13 @@ import { ProjectTile } from "../sidebar/ProjectTile.tsx"
 import type { ProjectFacts } from "../sidebar/project-model.ts"
 import {
   CardAgent,
+  CardQuestion,
   FactoryChip,
   IdeaBadges,
+  IssueChip,
   LabelChip,
   MachineChip,
+  SameAs,
   SliceBar,
   StepTrack,
   type WaitingFor,
@@ -46,6 +49,10 @@ type CardTileProps = {
   onDrag: () => void
   onDragEnd: () => void
   move?: CardMove
+  /** Answers an idea's question with one of its choices. */
+  answer?: (choice: string) => void
+  /** Moves what the idea holds to the card it repeats. */
+  merge?: () => void
   /** The card's project, drawn only when the Board shows several projects. */
   project?: ProjectFacts
   rank?: number
@@ -109,8 +116,9 @@ function CardMeta({ face, children }: { face: CardFace; children?: ReactNode }) 
     <small className="bb-id">
       {tile}
       <span className="bb-id-text">{card.id}</span>
+      <IssueChip issue={card.issue} />
       <LabelChip name={card.label} />
-      <FactoryChip factory={card.factory} />
+      <FactoryChip factory={card.factory} why={card.factoryWhy} />
       {machineLabel && <MachineChip label={machineLabel} offline={machineOffline} />}
       {children}
     </small>
@@ -143,6 +151,8 @@ function IdeaFace(face: CardFace) {
         <MoveButton card={card} move={move} />
       </CardMeta>
       <strong>{card.title}</strong>
+      <CardQuestion card={card} answer={face.answer} />
+      <SameAs id={card.overlaps} merge={face.merge} />
       <IdeaBadges card={card} waiting={waiting} />
     </>
   )

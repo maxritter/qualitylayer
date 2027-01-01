@@ -22,7 +22,9 @@ export function pinnedGateMode({ parameters, pinnedSpec }: ResolvedFactoryRun): 
 
 export function firstStage(run: ResolvedFactoryRun | undefined, oneStep: boolean): Stage {
   if (oneStep) return "chat"
-  const start = run?.pinnedSpec.blueprint.start[0]?.stage
+  const [first] = run?.pinnedSpec.blueprint.start ?? []
+  // A start that is a choice waits at Plan, before anything is built, until its way is named.
+  const start = first?.choice ? undefined : first?.stage
   return (start && run?.pinnedSpec.blueprint.stages[start]?.stepProjection) || "plan"
 }
 

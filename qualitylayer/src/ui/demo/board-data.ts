@@ -60,6 +60,20 @@ const EXAMPLE_CARDS: BoardCard[] = [
       ...DEMO_BOARD_PLANS.slice(0, 1),
     ],
   }),
+  card(27, "Charge in the customer's currency", {
+    question: {
+      text: "Which exchange rate counts?",
+      options: ["The day of the order", "The day of the payment"],
+    },
+  }),
+  card(28, "Say when a webhook was given up", { overlaps: "B-25" }),
+  card(29, "The receipt shows the wrong year", {
+    issue: {
+      url: "https://github.com/acme/payments/issues/418",
+      number: 418,
+      repository: "acme/payments",
+    },
+  }),
   card(23, "Recover a declined payment", {
     agent: "claude-code",
     label: "2.4",
@@ -81,7 +95,7 @@ const EXAMPLE_CARDS: BoardCard[] = [
   }),
   card(21, "Show the tax breakdown on receipts", {
     agent: "cursor",
-    dependsOn: "B-13",
+    dependsOn: ["B-13"],
     context: [receipt],
   }),
   card(20, "Send receipts to the billing contact", {

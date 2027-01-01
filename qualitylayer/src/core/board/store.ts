@@ -73,12 +73,16 @@ export async function readLedger(ctx: Ctx, repo: Pick<RepoRef, "id">): Promise<L
   const parsed = JSON.parse(await ctx.fs.readFile(path)) as Ledger
   if (!Array.isArray(parsed.cards) || !Number.isSafeInteger(parsed.revision) || !parsed.claims)
     throw Error("Cannot read the project board. The saved file has been preserved.")
-  for (const card of parsed.cards) card.context = card.context.flatMap(savedContext)
+  for (const card of parsed.cards) {
+    card.context = card.context.flatMap(savedContext)
+    // Until version 17: one id
+    if (typeof card.dependsOn === "string") card.dependsOn = [card.dependsOn]
+  }
   await inboxAsIdeas(ctx, parsed)
   return parsed
 }
-export function snapshot({ revision, paused, cards, activity }: Ledger): BoardState {
-  return { revision, paused, cards, activity }
+export function snapshot({ nextCard, claims, receipts, ...board }: Ledger): BoardState {
+  return board
 }
 export function record(db: Ledger, actor: string, text: string, at: number, card?: BoardCard) {
   if (card) card.updated = at

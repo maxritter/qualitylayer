@@ -134,6 +134,13 @@ export async function secretsCommitted(ctx: Ctx, task: Task): Promise<string[]> 
   return [...new Set(paths.map((path) => path.trim()).filter(secretName))].sort(byCode)
 }
 
+/** The uncommitted files of other sessions, and from before the task: nobody left them out by name. */
+export async function foreignFiles(ctx: Ctx, task: Task): Promise<string[]> {
+  const { others, out } = await taskFiles(ctx, task)
+  const named = new Set(out.map(({ path }) => path))
+  return others.filter((path) => !named.has(path))
+}
+
 /** The files that lie in the checkout and stay out of the change: whatever runs there runs with them. */
 export async function besideChange(ctx: Ctx, task: Task): Promise<string[]> {
   const { out } = await taskFiles(ctx, task)

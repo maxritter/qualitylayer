@@ -6,7 +6,9 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { CandidateProofDigest } from "../../factory-contracts.ts"
 import { fileRevision, submodulesIn } from "../git/entry-revision.ts"
+import { foreignFiles } from "../git/task-change.ts"
 import { verifyPaths } from "../git/verify-paths.ts"
+import type { Task } from "../task/store.ts"
 
 const TOOL_CONFIG_FILES = [
   "package.json",
@@ -37,12 +39,16 @@ async function headOf(ctx: Ctx, cwd: string, at: "HEAD" | "HEAD^{tree}"): Promis
 }
 
 // The person's own diff program and text filters neither shape what is hashed nor stop it.
-const DIFF = ["--binary", "--no-color", "--no-ext-diff", "--no-textconv", "--", ...verifyPaths]
+const DIFF = ["--binary", "--no-color", "--no-ext-diff", "--no-textconv", "--"]
 
 /** What the checkout of each changed submodule holds: the diff says only that it changed. */
-async function submodulesOf(ctx: Ctx, cwd: string, diff: string): Promise<string> {
+async function submodulesOf(
+  ctx: Ctx,
+  cwd: string,
+  { diff, paths }: { diff: string; paths: readonly string[] },
+): Promise<string> {
   if (!/^\+Subproject commit /m.test(diff)) return ""
-  const args = ["diff", "--raw", "-z", "--no-renames", "--", ...verifyPaths]
+  const args = ["diff", "--raw", "-z", "--no-renames", "--", ...paths]
   const held: [string, string][] = []
   for (const path of submodulesIn(await gitText(ctx, cwd, args)))
     held.push([path, await fileRevision(ctx, join(cwd, path))])
@@ -75,25 +81,31 @@ export async function computeCandidateProofDigest(
   return (await candidateState(ctx, repoRoot)).digest
 }
 
-export async function candidateState(ctx: Ctx, repoRoot: string): Promise<CandidateState> {
+/**
+ * The code of a task as its factory's checks and reviews see it. Another session's unfinished file in the
+ * same checkout is no part of it: saving that one takes back nothing that was checked or read here.
+ */
+export const taskCandidate = async (ctx: Ctx, task: Task): Promise<CandidateState> =>
+  candidateState(ctx, task.repoRoot, await foreignFiles(ctx, task))
+
+export async function candidateState(
+  ctx: Ctx,
+  repoRoot: string,
+  others: readonly string[] = [],
+): Promise<CandidateState> {
+  const paths = [...verifyPaths, ...others.map((path) => `:(exclude,literal)${path}`)]
   const [headSha, headTree, indexDiff, workingDiff, untrackedList] = await Promise.all([
     headOf(ctx, repoRoot, "HEAD"),
     headOf(ctx, repoRoot, "HEAD^{tree}"),
-    gitText(ctx, repoRoot, ["diff", "--cached", ...DIFF]),
-    gitText(ctx, repoRoot, ["diff", ...DIFF]),
-    gitText(ctx, repoRoot, [
-      "ls-files",
-      "--others",
-      "--exclude-standard",
-      "-z",
-      "--",
-      ...verifyPaths,
-    ]),
+    gitText(ctx, repoRoot, ["diff", "--cached", ...DIFF, ...paths]),
+    gitText(ctx, repoRoot, ["diff", ...DIFF, ...paths]),
+    gitText(ctx, repoRoot, ["ls-files", "--others", "--exclude-standard", "-z", "--", ...paths]),
   ])
 
   const baseSha = headSha
   const indexDigest = sha256(indexDiff)
-  const workingTreeDigest = sha256(workingDiff + (await submodulesOf(ctx, repoRoot, workingDiff)))
+  const submodules = await submodulesOf(ctx, repoRoot, { diff: workingDiff, paths })
+  const workingTreeDigest = sha256(workingDiff + submodules)
 
   // Hash untracked file names + contents deterministically.
   const untrackedNames = untrackedList

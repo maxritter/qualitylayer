@@ -7,7 +7,6 @@ import type { TaskDetail } from "../../api.ts"
 import { helperOf, liveReportOf, todoOf } from "../live-rows.ts"
 import { buildText, type DemoSlices } from "../step-text.ts"
 import type { Area } from "./area.ts"
-import { demoFiles } from "./diffs.ts"
 import { TASK_FILES } from "./documents.ts"
 import { MOMENTS, type Moment } from "./moments.ts"
 import { BUILDS, type BuildPoint, SAID_LAST } from "./story-data.ts"
@@ -61,12 +60,10 @@ export const SLICES: DemoSlices = [
 function implementText(build: BuildPoint | null): string {
   const said =
     build === null ? [...BUILDS.first.said, ...BUILDS.third.said, ...SAID_LAST] : build.said
-  const files = demoFiles().map(({ path }) => path)
   return buildText("No double charges", {
     slices: SLICES,
     ticked: build?.ticked,
     said,
-    files: files.slice(0, build?.files),
   })
 }
 

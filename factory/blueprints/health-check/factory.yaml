@@ -10,7 +10,6 @@ x-qualitylayer:
   profile: 1
   kind: review
   runs: background
-  category: Maintenance
   icon: activity
 
   checks:
@@ -24,9 +23,6 @@ x-qualitylayer:
           - { use: osv-scanner, mode: always, required: false, onFail: evidence-only, onUnavailable: warn }
           - { use: zizmor, mode: always, required: false, onFail: evidence-only, onUnavailable: warn }
 
-  triggers:
-    from: [new-task]
-    localActivation: required
 
 blueprint:
   worker: lead
@@ -42,7 +38,6 @@ blueprint:
       x-qualitylayer:
         surface: stage
         icon: scan-search
-        questions: "off"
         memory: read-only
     checks:
       displayName: Checks & Scans
@@ -68,5 +63,4 @@ blueprint:
       x-qualitylayer:
         surface: stage
         icon: flag
-        questions: "off"
         memory: read-only

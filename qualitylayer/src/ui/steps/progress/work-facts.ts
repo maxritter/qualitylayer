@@ -1,7 +1,7 @@
-// What the task's first row says while agents work on a stage: what they are at and since how long. When
-// nobody does it says that, and afterwards how long it took.
+// What the task's first row says of a stage that agents work on: nothing while they do, because its page
+// and the sidebar say it. When nobody does it says that, and afterwards how long it took.
 
-import { ClockIcon, ListChecksIcon, PauseIcon } from "lucide-react"
+import { ClockIcon, PauseIcon } from "lucide-react"
 import { resolveTaskAttention } from "../../../core/interaction-shell/attention.ts"
 import { shellStatus } from "../../../core/interaction-shell/status.ts"
 import { agentName } from "../../../core/live/liveness.ts"
@@ -10,14 +10,14 @@ import type { Fact } from "../../shell/bar-facts.ts"
 import { spanWords } from "./items.ts"
 import { agentsOn, factoryPlace, isCurrent, type StagePlace } from "./place.ts"
 
-const WORK: Record<StagePlace["surface"], readonly [now: string, over: string]> = {
-  plan: ["Writing", "Written"],
-  build: ["Building", "Built"],
-  checks: ["Checking", "Checked"],
-  reviews: ["Reviewing", "Reviewed"],
-  review: ["Reviewing", "Reviewed"],
-  verify: ["Checking", "Checked"],
-  stage: ["Working", "Done"],
+const OVER: Record<StagePlace["surface"], string> = {
+  plan: "Written",
+  build: "Built",
+  checks: "Checked",
+  reviews: "Reviewed",
+  review: "Reviewed",
+  verify: "Checked",
+  stage: "Done",
 }
 
 /** `11:50` today, `4 Nov, 13:40` on another day, in the viewer's own clock. */
@@ -53,15 +53,6 @@ function pastWords(over: string, { started, ended }: Span): string {
   return span === "" ? over : `${over} in ${span}`
 }
 
-function activeFacts(task: TaskDetail, place: StagePlace, now: number): Fact[] {
-  const since = spanOf(task, place).started
-  const facts: Fact[] = [{ key: "doing", icon: ListChecksIcon, words: WORK[place.surface][0] }]
-  const length = since === null ? "" : spanWords(now - since)
-  if (since === null || length === "") return facts
-  const title = `Since ${clockWords(since, now)}`
-  return [...facts, { key: "since", icon: ClockIcon, words: length, title }]
-}
-
 /**
  * The build's page says itself how it stands. A limit ends by itself, so the row asks for nothing; an
  * answer the agent waits for in its own window is named where no request of the App does.
@@ -85,8 +76,8 @@ export function workFacts(
   const span = spanOf(task, place)
   const { started } = span
   if (!isCurrent(task, place))
-    return [{ key: "stands", words: pastWords(WORK[place.surface][1], span) }]
-  if (agentsOn(task, place, now).active) return activeFacts(task, place, now)
+    return [{ key: "stands", words: pastWords(OVER[place.surface], span) }]
+  if (agentsOn(task, place, now).active) return []
   if (place.surface === "build" && !starting) return pausedFacts(task, now)
   const at = started === null ? "" : clockWords(started, now)
   const { state } = shellStatus(task, now)

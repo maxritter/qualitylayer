@@ -1,6 +1,6 @@
-// What stands behind a stop's page and changes no decision: the checks and their reasons, the second
-// opinion, what was decided with the person, the screens, their comments. Each is one row under the proof
-// rows and opens in place. A problem that can change the decision stands in the task's first row instead.
+// What the person may still want to know below a stop's page: a check that did not run, a finding left
+// open, the screens beside their designs, their own comments. Each is one row under the proof rows and opens
+// in place. The worst problem stands in the task's first row instead.
 
 import { ChevronRightIcon } from "lucide-react"
 import type { ReactElement } from "react"
@@ -10,7 +10,7 @@ import { type PageFact, useTaskBar } from "../../shell/bar-slots.tsx"
 /** The proof rows stand right above: their count needs no row of its own. */
 const SAID_ABOVE = "stop-points"
 /** The rows whose tooltip is a reason ("npm run e2e: no browser here"): it stands under the words. */
-const REASONED = new Set(["stop-checks", "stop-not-run", "stop-failed", "stop-red", "stop-kept"])
+const REASONED = new Set(["stop-not-run", "stop-failed", "stop-red", "stop-kept"])
 
 function Row({ fact }: { fact: PageFact }): ReactElement {
   const { open, panel } = useTaskBar()
@@ -54,11 +54,10 @@ export function BehindPage({
   return (
     <section
       className="stop-proof-section bh"
-      aria-label="Behind this page"
+      aria-label="Also about this page"
       data-testid="behind-page"
       style={column === null ? undefined : { marginLeft: column.left, maxWidth: column.width }}
     >
-      <h2>Behind this page</h2>
       <ol className="stop-proof">
         {rows.map((fact) => (
           <Row key={fact.key} fact={fact} />

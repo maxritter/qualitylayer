@@ -5,8 +5,9 @@ import { canonicalFactoryId, discoverFactoriesForCheckout } from "../core/factor
 import { asRunRow, readAutomationRuns } from "../core/factory-runtime/automation-runs.ts"
 import { checkoutIdOf } from "../core/factory-runtime/paths.ts"
 import { listFactoryRuns } from "../core/factory-runtime/pin-store.ts"
+import { taskRuntimeDir } from "../core/paths.ts"
 import { isArchived } from "../core/task/archive.ts"
-import { loadTask, type Task } from "../core/task/store.ts"
+import { loadTask, readSession, type Task } from "../core/task/store.ts"
 import { type Ctx, err, type Result } from "../ctx.ts"
 import { type FactoryDiscoveryEntry, STANDARD_FACTORY_ID } from "../factory-contracts.ts"
 import { putConfig, registeredProjects } from "./api-projects.ts"
@@ -91,7 +92,7 @@ export async function setDefaultFactory(
 /** Pinned runs of one factory (or every factory) across registered repositories, newest first. */
 export async function factoryRunsAcrossRepos(
   ctx: Ctx,
-  options: { factoryId?: string; projectId?: string } = {},
+  options: { factoryId?: string; projectId?: string; usage?: boolean } = {},
 ) {
   const runs: import("../factory-contracts.ts").FactoryRunRow[] = []
   const projects = (await registeredProjects(ctx)).filter(
@@ -100,7 +101,7 @@ export async function factoryRunsAcrossRepos(
   const ids = options.factoryId
     ? [canonicalFactoryId(options.factoryId)]
     : await factoryIdsWithRuns(ctx, projects)
-  const usageOf = await stageUsageReader(ctx)
+  const usageOf = options.usage === false ? null : await stageUsageReader(ctx)
   for (const project of projects) {
     for (const run of await readAutomationRuns(ctx, project.id)) {
       if (!options.factoryId || ids.includes(canonicalFactoryId(run.factoryId)))
@@ -111,7 +112,7 @@ export async function factoryRunsAcrossRepos(
       for (const run of await listFactoryRuns(ctx, ref)) {
         const task = await taskOfRun(ctx, project, run)
         const row = await taskRunRow(ctx, project, run, task)
-        runs.push({ ...row, ...(await usageOf(project.id, run, task)) })
+        runs.push({ ...row, ...(await usageOf?.(project.id, run, task)) })
       }
     }
   }
@@ -121,13 +122,23 @@ export async function factoryRunsAcrossRepos(
 type RunProject = Awaited<ReturnType<typeof registeredProjects>>[number]
 type PinnedRun = Awaited<ReturnType<typeof listFactoryRuns>>[number]
 
+/** The run's task, from the checkout it started in or any other that still has it. */
 async function taskOfRun(ctx: Ctx, project: RunProject, run: PinnedRun): Promise<Task | null> {
-  const root =
-    project.paths.find((path) => checkoutIdOf(path) === run.checkoutId) ?? project.paths[0]
-  return root && run.taskSlug
-    ? loadTask(ctx, { root, id: project.id }, run.taskSlug).catch(() => null)
-    : null
+  const slug = run.taskSlug
+  if (!slug) return null
+  const own = project.paths.find((path) => checkoutIdOf(path) === run.checkoutId)
+  const session = await readSession(ctx, {
+    runtimeDir: taskRuntimeDir(ctx, project.id, slug),
+  }).catch(() => null)
+  for (const root of [own, session?.checkout, ...project.paths]) {
+    if (!root) continue
+    const task = await loadTask(ctx, { root, id: project.id }, slug).catch(() => null)
+    if (task) return task
+  }
+  return null
 }
+
+const OVER = new Set<PinnedRun["status"]>(["completed", "failed", "cancelled"])
 
 async function taskRunRow(
   ctx: Ctx,
@@ -135,8 +146,12 @@ async function taskRunRow(
   run: PinnedRun,
   task: Task | null,
 ): Promise<import("../factory-contracts.ts").FactoryRunRow> {
-  // An archived run waits for nobody any more.
-  const archived = task !== null && (await isArchived(ctx, task))
+  // An archived run waits for nobody any more, and neither does one whose task or checkout is gone.
+  // The mark stands beside the task's state, so it is read also when the task's document is not.
+  const archived = run.taskSlug
+    ? (task === null && !OVER.has(run.status)) ||
+      (await isArchived(ctx, { runtimeDir: taskRuntimeDir(ctx, project.id, run.taskSlug) }))
+    : false
   return {
     ...run,
     ...(archived ? { archived: true as const } : {}),

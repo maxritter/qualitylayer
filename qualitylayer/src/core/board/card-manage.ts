@@ -89,12 +89,19 @@ async function manageRemoteCard(input: CardChange, card: BoardCard, remote: Remo
   recordTaskChange(input, card)
 }
 
+/** Takes the links to a deleted card off another one. */
+function forget(other: BoardCard, id: string) {
+  for (const key of ["addedFrom", "overlaps", "partOf"] as const)
+    if (other[key] === id) delete other[key]
+}
+
 function deleteIdea({ ctx, db, actor }: CardChange, card: BoardCard) {
   if (card.task || card.state !== "archived") throw Error("Archive the idea before deleting it.")
-  if (db.cards.some((c) => c.dependsOn === card.id)) throw Error("Remove dependent links first.")
+  if (db.cards.some((c) => c.dependsOn?.includes(card.id)))
+    throw Error("Remove dependent links first.")
   db.cards = db.cards.filter((c) => c !== card)
   for (const event of db.activity) if (event.card === card.id) delete event.card
-  for (const other of db.cards) if (other.addedFrom === card.id) delete other.addedFrom
+  for (const other of db.cards) forget(other, card.id)
   delete db.claims[card.id]
   record(db, actor, `Deleted idea ${card.id}`, ctx.clock.now())
 }

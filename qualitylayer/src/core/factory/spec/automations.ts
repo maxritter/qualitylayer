@@ -15,11 +15,6 @@ import {
 import { isRecord, recordOrEmpty } from "../plain-record.ts"
 import type { FrontmatterDocument } from "../yaml-cst.ts"
 
-function escalationsOf(raw: unknown): AutomationPolicy["escalations"] {
-  if (!isRecord(raw) || raw.mode !== "runs-inbox") return undefined
-  return { mode: "runs-inbox", ...given({ on: stringsOf(raw.on) }) }
-}
-
 function automationPolicy(ext: Fields): AutomationPolicy & { repositories?: string[] } {
   return given({
     repositories: stringsOf(ext.repositories),
@@ -28,7 +23,6 @@ function automationPolicy(ext: Fields): AutomationPolicy & { repositories?: stri
     minPlanLeftPercent: numberOf(ext.minPlanLeftPercent),
     timeoutSeconds: numberOf(ext.timeoutSeconds),
     prPolicy: recordOf(ext.prPolicy) as AutomationPolicy["prPolicy"],
-    escalations: escalationsOf(ext.escalations),
     commands: recordOf(ext.commands) as AutomationPolicy["commands"],
     read: stringsOf(ext.read),
   })

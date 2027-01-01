@@ -2,8 +2,8 @@
 // command starts the build, and a wish typed during it counts. Nothing else they said approves anything.
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { readFile, writeFile } from "node:fs/promises"
+import { join } from "node:path"
 import { artifactCmd } from "../../src/cli/commands/artifact.ts"
 import { planCmd } from "../../src/cli/commands/plan.ts"
 import { taskCmd } from "../../src/cli/commands/task.ts"
@@ -19,38 +19,23 @@ import {
   type Task,
 } from "../../src/core/task/store.ts"
 import type { Ctx, Result } from "../../src/ctx.ts"
-import { agentChat, SESSION } from "../helpers/agentChat.ts"
+import { type Chat, chatRecord } from "../helpers/chatRecord.ts"
 import { type Repo, type World, world } from "../helpers/lastingWorld.ts"
-import { claudeTranscript } from "../helpers/pickerTranscript.ts"
 
 let w: World
 let repo: Repo
 let chat: Ctx
-const rows: object[] = []
+let words: Chat
 beforeAll(async () => {
   w = await world({ offline: true })
   repo = await w.repo("orders")
-  chat = await agentChat(w.root, repo.dir, [])
+  words = await chatRecord(w.root, repo.dir)
+  chat = words.ctx
 })
 afterAll(() => w.cleanup())
 
-/** One more row in the chat's own record, a moment after what came before it. */
-async function record(type: string, content: unknown): Promise<void> {
-  await Bun.sleep(3)
-  const message = { role: type, content }
-  rows.push({ type, sessionId: SESSION, timestamp: new Date().toISOString(), message })
-  const file = claudeTranscript(join(w.root, "home"), repo.dir, SESSION)
-  await mkdir(dirname(file), { recursive: true })
-  await writeFile(file, `${rows.map((row) => JSON.stringify(row)).join("\n")}\n`)
-  await Bun.sleep(3)
-}
-const types = (words: string) => record("user", words)
-/** A command the agent ran, and what it printed. */
-async function runs(command: string, output: string): Promise<void> {
-  const id = `toolu_${rows.length}`
-  await record("assistant", [{ type: "tool_use", id, name: "Bash", input: { command } }])
-  await record("user", [{ type: "tool_result", tool_use_id: id, content: output }])
-}
+const types = (said: string) => words.types(said)
+const runs = (command: string, output: string) => words.runs(command, output)
 
 const draft = (name: string) => `docs/artifacts/${name}.html`
 const page = (words: string) =>
@@ -157,7 +142,7 @@ test("a page that changed since, or that only the agent says it opened, is not a
   await runs("qualitylayer artifact show listed --project", JSON.stringify(listed.data))
   // What the agent writes about it proves nothing, in its own message or printed by its own command.
   const claim = `${draft("listed")} · Opened the requested artifact page ${draft("listed")}`
-  await record("assistant", [{ type: "text", text: claim }])
+  await words.says(claim)
   await runs(`echo 'qualitylayer artifact open listed: ${claim}'`, claim)
   await runs("cat /tmp/said.txt", opened("listed"))
   await types("Build the listed one.")

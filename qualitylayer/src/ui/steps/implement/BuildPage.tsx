@@ -3,7 +3,7 @@
 // changed so far and the page the person approved. The agent reports nothing for it.
 
 import { BotIcon, CheckIcon, CircleIcon } from "lucide-react"
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import type { Slice } from "../../../core/docs/slices.ts"
 import type { TaskDetail } from "../../api.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
@@ -13,6 +13,7 @@ import type { StepDocument } from "../../step-page/document.ts"
 import type { StepLive } from "../../step-page/live.ts"
 import { spanWords } from "../progress/items.ts"
 import type { StagePlace } from "../progress/place.ts"
+import { clockWords } from "../progress/work-facts.ts"
 import { StopDocument } from "../stop/StopDocument.tsx"
 import { ApprovedPage } from "./ApprovedPage.tsx"
 import { BuildCost } from "./BuildCost.tsx"
@@ -90,11 +91,26 @@ function Helpers({ task, now }: { task: TaskDetail; now: number }) {
 
 type WorkProps = { task: TaskDetail; at: BuildNow; now: number }
 
+/** The agent's last words, where a task of its list leads and not they. */
+function Said({ at: { said }, now }: Pick<WorkProps, "at" | "now">) {
+  const last = said.at(-1)
+  if (last === undefined) return null
+  return (
+    <p className="bp-said" data-testid="build-said">
+      <time>{clockWords(last.at, now)}</time>
+      <span>
+        <InlineMarkdown text={last.line} />
+      </span>
+    </p>
+  )
+}
+
 /** What goes on now. It stands beside other steps, or by itself. */
-function Now({ task, at, now }: WorkProps) {
+function Now({ task, at, now, children }: WorkProps & { children?: ReactNode }) {
   return (
     <div className="bp-now" data-state={at.state} data-testid="build-now" aria-current="step">
-      <WorkNow at={at} now={now}>
+      <WorkNow at={at}>
+        {children}
         <Helpers task={task} now={now} />
       </WorkNow>
     </div>
@@ -114,7 +130,13 @@ function SlicedWork({
       <Slices
         slices={slices}
         working={at?.state === "working"}
-        now={at && open ? <Now {...rest} at={{ ...at, title: open.title }} /> : null}
+        now={
+          at && open ? (
+            <Now {...rest} at={{ ...at, title: open.title }}>
+              <Said at={at} now={rest.now} />
+            </Now>
+          ) : null
+        }
       />
     </div>
   )
@@ -186,7 +208,7 @@ export function BuildPage({
         {old ? <OldRecord document={old} live={live} sliced={sliced} /> : null}
       </div>
       <aside className="bp-side">
-        {beside ? <ChangedFiles task={task} first={8} /> : null}
+        {beside ? <ChangedFiles task={task} first={5} /> : null}
         <ApprovedPage task={task} />
         <BuildCost task={task} />
       </aside>

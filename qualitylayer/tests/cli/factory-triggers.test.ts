@@ -20,7 +20,6 @@ workerDefaults: { model: ql/role }
 x-qualitylayer:
   profile: 1
   kind: task
-  triggers: { from: [new-task], localActivation: required }
 blueprint:
   worker: lead
   start: { to: verify }
@@ -64,7 +63,6 @@ x-qualitylayer:
   kind: review
   runs: background
   triggers:
-    localActivation: required
     repositories: [acme/web]
     prPolicy: { ownPrs: { push: auto, merge: when-approved } }
     read: [~/.bun]

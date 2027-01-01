@@ -39,7 +39,6 @@ x-qualitylayer:
   profile: 1
   kind: review
   runs: MODE
-  triggers: { from: [new-task], localActivation: required }
 blueprint:
   worker: lead
   start: { to: report }
@@ -143,15 +142,22 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   const beside = documentsFs(w.ctx, { ...task, dir: task.runtimeDir })
   const other = join(task.runtimeDir, "events.ndjson")
   expect(await beside.readFile(other).catch(String)).toContain("escapes the task")
-  const listed = async () => unwrap(await factoryCmd(w.ctx, ["runs", "alone", "--json"]))
+  const listed = async () => {
+    const { runs } = unwrap(await factoryCmd(w.ctx, ["runs", "alone"])) as {
+      runs: { run: string }[]
+    }
+    return unwrap(await factoryCmd(w.ctx, ["runs", "--run", runs[0]?.run ?? "", "--raw"]))
+  }
   const spent = { tokens: 2220, cached: 2000, output: 20 }
   await taskCost(w.ctx, task)
   await cost(task, 1)
   expect(await listed()).toMatchObject({
-    runs: [{ status: "completed", title: "Round of alone", usage: spent }],
+    status: "completed",
+    title: "Round of alone",
+    usage: spent,
   })
   await cost(task, 3)
-  expect(await listed()).toMatchObject({ runs: [{ usage: spent }] })
+  expect(await listed()).toMatchObject({ usage: spent })
   expect((await taskCost(w.ctx, task)).total.all).toBe(5 * 1110)
   // Put away while it still runs, its folder goes the same way.
   const cut = unwrap(await startTaskCmd(w.ctx, ["Cut round", "--factory", "local/alone"])) as {
@@ -198,7 +204,7 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   // Archived, it waits for nobody, in the command as in the App.
   await setArchived(w.ctx, await w.load(watched.slug), true)
   const runs = unwrap(await factoryCmd(w.ctx, ["runs", "watched", "--json"]))
-  expect(runs).toMatchObject({ runs: [{ archived: true, waitingOnHuman: false }] })
+  expect(runs).toMatchObject({ runs: [{ status: "closed" }] })
 })
 
 const PULLS = `schemaVersion: "0.2.0"
@@ -209,7 +215,6 @@ x-qualitylayer:
   profile: 1
   kind: review
   runs: background
-  triggers: { localActivation: required }
   parameters: { here: { type: string, label: Here, default: REPO } }
   checks:
     suites:
@@ -398,7 +403,10 @@ test("a round starts only for something new, skips what cannot run, and ends wha
   await rm(join(w.root, "red"))
 
   // The factory is edited while a round starts, or while it works: neither goes on under the old yes.
-  const wider = pulls.replace("required }", "required, prPolicy: { ownPrs: { push: auto } } }")
+  const wider = pulls.replace(
+    "  runs: background\n",
+    "  runs: background\n  triggers: { prPolicy: { ownPrs: { push: auto } } }\n",
+  )
   const edit = () => writeFile(join(folder, "factory.yaml"), wider)
   await open("mine", "#3 red")
   await rm(join(w.root, "fixed"))

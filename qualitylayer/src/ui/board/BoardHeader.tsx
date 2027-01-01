@@ -14,6 +14,8 @@ export type BoardView = {
   filters: BoardFilterState
   owners: { board: BoardState }[]
   machines?: BoardMachine[]
+  /** One project's own switch; all projects together have none. */
+  sorting?: { on: boolean; toggle: () => void }
   status?: ReactNode
   action?: ReactNode
 }

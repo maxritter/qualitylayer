@@ -1,12 +1,14 @@
 // The task `done` finishes, and what it needs before anything is proven: the session that holds it, its
 // build on record, the Plan as approved, and Verify begun.
 
-import { type Ctx, ok, type Result } from "../../ctx.ts"
-import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
+import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { type ResolvedFactoryRun, STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
+import type { Way } from "../engine-client/contract.ts"
 import { ownStageRunning } from "../factory-runtime/stage-hold.ts"
 import { leaveStageReview } from "../factory-runtime/stage-review-verdict.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
+import { wayProblem, waysNow } from "../factory-runtime/ways.ts"
 import { AMEND_STAGES, amendPlan, ensurePlanBaseline } from "../gate/amend.ts"
 import { changedLines, readApprovedPlan } from "../gate/approved-plan.ts"
 import { afterApproval } from "../next/after-approval.ts"
@@ -53,10 +55,16 @@ export async function taskAtHand(ctx: Ctx, say?: (words: string) => void): Promi
 export async function strayArguments(
   ctx: Ctx,
   task: Task,
-  { attemptId, output, notRun }: DoneOptions,
+  { attemptId, output, notRun, way }: DoneOptions,
 ): Promise<Result<never> | null> {
-  if (attemptId === undefined && output === undefined && notRun === undefined) return null
+  if ([attemptId, output, notRun, way].every((given) => given === undefined)) return null
   const run = await pinnedRunOf(ctx, task)
+  // Said twice it would end the stage it led to.
+  if (way !== undefined && ownStageRunning(run) === null && (!run || waysNow(run).length === 0))
+    return refused("There is no choice of ways here now, so nothing was ended.", [
+      { what: "where the task is", move: "qualitylayer next" },
+    ])
+  if (attemptId === undefined && output === undefined && notRun === undefined) return null
   const known = run?.attempts.some((attempt) => attempt.attemptId === attemptId) === true
   if (known || ownStageRunning(run) !== null) return null
   return refused(
@@ -98,10 +106,34 @@ export async function atAnotherStage(ctx: Ctx, task: Task): Promise<Result<DoneR
       ])
 }
 
+/** The build of a factory that goes on one of several ways, left by the one the agent named. */
+async function leaveBuild(ctx: Ctx, task: Task, run: ResolvedFactoryRun, way: Way | undefined) {
+  const attemptId = run.executingAttemptId ?? ""
+  const problem = wayProblem(
+    run,
+    run.pinnedSpec.blueprint.stages[run.executingStageId ?? ""] ?? null,
+    way,
+  )
+  const moved =
+    problem === null
+      ? await advance(ctx, task, {
+          inputId: `complete:${attemptId}`,
+          expectedRevision: run.revision,
+          event: { type: "stage.completed", attemptId, way },
+        })
+      : { ok: false as const, message: problem }
+  if (!moved.ok) return err({ code: "bad_args", message: moved.message })
+  return ok((await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)) ?? task)
+}
+
 /** The build is over: Verify, or the stage a factory put between. */
-export async function toVerify(ctx: Ctx, task: Task): Promise<Result<Task>> {
+export async function toVerify(ctx: Ctx, task: Task, way?: Way): Promise<Result<Task>> {
   if (task.stage === "verify") return ok(task)
-  const advanced = await advance(ctx, task, "tasks_complete")
+  const run = await pinnedRunOf(ctx, task)
+  const advanced =
+    run !== null && waysNow(run).length > 0
+      ? await leaveBuild(ctx, task, run, way)
+      : await advance(ctx, task, "tasks_complete")
   // A request that sent the change back here has been worked: its wake has nothing left to say.
   if (!advanced.ok) return advanced
   await dropWakes(ctx, task, "build-done", ({ kind }) => kind === "gate-changes")

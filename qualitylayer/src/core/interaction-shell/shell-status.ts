@@ -1,6 +1,6 @@
 import type { AgentStatus } from "../../interaction/contracts.ts"
 import { calm, type Liveness, lastSign, QUIET_TOOL_MS, turnOver } from "../live/liveness.ts"
-import { beforeCall } from "../stop/drawing.ts"
+import { beforeCall, wakesItself } from "../stop/drawing.ts"
 import {
   type ShellBase,
   type ShellTask,
@@ -56,8 +56,10 @@ function activeStatus(params: {
   const { task, base, helperCount, verifying, life, now } = params
   const doing = doingWords(task, now)
   if (helperCount > 0) return { ...base, state: "working", doing }
-  // A Chat and a review are one step: when the agent's turn is over, nothing runs in them.
-  if ((verifying || task.stage === "chat") && life === "turn-end") {
+  // A Chat and a review are one step: when the agent's turn is over, nothing runs in them. In Verify a
+  // command of its own may, whose end starts the next turn.
+  const over = task.stage === "chat" || (verifying && !wakesItself(task))
+  if (over && life === "turn-end") {
     return { ...base, state: "quiet", blocked: false, doing: "No active turn" }
   }
   const quietAfter =

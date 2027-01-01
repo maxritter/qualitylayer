@@ -2,12 +2,14 @@
 
 import {
   Archive,
+  Check,
   ChevronDown,
   Flag,
   Layers,
   LockKeyhole,
   Monitor,
   SlidersHorizontal,
+  Sparkles,
   Tag,
   UserRound,
 } from "lucide-react"
@@ -16,6 +18,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -102,7 +105,25 @@ function filterGroups(cards: BoardCard[], filter: string, machines?: BoardMachin
   ].filter(({ choices }) => choices.length > 0)
 }
 
-export function BoardFilter({ view: { filters, owners, machines } }: { view: BoardView }) {
+/** The Board's one switch: whether an agent reads each idea the person adds. */
+function SortNew({ sorting }: { sorting?: BoardView["sorting"] }) {
+  if (!sorting) return null
+  return (
+    <DropdownMenuGroup aria-label="New ideas">
+      <DropdownMenuSeparator />
+      <DropdownMenuItem role="menuitemcheckbox" aria-checked={sorting.on} onClick={sorting.toggle}>
+        <Sparkles size={14} aria-hidden="true" />
+        <span className="bb-menu-two">
+          Sort new ideas
+          <small>An agent reads each one. Uses agent time.</small>
+        </span>
+        <span className="bb-menu-end">{sorting.on && <Check size={14} aria-hidden="true" />}</span>
+      </DropdownMenuItem>
+    </DropdownMenuGroup>
+  )
+}
+
+export function BoardFilter({ view: { filters, owners, machines, sorting } }: { view: BoardView }) {
   const { filter, setFilter } = filters
   const cards = owners.flatMap(({ board }) => board.cards.filter((c) => c.state !== "archived"))
   const groups = filterGroups(cards, filter, machines)
@@ -143,6 +164,7 @@ export function BoardFilter({ view: { filters, owners, machines } }: { view: Boa
             ))}
           </DropdownMenuGroup>
         ))}
+        <SortNew sorting={sorting} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

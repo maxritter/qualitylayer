@@ -1,6 +1,7 @@
 // The factory a new task starts with: its gate mode and its own parameters.
 
 import { canonicalFactoryId, loadFactoryForCheckout } from "../../core/factory/discovery.ts"
+import { givenUpSince } from "../../core/factory/draft-plan.ts"
 import {
   normalizeControls,
   parseAssignments,
@@ -17,6 +18,7 @@ import {
 } from "../../core/run/asked-to-loosen.ts"
 import type { Said } from "../../core/run/person-asked.ts"
 import { resolveTaskLaunch, withTaskLaunch } from "../../core/task/factory-start.ts"
+import { isOneStepType } from "../../core/task/kinds.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import { defaultFactoryFor } from "../../server/factory-control.ts"
@@ -43,19 +45,40 @@ type LaunchChoices = Pick<
   "factoryId" | "gateMode" | "parameters"
 >
 
-/** What a start gives up: approvals the person's usual factory asks for, and what the chosen one has by itself. */
+/**
+ * What the factory itself gave up since the person last accepted it here: its files were edited, or what
+ * they inherit changed, and no word of theirs is on record for it.
+ */
+async function changedLoosens(
+  ctx: Ctx,
+  repo: RepoRef,
+  factoryId: string | undefined,
+): Promise<string[]> {
+  const id = canonicalFactoryId(factoryId ?? (await defaultFactoryFor(ctx, repo.id)))
+  if (id.startsWith("ql/")) return []
+  const place = { projectId: repo.id, checkoutId: checkoutIdOf(repo.root), root: repo.root }
+  return givenUpSince(ctx, place, id)
+}
+
+/**
+ * What a start gives up: approvals the person's usual factory asks for, what the chosen one has by itself,
+ * and what its own files no longer ask.
+ */
 export async function launchLoosens(
   ctx: Ctx,
   repo: RepoRef,
   { factoryId, gateMode, parameters }: LaunchChoices,
 ): Promise<string[]> {
   const factory = factoryId === undefined ? {} : { factoryId }
-  const named = factoryId === undefined ? [] : await namedLoosens(ctx, repo, factoryId)
-  if (gateMode === undefined && parameters === undefined) return named
+  const named = [
+    ...(factoryId === undefined ? [] : await namedLoosens(ctx, repo, factoryId)),
+    ...(await changedLoosens(ctx, repo, factoryId)),
+  ]
+  if (gateMode === undefined && parameters === undefined) return [...new Set(named)]
   const chosen = { ...factory, ...(gateMode && { gateMode }), ...(parameters && { parameters }) }
   const before = await resolveTaskLaunch(ctx, repo, factory)
   const after = await resolveTaskLaunch(ctx, repo, chosen)
-  return [...named, ...loosenedRun(before.factoryRun, after.factoryRun)]
+  return [...new Set([...named, ...loosenedRun(before.factoryRun, after.factoryRun)])]
 }
 
 /** The approvals that go when this factory takes the place of the one tasks start with here. */
@@ -84,10 +107,11 @@ export async function launchContext(
   ctx: Ctx,
   input: ParsedTaskStart,
 ): Promise<Result<{ ctx: Ctx; said: Said | null }>> {
-  if (!input.factoryId && !input.gateMode && input.params.length === 0)
-    return ok({ ctx, said: null })
+  const chosen = Boolean(input.factoryId || input.gateMode || input.params.length > 0)
+  // A chat or a review goes through no factory of its own choice.
+  if (!chosen && isOneStepType(input.chosenType)) return ok({ ctx, said: null })
   const repo = await resolveBoundRepo(ctx)
-  if (!repo.ok) return repo
+  if (!repo.ok) return chosen ? repo : ok({ ctx, said: null })
   try {
     const parameters =
       input.params.length > 0
@@ -102,9 +126,9 @@ export async function launchContext(
       command,
       acts: { names: [input.title ?? "", input.said] },
     })
-    return agreed.ok
-      ? ok({ ctx: await withTaskLaunch(ctx, repo.data, options), said: agreed.data })
-      : agreed
+    if (!agreed.ok) return agreed
+    const launched = chosen ? await withTaskLaunch(ctx, repo.data, options) : ctx
+    return ok({ ctx: launched, said: agreed.data })
   } catch (cause) {
     return err({
       code: "bad_args",

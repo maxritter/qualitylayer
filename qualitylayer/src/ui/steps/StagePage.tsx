@@ -6,7 +6,6 @@ import { type ReactElement, useRef } from "react"
 import type { Api, DocSections, TaskDetail } from "../api.ts"
 import type { ArtifactHostValue } from "../artifact/ArtifactPreview.tsx"
 import { useNow } from "../hooks.ts"
-import { agentInfo } from "../model-core.ts"
 import { SharedOrigin } from "../open-shared/SharedOrigin.tsx"
 import { approvesOutside } from "../outside.ts"
 import { useOptionalRuns } from "../run-context.tsx"
@@ -33,7 +32,6 @@ import { decidedRows } from "./stop/decided-rows.ts"
 import { ReviewActions } from "./stop/ReviewActions.tsx"
 import { StopAbove } from "./stop/StopAbove.tsx"
 import { StopComponents } from "./stop/StopDocument.tsx"
-import { DecidedLine } from "./stop/StopLines.tsx"
 import { StopPage } from "./stop/StopPage.tsx"
 import { type DrawTools, type ShownPage, StopTools } from "./stop/StopTools.tsx"
 import { standsWords } from "./stop/stop-meta.ts"
@@ -209,19 +207,7 @@ export function StagePage(props: StagePageProps): ReactElement {
               ))}
             </>
           ),
-          lines: (
-            <>
-              {memory}
-              {view.surface === "plan" ? (
-                <DecidedLine
-                  rows={decided}
-                  taskId={task.id}
-                  who={agentInfo(task.session?.agent).name}
-                  live={live}
-                />
-              ) : null}
-            </>
-          ),
+          lines: memory,
           banner: preparing?.request ? (
             <OriginalRequest key={task.id} request={preparing.request} />
           ) : (

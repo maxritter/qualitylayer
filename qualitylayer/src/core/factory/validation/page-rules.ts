@@ -10,7 +10,7 @@ import type { LoadedFactoryTree } from "./tree.ts"
 
 /** What the factory's own factory.yaml says at `path`, without what it inherits. */
 function ownAt(model: LoadedFactoryTree, path: string): Fields {
-  let at: unknown = (model.overlayFactoryParsed ?? model.factoryParsed)?.value
+  let at: unknown = model.factoryParsed?.value
   for (const key of decodeJsonPointer(path)) at = isRecord(at) ? at[String(key)] : undefined
   return isRecord(at) ? at : {}
 }

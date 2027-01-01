@@ -1,4 +1,4 @@
-// The blueprint's stage graph: every stage of a scope, with its nested scope, as a `FactoryStageDef`.
+// The blueprint's stage graph: every stage as a `FactoryStageDef`.
 import type {
   ComponentRef,
   FactoryStageDef,
@@ -7,32 +7,24 @@ import type {
   StageSurface,
   WhenCondition,
 } from "../../../factory-contracts.ts"
+import { ownValue } from "../../own-value.ts"
 import type { PinnedComponentClosure } from "../components/expand.ts"
 import {
   extensionOf,
   type Fields,
   given,
-  numberOf,
   oneOf,
   recordOf,
   stringsOf,
   textOf,
 } from "../document-values.ts"
-import { stageOrderFrom } from "../graph.ts"
 import { isRecord, recordOrEmpty } from "../plain-record.ts"
 import type { FrontmatterDocument, ParsedYamlDocument } from "../yaml-cst.ts"
 import { yamlSpanAt } from "../yaml-position.ts"
 import { parseEdges } from "./conditions.ts"
 import { buildGates } from "./gates.ts"
 import { blocksOf, NO_PAGE, pageOf, planSectionsOf } from "./stage-content.ts"
-import {
-  loopOf,
-  parseMemoryPolicy,
-  questionsOf,
-  runnerOf,
-  sessionOf,
-  whileBuildingOf,
-} from "./stage-policies.ts"
+import { loopOf, parseMemoryPolicy, runnerOf, sessionOf } from "./stage-policies.ts"
 
 /** The factory's files and components a stage refers to. */
 export type StageSources = {
@@ -40,6 +32,8 @@ export type StageSources = {
   prompts: Record<string, FrontmatterDocument>
   pages: Readonly<Record<string, string>>
   components: PinnedComponentClosure
+  /** The stages a short form stands for, each with the stage it is written on. */
+  partOf: Readonly<Record<string, string>>
 }
 
 type StageScope = {
@@ -65,21 +59,6 @@ function promptOf(raw: unknown): { file: string | undefined; inline: string | un
   return { file: textOf(prompt.file), inline: textOf(raw) ?? textOf(prompt.inline) }
 }
 
-function nestedScopeOf(raw: Fields, scope: StageScope, stagePath: readonly (string | number)[]) {
-  if (!isRecord(raw.stages)) return undefined
-  const stages = buildStagesMap(raw.stages, {
-    sources: scope.sources,
-    baseSegments: [...stagePath, "stages"],
-    defaultWorker: textOf(raw.worker) ?? scope.defaultWorker,
-  })
-  const start = parseEdges(recordOrEmpty(raw.start).to, scope.sources.parsedDoc, [
-    ...stagePath,
-    "start",
-    "to",
-  ])
-  return { start, stages, stageOrder: stageOrderFrom(start, stages) }
-}
-
 function stageDef(
   key: string,
   raw: Fields,
@@ -93,6 +72,7 @@ function stageDef(
   const surface = (textOf(ext.surface) ?? "stage") as StageSurface
   const prompt = promptOf(raw.prompt)
   const blocks = blocksOf(ext, sources.components)
+  const partOf = ownValue(sources.partOf, key)
   const gates = buildGates(raw.gates, parsedDoc, [...stagePath, "gates"])
   return {
     id: key,
@@ -108,19 +88,14 @@ function stageDef(
       outputs: textOf(raw.outputs),
       promptFile: prompt.file || undefined,
       promptInline: prompt.inline || undefined,
-      scope: nestedScopeOf(raw, scope, stagePath),
     }),
     gates,
     gateOrder: Object.keys(gates),
     to: parseEdges(raw.to, parsedDoc, [...stagePath, "to"]),
     surface,
     stepProjection: defaultStepProjection(surface, ext.step, previousStep),
-    ...given({
-      icon: textOf(ext.icon),
-      usesOverride: textOf(ext.uses) as FactoryStageDef["usesOverride"],
-    }),
+    ...given({ icon: textOf(ext.icon) }),
     runner: runnerOf(ext, surface),
-    questions: questionsOf(ext.questions, surface),
     session: sessionOf(ext, surface),
     loop: loopOf(ext),
     memory: parseMemoryPolicy(ext.memory),
@@ -129,15 +104,15 @@ function stageDef(
       page: pageOf(ext, sources.pages),
       noPage: ext.page === NO_PAGE ? (true as const) : undefined,
       buildBlocks: blocks.build.length > 0 ? blocks.build : undefined,
-      whileBuilding: whileBuildingOf(ext),
       verifyBlocks: blocks.verify.length > 0 ? blocks.verify : undefined,
       component: textOf(ext.component) as ComponentRef | undefined,
       suite: textOf(ext.suite),
       work: textOf(ext.work),
       parallel: stringsOf(ext.parallel),
-      concurrencyMax: numberOf(recordOrEmpty(ext.concurrency).max),
       needs: oneOf(ext.needs, ["environment"] as const),
-      span: yamlSpanAt(parsedDoc, stagePath, "factory.yaml"),
+      partOf,
+      // One a short form stands for is found where that is written.
+      span: yamlSpanAt(parsedDoc, [...scope.baseSegments, partOf ?? key], "factory.yaml"),
     }),
   }
 }

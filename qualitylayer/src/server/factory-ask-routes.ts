@@ -1,9 +1,15 @@
 // Changing a factory by asking: the draft its agent works on, read for the drawing, saved into the
 // repository or discarded. The agent itself starts through `POST /api/agent-runs`, with its licence question.
 
-import { beginWithOwnYaml, discardFactoryDraft, followLiveFactory } from "../core/factory/draft.ts"
+import {
+  beginWithOwnYaml,
+  discardFactoryDraft,
+  followLiveFactory,
+  savedDraftAllows,
+} from "../core/factory/draft.ts"
 import { saveWaitingDraft, waitingDraft } from "../core/factory/draft-waiting.ts"
 import type { FactoryRef } from "../factory-contracts.ts"
+import { theirsToSave } from "./factory-draft-routes.ts"
 import {
   errJson,
   forbiddenWatchOnly,
@@ -52,7 +58,11 @@ const DRAFT_WRITES = {
     await discardFactoryDraft(ctx, place, factory)
     return okJson({ discarded: true })
   },
-  async save({ ctx, onMutated }: FactoryRouteDeps, { place, factory, input }: DraftWrite) {
+  async save(deps: FactoryRouteDeps, { place, factory, input }: DraftWrite) {
+    const { ctx, onMutated } = deps
+    const allows = await savedDraftAllows(ctx, place, factory)
+    const refused = allows && theirsToSave(deps, factory, allows.looser)
+    if (refused) return refused
     const result = await saveWaitingDraft(ctx, place, factory, input.over === true)
     if (!result) return errJson(404, "not_found", "This draft is no longer there.")
     if ("saved" in result) onMutated?.()

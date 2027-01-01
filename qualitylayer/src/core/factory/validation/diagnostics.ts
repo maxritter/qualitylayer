@@ -23,7 +23,6 @@ const RULE_FIX_HINTS: Readonly<Record<string, string>> = {
   "ofs.root-worker": "Set `blueprint.worker` to the foreman worker's folder name.",
   "ofs.spawnable-by":
     "Remove `spawnableBy` from worker.md when `blueprint:` defines the stage graph.",
-  "ofs.stage-unique": "Rename duplicate stages so every stage key is unique across the blueprint.",
   "ofs.stage-worker": "Create `workers/<name>/worker.md` or reference an existing worker key.",
   "ofs.prompt-file":
     "Point `prompt.file` at a relative Markdown file inside this factory directory.",
@@ -41,8 +40,6 @@ const RULE_FIX_HINTS: Readonly<Record<string, string>> = {
     "Declare the parameter under `x-qualitylayer.parameters` and ensure its allowed values match this field.",
   "ql.param-meta":
     "Point `stage:` at a declared stage key, and `group:` / `supersededBy:` at other declared parameters.",
-  "ql.local-tools":
-    "Match `localTools: [...]` 1:1 with every `{tool:<name>}` placeholder in `run`.",
   "ql.stage-key":
     "Use lowercase kebab-case stage keys (`^[a-z][a-z0-9-]*$`, e.g. `pre-pr` instead of `Pre_PR`).",
   "ql.single-writer":
@@ -54,8 +51,7 @@ const RULE_FIX_HINTS: Readonly<Record<string, string>> = {
     "Point `pr.create.gate` at a `kind: publish` gate with `action: pr.create` and include an `x-qualitylayer.pr` block.",
   "ql.merge":
     "Set `x-qualitylayer.pr.merge: own-on-request` when using a `pr.merge-own` publish gate.",
-  "ql.automation":
-    "Automation factories cannot declare `triggers.from` and require at least one `automations/<name>/automation.md`.",
+  "ql.automation": "Add an `automations/<name>/automation.md`.",
   "ql.round":
     "In a background factory with a trigger, keep to `surface: stage` and `surface: checks`: give each stage a prompt, a `suite` or `work`, and no `parallel` reviews.",
   "ql.environment":
@@ -66,6 +62,7 @@ const RULE_FIX_HINTS: Readonly<Record<string, string>> = {
     "Write one `## Title` per section, with a hint below it. On a plan, build or verify stage, set `page: pages/<name>.md`.",
   "ql.edge-gate":
     "Reference a declared gate on this stage, and only use `fact: gate.skipped` on gates that declare `skipWhen`.",
+  "ql.nested": "Put its stages beside it in the blueprint and lead from one to the next with `to`.",
   "ql.surface-count": "Keep at most one `plan`, `build`, and `verify` stage per factory.",
 }
 
@@ -130,10 +127,6 @@ function resolveDiagPosition(
   const hashIdx = cleanSpec.indexOf("#")
   const file = hashIdx === -1 ? cleanSpec : cleanSpec.slice(0, hashIdx)
   const segments = decodeJsonPointer(hashIdx === -1 ? "" : cleanSpec.slice(hashIdx + 1))
-  if (file === "factory.yaml" && segments.length > 0) {
-    const exact = yamlPositionAt(model.overlayFactoryParsed, segments, { strict: true })
-    if (exact) return exact
-  }
   return yamlPositionAt(parsedDocumentOf(model, file), segments) ?? {}
 }
 

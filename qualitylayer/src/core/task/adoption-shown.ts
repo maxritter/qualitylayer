@@ -4,61 +4,23 @@
 // A chat whose record does not say so proves nothing, and the approval is asked as always.
 
 import type { Ctx } from "../../ctx.ts"
-import type { NativeAgent } from "../agents/ids.ts"
 import { stampFolder } from "../artifact/pack.ts"
-import { mapOpencodeRows, type OpencodeRow } from "../conversation/opencode.ts"
-import { eventsInLines } from "../conversation/service.ts"
 import type { RepoRef } from "../paths.ts"
 import type { CallerSession } from "../run/session-caller.ts"
 import { type PlanArtifact, planArtifact } from "./adoption-page.ts"
 import type { OriginalSource } from "./adoption-source.ts"
-import { readSessionRecords } from "./session-proof-records.ts"
-import { asObject, parseStamp, type Row } from "./session-proof-types.ts"
+import { answersTo } from "./session-commands.ts"
 
 /** What `artifact open` and `artifact show --open` answer once the page came to the front. */
-const OPENED = /Opened the (?:requested|latest) artifact/g
+const OPENED = /Opened the (?:requested|latest) artifact/
 const PAGE = /(?:docs|\.qualitylayer)\/artifacts\/[\w./-]+/g
 const OPENS = /\bartifact (?:open|show)\b/
-/** A command the reader shortened: what it prints itself cannot be told. */
-const CUT = /… \d+ more characters$/
-
-/** The commands Codex ran from a script, by call: its reader keeps only their first line. */
-const fromScripts = (rows: Row[]): Map<unknown, string> =>
-  new Map(
-    rows.flatMap(({ payload }) => {
-      const item = asObject(asObject(payload)?.item)
-      return item?.type === "CommandExecution" ? [[item.id, JSON.stringify(item.command)]] : []
-    }),
-  )
-
-/**
- * What the chat's own commands answered when they opened a page. Only a command's output
- * counts: not what the agent writes, and not the output of a command that holds the words itself.
- */
-function repliesTo(agent: NativeAgent, rows: Row[]): { at: number; text: string }[] {
-  const events =
-    agent === "opencode"
-      ? mapOpencodeRows(
-          rows.map(({ type, data }) => ({ id: "", session: "", type, data }) as OpencodeRow),
-        )
-      : eventsInLines(agent, `${rows.map((row) => JSON.stringify(row)).join("\n")}\n`)
-  const scripts = fromScripts(rows)
-  const asked = new Set<string>()
-  return events.flatMap((event) => {
-    if (event.kind === "tool") {
-      const command = event.input ?? scripts.get(event.callId) ?? ""
-      if (OPENS.test(command) && !CUT.test(command) && !command.match(OPENED))
-        asked.add(event.callId)
-    }
-    if (event.kind !== "tool-result" || !event.ok || !asked.has(event.callId)) return []
-    const at = parseStamp(event.at)
-    return at === null || event.output === undefined ? [] : [{ at, text: event.output }]
-  })
-}
 
 /** Whether one output says that this page was opened. */
 const opened = (text: string, file: string): boolean =>
-  [...text.matchAll(OPENED)].some(({ index }) => text.slice(0, index).match(PAGE)?.at(-1) === file)
+  [...text.matchAll(new RegExp(OPENED, "g"))].some(
+    ({ index }) => text.slice(0, index).match(PAGE)?.at(-1) === file,
+  )
 
 /** When this page was last opened from the chat before `before`; null where it was not by then. */
 async function lastOpenedAt(
@@ -67,10 +29,8 @@ async function lastOpenedAt(
   file: string,
   before: number,
 ): Promise<number | null> {
-  const rows = (await readSessionRecords(ctx, chat).catch(() => null)) ?? []
-  const times = repliesTo(chat.agent, rows).flatMap(({ at, text }) =>
-    at < before && opened(text, file) ? [at] : [],
-  )
+  const answers = await answersTo(ctx, chat, { asks: OPENS, says: OPENED })
+  const times = answers.flatMap(({ at, text }) => (at < before && opened(text, file) ? [at] : []))
   return times.length > 0 ? Math.max(...times) : null
 }
 

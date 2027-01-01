@@ -28,19 +28,20 @@ function NewerVersion({ show }: { show: (() => void) | null }) {
 
 export function PageNotes({
   page,
-  working,
+  approved,
   change,
   retry,
   newer,
 }: {
   page: StopPageRecord | null
-  working: boolean
+  /** The result is approved: its page is not drawn again. */
+  approved: boolean
   change: SeeChange
   /** The document stands in for a page that did not open: reads the page again. */
   retry: (() => void) | null
   newer: (() => void) | null
 }) {
-  const age = page === null ? null : ageWords(page, working)
+  const age = page === null ? null : ageWords(page, approved)
   return (
     <>
       {page !== null && age !== null ? (

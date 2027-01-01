@@ -190,7 +190,7 @@ function useProjectBoard({ project, card: cardId, go }: BoardPageProps) {
 }
 
 function boardView(
-  { board, targets, filters, busy, refresh }: ProjectBoardState,
+  { board, targets, filters, busy, refresh, mutate }: ProjectBoardState,
   go: BoardPageProps["go"],
 ): BoardView | undefined {
   if (!board) return undefined
@@ -198,6 +198,10 @@ function boardView(
   const owners = [{ board }]
   return {
     ...{ filters, machines, owners },
+    sorting: {
+      on: board.sortNew === true,
+      toggle: () => void mutate({ op: "sort-new", sortNew: board.sortNew !== true }),
+    },
     ...troubleControls(owners, { machines, busy, refresh, go }),
   }
 }

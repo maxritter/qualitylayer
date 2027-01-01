@@ -189,10 +189,11 @@ describe("the last stop", () => {
     expect(before.detail.action).toBe("final")
     expect(shellStatus(before.row, soon())).toMatchObject({
       state: "working",
-      doing: "drawing the page",
+      doing: "checking the change",
     })
-    expect(statusOf(before.row, soon()).row.words).toStartWith("Drawing the page")
-    expect(headerLine(before.detail)).toBe("the page is being drawn")
+    expect(statusOf(before.row, soon()).row.words).toStartWith("Checking")
+    // The page's first line says what goes on; the header says nothing beside it.
+    expect(headerLine(before.detail)).toBe("")
     // The App shows the plain document under its own line while the stop reads as worked on.
     expect(stepIsWorking(before.detail, soon())).toBe(true)
 
@@ -210,6 +211,16 @@ describe("the last stop", () => {
     const first = liveNoticesFor(new Set(), [after.row], soon())
     expect(first.notices.map(({ title }) => title)).toEqual([`${task.title} needs your review`])
     expect(liveNoticesFor(first.seen, [after.row], soon()).notices).toEqual([])
+    // Somebody it sent still reads the change: it has not asked, so nothing asks for it or takes it back.
+    const reader = { agent_id: "r1", agent_type: "reviewer" }
+    await agent.hook("SubagentStart", reader)
+    await agent.ends()
+    expect(await called(w, task)).toBe(false)
+    const read = await surfaces(w, task, soon())
+    expect(resultLead(inOwnAgent(read.detail))?.title).toBe("The change is being reviewed")
+    await agent.hook("SubagentStop", reader)
+    await agent.ends()
+    expect(await called(w, task)).toBe(true)
     // It goes on with a small remark and stands still for a permission: that comes before the approval.
     await agent.asksPermission()
     const { detail } = await surfaces(w, task, soon())
@@ -229,7 +240,7 @@ describe("the last stop", () => {
     expect(during.detail.verifyMode).toBe("rechecking")
     expect(during.detail.stops?.verify?.state).toBe("open")
     expect(during.detail.gate).toMatchObject({ target: "final", decision: "pending" })
-    expect(headerLine(during.detail)).toStartWith("rechecking")
+    expect(headerLine(during.detail)).toBe("")
     // A question still reaches them.
     await showQuestion(w.ctx, task, { id: "q1", question: "Keep it?", choices: ["Yes", "No"] })
     expect(await called(w, task)).toBe(true)

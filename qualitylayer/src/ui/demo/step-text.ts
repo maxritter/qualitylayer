@@ -72,14 +72,13 @@ function checklist(slices: DemoSlices, done = Number.POSITIVE_INFINITY): string[
   )
 }
 
-/** `02-implement.md`: the agent's slices, then what it said while it built, and the files it changed. */
+/** `02-implement.md`: the agent's slices, then what it said while it built. */
 export const buildText = (
   title: string,
   build: {
     slices?: DemoSlices | undefined
     ticked?: number | undefined
     said: readonly string[]
-    files: readonly string[]
   },
 ): string =>
   joined([
@@ -87,7 +86,6 @@ export const buildText = (
     ...checklist(build.slices ?? [], build.ticked),
     `${OWN_PART}\n`,
     section(OWN_HEADINGS.said, bullets(build.said)),
-    section(OWN_HEADINGS.files, bullets(build.files.map((path) => `\`${path}\``))),
   ])
 
 const pointLine = ({ point, title, state, words, otherwise, proof }: ProofRow): string => {

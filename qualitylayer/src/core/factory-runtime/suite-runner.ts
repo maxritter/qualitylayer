@@ -3,9 +3,6 @@
 // commands. Every step ends in one record that says what happened; a tool that is missing is recorded
 // as not run, never as passed.
 
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type {
   CandidateProofDigest,
@@ -16,13 +13,14 @@ import type {
   FactorySpec,
   FactorySuiteDef,
   FactorySuiteStep,
+  ResolvedFactoryRun,
 } from "../../factory-contracts.ts"
 import type { ParsedComponent } from "../factory/components/manifest.ts"
 import { resolveComponent } from "../factory/components/resolve.ts"
 import { type DeterministicVerifyReport, runDeterministicVerify } from "../verify-deterministic.ts"
 import { builtinResult, type CheckResult, SCAN_OF } from "./builtin-checks.ts"
-import { candidateState } from "./candidate-digest.ts"
-import { runScrubbedCheckCommand } from "./component-commands.ts"
+import { type CandidateState, candidateState } from "./candidate-digest.ts"
+import { runScrubbedCheckCommand, withOwnFiles, withOwnScripts } from "./component-commands.ts"
 import { type ConditionInput, runBoundedParallel, skipReason } from "./conditions.ts"
 import type { SuiteFact } from "./reducer.ts"
 import { regressionTest } from "./regression-test.ts"
@@ -47,6 +45,10 @@ export type SuiteRunInput = {
   factoryId: string
   /** The blocks the task started with: one of the repository's own runs only in that version. */
   pinned?: FactorySpec["components"]
+  /** The factory's texts as the task started with them: its own scripts run from these. */
+  texts?: ResolvedFactoryRun["pinnedTexts"]
+  /** The code the results stand for, read before and after; without it, all the checkout holds. */
+  state?: () => Promise<CandidateState>
   /** Untracked outputs with their contents at the end of the last attempt. */
   ownOutput?: Readonly<Record<string, string>>
   /** A report the Verify runner already made on this code; what it lacks, the suite asks for itself. */
@@ -153,39 +155,24 @@ function runCustom(
   step: FactorySuiteStep,
   command: { run: string; cwd: string; since?: string },
 ): Promise<ComponentCheckRecord> {
-  return runScrubbedCheckCommand(run.ctx, {
-    stepId: step.id,
-    component: null,
-    componentDigest: null,
-    point: "suite",
-    command: command.run,
-    cwdRel: command.cwd,
-    repoRoot: run.repoRoot,
-    resultFormat: "exit-code",
-    timeoutSeconds: step.timeoutSeconds,
-    since: command.since === "base" ? run.base : command.since,
-    base: run.base,
-    params: run.params,
-    candidateDigest: run.before.combinedDigest,
-    signal: run.signal,
-  })
-}
-
-/** A block's files in a folder of their own for one run: built-in blocks live inside the program. */
-async function withComponentFiles<T>(
-  component: ParsedComponent,
-  use: (dir: string) => Promise<T>,
-): Promise<T> {
-  const dir = await mkdtemp(join(tmpdir(), "ql-block-"))
-  try {
-    for (const [path, file] of Object.entries(component.rawFiles)) {
-      await mkdir(dirname(join(dir, path)), { recursive: true })
-      await writeFile(join(dir, path), file.content)
-    }
-    return await use(dir)
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
+  return withOwnScripts(command.run, run.texts, (line) =>
+    runScrubbedCheckCommand(run.ctx, {
+      stepId: step.id,
+      component: null,
+      componentDigest: null,
+      point: "suite",
+      command: line,
+      cwdRel: command.cwd,
+      repoRoot: run.repoRoot,
+      resultFormat: "exit-code",
+      timeoutSeconds: step.timeoutSeconds,
+      since: command.since === "base" ? run.base : command.since,
+      base: run.base,
+      params: run.params,
+      candidateDigest: run.before.combinedDigest,
+      signal: run.signal,
+    }),
+  )
 }
 
 const builtinUse = (engine: string | undefined): FactoryBuiltinCheckUse | null =>
@@ -230,7 +217,7 @@ async function runComponent(run: Run, step: ComponentStep): Promise<ComponentChe
   if (!command) return recordOf(run, step, await withoutCommand(run, component, step.component))
   const idle = step.when ? null : skipReason({ changed: command.whenChanged }, run.changedFiles, {})
   if (idle) return recordOf(run, step, { outcome: "not-needed", summary: idle, reason: idle })
-  return withComponentFiles(component, (componentDir) =>
+  return withOwnFiles(component.rawFiles, (componentDir) =>
     runScrubbedCheckCommand(run.ctx, {
       stepId: step.id,
       component: step.component,
@@ -283,7 +270,8 @@ export function suiteVerdict(
 }
 
 export async function runFactorySuite(ctx: Ctx, input: SuiteRunInput): Promise<SuiteRunResult> {
-  const start = await candidateState(ctx, input.repoRoot)
+  const state = input.state ?? (() => candidateState(ctx, input.repoRoot))
+  const start = await state()
   const before = start.digest
   let asked: Promise<DeterministicVerifyReport> | undefined
   const run: Run = {
@@ -306,7 +294,7 @@ export async function runFactorySuite(ctx: Ctx, input: SuiteRunInput): Promise<S
       return record
     },
   )
-  const end = await candidateState(ctx, input.repoRoot)
+  const end = await state()
   const candidate = end.digest
   const { edited, outputs } = untrackedChanges(start, end, input.ownOutput)
   const treeDrifted = trackedChanged(before, candidate) || edited.length > 0

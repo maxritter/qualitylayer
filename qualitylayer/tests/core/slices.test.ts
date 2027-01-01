@@ -73,14 +73,15 @@ test("slices are read however the agent writes them, and stay its own when Quali
   expect(reply).not.toMatch(/slice|02-implement|Print it/i)
   const first = await read()
   expect(first.startsWith(`${slices}\n\n<!-- QualityLayer`)).toBe(true)
-  expect(first).toContain("- `app.ts`")
+  // The files are the Code tab's.
+  expect(first).not.toContain("app.ts")
   // The agent goes on in the file, also below QualityLayer's part.
   const later = `${first.replace("- [ ] Print it", "- [x] Print it")}\n## 2. The help\n- [ ] Name it\n`
   await writeFile(file, later)
   await writeStepFiles(w.ctx, await w.load(task.slug))
   const second = await read()
-  expect(second.match(/## Changed files/g)).toHaveLength(1)
-  expect(second.indexOf("## 2. The help")).toBeLessThan(second.indexOf("## Changed files"))
+  expect(second.match(/<!-- QualityLayer/g)).toHaveLength(1)
+  expect(second.indexOf("## 2. The help")).toBeLessThan(second.indexOf("<!-- QualityLayer"))
   await writeStepFiles(w.ctx, await w.load(task.slug))
   expect(await read()).toBe(second)
   const kept = [

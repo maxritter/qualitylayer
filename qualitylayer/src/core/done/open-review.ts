@@ -15,7 +15,7 @@ import { GATE_WAIT, personWait, waitsOutside } from "../gate/outside-wait.ts"
 import { pickedWords } from "../gate/request-picked.ts"
 import { commitsSince } from "../git/commits-since.ts"
 import { newFilesWords } from "../git/left-out.ts"
-import { editedByTask, taskFiles } from "../git/task-change.ts"
+import { editedByTask, foreignFiles, taskFiles } from "../git/task-change.ts"
 import { quotedBlock } from "../quoted.ts"
 import { settleDecisions } from "../review/triage.ts"
 import { ensureDraftDescription } from "../ship/closing-record.ts"
@@ -54,6 +54,7 @@ const newFiles = async (ctx: Ctx, task: Task): Promise<string[]> =>
 /** What of the checkout nobody read for this task, and what the reviewers noted beside their verdict. */
 async function afterReading(ctx: Ctx, task: Task): Promise<string[]> {
   const { others } = await commitsSince(ctx, task)
+  const beside = await foreignFiles(ctx, task)
   const noted: string[] = []
   for (const { id } of await readReviews(ctx, task)) {
     const answer = (await readEnded(ctx, task, id))?.answer
@@ -66,6 +67,11 @@ async function afterReading(ctx: Ctx, task: Task): Promise<string[]> {
       ? []
       : [
           `Other sessions committed to the same checkout, and nobody read that for this task: ${names(others)}.`,
+        ]),
+    ...(beside.length === 0
+      ? []
+      : [
+          `Not committed in the same checkout and no part of this change: ${names(beside)}. The checks ran beside them, and nobody read them for this task.`,
         ]),
     ...(noted.length === 0
       ? []

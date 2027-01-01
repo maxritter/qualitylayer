@@ -3,6 +3,7 @@ import { normalize } from "node:path"
 import type { FactoryDiagnostic } from "../../../factory-contracts.ts"
 import { ownValue } from "../../own-value.ts"
 import { type Fields, listOf, textOf } from "../document-values.ts"
+import { didYouMean } from "../near-name.ts"
 import { isRecord, recordOrEmpty } from "../plain-record.ts"
 import { addDiag } from "./diagnostics.ts"
 import { type FlatScope, type FlatStage, type LoadedFactoryTree, targetsOf } from "./tree.ts"
@@ -10,7 +11,7 @@ import { type FlatScope, type FlatStage, type LoadedFactoryTree, targetsOf } fro
 export type OfsRuleInput = {
   model: LoadedFactoryTree
   doc: Fields
-  scopes: readonly FlatScope[]
+  scope: FlatScope | null
   stages: readonly FlatStage[]
   stageKeys: ReadonlySet<string>
   foremen: readonly string[]
@@ -81,7 +82,7 @@ function checkStage(
       out,
       "ofs.stage-worker",
       `factory.yaml#${path}/worker`,
-      `no workers/${stage.worker}/worker.md`,
+      `no workers/${stage.worker}/worker.md.${didYouMean(stage.worker, Object.keys(model.workers))}`,
     )
   }
   const file = textOf(recordOrEmpty(stage.prompt).file)
@@ -95,29 +96,15 @@ function checkStage(
   }
   for (const target of targetsOf(stage.to)) {
     if (target === "end" || target in scope.stages) continue
-    addDiag(
-      out,
-      "ofs.edge-target",
-      `factory.yaml#${path}/to`,
-      `${target} is no stage of this scope`,
-    )
+    addDiag(out, "ofs.edge-target", `factory.yaml#${path}/to`, noStage(target, scope))
   }
 }
 
+const noStage = (target: string, { stages }: FlatScope): string =>
+  `${target} is no stage of this factory.${didYouMean(target, Object.keys(stages))}`
+
 function checkStages({ model, stages, out }: OfsRuleInput): void {
-  const seen = new Set<string>()
-  for (const flat of stages) {
-    if (seen.has(flat.key)) {
-      addDiag(
-        out,
-        "ofs.stage-unique",
-        `factory.yaml#${flat.path}`,
-        "stage names are unique across the whole blueprint",
-      )
-    }
-    seen.add(flat.key)
-    checkStage(model, flat, out)
-  }
+  for (const flat of stages) checkStage(model, flat, out)
 }
 
 function reachesEnd({ start, stages }: FlatScope): boolean {
@@ -132,26 +119,22 @@ function reachesEnd({ start, stages }: FlatScope): boolean {
   return false
 }
 
-function checkScopes({ scopes, out }: OfsRuleInput): void {
-  for (const scope of scopes) {
-    for (const target of targetsOf(scope.start?.to)) {
-      if (target !== "end" && target in scope.stages) continue
-      addDiag(
-        out,
-        "ofs.edge-target",
-        `factory.yaml#${scope.path}/start`,
-        `${target} is no stage of this scope`,
-      )
-    }
-    if (!reachesEnd(scope)) {
-      addDiag(
-        out,
-        "ofs.end-reachable",
-        `factory.yaml#${scope.path}`,
-        "end cannot be reached from start",
-      )
-    }
-  }
+function checkStart({ scope, out }: OfsRuleInput): void {
+  if (scope === null) return
+  const lost = targetsOf(scope.start?.to).filter((to) => to === "end" || !(to in scope.stages))
+  for (const target of lost)
+    addDiag(out, "ofs.edge-target", `factory.yaml#${scope.path}/start`, noStage(target, scope))
+  // A way to a stage that is not there is named above; what it cuts off needs no second message.
+  const isCut = Object.values(scope.stages).some(({ to }) =>
+    targetsOf(to).some((target) => target !== "end" && !(target in scope.stages)),
+  )
+  if (lost.length === 0 && !isCut && !reachesEnd(scope))
+    addDiag(
+      out,
+      "ofs.end-reachable",
+      `factory.yaml#${scope.path}`,
+      "end cannot be reached from start",
+    )
 }
 
 const isUnnamedSchedule = (trigger: unknown): boolean => {
@@ -164,7 +147,8 @@ function checkAutomations({ model, stageKeys, out }: OfsRuleInput): void {
     const { stage, worker, triggers } = automation.frontmatter ?? {}
     const where = `automations/${name}/automation.md`
     if (typeof stage === "string" && !stageKeys.has(stage)) {
-      addDiag(out, "ofs.automation-stage", where, `${stage} is no stage of the blueprint`)
+      const meant = didYouMean(stage, [...stageKeys])
+      addDiag(out, "ofs.automation-stage", where, `${stage} is no stage of the blueprint.${meant}`)
     }
     if (isUnknownWorker(model, worker)) {
       addDiag(out, "ofs.automation-worker", where, `no workers/${worker}/worker.md`)
@@ -191,7 +175,7 @@ export function checkOfsRules(input: OfsRuleInput): void {
   checkCodeForges(input)
   checkForeman(input)
   checkStages(input)
-  checkScopes(input)
+  checkStart(input)
   checkAutomations(input)
   checkRunners(input)
 }

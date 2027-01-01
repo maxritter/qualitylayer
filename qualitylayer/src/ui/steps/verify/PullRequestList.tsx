@@ -3,7 +3,7 @@
 // checks, reviewers and comments are closed rows like every other stage's. Read from the task's own
 // `pull-request.json`, which the server keeps current while a window is open.
 
-import { PauseIcon } from "lucide-react"
+import { GitPullRequestIcon, PauseIcon } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -22,6 +22,7 @@ import { useNow } from "../../hooks.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { MenuEntry } from "../../shell/bar-menu.tsx"
 import { BarMenu } from "../../shell/bar-slots.tsx"
+import { pushWaits } from "../../shell/landing-state.ts"
 import { PullRequestTurn } from "../../turn/PullRequestTurn.tsx"
 import { pullRequestItems } from "../progress/pull-request-items.ts"
 import { StageList } from "../progress/StageList.tsx"
@@ -100,23 +101,26 @@ function HoldLine({ life, hold }: { life: PullRequestLife; hold: Hold | undefine
   )
 }
 
-/** Why the rows may be missing or old; null while the request is followed and says something. */
-function standingWords(life: PullRequestLife, rows: number): string | null {
+/** Why the rows may be missing or old; null while the request is followed. */
+function standingWords(life: PullRequestLife): string | null {
   if (!life.followed) return notFollowedWords(life.url)
-  if (life.unread !== undefined) return `The last read did not work. ${life.unread}`
-  // Still opening: nobody can have reported anything.
-  return rows === 0 && life.url !== ""
-    ? `${forgeNameOf(life.url)} has reported no checks yet.`
-    : null
+  return life.unread === undefined ? null : `The last read did not work. ${life.unread}`
 }
 
-/** Where the change is, and what of it is still missing there. */
-function Stands({ life: { number, url }, lacks }: { life: PullRequestLife; lacks: boolean }) {
-  const name = `Pull request${number === null ? "" : ` #${number}`}`
+/** What is left once the pull request is there; where it stands says the task's first row. */
+function leftWords(task: TaskDetail, url: string): string {
+  if (requestLacksChange(task)) return "The approved change is not in the pull request yet"
+  if (pushWaits(task)) return "Newer commits are not in the pull request yet"
+  return url === "" ? "Finished" : `Finished. Review and merge it on ${forgeNameOf(url)}`
+}
+
+function Stands({ life: { url }, task }: { life: PullRequestLife; task: TaskDetail }) {
   return (
     <header className="pr-stands">
-      <h2>{url === "" ? `${name} is opening` : `${name} is open`}</h2>
-      <p>{lacks ? "The approved change is not in it yet." : "There is nothing for you to do."}</p>
+      <span className="bp-mark" aria-hidden="true">
+        <GitPullRequestIcon size={18} />
+      </span>
+      <h2>{leftWords(task, url)}</h2>
     </header>
   )
 }
@@ -152,22 +156,22 @@ function Request({
           reload?.()
         }
       : undefined
-  const words = standingWords(life, items.length)
+  // What passed needs nobody.
+  const open = items.filter(({ state }) => state !== "done")
+  const words = standingWords(life)
   // The card above asks and has its own Not now: no second way to put it off.
   const asks = life.state === "open" && isWaiting(life.waiting)
   const holdLine = <HoldLine life={life} hold={asks && !life.hold ? undefined : hold} />
   return (
     <div className="pr-one" data-testid="pull-request-list">
-      {life.state === "open" && !asks ? (
-        <Stands life={life} lacks={requestLacksChange(task)} />
-      ) : null}
+      {life.state === "open" && !asks ? <Stands life={life} task={task} /> : null}
       {life.hold ? holdLine : null}
       {words === null ? null : (
         <p className="sl-empty" data-testid="pull-request-standing">
           <InlineMarkdown text={words} />
         </p>
       )}
-      <StageList title={title} items={items} now={now} />
+      <StageList title={title} items={open} now={now} counted={false} />
       {life.mergeAfter ? <p className="sl-empty">Merges after {life.mergeAfter}.</p> : null}
       {life.hold ? null : holdLine}
     </div>

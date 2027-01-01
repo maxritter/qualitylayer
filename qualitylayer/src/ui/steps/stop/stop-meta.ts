@@ -2,10 +2,9 @@
 
 import { movedOnWords, reviewRechecking } from "../../../core/interaction-shell/status-helpers.ts"
 import type { ReviewOnlyRecord, ReviewStart } from "../../../core/review/review-only.ts"
-import { drawsPage } from "../../../core/stop/drawing.ts"
+import { agentsHold } from "../../../core/stop/drawing.ts"
 import type { TaskDetail } from "../../api.ts"
 import { pendingGate, personVerify } from "../../model.ts"
-import { approvesOutside } from "../../outside.ts"
 import { withoutThem } from "../../shell/landing-state.ts"
 import { landingHeader } from "../../shell/landing-words.ts"
 import { finalApproved } from "../../shell/lines.ts"
@@ -63,7 +62,7 @@ function saidByDecision(task: TaskDetail, view: StageView, line: string): boolea
   const { surface } = view
   if (line === TO_REVIEW) return asksApproval(task, view)
   if (line === APPROVED) return surface === "verify" && landingHeader(task) !== null
-  return line === "ready to approve" && asksApproval(task, view) && !approvesOutside(task)
+  return line.endsWith("ready to approve") && asksApproval(task, view)
 }
 
 /** Where a stop stands, as a fact of the task's first row; absent where the row says it already. */
@@ -88,9 +87,8 @@ function stageLine({ stage, attempt, hold }: StageView, idle: boolean): string {
 }
 
 export function stopMeta(task: TaskDetail, view: StageView, idle: boolean): string {
-  // The person may read and decide already; they are not called for it yet (core/stop/drawing.ts).
-  if (view.stop?.state === "open" && drawsPage(task, Date.now()))
-    return metaLine("the page is being drawn", undefined, undefined)
+  // The agents go on with it: the page's first line says so (implement/build-now.ts).
+  if (view.stop?.state === "open" && agentsHold(task, Date.now())) return ""
   if (view.surface === "plan") return planLine(task)
   if (view.surface === "verify") return resultLine(task)
   const record = task.reviewOnly?.record

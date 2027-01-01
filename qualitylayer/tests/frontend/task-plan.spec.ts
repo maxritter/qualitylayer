@@ -2,7 +2,6 @@
 // moments (plan-work, plan-findings, plan-decide, plan-approve). Settings' second-opinion rows are
 // covered by tests/ui/settings.test.tsx and task-moments.spec.ts.
 
-import { openFact } from "../helpers/task-facts.ts"
 import { expect, geometry, test } from "./fixtures.ts"
 import { accessibleWithin, openMoment, TASK_DEMO } from "./task-helpers.ts"
 
@@ -33,7 +32,7 @@ test("plan-decide: one decision takes the page over, and the agent goes on with 
   await options.first().getByTestId("focus-choice-choose").click()
   await expect(call).toHaveCount(0)
   // The Plan is written now: Approve comes with its page, and the answer stands there already.
-  const decided = await openFact(page, "decided-with-you")
+  const decided = page.getByTestId("decided-with-you")
   await expect(decided).toContainText("The bank gives no answer. When may we charge again?")
   await expect(page.getByRole("button", { name: "Approve Plan", exact: true })).toHaveCount(0)
   await accessibleWithin(page, STEP)
@@ -45,8 +44,8 @@ test("plan-approve: the Plan is ready, the call is answered, and Approve is open
   await openMoment(page, "plan-approve", PLAN)
   await expect(page.getByTestId("decision-card")).toHaveCount(0)
   await expect(page.getByTestId("focus-card")).toHaveCount(0)
-  // The answers sit under Decided with you.
-  const decided = await openFact(page, "decided-with-you")
+  // Their answers stand open under the page.
+  const decided = page.getByTestId("decided-with-you")
   await expect(decided).toContainText("Go live for everyone at once, or for a few orders first?")
   const approve = page.getByRole("button", { name: "Approve Plan", exact: true })
   await expect(approve).toBeEnabled()
@@ -122,6 +121,9 @@ test("A step says what its agent does, and questions it asks elsewhere are never
 
   await page.goto(`/app-demo/?moment=verify-outside#/task/${TASK_DEMO}`)
   await expect(now).toContainText("Approve it or ask for changes in Codex")
+  // Beside another page of the task the first row says it.
+  await expect(page.getByTestId("decide-outside")).toHaveCount(0)
+  await page.getByTestId("markdown-tab").click()
   await expect(page.getByTestId("decide-outside").first()).toHaveText("Approve in Codex")
 
   await page.getByTestId("task-runs-on").click()

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { sortRequest } from "../../core/board/ask.ts"
 import type { BoardAction, BoardState } from "../../core/board/types.ts"
 import type { ProjectFolder } from "../../server/projects-folders.ts"
 import { useEventCount } from "../hooks-stream.ts"
@@ -190,6 +191,15 @@ export async function browseRemoteFolders(
   return call<ProjectFolder>(`${path(project)}/target-folders?${qs.toString()}`)
 }
 
+/** An idea the person just added goes to an agent to sort, as Ask agent sends a request. */
+function handToSort(project: string, board: BoardView) {
+  const card = board.cards.find(({ id }) => id === board.activity[0]?.card)
+  if (!card) return
+  const ask = { scope: `Board · ${card.id}`, request: sortRequest(card.id), agent: card.agent }
+  // The idea is saved either way; without an agent it waits for `qualitylayer board sort`.
+  call(`${path(project)}/ask`, { method: "POST", body: JSON.stringify(ask) }).catch(() => {})
+}
+
 export async function writeBoard(project: string, action: BoardAction) {
   const next = await call<BoardView>(path(project), {
     method: "POST",
@@ -198,5 +208,6 @@ export async function writeBoard(project: string, action: BoardAction) {
   requests.delete(path(project))
   requests.delete(`${path(project)}?compact=1`)
   window.dispatchEvent(new CustomEvent("ql:board", { detail: { project, board: next } }))
+  if (action.op === "create" && next.sortNew) handToSort(project, next)
   return next
 }

@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { renderModFiles } from "../../workflow/mod-files.ts"
 import { folderDoc } from "../docs/names.ts"
+import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { listIsEmpty } from "../gate/added-points.ts"
 import { movedSinceApproval } from "../gate/plan-moved.ts"
 import { approvalCurrent, driftedDocuments } from "../gate/revision.ts"
@@ -55,6 +56,12 @@ export const AMEND_HINT =
 export async function inspect(ctx: Ctx, task: Task): Promise<Finding | null> {
   if (!BUILD_STAGES.includes(task.stage) || !isCurrentLayout(task)) return null
   const target = folderDoc("plan")
+  const run =
+    task.layout === "factory-v1"
+      ? await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
+      : null
+  // The way chosen at the factory's start leads past the Plan: there is none to agree with.
+  if (run?.attempts.every(({ surface }) => surface !== "plan")) return null
   if (!(await approvalCurrent(ctx, task, target))) {
     if (await ctx.fs.exists(join(task.dir, target))) {
       // Name what moved: the Plan, its agents' file, an artifact or a picture it shows.

@@ -175,7 +175,7 @@ export const createdLines = (created: readonly BoardCard[], similar: readonly st
   page(
     created.map(
       ({ id, title, dependsOn }) =>
-        `Added ${id} · ${title}${dependsOn ? `, waits for ${dependsOn}` : ""}`,
+        `Added ${id} · ${title}${dependsOn?.length ? `, waits for ${dependsOn.join(", ")}` : ""}`,
     ),
     similar,
   )

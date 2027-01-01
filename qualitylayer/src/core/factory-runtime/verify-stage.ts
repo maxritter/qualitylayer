@@ -19,7 +19,7 @@ import type { OpenItem } from "../open-items.ts"
 import { quotedBlock } from "../quoted.ts"
 import type { Task } from "../task/store.ts"
 import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
-import { computeCandidateProofDigest } from "./candidate-digest.ts"
+import { taskCandidate } from "./candidate-digest.ts"
 import { changedLine, foundBlock, recordLines } from "./found-block.ts"
 import { holdsWork } from "./settled.ts"
 import { environmentForReviews, whatFailed } from "./stage-environment.ts"
@@ -77,7 +77,7 @@ export async function runVerifySuite(
   const suite = at?.run.pinnedSpec.suites[at.stage.suite ?? ""]
   if (!at || !suite) return ok(null)
   // What an earlier stage proved on this very code (five soak runs, say) is not run again.
-  const candidate = await computeCandidateProofDigest(ctx, task.repoRoot)
+  const { digest: candidate } = await taskCandidate(ctx, task)
   const inputs = await suiteInputs(ctx, task, at.run, at.stage)
   const on = { digest: candidate.combinedDigest, inputs }
   const { suite: proven } = await suiteOnRun(ctx, task, at, on)
@@ -106,8 +106,8 @@ export async function runVerifySuite(
 
 /** The code's digest, or why Git cannot read the code now. */
 const codeNow = (ctx: Ctx, task: Task): Promise<string | Error> =>
-  computeCandidateProofDigest(ctx, task.repoRoot).then(
-    (candidate) => candidate.combinedDigest,
+  taskCandidate(ctx, task).then(
+    ({ digest }) => digest.combinedDigest,
     (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
   )
 

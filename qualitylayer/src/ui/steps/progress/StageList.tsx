@@ -110,7 +110,16 @@ function ItemRow({ item, now }: { item: StageItem; now: number }) {
   )
 }
 
-export function StageList({ title, items, now }: StageItems & { now: number }) {
+export function StageList({
+  title,
+  items,
+  now,
+  counted = true,
+}: StageItems & {
+  now: number
+  /** How many are over, which goes back where a row starts again: there the rows say it alone. */
+  counted?: boolean
+}) {
   const [all, setAll] = useState(false)
   if (items.length === 0) return null
   // One hidden row would cost more than it saves: the list shows it.
@@ -121,7 +130,7 @@ export function StageList({ title, items, now }: StageItems & { now: number }) {
       <h2 id={`${sectionId(title)}-h`} tabIndex={-1} className="sl-h">
         <Icon className="size-4" aria-hidden="true" />
         <span>{title}</span>
-        <span className="bd-n">{doneWords(items)}</span>
+        {counted ? <span className="bd-n">{doneWords(items)}</span> : null}
       </h2>
       <ol className="sl" data-testid="stage-list">
         {(folded ? items.slice(0, ROWS_SHOWN) : items).map((item) => (

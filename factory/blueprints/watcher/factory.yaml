@@ -10,14 +10,8 @@ workerDefaults:
 x-qualitylayer:
   profile: 1
   kind: automation
-  category: Pull requests
   icon: eye
-  permissions:
-    max: own
-    unattendedMax: own
   triggers:
-    from: []
-    localActivation: required
     missed: coalesce
     overlap: skip
     minPlanLeftPercent: 10
@@ -38,6 +32,5 @@ blueprint:
       x-qualitylayer:
         surface: stage
         icon: git-pull-request
-        questions: "off"
         session: { start: fresh, writes: none }
         memory: read-only

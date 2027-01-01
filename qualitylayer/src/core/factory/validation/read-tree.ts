@@ -1,6 +1,7 @@
 // Sorts a factory's files into the tree the rules read, by the place each kind of file has.
 import type { FactoryDiagnostic } from "../../../factory-contracts.ts"
-import { extensionOf, recordOf } from "../document-values.ts"
+import { extensionOf, type Fields, recordOf } from "../document-values.ts"
+import { type DefinitionFile, withoutRetiredKeys } from "../retired-keys.ts"
 import { type ParsedYamlDocument, parseYamlCst, splitFrontmatterCst } from "../yaml-cst.ts"
 import type { LoadedFactoryTree } from "./tree.ts"
 
@@ -87,6 +88,13 @@ const FILE_KINDS: readonly {
     },
   },
   {
+    pattern: /^skills\/([^/]+)\/SKILL\.md$/,
+    read: (file, name) => {
+      const { description } = frontmatterOf(file, true).frontmatter ?? {}
+      file.model.skills.push({ name, description: String(description ?? ""), file: file.relPath })
+    },
+  },
+  {
     pattern: /^scorers\/([^/]+)\/scorer\.md$/,
     read: (file, name) => {
       file.model.scorers[name] = { file: file.relPath, doc: frontmatterOf(file, true) }
@@ -109,7 +117,7 @@ const FILE_KINDS: readonly {
 /** Files the engine reads elsewhere, as text; any other file is preserved without being read. */
 const TEXT_FILES: readonly RegExp[] = [
   /^prompts\/[^/]+\.md$/,
-  /^skills\//,
+  /^(?:scripts|skills)\//,
   /^workers\/[^/]+\/skills\//,
 ]
 
@@ -124,13 +132,16 @@ function readFile(file: FoundFile): boolean {
   return TEXT_FILES.some((pattern) => pattern.test(file.relPath))
 }
 
-const emptyTree = (
-  files: TreeFiles,
-  overlayFactoryParsed: ParsedYamlDocument | null,
-): LoadedFactoryTree => ({
-  factory: null,
-  factoryParsed: null,
-  overlayFactoryParsed,
+const emptyTree = ({ files, doc, parsed, written, parts }: ReadDefinition): LoadedFactoryTree => ({
+  factory: doc,
+  factoryParsed: parsed,
+  written,
+  parts,
+  skills: [],
+  skillFolders: [
+    ...new Set(Object.keys(files).flatMap((path) => /^skills\/([^/]+)\//.exec(path)?.[1] ?? [])),
+  ],
+  scripts: Object.keys(files).filter((path) => path.startsWith("scripts/")),
   workers: {},
   automations: {},
   runners: {},
@@ -147,20 +158,56 @@ const emptyTree = (
   has: (relPath: string) => Object.hasOwn(files, relPath),
 })
 
+export type ReadDefinition = Pick<LoadedFactoryTree, "written" | "parts"> & {
+  files: TreeFiles
+  doc: LoadedFactoryTree["factory"]
+  parsed: ParsedYamlDocument | null
+}
+
+/** Until version 17: workers, automations and runners saved by 16.2 lose the keys nothing reads. */
+function withoutRetired(
+  model: LoadedFactoryTree,
+  { saved, builtIn }: { saved: boolean; builtIn: boolean },
+  out: FactoryDiagnostic[],
+): void {
+  const clean = (
+    kind: DefinitionFile,
+    file: string,
+    value: Fields,
+    parsed: ParsedYamlDocument | null,
+  ) => withoutRetiredKeys(value, kind, builtIn ? undefined : { file, parsed, saved, out })
+  for (const [name, doc] of Object.entries(model.workers))
+    if (doc.frontmatter)
+      doc.frontmatter = clean("worker", `workers/${name}/worker.md`, doc.frontmatter, doc.parsed)
+  for (const [name, doc] of Object.entries(model.automations))
+    if (doc.frontmatter)
+      doc.frontmatter = clean(
+        "automation",
+        `automations/${name}/automation.md`,
+        doc.frontmatter,
+        doc.parsed,
+      )
+  for (const [name, value] of Object.entries(model.runners))
+    if (value)
+      model.runners[name] = clean(
+        "runner",
+        `runners/${name}.yaml`,
+        value,
+        model.runnersParsed[name] ?? null,
+      )
+}
+
 export function readFactoryTree(
-  files: TreeFiles,
-  overlayFactoryParsed: ParsedYamlDocument | null,
+  definition: ReadDefinition,
+  input: { saved: boolean; builtIn: boolean },
   diagnostics: FactoryDiagnostic[],
 ): { model: LoadedFactoryTree; preservedFiles: string[] } {
-  const model = emptyTree(files, overlayFactoryParsed)
-  const factoryYaml = files["factory.yaml"]
-  if (factoryYaml) {
-    model.factoryParsed = parseYamlCst(factoryYaml.content, "factory.yaml", diagnostics)
-    model.factory = recordOf(model.factoryParsed.value) ?? null
-  }
+  const { files } = definition
+  const model = emptyTree(definition)
   const preservedFiles = Object.entries(files)
     .filter(([relPath]) => relPath !== "factory.yaml")
     .filter(([relPath, { content }]) => !readFile({ model, relPath, content, diagnostics }))
     .map(([relPath]) => relPath)
+  withoutRetired(model, input, diagnostics)
   return { model, preservedFiles }
 }

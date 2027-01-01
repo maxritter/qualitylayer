@@ -16,7 +16,7 @@ import { requireTask, strictArgs } from "./shared.ts"
 import { showStop } from "./stop-shown.ts"
 
 export const DONE_USAGE =
-  'qualitylayer done [--prove "<n>[,<n>]: <command>"]... [--leave "<id>" --why "<why>"] [--fixed "<id>"]   (--prove: commands that show sentences of Done means, run with the checks; at a stage of a factory of your own also [--attempt <id>] [--output <file>] [--not-run "<why>"])'
+  'qualitylayer done [--prove "<n>[,<n>]: <command>"]... [--leave "<id>" --why "<why>"] [--fixed "<id>"] [--to <stage> --why "<why>"]   (--prove: commands that show sentences of Done means, run with the checks; --to: the way on where your factory has several; at a stage of a factory of your own also [--attempt <id>] [--output <file>] [--not-run "<why>"])'
 
 /** A stage's output is a record to read, not a log. */
 const OUTPUT_MAX = 20_000
@@ -79,13 +79,16 @@ async function optionsOf(ctx: Ctx, args: string[]): Promise<Result<DoneOptions>>
   if (!given.ok) return given
   const { prove, rest } = given.data
   const parsed = strictArgs(rest, DONE_USAGE, {
-    values: ["leave", "why", "fixed", "attempt", "output", "not-run"],
+    values: ["leave", "to", "why", "fixed", "attempt", "output", "not-run"],
     max: 0,
   })
   if (!parsed.ok) return parsed
-  const { leave, why, fixed, attempt, output: file, "not-run": notRun } = parsed.data.values
-  if ((leave === undefined) !== (why === undefined))
-    return bad(`Name what stays open and why: ${DONE_USAGE}`)
+  const { leave, to, why, fixed, attempt, output: file, "not-run": notRun } = parsed.data.values
+  const reasoned = [leave, to].filter((each) => each !== undefined).length
+  if (reasoned !== (why?.trim() ? 1 : 0))
+    return bad(
+      `Each --why goes with one --leave, which stays open, or one --to, the way on: ${DONE_USAGE}`,
+    )
   const output =
     file === undefined
       ? undefined
@@ -93,6 +96,7 @@ async function optionsOf(ctx: Ctx, args: string[]): Promise<Result<DoneOptions>>
   if (output === "") return bad(`Nothing to read in ${file}.`)
   return ok({
     ...(leave !== undefined && why !== undefined ? { leave: { what: leave, why } } : {}),
+    ...(to !== undefined && why !== undefined ? { way: { to, why } } : {}),
     ...(fixed === undefined ? {} : { fixed }),
     ...(prove.length === 0 ? {} : { prove }),
     ...(attempt === undefined ? {} : { attemptId: attempt }),

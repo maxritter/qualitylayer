@@ -4,7 +4,7 @@ import { ownStageName, promptStageOf } from "../factory-runtime/stage-hold.ts"
 import { isAutonomousBuildStage } from "../flow.ts"
 import { type Liveness, type LiveSignals, livenessOf } from "../live/liveness.ts"
 import { launchAgent, stagePrompt } from "../run/launch-spec.ts"
-import { drawsPage, workedOn } from "../stop/drawing.ts"
+import { workedOn } from "../stop/drawing.ts"
 import { runningHelpers } from "./background-agents.ts"
 import type { StatusInput } from "./status-input.ts"
 
@@ -129,33 +129,24 @@ const hasLiveSession = (task: StatusInput): boolean =>
 
 function verifyDoingWords(task: StatusInput, helpers: number): string {
   const { verifyMode } = task
-  if (verifyMode === "yours") return "preparing your review"
   if (verifyMode === "rechecking") return "changing the result"
   const attended = helpers > 0 || hasLiveSession(task)
   if (!attended) return task.action === "final" ? "ready to approve" : "waiting for review"
-  return verifyMode === "fixing" ? "fixing the gaps" : "checking the change"
+  return verifyMode === "fixing" ? "fixing the findings" : "checking the change"
 }
 
-function planDoingWords(task: StatusInput, helpers: number): string {
-  if (task.action === "review" && !task.gate?.locked && !planUnwritten(task))
-    return "ready to approve"
-  return helpers > 0 ? "reading the code" : "writing the Plan"
-}
+const planDoingWords = (task: StatusInput): string =>
+  task.action === "review" && !task.gate?.locked && !planUnwritten(task)
+    ? "ready to approve"
+    : "writing the Plan"
 
-/**
- * What the agent does in the task's step, in a few words that move with the step's own facts: the
- * helpers reading the code for the Plan and the reviewers in Verify.
- */
-export const doingWords = (task: StatusInput, now = Date.now()): string =>
-  drawsPage(task, now) ? "drawing the page" : stepWords(task, now)
-
-function stepWords(task: StatusInput, now: number): string {
-  const helpers = runningHelpers(task, now).length
+/** What the agent does in the task's step, in a few words that stay the same while the step goes on. */
+export function doingWords(task: StatusInput, now = Date.now()): string {
   const own = workEnded(task) ? null : ownStageName(task.factory)
   if (own !== null) return `working on ${own}`
   if (task.stage === "implement") return "building"
-  if (task.stage === "verify") return verifyDoingWords(task, helpers)
-  if (task.stage === "plan") return planDoingWords(task, helpers)
+  if (task.stage === "verify") return verifyDoingWords(task, runningHelpers(task, now).length)
+  if (task.stage === "plan") return planDoingWords(task)
   return task.stage === "shipped" ? "after your approval" : "reading the code"
 }
 

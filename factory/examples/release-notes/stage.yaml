@@ -11,11 +11,9 @@ gates:
 x-qualitylayer:
   surface: stage
   icon: megaphone
-  questions: "off"
   session:
     start: fresh
     writes: none
   loop:
     maxRounds: 2
-    onBlocked: handback
   memory: read-only

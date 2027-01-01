@@ -173,10 +173,12 @@ async function handleReadFile(deps: FactoryRouteDeps, url: URL): Promise<Respons
     factoryId: rawRef.factoryId,
   }
   const loaded = await factoryEngine.loadFactory(deps.ctx, ref)
-  const files = Object.keys(loaded.rawFiles).sort((a, b) => a.localeCompare(b))
-  const direct = ownValue(loaded.rawFiles, relPath)
+  const files = Object.keys(loaded.files).sort((a, b) => a.localeCompare(b))
+  const direct = ownValue(loaded.files, relPath)
   if (direct) {
-    return okJson({ content: direct.content, digest: direct.sha256, files })
+    // A file it inherits lies in no folder of its own yet: a save there writes a new one.
+    const own = Object.hasOwn(loaded.rawFiles, relPath)
+    return okJson({ content: direct.content, digest: own ? direct.sha256 : "", files })
   }
   return errJson(
     404,

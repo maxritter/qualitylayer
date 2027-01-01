@@ -74,8 +74,8 @@ async function check(ctx: Ctx, task: Task): Promise<Result<CheckReply["results"]
 }
 
 /** Whether a run counts beside what lies there now; one on the same whole checkout is noted with it. */
-async function besideStands(ctx: Ctx, task: Task, point: number, now: string[]): Promise<boolean> {
-  const run = (await readPointRuns(ctx, task)).findLast((each) => each.point === point)
+async function besideStands(ctx: Ctx, task: Task, asked: string, now: string[]): Promise<boolean> {
+  const run = (await readPointRuns(ctx, task)).findLast((each) => each.asked === asked)
   if (run === undefined || (run.beside ?? []).join("\n") === now.join("\n")) return true
   if (run.content === null || run.content !== (await codeNow(ctx, task)).content) return false
   await savePointRun(ctx, task, { ...run, beside: now })
@@ -90,7 +90,7 @@ async function runPoints(ctx: Ctx, task: Task, checks: CheckReply["results"]): P
   for (const { point, proof } of await pointStates(ctx, task)) {
     const last = proof.find((each) => each.by === "command")
     if (last === undefined) continue
-    if (last.current && (await besideStands(ctx, task, point.n, beside))) continue
+    if (last.current && (await besideStands(ctx, task, point.outcome, beside))) continue
     // The project's checks just ran it: that run is the point's too.
     const same = checks.find(({ command, exit }) => command === last.command && exit === 0)
     const done =

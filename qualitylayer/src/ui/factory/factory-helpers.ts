@@ -13,6 +13,12 @@ import {
 import { plural } from "./factory-format.ts"
 import { blockName } from "./factory-words.ts"
 
+export {
+  computeFigures,
+  type Figures,
+  runTotalDurationMs,
+  usualStage,
+} from "../../core/factory-runs/figures.ts"
 export { humanCronSchedule } from "../../core/factory-runtime/utc-cron.ts"
 export {
   automationStatusText,
@@ -32,12 +38,6 @@ export {
   findStageLineRange,
   stageIdForFile,
 } from "./factory-source.ts"
-export {
-  computeTelemetryStrip,
-  type FactoryTelemetryStrip,
-  runTotalDurationMs,
-  usualStage,
-} from "./run-telemetry.ts"
 
 const AGENT_DISPLAY_NAMES: Record<string, string> = {
   "claude-code": "Claude Code",
@@ -159,7 +159,6 @@ export function stageActiveTriggers(spec: FactorySpec): string[] {
       trigger.schedule?.cronUtc ? `cron ${trigger.schedule.cronUtc}` : trigger.provider,
     )
   const labels = new Set<string>(["App", "CLI", ...triggers])
-  if (spec.jira && spec.jira.read !== "off") labels.add("Jira")
   const forge = FORGE_NAMES[spec.pr?.forge ?? ""]
   if (forge) labels.add(forge)
   return [...labels]

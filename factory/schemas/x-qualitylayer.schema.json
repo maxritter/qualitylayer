@@ -86,11 +86,6 @@
       "type": "string",
       "pattern": "^(?!-)(?!.*\\.\\.)[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$"
     },
-    "template": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9._/{}-]{1,120}$",
-      "description": "Name template. Tokens: {type} (feat | fix), {slug}, {ticket}, {date}."
-    },
     "glob": {
       "type": "string",
       "minLength": 1,
@@ -141,14 +136,6 @@
       "maxLength": 256,
       "pattern": "^$|^[A-Za-z0-9][A-Za-z0-9._:/@#\\[\\]=,-]*$",
       "description": "A model id of the pinned CLI, or \"\" for the CLI's own setting. The per-CLI id grammar (core/agents/ids.ts) is checked at readiness, not here."
-    },
-    "permissionLevel": {
-      "type": "string",
-      "enum": [
-        "own",
-        "fewer"
-      ],
-      "description": "A permission CEILING. `own`: the CLI asks as its own settings say. `fewer`: fewer prompts (Auto, Accept edits). `bypass` is deliberately not a value: no tracked file can ask for it."
     },
     "mode": {
       "type": "string",
@@ -483,33 +470,6 @@
       },
       "description": "What a run may do on pull requests. A round (`runs: background`, started by a trigger) does by itself what stands on auto or when-approved and reports the rest; an automation only suggests."
     },
-    "escalations": {
-      "type": "object",
-      "minProperties": 1,
-      "additionalProperties": false,
-      "properties": {
-        "mode": {
-          "type": "string",
-          "enum": [
-            "runs-inbox",
-            "task"
-          ],
-          "default": "runs-inbox",
-          "description": "runs-inbox: a matter for the person appears on the run in the factory's Runs tab. task: it opens a Task."
-        },
-        "on": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 16,
-          "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/id"
-          },
-          "description": "Event names that escalate, e.g. guardrail-exceeded, merge-conflict, checks-red, review-requested-changes."
-        }
-      },
-      "description": "Where an automation brings what only the person can settle."
-    },
     "command": {
       "type": "string",
       "minLength": 1,
@@ -518,7 +478,7 @@
       "not": {
         "pattern": "--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|danger-full-access|bypassPermissions|--yolo\\b|--always-approve|--allow-all\\b|--auto-approve|--approval-mode[= ]yolo|git\\s+push|git\\s+commit|git\\s+merge"
       },
-      "description": "One shell line. Tokens: {base}, {since}, {worktree}, {tool:<name>}. A line that names an agent's Bypass flag, or commits, pushes or merges, is refused. This is a guard against accidents, not a sandbox: the boundary is the local trust of the command set and the runner's permission ceiling."
+      "description": "One shell line. Tokens: {base}, {since}, {worktree}. A line that names an agent's Bypass flag, or commits, pushes or merges, is refused. This is a guard against accidents, not a sandbox: the boundary is the local trust of the command set and the runner's permission ceiling."
     },
     "outwardAction": {
       "type": "string",
@@ -564,10 +524,6 @@
           "default": "supervised",
           "description": "supervised: the App shows every run, and the person approves at the gates. background: an agent works through the stages alone, no gate asks anyone, and the App lists the run only under the factory's Runs. Started by hand it publishes nothing; started by a trigger it is a round, which may do what triggers.prPolicy allows."
         },
-        "category": {
-          "$ref": "#/$defs/label",
-          "description": "Group name in the factory selector."
-        },
         "icon": {
           "$ref": "#/$defs/icon"
         },
@@ -591,11 +547,27 @@
           "$ref": "#/$defs/branchName",
           "description": "Base of `git diff <base>...HEAD`, of `--since`, of new branches and the pull request's default target. Omitted: the base the checkout resolves today."
         },
-        "workspace": {
-          "$ref": "#/$defs/workspace"
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The time zone its schedules are written in, such as Europe/Berlin. Omitted: UTC, which is also how another Open Factory Spec tool reads the same `cron`."
         },
-        "permissions": {
-          "$ref": "#/$defs/permissions"
+        "setup": {
+          "$ref": "#/$defs/command",
+          "description": "Runs once in a fresh copy of the repository, such as a new worktree, before an agent works there. A path such as scripts/setup.sh is the factory's own file when its folder has one."
+        },
+        "commands": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 40,
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/command"
+          },
+          "description": "The factory's own commands, named once. A stage's `checks` use them by name. A name of a built-in check is refused."
         },
         "parameters": {
           "type": "object",
@@ -641,12 +613,6 @@
         },
         "pr": {
           "$ref": "#/$defs/pr"
-        },
-        "jira": {
-          "$ref": "#/$defs/jira"
-        },
-        "artifacts": {
-          "$ref": "#/$defs/artifactsRoot"
         },
         "triggers": {
           "$ref": "#/$defs/triggersPolicy"
@@ -775,87 +741,6 @@
           "type": "boolean",
           "default": false,
           "description": "true: it takes up a changed tree by itself. Otherwise it starts again after a fix."
-        }
-      }
-    },
-    "workspace": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "mode": {
-          "type": "string",
-          "enum": [
-            "launch-choice",
-            "checkout",
-            "branch",
-            "worktree"
-          ],
-          "default": "launch-choice",
-          "description": "Where the work happens. launch-choice: the person picks on the start card, as today. A branch or worktree is only ever created by a launch, never by an approval."
-        },
-        "locked": {
-          "type": "boolean",
-          "default": false,
-          "description": "true: the start card shows the mode and cannot change it."
-        },
-        "branch": {
-          "$ref": "#/$defs/template",
-          "default": "{type}/{slug}"
-        },
-        "worktree": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "root": {
-              "$ref": "#/$defs/relPath",
-              "description": "Folder for new worktrees, relative to the repository root. Omitted: the CLI's own place."
-            },
-            "cleanup": {
-              "$ref": "#/$defs/worktreeCleanup"
-            }
-          }
-        }
-      }
-    },
-    "worktreeCleanup": {
-      "type": "object",
-      "required": [
-        "when"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "when": {
-          "type": "string",
-          "enum": [
-            "never",
-            "merged"
-          ],
-          "default": "never"
-        },
-        "requireClean": {
-          "const": true
-        },
-        "requireOwned": {
-          "const": true
-        },
-        "requireInactive": {
-          "const": true
-        }
-      },
-      "description": "A worktree is removed only after a confirmed merge, when it is clean, was created by this run and no process works in it. The three require* keys can only be true: they are written to make the rule visible."
-    },
-    "permissions": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "max": {
-          "$ref": "#/$defs/permissionLevel",
-          "description": "Ceiling for every session of this factory. It can only lower what the machine and the launch chose."
-        },
-        "unattendedMax": {
-          "$ref": "#/$defs/permissionLevel",
-          "default": "fewer",
-          "description": "Ceiling for sessions a trigger starts with nobody at the keyboard."
         }
       }
     },
@@ -1176,15 +1061,6 @@
           "$ref": "#/$defs/whenCondition",
           "description": "Run only while this holds (e.g. `{ changed: [\"src/**\"] }`); otherwise the result is `not needed`, which is neither passed nor failed."
         },
-        "cleanup": {
-          "type": "array",
-          "uniqueItems": true,
-          "maxItems": 12,
-          "items": {
-            "$ref": "#/$defs/relPath"
-          },
-          "description": "Untracked paths inside the workspace to remove after the step, whatever its result. A tracked file is never removed."
-        },
         "enabled": {
           "oneOf": [
             {
@@ -1288,15 +1164,6 @@
               "$ref": "#/$defs/branchName"
             }
           ]
-        },
-        "localTools": {
-          "type": "array",
-          "uniqueItems": true,
-          "maxItems": 8,
-          "items": {
-            "$ref": "#/$defs/id"
-          },
-          "description": "Names the command uses as {tool:<name>}. Each machine maps a name to a path of its own; an unmapped name is `unavailable`."
         }
       }
     },
@@ -1374,16 +1241,6 @@
           },
           "description": "A prompt file inside the factory root that replaces the built-in brief of this kind."
         },
-        "isolation": {
-          "type": "string",
-          "enum": [
-            "auto",
-            "read-only-worktree",
-            "read-only-copy"
-          ],
-          "default": "auto",
-          "description": "Describes the review; QualityLayer does not act on it: a stage's reviewers read the working tree and change nothing. auto: a CLI whose review mode refuses edits reads the working tree in place; any other CLI gets a disposable copy. read-only-worktree: a detached worktree at the candidate commit. read-only-copy: a disposable copy of exactly what is reviewed, uncommitted and untracked files included."
-        },
         "familyConstraint": {
           "type": "string",
           "enum": [
@@ -1457,14 +1314,8 @@
           "$ref": "#/$defs/needs",
           "description": "Its reviewer looks at the running product. Where that does not start, the review is recorded as not run, never as failed."
         },
-        "timeout": {
-          "$ref": "#/$defs/duration"
-        },
         "component": {
           "$ref": "#/$defs/componentRef"
-        },
-        "with": {
-          "$ref": "#/$defs/componentWith"
         },
         "uses": {
           "oneOf": [
@@ -1549,7 +1400,6 @@
               "points": false,
               "writes": false,
               "familyConstraint": false,
-              "isolation": false,
               "uses": false
             }
           }
@@ -1567,13 +1417,7 @@
               "points": false,
               "writes": false,
               "familyConstraint": false,
-              "isolation": false,
               "uses": false
-            }
-          },
-          "else": {
-            "properties": {
-              "with": false
             }
           }
         }
@@ -1626,11 +1470,6 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "skill": {
-              "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
-              "description": "The skill that writes title and body."
-            },
             "voice": {
               "type": "string",
               "enum": [
@@ -1649,47 +1488,6 @@
               "type": "integer",
               "minimum": 30,
               "maximum": 2000
-            },
-            "checksSummary": {
-              "type": "string",
-              "enum": [
-                "one-line-per-check",
-                "table",
-                "none"
-              ],
-              "default": "one-line-per-check"
-            },
-            "visuals": {
-              "type": "string",
-              "enum": [
-                "required-when-visible",
-                "optional",
-                "none"
-              ],
-              "default": "optional"
-            }
-          }
-        },
-        "media": {
-          "type": "object",
-          "required": [
-            "mode"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "mode": {
-              "type": "string",
-              "enum": [
-                "none",
-                "forge-upload"
-              ]
-            },
-            "scale": {
-              "enum": [
-                1,
-                2
-              ],
-              "default": 2
             }
           }
         },
@@ -1722,30 +1520,6 @@
               "default": 0
             }
           }
-        },
-        "requires": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "suites": {
-              "type": "array",
-              "uniqueItems": true,
-              "items": {
-                "$ref": "#/$defs/id"
-              }
-            },
-            "reviews": {
-              "type": "array",
-              "uniqueItems": true,
-              "items": {
-                "$ref": "#/$defs/id"
-              }
-            },
-            "finalTree": {
-              "const": true
-            }
-          },
-          "description": "`Push and create PR` stays unavailable until these passed on the exact tree that would be pushed, or an authorised person records an exception for that run."
         },
         "create": {
           "type": "object",
@@ -1791,11 +1565,6 @@
                   "$ref": "#/$defs/paramRef"
                 }
               ]
-            },
-            "wake": {
-              "type": "boolean",
-              "default": true,
-              "description": "true: something new may wake the task's build session, within the fixed limits of core/ship/pr-wake.ts. false: it only shows in Needs you."
             },
             "gates": {
               "type": "object",
@@ -1849,10 +1618,6 @@
           "default": "ready",
           "description": "draft: the pull request opens as a draft. ready: it opens ready for review. A parameter may yield either (Section B: Verify › Pull request)."
         },
-        "autoMerge": {
-          "const": "never",
-          "description": "QualityLayer never merges on its own. Written to make the rule visible; `merge` only allows merging the person's own pull request when they ask."
-        },
         "writing": {
           "type": "object",
           "minProperties": 1,
@@ -1883,128 +1648,10 @@
         ]
       }
     },
-    "jira": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "projects": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "pattern": "^[A-Z][A-Z0-9]{1,9}$"
-          }
-        },
-        "read": {
-          "enum": [
-            "off",
-            "on-link",
-            false
-          ],
-          "default": "on-link",
-          "description": "on-link: read the ticket a task starts from, through the person's local Jira credential or CLI when one is set, else by the agent's own tools."
-        },
-        "writeBack": {
-          "type": "object",
-          "required": [
-            "mode"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "mode": {
-              "enum": [
-                "off",
-                "manual",
-                false
-              ],
-              "description": "manual: the person sends the prepared update with one click (action `jira.write-back`). There is no automatic mode."
-            },
-            "include": {
-              "type": "array",
-              "uniqueItems": true,
-              "items": {
-                "enum": [
-                  "summary",
-                  "decisions",
-                  "acceptance",
-                  "release-note",
-                  "pr-link"
-                ]
-              }
-            }
-          }
-        }
-      },
-      "description": "No credential, URL token or account lives here: sign-ins stay with the person's own tools."
-    },
-    "artifactsRoot": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "lasting": {
-          "type": "array",
-          "maxItems": 12,
-          "items": {
-            "type": "object",
-            "required": [
-              "id",
-              "path"
-            ],
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "$ref": "#/$defs/id"
-              },
-              "path": {
-                "$ref": "#/$defs/relPath"
-              },
-              "covers": {
-                "$ref": "#/$defs/text"
-              }
-            }
-          },
-          "description": "Lasting models a change must keep in step with the code."
-        },
-        "captures": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "scale": {
-              "enum": [
-                1,
-                2
-              ],
-              "default": 2
-            },
-            "skill": {
-              "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
-              "description": "The skill that captures built screens."
-            }
-          }
-        }
-      }
-    },
     "triggersPolicy": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "from": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "enum": [
-              "new-task",
-              "board",
-              "issue-link"
-            ]
-          },
-          "description": "Manual ways to start it. An automation factory lists none."
-        },
-        "localActivation": {
-          "const": "required",
-          "description": "A schedule or event source runs on a machine only after that machine switched it on."
-        },
         "missed": {
           "type": "string",
           "enum": [
@@ -2041,9 +1688,6 @@
         },
         "prPolicy": {
           "$ref": "#/$defs/prPolicy"
-        },
-        "escalations": {
-          "$ref": "#/$defs/escalations"
         },
         "commands": {
           "type": "object",
@@ -2372,9 +2016,6 @@
     },
     "stage": {
       "type": "object",
-      "required": [
-        "surface"
-      ],
       "additionalProperties": false,
       "properties": {
         "surface": {
@@ -2387,7 +2028,7 @@
             "verify",
             "stage"
           ],
-          "description": "The native page the stage mounts."
+          "description": "The native page the stage mounts. Omitted: plan, build and verify for the stages named plan, implement and verify of a supervised factory, stage for every other one."
         },
         "step": {
           "type": "string",
@@ -2401,9 +2042,39 @@
         "icon": {
           "$ref": "#/$defs/icon"
         },
-        "uses": {
-          "$ref": "#/$defs/role",
-          "description": "The role a session started AT this stage binds, in place of the worker's own. A session that continues keeps its model."
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "uniqueItems": true,
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*(/[a-z0-9-]+)*$"
+              },
+              {
+                "$ref": "#/$defs/checkStep"
+              }
+            ]
+          },
+          "description": "What has to pass before the stage is done: built-in checks, the factory's `commands` and building blocks by name, or a whole check step. A failure goes back to this stage."
+        },
+        "reviewed_by": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "description": "The reviews that read the result before the stage is done, by id. A blocking finding goes back to this stage."
+        },
+        "rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "How often its checks, and how often its reviews, may send it back. Omitted: no limit; 3 and 2 in a background factory."
         },
         "runner": {
           "oneOf": [
@@ -2418,15 +2089,6 @@
             }
           ],
           "description": "A built-in local runner, or the name of a runners/<name>.yaml file. Default: ql/local-shell for checks, ql/local-cli otherwise."
-        },
-        "questions": {
-          "enum": [
-            "off",
-            "ask",
-            "non-blocking",
-            false
-          ],
-          "description": "ask: Your turn may open and holds the stage's gate until answered. non-blocking: one question may be asked, the work goes on. off: the stage asks nothing; what only the person can settle stays unverified for their final review. Default: ask on the plan surface, off elsewhere."
         },
         "session": {
           "type": "object",
@@ -2475,73 +2137,16 @@
             "onBlocked": {
               "type": "string",
               "enum": [
-                "handback",
                 "ask",
                 "stop"
               ],
-              "default": "handback",
-              "description": "No progress, or the count is used up. handback: the gap goes to the person's final review as unverified. ask: one question to the person. stop: the run ends as failed (automations)."
+              "default": "ask",
+              "description": "No round is left. ask: the run waits for the person. stop: the run ends as failed."
             }
           }
         },
         "memory": {
           "$ref": "#/$defs/memoryPolicy"
-        },
-        "artifacts": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "expect": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "interface": {
-                  "type": "string",
-                  "enum": [
-                    "none",
-                    "when-ui",
-                    "required"
-                  ]
-                },
-                "diagrams": {
-                  "type": "string",
-                  "enum": [
-                    "none",
-                    "when-cross-part",
-                    "required"
-                  ]
-                }
-              }
-            },
-            "compare": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "baseline": {
-                  "type": "string",
-                  "enum": [
-                    "none",
-                    "approved-design",
-                    "previous-round",
-                    "base-branch"
-                  ]
-                },
-                "modes": {
-                  "type": "array",
-                  "minItems": 1,
-                  "uniqueItems": true,
-                  "items": {
-                    "enum": [
-                      "before",
-                      "split",
-                      "side-by-side",
-                      "after"
-                    ]
-                  }
-                }
-              }
-            }
-          }
         },
         "suite": {
           "$ref": "#/$defs/id",
@@ -2556,11 +2161,14 @@
           "description": "Rounds only: prints what is open for this stage, run with the person's sign-ins in the copy of the repository made when they switched the trigger on. Print each pull request on a line that starts with `#12` or `owner/name#12`, or as `gh pr list` prints it: other lines give the stage nothing to act on. No output, or the same as last time: the stage has nothing to do and no agent starts. An error: the stage is recorded as not run and the round goes on."
         },
         "parallel": {
-          "$ref": "#/$defs/parallelLanes",
-          "description": "Lanes of this stage that run at once: review ids, or the verify lanes `checks`, `security` and `reviews`. true: every independent lane."
-        },
-        "concurrency": {
-          "$ref": "#/$defs/concurrencyLimit"
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "description": "The reviews this stage hands out, by id. They run at once."
         },
         "when": {
           "$ref": "#/$defs/whenCondition",
@@ -2591,36 +2199,6 @@
             "$ref": "#/$defs/componentRef"
           },
           "description": "Built-in or local building blocks enabled on this stage."
-        },
-        "whileBuilding": {
-          "type": "object",
-          "additionalProperties": false,
-          "minProperties": 1,
-          "properties": {
-            "onSlice": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 4,
-              "uniqueItems": true,
-              "items": {
-                "$ref": "#/$defs/componentRef"
-              },
-              "description": "Not run by QualityLayer; kept so that older files load."
-            },
-            "onTurnEnd": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 4,
-              "uniqueItems": true,
-              "items": {
-                "$ref": "#/$defs/componentRef"
-              }
-            },
-            "when": {
-              "$ref": "#/$defs/condition",
-              "description": "Not run by QualityLayer; kept so that older files load."
-            }
-          }
         }
       },
       "allOf": [
@@ -2744,32 +2322,6 @@
         {
           "if": {
             "required": [
-              "concurrency"
-            ]
-          },
-          "then": {
-            "required": [
-              "parallel"
-            ]
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "whileBuilding"
-            ]
-          },
-          "then": {
-            "properties": {
-              "surface": {
-                "const": "build"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
               "component"
             ]
           },
@@ -2794,10 +2346,9 @@
           "type": "string",
           "enum": [
             "approve",
-            "publish",
-            "choice"
+            "publish"
           ],
-          "description": "approve: approve or request changes on the shown revision; never pushes. publish: authorises one outward action for this run. choice: a decision between named options."
+          "description": "approve: approve or request changes on the shown revision; never pushes. publish: authorises one outward action for this run."
         },
         "final": {
           "type": "boolean",
@@ -2976,29 +2527,9 @@
           },
           "description": "Tried in order when the pin cannot run on this machine (CLI missing, signed out, out of quota). The record names the substitution."
         },
-        "smallChangeRole": {
-          "$ref": "#/$defs/role",
-          "description": "The role whose MODEL a small change builds on. Omitted: the CLI's recommended small-change model."
-        },
-        "subagentRole": {
-          "$ref": "#/$defs/role",
-          "description": "The role whose MODEL the session's subagents run on. Omitted: the CLI's recommended subagent model."
-        },
         "readOnly": {
           "type": "boolean",
           "description": "true: the worker only ever runs headless and read-only, as a review does."
-        },
-        "permission": {
-          "type": "object",
-          "required": [
-            "max"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "max": {
-              "$ref": "#/$defs/permissionLevel"
-            }
-          }
         }
       },
       "anyOf": [
@@ -3077,9 +2608,6 @@
         },
         "prPolicy": {
           "$ref": "#/$defs/prPolicy"
-        },
-        "escalations": {
-          "$ref": "#/$defs/escalations"
         }
       }
     },
@@ -3097,18 +2625,6 @@
             "local-shell"
           ],
           "description": "local-cli: an installed CLI's session in the task's workspace. local-shell: commands only, no agent and no model call."
-        },
-        "permission": {
-          "type": "object",
-          "required": [
-            "max"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "max": {
-              "$ref": "#/$defs/permissionLevel"
-            }
-          }
         },
         "timeout": {
           "$ref": "#/$defs/duration"

@@ -5,6 +5,7 @@
 import type { ReactElement } from "react"
 import type { Api, TaskDetail } from "../../api.ts"
 import { useAskedThere } from "../../asked-there.ts"
+import { FactoryRunsBack } from "../../factory/FactoryRunsBack.tsx"
 import { useNow } from "../../hooks.ts"
 import { AgentTurn } from "../../shell/AgentTurn.tsx"
 import type { StepDocument } from "../../step-page/document.ts"
@@ -43,7 +44,7 @@ function Lead({ task, view, now }: Pick<StageProgressProps, "task" | "view"> & {
   const there = useAskedThere(task, questions)
   // The question above says who waits for whom: nobody works meanwhile.
   if (questions.length > 0 && there) return null
-  return at?.state === "working" || at?.asks ? <WorkLead at={at} now={now} /> : null
+  return at?.state === "working" || at?.asks ? <WorkLead at={at} /> : null
 }
 
 /** A session that stopped has its one line with Continue, where no other column draws it. */
@@ -115,6 +116,7 @@ function Waiting({ task, view, api, reload, live }: StageProgressProps) {
       {current && !["build", "verify"].includes(view.surface) ? (
         <Stopped task={task} live={live} />
       ) : null}
+      {at && current ? <FactoryRunsBack attempts={at.run.attempts} stageId={at.stage.id} /> : null}
       {at ? (
         <StageBlockedCard
           taskId={task.id}

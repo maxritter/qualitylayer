@@ -12,6 +12,7 @@ import {
 } from "node:fs"
 import { basename, join } from "node:path"
 import { patchFrontmatter } from "../../src/core/docs/frontmatter.ts"
+import { checkoutIdOf } from "../../src/core/factory-runtime/paths.ts"
 import { approvalFields, gateRevision } from "../../src/core/gate/revision.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import type { RunSummary, StartRequest } from "../../src/core/run/contracts.ts"
@@ -1125,6 +1126,61 @@ test("Start runs the real detached host, records phase and scrubbed argv/environ
     const listed = await server.json("/api/agent-runs")
     expect(listed.runs).toHaveLength(1)
     expect((listed.runs as Record<string, unknown>[])[0]?.viewer).toBeUndefined()
+
+    // In a new worktree the factory's setup comes first. One that fails starts no agent and says why; one
+    // that takes longer than an agent may take to start holds nothing up.
+    const folder = join(fixture.repo, ".qualitylayer/factories/prepared")
+    mkdirSync(join(folder, "scripts"), { recursive: true })
+    writeFileSync(
+      join(folder, "factory.yaml"),
+      `schemaVersion: "0.2.0"
+name: Prepared
+repositories: []
+workerDefaults: { model: ql/role }
+x-qualitylayer: { profile: 1, setup: scripts/setup.sh once }
+blueprint: { extends: ql/standard }
+`,
+    )
+    const ready = join(fixture.root, "registry-is-up")
+    writeFileSync(
+      join(folder, "scripts/setup.sh"),
+      `#!/bin/sh\n[ -f "${ready}" ] || { echo "no registry"; exit 3; }\nsleep 11\necho "$1" > installed.txt\n`,
+    )
+    await fixture.git(["add", "-Af", ".qualitylayer/factories"])
+    await fixture.git(["commit", "-qm", "factory"])
+    const { id: projectId } = (await resolveRepo(
+      realCtx({ env: fixture.env, cwd: fixture.repo }),
+    ).then((found) => (found.ok ? found.data : null))) as { id: string }
+    const prepared: StartRequest = {
+      ...choose(fixture, "prepared"),
+      purpose: { kind: "new-task", type: "feature", request: "Add a flag" },
+      works: "worktree",
+      allocateTask: true,
+      factory: {
+        ref: {
+          projectId,
+          checkoutId: checkoutIdOf(realpathSync(fixture.repo)),
+          factoryId: "prepared",
+        },
+        definitionDigest: "",
+        overlayRevision: "",
+        parameters: {},
+      },
+    }
+    const refused = await call("/api/agent-runs", prepared)
+    await refused.text()
+    const failed = () => listRuns(home).find(({ status }) => status === "failed")
+    await until(() => failed() !== undefined)
+    const why = failed()?.error
+    expect(why).toContain(
+      "setup `scripts/setup.sh once` ended with 3, so no agent started: no registry",
+    )
+    writeFileSync(ready, "")
+    run = (await (await call("/api/agent-runs", prepared)).json()) as RunSummary
+    const at = run.id
+    await until(() => readRun(home, at)?.startPhase === "ready")
+    expect(readFileSync(join(readRun(home, at)?.cwd ?? "", "installed.txt"), "utf8")).toBe("once\n")
+    expect(readFileSync(join(runDir(home, at), "host.log"), "utf8")).toContain("setup: no registry")
   } finally {
     if (run && readRun(home, run.id)?.status !== "stopped")
       await call(`/api/agent-runs/${run.id}/control`, { action: "stop", generation: 1 })

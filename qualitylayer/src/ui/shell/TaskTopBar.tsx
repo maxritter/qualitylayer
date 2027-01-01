@@ -6,6 +6,7 @@
 import { ArrowLeftIcon, FactoryIcon } from "lucide-react"
 import { type ReactNode, useCallback } from "react"
 import { NAMES } from "../../core/docs/names.ts"
+import { flowStepOf } from "../../core/flow.ts"
 import { useTerminalLayout } from "../agent-window/layout.tsx"
 import { useApprovedThere, useAskedThere } from "../asked-there.ts"
 import { type TaskCards, useTaskCards } from "../board/use-task-card.ts"
@@ -14,7 +15,9 @@ import { agentName } from "../focus-question-model.ts"
 import { useNow } from "../hooks.ts"
 import { parseRoute } from "../hooks-route.ts"
 import { MainShortcutWaits } from "../kit/StepLine.tsx"
+import { viewedStep } from "../model.ts"
 import { OutsideDecide } from "../OutsideDecide.tsx"
+import { approvesOutside } from "../outside.ts"
 import { closeCode, openReviewWorkspace, useCodeOpen } from "../review-workspace/open.ts"
 import { useTaskCode } from "../review-workspace/useTaskCode.ts"
 import { useProjectFacts } from "../sidebar/look-context.tsx"
@@ -122,7 +125,16 @@ function RunsOn({ task }: Pick<OwnerBarProps, "task">) {
 }
 
 /** The person's decision for the step in view, or where the change stands after it. */
-function Decision({ props, gate }: { props: OwnerBarProps; gate: GateState }) {
+function Decision({
+  props,
+  gate,
+  onPage,
+}: {
+  props: OwnerBarProps
+  gate: GateState
+  /** The page under the row is the one decided on, and says first where that is done. */
+  onPage: boolean
+}) {
   const { task, live, api, reload } = props
   const turn = useTurnSnapshot(task.id)
   const { planApproval, reviewApproval, stageHold: hold } = gate
@@ -130,7 +142,7 @@ function Decision({ props, gate }: { props: OwnerBarProps; gate: GateState }) {
   const now = useNow(there, 5000)
   // A publication is the App's own act; every other decision is made where the agent asks for it.
   if (there && (planApproval || reviewApproval || (hold !== null && hold.gate.kind !== "publish")))
-    return approvalAsked(task, now) ? (
+    return approvalAsked(task, now) && !(onPage && (planApproval || reviewApproval)) ? (
       <OutsideDecide move="Approve" agent={agentName(task, undefined)} />
     ) : null
   return (
@@ -219,6 +231,8 @@ function FirstRow({
   const { task, api, within, asks, panel, onCopy, onBoard } = props
   const project = useProjectFacts(task)
   const now = useAgentStatus(task, { api })
+  const codeOpen = useCodeOpen(task.id)
+  const reading = useTaskBar().reading.use() !== null
   useTellPanel(now)
   const layout = useTerminalLayout()
   // An artifact is only read here; beside a step's own file its decision stays.
@@ -257,7 +271,7 @@ function FirstRow({
       <KnownOrHint task={task} facts={props.facts} />
       {decides ? (
         <DecisionPlace>
-          <Decision props={props} gate={gate} />
+          <Decision props={props} gate={gate} onPage={place === "page" && !codeOpen && !reading} />
         </DecisionPlace>
       ) : null}
       <PageTools task={task.id}>{props.tools}</PageTools>
@@ -302,19 +316,22 @@ export function TaskTopBar(given: OwnerBarProps) {
   const turn = useTurnSnapshot(id)
   const route = routedStage()
   const stage = props.viewedStageId ?? route.stageId
-  const gate = gateStateOf(task, view, turn, stage)
+  // The steps' files are read under one tab: what waits in the agent's window is said the same beside each.
+  const standsAt = markdown && approvesOutside(task) ? (flowStepOf(task.stage) ?? view) : view
+  const gate = gateStateOf(task, standsAt, turn, stage)
+  const step = viewedStep(view)
   const board = useTaskCards(task.project, id)
   const files = useTaskCode(id)?.files ?? 0
   const showCode = useCallback(() => openReviewWorkspace(id), [id])
   // The file of the step in view, or the last one there is before it.
   const written = task.files.filter(({ name, exists }) => exists && stepFileOf(name) !== null)
-  const own = written.find(({ name }) => name === NAMES[gate.step ?? "plan"]) ?? written.at(-1)
+  const own = written.find(({ name }) => name === NAMES[step ?? "plan"]) ?? written.at(-1)
   return (
     <div className="tb-bars" data-testid="interaction-topbar">
       <FirstRow props={props} reads={reads} gate={gate} stage={stage} board={board} under={under} />
       <StepTrack
         tabs={tabs}
-        step={within ? null : gate.step}
+        step={within ? null : step}
         activeKey={within ? "" : stage ? `stage:${stage}` : view}
         onOpen={(key) => {
           closeCode()

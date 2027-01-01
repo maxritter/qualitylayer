@@ -1,11 +1,10 @@
-// What goes on now, large, with the agent's mark beside it and what it last said below: the lead of the
-// build's page and of the checks' page.
+// What goes on now, in one line with the agent's mark beside it: the lead of the build's page, of the
+// checks' page and of every other step an agent works on.
 
 import type { ReactNode } from "react"
 import { AgentMark } from "../../kit/marks/AgentMark.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
-import { clockWords } from "../progress/work-facts.ts"
-import { type BuildNow, saidBefore } from "./build-now.ts"
+import type { BuildNow } from "./build-now.ts"
 
 /** The first sentence leads; what the agent said beyond it is text below. */
 function firstSentence(said: string): [lead: string, rest: string] {
@@ -15,32 +14,7 @@ function firstSentence(said: string): [lead: string, rest: string] {
     : [said.replace(/\.$/, ""), ""]
 }
 
-function Said({ at: work, now }: { at: BuildNow; now: number }) {
-  const lines = saidBefore(work)
-  if (lines.length === 0) return null
-  return (
-    <ol className="bp-said" aria-label="What the agent said" data-testid="build-said">
-      {lines.map(({ line, at }) => (
-        <li key={`${at}:${line}`}>
-          <time>{clockWords(at, now)}</time>
-          <span>
-            <InlineMarkdown text={line} />
-          </span>
-        </li>
-      ))}
-    </ol>
-  )
-}
-
-export function WorkNow({
-  at,
-  now,
-  children,
-}: {
-  at: BuildNow
-  now: number
-  children?: ReactNode
-}) {
+export function WorkNow({ at, children }: { at: BuildNow; children?: ReactNode }) {
   const [lead, rest] = firstSentence(at.title)
   return (
     <>
@@ -61,7 +35,6 @@ export function WorkNow({
             <InlineMarkdown text={at.words} />
           </p>
         )}
-        <Said at={at} now={now} />
         {children}
       </div>
     </>
@@ -69,11 +42,11 @@ export function WorkNow({
 }
 
 /** The same over a page or a list that says no more about it. */
-export function WorkLead({ at, now }: { at: BuildNow; now: number }) {
+export function WorkLead({ at }: { at: BuildNow }) {
   return (
     <div className="bp sl-lead">
       <div className="bp-now" data-state={at.state} data-testid="stage-now">
-        <WorkNow at={at} now={now} />
+        <WorkNow at={at} />
       </div>
     </div>
   )

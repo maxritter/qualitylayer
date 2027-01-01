@@ -5,7 +5,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  padding: 10px 14px 0;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ql-line);
 }
 
 /* Beside an open panel the names say enough. */

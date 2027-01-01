@@ -1,12 +1,23 @@
 // The files of a factory as validation reads them, and its blueprint as flat lists of scopes and stages.
+import type { FactorySkill } from "../../../factory-contracts.ts"
 import { EXT, type Fields } from "../document-values.ts"
 import { isRecord } from "../plain-record.ts"
+import type { StageParts } from "../stage-checks.ts"
 import type { FrontmatterDocument, ParsedYamlDocument } from "../yaml-cst.ts"
 
 export type LoadedFactoryTree = {
+  /** Every stage written out. */
   factory: Fields | null
+  /** The factory's own file, for the lines a message names. */
   factoryParsed: ParsedYamlDocument | null
-  overlayFactoryParsed: ParsedYamlDocument | null
+  /** factory.yaml as it is written, with what it extends: the schemas read this one. */
+  written: Fields | null
+  /** The stages and suites a short form stands for, each with the stage it is written on. */
+  parts: StageParts
+  skills: FactorySkill[]
+  /** The folders under `skills/`, and the files under `scripts/`. */
+  skillFolders: string[]
+  scripts: string[]
   workers: Record<string, FrontmatterDocument>
   automations: Record<string, FrontmatterDocument>
   runners: Record<string, Fields | null>
@@ -58,32 +69,32 @@ export const edgesOf = (to: unknown): Fields[] => {
 export const targetsOf = (to: unknown): string[] =>
   edgesOf(to).map((edge) => String(edge.stage ?? ""))
 
-export function collectScopes(blueprint: unknown): FlatScope[] {
-  const out: FlatScope[] = []
-  const walk = (scope: Fields, path: string, worker: unknown) => {
-    const rawStages = isRecord(scope.stages) ? scope.stages : {}
-    const stages: Record<string, Fields> = {}
-    for (const [k, v] of Object.entries(rawStages)) {
-      if (isRecord(v)) stages[k] = v
-    }
-    out.push({ path, worker, start: isRecord(scope.start) ? scope.start : null, stages })
-    for (const [key, stage] of Object.entries(stages)) {
-      if (isRecord(stage.stages)) walk(stage, `${path}/stages/${key}`, stage.worker)
-    }
+/** The blueprint as its one scope; a stage inside a stage is refused (stage-rules.ts). */
+export function scopeOf(blueprint: unknown): FlatScope | null {
+  if (!isRecord(blueprint)) return null
+  const stages = Object.fromEntries(
+    Object.entries(isRecord(blueprint.stages) ? blueprint.stages : {}).flatMap(([key, stage]) =>
+      isRecord(stage) ? [[key, stage]] : [],
+    ),
+  )
+  return {
+    path: "/blueprint",
+    worker: blueprint.worker,
+    start: isRecord(blueprint.start) ? blueprint.start : null,
+    stages,
   }
-  if (isRecord(blueprint)) walk(blueprint, "/blueprint", blueprint.worker)
-  return out
 }
 
-export const stagesOf = (scopes: readonly FlatScope[]): FlatStage[] =>
-  scopes.flatMap((scope) =>
-    Object.entries(scope.stages).map(([key, stage]) => ({
-      key,
-      stage,
-      scope,
-      path: `${scope.path}/stages/${key}`,
-    })),
-  )
+/** The stages of the blueprint; one a short form stands for is found where that is written. */
+export const stagesOf = (scope: FlatScope | null, { stages: partOf }: StageParts): FlatStage[] =>
+  scope === null
+    ? []
+    : Object.entries(scope.stages).map(([key, stage]) => ({
+        key,
+        stage,
+        scope,
+        path: `${scope.path}/stages/${partOf[key] ?? key}`,
+      }))
 
 /** The prompt file of a stage, and the `x-qualitylayer` block of its frontmatter. */
 export function stagePromptOf(

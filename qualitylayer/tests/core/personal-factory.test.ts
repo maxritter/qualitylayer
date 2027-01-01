@@ -117,7 +117,6 @@ x-qualitylayer:
   kind: review
   runs: background
   triggers:
-    localActivation: required
     prPolicy: { teammatePrs: { review: auto, approve: auto } }
     commands: { ticket: "scripts/ticket {1}" }
     read: [~/.bun]
@@ -218,7 +217,6 @@ workerDefaults: { model: ql/role }
 x-qualitylayer:
   profile: 1
   kind: task
-  triggers: { from: [new-task], localActivation: required }
   checks:
     suites:
       gate: { label: Our gate, steps: [{ id: fixed, run: "test -f fixed.txt", required: true, onFail: loop-to-implement }, { id: keys, use: betterleaks, required: true, onFail: loop-to-implement }, { id: health, use: qlty, required: false, onFail: evidence-only }] }
@@ -474,7 +472,7 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
     const id = / verdict (\S+) --task /.exec(brief)?.[1] ?? ""
     return verdictCmd(w.ctx, [id, "--file", answer])
   }
-  // One that never answered has read nothing: on moved code the first look goes out again.
+  // Who still reads goes on reading while code moves: nobody is started a second time.
   const greets = (words: string) =>
     Bun.write(
       join(w.cwd, "greet.ts"),
@@ -482,10 +480,10 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
     )
   await greets("Good day")
   const first = await done()
-  expect(first).toMatchObject({ kind: "review", start: [{ name: "Tone review" }] })
+  expect(first).toMatchObject({ kind: "review", start: [], atWork: [expect.any(String)] })
   expect(reading.say + first.say).not.toContain("Changed since")
   await Bun.write(answer, "bug high greet.ts:1 greets nobody by name\n")
-  unwrap(await handIn(first))
+  unwrap(await handIn(reading))
   // The product the reviewer used wrote into the repository: the next round names the file.
   await Bun.write(join(w.cwd, "tmp/loans.db"), "1\n")
   await greets("Good morning")
@@ -596,9 +594,7 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   expect(noted.missing.map((each) => each.id)).toEqual(["point:1"])
   const ready = unwrap(await leave("point:1", "Seen in the shell.")) as Said
   expect(ready.kind).toBe("ready")
-  expect(ready.say).toContain(
-    "read these files again after they changed: a.ts, b.ts, c.ts, greet.ts",
-  )
+  expect(ready.say).toContain("Changed after the review: a.ts, b.ts, c.ts, greet.ts")
   expect(ready.say).not.toContain("still names nobody")
   const result = await Bun.file(join(dir, "03-verify.md")).text()
   expect(result).toContain("2 code health hints in one file")

@@ -67,6 +67,7 @@ const validateFolder = (
   validateFactoryFiles({
     id,
     builtIn: false,
+    saved: true,
     relDir,
     rawFiles: files,
     links,
@@ -228,6 +229,8 @@ export async function loadFactoryForCheckout(
   spec: FactorySpec
   treeDigest: string
   rawFiles: Record<string, RawTreeFile>
+  /** Those, and what it inherits from the built-in it extends. */
+  files: Record<string, RawTreeFile>
 }> {
   ref = { ...ref, factoryId: canonicalFactoryId(ref.factoryId) }
   const scope = { projectId: ref.projectId, checkoutId: ref.checkoutId }
@@ -248,6 +251,7 @@ export async function loadFactoryForCheckout(
       spec: validated.spec,
       treeDigest: standardTree.treeDigest,
       rawFiles: standardTree.files,
+      files: validated.files,
     }
   }
 
@@ -263,7 +267,7 @@ export async function loadFactoryForCheckout(
       `Factory "${ref.factoryId}" not found at ${FACTORIES_REPO_DIR}/${ref.factoryId}/factory.yaml or in ${PERSONAL_FACTORIES_DIR}/${shipped ? `. The built-in one is ql/${ref.factoryId}` : ""}`,
     )
   }
-  const { spec } = await validateFolder(ctx, checkoutRoot, scope, ref.factoryId, folder)
+  const { spec, files } = await validateFolder(ctx, checkoutRoot, scope, ref.factoryId, folder)
   const treeDigest = withComponents(computeRecordTreeDigest(folder.files), spec.components)
-  return { spec, treeDigest, rawFiles: folder.files }
+  return { spec, treeDigest, rawFiles: folder.files, files }
 }

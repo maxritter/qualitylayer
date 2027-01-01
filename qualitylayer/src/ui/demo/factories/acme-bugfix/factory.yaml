@@ -20,9 +20,6 @@ x-qualitylayer:
     forge: github
     create: { gate: publish, confirm: per-run }
     merge: never
-  triggers:
-    from: [new-task, board]
-    localActivation: required
 
 blueprint:
   worker: builder

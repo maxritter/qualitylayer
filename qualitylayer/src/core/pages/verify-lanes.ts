@@ -56,13 +56,26 @@ export function checksLaneOf(
     result: facts(
       known("on_base") > 0 && `${known("on_base")} red before this change`,
       known("kept") > 0 && `${known("kept")} still red`,
-      plural(rows.length, "check"),
     ),
   }
 }
 
-async function checksLane(ctx: Ctx, task: Task): Promise<LaneRow | null> {
-  const records = await readCheckRecords(ctx, task)
+/** The code changed since the checks last ran: they run on it again before the review opens. */
+const AGAIN = { state: "waiting", result: "again on the new code" } as const
+
+/** Whether the checks that ran last ran on other code than there is now. */
+async function codeMoved(ctx: Ctx, task: Task, records: readonly CheckRecord[]): Promise<boolean> {
+  const last = records.findLast(({ scope }) => scope === "all")
+  if (task.stage !== "verify" || last === undefined) return false
+  const revision = await buildRevision(ctx, task).catch(() => null)
+  return revision !== null && revision !== last.revision
+}
+
+async function checksLane(
+  ctx: Ctx,
+  task: Task,
+  records: readonly CheckRecord[],
+): Promise<LaneRow | null> {
   const lane = checksLaneOf(records)
   if (lane.state === "waiting")
     return projectChecks((await planDetailsText(ctx, task)) ?? "").length > 0 ? lane : null
@@ -90,7 +103,7 @@ export function scansLane(scans: TaskScans | null, checking: boolean): LaneRow {
     state: "done",
     result: facts(
       notRun ? clip(notRun, 60) : null,
-      (read.length > 0 || notRun === null) && (found === "none found" ? "no findings" : found),
+      read.length > 0 && found !== "none found" && found,
       unchecked > 0 && `${unchecked} not checked`,
     ),
     ...(notRun ? { notRun } : {}),
@@ -111,22 +124,25 @@ async function recordedLanes(ctx: Ctx, task: Task): Promise<LaneRow[] | null> {
 export async function verifyLanes(ctx: Ctx, task: Task): Promise<LaneRow[]> {
   const recorded = task.stage === "shipped" ? await recordedLanes(ctx, task) : null
   if (recorded !== null) return recorded
-  const [checks, scans, progress, config, reviews, second] = await Promise.all([
-    checksLane(ctx, task),
+  const records = await readCheckRecords(ctx, task)
+  const [moved, checks, scans, progress, config, reviews, second] = await Promise.all([
+    codeMoved(ctx, task, records),
+    checksLane(ctx, task, records),
     readTaskScans(ctx, task),
     readCheckProgress(ctx, task),
     taskConfig(ctx, task),
-    reviewLanes(ctx, task),
+    reviewLanes(ctx, task, records),
     secondLane(ctx, task),
   ])
   const checking = progress.some(
     ({ scope, running, queued }) => scope === "all" && running && !queued,
   )
+  const now = (lane: LaneRow): LaneRow => (moved ? { id: lane.id, who: lane.who, ...AGAIN } : lane)
   return [
-    ...(checks === null ? [] : [checks]),
+    ...(checks === null ? [] : [now(checks)]),
     ...(securityScansModeOf(config) === "off" && scans === null
       ? []
-      : [scansLane(scans, checking)]),
+      : [now(scansLane(scans, checking))]),
     ...reviews,
     ...(second === null ? [] : [second]),
   ]

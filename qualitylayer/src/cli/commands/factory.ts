@@ -33,10 +33,11 @@ import { handleDefaultFor, handleDefaults } from "./factory-control-cmds.ts"
 import { COPY_USAGE, EJECT_USAGE, handleCopy, handleInit } from "./factory-create.ts"
 import { DRAFT_USAGE, handleDraft } from "./factory-draft-cmds.ts"
 import { handleCheckIgnore, handleMigrate } from "./factory-maintain.ts"
+import { handlePlan, PLAN_USAGE } from "./factory-plan.ts"
 import { handleRuns } from "./factory-runs.ts"
 import { handleShow } from "./factory-show.ts"
 import { handleTriggers, TRIGGERS_USAGE } from "./factory-trigger-cmds.ts"
-import { handleValidate } from "./factory-validate.ts"
+import { handleValidate, VALIDATE_USAGE } from "./factory-validate.ts"
 import { RETRY_USAGE, retryStageCmd } from "./stage-decide.ts"
 
 const SUB_USAGES: Readonly<Record<string, string>> = {
@@ -46,8 +47,9 @@ const SUB_USAGES: Readonly<Record<string, string>> = {
     'qualitylayer factory defaults get | set <key>=<value>... | reset [--project <path>] [--asked "<the person\'s words>"] [--json]',
   "default-for":
     "qualitylayer factory default-for <global|project> <ref|default> [--project <path>] [--json]   (default takes the choice back)",
-  runs: "qualitylayer factory runs [ref] [--all-repos] [--json]",
-  validate: "qualitylayer factory validate [id|path] [--json]",
+  runs: "qualitylayer factory runs [<ref>] [--all-repos] [--status <s>] [--limit <n>] | --run <id> [--wait] [--raw] | <ref> --problems [--since <version|date>]",
+  validate: VALIDATE_USAGE,
+  plan: PLAN_USAGE,
   schema: "qualitylayer factory schema [name | --list]",
   init: `qualitylayer factory init <name> [--template ${BUILTIN_BLUEPRINT_NAMES.join("|")}] [--extends | --mode overlay|custom|eject] [--personal] [--force] [--json]   (--personal: yours, in ~/.qualitylayer/factories/, for every repository)`,
   inspect: "qualitylayer factory inspect <id> [--json]",
@@ -181,6 +183,7 @@ const SUBS = new Map<string, Sub>([
   ["copy", refusing((ctx, args) => handleCopy(ctx, args, "copy"))],
   ["eject", refusing((ctx, args) => handleCopy(ctx, args, "eject"))],
   ["draft", handleDraft],
+  ["plan", refusing(handlePlan)],
   ["triggers", handleTriggers],
   // Until version 17: sessions started with 16.0 end a stage with it.
   ["complete", doneCmd],

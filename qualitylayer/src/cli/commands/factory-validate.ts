@@ -1,6 +1,8 @@
 // `qualitylayer factory validate [id|path]`: one factory, or every one this checkout sees.
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { byCode } from "../../core/code-order.ts"
+import { canonicalFactoryId } from "../../core/factory/discovery.ts"
+import { readFactoryDraft } from "../../core/factory/draft.ts"
 import {
   discoverFactoriesForCheckout,
   loadFactoryForCheckout,
@@ -19,6 +21,7 @@ import {
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
 import {
+  bad,
   badCause,
   type CheckoutScope,
   formatTable,
@@ -26,6 +29,14 @@ import {
   resolveScope,
   validationFailed,
 } from "./factory-cli-shared.ts"
+import { draftFolder, noDraft } from "./factory-draft-cmds.ts"
+
+export const VALIDATE_USAGE =
+  "qualitylayer factory validate [<ref|path>] [--json] | validate <ref> --draft   (--draft: the draft of it, before it is saved)"
+
+/** A key that promises what nobody can hold is refused here, though a saved factory still starts with it. */
+const isValid = ({ valid, diagnostics }: FactorySpec): boolean =>
+  valid && !diagnostics.some(({ code }) => code === "ql.no-protection")
 
 function isShippedStandardBlueprintPath(
   candidatePath: string,
@@ -114,7 +125,7 @@ async function validateSingleFactoryTarget(
     const pages = await sharedPageProblems(ctx, scope.root, scope, spec)
     return toFactoryValidateResult({
       label,
-      valid: spec.valid && pages.length === 0,
+      valid: isValid(spec) && pages.length === 0,
       factoryId: spec.id,
       ...(treeDigest ? { treeDigest } : {}),
       diagnostics: [...spec.diagnostics, ...pages],
@@ -159,6 +170,14 @@ async function validateSingleFactoryTarget(
 export async function handleValidate(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const scope = await resolveScope(ctx)
   const target = positionalArgs(args, [])[0]
+  if (args.includes("--draft")) {
+    if (!target) return bad(`usage: ${VALIDATE_USAGE}`)
+    const factory = canonicalFactoryId(target)
+    const drafted = !factory.startsWith("ql/") && (await readFactoryDraft(ctx, scope, factory))
+    return drafted
+      ? validateSingleFactoryTarget(ctx, scope, draftFolder(ctx, scope, factory))
+      : noDraft(factory)
+  }
   if (target) return validateSingleFactoryTarget(ctx, scope, target)
 
   const discovered = await discoverFactoriesForCheckout(ctx, scope.root, scope.projectId)
@@ -171,7 +190,7 @@ export async function handleValidate(ctx: Ctx, args: string[]): Promise<Result<u
     })
     results.push({
       id: entry.id,
-      valid: loaded.spec.valid,
+      valid: isValid(loaded.spec),
       components: Object.keys(loaded.spec.components).sort(byCode),
       diagnostics: loaded.spec.diagnostics,
     })

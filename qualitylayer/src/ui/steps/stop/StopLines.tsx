@@ -12,7 +12,6 @@ import {
   PenLineIcon,
   ScanSearchIcon,
   Trash2Icon,
-  UserCheckIcon,
 } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { AGENT_NAMES } from "../../../core/agents/ids.ts"
@@ -39,7 +38,6 @@ const RANK = {
   "second-opinion": 30,
   "changed-after-approval": 32,
   "document-revisions": 34,
-  "decided-with-you": 40,
   "stop-screens": 50,
   "stop-comments": 60,
   "original-line": 70,
@@ -86,64 +84,53 @@ export function StopLine({
 const answerText = (answer: string) =>
   answer.includes("\n") ? <MarkdownPreview text={answer} /> : <InlineMarkdown text={answer} />
 
-/** Decided with you: every answer the page rests on, each with Change while it can still move. */
-export function DecidedLine({
-  rows,
-  taskId,
-  who,
-  live,
-}: {
+type Decided = {
   rows: readonly DecidedRow[]
   taskId: string
   /** The agent that hears of a changed answer. */
   who: string
   live: Pick<StepLive, "question"> | undefined
-}) {
+}
+
+/** Every answer the page rests on, each with Change while it can still move. */
+export function DecidedList({ rows, taskId, who, live }: Decided) {
   const [changing, setChanging] = useState<string | null>(null)
-  if (rows.length === 0) return null
   return (
-    <StopLine
-      icon={UserCheckIcon}
-      words="decided with you"
-      count={rows.length}
-      testId="decided-with-you"
-    >
-      <ul className="stop-decided">
-        {rows.map(({ key, question, answer, change }) =>
-          changing === key && change !== undefined && live !== undefined ? (
-            <li key={key}>
-              <ChangeCard
-                taskId={taskId}
-                last={change}
-                who={who}
-                actions={live.question}
-                onDone={() => setChanging(null)}
-              />
-            </li>
-          ) : (
-            <li key={key} className="stop-decided-row">
-              <span>
-                <b>
-                  <InlineMarkdown text={question} />
-                </b>
-                <span className="stop-decided-answer">{answerText(answer)}</span>
-              </span>
-              {change !== undefined && live !== undefined ? (
-                <button
-                  type="button"
-                  className="q-btn quiet xs"
-                  aria-label={`Change: ${question}`}
-                  onClick={() => setChanging(key)}
-                >
-                  <PenIcon className="size-3" aria-hidden="true" />
-                  Change
-                </button>
-              ) : null}
-            </li>
-          ),
-        )}
-      </ul>
-    </StopLine>
+    <ul className="stop-decided">
+      {rows.map(({ key, question, answer, change }) =>
+        changing === key && change !== undefined && live !== undefined ? (
+          <li key={key}>
+            <ChangeCard
+              taskId={taskId}
+              last={change}
+              who={who}
+              actions={live.question}
+              onDone={() => setChanging(null)}
+            />
+          </li>
+        ) : (
+          <li key={key} className="stop-decided-row">
+            <span>
+              <b>
+                <InlineMarkdown text={question} />
+              </b>
+              <span className="stop-decided-answer">{answerText(answer)}</span>
+            </span>
+            {change !== undefined && live !== undefined ? (
+              <button
+                type="button"
+                className="q-btn quiet xs"
+                aria-label={`Change: ${question}`}
+                onClick={() => setChanging(key)}
+              >
+                <PenIcon className="size-3" aria-hidden="true" />
+                Change
+              </button>
+            ) : null}
+          </li>
+        ),
+      )}
+    </ul>
   )
 }
 
@@ -231,6 +218,8 @@ export function SecondOpinionLine({
 }) {
   if (review === null) return null
   const { without = [] } = review
+  // What a reviewer said is in the plan by now: only one that was asked for and did not read it is news.
+  if (without.length === 0 && !/could not run/i.test(review.label)) return null
   const words = running
     ? "Second opinion is reading it"
     : `${sentence(reviewMeta(review, before) ?? "Second opinion")}${didNot(without)}`
@@ -339,13 +328,13 @@ export function UnsentLine({ count, onOpen }: { count: number; onOpen: () => voi
 /** What the page does not show yet: code that moved after it was drawn, or a change after the approval. */
 export function ageWords(
   page: Pick<StopPage, "older" | "changedSinceApproval">,
-  drawing: boolean,
+  approved: boolean,
 ): string | null {
   if (page.changedSinceApproval) return "This page changed since your approval."
   if (page.older === null) return null
   const files = page.older.length === 1 ? "1 file" : `${page.older.length} files`
-  return drawing
-    ? `This page is older than the code: ${files} changed since. It is being drawn again.`
+  return approved
+    ? `${files} changed after your approval. This page shows what you approved.`
     : `This page is older than the code: ${files} changed since.`
 }
 

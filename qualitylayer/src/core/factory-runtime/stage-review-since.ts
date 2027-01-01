@@ -9,7 +9,7 @@ import { type Files, movedFiles } from "../done/reviews.ts"
 import { fileRevision } from "../git/entry-revision.ts"
 import type { Task } from "../task/store.ts"
 import { readAllVerdictEntries } from "../verdicts-read.ts"
-import { candidateState } from "./candidate-digest.ts"
+import { taskCandidate } from "./candidate-digest.ts"
 import { lastAnswer } from "./stage-review-earlier.ts"
 import { stageChange } from "./stage-reviews.ts"
 
@@ -47,7 +47,7 @@ export async function readByStages(
 /** The change as it is, its digest, and what happened since each review was read. */
 export async function stageNow(ctx: Ctx, task: Task, run: ResolvedFactoryRun) {
   const change = await stageChange(ctx, task)
-  const { digest, untracked } = await candidateState(ctx, task.repoRoot)
+  const { digest, untracked } = await taskCandidate(ctx, task)
   const paths = new Set([...change.files, ...untracked.keys()])
   return { change, digest: digest.combinedDigest, since: await sinceRead(ctx, task, run, paths) }
 }

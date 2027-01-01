@@ -9,7 +9,7 @@ import { paymentRows } from "./proof.ts"
 import { DEMO_WHY } from "./story-data.ts"
 import { hasWaitLimit } from "./told.ts"
 
-/** Where Verify stands: checks running, the reviewers reading, the reviewer on a fix, or the person's review. */
+/** Where Verify stands: checks running, the reviewers reading, what it found being fixed, or the person's review. */
 export type VerifyStage = "running" | "reading" | "red" | "fix" | "yours" | "left"
 
 const STAGE_BY_MOMENT: Partial<Record<Moment, VerifyStage>> = {
@@ -40,19 +40,23 @@ export const scansLane = (): LaneRow =>
 type LaneAt = Pick<LaneRow, "state" | "result">
 const WAITING: LaneAt = { state: "waiting", result: "" }
 const RUNNING: LaneAt = { state: "running", result: "" }
+const AGAIN: LaneAt = { state: "waiting", result: "again on the new code" }
 const done = (...facts: string[]): LaneAt => ({ state: "done", result: facts.join(" · ") })
 
 const CHECKS_AT: Partial<Record<VerifyStage, LaneAt>> = {
   running: RUNNING,
+  fix: AGAIN,
   red: done("1 red before this change"),
   left: done("1 check still red"),
 }
+
+const SCANS_AT: Partial<Record<VerifyStage, LaneAt>> = { running: RUNNING, fix: AGAIN }
 
 const JUDGE_AT: Record<VerifyStage, LaneAt> = {
   running: WAITING,
   reading: RUNNING,
   red: RUNNING,
-  fix: RUNNING,
+  fix: { state: "fail", result: "2 findings" },
   yours: done("7 of 7 results proven"),
   left: done("6 of 7 results proven"),
 }
@@ -61,18 +65,23 @@ const JUDGE_AT: Record<VerifyStage, LaneAt> = {
 export function demoLanes(stage: VerifyStage): LaneRow[] {
   const reading = stage === "reading" || stage === "red"
   return [
-    { ...checksPassed(372), ...CHECKS_AT[stage] },
-    { ...scansLane(), ...(stage === "running" && !scansOff() ? RUNNING : {}) },
+    { ...checksPassed(), ...CHECKS_AT[stage] },
+    { ...scansLane(), ...(scansOff() ? {} : SCANS_AT[stage]) },
     {
       id: "security",
       who: "a fresh agent",
-      ...(stage === "running" ? WAITING : done("1 high fixed", "2 minor")),
+      ...(stage === "running" ? WAITING : done("1 finding fixed", "2 smaller findings")),
     },
-    { id: "judge", who: "Claude Code · Opus 5.6", ...JUDGE_AT[stage] },
+    {
+      id: "judge",
+      who: "Claude Code · Opus 5.6",
+      ...JUDGE_AT[stage],
+      ...(stage === "fix" ? { ended: Date.now() - 4 * 60_000 } : {}),
+    },
     {
       id: "second",
       who: "Codex · GPT-6.3 Astra",
-      ...(stage === "running" ? WAITING : reading ? RUNNING : done("4 findings, 3 taken")),
+      ...(stage === "running" ? WAITING : reading ? RUNNING : done("4 findings")),
     },
   ]
 }
@@ -106,7 +115,7 @@ function checkLines(stage: VerifyStage): string[] {
     `\`npm run build\`: ${build}`,
     ...(stage === "left" ? [`\`${LEFT_RED.name}\`: red. ${LEFT_RED.why}`] : []),
     ...(scansOff() ? [] : ["Betterleaks: nothing found", "OpenGrep: nothing found"]),
-    ...(stage === "yours" || stage === "left" ? ["Fresh reviewer: passed"] : []),
+    ...(stage === "yours" || stage === "left" ? ["Independent review: passed"] : []),
   ]
 }
 

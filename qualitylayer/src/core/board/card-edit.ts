@@ -12,21 +12,31 @@ import {
 import type { Ledger } from "./store.ts"
 import type { BoardAction, BoardCard } from "./types.ts"
 
-function dependency(db: Ledger, c: BoardCard, id: string | null) {
-  if (!id) {
-    delete c.dependsOn
-    return
-  }
-  const seen = new Set([c.id])
-  let next: string | undefined = id
-  while (next) {
-    if (seen.has(next)) throw Error("That dependency creates a cycle.")
-    seen.add(next)
-    const parent = getCard(db, next)
+/** The ids of `--depends-on`, an entry's `after` or the App's list; `null` and "none" clear. */
+export function dependencyIds(value: BoardAction["dependsOn"]): string[] {
+  const ids = typeof value === "string" ? value.split(",") : (value ?? [])
+  return [...new Set(ids.map((id) => id.trim()).filter((id) => id && id !== "none"))]
+}
+
+/** Refuses a chain that leads back to the card, or through an archived one. */
+function assertReachable(db: Ledger, card: string, ids: string[]) {
+  const seen = new Set<string>()
+  const walk = (id: string) => {
+    if (id === card) throw Error("That dependency creates a cycle.")
+    if (seen.has(id)) return
+    seen.add(id)
+    const parent = getCard(db, id)
     if (parent.state === "archived") throw Error("Restore the prerequisite first.")
-    next = parent.dependsOn
+    for (const next of parent.dependsOn ?? []) walk(next)
   }
-  c.dependsOn = id
+  for (const id of ids) walk(id)
+}
+
+function dependencies(db: Ledger, c: BoardCard, value: BoardAction["dependsOn"]) {
+  const ids = dependencyIds(value)
+  assertReachable(db, c.id, ids)
+  if (ids.length) c.dependsOn = ids
+  else delete c.dependsOn
 }
 function addEvidence(c: BoardCard, a: BoardAction) {
   if (a.context !== undefined) {
@@ -42,11 +52,9 @@ function addEvidence(c: BoardCard, a: BoardAction) {
   if (c.context.length > 100) throw Error("Keep at most 100 sources on one idea.")
 }
 
-function setOrClear<K extends "label" | "machine" | "branch" | "allowOriginBehind" | "factory">(
-  c: BoardCard,
-  key: K,
-  value: BoardCard[K] | undefined,
-) {
+function setOrClear<
+  K extends "label" | "machine" | "branch" | "allowOriginBehind" | "factory" | "factoryWhy",
+>(c: BoardCard, key: K, value: BoardCard[K] | undefined) {
   if (value === undefined) delete c[key]
   else c[key] = value
 }
@@ -57,7 +65,11 @@ function editTarget(c: BoardCard, a: BoardAction) {
   if (a.branch !== undefined) setOrClear(c, "branch", validateBranch(a.branch))
   if (a.allowOriginBehind !== undefined)
     setOrClear(c, "allowOriginBehind", a.allowOriginBehind ? true : undefined)
-  if (a.factory !== undefined) setOrClear(c, "factory", validateFactoryChoice(a.factory))
+  if (a.factory !== undefined) {
+    setOrClear(c, "factory", validateFactoryChoice(a.factory))
+    // The sentence belongs to the choice it was given for.
+    setOrClear(c, "factoryWhy", a.factoryWhy?.trim().slice(0, 300) || undefined)
+  }
 }
 
 export function edit(db: Ledger, c: BoardCard, a: BoardAction) {
@@ -72,6 +84,6 @@ export function edit(db: Ledger, c: BoardCard, a: BoardAction) {
     c.agent = a.agent
   }
   editTarget(c, a)
-  if (a.dependsOn !== undefined) dependency(db, c, a.dependsOn)
+  if (a.dependsOn !== undefined) dependencies(db, c, a.dependsOn)
   addEvidence(c, a)
 }

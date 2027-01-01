@@ -9,7 +9,6 @@ workerDefaults:
 x-qualitylayer:
   profile: 1
   kind: task
-  category: Release
   icon: book-open-check
   taskTypes: [feature, bugfix]
   parameters:
@@ -57,20 +56,10 @@ x-qualitylayer:
   pr:
     forge: github
     mode: { param: pullRequest }
-    autoMerge: never
     merge: never
     writing: { maxWords: 250, noEmDash: true }
-    text:
-      visuals: required-when-visible
-    requires:
-      suites: [docs, media]
-      reviews: [copy]
-      finalTree: true
     create: { gate: publish, confirm: per-run }
-    watch: { mode: true, wake: true }
-  triggers:
-    from: [new-task, board, issue-link]
-    localActivation: required
+    watch: { mode: true }
 
 blueprint:
   worker: lead
@@ -101,8 +90,6 @@ blueprint:
           x-qualitylayer: { fact: gate.skipped, gate: plan }
       x-qualitylayer:
         surface: plan
-        uses: ql/planner
-        questions: ask
         memory: auto
         sections:
           - { component: ql/plan/release-notes-preview, after: approach }
@@ -181,5 +168,3 @@ blueprint:
         surface: verify
         suite: docs
         memory: { read: true, capture: true, maintain: true }
-        artifacts:
-          compare: { baseline: previous-round, modes: [before, side-by-side, after] }

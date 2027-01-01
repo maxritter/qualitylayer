@@ -34,7 +34,6 @@ export function withoutRetired<T>(values: Record<string, T>): Record<string, T> 
 export function dropRetiredFromOverlay(factory: Tree, files: Tree): void {
   const stages = treeAt(treeAt(factory, "blueprint"), "stages") ?? {}
   const changed = Object.keys(stages).map((id) => treeAt(treeAt(stages, id), EXT))
-  for (const stage of changed) dropCondition(stage)
   if (!ownDesignReview(factory, files)) dropDesignReview(factory, changed)
   for (const [key, was] of Object.entries(RETIRED)) {
     const ext = treeAt(factory, EXT)
@@ -46,14 +45,6 @@ export function dropRetiredFromOverlay(factory: Tree, files: Tree): void {
       }
     else if (parameters) delete parameters[key]
   }
-}
-
-function dropCondition(stage: Tree | undefined): void {
-  const checks = treeAt(stage, "whileBuilding")
-  const param = treeAt(checks, "when")?.param
-  if (!stage || !checks || typeof param !== "string" || !Object.hasOwn(RETIRED, param)) return
-  delete checks.when
-  if (Object.keys(checks).length === 0) delete stage.whileBuilding
 }
 
 /** Whether the factory defines this review itself, with a worker that is still there to do it. */

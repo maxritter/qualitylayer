@@ -3,6 +3,7 @@
 
 import { useCallback, useRef, useState } from "react"
 import { PROOF_HEADING } from "../../../core/proof-words.ts"
+import { agentsHold } from "../../../core/stop/drawing.ts"
 import type { StopView } from "../../../core/stop/types.ts"
 import type { TaskDetail } from "../../api.ts"
 import { useVariationCount } from "../../artifact/use-variation-count.ts"
@@ -95,6 +96,8 @@ export function useStopPage(props: StopPageProps) {
   const state = stateOf(task, view)
   const { page } = state
   const now = useNow(state.open, 30_000)
+  /** The result is open and its agents go on with it. */
+  const held = state.open && view.surface === "verify" && agentsHold(task, now)
   const [point, setPoint] = useState<number | null>(null)
   const [beside, setBeside] = useState<Beside | null>(null)
   const { handle, onHandle, drawn } = useHandle(page !== null)
@@ -120,8 +123,9 @@ export function useStopPage(props: StopPageProps) {
   return {
     ...state,
     ...{ now, working: stepIsWorking(task, now), point, setPoint },
+    held,
     ...{ beside, setBeside, handle, onHandle, drawn, written, retry, onSeen, code, comments },
-    ...{ manager, editing, shown, outline: outlineOf(drawn, state.proof) },
+    ...{ manager, editing, shown, outline: outlineOf(drawn, held ? NO_PROOF : state.proof) },
     told: toldOf(props, state),
     title: `${task.title}, ${props.frame.name}`,
     edits: {

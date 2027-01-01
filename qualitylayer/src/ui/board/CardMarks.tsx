@@ -1,7 +1,7 @@
 // The small marks on a Board card: its label, factory, machine and agent, what an idea brings along,
 // and how far the task behind it is.
 
-import { Factory, LockKeyhole, Monitor, Tag } from "lucide-react"
+import { CircleDot, Copy, Factory, LockKeyhole, Monitor, Tag } from "lucide-react"
 import type { ReactNode } from "react"
 import type { BoardCard, BoardContext, BoardLive } from "../../core/board/types.ts"
 import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
@@ -21,10 +21,60 @@ export function LabelChip({ name }: { name?: string }) {
   )
 }
 
-export function FactoryChip({ factory }: { factory: BoardCard["factory"] }) {
+export function IssueChip({ issue }: { issue: BoardCard["issue"] }) {
+  if (!issue) return null
+  return (
+    <span className="bb-label" title={`Issue #${issue.number} in ${issue.repository}`}>
+      <CircleDot size={11} aria-hidden="true" />
+      <span>#{issue.number}</span>
+    </span>
+  )
+}
+
+/** What sorting asks about an idea, answered with one click. */
+export function CardQuestion({
+  card,
+  answer,
+}: {
+  card: BoardCard
+  answer?: (choice: string) => void
+}) {
+  const asked = card.question
+  if (!asked || asked.answer !== undefined || !answer) return null
+  return (
+    <fieldset className="bb-question">
+      <legend>{asked.text}</legend>
+      {asked.options.map((option, at) => (
+        <button key={option} type="button" onClick={() => answer(option)}>
+          <b aria-hidden="true">{at + 1}</b>
+          {option}
+        </button>
+      ))}
+    </fieldset>
+  )
+}
+
+export function SameAs({ id, merge }: { id?: string; merge?: () => void }) {
+  if (!id || !merge) return null
+  return (
+    <div className="bb-same">
+      <Copy size={13} aria-hidden="true" />
+      <span>Same as {id}?</span>
+      <button type="button" aria-label={`Merge into ${id}`} onClick={merge}>
+        Merge
+      </button>
+    </div>
+  )
+}
+
+export function FactoryChip({ factory, why }: { factory: BoardCard["factory"]; why?: string }) {
   if (!factory || factory.id === STANDARD_FACTORY_ID) return null
   return (
-    <span className="bb-label" title={`Run with ${factory.id}`} data-testid="board-card-factory">
+    <span
+      className="bb-label"
+      title={`Run with ${factory.id}${why ? `: ${why}` : ""}`}
+      data-testid="board-card-factory"
+    >
       <Factory size={11} aria-hidden="true" />
       <span>{factory.id.split("/").pop() ?? factory.id}</span>
     </span>
@@ -111,7 +161,9 @@ function Badge({ words, children }: { words: string; children: ReactNode }) {
 
 /** What an idea waits for, what it brings along, and the agent that added it. */
 export function IdeaBadges({ card, waiting }: { card: BoardCard; waiting?: WaitingFor }) {
-  const { context, addedBy, addedFrom } = card
+  const { addedBy, addedFrom, issue } = card
+  // The issue's own text is behind its number.
+  const context = card.context.filter((item) => !issue || item.source !== `GitHub #${issue.number}`)
   return (
     <small className="bb-context-badges">
       {waiting && (

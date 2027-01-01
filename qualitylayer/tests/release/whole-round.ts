@@ -36,7 +36,6 @@ x-qualitylayer:
   kind: review
   runs: background
   triggers:
-    localActivation: required
     prPolicy: { ownPrs: { push: auto, reply: auto } }
     commands: { ticket: "tools/ticket {1}" }
   checks: { suites: { done: { label: Done, steps: [{ id: done, run: sh check.sh, cwd: tools }] } } }

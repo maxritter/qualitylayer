@@ -6,7 +6,12 @@ import { catalog } from "#factory-components"
 import type { FactoryDiagnostic } from "../../factory-contracts.ts"
 import { byCode } from "../code-order.ts"
 import { ownValue } from "../own-value.ts"
-import { type AjvSourceContext, formatAjvMessage, schemaDiagnostics } from "./schema-errors.ts"
+import {
+  type AjvSourceContext,
+  formatAjvMessage,
+  type SchemaDefs,
+  schemaDiagnostics,
+} from "./schema-errors.ts"
 import { buildAjvFixHint } from "./schema-hints.ts"
 
 type AjvCtor = typeof Ajv2020Default
@@ -31,6 +36,13 @@ function readCatalogJson(path: string): AnySchemaObject {
   const raw = getCatalogFileMap().get(path)
   if (raw === undefined) throw new Error(`Missing catalog schema: ${path}`)
   return JSON.parse(raw) as AnySchemaObject
+}
+
+let cachedDefs: SchemaDefs | undefined
+/** The definitions of the x-qualitylayer schema, by name. */
+function qlDefs(): SchemaDefs {
+  cachedDefs ??= readCatalogJson(`${SCHEMA_PREFIX}x-qualitylayer.schema.json`).$defs as SchemaDefs
+  return cachedDefs
 }
 
 const QL_SCHEMA_NAMES = [
@@ -68,6 +80,8 @@ function getQlAjv(): InstanceType<AjvCtor> {
       strictTypes: false,
       allErrors: true,
       allowUnionTypes: true,
+      // A message names the word that was meant, so it needs the words the schema knows.
+      verbose: true,
     })
     ajv.addKeyword("x-ql-locations")
     for (const name of QL_SCHEMA_NAMES) {
@@ -98,7 +112,9 @@ function runAjv(
   if (!validate) throw new Error(`Unknown schema ref: ${ref}`)
   if (validate(value)) return true
   const source = sourceOf(lineOrSource)
-  diagnostics.push(...schemaDiagnostics(validate.errors ?? [], { ref, code, file, source }))
+  diagnostics.push(
+    ...schemaDiagnostics(validate.errors ?? [], { ref, code, file, source, defs: qlDefs() }),
+  )
   return false
 }
 

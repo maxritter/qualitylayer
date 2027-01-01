@@ -1,5 +1,6 @@
 import { edit } from "./card-edit.ts"
-import { getCard, required, validatePriority } from "./card-input.ts"
+import { getCard, required, validateLabel, validatePriority } from "./card-input.ts"
+import { answerCard, mergeCard, sortCard } from "./card-sort.ts"
 import { Conflict, type Ledger, record } from "./store.ts"
 import type { BoardAction, BoardCard } from "./types.ts"
 
@@ -15,6 +16,9 @@ const VERBS: Record<string, string> = {
   link: "Linked context to",
   unlink: "Removed context from",
   reorder: "Reordered",
+  sort: "Sorted",
+  answer: "Answered",
+  merge: "Merged",
 }
 
 function move(db: Ledger, c: BoardCard, index?: number) {
@@ -33,7 +37,7 @@ function restore(_db: Ledger, c: BoardCard) {
 
 function archive(db: Ledger, c: BoardCard) {
   if (c.task) throw Error("Return the scheduled card to Ideas before archiving.")
-  if (db.cards.some((x) => x.dependsOn === c.id && x.state !== "archived"))
+  if (db.cards.some((x) => x.dependsOn?.includes(c.id) && x.state !== "archived"))
     throw Error("Remove dependent links first.")
   c.state = "archived"
 }
@@ -59,7 +63,7 @@ function rank(_db: Ledger, c: BoardCard, a: BoardAction) {
   if (a.priority !== undefined) c.priority = validatePriority(a.priority)
 }
 
-const IN_PLACE = new Set(["create", "link", "unlink", "edit"])
+const IN_PLACE = new Set(["create", "link", "unlink", "edit", "sort", "answer"])
 const TRANSITIONS = new Map<string, (db: Ledger, c: BoardCard, a: BoardAction) => void>([
   ["restore", restore],
   ["archive", archive],
@@ -67,6 +71,7 @@ const TRANSITIONS = new Map<string, (db: Ledger, c: BoardCard, a: BoardAction) =
   ["retry", schedule],
   ["start", schedule],
   ["reorder", rank],
+  ["merge", mergeCard],
 ])
 
 export function transition(db: Ledger, c: BoardCard, a: BoardAction) {
@@ -75,12 +80,31 @@ export function transition(db: Ledger, c: BoardCard, a: BoardAction) {
   move(db, c, a.index)
 }
 
-/** Pauses or resumes new starts; false when the action is about one card. */
-function applyToBoard(db: Ledger, a: BoardAction, actor: string, at: number) {
-  if (a.op !== "pause" && a.op !== "resume") return false
-  db.paused = a.op === "pause"
-  record(db, actor, db.paused ? "Paused new starts" : "Resumed planning", at)
-  return true
+/** What an operation changes on the Board itself, with its line in the activity. */
+const BOARD_OPS = new Map<string, (db: Ledger, a: BoardAction) => string>([
+  ["pause", (db) => setPaused(db, true)],
+  ["resume", (db) => setPaused(db, false)],
+  [
+    "sort-new",
+    (db, a) => {
+      db.sortNew = a.sortNew === true
+      return `Turned sorting new ideas ${db.sortNew ? "on" : "off"}`
+    },
+  ],
+  [
+    "issue-label",
+    (db, a) => {
+      db.issueLabel = validateLabel(a.label ?? null)
+      return db.issueLabel
+        ? `Issues labelled ${db.issueLabel} become ideas`
+        : "Stopped reading issues"
+    },
+  ],
+])
+
+function setPaused(db: Ledger, paused: boolean) {
+  db.paused = paused
+  return paused ? "Paused new starts" : "Resumed planning"
 }
 
 export function newCard(db: Ledger, a: BoardAction, at: number): BoardCard {
@@ -116,14 +140,18 @@ function dropRepeatedRank(db: Ledger, c: BoardCard, a: BoardAction, actor: strin
 
 export function apply(db: Ledger, a: BoardAction, actor: string, at: number) {
   if (a.op === "create" && a.id) throw Error("Use edit to change an existing idea.")
-  if (applyToBoard(db, a, actor, at)) return
+  const wide = BOARD_OPS.get(a.op)
+  if (wide) return record(db, actor, wide(db, a), at)
   if (!IN_PLACE.has(a.op) && !TRANSITIONS.has(a.op))
     throw Error("Unknown board operation. Run qualitylayer board --help.")
   const fresh = !a.id && ["create", "start"].includes(a.op)
   const c = fresh ? newCard(db, a, at) : getCard(db, a.id)
   assertChangeable(db, c, a)
   if (fresh) db.cards.push(c)
-  if (!["restore", "archive", "retry", "reorder", "withdraw"].includes(a.op)) edit(db, c, a)
+  if (!["restore", "archive", "retry", "reorder", "withdraw", "merge"].includes(a.op))
+    edit(db, c, a)
+  if (a.op === "sort") sortCard(db, c, a, at)
+  if (a.op === "answer") answerCard(c, a)
   const tier = c.priority
   transition(db, c, a)
   // A drop into another tier says so: "Moved B-12 to High", not a plain reorder.

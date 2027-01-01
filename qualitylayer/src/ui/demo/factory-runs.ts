@@ -99,12 +99,82 @@ const DELIVERED: readonly (readonly [string, number, readonly (readonly [number,
   ],
 ]
 
+/** What went wrong on the way in the export: its checks and then its code review sent it back once. */
+const SENT_BACK: Readonly<Record<string, object>> = {
+  checks: {
+    stepId: "project-checks",
+    point: "suite",
+    outcome: "failed",
+    summary: "pnpm test: exit 1",
+    reason: "tests/export/dates.test.ts:18: Dates in the invoice export\n3 failed, 211 passed",
+    findings: [],
+  },
+  reviews: {
+    stepId: "code",
+    point: "review",
+    outcome: "failed",
+    summary: "1 finding",
+    findings: [
+      {
+        message: "An error in the middle leaves half a file.",
+        file: "src/export/invoices.ts",
+        startLine: 42,
+        severity: "high",
+      },
+    ],
+  },
+}
+
+/** The stages in the order they ran; a stage that failed sends the work to Implement and on again. */
+function visited(order: readonly string[], failing: readonly string[]): [string, boolean][] {
+  const ran: [string, boolean][] = []
+  let from = 0
+  for (const stage of failing) {
+    ran.push(...order.slice(from, order.indexOf(stage)).map((id): [string, boolean] => [id, false]))
+    ran.push([stage, true])
+    from = order.indexOf("implement")
+  }
+  return [...ran, ...order.slice(from).map((id): [string, boolean] => [id, false])]
+}
+
 function deliveredRun(
   [title, days, stages]: (typeof DELIVERED)[number],
   index: number,
 ): ResolvedFactoryRun {
   const spec = repoFactory("platform", "acme-delivery")?.spec ?? notFound("acme-delivery")
   const endedAt = NOW - days * 86_400_000
+  const order = spec.blueprint.stageOrder
+  const ran = visited(order, index === 0 ? ["checks", "reviews"] : [])
+  // A stage's time is shared by its rounds, so the run still takes what its stages do.
+  const attempts = ran.map(([stageId, failed], at) => {
+    const rounds = ran.filter(([id]) => id === stageId).length
+    const ms = ((stages[order.indexOf(stageId)]?.[0] ?? 0) * 60_000) / rounds
+    const ended = endedAt - (ran.length - 1 - at) * 60_000
+    return {
+      attemptId: `delivered-${index}-${at}`,
+      stageId,
+      stageLabel: spec.blueprint.stages[stageId]?.displayName ?? stageId,
+      status: failed ? "failed" : "passed",
+      startedAt: ended - ms,
+      endedAt: ended,
+      durationMs: ms,
+      resolvedAgent: stageId === "checks" ? null : stageId === "reviews" ? "codex" : "claude-code",
+      gates:
+        stageId === "verify"
+          ? [{ gateId: "final", state: "approved", decidedAt: ended, decidedBy: "app" }]
+          : [],
+      telemetry: { checkOutcomes: {} },
+      ...(failed
+        ? {
+            checkRecords: [SENT_BACK[stageId]],
+            transitionTaken: {
+              to: "implement",
+              fact: stageId === "checks" ? "suite.failed" : "reviews.blocking",
+            },
+          }
+        : {}),
+    }
+  })
   return {
     runId: `demo-run-delivered-${index}`,
     projectId: "platform",
@@ -121,15 +191,9 @@ function deliveredRun(
     createdAt: endedAt - 3 * 3_600_000,
     updatedAt: endedAt,
     trigger: { kind: "manual", by: "app" },
-    returnBudgetsUsed: index === 2 ? { implement: 1 } : {},
-    attempts: spec.blueprint.stageOrder.map((stageId, at) => ({
-      stageId,
-      durationMs: (stages[at]?.[0] ?? 0) * 60_000,
-      resolvedAgent: stageId === "checks" ? null : stageId === "reviews" ? "codex" : "claude-code",
-      telemetry: { checkOutcomes: {} },
-    })),
+    attempts,
     stageUsage: Object.fromEntries(
-      spec.blueprint.stageOrder.map((stageId, at) => [
+      order.map((stageId, at) => [
         stageId,
         { ms: (stages[at]?.[0] ?? 0) * 60_000, tokens: (stages[at]?.[1] ?? 0) * 1_000, cached: 0 },
       ]),

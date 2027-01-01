@@ -6,7 +6,6 @@ import {
   MonitorPlayIcon,
   PencilIcon,
   PlusIcon,
-  RefreshCwIcon,
   SquareTerminalIcon,
 } from "lucide-react"
 import { needsEnvironment } from "../../../core/factory-runtime/stage-map.ts"
@@ -181,69 +180,13 @@ function StageCard({ spec, drawn, runs, selectedStageId, highlighted, onSelectSt
   )
 }
 
-/** A stage inside another one: a click selects the stage that holds it. */
-function InnerStage({
-  stage,
-  spec,
-  selected,
-  onSelect,
-}: {
-  stage: FactoryStageDef
-  spec: FactorySpec
-  selected: boolean
-  onSelect: () => void
-}) {
-  const Icon = iconByName(stage.icon, surfaceIcon(stage.surface))
-  return (
-    <li>
-      <button type="button" className="fac-bp-node" aria-pressed={selected} onClick={onSelect}>
-        <div className="fac-bp-top">
-          <span className="fac-bp-ic" data-tone={surfaceTone(stage.surface)}>
-            <Icon size={14} aria-hidden="true" />
-          </span>
-          <span className="fac-bp-name">{stage.displayName}</span>
-        </div>
-        <StageLine stage={stage} />
-        <div className="fac-bp-sub">
-          <StageRunner stage={stage} spec={spec} />
-        </div>
-      </button>
-    </li>
-  )
-}
-
 export function BlueprintStage(props: StageProps) {
-  const { drawn, selectedStageId, onSelectStage } = props
-  const { id, stage, mark } = drawn
-  if (mark === "removed") return <RemovedStage stage={stage} />
-  const { scope } = stage
-  if (!scope)
-    return (
-      <li>
-        <StageCard {...props} />
-      </li>
-    )
-  return (
-    <li className="fac-bp-scope">
-      <span className="fac-bp-scope-label">
-        <RefreshCwIcon size={12} aria-hidden="true" />
-        <span>{stage.displayName} scope</span>
-      </span>
+  const { stage, mark } = props.drawn
+  return mark === "removed" ? (
+    <RemovedStage stage={stage} />
+  ) : (
+    <li>
       <StageCard {...props} />
-      <ol className="fac-bp-list">
-        {scope.stageOrder.map((childId) => {
-          const child = scope.stages[childId]
-          return child ? (
-            <InnerStage
-              key={childId}
-              stage={child}
-              spec={props.spec}
-              selected={selectedStageId === childId}
-              onSelect={() => onSelectStage(id)}
-            />
-          ) : null
-        })}
-      </ol>
     </li>
   )
 }

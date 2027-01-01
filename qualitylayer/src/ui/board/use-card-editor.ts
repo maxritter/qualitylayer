@@ -110,7 +110,7 @@ function planTiming(
   { agent, dependsOn, machine }: CardDraft,
   { selected, agents }: ReturnType<typeof useCardMachines>,
 ) {
-  return startTiming(board, agent, dependsOn || undefined, card?.id, {
+  return startTiming(board, agent, dependsOn, card?.id, {
     machine: machine || undefined,
     machineName: selected?.name ?? (machine || undefined),
     targetAgents: agents,

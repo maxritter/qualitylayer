@@ -5,17 +5,24 @@ import type { FactoryStageDef, ResolvedFactoryRun } from "../../factory-contract
 import type { Move } from "../next/moves.ts"
 import { holdingBlock } from "./found-block.ts"
 import { reviewLabel } from "./stage-reviews.ts"
+import { choicesOf, TO_WAY, wayLines } from "./ways.ts"
 
 /** What QualityLayer does itself in this stage, so the agent supplies no results. */
 export function stageWork(run: ResolvedFactoryRun, stage: FactoryStageDef): string[] {
   const suite = run.pinnedSpec.suites[stage.suite ?? ""]
   const reviews = (stage.parallel ?? []).flatMap((id) => run.pinnedSpec.reviews[id] ?? [])
+  const ways = choicesOf(stage.to)
   return [
     ...(suite
       ? [`Checks QualityLayer runs then: ${suite.steps.map((step) => step.id).join(", ")}.`]
       : []),
     ...(reviews.length > 0
       ? [`Fresh reviewers read it then: ${reviews.map(reviewLabel).join(", ")}.`]
+      : []),
+    ...(ways.length > 0
+      ? [
+          `After it the task takes one of these ways, which you name:\n${wayLines(run.pinnedSpec, ways)}`,
+        ]
       : []),
   ]
 }
@@ -26,7 +33,7 @@ export const saysResult = (stage: FactoryStageDef): boolean =>
 
 /** `done` for this very attempt: said twice, it never ends the stage after it. */
 export const doneCommand = (stage: FactoryStageDef, attemptId: string): string =>
-  `qualitylayer done --attempt ${attemptId}${saysResult(stage) ? " --output <file>" : ""}`
+  `qualitylayer done --attempt ${attemptId}${saysResult(stage) ? " --output <file>" : ""}${choicesOf(stage.to).length > 0 ? ` ${TO_WAY}` : ""}`
 
 /** Said wherever the command that ends a stage is named: the App shows that stage until then. */
 export const ONLY_THIS = "before you begin what comes after it (nothing else moves the task on)"

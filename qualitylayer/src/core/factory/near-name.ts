@@ -13,6 +13,12 @@ function distance(a: string, b: string): number {
   return row[b.length] ?? 0
 }
 
+/** ` Did you mean "x"?` behind a sentence that names a word nobody knows; empty when none is near. */
+export function didYouMean(word: string, from: readonly string[]): string {
+  const meant = near(word, from, word.length < 8 ? 2 : 3)
+  return meant === undefined ? "" : ` Did you mean "${meant}"?`
+}
+
 /** The name that was probably meant, at most `by` letters away; none for a short word. */
 export function near<T extends string>(
   word: string,

@@ -20,7 +20,7 @@ export function buildGates(
       ...given({ when: textOf(raw.when) }),
       prompt: String(raw.prompt ?? ""),
       outputs: String(raw.outputs ?? ""),
-      kind: (ext.kind as FactoryGateDef["kind"]) ?? "approve",
+      kind: (ext.kind as FactoryGateDef["kind"] | undefined) ?? "approve",
       final: ext.final === true,
       ...given({
         skipWhen: parseCondition(ext.skipWhen),

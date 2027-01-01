@@ -9,12 +9,12 @@ import type { StopFacts } from "../../../core/stop/types.ts"
 import type { FactoryReviewDef } from "../../../factory-contracts.ts"
 import type { TaskDetail } from "../../api.ts"
 import { personVerify } from "../../model.ts"
-import { checkReceiptOf, excusedChecks, failedChecks, projectCheckWords } from "../verify/checks.ts"
+import { checkReceiptOf } from "../verify/checks.ts"
 import { filledDetail, type StageItem, type StageItemDetail, type StageItemState } from "./items.ts"
 import type { FactoryPlace } from "./place.ts"
 import { reviewItems } from "./record-items.ts"
 import { checkItems } from "./suite-items.ts"
-import { applyProjectReceipt, collectVerifyActivity } from "./verify-activity.ts"
+import { collectVerifyActivity } from "./verify-activity.ts"
 
 /** Until version 17: a 16.0 task kept its fix round as a lane, which no row shows. */
 type Lane = Exclude<VerifyLaneId, "fix">
@@ -51,14 +51,6 @@ function lanesNow(task: TaskDetail) {
   const lanes = (task.verifyLanes ?? []).map((lane) =>
     !active && lane.state === "running" ? { ...lane, state: "done" as const } : { ...lane },
   )
-  const rows = task.verifyActivity?.projectChecks?.commands
-  if (active)
-    applyProjectReceipt(
-      lanes,
-      rows,
-      rows && failedChecks(rows) > 0 ? projectCheckWords(rows) : null,
-      excusedChecks(task),
-    )
   const activity = collectVerifyActivity(task, lanes, active)
   return { lanes: lanes.filter(isShown), activity }
 }
@@ -73,9 +65,11 @@ function laneItem(
   task: TaskDetail,
   activity: ReturnType<typeof collectVerifyActivity>,
 ): StageItem {
-  const receipt = lane.id === "checks" ? checkReceiptOf(task) : undefined
+  const ran = lane.id === "checks" && lane.state !== "waiting" ? checkReceiptOf(task) : undefined
   // A check the review opens with although it is red still shows red.
-  const stillRed = receipt?.commands.some(({ why }) => why !== undefined) === true
+  const stillRed = ran?.commands.some(({ why }) => why !== undefined) === true
+  // The commands are worth a look only where one of them did not pass.
+  const receipt = ran?.commands.every(({ outcome }) => outcome === "passed") ? undefined : ran
   const state = laneState(lane, stillRed)
   const at = state === "working" ? activity[lane.id] : undefined
   const result = lane.result === "" ? "" : withoutStateWord(lane.result)

@@ -9,7 +9,6 @@ workerDefaults:
 x-qualitylayer:
   profile: 1
   kind: task
-  category: Delivery
   icon: flame
   taskTypes: [bugfix]
   parameters:
@@ -48,7 +47,6 @@ x-qualitylayer:
       label: Code review
       mode: always
       worker: reviewer
-      isolation: auto
       required: true
       blocking: { severities: [critical, high] }
     security:
@@ -56,23 +54,15 @@ x-qualitylayer:
       label: Security review
       mode: auto
       worker: security-reviewer
-      isolation: auto
       required: true
       fallback: { otherwise: fresh-session }
       blocking: { severities: [critical, high] }
 
   pr:
     forge: github
-    requires:
-      suites: [pre-pr]
-      reviews: [code]
-      finalTree: true
     create: { gate: publish, confirm: per-run }
     merge: never
-    watch: { mode: true, wake: true }
-  triggers:
-    from: [new-task, board, issue-link]
-    localActivation: required
+    watch: { mode: true }
 
 blueprint:
   worker: lead
@@ -103,8 +93,6 @@ blueprint:
           x-qualitylayer: { fact: gate.skipped, gate: plan }
       x-qualitylayer:
         surface: plan
-        uses: ql/planner
-        questions: ask
         memory: auto
     implement:
       displayName: Implement
@@ -160,7 +148,4 @@ blueprint:
         surface: verify
         suite: pre-pr
         parallel: [code, security]
-        concurrency: { max: 2 }
         memory: { read: true, capture: true, maintain: true }
-        artifacts:
-          compare: { baseline: previous-round, modes: [before, after] }

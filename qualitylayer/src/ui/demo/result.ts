@@ -12,14 +12,14 @@ export const SCANS_CLEAR: LaneRow = {
   id: "scans",
   who: OURS,
   state: "done",
-  result: "nothing blocking",
+  result: "",
 }
 
-export const checksPassed = (files: number): LaneRow => ({
+export const checksPassed = (): LaneRow => ({
   id: "checks",
   who: OURS,
   state: "done",
-  result: `${files} test files pass`,
+  result: "",
 })
 
 export function resultOf(
@@ -35,7 +35,7 @@ export function resultOf(
     result: `${proven} of ${proof.length} results proven`,
   }
   return {
-    verifyLanes: [checksPassed(186), SCANS_CLEAR, ...(storyOf(id)?.reviewed ? [reviewer] : [])],
+    verifyLanes: [checksPassed(), SCANS_CLEAR, ...(storyOf(id)?.reviewed ? [reviewer] : [])],
     stops: {
       verify: stopView("verify", {
         gate: "final",

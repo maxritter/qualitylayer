@@ -357,30 +357,6 @@
   list-style: none;
 }
 
-.fac-bp-scope {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-  margin: 0 -14px;
-  padding: 30px 14px 14px;
-  border: 1px dashed var(--ql-border-strong);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--ql-bg) 55%, transparent);
-}
-
-.fac-bp-scope-label {
-  position: absolute;
-  top: 8px;
-  left: 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--ql-text-dim);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
 .fac-bp-node {
   position: relative;
   z-index: 1;
@@ -1441,6 +1417,37 @@
 .fac-draft-problems code {
   color: var(--ql-text-muted);
   font-size: 12px;
+}
+.fac-draft-allows {
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 13px;
+}
+.fac-draft-allows ul {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fac-draft-allows li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+.fac-draft-allows-icon {
+  flex: none;
+  align-self: center;
+  color: var(--ql-amber-ink);
+}
+.fac-draft-allows code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
 }
 .fac-bp-mark {
   display: inline-flex;

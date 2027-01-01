@@ -75,8 +75,9 @@ function reducerEvent(
   if (event !== "user_abandoned" && event !== "handed_back")
     return stageEvent(task, run, event, decidedBy)
   const { attempt } = standingOf(run)
-  return attempt
-    ? { type: "recovery.resolve", action: "cancel", attemptId: attempt.attemptId }
+  // One that still waits for the way into its first stage has no attempt yet.
+  return attempt || run.status === "starting"
+    ? { type: "recovery.resolve", action: "cancel", attemptId: attempt?.attemptId ?? "" }
     : null
 }
 

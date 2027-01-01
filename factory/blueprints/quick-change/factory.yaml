@@ -3,85 +3,26 @@ schemaVersion: "0.2.0"
 name: Quick change
 description: For a small change your agent makes on its own. It is built, checked and read by a fresh reviewer in the background, and stays on your computer.
 repositories: []
-workerDefaults:
-  model: ql/role
+workerDefaults: { model: ql/role }
 
 x-qualitylayer:
   profile: 1
-  kind: task
   runs: background
-  category: Delivery
   icon: zap
-
-  checks:
-    suites:
-      change:
-        label: Checks
-        steps:
-          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
-          - { use: betterleaks, mode: always, required: true, onFail: loop-to-implement, onUnavailable: warn }
-
   reviews:
-    code:
-      kind: code
-      label: Code review
-      mode: always
-      worker: reviewer
-      required: true
-      blocking: { severities: [critical, high] }
-
-  triggers:
-    from: [new-task]
-    localActivation: required
+    code: { kind: code, label: Code review, mode: always, worker: reviewer, required: true, blocking: { severities: [critical, high] } }
 
 blueprint:
   worker: lead
-  start:
-    to: change
+  start: { to: change }
   stages:
     change:
       displayName: Make the Change
       worker: lead
       prompt: { file: stages/change.md }
       outputs: The change with a test that fails without it, and what was decided on the way.
-      to: checks
+      to: end
       x-qualitylayer:
-        surface: stage
         icon: hammer
-        questions: "off"
-        memory: auto
-    checks:
-      displayName: Checks
-      worker: lead
-      prompt: { file: stages/checks.md }
-      outputs: The project's checks on the change.
-      to:
-        - stage: change
-          when: A check failed.
-          x-qualitylayer: { fact: suite.failed }
-        - stage: review
-          when: Every check passed.
-          x-qualitylayer: { fact: suite.passed }
-      x-qualitylayer:
-        surface: checks
-        runner: ql/local-shell
-        suite: change
-        loop: { maxRounds: 3, onBlocked: ask }
-        memory: "off"
-    review:
-      displayName: Fresh Review
-      worker: lead
-      prompt: { file: stages/review.md }
-      outputs: Verified findings with file, line and severity.
-      to:
-        - stage: change
-          when: A finding has to be fixed.
-          x-qualitylayer: { fact: reviews.blocking }
-        - stage: end
-          when: Nothing has to be fixed.
-          x-qualitylayer: { fact: reviews.clear }
-      x-qualitylayer:
-        surface: reviews
-        parallel: [code]
-        loop: { maxRounds: 2, onBlocked: ask }
-        memory: read-only
+        checks: [project-checks, betterleaks]
+        reviewed_by: [code]

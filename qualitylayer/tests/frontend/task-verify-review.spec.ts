@@ -13,22 +13,21 @@ async function openReview(page: Parameters<typeof openMoment>[0], moment = "veri
   await expect(page.locator(REVIEW).getByTestId("artifact-page-frame")).toBeVisible()
 }
 
-test("verify: the fact leads to the rows, and the checks open under them", async ({ page }) => {
+test("verify: the rows open under the page, and only a check that did not pass is said", async ({
+  page,
+}) => {
   await openReview(page)
   const review = page.locator(REVIEW)
   const facts = page.getByTestId("task-facts")
-  await facts.getByRole("button", { name: /7 of 7/ }).click()
   const proven = review.getByRole("button", { name: "How it was proven 7 of 7" })
-  await expect(proven).toBeInViewport()
   // What holds was agreed before: it stands behind its count.
   await expect(review.getByTestId("proof-rows")).toHaveCount(0)
   await proven.click()
   await expect(review.getByTestId("proof-rows").getByRole("listitem")).toHaveCount(7)
-  await expect(facts.getByRole("button")).toHaveCount(1)
-  const checks = await openFact(page, "stop-checks")
+  await expect(facts.getByRole("button")).toHaveCount(0)
+  await openReview(page, "verify-left")
+  const checks = await openFact(page, "stop-kept")
   await expect(checks.getByTestId("stage-list")).toBeVisible()
-  await page.getByRole("button", { name: /All checks/ }).click()
-  await expect(checks).toHaveCount(0)
 })
 
 test("verify: a screen shows what was built with the design a switch away", async ({ page }) => {

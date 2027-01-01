@@ -7,7 +7,7 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Warning, Tip, NextSteps } from "@site/src/components/kit";
 
-An **automation factory** (`kind: automation`) wakes on a schedule or when a pull request changes, on your computer and with your own CLI logins, while QualityLayer runs. Triggers are opt-in per machine (`localActivation: required`): pulling a factory from Git never starts background work.
+An **automation factory** (`kind: automation`) wakes on a schedule or when a pull request changes, on your computer and with your own CLI logins, while QualityLayer runs. Triggers are opt-in per machine: pulling a factory from Git never starts background work.
 
 ## Continuous automation without Tasks {#continuous}
 
@@ -17,7 +17,6 @@ With `dispatchMode: run-log`, each check that finds a change adds one run in the
 x-qualitylayer:
   kind: automation
   triggers:
-    localActivation: required
     dispatchMode: run-log
     repositories: [api-service, web-panel]       # local checkouts on this machine
     delta: { heads: true, comments: true, builds: true, approvals: true }
@@ -54,7 +53,6 @@ x-qualitylayer:
   kind: review
   runs: background
   triggers:
-    localActivation: required
     repositories: [acme/web]
     prPolicy:
       ownPrs: { push: auto, reply: auto, merge: when-approved }

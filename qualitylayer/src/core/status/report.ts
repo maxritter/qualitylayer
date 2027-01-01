@@ -76,13 +76,17 @@ const SURFACE_GROUPS: Partial<Record<StageSurface, TrackStage["group"]>> = {
 export function factoryTrackOf(run: ResolvedFactoryRun): TrackStage[] {
   const { stages, stageOrder } = run.pinnedSpec.blueprint
   let group: TrackStage["group"] = "Plan"
-  return stageOrder.flatMap((id) => {
+  const at = stageOrder.indexOf(run.executingStageId ?? "")
+  return stageOrder.flatMap((id, place) => {
     const stage = stages[id]
     if (!stage) return []
     // A stage of the factory's own stands with the step before it; first of all, with the Plan.
     group = SURFACE_GROUPS[stage.surface] ?? group
     const last = run.attempts.findLast((attempt) => attempt.stageId === id)
-    const over = ["passed", "skipped", "not-needed"].includes(last?.status ?? "")
+    // A way chosen past a stage leaves it behind: nobody does it any more.
+    const over = last
+      ? ["passed", "skipped", "not-needed"].includes(last.status)
+      : place < at || run.status === "completed"
     const now = run.executingStageId === id && run.status !== "completed"
     return [{ id, label: stage.displayName, group, state: now ? "now" : over ? "done" : "todo" }]
   })

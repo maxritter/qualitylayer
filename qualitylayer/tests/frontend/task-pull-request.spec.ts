@@ -39,7 +39,7 @@ async function sidebarRow(page: Page) {
 }
 
 test.describe("pr-open: approved, checks running", () => {
-  test("the header says where the request stands; its checks are closed rows, running ones first", async ({
+  test("the header says where the request stands; its checks still running are closed rows", async ({
     page,
   }) => {
     await openReview(page, "pr-open")
@@ -50,11 +50,9 @@ test.describe("pr-open: approved, checks running", () => {
     )
     await expect(page.locator(TURN)).toHaveCount(0)
     const rows = page.locator(LIST).getByTestId("stage-item")
-    await expect(rows).toHaveCount(4)
+    await expect(rows).toHaveCount(2)
     await expect(rows.nth(0)).toContainText("CI · macOS")
     await expect(rows.nth(0)).toContainText("running")
-    await expect(rows.nth(2)).toContainText("CI · Linux")
-    await expect(rows.nth(2)).toHaveAttribute("data-state", "done")
     await geometry(page)
     await contained(page, LIST)
     await showCost(page)

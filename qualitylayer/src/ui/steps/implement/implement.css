@@ -126,18 +126,10 @@
     color: var(--ql-text);
     font-size: 14px;
   }
-  .bp :is(.bp-said, .bp-helpers) {
-    display: grid;
-    gap: 8px;
-    margin-top: 16px;
-  }
-  .bp-said li {
+  .bp-now .bp-said {
     display: flex;
     gap: 12px;
-    color: var(--ql-text-muted);
-    font-size: 13.5px;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
+    margin-top: 6px;
   }
   .bp time {
     flex: none;
@@ -150,6 +142,9 @@
   /* The helpers share one box, two beside each other where there is room. */
   .bp-helpers {
     container: helpers / inline-size;
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
     padding: 9px 12px;
     border-radius: 8px;
     background: var(--ql-surface-2);
@@ -271,15 +266,8 @@
   }
 
   /* ── Cost so far ─────────────────────────────────────────── */
-  .bp-tokens {
-    margin-left: auto;
-    color: var(--ql-text-dim);
-    font: 12px var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
   .bp-total {
-    min-width: 64px;
+    margin-left: auto;
     color: var(--ql-text);
     font: 600 14px var(--font-mono);
     font-variant-numeric: tabular-nums;
@@ -299,13 +287,13 @@
     border-radius: 50%;
   }
   .bp-cost b {
-    min-width: 64px;
+    margin-left: auto;
     font: 12px var(--font-mono);
     font-variant-numeric: tabular-nums;
     text-align: right;
   }
 
-  /* ── What must hold ──────────────────────────────────────── */
+  /* ── A count that opens what it counts (stop/ProofRows.tsx) ── */
   .bp-count {
     display: inline-flex;
     align-items: baseline;
@@ -331,58 +319,6 @@
   }
   .bp-count[aria-expanded="true"] svg {
     transform: rotate(90deg);
-  }
-  .bp-bar {
-    display: flex;
-    gap: 3px;
-  }
-  .bp-bar i {
-    flex: 1;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--ql-border);
-  }
-  .bp-bar i[data-holds="true"] {
-    background: var(--ql-pass);
-  }
-  .bp-results button {
-    display: flex;
-    gap: 10px;
-    width: 100%;
-    padding: 4px 0;
-    border: 0;
-    background: none;
-    color: var(--ql-text-muted);
-    font: 13.5px / 20px var(--font-sans);
-    text-align: left;
-    cursor: pointer;
-  }
-  .bp-results button:hover {
-    color: var(--ql-text);
-  }
-  .bp-results button > span {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .bp-results button[aria-expanded="false"] > span {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-  .bp-results svg {
-    flex: none;
-    box-sizing: content-box;
-    width: 9px;
-    height: 9px;
-    padding: 6px 2.5px 0;
-    color: var(--ql-text-dim);
-  }
-  .bp-results li[data-holds="true"] svg {
-    width: 14px;
-    height: 14px;
-    padding: 3px 0 0;
-    color: var(--ql-pass);
   }
 
   /* ── What you approved ───────────────────────────────────── */
@@ -441,6 +377,9 @@
   .bp .sl-item[data-state] {
     background: none;
   }
+  .bp .sl-end {
+    flex-shrink: 1;
+  }
   .bp .sl-row {
     min-height: 36px;
     padding: 5px 8px 5px 0;
@@ -453,6 +392,7 @@
     width: 36px;
   }
   .bp .sl-title {
+    flex-shrink: 0;
     font-weight: 400;
   }
   .bp .sl-body {

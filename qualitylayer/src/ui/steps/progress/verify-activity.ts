@@ -2,9 +2,8 @@
 
 import type { VerifyLaneId } from "../../../core/flow.ts"
 import type { LaneRow } from "../../../core/pages/lanes.ts"
-import type { VerifyCheck } from "../../../core/verify-activity.ts"
 import type { TaskDetail } from "../../api.ts"
-import { executingCheck, projectCheckWords } from "../verify/checks.ts"
+import { executingCheck } from "../verify/checks.ts"
 
 /** What a reviewer or a check reports it is doing: the line, when, and when it began. */
 export type LaneActivity = { line: string; since?: number }
@@ -14,25 +13,6 @@ const laneOf = (id: string, role: string): VerifyLaneId | null => {
   if (/^s\d+-/.test(id) || role === "security") return "security"
   if (/^j\d+-/.test(id) || role === "judge") return "judge"
   return role === "review" ? "second" : null
-}
-
-export function applyProjectReceipt(
-  lanes: LaneRow[],
-  rows: readonly VerifyCheck[] | undefined,
-  failedResult: string | null,
-  excused: string | null,
-): void {
-  if (!rows?.length) return
-  const lane = lanes.find((row) => row.id === "checks")
-  if (lane && lane.state !== "waiting") return
-  const receipt: LaneRow = {
-    id: "checks",
-    who: "QualityLayer",
-    state: excused !== null || rows.every((row) => row.outcome === "passed") ? "done" : "fail",
-    result: excused ?? failedResult ?? projectCheckWords(rows),
-  }
-  if (lane) Object.assign(lane, receipt)
-  else lanes.push(receipt)
 }
 
 function applyHelperActivity(
@@ -67,9 +47,7 @@ export function collectVerifyActivity(
   if (check && active) {
     activity.checks = {
       line:
-        check.files.total !== null
-          ? `${check.files.done} of ${check.files.total} test files`
-          : `Check ${check.i} of ${check.of}`,
+        check.files.total !== null ? `${check.files.done} of ${check.files.total} test files` : "",
       since: check.started,
     }
     const row = lanes.find((entry) => entry.id === "checks")

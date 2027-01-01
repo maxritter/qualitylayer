@@ -13,7 +13,7 @@ The pages are the Workflow model's (`implement.html`; code `src/ui/steps/impleme
 
 ## Verify, while agents check
 
-The same look: what runs now ("Running the project's checks", "A fresh reviewer checks the change"), then the checks and reviewers, first what runs, then what waits, then what is done. Of what the agent said, the newest sentence leads and one earlier stands below. Beside them stand **What it must do** with how many results hold so far (*4 of 6 so far*: a reviewer may still say no), and the approved page.
+The same look: what runs now ("Running the project's checks", "A fresh reviewer checks the change"), then the checks and reviewers, first what runs, then what waits, then what is done. After a fix the checks that run again say so (*again on the new code*). Below them stands the approved page.
 
 ## What waits for the person
 

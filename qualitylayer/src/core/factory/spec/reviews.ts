@@ -6,7 +6,6 @@ import type {
   FindingSeverity,
   WhenCondition,
 } from "../../../factory-contracts.ts"
-import { parseDurationSeconds } from "../components/manifest.ts"
 import {
   type Fields,
   flagOf,
@@ -50,7 +49,6 @@ function blockingSeveritiesOf(raw: unknown): FindingSeverity[] | undefined {
 
 function buildReview(id: string, raw: Fields): FactoryReviewDef {
   const kind = kindOf(raw)
-  const timeout = textOf(raw.timeout)
   return {
     id,
     kind,
@@ -65,7 +63,6 @@ function buildReview(id: string, raw: Fields): FactoryReviewDef {
       uses: (textOf(raw.uses) as FactoryRoleId | undefined) ?? paramRefOf(raw.uses),
       briefFile: textOf(recordOrEmpty(raw.brief).file) || undefined,
     }),
-    isolation: oneOf(raw.isolation, ["read-only-worktree", "read-only-copy"] as const) ?? "auto",
     familyConstraint: familyConstraintOf(raw, kind),
     fallbackOtherwise:
       oneOf(recordOrEmpty(raw.fallback).otherwise, ["not-run", "block"] as const) ??
@@ -74,10 +71,7 @@ function buildReview(id: string, raw: Fields): FactoryReviewDef {
     writes: writesOf(raw, kind),
     ...given({ blockingSeverities: blockingSeveritiesOf(raw.blocking) }),
     recheck: raw.recheck === "full" ? "full" : "failed-only",
-    ...given({
-      timeoutSeconds: timeout === undefined ? undefined : parseDurationSeconds(timeout),
-      needs: oneOf(raw.needs, ["environment"] as const),
-    }),
+    ...given({ needs: oneOf(raw.needs, ["environment"] as const) }),
   }
 }
 

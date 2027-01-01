@@ -24,11 +24,9 @@ function stageText(spec: FactorySpec, stage: FactoryStageDef): string {
   ])
 }
 
-/** The instruction files a stage reads, with those of the stages inside it. */
-const promptFiles = (stage: FactoryStageDef): string[] => [
-  ...(stage.promptFile ? [stage.promptFile] : []),
-  ...Object.values(stage.scope?.stages ?? {}).flatMap(promptFiles),
-]
+/** The instruction file a stage reads. */
+const promptFiles = (stage: FactoryStageDef): string[] =>
+  stage.promptFile ? [stage.promptFile] : []
 
 /** A way on to a stage that came or went is that stage's change, not this one's. */
 const waysOn = (edges: readonly FactoryEdgeDef[], kept: (id: string) => boolean) =>

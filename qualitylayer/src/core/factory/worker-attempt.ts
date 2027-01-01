@@ -15,7 +15,6 @@ export type Staffing = {
   available: ReadonlySet<NativeAgent>
   localRoleMaps: Readonly<Record<string, { agent: string; model?: string; effort?: string }>>
   factoryId: string
-  factoryPermissionMax: PermissionCeiling | undefined
 }
 
 /** One worker, and what an agent has to meet to run it. */

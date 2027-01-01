@@ -11,8 +11,6 @@ x-qualitylayer:
   profile: 1
   kind: task
   taskTypes: [feature, bugfix]
-  workspace:
-    mode: launch-choice     # checkout, branch or worktree, picked on the start card
   # One parameter per Section B control. The App's toggles, a launch parameter (`--param`), the
   # personal overlay (~/.qualitylayer/factories/standard.override.yaml) and an agent all set these keys.
   parameters:
@@ -207,16 +205,7 @@ x-qualitylayer:
     mode: { param: pullRequest }
     create: { gate: publish, confirm: per-run }
     merge: never
-    autoMerge: never
-    watch: { mode: { param: pullRequestWatch }, wake: true }
-  jira:
-    read: on-link
-    writeBack:
-      mode: manual
-      include: [summary, decisions, acceptance, release-note, pr-link]
-  triggers:
-    from: [new-task, board, issue-link]
-    localActivation: required
+    watch: { mode: { param: pullRequestWatch } }
 
 blueprint:
   worker: lead
@@ -247,12 +236,8 @@ blueprint:
           x-qualitylayer: { fact: gate.skipped, gate: plan }
       x-qualitylayer:
         surface: plan
-        uses: ql/planner
-        questions: ask
         memory: auto
         parallel: [second-opinion]
-        artifacts:
-          expect: { interface: when-ui, diagrams: when-cross-part }
     implement:
       displayName: Implement
       worker: lead
@@ -293,7 +278,5 @@ blueprint:
         surface: verify
         suite: verify
         parallel: [security, independent, second-opinion]
-        loop: { maxRounds: null, onBlocked: handback }
+        loop: { maxRounds: null }
         memory: auto
-        artifacts:
-          compare: { baseline: approved-design, modes: [before, split, side-by-side, after] }

@@ -39,8 +39,13 @@ function usePage(file: string | null): string | null {
   return page !== null && page.file === file ? page.html : null
 }
 
+/** Without a page it would only be a second way to the Plan, which has its tab. */
 export function ApprovedPage({ task }: { task: TaskDetail }) {
   const html = usePage(planPage(task))
+  return html === null ? null : <Approved task={task} html={html} />
+}
+
+function Approved({ task, html }: { task: TaskDetail; html: string }) {
   const theme = useContext(ArtifactHost)?.theme
   const box = useRef<HTMLAnchorElement>(null)
   const worn = usePageLook(box)
@@ -61,11 +66,10 @@ export function ApprovedPage({ task }: { task: TaskDetail }) {
       <a
         ref={box}
         className="bp-plan"
-        data-page={html !== null}
         data-testid="build-approved"
         href={routeHash({ view: "task", id: task.id, doc: stepView(task, "plan") })}
       >
-        {html !== null && worn !== null && width > 0 ? (
+        {worn !== null && width > 0 ? (
           <span
             className="bp-page"
             style={{ height: (width * Math.min(height, PAGE.height)) / PAGE.width }}

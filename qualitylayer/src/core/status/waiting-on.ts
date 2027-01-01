@@ -48,7 +48,7 @@ const waiting = (
 
 async function agentsHaveIt(ctx: Ctx, task: Task, session: Session | null): Promise<boolean> {
   const mode = (await readVerifyMode(ctx, task)) ?? undefined
-  if (mode === "rechecking") return recheckRuns(ctx, task, session)
+  if (mode === "rechecking" || mode === "yours") return recheckRuns(ctx, task, session)
   return isAutonomousBuildStage(task.stage, mode)
 }
 

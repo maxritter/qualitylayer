@@ -5,7 +5,7 @@ import type {
   ModeInput,
   ParamCondition,
 } from "../../../factory-contracts.ts"
-import { extensionOf, given, paramRefOf, textOf } from "../document-values.ts"
+import { extensionOf, given, listOf, paramRefOf, textOf } from "../document-values.ts"
 import { isRecord } from "../plain-record.ts"
 import type { ParsedYamlDocument } from "../yaml-cst.ts"
 import { yamlSpanAt } from "../yaml-position.ts"
@@ -34,20 +34,27 @@ export function parseEdges(
   baseSegments: readonly (string | number)[],
 ): FactoryEdgeDef[] {
   if (typeof rawTo === "string") return [{ stage: rawTo }]
-  if (!Array.isArray(rawTo)) return []
-  return rawTo.flatMap((entry, idx) => {
-    if (!isRecord(entry) || typeof entry.stage !== "string") return []
-    const ext = extensionOf(entry)
-    return [
-      {
-        stage: entry.stage,
-        ...given({
-          when: textOf(entry.when),
-          fact: textOf(ext.fact) as DeterministicEdgeFact | undefined,
-          gate: textOf(ext.gate),
-          span: yamlSpanAt(parsedDoc, [...baseSegments, idx], "factory.yaml"),
-        }),
-      },
-    ]
+  const ways = listOf(rawTo).flatMap((entry, idx) =>
+    isRecord(entry) && typeof entry.stage === "string"
+      ? [{ entry, stage: entry.stage, idx, ext: extensionOf(entry) }]
+      : [],
+  )
+  const inWords = ways.filter(({ ext }) => ext.fact === undefined).length
+  return ways.map(({ entry, stage, idx, ext }) => {
+    const isWorded = ext.fact === undefined
+    return {
+      stage,
+      ...given({
+        when: textOf(entry.when),
+        // One way in words is simply the way on; with several, whoever ends the stage names one.
+        fact:
+          isWorded && inWords === 1
+            ? ("always" as const)
+            : (textOf(ext.fact) as DeterministicEdgeFact | undefined),
+        gate: textOf(ext.gate),
+        choice: isWorded && inWords > 1 ? (true as const) : undefined,
+        span: yamlSpanAt(parsedDoc, [...baseSegments, idx], "factory.yaml"),
+      }),
+    }
   })
 }

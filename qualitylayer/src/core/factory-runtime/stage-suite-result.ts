@@ -14,7 +14,7 @@ import { leftNow } from "../done/left-open.ts"
 import { type Missing, refused } from "../next/refusal.ts"
 import { quotedBlock } from "../quoted.ts"
 import type { Task } from "../task/store.ts"
-import { computeCandidateProofDigest } from "./candidate-digest.ts"
+import { taskCandidate } from "./candidate-digest.ts"
 import { changedLine, foundBlock } from "./found-block.ts"
 import type { SuiteFact } from "./reducer.ts"
 import { settledCheck } from "./settled.ts"
@@ -113,7 +113,7 @@ export async function suiteResult(
   notRun: string | undefined,
 ): Promise<Result<StageResult>> {
   const { run, stage } = at
-  const candidate = await computeCandidateProofDigest(ctx, task.repoRoot)
+  const { digest: candidate } = await taskCandidate(ctx, task)
   if (!stage.suite) return ok({ records: [], candidate, fact: "suite.passed" })
   // Results that stand on this very code are not run twice; a red or held one is.
   const inputs = await suiteInputs(ctx, task, run, stage)

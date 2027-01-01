@@ -6,6 +6,7 @@
 import { type Ctx, ok, type Result } from "../ctx.ts"
 import { ciParityWarning } from "./ci-parity.ts"
 import { skippedPageText } from "./factory/page-files.ts"
+import { unprotectedLines } from "./factory/retired-keys.ts"
 import { backgroundEnd } from "./factory-runtime/background.ts"
 import { factoryStageCompass } from "./factory-runtime/stage-compass.ts"
 import { pinnedRunOf } from "./factory-runtime/stage-text.ts"
@@ -114,13 +115,16 @@ export async function onTask(
   return finish(ctx, task.data, verb, await act(task.data, repo.data))
 }
 
-/** A start's reply with the shared pages an error kept from applying, for the agent to pass on. */
+/** A start's reply with what of its factory does not count: a page with an error, a limit nobody holds. */
 async function withSkippedPages(ctx: Ctx, repo: RepoRef, started: Replied): Reply {
   if (!started.ok) return started
   const task = await loadTask(ctx, repo, String(started.data.task))
-  const skipped = (task && (await pinnedRunOf(ctx, task))?.skippedPages) ?? []
-  if (skipped.length === 0) return started
-  const warnings = skipped.map(skippedPageText)
+  const run = task && (await pinnedRunOf(ctx, task))
+  const warnings = [
+    ...(run?.skippedPages ?? []).map(skippedPageText),
+    ...unprotectedLines(run?.pinnedSpec.diagnostics ?? []),
+  ]
+  if (warnings.length === 0) return started
   const { instructions } = started.data
   return ok({
     ...started.data,

@@ -120,8 +120,8 @@ A file for `board create --from` is a YAML or JSON list of up to 50 ideas, in th
 | Start the build | `build start --agent <id>` in its own session, or `--fresh` for the task's Builder |
 | Options for both | `--model` · `--effort` · `--branch <name>` or `--worktree[=<name>]` · `--attach <file>`; a build also takes `--workers <model>` |
 | Schedule a build | `build schedule <task> --at <ISO time>` with the same options. Replacing a saved schedule needs your words too. It starts while QualityLayer runs on this computer |
-| Saved schedules | `build schedules` · `build reschedule <task> --at <ISO time>` **\*** · `build start-now\|unschedule <task>` **\*** |
-| Agent sessions | `sessions list [--all]` · `sessions stop <id>` **\*** · `sessions stop --idle` **\*** · `sessions resume <id>` **\*** · `sessions set <id> --model <id> --effort <level>` **\*** |
+| Saved schedules | `build schedules` · `build reschedule <task> --at <ISO time>` **\*** · `build start-now\|unschedule <task>` **\***. One your agent set itself it changes without your words |
+| Agent sessions | `sessions list [--all]` · `sessions stop <id>` **\*** · `sessions stop --idle` **\*** · `sessions resume <id>` **\*** · `sessions set <id> --model <id> --effort <level>` **\***. One your agent started itself it stops or resumes without your words |
 | Message a session | `sessions send <id>` **\*** passes on whole sentences of yours, unchanged, but never an approval. A busy session gets them when its turn ends |
 
 **App and setup**
@@ -158,7 +158,7 @@ The colour theme, task rows and the agent terminal's look change only in the App
 | --- | --- |
 | Any time | `next` shows where the task is and what can be done now · `task takeover [<task>]` goes on with a task in this session |
 | Planning | `task start` · `gate open plan` · `gate wait` · `plan amend` · `plan export` |
-| Questions | `question ask` · `question poll` · `question show` · `question answered` · `inbox` |
+| Questions | `question ask` · `question poll` · `question show` · `question answered` · `inbox`. An answer you give in another chat counts when your words name the task |
 | Building | `progress "<line>"` says what is being done · `evidence add --point <n> -- <command>` runs a command and keeps its result as the proof of that Done means sentence · `evidence shot` takes a picture |
 | Finishing | `done` runs the project checks, scans and reviews the change needs, then says what is missing or opens your review · `done --leave "<id>" --why "<why>"` leaves one open, and your review says so; several findings with one reason stand in one call, with commas between · `done --fixed "<id>"` takes that back once it is fixed, and whoever found it reads it again |
 | Reviewers | `verdict <review> [--file <path>]` hands in a reviewer's answer · `review ask [--file <path>]` · `review findings` · `review finding <id> --adopt \| --dismiss "<reason>"` |
@@ -230,10 +230,11 @@ Edits take `--if-match <revision>` from `artifact inspect` or `artifact library 
 | `factory defaults get\|set <key>=<value>…\|reset [--project <path>]` | Read or change Standard's defaults for you or one project |
 | `factory default-for <global\|project> <ref\|default>` | Choose the factory **New task** starts with; `default` takes the choice back |
 | `factory triggers [<ref>]` · `factory triggers on <ref> <id>` **\*** · `factory triggers off <ref> <id>` · `factory triggers try <ref> <id> [--event <file>]` | Show a factory's [triggers](../factories/triggers.mdx) on this computer and their last run, switch one on or off, or try it without changes. To switch one on, your words name the trigger; one that [acts by itself](../factories/triggers.mdx#act) first shows what it does, and any yes after that counts |
-| `factory draft show\|save\|discard <ref>` | Read, save or discard the draft an agent made in the App. When the factory changed meanwhile, save with `--merged` or, on your words, `--over` |
+| `factory draft begin\|show\|save\|discard <ref>` | Change a factory in a draft: `begin` names its folder. Saving takes your words where an approval or a review goes. When the factory changed meanwhile, save with `--merged` or, on your words, `--over`. An agent discards its own draft without your words |
+| `factory plan <ref>` | What the draft newly allows, such as a way past an approval, a new command or an event that starts it. Without a draft: what your files allow beside the last commit |
 | `task start "<request>" --param <key>=<value>` | Set one of the factory's settings for this task only, such as `--param scanSecrets=false` |
 | `factory runs [ref] [--all-repos]` | List factory runs here or in every repository |
-| `factory validate [id\|path] [--json]` | Validate OFS v0.2.0 and Profile v1 rules with line-level hints |
+| `factory validate [id\|path] [--draft] [--json]` | Validate OFS v0.2.0 and Profile v1 rules with line-level hints |
 | `factory schema [name \| --list]` | Print a pinned JSON Schema bundled with the binary |
 | `factory init <name> [--template <blueprint>] [--extends \| --mode overlay\|custom\|eject] [--personal] [--force]` | Start from a built-in blueprint. Without a template you get Standard; `--personal` makes it [yours, for every repository](../factories/authoring.mdx#personal) |
 | `factory inspect <id>` · `factory copy\|eject <id> [--as <name>] [--personal]` | Inspect a factory or copy it into `.qualitylayer/factories/`, with `--personal` into yours |
@@ -247,7 +248,7 @@ Edits take `--if-match <revision>` from `artifact inspect` or `artifact library 
 | `gate decide approve --asked "<your words>"` · `gate decide changes "<remark>" --asked "<your words>"` | Record what you decided in the chat: on the Plan, a factory's own stage, the result, or a change made after you approved it. [Any words of yours count](../work-in-your-agent.mdx#own-words). If you asked for a change of the Plan and approved it in one message, `--changed "<what changed>"` says what the agent changed for it |
 | `factory retry [<task>] [--back] --asked "<your words>"` | Run a stage again after its last fix round, or with `--back` fix once more |
 | `environment up [--folder <part>=<path>]...` · `status` · `down` | Start the [running product](../factories/authoring.mdx#environment) the task's factory declares, on the code in this checkout; show its addresses; stop it |
-| `done [--attempt <id>] [--output <file>] [--not-run "<why>"]` | End a factory's own stage. QualityLayer runs its checks and hands out its reviews; `--not-run` goes on without a required check that cannot run, recorded as not run |
+| `done [--to <stage> --why "<why>"] [--attempt <id>] [--output <file>] [--not-run "<why>"]` | End a factory's own stage. `--to` names the way on where the factory has several. QualityLayer runs its checks and hands out its reviews; `--not-run` goes on without a required check that cannot run, recorded as not run |
 
 **[Building blocks](../factories/components.mdx)**
 

@@ -126,18 +126,35 @@ export async function resolvePinnedComponent(
   return own || resolveComponent(ctx, checkoutRoot, scope, ref)
 }
 
+/** What every worker is told of the factory's skills: each by what it is for, to open when it is. */
+function skillLines({ skills = [], relDir }: FactorySpec): string {
+  if (skills.length === 0) return ""
+  return [
+    "This factory has know-how of its own. Open a file when your work is what it is for:",
+    ...skills.map(
+      ({ name, description, file }) => `- ${name}: ${description} (\`${relDir}/${file}\`)`,
+    ),
+  ].join("\n")
+}
+
+/** The texts a run keeps. `files` are the factory's, with those it inherits. */
 export async function pinnedTextsOf(
   ctx: Ctx,
   checkoutRoot: string,
   scope: ComponentScope,
   spec: FactorySpec,
-  rawFiles: Readonly<Record<string, RawTreeFile>>,
+  files: Readonly<Record<string, RawTreeFile>>,
 ): Promise<Record<string, string>> {
   const texts: Record<string, string> = {}
   for (const path of namedFiles(spec)) {
-    const file = rawFiles[path]
+    const file = files[path]
     if (file && !addsNothing(spec, path, file)) texts[path] = bodyOf(file.content)
   }
+  const own = Object.entries(files).filter(([path]) => /^(?:scripts|skills)\//.test(path))
+  for (const [path, { content }] of own) texts[path] = content
+  const know = skillLines(spec)
+  for (const { instructionsFile } of know === "" ? [] : Object.values(spec.workers))
+    texts[instructionsFile] = [texts[instructionsFile], know].filter(Boolean).join("\n\n")
   for (const ref of namedComponents(spec)) {
     const component = await resolvePinnedComponent(ctx, checkoutRoot, scope, spec, ref)
     if (component) texts[ref] = componentText(component)

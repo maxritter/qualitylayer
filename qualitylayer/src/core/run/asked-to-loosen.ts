@@ -5,6 +5,7 @@
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import type { FactorySpec, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import type { Config } from "../config-values.ts"
+import { pathsWithApprovals } from "../factory/allowed-facts.ts"
 import { harmonize, standardFromSettings } from "../factory/overlay-defaults.ts"
 import { chosenParameters } from "../factory/task-settings.ts"
 import type { GateMode } from "../flow.ts"
@@ -98,8 +99,18 @@ const approvalsIn = ({ pinnedSpec, parameters }: ResolvedFactoryRun) =>
 const skippedBy = (run: ResolvedFactoryRun): string[] =>
   approvalsIn(run).flatMap(({ name, skipped }) => (skipped ? [name] : []))
 
-const asks = (run: ResolvedFactoryRun): number =>
-  run.pinnedSpec.background ? 0 : approvalsIn(run).filter(({ skipped }) => !skipped).length
+/** How often a run stops for the person at the least: on the way through the factory that asks them least. */
+function asks({ pinnedSpec, parameters }: ResolvedFactoryRun): number {
+  const chosen = Object.entries(pinnedSpec.parameters).map(([id, def]) => [
+    id,
+    { ...def, default: parameters[id]?.value ?? def.default },
+  ])
+  const spec = {
+    ...pinnedSpec,
+    parameters: Object.fromEntries(chosen) as FactorySpec["parameters"],
+  }
+  return Math.min(...pathsWithApprovals(spec).map(({ approvals }) => approvals.length))
+}
 
 /**
  * What the person gives up when `run` takes the place of the factory their tasks start with: nothing

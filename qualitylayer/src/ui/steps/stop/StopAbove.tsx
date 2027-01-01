@@ -55,7 +55,7 @@ export function StopAbove({
     (surface === "verify" && !approved && resultNow(task, view, now))
   return (
     <>
-      {lead ? <WorkLead at={lead} now={now} /> : null}
+      {lead ? <WorkLead at={lead} /> : null}
       {surface === "plan" || surface === "verify" ? (
         <SkippedPageNote task={task} surface={surface} />
       ) : null}

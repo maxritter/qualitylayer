@@ -27,7 +27,9 @@ async function recordToolCall(
   phase: "start" | "end",
 ): Promise<HookSaid> {
   const tool = str(payload.tool_name)
-  const { own, ...waiting } = ownCall(tool, payload.tool_input)
+  const picker = isPickerTool(tool)
+  const { own, ...waits } = ownCall(tool, payload.tool_input)
+  const waiting = picker ? { waits: "answer" as const } : waits
   const said = toolWords(tool, payload.tool_input, phase)
   const call = safeName(str(payload.tool_use_id))
   if (phase === "end" && call !== "") await ctx.fs.remove(join(dir, "open", `${call}.json`))
@@ -37,7 +39,7 @@ async function recordToolCall(
       at: now,
       words: own ? "Waiting" : said.now,
       ...waiting,
-      ...(isPickerTool(tool) ? { picker: true } : {}),
+      ...(picker ? { picker } : {}),
     } satisfies OpenTool)
   }
   if (!own) return { words: said.hook, ...waiting }

@@ -1,5 +1,4 @@
 import { ownStageName } from "../core/factory-runtime/stage-hold.ts"
-import { drawsPage } from "../core/stop/drawing.ts"
 import type { Status, StatusInput, StatusMaker } from "./live-status.ts"
 import { agentsAtWork } from "./live-status.ts"
 import { notesWorking, personVerify } from "./model.ts"
@@ -33,7 +32,7 @@ function stageWords(task: StatusInput): string {
 }
 
 export function workingStatus(task: StatusInput, now: number, make: StatusMaker): Status {
-  const words = drawsPage(task, now) ? "Drawing the page" : stageWords(task)
+  const words = stageWords(task)
   const agents = agentsAtWork(task, now)
   return make({
     state: "working",

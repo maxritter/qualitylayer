@@ -3,7 +3,6 @@
 
 import type { ProofRow } from "../../../core/stop/types.ts"
 import type { DocSections, TaskDetail } from "../../api.ts"
-import { agentInfo } from "../../model-core.ts"
 import { bodyOf } from "../../step-page/sections.ts"
 import { reviewOf } from "../plan/plan-reviews.ts"
 import type { StageView } from "../stage-view.ts"
@@ -14,7 +13,6 @@ import { ScreensLine } from "./ScreensLine.tsx"
 import {
   AmendsLine,
   CommentsLine,
-  DecidedLine,
   OriginalLine,
   SecondOpinionLine,
   UnsentLine,
@@ -46,14 +44,14 @@ export function StopPageLines({
 }: {
   stop: Pick<
     StopPageProps,
-    "task" | "view" | "document" | "sections" | "decided" | "live" | "api" | "reload" | "revisions"
+    "task" | "view" | "document" | "sections" | "live" | "api" | "reload" | "revisions"
   >
   proof: readonly ProofRow[]
   comments: ReturnType<typeof useStopComments>
   drawn: DrawnPageHandle | null
   working: boolean
 }) {
-  const { task, view, document, sections, decided, live, api, reload, revisions } = stop
+  const { task, view, document, sections, live, api, reload, revisions } = stop
   const { surface } = view
   const editor = drawn?.editor ?? null
   return (
@@ -67,12 +65,6 @@ export function StopPageLines({
       <AmendsLine amends={amendsOf(task, surface)} />
       <SecondOpinionLine {...secondOpinion(task, surface === "plan" ? sections : null, working)} />
       {view.stop?.page ? null : revisions}
-      <DecidedLine
-        rows={decided}
-        taskId={task.id}
-        who={agentInfo(task.session?.agent).name}
-        live={live}
-      />
       {surface === "verify" ? (
         <ScreensLine
           taskId={task.id}

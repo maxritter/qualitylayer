@@ -1,24 +1,28 @@
 // The draft an agent changes when a person asks for a change to a factory. It lies in QualityLayer's
 // home, so the repository holds nothing of it until Save, and Discard removes it whole:
 //   projects/<id>/factory-drafts/<checkout>-<factory>/base.json        the files as the draft began
+//   projects/<id>/factory-drafts/<checkout>-<factory>/begun.json       when, and the agent session that began it
 //   projects/<id>/factory-drafts/<checkout>-<factory>/<factory>/…      the working copy
 import { dirname, join, relative } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type {
-  FactoryDiagnostic,
   FactoryDraftFile,
   FactoryDraftSaved,
   FactoryDraftState,
   FactorySpec,
 } from "../../factory-contracts.ts"
+import type { NativeAgent } from "../agents/ids.ts"
 import { byCode } from "../code-order.ts"
 import { assertSafeRuntimeId, resolveContainedPath } from "../factory-runtime/paths.ts"
 import { projectRuntimeDir } from "../paths.ts"
 import type { RunPurpose } from "../run/contracts.ts"
+import { lastAccepted } from "./accepted.ts"
+import { type Allowed, allowedBy, type Definition } from "./allowed.ts"
 import { type RawTreeFile, readTreeFilesSafe } from "./components/digest.ts"
+import { loadFactoryForCheckout } from "./discovery.ts"
 import { findFactoryFolder, repositoryFolder } from "./personal.ts"
 import { personalDir } from "./personal-dir.ts"
-import { validateFactoryFiles } from "./validator.ts"
+import { type ValidatedFactory, validateFactoryFiles } from "./validator.ts"
 
 export type DraftPlace = { projectId: string; checkoutId: string; root: string }
 type Files = Record<string, RawTreeFile>
@@ -100,11 +104,30 @@ async function standOnLive(ctx: Ctx, place: DraftPlace, factory: string, draft: 
   await keepBase(ctx, draft.holder, live)
 }
 
+/** When a draft began, and the session outside the App's own that began it. */
+export type DraftBegun = { at: number; by: { agent: NativeAgent; session: string } | null }
+
+const begunPath = (holder: string) => join(holder, "begun.json")
+
+/** Null without a draft, and for one from before 16.3. */
+export async function draftBegun(
+  ctx: Ctx,
+  place: DraftPlace,
+  factory: string,
+): Promise<DraftBegun | null> {
+  try {
+    return JSON.parse(await ctx.fs.readFile(begunPath(holderOf(ctx, place, factory))))
+  } catch {
+    return null
+  }
+}
+
 /** The folder an agent works in: the draft that is there, or the live files when none has changes. */
 export async function beginFactoryDraft(
   ctx: Ctx,
   place: DraftPlace,
   factory: string,
+  by: DraftBegun["by"] = null,
 ): Promise<string> {
   const open = await openDraft(ctx, place, factory)
   if (open && open.files.length > 0) return open.folder
@@ -114,6 +137,8 @@ export async function beginFactoryDraft(
     // Without its record, whatever lies there belongs to a draft that was discarded.
     await ctx.fs.remove(holder)
     await ctx.fs.mkdir(folder)
+    const begun: DraftBegun = { at: ctx.clock.now(), by }
+    await ctx.fs.atomicWrite(begunPath(holder), `${JSON.stringify(begun)}\n`)
   }
   await standOnLive(ctx, place, factory, open ?? { holder, folder, base: {}, now: {}, files: [] })
   return folder
@@ -154,7 +179,7 @@ async function validateDraft(
   place: DraftPlace,
   factory: string,
   now: Files,
-): Promise<{ valid: boolean; diagnostics: FactoryDiagnostic[]; spec: FactorySpec }> {
+): Promise<ValidatedFactory> {
   const { relDir } = await liveFolder(ctx, place, factory)
   return validateFactoryFiles({
     id: factory,
@@ -174,7 +199,28 @@ async function validateDraft(
   })
 }
 
-/** What the draft holds now; null without one. */
+/** A factory as it was read, ready to be compared. */
+export const definitionOf = ({
+  spec,
+  files,
+}: Pick<ValidatedFactory, "spec" | "files">): Definition => ({
+  spec,
+  files: Object.fromEntries(Object.entries(files).map(([path, { sha256 }]) => [path, sha256])),
+})
+
+/** The factory as it lies here; one with a mistake cannot be compared, so the last accepted one stands in. */
+export async function liveDefinition(
+  ctx: Ctx,
+  place: DraftPlace,
+  factory: string,
+): Promise<Parameters<typeof allowedBy>[0]> {
+  const ref = { ...place, factoryId: factory }
+  const live = await loadFactoryForCheckout(ctx, place.root, ref).catch(() => null)
+  if (live?.spec.valid) return definitionOf(live)
+  return place.projectId === "" ? null : lastAccepted(ctx, ref)
+}
+
+/** What the draft holds now, and what it allows that the factory does not; null without one. */
 export async function readFactoryDraft(
   ctx: Ctx,
   place: DraftPlace,
@@ -182,12 +228,14 @@ export async function readFactoryDraft(
 ): Promise<FactoryDraftState | null> {
   const draft = await openDraft(ctx, place, factory)
   if (!draft) return null
-  const { valid, diagnostics, spec } = await validateDraft(ctx, place, factory, draft.now)
+  const read = await validateDraft(ctx, place, factory, draft.now)
+  const { valid, diagnostics, spec } = read
+  const live = valid ? await liveDefinition(ctx, place, factory) : null
   return {
     files: draft.files,
     valid,
     problems: diagnostics.filter((d) => d.severity === "error"),
-    ...(valid ? { spec } : {}),
+    ...(valid ? { spec, looser: allowedBy(live, definitionOf(read)).looser } : {}),
   }
 }
 
@@ -196,6 +244,33 @@ function movedOn(files: readonly FactoryDraftFile[], base: Files, live: Files): 
   return files
     .map((file) => file.relPath)
     .filter((relPath) => live[relPath]?.sha256 !== base[relPath]?.sha256)
+}
+
+/** The live files with the draft's changes laid over them: what a save leaves there. */
+async function savedFiles(ctx: Ctx, place: DraftPlace, factory: string, draft: OpenDraft) {
+  const files = await liveFiles(ctx, place, factory)
+  const moved = movedOn(draft.files, draft.base, files)
+  for (const { relPath } of draft.files) {
+    const file = draft.now[relPath]
+    if (file) files[relPath] = file
+    else delete files[relPath]
+  }
+  return { files, moved }
+}
+
+/** What a save of the draft would allow from then on; null while it cannot be saved. */
+export async function savedDraftAllows(
+  ctx: Ctx,
+  place: DraftPlace,
+  factory: string,
+): Promise<(Allowed & { after: FactorySpec }) | null> {
+  const draft = await openDraft(ctx, place, factory)
+  if (!draft) return null
+  const { files } = await savedFiles(ctx, place, factory, draft)
+  const read = await validateDraft(ctx, place, factory, files)
+  if (!read.valid) return null
+  const live = await liveDefinition(ctx, place, factory)
+  return { ...allowedBy(live, definitionOf(read)), after: read.spec }
 }
 
 /**
@@ -210,15 +285,9 @@ export async function saveFactoryDraft(
 ): Promise<FactoryDraftSaved | null> {
   const draft = await openDraft(ctx, place, factory)
   if (!draft) return null
-  const live = await liveFiles(ctx, place, factory)
-  const moved = movedOn(draft.files, draft.base, live)
+  const { files, moved } = await savedFiles(ctx, place, factory, draft)
   if (moved.length > 0 && !over) return { moved }
-  for (const { relPath } of draft.files) {
-    const file = draft.now[relPath]
-    if (file) live[relPath] = file
-    else delete live[relPath]
-  }
-  const checked = await validateDraft(ctx, place, factory, live)
+  const checked = await validateDraft(ctx, place, factory, files)
   if (!checked.valid) return { problems: checked.diagnostics.filter((d) => d.severity === "error") }
   const { root, dir } = await liveFolder(ctx, place, factory)
   for (const { relPath, after } of draft.files) await putFile(ctx, root, `${dir}/${relPath}`, after)

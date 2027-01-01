@@ -2,11 +2,14 @@
 
 import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
+import { sortRequest } from "../../core/board/ask.ts"
 import { addIdeas, readIdeas } from "../../core/board/ideas-file.ts"
 import { similarIdeas } from "../../core/board/search.ts"
+import { readLedger } from "../../core/board/store.ts"
 import type { BoardCard, BoardState } from "../../core/board/types.ts"
 import type { Ctx, Result } from "../../ctx.ts"
 import { createdLines } from "../plain-lines.ts"
+import { askFromCli } from "./board-ask.ts"
 import { actorHere, type CardCall, changeCard } from "./board-change.ts"
 import { stdinBytes } from "./next.ts"
 
@@ -30,7 +33,6 @@ function reply(board: BoardState, created: readonly BoardCard[], data: object): 
     ok: true,
     data: {
       ...data,
-      created: created.map(({ id, title }) => ({ id, title })),
       ...(similar.length > 0 ? { similar } : {}),
     },
     terminalText: createdLines(created, similar),
@@ -52,16 +54,29 @@ async function createFrom({ ctx, repo, id, flags, params }: CardCall): Promise<R
   const added = await addIdeas(ctx, repo, readIdeas(text), await actorHere(ctx, repo))
   if (!added.ok) return added
   const { board, created } = added.data
-  return reply(board, created, { revision: board.revision })
+  return reply(board, created, {
+    revision: board.revision,
+    created: created.map(({ id, title }) => ({ id, title })),
+  })
+}
+
+/** With sorting on: the agent that added the idea sorts it; the person's goes to an agent. */
+async function handOver({ ctx, repo }: CardCall, card: BoardCard): Promise<object> {
+  if (!(await readLedger(ctx, repo)).sortNew) return {}
+  if ((await actorHere(ctx, repo, false)).name !== "CLI")
+    return { next: `qualitylayer board sort ${card.id}` }
+  const scope = `Board · ${card.id}`
+  const asked = await askFromCli(ctx, repo, scope, sortRequest(card.id), card.agent)
+  // The idea is saved; with no App to start an agent it waits for `board sort`.
+  return asked.ok ? { sorting: asked.data } : {}
 }
 
 export async function createCards(call: CardCall): Promise<Result<unknown>> {
   if (call.flags.from !== undefined) return createFrom(call)
   const changed = await changeCard(call)
   if (!changed.ok) return changed
-  const board = changed.data as BoardState
-  // The newest change of the reply is this one; a repeated request created nothing.
-  const [last] = board.activity
-  const card = board.cards.find(({ id }) => last?.text === `Created ${id} · ${call.flags.title}`)
-  return card ? reply(board, [card], board) : changed
+  const { card, revision } = changed.data as { card?: BoardCard; revision: number }
+  if (!card) return changed
+  const data = { revision, card, ...(await handOver(call, card)) }
+  return reply(await readLedger(call.ctx, call.repo), [card], data)
 }

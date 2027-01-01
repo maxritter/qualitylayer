@@ -13,6 +13,7 @@ import { leftOutReason } from "../git/left-out.ts"
 import { taskFiles } from "../git/task-change.ts"
 import { reviewLanes } from "../pages/reader-lanes.ts"
 import { requiredLimits } from "../required-lines.ts"
+import { names } from "../ship/commit-stopped.ts"
 import type { Task } from "../task/store.ts"
 import { line } from "./build-file.ts"
 import { nameOf, passedNames } from "./facts-checks.ts"
@@ -40,16 +41,26 @@ const scanWords = (scan: ScanResult): string | null => {
 }
 
 /** What the last review said, once there is one, and whether somebody fresh read the change. */
-async function reviewLine(ctx: Ctx, task: Task): Promise<string[]> {
+async function reviewSaid(ctx: Ctx, task: Task): Promise<string | null> {
   const last = lastIteration(await readBuildRecord(ctx, task))
   const who =
-    last?.judge === BUILT_HERE ? `Read by ${BUILT_HERE}, no fresh reviewer` : "Fresh reviewer"
-  if (last?.result === "pass") return [`- ${who}: passed`]
-  if (last?.result !== "fail") return []
+    last?.judge === BUILT_HERE ? `Read by ${BUILT_HERE}, no fresh reviewer` : "Independent review"
+  if (last?.result === "pass") return `${who}: passed`
+  if (last?.result !== "fail") return null
   const lane = (await reviewLanes(ctx, task)).find(({ id }) => id === "judge")
-  return [
-    `- ${who}: ${lane?.state === "fail" ? "found something open" : "what it found was fixed since"}`,
-  ]
+  return `${who}: ${lane?.state === "fail" ? "found something open" : "what it found is fixed"}`
+}
+
+/** The review and what changed after it, in one line: a pass is of the code it read. */
+async function reviewLine(
+  ctx: Ctx,
+  task: Task,
+  { unread = [] }: Pick<StopFacts, "unread">,
+): Promise<string[]> {
+  const said = await reviewSaid(ctx, task)
+  const moved = unread.length === 0 ? "" : `Changed after the review: ${names(unread)}`
+  const line = [said, moved].filter(Boolean).join(". ")
+  return line === "" ? [] : [`- ${line}`]
 }
 
 /** The project's checks and the scans, each with what came of it; what was not needed is left out. */
@@ -75,8 +86,9 @@ export async function checkLines(ctx: Ctx, task: Task, facts: StopFacts | null):
     .map(({ text }) => `- ${line(text)}`)
   const { out } = await taskFiles(ctx, task)
   const beside = out.map((each) => `- \`${each.path}\`: ${line(leftOutReason(each))}`)
-  const read = await reviewLine(ctx, task)
-  const also = facts === null ? [] : alsoSaid(facts).map((each) => `- ${each}`)
+  const { unread, ...others } = facts ?? {}
+  const read = await reviewLine(ctx, task, { ...(unread ? { unread } : {}) })
+  const also = alsoSaid(others).map((each) => `- ${each}`)
   const found = (facts?.smaller ?? []).map(({ what }) => `  - ${line(what)}`)
   const smaller = found.length === 0 ? [] : ["- Smaller findings:", ...found]
   return [...checks, ...also, ...scans, ...own, ...missed, ...read, ...smaller, ...asked, ...beside]

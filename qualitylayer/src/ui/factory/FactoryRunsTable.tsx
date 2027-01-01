@@ -1,9 +1,11 @@
 // A factory's runs as rows: the task, where it stands now, who works on it and how long it took.
 import { CalendarClockIcon, PanelsTopLeftIcon, SquareTerminalIcon } from "lucide-react"
+import { Fragment, useState } from "react"
 import { tokenWords } from "../../core/cost/labels.ts"
 import { frozenWords } from "../../core/factory-runtime/round-contract.ts"
 import type { FactoryRunRow, FactorySpec } from "../../factory-contracts.ts"
 import { AgentMark } from "../kit/marks/AgentMark.tsx"
+import { FactoryRunsRounds } from "./FactoryRunsRounds.tsx"
 import {
   formatDateTimeLocal,
   formatDuration,
@@ -31,7 +33,14 @@ function RunTask({
   if (!taskId || !onOpenTask)
     return <strong title="This task's record is not on this computer.">{runTitle(run)}</strong>
   return (
-    <button type="button" className="fac-run-link" onClick={() => onOpenTask(taskId)}>
+    <button
+      type="button"
+      className="fac-run-link"
+      onClick={(event) => {
+        event.stopPropagation()
+        onOpenTask(taskId)
+      }}
+    >
       {runTitle(run)}
     </button>
   )
@@ -82,6 +91,64 @@ function Tokens({ usage }: Pick<FactoryRunRow, "usage">) {
   return `${tokenWords(usage.tokens - usage.cached)} new, ${tokenWords(usage.cached)} cached`
 }
 
+/** One run's row; a click or Enter on it opens its rounds. */
+function RunRow({
+  run,
+  stage,
+  counted,
+  open,
+  onToggle,
+  onOpenTask,
+}: {
+  run: ShownRun
+  stage: string
+  counted: boolean
+  open: boolean
+  onToggle: () => void
+  onOpenTask: ((taskId: string) => void) | undefined
+}) {
+  const took = runTotalDurationMs(run)
+  return (
+    <tr
+      tabIndex={0}
+      aria-expanded={open}
+      style={{ cursor: "pointer" }}
+      onClick={onToggle}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return
+        if (event.key !== "Enter" && event.key !== " ") return
+        event.preventDefault()
+        onToggle()
+      }}
+    >
+      <td>
+        <RunTask run={run} {...(onOpenTask ? { onOpenTask } : {})} />
+      </td>
+      <td>
+        <span className="fac-cell-inline">
+          <span className="fac-bp-run" data-tone={shownTone(run)} />
+          <span>{shownWord(run)}</span>
+        </span>
+      </td>
+      <td>{stage}</td>
+      <td>{run.projectName ?? run.projectId}</td>
+      <td>
+        <StartedFrom trigger={run.trigger} />
+      </td>
+      <td>
+        <Agents run={run} />
+      </td>
+      <td className="fac-num">{formatRelativeTime(run.updatedAt)}</td>
+      <td className="fac-num">{took > 0 ? formatDuration(took) : "—"}</td>
+      {counted ? (
+        <td className="fac-num" title={outputHint(run.usage)}>
+          <Tokens usage={run.usage} />
+        </td>
+      ) : null}
+    </tr>
+  )
+}
+
 export function FactoryRunsTable({
   spec,
   runs,
@@ -91,6 +158,7 @@ export function FactoryRunsTable({
   runs: readonly ShownRun[]
   onOpenTask?: (taskId: string) => void
 }) {
+  const [open, setOpen] = useState<string | null>(null)
   const stageName = (id: string | undefined) =>
     id
       ? (spec.blueprint.stages[id]?.displayName ?? (id === "end" ? "Finished" : roleName(id)))
@@ -115,34 +183,25 @@ export function FactoryRunsTable({
           </thead>
           <tbody>
             {runs.map((run) => {
-              const took = runTotalDurationMs(run)
+              const isOpen = open === run.runId
               return (
-                <tr key={run.runId}>
-                  <td>
-                    <RunTask run={run} onOpenTask={onOpenTask} />
-                  </td>
-                  <td>
-                    <span className="fac-cell-inline">
-                      <span className="fac-bp-run" data-tone={shownTone(run)} />
-                      <span>{shownWord(run)}</span>
-                    </span>
-                  </td>
-                  <td>{stageName(run.stage)}</td>
-                  <td>{run.projectName ?? run.projectId}</td>
-                  <td>
-                    <StartedFrom trigger={run.trigger} />
-                  </td>
-                  <td>
-                    <Agents run={run} />
-                  </td>
-                  <td className="fac-num">{formatRelativeTime(run.updatedAt)}</td>
-                  <td className="fac-num">{took > 0 ? formatDuration(took) : "—"}</td>
-                  {counted ? (
-                    <td className="fac-num" title={outputHint(run.usage)}>
-                      <Tokens usage={run.usage} />
-                    </td>
+                <Fragment key={run.runId}>
+                  <RunRow
+                    run={run}
+                    stage={stageName(run.stage)}
+                    counted={counted}
+                    open={isOpen}
+                    onToggle={() => setOpen(isOpen ? null : run.runId)}
+                    onOpenTask={onOpenTask}
+                  />
+                  {isOpen ? (
+                    <tr>
+                      <td colSpan={counted ? 9 : 8}>
+                        <FactoryRunsRounds spec={spec} run={run} />
+                      </td>
+                    </tr>
                   ) : null}
-                </tr>
+                </Fragment>
               )
             })}
           </tbody>

@@ -6,8 +6,6 @@ x-qualitylayer:
   icon: shield-check
   runner: ql/local-shell
   suite: verify
-  questions: "off"
   loop:
     maxRounds: null
-    onBlocked: handback
   memory: "off"

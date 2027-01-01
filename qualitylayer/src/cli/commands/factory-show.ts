@@ -28,7 +28,6 @@ const shownStages = ({ blueprint }: FactorySpec) =>
       gates: stage?.gateOrder ?? [],
       when: stage?.when,
       guardrails: stage?.guardrails,
-      concurrencyMax: stage?.concurrencyMax,
     }
   })
 
@@ -90,6 +89,10 @@ export async function handleShow(ctx: Ctx, args: string[]): Promise<Result<unkno
         automations: effective.automations,
         reviews: effective.reviews,
         suites: effective.suites,
+        commands: effective.commands,
+        setup: effective.setup,
+        timezone: effective.timezone,
+        skills: effective.skills,
         parameters,
         overrides,
         ...(pages.length > 0 ? { pages } : {}),

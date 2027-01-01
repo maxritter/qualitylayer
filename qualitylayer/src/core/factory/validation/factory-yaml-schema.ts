@@ -25,7 +25,6 @@ type FactoryYamlCheck = {
 
 const sourceAt = (model: LoadedFactoryTree, { segments }: Place) => ({
   parsed: model.factoryParsed,
-  overlayParsed: model.overlayFactoryParsed,
   basePath: segments,
 })
 
@@ -73,13 +72,15 @@ function checkStage(check: FactoryYamlCheck, stage: Fields, place: Place): void 
     })
   }
   checkEdges(check, stage.to, inside(place, "to"))
+  // A stage inside a stage is refused as a whole (stage-rules.ts).
+  for (const path of extensionPaths(stage.stages, `${place.path}/stages`)) check.readAt.add(path)
 }
 
 /** Returns the places where an x-qualitylayer block is read. */
 export function checkFactoryYaml(
   model: LoadedFactoryTree,
   doc: Fields,
-  scopes: readonly FlatScope[],
+  scope: FlatScope | null,
   out: FactoryDiagnostic[],
 ): ReadonlySet<string> {
   const top: Place = { path: "", segments: [] }
@@ -95,7 +96,7 @@ export function checkFactoryYaml(
     )
   }
   checkExtension(check, "blueprintExt", doc.blueprint, inside(top, "blueprint"))
-  for (const scope of scopes) {
+  if (scope !== null) {
     const place: Place = { path: scope.path, segments: decodeJsonPointer(scope.path) }
     checkEdges(check, scope.start?.to, inside(place, "start", "to"))
     for (const [key, stage] of Object.entries(scope.stages))

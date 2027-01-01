@@ -11,7 +11,6 @@ import type { DemoPageKey } from "../pages/index.ts"
 import { ACCEPTANCE_OUTPUT } from "../pictures.ts"
 import { screenFile } from "../recorded-screens.ts"
 import { checksPassed } from "../result.ts"
-import { invoiceDatesWalkthrough } from "../small-changes.ts"
 import { agreementText, buildText, resultText } from "../step-text.ts"
 import { type DemoPoint, proofRow } from "../stops.ts"
 import type { Area } from "./area.ts"
@@ -39,7 +38,7 @@ export const isSmallChange = ({ stops }: Pick<TaskDetail, "stops">): boolean =>
   stops?.plan?.page?.revision === LIGHT_PAGES.plan
 
 const lightLanes = (ready: boolean): LaneRow[] => [
-  { ...checksPassed(372), ...(ready ? {} : { state: "running", result: "" }) },
+  { ...checksPassed(), ...(ready ? {} : { state: "running", result: "" }) },
   scansLane(),
 ]
 
@@ -111,14 +110,12 @@ const PLAN = agreementText({
 
 /** The three files of the small change at a moment. */
 function filesAt(moment: Moment): Record<string, string> {
-  const files = invoiceDatesWalkthrough().files.map(({ path }) => path)
   return {
     [TASK_FILES.plan]: PLAN,
     [TASK_FILES.implement]: buildText(TITLE, {
       slices: [["The date where the customer is", TODO]],
       ticked: moment === "impl-light" ? 2 : undefined,
       said: SAID,
-      files: moment === "impl-light" ? files.slice(0, 2) : files,
     }),
     [TASK_FILES.verify]: resultText(TITLE, {
       why: WHY,

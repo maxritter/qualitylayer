@@ -11,9 +11,9 @@ import { stopOfFile } from "../../core/stop/stops.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { declaresViews } from "../../server/export-views.ts"
 import { findChrome, NO_CHROME } from "../../server/render.ts"
-import { blankWords } from "./artifact-blank.ts"
 import { cutFindings, unseenWords } from "./artifact-cuts.ts"
 import { designCheck, isDesign } from "./artifact-design.ts"
+import { collectRenderFindings, growthNotes } from "./artifact-render-words.ts"
 import {
   type ArtifactFlags,
   badArgs,
@@ -25,6 +25,7 @@ import {
 } from "./artifact-shared.ts"
 import { saveSheets, shotCommand } from "./artifact-sheet.ts"
 import { drawViews, matrixViews } from "./artifact-shot.ts"
+import { clippedNotes } from "./artifact-shot-format.ts"
 import { codeFindings, drawnPage, pictureFindings, taskOfHome } from "./artifact-stop-page.ts"
 
 const NOT_SEEN =
@@ -107,6 +108,11 @@ async function renderCheck<S extends Source>(
     look,
     ...[unseenWords(drawn)].filter(Boolean).map((words) => ` ${words}`),
   ].join("")
+  const notes = [
+    ...(source.notes ?? []),
+    ...growthNotes(drawn),
+    ...clippedNotes(drawn, rendered ?? html, shot),
+  ]
   // The source check's follow-up asks for the render that just happened.
   const {
     then_do: _render,
@@ -121,6 +127,7 @@ async function renderCheck<S extends Source>(
     ...(stopPage === null && rendered !== undefined ? { sections: pageSections(rendered) } : {}),
     valid: findings.length === 0,
     findings,
+    ...(notes.length === 0 ? {} : { notes }),
     ...(sheets.length === 0 ? {} : { pictures: sheets }),
     next,
   }
@@ -141,32 +148,6 @@ const STAYS_LIGHT = {
   rule: "dark-theme",
   message:
     'The page does not follow the dark theme: there it stays light, and the App shows it as a light card. Use the --ql- variables it started with for its ground and text, or give your own colours a dark value under :root[data-theme="dark"].',
-}
-
-function collectRenderFindings(drawn: Awaited<ReturnType<typeof drawViews>>) {
-  const findings: { rule: string; message: string }[] = []
-  for (const each of drawn) {
-    const where = `${each.width}px ${each.theme}`
-    if (each.png instanceof Error)
-      findings.push({ rule: "render-failed", message: `${where}: ${each.png.message}` })
-    for (const error of each.errors)
-      findings.push({ rule: "runtime-error", message: `${where}: ${error}` })
-    for (const url of each.blocked)
-      findings.push({
-        rule: "blocked-request",
-        message: url.startsWith("file://")
-          ? `${where}: ${url} was blocked; folder artifacts pack only statically referenced assets into the page — reference it in static HTML/CSS or inline it as a data: URL`
-          : `${where}: ${url} was blocked; the page may load nothing from the network, so embed it`,
-      })
-    if (each.blank !== undefined)
-      findings.push({ rule: "blank-page", message: `${where}: ${blankWords(each)}` })
-    if (each.unresponsive)
-      findings.push({
-        rule: "unresponsive-page",
-        message: `${where}: the page stopped answering within 2 s of its picture, so the viewer cannot scroll it and it keeps a CPU core busy; a script is probably reacting to its own changes, so make it run once per element and stop observing while it writes`,
-      })
-  }
-  return findings
 }
 
 /** `artifact check` alone: its follow-up asks for a render only where a browser is. */

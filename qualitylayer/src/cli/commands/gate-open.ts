@@ -20,7 +20,7 @@ import { personAsked } from "../../core/run/person-asked.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { openInBrowser } from "../browser.ts"
-import { designChecks, preparePlan } from "./gate-open-plan.ts"
+import { preparePlan } from "./gate-open-plan.ts"
 import { showStop } from "./stop-shown.ts"
 
 const OPEN_USAGE =
@@ -141,7 +141,6 @@ async function presentLocalGate(
   // A comment the person left meanwhile comes back with the reply, before they are told.
   const reply = await withTaskComments(ctx, task, {
     ...replyOf(data),
-    ...(plan ? await designChecks(ctx, task) : {}),
   })
   if (data.autoApproved === true) return ok(reply)
   const waitingOnReview = (await gate.readGate(ctx, task))?.waitsFor !== undefined

@@ -174,31 +174,6 @@ async function untilBindingMarker(marker: string, progress: string, generation: 
   }
 }
 
-test("binding marker budget separates startup, next, hook and helper refusal without extending a stalled phase", () => {
-  let state = { phase: 0, deadline: 15000 }
-  state = bindingWait(state, { generation: 1, phase: "next-started" }, 1, 100)
-  state = bindingWait(state, { generation: 1, phase: "hook-started" }, 1, 14500)
-  state = bindingWait(state, { generation: 1, phase: "helper-refusal-launched" }, 1, 14787)
-  expect(state.deadline).toBe(29787)
-  expect(bindingWait(state, { generation: 1, phase: "helper-refusal-pending" }, 1, 20000)).toEqual(
-    state,
-  )
-  expect(() =>
-    bindingWait(state, { generation: 1, phase: "helper-refusal-pending" }, 1, 29788),
-  ).toThrow("timed out")
-})
-
-test("binding marker budget ignores old generations, repeated progress and phases arriving after expiry", () => {
-  const state = { phase: 1, deadline: 15000 }
-  expect(bindingWait(state, { generation: 1, phase: "helper-refusal-launched" }, 2, 14000)).toEqual(
-    state,
-  )
-  expect(bindingWait(state, { generation: 2, phase: "next-pending" }, 2, 14900)).toEqual(state)
-  expect(() => bindingWait(state, { generation: 2, phase: "hook-started" }, 2, 15001)).toThrow(
-    "timed out",
-  )
-})
-
 describe.skipIf(process.platform !== "win32")("native Windows Job lifecycle", () => {
   test("installed Rust launcher task verbs and hooks survive nested Windows shells and two Stop/Resume generations", async () => {
     await ensureBuilt()

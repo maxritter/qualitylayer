@@ -1,12 +1,48 @@
 // Terminal and JSON output formatting for `artifact shot`.
 
 import { basename } from "node:path"
+import { pageSections } from "../../core/artifact/plain-check.ts"
 import type { ArtifactFile, ArtifactHome } from "../../core/artifact/store.ts"
 import type { Result } from "../../ctx.ts"
+import { declaresViews } from "../../server/export-views.ts"
 import type { ShotDiagnostics } from "../../server/render.ts"
 import type { View } from "./artifact-render.ts"
+import { shotCommand } from "./artifact-sheet.ts"
 
 export type SavedShotPicture = { picture: string } & View & ShotDiagnostics
+
+/** A page longer than a picture: what shows the rest. */
+export function clippedNotes(
+  drawn: readonly (Pick<View, "width"> & Pick<ShotDiagnostics, "clipped">)[],
+  html: string,
+  shot: string,
+): string[] {
+  const [cut] = drawn.flatMap(({ width, clipped }) => (clipped ? [{ width, ...clipped }] : []))
+  if (cut === undefined) return []
+  const ids = pageSections(html).map(({ id }) => id)
+  const rest =
+    ids.length === 0
+      ? "give its parts an id and a data-screen-label, then `--section <id>` draws one alone"
+      : `\`${shot} --section <id>\` draws one part alone: ${ids.join(", ")}`
+  return [
+    `At ${cut.width}px the picture ends at ${cut.capturedHeight} of ${cut.pageHeight}px. For the rest, ${rest}.`,
+  ]
+}
+
+const ONE_SIDE =
+  "The picture shows each switch as the page opens. --views shows every side of its switches in one picture."
+
+/** What a shot leaves out: the other sides of a switch, and what is past the longest picture. */
+export function shotNote(
+  drawn: Parameters<typeof clippedNotes>[0],
+  html: string,
+  entry: ArtifactFile,
+  everySide: boolean,
+): string | undefined {
+  const sides = everySide || !declaresViews(html) ? [] : [ONE_SIDE]
+  const shot = `${shotCommand(entry)}${everySide ? " --views" : ""}`
+  return [...sides, ...clippedNotes(drawn, html, shot)].join(" ") || undefined
+}
 
 function formatShotTerminalText(input: {
   shown: { artifact: string; scope: string; path: string; page?: string }

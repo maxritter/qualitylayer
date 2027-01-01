@@ -33,7 +33,7 @@ export const APPROVE_PULL_REQUEST = "Approve and open a pull request"
 export const APPROVE_ONLY = "Approve only"
 
 /** The Plan is approved: any later edit of it goes through `plan amend` so what changed is on record. */
-export const PLAN_APPROVED_RULE = `The Plan is approved. Every edit to it from now on goes through \`qualitylayer plan amend --by agent --note "<what changed, and why>"\`, or, where it changes what the person agreed, through \`--by user\` with \`--asked "<their exact words>"\` added; leave that call's block exactly as it is.`
+export const PLAN_APPROVED_RULE = `The Plan is approved. A change the person asks for from now on is approved by being asked: \`qualitylayer plan amend --by user --asked "<their exact words>"\`. What you change in it yourself: \`qualitylayer plan amend --by agent --note "<what changed, and why>"\`; what they approved stays as it is until they ask.`
 
 /** An approval that names a gate this task's final Review never had. */
 export const NOT_THIS_REVIEW =

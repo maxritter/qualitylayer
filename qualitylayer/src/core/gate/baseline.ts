@@ -13,6 +13,7 @@ import { parseDoc } from "../docs/frontmatter.ts"
 import { withoutMarkerText } from "../docs/markers.ts"
 import { planningQuestionAnswers } from "../task/planning-answers.ts"
 import { planDetailsText, type Task, taskDocPath } from "../task/store.ts"
+import { withoutAgentsList } from "./added-points.ts"
 import { keepApprovedPage } from "./approved-page.ts"
 import { keepApprovedPlan } from "./approved-plan.ts"
 
@@ -39,11 +40,11 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
  * The person's parts of a Plan's body: its Done means, what stays out and the repositories it names.
- * QualityLayer's text between markers is left out. Until version 17 also Problem and Scope as a Plan
+ * QualityLayer's text between markers is left out, and the agent's own list. Until version 17 also Problem and Scope as a Plan
  * of 16.0 has them, and of its Done means no step tables, `also` lines or `Runs as:` line.
  */
 export function agreedOf(body: string): string {
-  const text = withoutMarkerText(includingAdded(body))
+  const text = withoutMarkerText(includingAdded(withoutAgentsList(body)))
   const points = sectionText(text, "Done means")
     .split(/\r?\n/)
     .filter((line) => {

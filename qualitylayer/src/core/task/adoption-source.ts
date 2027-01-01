@@ -114,8 +114,8 @@ async function sourcePath(ctx: Ctx, repo: RepoRef, source: DiskSource): Promise<
   )
   if (!found.ok) return found
   const { safeArtifactPath } = await import("../artifact/workspace.ts")
-  await safeArtifactPath(ctx, repo.root, found.data)
-  return found
+  await safeArtifactPath(ctx, repo.root, found.data.path)
+  return ok(found.data.path)
 }
 
 async function isSomeoneElses(ctx: Ctx, path: string, source: DiskSource, text: string) {

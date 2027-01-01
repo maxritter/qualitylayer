@@ -1,7 +1,7 @@
-// `plan amend`: the build changes the approved Plan, within bounds. No gate reopens. The agent may
-// amend what no decision of the person covers; a change to what the person decided needs their words
-// from the chat or the App, given with --by user (amend-asked.ts). Either way the Plan's approval is
-// rebound, and one note records who and why.
+// `plan amend`: the build changes the approved Plan, within bounds. No gate reopens. What the person asks
+// for in their own words is approved by being asked (--by user, amend-asked.ts). The agent may amend by
+// itself what no decision of theirs covers. Either way the Plan's approval is rebound, and one note
+// records who and why.
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { folderDoc } from "../docs/names.ts"
@@ -9,14 +9,16 @@ import { readPullRequestRecord } from "../ship/pr-record.ts"
 import { advance, type Stage } from "../task/machine.ts"
 import { doctor } from "../task/reconcile.ts"
 import { appendEvent, loadTask, type Task } from "../task/store.ts"
+import { addWish } from "./added-points.ts"
 import {
+  type Addition,
   rebindAmendedDocs,
   recordAgreedAdditions,
   staleApprovals,
   unagreedBuildAdditions,
 } from "./amend-helpers.ts"
-import { approvedStamp } from "./approved-page.ts"
 import {
+  type Baseline,
   checksMoved,
   DECIDED_BY_YOU,
   readBaseline,
@@ -53,8 +55,10 @@ export async function ensurePlanBaseline(ctx: Ctx, task: Task): Promise<void> {
 export type AmendOptions = {
   by: "agent" | "user"
   note: string
-  /** Their words, when the message that approved the Plan asked for this too: the App shows them with it. */
+  /** The person's words that ask for it. */
   asked?: string | undefined
+  /** The message that approved the Plan asked for this too: the App shows those words with it. */
+  withApproval?: boolean
 }
 
 export type AmendResult = {
@@ -149,8 +153,36 @@ async function userDecisionGuardError(
     code: "bad_args",
     message:
       `${why === "" ? "" : `${why}\n`}This changes what the person approved: Done means, Out or a repository in ${plan}, ` +
-      `its ${DECIDED_BY_YOU} or the drawn page. Only they change that. Ask them, then amend with \`--by user --asked "<their exact words>"\`; or put it back as approved.`,
+      `its ${DECIDED_BY_YOU} or the drawn page. Only they change that. Where they asked for it, amend with \`--by user --asked "<their exact words>"\`. Else put it back as approved, or ask them first.`,
   })
+}
+
+type Amended = {
+  stale: string[]
+  baseline: Baseline | null
+  decided: Addition[]
+  /** The number of the point their words became. */
+  wish?: number
+}
+
+/**
+ * What an amendment records: the Plan where it no longer is what was approved, and the blocks the person
+ * asked for. Where their words stand alone, with nothing changed for them yet, they become the next point.
+ */
+async function amended(
+  ctx: Ctx,
+  task: Task,
+  { by, asked }: AmendOptions,
+  point: string,
+): Promise<Amended | null> {
+  const stale = await staleApprovals(ctx, task)
+  const before = await readBaseline(ctx, task)
+  const additions = async () => (by === "user" ? unagreedBuildAdditions(ctx, task) : [])
+  const found = { stale, baseline: before, decided: await additions() }
+  if (stale.length + found.decided.length > 0 || (await checksMoved(ctx, task, before)))
+    return found
+  const wish = asked === undefined ? null : await addWish(ctx, task, { asked, point })
+  return wish === null ? null : { ...found, decided: await additions(), wish }
 }
 
 /** `amendPlan` for a caller that holds the gate lock already. */
@@ -164,12 +196,10 @@ export async function amendWithin(
   const note = checked.data
   const plan = folderDoc("plan")
   const { by, asked } = options
-  const stale = await staleApprovals(ctx, task)
-  const baseline = await readBaseline(ctx, task)
+  const found = await amended(ctx, task, options, note)
+  if (found === null) return emptyAmendResult(plan, by)
+  const { stale, baseline, decided, wish } = found
   const moved = await movedByUser(ctx, task, baseline)
-  const decided = by === "user" ? await unagreedBuildAdditions(ctx, task) : []
-  if (stale.length === 0 && decided.length === 0 && !(await checksMoved(ctx, task, baseline)))
-    return emptyAmendResult(plan, by)
   // Without a baseline nobody can tell what the person decided, so it counts as theirs.
   const theirs = baseline === null || [moved.agreed, moved.decided, moved.page].some(Boolean)
   if (by === "agent" && theirs) return userDecisionGuardError(ctx, task, plan)
@@ -184,19 +214,14 @@ export async function amendWithin(
     by,
     changed,
     note,
-    ...(asked === undefined ? {} : { asked }),
+    ...(asked === undefined ? {} : { [options.withApproval ? "asked" : "said"]: asked }),
   })
   const repaired = await doctor(ctx, task, true)
-  const page = by === "user" && !moved.page ? await approvedStamp(ctx, task) : null
-  const behind =
-    page === null
-      ? ""
-      : ` The drawn page (${page.file}) still says what they approved before: where that is wrong now, change it and amend again.`
   return ok({
     held: false,
     by,
     changed,
     rebound: stale,
-    message: `Recorded: ${note} The Plan's approval stands.${behind}${task.stage === "implement" ? " A slice or task that says otherwise now changes with it." : ""}${repaired.repaired ? ` ${repaired.message}` : ""}`,
+    message: `Recorded${wish === undefined ? "" : ` as Done means ${wish}`}: ${note} The Plan's approval stands.${task.stage === "implement" ? " A slice or task that says otherwise now changes with it." : ""}${repaired.repaired ? ` ${repaired.message}` : ""}`,
   })
 }

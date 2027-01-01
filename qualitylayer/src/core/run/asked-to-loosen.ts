@@ -27,7 +27,6 @@ const CARE: Readonly<Record<string, readonly [what: string, levels: readonly unk
   planApproval: [PLAN_APPROVAL, ["skip", "ask"]],
   finalApproval: [FINAL_APPROVAL, ["skip", "ask"]],
   independentReview: ["the independent review", REVIEW],
-  designReview: ["the design review", REVIEW],
   secondOpinion: ["the second opinion", REVIEW],
   opinionOnPlan: ["the second opinion", OPINION],
   opinionOnChange: ["the second opinion", OPINION],

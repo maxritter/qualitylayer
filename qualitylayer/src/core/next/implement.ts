@@ -12,6 +12,9 @@ import { stageWords } from "../integrations/ticket-file.ts"
 import { patchReadme, readmeFrontmatter, type Task, touchSession } from "../task/store.ts"
 import { base, type NextPayload, slicesFirst } from "./shared.ts"
 
+/** What an approval leaves to do in the session that builds the Plan itself. */
+export const BUILD_HERE = "qualitylayer done"
+
 const handoffMarker = (task: Task) => join(task.runtimeDir, "handoff.json")
 
 type HandoffMarker = { shown?: number; planDir?: string; committed?: boolean; recorded?: boolean }
@@ -86,7 +89,7 @@ export async function implementStop(ctx: Ctx, task: Task, here = false): Promise
     const words = (await stageWords(ctx, task, run)).trim()
     return base(task, {
       message: `The Plan is approved. ${slicesFirst(task)} Build it and test it, then run \`qualitylayer done\`.`,
-      then_do: "qualitylayer done",
+      then_do: BUILD_HERE,
       ...(words === "" ? {} : { instructions: words }),
     })
   }

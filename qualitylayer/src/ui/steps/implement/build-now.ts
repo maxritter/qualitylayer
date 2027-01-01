@@ -171,15 +171,11 @@ export function buildNow(
   return { agent, said, state: "waiting", ...(asksApproval(place) ?? start ?? idle) }
 }
 
-/** Who reads the plan now: another agent, or a fresh one for its drawn page. */
+/** Who reads the plan now. */
 const readersOf = (task: TaskDetail): string[] =>
   task.helpers
-    .filter(({ state }) => state === "running")
-    .flatMap(({ kind, label, role }) => {
-      if (kind === "review")
-        return [label?.replace(/^Panel review · | review$/g, "") ?? "Another agent"]
-      return role === "artifact-check" ? ["a fresh reviewer"] : []
-    })
+    .filter(({ kind, state }) => state === "running" && kind === "review")
+    .map(({ label }) => label?.replace(/^Panel review · | review$/g, "") ?? "Another agent")
 
 /** Where the person approves what they read; null when the App asks, whose first row holds the decision itself. */
 function approveThere(task: TaskDetail, what: "plan" | "result", now: number): BuildNow | null {

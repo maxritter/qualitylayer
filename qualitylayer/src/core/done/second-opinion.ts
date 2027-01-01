@@ -6,13 +6,14 @@ import { rename } from "node:fs/promises"
 import { join, relative } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { RECORDS_DIR } from "../docs/names.ts"
-import { killProcessTree } from "../platform.ts"
 import { crossReviewStep, readRun, reviewFile, startReview } from "../review/cross.ts"
-import { type ReviewRun, runPath } from "../review/cross-runs.ts"
-import { pidAlive } from "../self.ts"
+import { endReview, runPath, stopReview } from "../review/cross-runs.ts"
 import { reviewFindings } from "../task/items.ts"
 import type { Task } from "../task/store.ts"
 import type { MissingItem } from "./types.ts"
+
+/** The name the second opinion is left by while it reads. */
+export const SECOND_OPINION = "review:second-opinion"
 
 export type SecondOpinion = { working?: string; open: MissingItem[] }
 
@@ -35,7 +36,10 @@ export async function secondOpinion(ctx: Ctx, task: Task): Promise<SecondOpinion
   if (run === null) return { open: [] }
   const file = reviewFile(task, "verify")
   if (run.state === "running")
-    return { working: `Second opinion (${run.name}), started by QualityLayer`, open: [] }
+    return {
+      working: `${SECOND_OPINION} · Second opinion (${run.name}), started by QualityLayer`,
+      open: [],
+    }
   // One that ended without an answer holds nothing: it was advice, and the person's page says it is missing.
   const shown = relative(task.dir, file).replaceAll("\\", "/")
   return {
@@ -47,19 +51,12 @@ export async function secondOpinion(ctx: Ctx, task: Task): Promise<SecondOpinion
   }
 }
 
-const STOPS_WITHIN_MS = 3_000
-
-/** The worker ends its reviewer when it is told to stop; one that does not listen is ended. */
-async function stopReviewer(ctx: Ctx, { state, pid }: ReviewRun): Promise<void> {
-  if (state !== "running" || pid === undefined) return
-  try {
-    process.kill(pid, "SIGTERM")
-    for (let waited = 0; pidAlive(pid) && waited < STOPS_WITHIN_MS; waited += 50)
-      await ctx.clock.sleep(50)
-    if (pidAlive(pid)) killProcessTree(pid)
-  } catch {
-    // It ended by itself.
-  }
+/** Ends one that still reads: the person's page then says that it did not run, and why. Null where none reads. */
+export async function leaveSecondOpinion(ctx: Ctx, task: Task, why: string): Promise<true | null> {
+  const run = await readRun(ctx, task, "verify")
+  if (run?.state !== "running") return null
+  await endReview(ctx, task, run, why)
+  return true
 }
 
 /**
@@ -72,7 +69,7 @@ export async function withdrawSecondOpinion(
   point: "plan" | "verify" = "verify",
 ): Promise<void> {
   const run = await readRun(ctx, task, point)
-  if (run !== null) await stopReviewer(ctx, run)
+  if (run !== null) await stopReview(ctx, run)
   await ctx.fs.remove(runPath(task, point))
   const answer = reviewFile(task, point)
   if (!(await ctx.fs.exists(answer))) return

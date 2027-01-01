@@ -120,7 +120,6 @@ const REVIEW_ROLES: ReadonlySet<HelperRole> = new Set([
   "plan-review",
   "security",
   "stage-review",
-  "artifact-check",
 ])
 
 /** High for a review, Medium for bounded work. */

@@ -4,11 +4,12 @@ import type { Ctx } from "../../ctx.ts"
 import { isNativeAgent } from "../agents/ids.ts"
 import { modelName } from "../agents/model-values.ts"
 import { readConfig, SESSION_MODEL } from "../config.ts"
-import { leftNow, reviewRef, SEAT_NAMES } from "../done/left-open.ts"
-import { reviewersDue } from "../done/reviewers.ts"
+import { leftNow, reviewRef, SEAT_NAMES, saidFixed } from "../done/left-open.ts"
+import { foundNow, reviewersDue } from "../done/reviewers.ts"
 import {
   BUILT_HERE,
-  findingsOf,
+  endedWithoutVerdict,
+  filesNow,
   type OwnSeat,
   type Review,
   readEnded,
@@ -18,7 +19,6 @@ import { smallerOf } from "../done/smaller.ts"
 import { crossReviewStep, readRun } from "../review/cross.ts"
 import { readSession, type Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
-import { readAllVerdictEntries } from "../verdicts-read.ts"
 import { type LaneRow, plural } from "./lanes.ts"
 
 const LANE_OF: Record<OwnSeat, "judge" | "security"> = {
@@ -38,19 +38,22 @@ async function reviewLane(ctx: Ctx, task: Task, review: Review): Promise<LaneRow
   const id = LANE_OF[review.seat]
   const ended = await readEnded(ctx, task, review.id)
   const left = await leftNow(ctx, task)
+  if (ended === null && (await endedWithoutVerdict(ctx, task, review.id)))
+    return { id, who: "", state: "done", result: "no verdict", notRun: "no verdict" }
   if (ended === null)
     return left.has(reviewRef(review.id))
       ? { id, who: "", state: "done", result: "no answer", notRun: "no answer" }
       : { id, who: await readBy(ctx, task), state: "running", result: "" }
-  const words = new Map(review.points.map(({ n, outcome }) => [n, outcome]))
-  const found = findingsOf(review.seat, await readAllVerdictEntries(ctx, task, review.id))
-  const open = found.filter(
-    ({ id: finding, point }) => !left.has(point === undefined ? finding : words.get(point)),
-  )
+  const now = { files: await filesNow(ctx, task), left, fixed: await saidFixed(ctx, task) }
+  const { open, fixed } = await foundNow(ctx, task, review, ended, now)
   const row = { id, who: ended.judge, ended: ended.at }
-  const smaller = (await smallerOf(ctx, task, review.seat)).map(({ text }) => text)
+  const found = (await smallerOf(ctx, task, review.seat)).map(({ text }) => text)
+  const smaller = [...found, ...fixed.map(({ text }) => `Fixed since: ${text}`)]
   // Shown beside whatever else it found, and never a reason to wait.
-  const also = smaller.length === 0 ? [] : [plural(smaller.length, "smaller finding")]
+  const also = [
+    ...(fixed.length === 0 ? [] : [`${plural(fixed.length, "finding")} fixed since`]),
+    ...(found.length === 0 ? [] : [plural(found.length, "smaller finding")]),
+  ]
   const result = (...words: string[]) => [...words, ...also].join(" · ")
   if (open.length > 0)
     return {
@@ -61,10 +64,7 @@ async function reviewLane(ctx: Ctx, task: Task, review: Review): Promise<LaneRow
     }
   // Left with a reason is still open, also what an earlier look of this reviewer found.
   const kept = [...left.values()].filter(({ what }) => what?.startsWith(SEAT_NAMES[review.seat]))
-  const unread = ended.unread ? left.get(reviewRef(review.id)) : undefined
-  const why = [...kept, ...(unread ? [unread] : [])].map((each) =>
-    [each.what, each.why].filter(Boolean).join(": "),
-  )
+  const why = kept.map((each) => [each.what, each.why].filter(Boolean).join(": "))
   return why.length > 0
     ? {
         ...row,

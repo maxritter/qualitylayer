@@ -130,10 +130,11 @@ function checkNetworkUses(html: string, findings: Finding[], notes: string[]): v
     const previewHint = ["a fetch() call", "a network API"].includes(hit.what)
       ? ' (for a source-preview offline fixture, include <meta name="ql:source-digest" content="<64-hex>">, class="source-preview", and a window.fetch override)'
       : ""
-    findings.push({
-      rule: "local-assets",
-      message: `line ${hit.line}: ${hit.what}; embed local assets instead${previewHint}`,
-    })
+    const instead =
+      hit.what === "a network URL in action"
+        ? "a form sends nothing from an artifact, so leave the address out"
+        : `embed local assets instead${previewHint}`
+    findings.push({ rule: "local-assets", message: `line ${hit.line}: ${hit.what}; ${instead}` })
   }
 }
 
@@ -192,7 +193,6 @@ export function checkArtifactSource(html: string) {
     findings,
     ...(notes.length > 0 ? { notes } : {}),
     sections: meta.sections,
-    verification: "source only",
     then_do: `Render at ${width} and ${secondViewWidth(width, html)} in light and dark with artifact shot --matrix, inspect the pictures, and exercise the main path and recovery. Source validation does not establish visual quality.`,
   }
 }

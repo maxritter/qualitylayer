@@ -9,7 +9,7 @@ import { readProgress } from "../../src/core/board/progress.ts"
 import type { BoardCard, BoardState } from "../../src/core/board/types.ts"
 import { doneMeansOf } from "../../src/core/docs/done-means.ts"
 import { openReview } from "../../src/core/done/open-review.ts"
-import { provePoint } from "../../src/core/done/points.ts"
+import { provePoints } from "../../src/core/done/prove-points.ts"
 import { applyGatePick, open, readGate, record } from "../../src/core/gate/gate.ts"
 import { requestUnsaid } from "../../src/core/gate/unsaid-request.ts"
 import { recordEdits } from "../../src/core/git/session-edits.ts"
@@ -165,7 +165,7 @@ async function finish(w: World, verify: Task) {
   await writeFile(join(w.cwd, "app.ts"), "export const one = 2\n")
   const built = await w.load(verify.slug)
   for (const { n } of await doneMeansOf(w.ctx, built))
-    unwrap(await provePoint(w.ctx, built, n, "true"))
+    unwrap(await provePoints(w.ctx, built, { points: [n], command: "true" }))
   unwrap(await openReview(w.ctx, built))
   unwrap(await taskDetail(w.ctx, idOf(w, verify)))
   return w.load(verify.slug)

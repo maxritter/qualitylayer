@@ -1,4 +1,4 @@
-// plan export --out <folder> · plan amend --by agent|user --note "<what changed and why>"
+// plan export --out <folder> · plan amend --by agent --note "<what changed and why>" | --by user --asked "<their words>"
 // Thin parsing over core/gate/amend.ts: an approved Plan is changed in place, and the note records who
 // changed it and why.
 
@@ -14,24 +14,27 @@ import { documentShareCmd, documentShareUsage } from "./share.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 const USAGE =
-  'usage: qualitylayer plan amend --by agent|user --note "<what changed and why>" [--asked "<the person\'s exact words>"] (--by user is a change the person asked for or agreed to, in this chat or in the App, and takes those words as --asked)'
+  'usage: qualitylayer plan amend --by agent --note "<what changed and why>" · plan amend --by user --asked "<the person\'s exact words>" [--note "<the same as a sentence somebody can check>"] (a change the person asked for or agreed to, in this chat or in the App, is approved with that)'
 
 async function amendCmd(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
   // Until version 17: `--for` and `--because` of a session started with 16.0 are read and not used.
   const { flags } = parseArgs(rest, ["by", "note", "for", "because", "asked"])
   const by = flags.by
-  const note = flags.note
+  const asked = by === "user" && typeof flags.asked === "string" ? flags.asked : undefined
+  // A wish needs no other words than the person's own.
+  const note = flags.note ?? asked
   if ((by !== "agent" && by !== "user") || typeof note !== "string" || "add-file" in flags) {
     return err({ code: "bad_args", message: USAGE })
   }
   const task = await requireTask(ctx)
   if (!task.ok) return task
   if (by === "agent") return amendPlan(ctx, task.data, { by, note })
-  const asked = typeof flags.asked === "string" ? flags.asked : undefined
   const agreed = await agreedByPerson(ctx, task.data, asked)
   if (!agreed.ok) return agreed
-  const shown = agreed.data === "with-approval" ? { asked } : {}
-  return amendPlan(ctx, task.data, { by, note, ...shown })
+  return amendPlan(ctx, task.data, {
+    ...{ by, note, asked },
+    withApproval: agreed.data === "with-approval",
+  })
 }
 
 const PLAN_SUBS: Record<string, (ctx: Ctx, rest: string[]) => Promise<Result<unknown>>> = {

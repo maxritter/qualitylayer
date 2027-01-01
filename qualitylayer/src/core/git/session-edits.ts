@@ -7,7 +7,6 @@ export {
   foreignLooseEdits,
 } from "./session-edits/foreign-edits.ts"
 export {
-  committedByTask,
   otherTasksOnly,
   ownEdits,
   ownEditTimes,

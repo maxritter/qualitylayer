@@ -98,27 +98,7 @@ async function reviewTarget(
   })
 }
 
-function annotatePlanReviewReply<T extends { status: string; message: string }>(
-  result: Result<T>,
-  inActivePlan: boolean,
-): Result<T> {
-  if (!result.ok || !inActivePlan) return result
-  if (result.data.status === "recorded") {
-    return ok({
-      ...result.data,
-      message: `${result.data.message} \`qualitylayer gate open plan\` reuses this completed review.`,
-    })
-  }
-  if (result.data.status === "handed") {
-    return ok({
-      ...result.data,
-      message: `${result.data.message} This artifact belongs to an active Plan task; recording its report with \`--done --report\` lets \`qualitylayer gate open plan\` reuse this review instead of starting a second check.`,
-    })
-  }
-  return result
-}
-
-/** `artifact review <name>`: a fresh check of an artifact outside a task; `--done --report <file>` records its report. */
+/** `artifact review <name>`: a fresh check of an artifact; `--done --report <file>` records its report. */
 export async function reviewCmd(
   ctx: Ctx,
   at: Where,
@@ -129,19 +109,12 @@ export async function reviewCmd(
   if (!reviewCallOk(rest, flags)) return badArgs(`usage: qualitylayer ${REVIEW_USAGE}`)
   const target = await reviewTarget(ctx, at, name, flags)
   if (!target.ok) return target
-  const inActivePlan =
-    at.task !== null &&
-    at.task.stage === "plan" &&
-    flags.project !== true &&
-    flags.page === undefined
-  const reply =
-    typeof flags.report === "string"
-      ? await recordReview(ctx, target.data, flags.report)
-      : await reviewArtifact(ctx, target.data, {
-          purpose: artifactMeta(target.data.html).purpose,
-          ...(typeof flags.request === "string" ? { request: flags.request } : {}),
-        })
-  return annotatePlanReviewReply(reply, inActivePlan)
+  return typeof flags.report === "string"
+    ? recordReview(ctx, target.data, flags.report)
+    : reviewArtifact(ctx, target.data, {
+        purpose: artifactMeta(target.data.html).purpose,
+        ...(typeof flags.request === "string" ? { request: flags.request } : {}),
+      })
 }
 
 export async function adoptCmd(

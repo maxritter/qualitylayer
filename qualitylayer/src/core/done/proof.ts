@@ -11,7 +11,8 @@ import { runVerifySuite } from "../factory-runtime/verify-stage.ts"
 import { besideChange } from "../git/task-change.ts"
 import type { Task } from "../task/store.ts"
 import { type DeterministicVerifyReport, runDeterministicVerify } from "../verify-deterministic.ts"
-import { pointStates, recordPoint } from "./points.ts"
+import { pointStates } from "./points.ts"
+import { recordPoint } from "./prove-points.ts"
 import { attempt, codeNow, readPointRuns, savePointRun } from "./runs.ts"
 
 export type Proven = {
@@ -81,9 +82,11 @@ async function besideStands(ctx: Ctx, task: Task, point: number, now: string[]):
   return true
 }
 
-/** Run again what proves a point by a command and is older than the code, or ran beside other files. */
-async function provePoints(ctx: Ctx, task: Task, checks: CheckReply["results"]): Promise<void> {
+/** Run what proves a point by a command and did not run yet, is older than the code or ran beside other files. */
+async function runPoints(ctx: Ctx, task: Task, checks: CheckReply["results"]): Promise<void> {
   const beside = await besideChange(ctx, task)
+  // One command that proves several points runs once.
+  const ran = new Map<string, Awaited<ReturnType<typeof attempt>>>()
   for (const { point, proof } of await pointStates(ctx, task)) {
     const last = proof.find((each) => each.by === "command")
     if (last === undefined) continue
@@ -92,13 +95,14 @@ async function provePoints(ctx: Ctx, task: Task, checks: CheckReply["results"]):
     const same = checks.find(({ command, exit }) => command === last.command && exit === 0)
     const done =
       same?.log == null
-        ? await attempt(ctx, task, last.command, shellRunner)
+        ? (ran.get(last.command) ?? (await attempt(ctx, task, last.command, shellRunner)))
         : {
             ran: { exit: 0, ms: 0, output: await ctx.fs.readFile(same.log).catch(() => "") },
             on: await codeNow(ctx, task),
             moved: false,
           }
-    await recordPoint(ctx, task, point, last.command, done)
+    ran.set(last.command, done)
+    await recordPoint(ctx, task, point, last, done)
   }
 }
 
@@ -121,6 +125,6 @@ export async function prove(ctx: Ctx, task: Task): Promise<Result<Proven>> {
     ok: scanned.ok && checks.every(({ passed }) => passed),
   })
   if (!suite.ok) return suite
-  await provePoints(ctx, task, checks)
+  await runPoints(ctx, task, checks)
   return ok({ checks, report })
 }

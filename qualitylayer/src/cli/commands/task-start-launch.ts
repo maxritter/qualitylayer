@@ -73,6 +73,7 @@ export function buildLaunch(
       ...(title !== undefined ? { title } : {}),
       ...(input.answers !== undefined ? { answers: input.answers } : {}),
       ...(input.source !== undefined ? { fromPlan: input.source } : {}),
+      ...(input.go !== undefined ? { go: input.go } : {}),
       ...(input.shared ? { design: { words: input.said, start: input.shared.start } } : {}),
       script,
       noApprovals: input.finalLetGo,

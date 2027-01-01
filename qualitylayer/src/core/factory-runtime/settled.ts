@@ -36,13 +36,11 @@ export function settledCheck(record: ComponentCheckRecord, left: Left): boolean 
 const stepsOf = ({ pinnedSpec }: Pick<ResolvedFactoryRun, "pinnedSpec">) =>
   Object.values(pinnedSpec.suites).flatMap((suite) => suite.steps)
 
-/** The factory runs code health and requires it nowhere: its hints are shown, and nothing waits for them. */
-export function healthOnlyShown(run: ResolvedFactoryRun | null): boolean {
-  // Standard's Verify keeps its own rule: there a hint is fixed or left with a reason.
-  if (run === null || run.factoryId === STANDARD_FACTORY_ID) return false
-  const steps = stepsOf(run).filter((step) => "use" in step && step.use === "qlty")
-  return steps.length > 0 && steps.every(({ required }) => !required)
-}
+/** Code health hints are shown, and nothing waits for them, unless a factory's author requires the check. */
+export const healthOnlyShown = (run: ResolvedFactoryRun | null): boolean =>
+  run === null ||
+  run.factoryId === STANDARD_FACTORY_ID ||
+  !stepsOf(run).some((step) => "use" in step && step.use === "qlty" && step.required)
 
 /** Whether a failed check or review that the factory requires still holds the work up. */
 export function holdsWork(

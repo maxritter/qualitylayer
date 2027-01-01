@@ -64,7 +64,7 @@ describe("PUT /api/config with updates.channel", () => {
     expect(existsSync(requestPath(f.ctx, "check"))).toBe(true)
   })
 
-  test("a choice that changes nothing asks for no check; another setting never does", async () => {
+  test("a choice that changes nothing, another setting or no shell asks for no check; an unknown channel is refused", async () => {
     const f = await fixture({ shell: true })
     expect((await f.put({ updates: { channel: "beta" } }, f.app)).status).toBe(200)
     expect((await f.put({ editor: "zed" }, f.app)).status).toBe(200)
@@ -75,16 +75,16 @@ describe("PUT /api/config with updates.channel", () => {
     expect(existsSync(requestPath(f.ctx, "check"))).toBe(false)
     expect((await f.put({ updates: { channel: "beta" } }, f.app)).status).toBe(200)
     expect(existsSync(requestPath(f.ctx, "check"))).toBe(true)
-  })
 
-  test("without the shell there is nothing to ask", async () => {
-    const f = await fixture({ shell: false })
-    expect((await f.put({ updates: { channel: "stable" } }, f.app)).status).toBe(200)
-    expect(existsSync(requestPath(f.ctx, "check"))).toBe(false)
-  })
+    {
+      const f = await fixture({ shell: false })
+      expect((await f.put({ updates: { channel: "stable" } }, f.app)).status).toBe(200)
+      expect(existsSync(requestPath(f.ctx, "check"))).toBe(false)
+    }
 
-  test("a channel that is neither is refused", async () => {
-    const f = await fixture({ shell: true })
-    expect((await f.put({ updates: { channel: "nightly" } }, f.app)).status).toBe(400)
+    {
+      const f = await fixture({ shell: true })
+      expect((await f.put({ updates: { channel: "nightly" } }, f.app)).status).toBe(400)
+    }
   })
 })

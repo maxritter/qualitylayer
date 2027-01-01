@@ -3188,14 +3188,6 @@
                 "skip"
               ]
             },
-            "designReview": {
-              "type": "string",
-              "enum": [
-                "off",
-                "auto",
-                "always"
-              ]
-            },
             "sessionMode": {
               "type": "string",
               "enum": [

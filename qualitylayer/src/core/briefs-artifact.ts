@@ -1,32 +1,8 @@
-// Artifact-check and artifact-review briefs for fresh-context visual reviewers.
+// The brief of `artifact review`, for a fresh-context visual reviewer.
 
-import { BRIEF_RULES, briefProgressSection, briefText, type Helper } from "./briefs.ts"
-import { shellQuote } from "./shell.ts"
-import type { Task } from "./task/store.ts"
+import { BRIEF_RULES, briefText } from "./briefs.ts"
 
-/** One artifact handed to a fresh check: its page, the four pictures to take of it, and what was asked for. */
-export type ArtifactCheck = {
-  id: string
-  /** The page's name: the key of its pictures and review, the artifact's own name for a single page. */
-  name: string
-  /** The artifact `artifact shot` takes, when the page belongs to a folder draft; absent: `name`. */
-  artifact?: string
-  /** The page of that folder draft, as `artifact shot --page` takes it; absent for a single page. */
-  page?: string
-  /** The page on disk. */
-  file: string
-  /** Each picture to take, where it goes. */
-  shots: { width: number; theme: "light" | "dark"; out: string }[]
-  /**
-   * Every page of a folder draft the check covers, when it covers more than one: one report for the
-   * draft. The fields above then describe the first page and are not read.
-   */
-  pages?: { page: string; file: string; shots: ArtifactCheck["shots"] }[]
-  /** The Plan's Done means, as written. */
-  doneMeans: string
-}
-
-/** An artifact outside a task, handed to a fresh check: its page(s), the pictures to take and what was asked for. */
+/** An artifact handed to a fresh check: its page(s), the pictures to take and what was asked for. */
 export type ArtifactReview = {
   /** The artifact's name, as `artifact shot` takes it. */
   artifact: string
@@ -50,55 +26,7 @@ const shotTarget = (artifact: string, page: string | undefined): string =>
   page !== undefined ? `${artifact} --page ${page}` : artifact
 
 /**
- * A fresh agent looks at one artifact the way the person will: the pictures at wide and phone width in
- * both themes, held against the Done means. Read-only; the session writes its report to the
- * artifact's review file.
- */
-export function artifactCheckHelper(task: Task, check: ArtifactCheck): Helper {
-  const artifact = check.artifact ?? check.name
-  const covered =
-    check.pages !== undefined && check.pages.length > 1
-      ? check.pages
-      : [{ page: check.page, file: check.file, shots: check.shots }]
-  const shots = covered.flatMap((one) =>
-    one.shots.map(
-      (s) =>
-        `- \`qualitylayer artifact shot ${shotTarget(artifact, one.page)} --width ${s.width} --theme ${s.theme} --out ${shellQuote(s.out)} --task ${task.slug}\``,
-    ),
-  )
-  const renders = covered.map(
-    (one) =>
-      `Run \`qualitylayer artifact check ${shotTarget(artifact, one.page)} --render --task ${task.slug}\`.`,
-  )
-  const named =
-    check.page !== undefined
-      ? `page \`${check.page}\` of the artifact \`${artifact}\``
-      : `named \`${check.name}\``
-  const yours =
-    covered.length > 1
-      ? `The draft is the artifact \`${artifact}\`, and one report covers its ${covered.length} pages: ${covered.map((one) => `\`${one.page}\` (${one.file})`).join(", ")}.`
-      : `The page is \`${check.file}\`, ${named}.`
-  return {
-    role: "artifact-check",
-    id: check.id,
-    when: "after-draft",
-    brief: [
-      briefText("artifact-check"),
-      `## Your artifact\n\n${yours} The repository is \`${task.repoRoot}\`; change no file in it.`,
-      `## The Done means\n\n${check.doneMeans !== "" ? check.doneMeans : "The Plan has no Done means yet: judge the artifact against its own first part."}`,
-      `## The pictures\n\nThese picture files do not exist yet — run every capture command below first, then open each saved PNG:\n\n${shots.join("\n")}`,
-      `## The render check\n\n${renders.join("\n")}`,
-      briefProgressSection(check.id, "each picture"),
-      BRIEF_RULES,
-    ].join("\n\n"),
-    fallback:
-      "Look at the artifact again from the top as the person will, with no memory of how it was " +
-      "drawn: take the four pictures, hold them against the Done means, and list the same findings yourself.",
-  }
-}
-
-/**
- * The same fresh look as the Plan step's, for the calling agent to hand to a fresh subagent: the
+ * For the calling agent to hand to a fresh subagent, which looks at the artifact as the person will: the
  * pictures at the artifact's width and a phone's in both themes, held against what was asked for.
  * Read-only; the subagent's last message is its report.
  */

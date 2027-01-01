@@ -28,10 +28,10 @@ Name **QualityLayer** or **QL** in a request; your agent picks the matching [ski
 | Start from | Command |
 | --- | --- |
 | A Markdown, plain-text or HTML plan | `task start --from-plan ./plan.md`, or `-` for standard input |
-| An artifact of the project | `task start --from-plan billing-screens` |
+| An artifact of the project | `task start --from-plan billing-screens`; `--asked "<your words>"` when you said to build it |
 | A design or page someone [shared](../artifacts.mdx#share) | `task start ["<request>"] --design <link\|file.html>`; `--password-stdin` takes the link's password |
 
-Your file stays unchanged ([Plan](../steps/plan.mdx#a-bug)). To name the task, add `--title "Retry failed webhooks"`.
+Your file stays unchanged, and an HTML page is the Plan's page ([Plan](../steps/plan.mdx#a-bug)). To name the task, add `--title "Retry failed webhooks"`.
 
 ## From a ticket {#from-a-ticket}
 

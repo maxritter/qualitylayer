@@ -93,7 +93,6 @@ const SETTINGS_OF: Readonly<Record<string, Record<string, unknown>>> = {
   planApproval: { gateMode: DEFAULT_CONFIG.gateMode },
   finalApproval: { gateMode: DEFAULT_CONFIG.gateMode },
   sessionMode: { planHandover: DEFAULT_CONFIG.planHandover },
-  designReview: { designReview: DEFAULT_CONFIG.designReview },
   independentReview: { independentReview: DEFAULT_CONFIG.independentReview },
   // Who reads and on which model stays: that is Settings › Models.
   secondOpinion: {

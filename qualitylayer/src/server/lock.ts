@@ -23,7 +23,6 @@ export {
   lockPath,
   pairingUrl,
   readLock,
-  SERVER_START_WAIT_MS,
   startServer,
   waitForLock,
   writeLock,

@@ -1,7 +1,8 @@
 import { join } from "node:path"
+import { followWork } from "../../core/done/at-hand.ts"
 import { taskFiles } from "../../core/git/task-change.ts"
 import { forTask } from "../../core/handoff/pick-build.ts"
-import { type EvidenceSource, safeScreenKey } from "../../core/review/screen-evidence.ts"
+import { type EvidenceSource, isBefore, safeScreenKey } from "../../core/review/screen-evidence.ts"
 import { checkedScreenPng, recordScreen, screenSurfaces } from "../../core/review/screens.ts"
 import { takenOn } from "../../core/review/taken-on.ts"
 import type { Task } from "../../core/task/store.ts"
@@ -18,17 +19,18 @@ import { ADD_USAGE, addEvidenceCmd } from "./evidence-add.ts"
 import {
   bad,
   beforeNote,
-  evidenceSource,
+  evidenceSources,
   type Flags,
   isTheme,
-  takenSource,
+  pointsSaid,
+  takenSources,
   unknownEvidenceOption,
   WRONG_THEME,
 } from "./evidence-args.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 const SHOT_USAGE =
-  "usage: qualitylayer evidence shot <name> --url <local address> [--point <n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... (at most 5) [--crop <selector>] [--run <id>] [--mode scripted|real-session]   (a picture of the running product; --point says which Done means sentence it shows; the name is letters, digits and dashes)"
+  "usage: qualitylayer evidence shot <name> --url <local address> [--point <n>[,<n>]] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... (at most 5) [--crop <selector>] [--run <id>] [--mode scripted|real-session]   (a picture of the running product; --point says which Done means sentences it shows; the name is letters, digits and dashes)"
 
 const SHOT_OPTIONS = [
   "url",
@@ -75,7 +77,7 @@ function namedTask(ctx: Ctx, args: string[]): { ctx: Ctx; args: string[] } | { e
 type ParsedShot = {
   key: string
   url: string
-  from: EvidenceSource
+  from: EvidenceSource[]
   theme: "light" | "dark"
   flags: Flags
 }
@@ -104,7 +106,7 @@ function parseShotArgs(args: string[]): Result<ParsedShot> {
   } catch (cause) {
     return bad((cause as Error).message)
   }
-  const from = evidenceSource(flags)
+  const from = evidenceSources(flags)
   if (typeof from === "string") return bad(from)
   const theme = shotTheme(flags)
   return theme.ok ? ok({ key, url: flags.url, from, theme: theme.data, flags }) : theme
@@ -203,32 +205,29 @@ async function saveScreenRecord(
   surface: { key: string; artifactDigest: string },
   spec: { options: UrlShotSpec; height: number },
 ): Promise<Result<unknown>> {
-  const from = await takenSource(ctx, task, parsed.from)
+  const from = await takenSources(ctx, task, parsed.from)
   if (!from.ok) return from
+  const [first] = from.data
+  if (first === undefined) return bad(SHOT_USAGE)
   const taken = await captureSurfacePng(ctx, task, surface, {
     url: parsed.url,
     options: spec.options,
-    revision: from.data.buildRevision,
+    revision: first.buildRevision,
   })
   if (!taken.ok) return taken
   try {
-    const row = await recordScreen(
-      ctx,
-      task,
-      {
-        ...from.data,
-        key: parsed.key,
-        url: parsed.url,
-        ...spec.options,
-        height: spec.height,
-        outcome: "captured",
-        artifactDigest: surface.artifactDigest,
-      },
-      taken.data.png,
-    )
+    const shot = {
+      ...{ key: parsed.key, url: parsed.url, ...spec.options, height: spec.height },
+      outcome: "captured" as const,
+      artifactDigest: surface.artifactDigest,
+    }
+    const row = await recordScreen(ctx, task, { ...first, ...shot }, taken.data.png)
+    for (const each of from.data.slice(1))
+      await recordScreen(ctx, task, { ...each, ...shot }, taken.data.png)
+    if (!isBefore(row)) await followWork(ctx, task)
     const file = row.file ?? ""
     return ok({
-      ...(row.point === undefined ? {} : { point: row.point }),
+      ...pointsSaid(from.data.flatMap(({ point }) => point ?? [])),
       file,
       path: join(task.dir, file),
       // An error page is a picture like any other: the refusal a person meets is what it shows.

@@ -26,6 +26,7 @@ import { environmentForReviews, whatFailed } from "./stage-environment.ts"
 import { holdsStage } from "./stage-findings.ts"
 import { needsEnvironment } from "./stage-map.ts"
 import { handOutReviews } from "./stage-review-handout.ts"
+import { stageNow } from "./stage-review-since.ts"
 import { modeOf, reviewLabel, stageChange, stageReviews } from "./stage-reviews.ts"
 import { keepSuite, runStageSuite, suiteInputs, suiteOnRun } from "./stage-suite.ts"
 import { pinnedRunOf, workerText } from "./stage-text.ts"
@@ -239,10 +240,11 @@ export async function openFactoryItems(
   if (!at) return []
   const digest = await codeNow(ctx, task)
   if (typeof digest !== "string") return [item("code", "check", digest.message)]
-  const { files } = await stageChange(ctx, task)
+  const { change, since } = await stageNow(ctx, task, at.run)
+  const { files } = change
   const wanted = added(at.run, securityRuns)
   const left = await leftNow(ctx, task)
-  const reviews = stageReviews(at.run, at.stage, at.attempt, { files, digest })
+  const reviews = stageReviews(at.run, at.stage, at.attempt, { files, digest, since })
     .filter(({ review }) => review.required && wanted(review))
     .flatMap(({ review, state, record }): OpenItem[] => {
       const label = reviewLabel(review)

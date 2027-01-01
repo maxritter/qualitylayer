@@ -27,6 +27,11 @@ export function networkUses(html: string): { line: number; what: string }[] {
       quote,
   )
   loads.split(/\r?\n/).forEach((line, index) => {
+    const attributes = [...line.matchAll(NETWORK_ATTRIBUTE)].map(([, name = ""]) =>
+      name.toLowerCase(),
+    )
+    for (const name of new Set(attributes))
+      found.push({ line: index + 1, what: `a network URL in ${name}` })
     for (const { pattern, what } of NETWORK_PATTERNS)
       if (pattern.test(line)) found.push({ line: index + 1, what })
   })
@@ -41,11 +46,9 @@ function networkImport(line: string): boolean {
   })
 }
 
+const NETWORK_ATTRIBUTE = /\b(src|href|action|poster|data)\s*=\s*(?:["']\s*)?(?:https?:)?\/\//gi
+
 const NETWORK_PATTERNS: { pattern: Pick<RegExp, "test">; what: string }[] = [
-  {
-    pattern: /\b(?:src|href|action|poster|data)\s*=\s*(?:["']\s*)?(?:https?:)?\/\//i,
-    what: "a network URL in src/href",
-  },
   {
     pattern: /(?<![A-Za-z0-9_$])url\(\s*(?:["']\s*)?(?:https?:)?\/\//i,
     what: "a network URL in url()",

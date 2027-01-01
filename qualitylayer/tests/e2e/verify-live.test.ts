@@ -1,5 +1,5 @@
 // A review through the real binary: what the reviewer hands in is what the App shows of each point, and
-// what it wants changed comes back once and is read again.
+// what it wants changed comes back once, for the agent to fix and to show.
 
 import { afterEach, beforeAll, expect, test } from "bun:test"
 import { join } from "node:path"
@@ -46,7 +46,7 @@ async function answer({ json }: RunResult, text: string): Promise<RunResult> {
   return repo.run(["verdict", id, "--file", file])
 }
 
-test("the App shows what the reviewer said, and its findings are read again once they are fixed", async () => {
+test("the App shows what the reviewer said, and a fix opens the review once the agent shows it", async () => {
   const walked = await walk.at("verify")
   repo = walked.repo
   cockpit = await startCockpit(repo)
@@ -68,9 +68,9 @@ test("the App shows what the reviewer said, and its findings are read again once
 
   await Bun.write(join(repo.repo, BUILT), "export { version } from '../package.json'\n")
   const again = await repo.run(["done"])
-  expect(again.json.kind).toBe("review")
-  await answer(again, "2 pass: it exits 1\nbugs: none")
-  expect((await repo.run(["done"])).json.kind).toBe("ready")
+  expect(again.json).toMatchObject({ kind: "missing", missing: [{ id: "point:2" }] })
+  const proof = ["--prove", "2: bun test tests/version.test.ts"]
+  expect((await repo.run(["done", ...proof])).json.kind).toBe("ready")
   expect(await states(cockpit)).toEqual([
     [1, "proven"],
     [2, "proven"],

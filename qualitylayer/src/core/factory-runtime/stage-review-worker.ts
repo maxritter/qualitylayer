@@ -2,6 +2,7 @@
 // that agent answers headless and read-only, and its answer becomes the review's record.
 
 import { type Ctx, err, type Result } from "../../ctx.ts"
+import { readAnswer } from "../done/answer.ts"
 import { type CrossReviewResult, runCrossReview } from "../review/cross.ts"
 import { readRun } from "../review/cross-runs.ts"
 import type { CrossReviewStep, StageReviewPoint } from "../review/cross-step.ts"
@@ -17,7 +18,7 @@ async function takeAnswer(
   id: string,
   answer: string,
 ): Promise<string | null> {
-  if (answer.trim() === "") return `${step.name} gave no answer`
+  if (!readAnswer(answer, []).verdict) return `${step.name} gave no verdict`
   const assigned = await assignedReview(ctx, task, id)
   // The stage went on without it: there is nothing left to record on.
   if (!assigned?.open) return null

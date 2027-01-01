@@ -11,7 +11,6 @@ import { phaseText } from "#workflow"
 import type { Ctx } from "../ctx.ts"
 import {
   type ArtifactReview,
-  artifactCheckHelper,
   artifactReviewBrief as renderArtifactReviewBrief,
 } from "./briefs-artifact.ts"
 import { briefInvocation, commandSection } from "./briefs-command.ts"
@@ -24,7 +23,7 @@ import type { HelperRole } from "./scaling.ts"
 import { isOneStepType } from "./task/kinds.ts"
 import type { Task } from "./task/store.ts"
 
-export { type ArtifactReview, artifactCheckHelper }
+export type { ArtifactReview }
 
 export async function artifactReviewBriefFor(ctx: Ctx, review: ArtifactReview): Promise<string> {
   return renderArtifactReviewBrief(review, commandSection(await briefInvocation(ctx)))
@@ -43,7 +42,7 @@ export type Helper = {
   /** The minutes its brief gives when the review sets them (a first one, a recheck). */
   minutes?: number
   /** The phase instructions perform prerequisite work before this point. */
-  when: "start" | "after-draft" | "after-checks"
+  when: "start" | "after-checks"
   /** Give the helper exactly this text; it must not see the conversation. */
   brief: string
   /** The brief as a file in the task runtime folder, for the agent to hand on by path. */
@@ -58,7 +57,6 @@ export type FiledHelper = Omit<Helper, "brief"> & { brief_file: string }
 const ROLE_STEP: Partial<Record<HelperRole, FlowStepId>> = {
   research: "plan",
   "plan-review": "plan",
-  "artifact-check": "plan",
   security: "verify",
   judge: "verify",
   "stage-review": "verify",
@@ -87,7 +85,7 @@ export async function withBriefFiles(
           : await instructionsSection(ctx, task, step)
       // A brief that names no other command needs no word on how to run one.
       const how = /`qualitylayer \w/.test(helper.brief) ? [command] : []
-      // Every pre-filed brief (Security, research, artifact checks) gets the record names filled here.
+      // Every pre-filed brief (Security, research) gets the record names filled here.
       await writeGeneratedBrief(
         ctx,
         file,
@@ -110,7 +108,6 @@ export const briefText = (key: string) => phaseText(key) ?? ""
 export const BUDGET_MINUTES = {
   research: 8,
   "plan-review": 10,
-  "artifact-check": 8,
   judge: 10,
   security: 10,
   "stage-review": 10,
@@ -125,14 +122,6 @@ export function helperMinutes(role: HelperRole, minutes?: number): number {
 export const salt = (ctx: Ctx) =>
   `${ctx.clock.now().toString(36).slice(-5)}${randomUUID().slice(0, 8)}`
 
-/** The last line of a helper that reports progress, so the App stops showing it as running. */
-const FINISHED = (id: string) =>
-  `Your last command is \`qualitylayer progress done --agent ${id}\`.`
-
-/** The progress section every helper with an id ends with. */
-export const briefProgressSection = (id: string, what: string) =>
-  `## Progress\n\nAs you start ${what}, run ` +
-  `\`qualitylayer progress "<what you do now, under 60 characters>" --agent ${id}\`. ${FINISHED(id)}`
 /** The one rule every helper carries about messages: the session reads only the final report. */
 const MESSAGES =
   "- Messages: none while you work; your last message is your report. What you can neither write nor " +

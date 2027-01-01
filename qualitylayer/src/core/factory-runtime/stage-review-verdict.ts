@@ -10,12 +10,14 @@ import type {
   QlCheckFinding,
   StageAttemptRecord,
 } from "../../factory-contracts.ts"
-import { entriesOf, readAnswer } from "../done/answer.ts"
+import { entriesOf, NO_VERDICT, readAnswer } from "../done/answer.ts"
 import { keepLines } from "../done/reviews-record.ts"
+import { endReview } from "../review/cross-runs.ts"
 import type { Task } from "../task/store.ts"
 import type { VerdictEntry } from "../verdicts.ts"
 import { blockingFindings } from "./blocking-findings.ts"
-import { keepOnAttempt, reviewLabel, reviewRecord } from "./stage-reviews.ts"
+import { outsideRun } from "./stage-review-outside.ts"
+import { keepOnAttempt, reviewLabel, reviewName, reviewRecord } from "./stage-reviews.ts"
 import { pinnedRunOf } from "./stage-text.ts"
 
 type Assigned = {
@@ -38,7 +40,19 @@ export async function assignedReview(ctx: Ctx, task: Task, id: string): Promise<
   return null
 }
 
-/** The review whose helper `name` never answered is on record as not run, on this code, with the reason. */
+const answeredBy = (
+  { point, stepId, candidateDigest, outcome }: ComponentCheckRecord,
+  assignment: FactoryReviewAssignment,
+): boolean =>
+  point === "review" &&
+  stepId === assignment.reviewId &&
+  candidateDigest === assignment.candidateDigest &&
+  (outcome === "passed" || outcome === "failed")
+
+/**
+ * The review `name` that nobody answered is on record as not run, on this code, with the reason. Another
+ * agent that QualityLayer started for it is ended.
+ */
 export async function leaveStageReview(
   ctx: Ctx,
   task: Task,
@@ -48,7 +62,7 @@ export async function leaveStageReview(
   const run = await pinnedRunOf(ctx, task)
   const attempt = run?.attempts.find((each) => each.attemptId === run.executingAttemptId)
   const assignment = attempt?.reviewAssignments?.find(
-    ({ briefFile, by }) => !by && briefFile.replaceAll("\\", "/").endsWith(`/${name}.md`),
+    (each) => reviewName(each) === `review:${name}`,
   )
   const review = assignment && run?.pinnedSpec.reviews[assignment.reviewId]
   if (!attempt || !assignment || !review)
@@ -56,15 +70,22 @@ export async function leaveStageReview(
       code: "bad_args",
       message: `No review here is called ${JSON.stringify(name)}. \`qualitylayer done\` names who still reads, each with its id.`,
     })
+  const reading = await outsideRun(ctx, task, assignment)
+  if (reading?.state === "running") await endReview(ctx, task, reading, why)
+  // It may have answered while it was being ended: read again, its answer counts.
+  const now = await pinnedRunOf(ctx, task)
+  const records = now?.attempts.flatMap(({ checkRecords = [] }) => checkRecords) ?? []
+  if (records.some((record) => answeredBy(record, assignment)))
+    return err({
+      code: "bad_args",
+      message: `${reviewLabel(review)} has answered, so its findings are settled one by one, each by its id.`,
+    })
   const record = { ...reviewRecord(review, assignment.candidateDigest), reason: why }
   return keepOnAttempt(ctx, task, attempt.attemptId, { records: [record] })
 }
 
 const SEVERITY = /^(critical|high|medium|low|info)\b[\s:·-]*/i
 const PLACE = /^`?([^\s:`]+):(\d+)`?[\s:·-]*/
-
-/** An answer nobody could sort is one finding, and the person may have to read all of it. */
-const LONGEST = 4000
 
 /** `high src/a.ts:12 what goes wrong` as a finding; a line without a severity counts as high. */
 function findingOf(entry: VerdictEntry, index: number): QlCheckFinding {
@@ -80,7 +101,7 @@ function findingOf(entry: VerdictEntry, index: number): QlCheckFinding {
     endLine: line,
     severity: (severity?.[1]?.toLowerCase() as FindingSeverity | undefined) ?? "high",
     classification: "unambiguous",
-    message: words.length > LONGEST ? `${words.slice(0, LONGEST)}…` : words,
+    message: words,
   }
 }
 
@@ -132,10 +153,8 @@ export async function handInStageReview(
     })
   const at = ctx.clock.now()
   const answer = readAnswer(text, [])
-  // It says neither what it found nor that it found nothing: the session reads all of it.
-  const entries: VerdictEntry[] = answer.readable
-    ? entriesOf(answer, at)
-    : [{ at, item: "review", verdict: "fail", text: text.replace(/\s+/g, " ").trim() }]
+  if (!answer.verdict) return err({ code: "bad_args", message: NO_VERDICT })
+  const entries = entriesOf(answer, at)
   await keepLines(ctx, task, assignment.id, entries)
   const record = recordFrom(assigned, entries, at, by)
   const kept = await keepOnAttempt(ctx, task, attempt.attemptId, { records: [record] })

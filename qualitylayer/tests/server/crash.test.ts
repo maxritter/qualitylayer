@@ -22,7 +22,7 @@ const lines = () =>
     .filter((line) => line !== "")
 
 describe("crashLine", () => {
-  test("writes the line shape for an Error and redacts its message", () => {
+  test("a failure is one line: its first message line, redacted, then cut to 200 characters", () => {
     const error = new TypeError(
       `could not read token=abc123secret and Bearer ghp_abcdefghijklmnop key=hunter2 "a quoted document line" ${"a1b2c3d4".repeat(5)}`,
     )
@@ -34,14 +34,18 @@ describe("crashLine", () => {
     expect(line).toMatch(shape)
     for (const secret of ["abc123", "ghp_", "hunter2", "quoted document", "a1b2c3d4"])
       expect(line).not.toContain(secret)
-  })
 
-  test("keeps only the first message line, cut to 200 characters", () => {
-    crashLine(home, "request", new Error(`${"x".repeat(10_000)}\nsecond line`))
-    const [line] = lines()
-    expect(line).not.toContain("second line")
-    const message = line?.split(" Error: ")[1]?.split(" | ")[0] ?? ""
-    expect(message).toBe("x".repeat(200))
+    {
+      crashLine(home, "request", new Error(`${"x".repeat(10_000)}\nsecond line`))
+      const line = lines().at(-1)
+      expect(line).not.toContain("second line")
+      const message = line?.split(" Error: ")[1]?.split(" | ")[0] ?? ""
+      expect(message).toBe("x".repeat(200))
+    }
+
+    crashLine(home, "request", new Error(`${"Z".repeat(1_000)}1`))
+    expect(lines().at(-1)).toContain("Error: … |")
+    expect(lines().at(-1)).not.toContain("ZZZZ")
   })
 
   test("never writes the content of a value that is not an Error", () => {
@@ -57,7 +61,7 @@ describe("crashLine", () => {
     }
   })
 
-  test("shows at most 8 frames, with home paths as ~", () => {
+  test("shows at most 8 frames, with home paths as ~, and none for an error without a stack", () => {
     const error = new Error("boom")
     const at = Array.from(
       { length: 12 },
@@ -72,6 +76,16 @@ describe("crashLine", () => {
     expect(frames).toContain("file.ts:1)")
     expect(frames).toContain("fn7 (")
     expect(frames).not.toContain("fn8")
+
+    {
+      const error = new Error("boom")
+      error.name = "Bad\nName with spaces"
+      error.stack = undefined
+      crashLine(home, "task", error)
+      const all = lines()
+      expect(all).toHaveLength(2)
+      expect(all[1]).toMatch(/ task v\S+ \S+ BadNamewithspaces: boom \| $/)
+    }
   })
 
   test("cuts a 300 KB log to under 256 KB before the next append", () => {
@@ -83,25 +97,6 @@ describe("crashLine", () => {
     expect(lines().at(-1)).toContain("Error: new")
   })
 
-  test("writes an empty frame list for an error without a stack, and a name without control characters", () => {
-    const error = new Error("boom")
-    error.name = "Bad\nName with spaces"
-    error.stack = undefined
-    crashLine(home, "task", error)
-    const all = lines()
-    expect(all).toHaveLength(1)
-    expect(all[0]).toMatch(/ task v\S+ \S+ BadNamewithspaces: boom \| $/)
-  })
-
-  test("appends each failure as its own line", () => {
-    crashLine(home, "request", new Error("first"))
-    crashLine(home, "exception", new Error("second"))
-    const all = lines()
-    expect(all).toHaveLength(2)
-    expect(all[0]).toContain(" request ")
-    expect(all[1]).toContain(" exception ")
-  })
-
   test("never throws when the home cannot be written", () => {
     const blocker = join(home, "file")
     writeFileSync(blocker, "x")
@@ -110,7 +105,7 @@ describe("crashLine", () => {
 })
 
 describe("redact", () => {
-  test("replaces long hex and base64 runs, Bearer, token=, key= and quoted text", () => {
+  test("replaces keys, tokens, long encoded runs and quoted text, and leaves ordinary words", () => {
     expect(redact("id 0123456789abcdef0123456789abcdef done")).toBe("id … done")
     expect(redact("QUJDREVGR0hJSktMTU5PUFFS1234")).toBe("…")
     expect(redact("Authorization: Bearer abc.def")).toBe("Authorization: …")
@@ -118,37 +113,23 @@ describe("redact", () => {
     expect(redact("x api_key=abc y")).toBe("x … y")
     expect(redact('read "my private line" failed')).toBe("read … failed")
     expect(redact("short words stay")).toBe("short words stay")
-  })
 
-  test("keeps an apostrophe inside a word and a short plain number", () => {
     expect(redact("can't open the user's file, error 12345")).toBe(
       "can't open the user's file, error 12345",
     )
-  })
 
-  test("scans a long letter-only token without retrying the digit lookahead at every offset", () => {
     const text = "Z".repeat(50_000)
     const output = redact(text)
 
     expect(output).toBe(text)
-  })
 
-  test("redacts complete base64 candidates while preserving short tokens, separators and excess padding", () => {
     expect(redact(`${"Z".repeat(22)}1`)).toBe(`${"Z".repeat(22)}1`)
     expect(redact(`${"Z".repeat(23)}1`)).toBe("…")
     expect(redact(`${"Z".repeat(23)}1===`)).toBe("…=")
     expect(redact(`${"Z".repeat(30)}.1`)).toBe(`${"Z".repeat(30)}.1`)
     expect(redact(`${"Z".repeat(12)}1${"Z".repeat(11)}`)).toBe("…")
     expect(redact(`${"Z".repeat(50_000)}1`)).toBe("…")
-  })
 
-  test("redacts a secret whose digit is beyond the crash message display cap", () => {
-    crashLine(home, "request", new Error(`${"Z".repeat(1_000)}1`))
-    expect(lines()[0]).toContain("Error: … |")
-    expect(lines()[0]).not.toContain("ZZZZ")
-  })
-
-  test("replaces a backtick-quoted line and a single-quoted line", () => {
     expect(redact("read `private line` and 'other line' failed")).toBe("read … and … failed")
   })
 })
@@ -163,14 +144,12 @@ describe("testFault", () => {
       cwd: dir,
     })
 
-  test("a route fault throws for its path only, under a temp home", () => {
+  test("a route fault throws for its path only, and never for a home outside the temp folder", () => {
     const ctx = faulty("route:/api/tasks/a", home)
     expect(() => testFault(ctx, "route", "/api/tasks/a")).toThrow()
     expect(() => testFault(ctx, "route", "/api/tasks/b")).not.toThrow()
     expect(() => testFault(faulty(undefined, home), "route", "/api/tasks/a")).not.toThrow()
-  })
 
-  test("a home outside the temp folder ignores the variable", () => {
     const outside = join(homedir(), ".qualitylayer-crash-test-not-created")
     expect(() =>
       testFault(faulty("route:/api/tasks/a", outside), "route", "/api/tasks/a"),

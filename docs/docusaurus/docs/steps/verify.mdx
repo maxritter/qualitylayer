@@ -39,7 +39,6 @@ Then other agents read the change, where the table below says so. All that are d
 <CardGroup cols={2}>
   <Card title="Independent review" icon="shield-check" tone="verify">A fresh agent reads the whole change once and tries every result on the finished product.</Card>
   <Card title="Security review" icon="key-round">When the change crosses a trust boundary or edits agent controls. Your agent fixes critical and high findings first.</Card>
-  <Card title="Design review" icon="shapes">A fresh look at each finished design before you see it.</Card>
   <Card title="Second opinion" icon="network">A reviewer from another agent family. Each finding is **Taken** or **Kept**.</Card>
 </CardGroup>
 
@@ -47,14 +46,13 @@ Then other agents read the change, where the table below says so. All that are d
 | --- | --- | --- |
 | **Independent review** | Auto | Reads changes of more than eight files or 400 lines, not counting tests, docs and generated files, and any that touch a sensitive place, a trust boundary, or what steers your agents or CI |
 | **Security scans** | Auto | The diff-scoped scans above |
-| **Design review** | Off | Runs on substantial UI changes |
 | **Second opinion** | Off | Reads risky Plans and changes. While Off, a task can still ask for one |
 
 A check or review with nothing to do shows **Not needed**. One that is switched off or could not run shows **Not run** with the reason, such as **off in Settings**.
 
 ## Fix and recheck {#rounds}
 
-Your agent gets one list of what is missing: a red check, a finding, a bug the reviewer saw, a result nothing shows yet. It fixes them and runs `qualitylayer done` again. A fresh reviewer then reads only what failed and what was changed since. This goes on by itself until the change is ready for you.
+Your agent gets one list of what is missing: a red check, a finding, a bug the reviewer saw, a result nothing shows yet. It fixes them and runs `qualitylayer done` again. Your agent proves each fix with a test; only sensitive places, or a larger piece of work you asked for since, are read again. The review names every file that changed after the last reading. This goes on by itself until the change is ready for you.
 
 A check that was red before the task is fixed too. What truly cannot be fixed stays red in your review, with the reason.
 

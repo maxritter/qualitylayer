@@ -95,12 +95,11 @@ collapse cleanly without clipping; taller beats clipped.
 **Viewer theme bridge.** Interactive state follows the viewer's View → Light/Dark: read
 `document.documentElement.dataset.theme` for the initial theme, listen for `ql:artifact-mode` on `window`
 and apply `event.detail.theme`, then synchronize once more after mounting; keep scene, input and scroll
-when the theme changes. When `window.parent !== window`, a viewport-height tour uses a bounded inner scroll
-viewport, and fragment links are handled locally. Standalone HTML exports keep your scripts
+when the theme changes. When `window.parent !== window`, a viewport-height tour scrolls in an element
+inside `body` with a fixed height in px, and fragment links are handled locally. Standalone HTML exports keep your scripts
 and get a light/dark switch when the page has both looks; add `data-ql-theme-toggle` on your own switch to keep it instead.
 
 Draw each reachable state at both supported widths in each theme and record any width, theme or
-path you did not check. Open every picture; fix concrete visual defects directly. Inside a workflow task,
-`gate open plan` hands out the design check when one is due. Outside one, run `qualitylayer artifact review <name>`:
-its reply says when no review is due, and `--done --report <file>` records one. Answer findings
+path you did not check. Open every picture; fix concrete visual defects directly. When the person wants
+a fresh look, run `qualitylayer artifact review <name>`; `--done --report <file>` records its report. Answer findings
 `Answer: Taken · <what changed>` or `Answer: Kept · <why>`, then present the checked screenshots to the person.

@@ -26,7 +26,7 @@ import type { StopFacts } from "../stop/types.ts"
 import { readmePath, type Task } from "../task/store.ts"
 import { type ClosingPass, descriptionPath } from "./closing-pass.ts"
 import { picturesIn } from "./pr-picture-names.ts"
-import { pageBody, planSummary, pullRequestBody, section } from "./pr-text.ts"
+import { ownHeading, pageBody, planSummary, pullRequestBody, section } from "./pr-text.ts"
 
 export { planSummary } from "./pr-text.ts"
 
@@ -79,7 +79,8 @@ async function pageAsText(
   const story = pageMarkdown(fillProofSection(page, [], countedWords(facts, rows)), {
     title: false,
   })
-  return pageBody([story.trimEnd(), leftOpen(facts)].filter(Boolean).join("\n\n"))
+  const told = [ownHeading(page, task.title), story.trimEnd(), leftOpen(facts)]
+  return pageBody(told.filter(Boolean).join("\n\n"))
 }
 
 export type PicturedText = { body: string; pictures: PlacedPicture[] }

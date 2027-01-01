@@ -190,7 +190,8 @@ export function ReviewBlock({
               {expanded ? "Hide findings" : `Show ${count} ${count === 1 ? "finding" : "findings"}`}
             </button>
           ) : null}
-          {/* The review's file is written when the review ends, however it ends; a design review alone has none. */}
+          {/* The review's file is written when the review ends, however it ends. Until version 17: the design
+              review 16.2 wrote has none. */}
           {!running && review.label !== "Design reviewed" ? (
             <button type="button" className="q-link" onClick={() => readIn("reviews/plan.md", "")}>
               Full review

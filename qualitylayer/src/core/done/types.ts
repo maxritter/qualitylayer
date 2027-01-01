@@ -13,6 +13,9 @@ export type MissingItem = {
   leave: boolean
 }
 
+/** A command for the points it proves. */
+export type PointCommand = { points: readonly number[]; command: string }
+
 /** One reviewer to start: its brief is a file, and it records its own verdict. */
 export type Handout = {
   id: string
@@ -24,8 +27,15 @@ export type Handout = {
 }
 
 export type DoneReply = { task: string; say: string } & (
-  | { kind: "missing"; missing: MissingItem[]; then_do: string }
-  | { kind: "review"; start: Handout[]; atWork: string[]; then_do: string }
+  | { kind: "missing"; missing: MissingItem[]; atWork?: string[]; then_do: string }
+  | {
+      kind: "review"
+      start: Handout[]
+      atWork: string[]
+      /** What is known to be missing while somebody still reads. */
+      missing?: MissingItem[]
+      then_do: string
+    }
   | { kind: "waiting"; for: string[]; wait?: string }
   | { kind: "stage"; stage: string; instructions: string; then_do: string }
   | { kind: "ready"; wait?: string; chat_questions?: ChatQuestions }
@@ -33,8 +43,10 @@ export type DoneReply = { task: string; say: string } & (
 
 export type DoneOptions = {
   leave?: { what: string; why: string }
-  /** What was left with a reason and is fixed now: the reason is taken back. */
+  /** What is fixed in another file than the finding names, or was left with a reason before. */
   fixed?: string
+  /** Commands that prove points of Done means, run with the checks. */
+  prove?: readonly PointCommand[]
   /** A factory's own stage: its attempt, the file that holds what it found, and what did not run. */
   attemptId?: string
   /** This call just entered the stage: its work is still to be done. */

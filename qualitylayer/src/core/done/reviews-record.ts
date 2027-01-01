@@ -9,7 +9,7 @@ import { reportProgress } from "../helpers.ts"
 import type { Task } from "../task/store.ts"
 import type { VerdictEntry } from "../verdicts.ts"
 import { verdictsDir, verdictsPath } from "../verdicts-read.ts"
-import { entriesOf, readAnswer } from "./answer.ts"
+import { entriesOf, NO_VERDICT, readAnswer } from "./answer.ts"
 import { filesNow, findingsOf, keepEnded, type Review, readReviews } from "./reviews.ts"
 
 /** The review an id names, when it is still its seat's own: a later one replaced it otherwise. */
@@ -88,27 +88,27 @@ export async function handIn(
       message:
         "This review was replaced by a later one or its task is over, so nothing is recorded. Stop here.",
     })
+  const answer = readAnswer(
+    text,
+    review.points.map(({ n }) => n),
+  )
+  if (!answer.verdict) return err({ code: "bad_args", message: NO_VERDICT })
   const file = `${RECORDS_DIR}/review-${review.seat}-${review.round}.md`
   await ctx.fs.mkdir(join(task.dir, RECORDS_DIR))
   await ctx.fs.writeFile(join(task.dir, file), `${text.trim()}\n`)
   // Its words reach the page and the pull request: a secret it quoted goes first.
   await redactTaskRecords(ctx, task)
-  const answer = readAnswer(
-    text,
-    review.points.map(({ n }) => n),
-  )
   const clean = withoutSecrets(text.trim(), await ctx.fs.readFile(join(task.dir, file)))
   const at = ctx.clock.now()
   const entries = entriesOf(answer, at).map(clean)
   await keepLines(ctx, task, review.id, entries)
   const failed = findingsOf(review.seat, entries).length
   await keepEnded(ctx, task, review.id, {
-    result: answer.readable && failed === 0 ? "pass" : "fail",
+    result: failed === 0 ? "pass" : "fail",
     judge: by.replace(/\s+/g, " ").trim(),
     at,
     files: await filesNow(ctx, task),
     answer: file,
-    ...(answer.readable ? {} : { unread: true as const }),
   })
   await reportProgress(ctx, review.helper, "done").catch(() => false)
   return ok({

@@ -4,6 +4,13 @@
 /** Each retired parameter with the definition it had. */
 const RETIRED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   qltyWhileBuilding: { type: "boolean", default: true, scope: "task" },
+  // Until version 17: the design review of a Plan's page, which 16.2 offered.
+  designReview: {
+    type: "enum",
+    choices: ["off", "auto", "always"].map((value) => ({ value, label: value })),
+    default: "off",
+    scope: "preset",
+  },
 }
 const EXT = "x-qualitylayer"
 
@@ -24,9 +31,11 @@ export function withoutRetired<T>(values: Record<string, T>): Record<string, T> 
  * Drops them (in place) from a factory that extends a built-in one. One that a condition of the
  * factory's own still reads keeps its definition, so that condition goes on working.
  */
-export function dropRetiredFromOverlay(factory: Tree): void {
+export function dropRetiredFromOverlay(factory: Tree, files: Tree): void {
   const stages = treeAt(treeAt(factory, "blueprint"), "stages") ?? {}
-  for (const id of Object.keys(stages)) dropCondition(treeAt(treeAt(stages, id), EXT))
+  const changed = Object.keys(stages).map((id) => treeAt(treeAt(stages, id), EXT))
+  for (const stage of changed) dropCondition(stage)
+  if (!ownDesignReview(factory, files)) dropDesignReview(factory, changed)
   for (const [key, was] of Object.entries(RETIRED)) {
     const ext = treeAt(factory, EXT)
     const parameters = treeAt(ext, "parameters")
@@ -45,4 +54,20 @@ function dropCondition(stage: Tree | undefined): void {
   if (!stage || !checks || typeof param !== "string" || !Object.hasOwn(RETIRED, param)) return
   delete checks.when
   if (Object.keys(checks).length === 0) delete stage.whileBuilding
+}
+
+/** Whether the factory defines this review itself, with a worker that is still there to do it. */
+function ownDesignReview(factory: Tree, files: Tree): boolean {
+  const { kind, worker } = treeAt(treeAt(treeAt(factory, EXT), "reviews"), "design") ?? {}
+  if (kind === undefined || worker === undefined) return false
+  return worker !== "design-reviewer" || "workers/design-reviewer/worker.md" in files
+}
+
+// Until version 17: a repository's changes to the design review Standard had in 16.2.
+function dropDesignReview(factory: Tree, stages: (Tree | undefined)[]): void {
+  const reviews = treeAt(treeAt(factory, EXT), "reviews")
+  if (reviews) delete reviews.design
+  for (const stage of stages)
+    if (Array.isArray(stage?.parallel))
+      stage.parallel = stage.parallel.filter((id) => id !== "design")
 }

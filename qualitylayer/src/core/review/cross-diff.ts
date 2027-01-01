@@ -52,15 +52,16 @@ async function verifyPatch(
   owned: TaskCommitDiff | null,
 ): Promise<Patch | null> {
   const repo = task.repoRoot
-  const paths = owned?.files ?? (await verifyTrackedPaths(ctx, repo, range))
-  if (!paths) return null
+  const others = new Set((await taskChange(ctx, task, range.split("...")[0] ?? null)).others)
+  const tracked = owned?.files ?? (await verifyTrackedPaths(ctx, repo, range))
+  if (!tracked) return null
+  const paths = tracked.filter((path) => !others.has(path))
   const committed = await diffOf(ctx, repo, range, { tracked: paths, owned })
   if (!committed) return committed
 
   const working = await verifyTrackedPaths(ctx, repo, "HEAD")
   const untracked = await verifyUntrackedPaths(ctx, repo)
   if (!working || !untracked) return null
-  const others = new Set((await taskChange(ctx, task, range.split("...")[0] ?? null)).others)
   const local = await diffOf(ctx, repo, "HEAD", {
     tracked: working.filter((path) => !others.has(path)),
     untracked: untracked.filter((path) => !others.has(path)),

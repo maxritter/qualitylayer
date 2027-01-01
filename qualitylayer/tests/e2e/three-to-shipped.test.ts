@@ -81,7 +81,6 @@ async function killedDone(): Promise<string> {
   return readFileSync(records, "utf8")
 }
 
-let brief = ""
 let recorded = ""
 const started = (reply: RunResult | undefined) =>
   (reply?.json.start ?? []) as { name: string; brief_file: string }[]
@@ -201,7 +200,7 @@ beforeAll(async () => {
     join(repo.home, ".qualitylayer", "config.json"),
     JSON.stringify({ independentReview: { enabled: true, mode: "always" } }),
   )
-  // The first look finds a bug and rules on both points; its fix is looked at again, and nothing else.
+  // The reviewer finds a bug and rules on both points; the fix is the agent's to prove.
   said.first = await repo.run(["done", "--leave", "point:2", "--why", "The README is generated."])
   await reviewer(
     said.first,
@@ -212,12 +211,6 @@ beforeAll(async () => {
     join(repo.repo, "src", "version.ts"),
     'import { version } from "../package.json"\nexport { version }\n',
   )
-  said.again = await repo.run(["done"])
-  brief = await Bun.file(started(said.again)[0]?.brief_file ?? "").text()
-  // An answer that rules on nothing is no pass: it comes back to be read, and what is handed in counts.
-  await reviewer(said.again, "The version comes from package.json now, that is better.")
-  said.unread = await repo.run(["done"])
-  await reviewer(said.again, "bugs: none\nnote The version comes from package.json now.")
   said.ready = await repo.run(["done"])
   // The person answers in the agent's own chat, in their words: the change, then its pull request.
   const chat = await agentChat(repo.root, repo.repo, ["ja, passt so", "mach den PR auf"], {
@@ -288,21 +281,18 @@ test("the approved commit holds what a shell made, nothing of the person's, and 
   expect(texts.join("\n")).not.toContain(SECRET)
 })
 
-test("a fresh reviewer reads the whole change once, then only what failed and what was fixed", () => {
+test("a fresh reviewer reads the whole change once, and its fix opens the review without another one", () => {
   expect(said.first?.json).toMatchObject({
     kind: "review",
     start: [{ name: "Independent review" }],
   })
   // A point left with a reason stays left; the bug has to be fixed.
   expect(missingIds(said.found)).toEqual([expect.stringMatching(/^finding:/)])
-  expect(said.again?.json).toMatchObject({
-    kind: "review",
-    start: [{ name: "Independent review" }],
-  })
-  expect(brief).toContain("This is a second look")
   // The words around the secret are gone, and the bug still has to be fixed where it was seen.
-  expect(brief).toContain("src/version.ts:1 The reviewer quoted a secret here")
-  expect(brief).not.toContain(SECRET)
-  expect(brief).not.toContain("Rule on these points")
-  expect(missingIds(said.unread)).toEqual([expect.stringMatching(/^review:/)])
+  const found = JSON.stringify(said.found?.json)
+  expect(found).toContain("src/version.ts:1 The reviewer quoted a secret here")
+  expect(found).not.toContain(SECRET)
+  expect(String(said.ready?.json.say)).toContain(
+    "read these files again after they changed: src/version.ts",
+  )
 })

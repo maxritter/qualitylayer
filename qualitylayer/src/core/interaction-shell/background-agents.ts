@@ -1,6 +1,7 @@
 // The helpers and subagents of a task as rows: what each works on and whether it still runs.
 
 import type { BackgroundAgent } from "../../interaction/contracts.ts"
+import { AGENT_NAMES } from "../agents/ids.ts"
 import { HELPER_FRESH_MS, HELPER_STALE_MS } from "../estimate.ts"
 import type { LiveSignals } from "../live/liveness.ts"
 import type { StatusInput } from "./status-input.ts"
@@ -37,12 +38,26 @@ function helperStateOf(
 export const helperAtWork = (helper: StatusInput["helpers"][number], now: number): boolean =>
   helperStateOf(helper, now) === "running"
 
+const WORK_IN: Partial<Record<StatusInput["stage"], string>> = {
+  plan: "plans",
+  implement: "builds",
+  verify: "checks",
+}
+
+/** What a helper does whose agent did not say what it was given: "Codex helper builds". */
+function unnamedWork({ live, session, stage }: StatusInput): string {
+  const agent = live?.signals?.agent ?? session?.agent ?? null
+  const name = agent === null ? undefined : AGENT_NAMES[agent as keyof typeof AGENT_NAMES]
+  return `${name === undefined ? "Helper" : `${name} helper`} ${WORK_IN[stage] ?? "works"}`
+}
+
 function liveAgentRow(
   agent: NonNullable<LiveSignals["agents"]>[number],
+  task: StatusInput,
   parent: string | null,
 ): BackgroundAgent {
-  const subject = /^(default|agent|helper)\s*$/i.test(agent.words)
-    ? "Work not reported"
+  const subject = /^(?:default|agent|an agent|helper)\s*$/i.test(agent.words)
+    ? unnamedWork(task)
     : agent.words.replace(/^[^·]+·\s*/, "")
   return {
     id: agent.id,
@@ -81,7 +96,7 @@ export function backgroundAgents(task: StatusInput, now = Date.now()): Backgroun
   const rows = new Map<string, BackgroundAgent>()
   const parent = task.live?.signals?.session ?? null
   for (const agent of task.live?.signals?.agents ?? []) {
-    rows.set(agent.id, liveAgentRow(agent, parent))
+    rows.set(agent.id, liveAgentRow(agent, task, parent))
   }
   for (const helper of task.helpers) {
     rows.set(helper.id, helperAgentRow(helper, parent, now))

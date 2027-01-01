@@ -2,7 +2,6 @@
 // - #64 (js/shell-command-injection-from-environment): src/core/probe.ts
 // - #55 (js/incomplete-multi-character-sanitization): src/core/update/notes.ts
 // - #74, #69, #58, #57 (js/incomplete-multi-character-sanitization): src/ui/step-page/strip-comments.ts & consumers
-// - #48 (js/incomplete-sanitization): src/ui/demo/pictures.ts
 
 import { describe, expect, test } from "bun:test"
 import { existsSync, mkdtempSync, rmSync } from "node:fs"
@@ -10,7 +9,6 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { probe, probeSync } from "../../src/core/probe.ts"
 import { parseNotes, stripHtmlComments as stripNotesComments } from "../../src/core/update/notes.ts"
-import { refusedExportSvg } from "../../src/ui/demo/pictures.ts"
 import { bodyOf } from "../../src/ui/step-page/sections.ts"
 import { stripHtmlComments } from "../../src/ui/step-page/strip-comments.ts"
 
@@ -50,8 +48,8 @@ describe("CodeQL #64: probe and probeSync execute directly without shell interpr
   })
 })
 
-describe("CodeQL #55: release notes iterative HTML comment stripping", () => {
-  test("strips nested and reconstructed HTML comments completely", () => {
+describe("CodeQL #55, #57, #58, #69, #74: iterative HTML comment stripping", () => {
+  test("nested and reconstructed HTML comments are gone from release notes and from a step's page", () => {
     const crafted = "before <!<!-- inner -->-- reconstructed --> after"
     expect(stripNotesComments(crafted)).toBe("before  after")
 
@@ -62,27 +60,11 @@ describe("CodeQL #55: release notes iterative HTML comment stripping", () => {
     ].join("\n")
     const groups = parseNotes(md)
     expect(groups).toEqual([{ title: "Highlights", items: ["Visible fix", "Second item"] }])
-  })
-})
 
-describe("CodeQL #74/#69/#58/#57: UI iterative HTML and fill comment stripping", () => {
-  test("stripHtmlComments removes reconstructed nested comment sequences", () => {
     expect(stripHtmlComments("keep <!<!-- a -->-- b --> end")).toBe("keep  end")
     expect(stripHtmlComments("keep <!-- unclosed", true)).toBe("keep ")
     expect(stripHtmlComments("keep <!-- unclosed", false)).toBe("keep <!-- unclosed")
-  })
 
-  test("bodyOf resists crafted nested comments", () => {
     expect(bodyOf("## Summary\n<!<!-- x -->-- hidden -->Clean body")).toBe("Clean body")
-  })
-})
-
-describe("CodeQL #48: demo SVG picture escaping", () => {
-  test("refusedExportSvg produces well-formed SVG with escaped quotes and entities", () => {
-    const svg = refusedExportSvg()
-    expect(svg).toStartWith("<svg ")
-    expect(svg).toContain("&quot;error&quot;:&quot;export_limit&quot;")
-    expect(svg).toContain("&#39;%{http_code} &#39;")
-    expect(svg).not.toContain('{"error":"export_limit"')
   })
 })

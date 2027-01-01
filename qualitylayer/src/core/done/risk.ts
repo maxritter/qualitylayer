@@ -8,7 +8,7 @@ import { taskFiles } from "../git/task-change.ts"
 import { isGeneratedPath } from "../review/generated.ts"
 import type { Task } from "../task/store.ts"
 import { planIsRisky } from "../task-flow.ts"
-import { besideCode, filesNow, sensitivePath } from "./reviews.ts"
+import { besideCode, type Files, filesNow, sensitivePath } from "./reviews.ts"
 
 const FILES_MAX = 8
 const LINES_MAX = 400
@@ -42,6 +42,26 @@ async function changedLines(ctx: Ctx, task: Task, paths: string[]): Promise<numb
   return lines
 }
 
+/** What makes these files large, by their number or their lines; null where neither does. */
+async function largeBy(ctx: Ctx, task: Task, paths: readonly string[]): Promise<string | null> {
+  const code = paths.filter(sized)
+  if (code.length > FILES_MAX) return `${code.length} files changed`
+  const local = code.filter((path) => !path.startsWith("/"))
+  const lines = local.length === 0 ? 0 : await changedLines(ctx, task, local)
+  return lines !== null && lines > LINES_MAX ? `${lines} lines changed` : null
+}
+
+/**
+ * Whether what came after a reading is large by itself, by the same measure: that many files moved, or
+ * files that joined the change since hold that many lines.
+ */
+export async function grewLarge(ctx: Ctx, task: Task, read: Files, now: Files): Promise<boolean> {
+  const moved = Object.keys(now).filter((path) => read[path] !== now[path])
+  if (moved.filter(sized).length > FILES_MAX) return true
+  const joined = moved.filter((path) => read[path] === undefined)
+  return (await largeBy(ctx, task, joined)) !== null
+}
+
 /** Why someone who did not write the change reads it under Automatic; null when nobody has to. */
 export async function reasonOf(
   ctx: Ctx,
@@ -56,13 +76,8 @@ export async function reasonOf(
     return { why: `\`${controls[0]}\` steers an agent, a hook or CI`, risky: true }
   if (sensitive !== undefined) return { why: `\`${sensitive}\` is a sensitive place`, risky: true }
   if (await planIsRisky(ctx, task)) return { why: "the plan names a trust boundary", risky: true }
-  const code = files.filter(sized)
-  if (code.length > FILES_MAX) return { why: `${code.length} files changed`, risky: false }
-  const local = code.filter((path) => !path.startsWith("/"))
-  const lines = local.length === 0 ? 0 : await changedLines(ctx, task, local)
-  return lines !== null && lines > LINES_MAX
-    ? { why: `${lines} lines changed`, risky: false }
-    : null
+  const why = await largeBy(ctx, task, files)
+  return why === null ? null : { why, risky: false }
 }
 
 /** The same rule for paths alone, as a factory's own reviews weigh them under Automatic. */

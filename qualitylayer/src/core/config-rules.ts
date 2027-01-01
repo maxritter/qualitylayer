@@ -30,7 +30,6 @@ import {
   ANSWERS,
   type BuildDefaults,
   DEFAULTS_EFFORTS,
-  DESIGN_REVIEW_INPUTS,
   type DefaultsEffort,
   IDLE_STOPS,
   type IdleStop,
@@ -99,7 +98,6 @@ export const RUN_CHECKS = {
   perm: RUN_PERMISSIONS,
   onQuit: ON_QUIT,
   typeFrom: TYPE_FROM,
-  designReview: DESIGN_REVIEW_INPUTS,
 } as const
 
 /**

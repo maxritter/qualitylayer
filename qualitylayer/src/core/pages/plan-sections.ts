@@ -8,12 +8,7 @@ import { resolveRepo } from "../paths.ts"
 import { isPlaceQuestion } from "../task/place-question.ts"
 import { planningQuestionAnswers } from "../task/planning-answers.ts"
 import { isCurrentLayout, resolveTask, type Task, taskDocPath } from "../task/store.ts"
-import {
-  type DesignReviewState,
-  designReviewState,
-  type PlanReviewState,
-  planReviewState,
-} from "./plan-reviews.ts"
+import { type PlanReviewState, planReviewState } from "./plan-reviews.ts"
 import { verdictWords } from "./verdict-words.ts"
 
 /** The shape of an answered question the decided record reads (task/question.ts). */
@@ -112,23 +107,11 @@ export function reviewedByText(review: PlanReviewState | undefined): string | nu
     : `${said}\n\nDid not read it: ${review.without.join("; ")}.`
 }
 
-/** The fresh check of the Plan's designs in one line: how many findings were fixed, kept or are still open. */
-export function designReviewedText(review: DesignReviewState | undefined): string | null {
-  if (review === undefined) return null
-  if (review.findings === 0) return "**Design reviewed** · nothing to change."
-  const open = review.findings - review.fixed - review.kept
-  const fixed = `${review.fixed} ${review.fixed === 1 ? "finding" : "findings"} fixed`
-  return `**Design reviewed** · ${fixed}${review.kept > 0 ? `, ${review.kept} kept` : ""}${open > 0 ? `, ${open} not answered yet` : ""}.`
-}
-
 async function sectionTexts(ctx: Ctx, task: Task): Promise<Record<string, string>> {
-  const reviews = [
-    reviewedByText(await planReviewState(ctx, task)),
-    designReviewedText(await designReviewState(ctx, task)),
-  ].filter((part) => part !== null)
+  const reviews = reviewedByText(await planReviewState(ctx, task))
   return {
     "decided-by-you": decidedText(decidedRows(await planningQuestionAnswers(ctx, task))),
-    ...(reviews.length > 0 ? { reviews: reviews.join("\n\n") } : {}),
+    ...(reviews === null ? {} : { reviews }),
   }
 }
 

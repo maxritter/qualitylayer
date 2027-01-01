@@ -1,11 +1,15 @@
 // What a `qualitylayer task start` begins from: the person's words, a ticket link, or their own plan.
 
 import { ARTIFACT_NAME } from "../../core/artifact/format.ts"
+import type { Go } from "../../core/next/from-page.ts"
+import { typedAs } from "../../core/run/asked-to-loosen.ts"
+import { askedInChat, whoDecides } from "../../core/run/person-asked.ts"
 import type { OriginalSource } from "../../core/task/adoption.ts"
 import type { TaskType } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { readStart, type SharedStart } from "../../server/task-design.ts"
 import { readSource } from "./open-shared-args.ts"
+import type { ParsedTaskStart } from "./task-start-args.ts"
 import { bad, START_USAGE } from "./task-start-usage.ts"
 
 /** `--design`: the page someone shared that the task builds from, by its link or its file. */
@@ -80,6 +84,23 @@ export async function readOriginalSource(
       cause instanceof Error ? cause.message : "The original plan could not be read from stdin.",
     )
   }
+}
+
+/**
+ * "Build it", said of the page a start in this session names: the person's message, checked before
+ * there is a task. Undefined where no words are quoted for it, or a person types the command themselves.
+ */
+export async function saidOfPage(
+  ctx: Ctx,
+  { source, asked: quote, typed, plan }: ParsedTaskStart,
+): Promise<Result<Go | undefined>> {
+  if (source === undefined || quote === undefined || plan) return ok(undefined)
+  const what = "approves the page a task builds"
+  const chat = whoDecides(ctx, what)
+  if (!chat.ok || chat.data === null) return chat.ok ? ok(undefined) : chat
+  const command = typedAs(["task", "start", ...typed])
+  const said = await askedInChat(ctx, chat.data, { quote, what, command, judged: true })
+  return said.ok ? ok({ said: said.data, chat: chat.data }) : said
 }
 
 /** A review takes a pull request link, or nothing for the current branch; other tasks check their sources. */

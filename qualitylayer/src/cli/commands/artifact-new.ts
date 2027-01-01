@@ -80,8 +80,8 @@ const isStopPage = async (ctx: Ctx, home: ArtifactHome, name: string): Promise<b
   home.scope === "task" && (await reservedPages(ctx, home)).has(stopPageOfFile(name) ?? "")
 
 /** A stop's page: the task's one text says what belongs on it, and the App shows it at the stop. */
-const stopPageMessage = (name: string): string =>
-  `Draw it there, over the start it holds: one self-contained page (inline CSS and JS, data: images). \`qualitylayer artifact check ${name} --render\` shows it.`
+const stopPageMessage = (name: string, folder: boolean): string =>
+  `Draw it there, over the start it holds: ${folder ? "scripts, styles, fonts and pictures sit beside it, and nothing loads from the network" : "one self-contained page (inline CSS and JS, data: images)"}. \`qualitylayer artifact check ${name} --render\` shows it.`
 
 async function resolveNewTemplate(
   ctx: Ctx,
@@ -170,7 +170,7 @@ async function createNewArtifact(
   if (!initial.ok) return initial
   await excludeArtifacts(ctx, at.repo.commonDir, home.scope)
   const { name: base, file, path } = made.data
-  if (stopPage) return ok({ artifact: base, path, message: stopPageMessage(base) })
+  if (stopPage) return ok({ artifact: base, path, message: stopPageMessage(base, folder) })
   const about = {
     artifact: base,
     scope: home.scope,

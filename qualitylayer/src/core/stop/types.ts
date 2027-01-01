@@ -67,6 +67,8 @@ export type StopFacts = {
   smaller?: { what: string; security?: true }[]
   /** The change holds no file at all. */
   empty?: true
+  /** Code files that changed after the last reading of the change, and that nobody read again. */
+  unread?: string[]
   /** Files that lay in the checkout while the checks or proofs ran, and are not in the change. */
   beside?: string[]
   /** Files with a secret's name in the commits of this change. */

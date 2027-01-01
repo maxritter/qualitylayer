@@ -29,21 +29,7 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(home, { recursive: true, force: true }))
 
-test("GitHub Releases is the source: never qualitylayer.dev", async () => {
-  const asked: string[] = []
-  ctx.http = {
-    fetch: async (url) => {
-      asked.push(String(url))
-      return Response.json([github()])
-    },
-  }
-  await publishedReleases(ctx)
-  expect(asked).toEqual([
-    "https://api.github.com/repos/maxritter/qualitylayer/releases?per_page=100",
-  ])
-})
-
-test("reads once per five minutes, picks up edits, and preserves the last good copy offline", async () => {
+test("GitHub Releases is read once per five minutes, edits are picked up, and the last good copy is kept offline", async () => {
   let calls = 0
   ctx.http = {
     fetch: async () => {
@@ -63,6 +49,18 @@ test("reads once per five minutes, picks up edits, and preserves the last good c
     },
   }
   expect((await publishedReleases(ctx))[0]?.notes).toBe("Edit 2")
+
+  const asked: string[] = []
+  ctx.http = {
+    fetch: async (url) => {
+      asked.push(String(url))
+      return Response.json([github()])
+    },
+  }
+  await publishedReleases(ctx)
+  expect(asked).toEqual([
+    "https://api.github.com/repos/maxritter/qualitylayer/releases?per_page=100",
+  ])
 })
 
 test("each release carries its version, name, notes and publication time; drafts and odd tags stay out", async () => {
@@ -112,11 +110,6 @@ test("failed and malformed responses preserve an expired valid cache", async () 
   }
 })
 
-test("a malformed list with no cache reports that the notes could not be loaded", async () => {
-  ctx.http = { fetch: async () => Response.json([{}]) }
-  await expect(publishedReleases(ctx)).rejects.toThrow("could not be loaded")
-})
-
 test("GitHub's full list, with every release's assets, is read: 100 releases weigh several MB", async () => {
   const assets = Array.from({ length: 40 }, (_, i) => ({
     name: `qualitylayer-${i}.tar.gz`,
@@ -133,7 +126,10 @@ test("GitHub's full list, with every release's assets, is read: 100 releases wei
   expect(notes[0]?.version).toBe("15.0.0")
 })
 
-test("no cached notes and an unavailable service report an error instead of inventing releases", async () => {
+test("without a cache, an unavailable service or a malformed list is an error instead of invented releases", async () => {
   ctx.http = { fetch: async () => new Response("offline", { status: 502 }) }
   await expect(publishedReleases(ctx)).rejects.toThrow("Release notes could not be loaded")
+
+  ctx.http = { fetch: async () => Response.json([{}]) }
+  await expect(publishedReleases(ctx)).rejects.toThrow("could not be loaded")
 })

@@ -2,6 +2,7 @@
 // which have a verdict that still holds, and which need a reviewer. Handing one out is
 // stage-review-handout.ts; recording its verdict is stage-review-verdict.ts.
 
+import { basename } from "node:path"
 import type { Ctx, Result } from "../../ctx.ts"
 import { err, ok } from "../../ctx.ts"
 import type {
@@ -21,6 +22,7 @@ import { advance } from "../task/machine.ts"
 import type { Task } from "../task/store.ts"
 import { skipReason } from "./conditions.ts"
 import type { ReducerEvent } from "./reducer.ts"
+import { lastReading, type Since, staysRead, stillFound } from "./stage-review-standing.ts"
 import { pinnedRunOf } from "./stage-text.ts"
 import { offWhere, switchedOff } from "./switched-off.ts"
 
@@ -31,6 +33,10 @@ export async function stageChange(ctx: Ctx, task: Task): Promise<StageChange> {
   const base = (await defaultVerifyBase(ctx, task.repoRoot, task)) ?? "HEAD"
   return { base, files: (await taskChange(ctx, task, base)).allFiles }
 }
+
+/** The name a handed-out review is left by: `review:` and the name of its brief. */
+export const reviewName = ({ briefFile }: FactoryReviewAssignment): string =>
+  `review:${basename(briefFile.replaceAll("\\", "/"), ".md")}`
 
 export const reviewLabel = (review: FactoryReviewDef): string => review.label ?? review.id
 
@@ -103,59 +109,22 @@ export function needsOtherFamily(review: FactoryReviewDef): boolean {
 export const noOtherFamily = (why: string): string =>
   `Needs a reviewer from another model family: ${why}.`
 
-/** This review's last record since the person last asked for changes, with the round it is from. */
-function lastRecord(run: ResolvedFactoryRun, reviewId: string) {
-  for (const attempt of [...run.attempts].reverse()) {
-    if (attempt.transitionTaken?.fact === "gate.changes-requested") return null
-    const record = attempt.checkRecords?.find((r) => r.point === "review" && r.stepId === reviewId)
-    if (record && record.outcome !== "not-needed") return { record, attempt }
-  }
-  return null
-}
-
-/**
- * Whether a recorded fix round lies between a pass and the stage at work: only then does the pass
- * stand on changed code, and what failed is reviewed again. In a Verify the rounds are its own, and
- * its reviewer reads each fix, so a pass stands there too.
- */
-function fixedSince(
-  run: ResolvedFactoryRun,
-  now: StageAttemptRecord,
-  passed: StageAttemptRecord,
-): boolean {
-  if (passed.attemptId === now.attemptId) return now.surface === "verify"
-  return run.attempts
-    .slice(run.attempts.indexOf(passed))
-    .some(
-      ({ transitionTaken }) =>
-        transitionTaken?.fact === "suite.failed" || transitionTaken?.fact === "reviews.blocking",
-    )
-}
-
 function standingOf(
   run: ResolvedFactoryRun,
   attempt: StageAttemptRecord,
   review: FactoryReviewDef,
-  digest: string,
+  { digest, since }: { digest: string; since: Since },
 ): ReviewStanding {
-  const last = lastRecord(run, review.id)
-  const current = last?.record.candidateDigest === digest
-  const stands =
-    last?.record.outcome === "passed" &&
-    review.recheck !== "full" &&
-    fixedSince(run, attempt, last.attempt)
-  if (last && (current || stands)) {
-    const carried = last.attempt.attemptId !== attempt.attemptId && !current
-    return {
-      review,
-      state: "settled",
-      record: carried
-        ? {
-            ...last.record,
-            reason: "Passed in an earlier round; only what failed is reviewed again.",
-          }
-        : last.record,
-    }
+  const last = lastReading(run, review.id)
+  if (last?.record.candidateDigest === digest)
+    return { review, state: "settled", record: last.record }
+  if (last && staysRead(last, review, since)) {
+    const { record } = last
+    if (record.outcome === "failed")
+      return { review, state: "settled", record: stillFound(last, review, since) }
+    const carried = last.attempt.attemptId !== attempt.attemptId
+    const reason = "Passed in an earlier round; only what failed is read again."
+    return { review, state: "settled", record: carried ? { ...record, reason } : record }
   }
   const assignment = attempt.reviewAssignments?.findLast(
     (each) => each.reviewId === review.id && each.candidateDigest === digest,
@@ -179,7 +148,7 @@ export function stageReviews(
   run: ResolvedFactoryRun,
   stage: FactoryStageDef,
   attempt: StageAttemptRecord,
-  change: { files: readonly string[]; digest: string },
+  change: { files: readonly string[]; digest: string; since: Since },
 ): ReviewStanding[] {
   return (stage.parallel ?? []).flatMap((id): ReviewStanding[] => {
     const review = run.pinnedSpec.reviews[id]
@@ -199,7 +168,7 @@ export function stageReviews(
     // What a factory adds to Verify is read by helpers only.
     if (needsOtherFamily(review) && attempt.surface === "verify")
       return settled({ reason: noOtherFamily("none was available here") })
-    return [standingOf(run, attempt, review, change.digest)]
+    return [standingOf(run, attempt, review, change)]
   })
 }
 

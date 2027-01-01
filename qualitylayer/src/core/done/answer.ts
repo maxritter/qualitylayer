@@ -1,6 +1,6 @@
 // A reviewer's answer, in plain text: a line per point, then a line per bug or `bugs: none`, as its brief
-// asks (review-briefs.ts). Only those lines are read. Whatever else it holds is never guessed at, dropped
-// or taken for a pass: the whole answer is then the session's to read.
+// asks (review-briefs.ts). Those lines are its verdict, and whatever else it holds is a note beside it. An
+// answer without one is not taken: its reviewer hands it in again, or did not run.
 
 import type { VerdictEntry, VerdictWord } from "../verdicts.ts"
 import { type Line, type Ruling, readLine, VERDICTS } from "./answer-line.ts"
@@ -11,9 +11,13 @@ export type Answer = {
   /** What has to change, a severity first where it gave one. */
   bugs: string[]
   notes: string[]
-  /** Every line was understood, and it says whether there is a bug: only then can it be clean. */
-  readable: boolean
+  /** It names a bug, or says that there is none. */
+  verdict: boolean
 }
+
+/** What a reviewer hears whose answer says neither. */
+export const NO_VERDICT =
+  "Nothing was recorded: the answer says neither what is wrong nor that nothing is. Hand it in again with a line `bug <file>:<line> <what goes wrong>` for each bug, or with `bugs: none` on a line of its own. If you did not read the change, stop here: the session goes on without you."
 
 /** Every way a text ends a line, so nothing hides behind a rare one. */
 const LINE_END = /\r\n|[\n\r\u2028\u2029]/
@@ -64,8 +68,8 @@ export function readAnswer(text: string, numbers: readonly number[]): Answer {
   return {
     points,
     bugs,
-    notes: [...unseen, ...said("note", "unknown")],
-    readable: said("unknown").length === 0 && (bugs.length > 0 || said("none").length > 0),
+    notes: [...unseen, ...said("note", "unknown", "none").filter(Boolean)],
+    verdict: bugs.length > 0 || said("none").length > 0,
   }
 }
 
@@ -76,7 +80,7 @@ export function entriesOf(answer: Answer, at: number): VerdictEntry[] {
     ...answer.points.map(({ n, verdict, text }) => line(`done:${n}`, verdict, text)),
     ...answer.bugs.map((text) => line("review", "fail", text)),
     ...answer.notes.map((text) => line("review", "note", text)),
-    ...(answer.readable && answer.bugs.length === 0
+    ...(answer.verdict && answer.bugs.length === 0
       ? [line("review", "pass", "No bug found.")]
       : []),
   ]

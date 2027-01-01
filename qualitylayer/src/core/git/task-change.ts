@@ -1,5 +1,6 @@
 // What of a checkout's change is the task's. A person's notes, or another task's work, often lie
-// uncommitted beside it: Verify neither scans nor counts them. Left out is only what is surely not
+// uncommitted beside it, or were committed there by another session (commits-since.ts): Verify neither
+// scans nor counts them. Left out is only what is surely not
 // the task's; a file whose author no record settles stays in, and is named as such.
 
 import { stat } from "node:fs/promises"
@@ -13,6 +14,7 @@ import type { Task } from "../task/store.ts"
 import { buildBase } from "./base.ts"
 import { readBuildStart, untouchedSinceBuildStart } from "./build-start.ts"
 import { codeDiff, codePaths } from "./code-specs.ts"
+import { commitsSince } from "./commits-since.ts"
 import { type LeftOut, leftOutOf, secretName } from "./left-out.ts"
 import { exactForeignEdits, otherTasksOnly, ownEdits } from "./session-edits.ts"
 import { taskCommitDiff } from "./task-diff.ts"
@@ -140,8 +142,8 @@ export async function besideChange(ctx: Ctx, task: Task): Promise<string[]> {
 }
 
 /**
- * Every file the build changed: what its branch committed since the base, and its uncommitted files.
- * Null while the base is not known: nothing is then left out.
+ * Every file the build changed: what was committed since the base, but for what only other sessions
+ * committed, and its uncommitted files. Null while the base is not known: nothing is then left out.
  */
 export async function buildOwnPaths(ctx: Ctx, task: Task): Promise<string[] | null> {
   const base = await buildBase(ctx, task).catch(() => null)
@@ -149,17 +151,19 @@ export async function buildOwnPaths(ctx: Ctx, task: Task): Promise<string[] | nu
   const range = ["diff", "--name-only", "--no-renames", "-z", `${base}..HEAD`, "--", ...SOURCE]
   const committed = await gitRows(ctx, task.repoRoot, range, KEPT)
   if (committed === null) return null
-  return [...new Set([...committed, ...(await taskFiles(ctx, task)).own])]
+  const others = new Set((await commitsSince(ctx, task)).others)
+  const own = committed.filter((path) => !others.has(path))
+  return [...new Set([...own, ...(await taskFiles(ctx, task)).own])]
 }
 
 export type TaskChange = WorkingTreeDiffSummary & {
-  /** Uncommitted files left out: changed before the task, or as another task's session left them. */
+  /** Files left out: changed before the task, or left or committed by another session. */
   others: string[]
   /** Uncommitted files counted although no record says who changed them. */
   unclear: string[]
 }
 
-/** The checkout's change against `base` without the uncommitted files that are not the task's. */
+/** The checkout's change against `base` without the files that are not the task's. */
 export async function taskChange(
   ctx: Ctx,
   task: Task,
@@ -171,11 +175,17 @@ export async function taskChange(
   if (repoRoot !== task.repoRoot) return { ...whole, others: [], unclear: [] }
   const committed = new Set(whole.committed)
   const loose = whole.allFiles.filter((path) => !committed.has(path))
-  const { others, unclear } = await sortLoose(ctx, task, loose)
+  const { others: lying, unclear } = await sortLoose(ctx, task, loose)
+  const dirty = new Set([...whole.working, ...whole.untracked])
+  const theirs = (await commitsSince(ctx, task)).others.filter(
+    (path) => committed.has(path) && !dirty.has(path),
+  )
+  const others = [...lying, ...theirs]
   const out = new Set(others)
   const kept = (paths: string[]) => paths.filter((path) => !out.has(path))
   return {
     ...whole,
+    committed: kept(whole.committed),
     working: kept(whole.working),
     untracked: kept(whole.untracked),
     allFiles: kept(whole.allFiles),

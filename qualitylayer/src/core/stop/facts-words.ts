@@ -78,11 +78,14 @@ export function changedWords({ changed = [] }: Pick<Counted, "changed">): string
 
 /** What the person has to know beside the counts, a sentence each. */
 export const alsoSaid = (
-  facts: Pick<Counted, "beside" | "changed" | "empty" | "secrets">,
+  facts: Pick<Counted, "beside" | "changed" | "empty" | "secrets" | "unread">,
 ): string[] =>
   [
     facts.empty ? "Nothing was changed: no file differs from before the task" : "",
     changedWords(facts),
+    facts.unread?.length
+      ? `Nobody read these files again after they changed: ${facts.unread.join(", ")}`
+      : "",
     secretWords(facts.secrets ?? []),
     besideWords(facts),
   ].filter(Boolean)

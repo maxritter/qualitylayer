@@ -10,7 +10,7 @@ import {
   type UrlShotSpec,
 } from "./render-diagnostics.ts"
 import { loopbackUrl } from "./render-locate.ts"
-import { type EvalFn, probeAfterPicture } from "./render-probes.ts"
+import { type EvalFn, probeAfterPicture, WINDOW_HEIGHT } from "./render-probes.ts"
 import {
   RENDERED_DOM_SCRIPT,
   readySelectorScript,
@@ -23,6 +23,13 @@ import { openStates } from "./render-states.ts"
 /** What a picture may not reach: an artifact stands alone, a page of the person's own server loads its files but opens no socket. */
 const blockedSchemes = (capture: UrlShotSpec | undefined): string[] =>
   capture ? ["ws", "wss"] : ["http", "https", "ws", "wss"]
+
+const sizeWindow = (send: Send, sessionId: string, width: number, height: number) =>
+  send(
+    "Emulation.setDeviceMetricsOverride",
+    { width, height, deviceScaleFactor: 1, mobile: false },
+    sessionId,
+  )
 
 async function setupTarget(
   send: Send,
@@ -42,11 +49,7 @@ async function setupTarget(
     { urls: blockedSchemes(capture).map((scheme) => `${scheme}://*`) },
     sessionId,
   )
-  await send(
-    "Emulation.setDeviceMetricsOverride",
-    { width: spec.width, height: spec.height ?? 900, deviceScaleFactor: 1, mobile: false },
-    sessionId,
-  )
+  await sizeWindow(send, sessionId, spec.width, spec.height ?? WINDOW_HEIGHT)
   await send(
     "Emulation.setEmulatedMedia",
     { features: [{ name: "prefers-color-scheme", value: spec.theme }] },
@@ -173,7 +176,9 @@ export async function shootOne(
     if (spec.format === "pdf") return await capturePdf(send, sessionId, evaluate, spec.imagePages)
     const captured = await capturePng(send, sessionId, spec, box)
     clipped = captured.clipped
-    if (collector && !(await probeAfterPicture(evaluate, spec, collector))) return captured.png
+    const resize = (height: number) => sizeWindow(send, sessionId, spec.width, height)
+    if (collector && !(await probeAfterPicture(evaluate, spec, collector, resize)))
+      return captured.png
     if (!(await stillHere())) throw new Error("The artifact navigated away during its picture")
     return captured.png
   } finally {

@@ -474,11 +474,21 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
     const id = / verdict (\S+) --task /.exec(brief)?.[1] ?? ""
     return verdictCmd(w.ctx, [id, "--file", answer])
   }
-  // The product the reviewer used wrote into the repository: the next round names the file.
-  expect(reading.say).not.toContain("Changed since")
-  await Bun.write(join(w.cwd, "tmp/loans.db"), "1\n")
+  // One that never answered has read nothing: on moved code the first look goes out again.
+  const greets = (words: string) =>
+    Bun.write(
+      join(w.cwd, "greet.ts"),
+      `export const greet = () => '${words}'\n// hint 20 greet\n// hint 30 greetAll\n`,
+    )
+  await greets("Good day")
+  const first = await done()
+  expect(first).toMatchObject({ kind: "review", start: [{ name: "Tone review" }] })
+  expect(reading.say + first.say).not.toContain("Changed since")
   await Bun.write(answer, "bug high greet.ts:1 greets nobody by name\n")
-  unwrap(await handIn(reading))
+  unwrap(await handIn(first))
+  // The product the reviewer used wrote into the repository: the next round names the file.
+  await Bun.write(join(w.cwd, "tmp/loans.db"), "1\n")
+  await greets("Good morning")
   // A file read before that is no part of the change now, and holds the same, did not change: a build
   // that moved to its worktree leaves other people's merged work behind.
   await Bun.write(join(w.cwd, ".git/info/exclude"), "theirs.ts\n")
@@ -486,12 +496,12 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   const kept = join((await w.load(slug)).runtimeDir, "review-files.json")
   const given = await Bun.file(kept).json()
   const theirs = await fileRevision(w.ctx, join(w.cwd, "theirs.ts"))
-  for (const each of Object.values<{ handed: Record<string, string> }>(given))
-    each.handed["theirs.ts"] = theirs
+  for (const handed of Object.values<Record<string, Record<string, string>>>(given))
+    for (const files of Object.values(handed)) files["theirs.ts"] = theirs
   await Bun.write(kept, JSON.stringify(given))
   const reread = await done()
   expect(reread).toMatchObject({ kind: "review", start: [{ name: "Tone review" }] })
-  expect(reread.say).toContain("Changed since the last round: tmp/loans.db\n")
+  expect(reread.say).toContain("Changed since the last round: greet.ts, tmp/loans.db\n")
   expect(reread.say).toContain(".gitignore")
   // What the reviewer found on the code before is not lost.
   expect(reread.say).toContain("high · greet.ts:1 greets nobody by name")
@@ -511,6 +521,16 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   const back = await done()
   expect(back).toMatchObject({ kind: "stage", stage: "Build" })
   const id = /still names nobody \((finding:\w+)\)/.exec(back.say)?.[1] ?? ""
+  // Its second look is the last: what it found holds until the file it names changes after that look.
+  const unchanged = await doneCmd(w.ctx, ["--fixed", id])
+  expect(unchanged).toMatchObject({
+    error: { message: expect.stringContaining("no file changed") },
+  })
+  for (const name of ["a", "b", "c"]) await Bun.write(join(w.cwd, `${name}.ts`), "added()\n")
+  await tried("approved")
+  const again = await done()
+  expect(again).toMatchObject({ kind: "stage", stage: "Build" })
+  expect(again.say).toContain(`still names nobody (${id})`)
   expect(await leave("tone")).toMatchObject({ error: { message: expect.stringContaining(id) } })
   expect(await leave("nobody")).toMatchObject({ ok: false, error: { code: "bad_args" } })
   // Several share a call and its reason; one that is none of them, and nothing is recorded.
@@ -533,6 +553,8 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   const found = { ...spot, classification: "unambiguous" as const, message: "misses a check" }
   const ids = [found, { ...found, severity: "critical" as const }, { ...found, startLine: 200 }]
   expect(new Set(ids.map((each) => stageFindingId("tone", each))).size).toBe(3)
+  // What was left stays left, also once its file changes.
+  await greets("Hello you")
   await tried("approved")
 
   // The next stage is the agent's work: a bare `done`, or the reply said twice, ends nothing.
@@ -568,15 +590,16 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   ])
   expect(JSON.stringify([text, sign, decided])).not.toContain("qualitylayer verify")
 
-  // Fixed after all, and no review is due that reads it: the agent says so in a new reason. The code
-  // health this factory only shows was never missing, and the person still reads it.
+  // Fixed after all: nobody is called back for it, and the person hears every file that changed after the last
+  // look. The code health this factory only shows was never missing, and they still read it.
   const noted = (await done("--fixed", id)) as unknown as { missing: { id: string }[] }
-  expect(noted.missing.map((each) => each.id)).toEqual([id, "point:1"])
-  await leave("point:1", "Seen in the shell.")
-  unwrap(await leave(id, "Fixed: it names them. Not read again."))
-  const ready = await done()
+  expect(noted.missing.map((each) => each.id)).toEqual(["point:1"])
+  const ready = unwrap(await leave("point:1", "Seen in the shell.")) as Said
   expect(ready.kind).toBe("ready")
-  expect(ready.say).toContain("Fixed: it names them. Not read again.")
+  expect(ready.say).toContain(
+    "read these files again after they changed: a.ts, b.ts, c.ts, greet.ts",
+  )
+  expect(ready.say).not.toContain("still names nobody")
   const result = await Bun.file(join(dir, "03-verify.md")).text()
   expect(result).toContain("2 code health hints in one file")
   const finished = await w.load(slug)

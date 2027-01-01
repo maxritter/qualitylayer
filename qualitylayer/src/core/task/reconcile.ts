@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { renderModFiles } from "../../workflow/mod-files.ts"
 import { folderDoc } from "../docs/names.ts"
+import { listIsEmpty } from "../gate/added-points.ts"
 import { movedSinceApproval } from "../gate/plan-moved.ts"
 import { approvalCurrent, driftedDocuments } from "../gate/revision.ts"
 import { modFolder } from "../install/agent-settings.ts"
@@ -46,8 +47,9 @@ export type Finding = {
 
 export const AMEND_HINT =
   "If the change is yours to make (no user decision changes), run " +
-  '`qualitylayer plan amend --by agent --note "<what changed and why>"`; if it touches Done means, ' +
-  "what stays out or a decision they made, ask them, then run it with --by user and their words."
+  '`qualitylayer plan amend --by agent --note "<what changed and why>"`; if the person asked for it, ' +
+  "with --by user --asked and their words; anything else in Done means, what stays out or a decision " +
+  "of theirs needs them first."
 
 /** Null when the stored stage agrees with the documents. */
 export async function inspect(ctx: Ctx, task: Task): Promise<Finding | null> {
@@ -89,9 +91,14 @@ export async function inspect(ctx: Ctx, task: Task): Promise<Finding | null> {
 export const ELSEWHERE_HINT =
   "Run QualityLayer from the home that planned and approved this task (the same HOME and QUALITYLAYER_HOME), or start a new task here."
 
+const NO_LIST = `Done means is still empty in ${folderDoc("plan")}, so nothing says what to check. Write it from the approved page, as \`> 1. …\` in the block that stands for it.`
+
 export async function reconcile(ctx: Ctx, task: Task): Promise<Result<Task>> {
   const finding = await inspect(ctx, task)
-  if (finding === null) return ok(task)
+  if (finding === null)
+    return BUILD_STAGES.includes(task.stage) && (await listIsEmpty(ctx, task))
+      ? err({ code: "validation_failed", message: NO_LIST, errors: [] })
+      : ok(task)
   if (finding.elsewhere === true)
     return err({
       code: "state_mismatch",

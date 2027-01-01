@@ -11,6 +11,7 @@ import { BUILT_HERE } from "../done/reviews.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { leftOutReason } from "../git/left-out.ts"
 import { taskFiles } from "../git/task-change.ts"
+import { reviewLanes } from "../pages/reader-lanes.ts"
 import { requiredLimits } from "../required-lines.ts"
 import type { Task } from "../task/store.ts"
 import { line } from "./build-file.ts"
@@ -44,7 +45,11 @@ async function reviewLine(ctx: Ctx, task: Task): Promise<string[]> {
   const who =
     last?.judge === BUILT_HERE ? `Read by ${BUILT_HERE}, no fresh reviewer` : "Fresh reviewer"
   if (last?.result === "pass") return [`- ${who}: passed`]
-  return last?.result === "fail" ? [`- ${who}: found something open`] : []
+  if (last?.result !== "fail") return []
+  const lane = (await reviewLanes(ctx, task)).find(({ id }) => id === "judge")
+  return [
+    `- ${who}: ${lane?.state === "fail" ? "found something open" : "what it found was fixed since"}`,
+  ]
 }
 
 /** The project's checks and the scans, each with what came of it; what was not needed is left out. */

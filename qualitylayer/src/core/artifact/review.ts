@@ -1,16 +1,14 @@
-// A fresh check of an artifact outside a task (`qualitylayer artifact review`): the same look the Plan
-// step hands out, for the calling agent to give to a fresh subagent. What was handed out and where
-// the report goes sit beside the artifact's QualityLayer state, one record per artifact page, so a
-// second call on the same revision hands nothing out again.
+// A fresh check of an artifact (`qualitylayer artifact review`), for the calling agent to give to a
+// fresh subagent. What was handed out and where the report goes sit beside the artifact's
+// QualityLayer state, one record per artifact page, so a second call on the same revision hands
+// nothing out again.
 
 import { basename, join, resolve } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { detectAgent } from "../agents/detect.ts"
-import { isWireframe } from "../artifact-check.ts"
 import { type ArtifactReview, artifactReviewBriefFor } from "../briefs.ts"
-import { designReviewOf, readConfig, SESSION_MODEL } from "../config.ts"
+import { SESSION_MODEL } from "../config.ts"
 import { subagentModel } from "../helper-staff.ts"
-import { isSketch } from "../review-modes.ts"
 import { reviewFindings } from "../task/items.ts"
 
 /** The report a subagent returns may be long; more than this is not a report. */
@@ -46,15 +44,15 @@ export type ReviewTarget = {
   pages?: ArtifactReview["pages"]
 }
 
-/** What the command prints; `status` says which of the six things happened. */
+/** What the command prints; `status` says which of the four things happened. */
 type ReviewReply = {
-  status: "handed" | "already-reviewed" | "recorded" | "off" | "wireframe"
+  status: "handed" | "already-reviewed" | "recorded" | "wireframe"
   artifact: string
   page?: string
   revision?: string
   report?: string
   brief_file?: string
-  /** The model the fresh agent runs on: Settings › Models › Design review for the calling agent. */
+  /** The model the fresh agent runs on: Settings › Models › Design review model for the calling agent. */
   model?: string
   effort?: "high"
   reported?: boolean
@@ -122,34 +120,11 @@ function alreadyReviewed(target: ReviewTarget, record: ReviewRecord): ReviewRepl
   }
 }
 
-function skippedReviewReply(
-  mode: "off" | "auto" | "always",
-  target: ReviewTarget,
-): ReviewReply | null {
-  if (mode === "off")
-    return {
-      status: "off",
-      ...shown(target),
-      message:
-        "Design review is off (Factories › Standard › Design review): no fresh check is needed. Confirm the design with your own screenshots, then tell the person it is ready.",
-    }
-  if (isWireframe(target.html))
-    return {
-      status: "wireframe",
-      ...shown(target),
-      message: `${target.artifact} is a wireframe: wireframes are not reviewed. Draw the finished design, then review that.`,
-    }
-  if (mode === "auto" && isSketch(target.html))
-    return {
-      status: "off",
-      ...shown(target),
-      message: `Design review is in Auto mode and skipped ${target.artifact} because it is a wireframe or very small. Confirm with your own screenshots, or switch Design review to Always.`,
-    }
-  return null
-}
+/** Wireframes are for choosing a direction: only the finished design is reviewed. */
+const isWireframe = (html: string) => html.includes("A QualityLayer wireframe:")
 
 /**
- * `artifact review`: Off and wireframes say so, a page already handed out on this revision says where
+ * `artifact review`: a wireframe says so, a page already handed out on this revision says where
  * its report is, anything else writes the brief and records where the report goes.
  */
 export async function reviewArtifact(
@@ -157,9 +132,12 @@ export async function reviewArtifact(
   target: ReviewTarget,
   options: { request?: string; purpose: string },
 ): Promise<Result<ReviewReply>> {
-  const mode = designReviewOf((await readConfig(ctx)).designReview)
-  const skipped = skippedReviewReply(mode, target)
-  if (skipped !== null) return ok(skipped)
+  if (isWireframe(target.html))
+    return ok({
+      status: "wireframe",
+      ...shown(target),
+      message: `${target.artifact} is a wireframe: wireframes are not reviewed. Draw the finished design, then review that.`,
+    })
   const held = await readRecord(ctx, target)
   // A brief not answered yet that names a file the task has left (its build moved) is written anew.
   const lost = held?.reported === undefined && held?.file !== undefined && held.file !== target.file

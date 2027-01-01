@@ -4,7 +4,7 @@
 // (stage-review-outside.ts).
 
 import { randomUUID } from "node:crypto"
-import { basename, dirname, join } from "node:path"
+import { dirname, join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type {
   ComponentCheckRecord,
@@ -19,12 +19,11 @@ import { briefDocuments, briefText, type Helper, salt } from "../briefs.ts"
 import { readerPackage } from "../build-package.ts"
 import { leftNow } from "../done/left-open.ts"
 import { answerSection, REVIEW_RULES } from "../done/review-briefs.ts"
-import { stageFixesToRead } from "../done/said-fixed.ts"
+import { commitsSection } from "../git/commits-since.ts"
 import { taskDiffCommand } from "../git/task-change.ts"
 import { ticketSection } from "../integrations/ticket-file.ts"
 import { changeSection } from "../review/cross-diff.ts"
 import type { Task } from "../task/store.ts"
-import { candidateState } from "./candidate-digest.ts"
 import { environmentForReviews, type ForReviews, notRunWithout } from "./stage-environment.ts"
 import { needsEnvironment } from "./stage-map.ts"
 import { earlierFindings } from "./stage-review-earlier.ts"
@@ -34,16 +33,16 @@ import {
   outsideRun,
   startOutside,
 } from "./stage-review-outside.ts"
-import { sinceRead } from "./stage-review-since.ts"
+import { stageNow } from "./stage-review-since.ts"
 import {
   keepOnAttempt,
   needsOtherFamily,
   noOtherFamily,
   type ReviewStanding,
   reviewLabel,
+  reviewName,
   reviewRecord,
   type StageChange,
-  stageChange,
   stageReviews,
   unseenFindings,
 } from "./stage-reviews.ts"
@@ -71,7 +70,7 @@ You run read-only, so your final answer is the record. One line per finding, wit
 
 \`bug <critical|high|medium|low> <file>:<line> <what triggers it and what goes wrong>\`
 
-Without one, write \`bugs: none\` and what you read.`
+Without one, write \`bugs: none\` on a line of its own. What you read goes on a line that begins with \`note\`.`
 
 /** `live`: the running product, where the review needs it. `moved`: what changed since its last answer. */
 type Reviewed = {
@@ -94,7 +93,6 @@ const earlierSection = async (
 ): Promise<string> =>
   earlierFindings(run, review.id, {
     left: await leftNow(ctx, task),
-    fixes: await stageFixesToRead(ctx, task, run),
     moved,
   })
 
@@ -138,6 +136,7 @@ async function reviewerBrief(
     ...briefDocuments(await readerPackage(ctx, "review", task)),
     await ticketSection(ctx, task),
     `## Your change\n\nThe repository is \`${task.repoRoot}\`. The change is \`${diff}\`. It touches ${change.files.length} ${change.files.length === 1 ? "file" : "files"}.`,
+    await commitsSection(ctx, task),
     liveSection(live),
     await earlierSection(ctx, task, run, { review, moved }),
     `## Rules\n\n${REVIEW_RULES}`,
@@ -158,7 +157,7 @@ function modelOf(run: ResolvedFactoryRun, review: FactoryReviewDef, agent: strin
 export type ReviewHandout = {
   helpers: Helper[]
   standing: ReviewStanding[]
-  /** The reviews another agent reads now, one sentence each: the agent waits for them. */
+  /** The reviews another agent reads now, one sentence each behind its id: the agent waits for them. */
   running: string[]
   /** Why another agent did not take a review it was meant for, one sentence each. */
   notes: string[]
@@ -243,7 +242,7 @@ async function helperOf(
   { assignment, ...reviewed }: Reviewed & { assignment: FactoryReviewAssignment },
 ): Promise<Helper> {
   const { review } = reviewed
-  const progress = basename(assignment.briefFile.replaceAll("\\", "/"), ".md")
+  const progress = reviewName(assignment).replace(/^review:/, "")
   const given = { ...reviewed, id: assignment.id }
   return {
     role: "stage-review",
@@ -274,7 +273,7 @@ async function keepHandout(
   if (!saved.ok) throw new Error(saved.error.message)
 }
 
-type Change = Awaited<ReturnType<typeof stageChange>>
+type Change = StageChange
 
 /** What a stage hands out: new assignments, the other agents to start, the helpers, and what nobody runs. */
 type Handed = {
@@ -284,18 +283,18 @@ type Handed = {
   helpers: Helper[]
 }
 
-/** Hands one review to who takes it; nothing where another agent is at it already. */
+/** Hands one review to who takes it; nothing where another agent is at it already. The one it made or knew. */
 async function handOut(
   ctx: Ctx,
   task: Task,
   at: StageAt & { change: Change; digest: string },
   { review, taker, live, moved }: Omit<Reviewed, "change"> & { taker: Taker },
   handed: Handed,
-): Promise<void> {
+): Promise<FactoryReviewAssignment | undefined> {
   const { attempt, change, digest } = at
   if (taker.to === "nobody")
     handed.records.push({ ...reviewRecord(review, digest), reason: noOtherFamily(taker.why) })
-  if (taker.to === "nobody" || taker.to === "at-work") return
+  if (taker.to === "nobody" || taker.to === "at-work") return undefined
   const by = taker.to === "outside" ? taker.reviewer.by : undefined
   const known = taker.to === "helper" ? taker.assignment : undefined
   const assignment =
@@ -307,6 +306,7 @@ async function handOut(
     const given = { review, change, live, moved, assignment }
     handed.helpers.push(await helperOf(ctx, task, at, given))
   }
+  return assignment
 }
 
 /**
@@ -320,20 +320,18 @@ async function standingWithProduct(
   wanted: (review: FactoryReviewDef) => boolean,
 ) {
   const now = async () => {
-    const change = await stageChange(ctx, task)
-    const { digest: code, untracked } = await candidateState(ctx, task.repoRoot)
-    const digest = code.combinedDigest
-    const on = { files: change.files, digest }
+    const { change, ...rest } = await stageNow(ctx, task, run)
+    const on = { files: change.files, ...rest }
     const standing = stageReviews(run, stage, attempt, on).filter((each) => wanted(each.review))
-    return { change, digest, standing, paths: new Set([...change.files, ...untracked.keys()]) }
+    return { change, standing, ...rest }
   }
   const before = await now()
   const needed = before.standing.some(
     ({ state, review }) => state !== "settled" && needsEnvironment(stage, [review]),
   )
-  if (!needed) return { ...before, running: undefined }
-  const running = await environmentForReviews(ctx, task, run)
-  return { ...(await now()), running }
+  if (!needed) return { ...before, product: undefined }
+  const product = await environmentForReviews(ctx, task, run)
+  return { ...(await now()), product }
 }
 
 /**
@@ -347,17 +345,17 @@ export async function handOutReviews(
   wanted: (review: FactoryReviewDef) => boolean = () => true,
 ): Promise<ReviewHandout> {
   const { run, stage, attempt } = at
-  const { change, digest, standing, paths, running } = await standingWithProduct(
+  const { change, digest, standing, since, product } = await standingWithProduct(
     ctx,
     task,
     at,
     wanted,
   )
   const liveFor = (review: FactoryReviewDef) =>
-    needsEnvironment(stage, [review]) ? running : undefined
-  const since = await sinceRead(ctx, task, run, paths)
+    needsEnvironment(stage, [review]) ? product : undefined
   const handed: Handed = { fresh: [], starts: [], records: [], helpers: [] }
-  const takers: Taker[] = []
+  const running: string[] = []
+  const notes: string[] = []
   const without: ComponentCheckRecord[] = []
   for (const { review, ...each } of standing.filter(({ state }) => state !== "settled")) {
     const taker = await takerOf(ctx, task, at, { review, ...each })
@@ -366,9 +364,12 @@ export async function handOutReviews(
       without.push(notRunWithout(review, digest, live.down))
       continue
     }
-    takers.push(taker)
     const moved = since.moved(review.id)
-    await handOut(ctx, task, { ...at, change, digest }, { review, taker, live, moved }, handed)
+    const given = { review, taker, live, moved }
+    const made = await handOut(ctx, task, { ...at, change, digest }, given, handed)
+    const named = made ?? each.assignment
+    if (runsOutside(taker)) running.push(`${named ? `${reviewName(named)} · ` : ""}${taker.said}`)
+    else if (taker.said) notes.push(taker.said)
   }
   handed.records.push(...without)
   await keepHandout(ctx, task, attempt.attemptId, handed, standing)
@@ -391,7 +392,7 @@ export async function handOutReviews(
     earlier: handed.fresh.flatMap(({ reviewId }) =>
       unseenFindings(attempt, run.pinnedSpec.reviews[reviewId] as FactoryReviewDef),
     ),
-    running: takers.flatMap((taker) => (runsOutside(taker) ? [taker.said] : [])),
-    notes: takers.flatMap((taker) => (runsOutside(taker) || !taker.said ? [] : [taker.said])),
+    running,
+    notes,
   }
 }

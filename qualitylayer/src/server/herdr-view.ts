@@ -120,6 +120,9 @@ function memberIds(batch: QuestionBatch | null, open: Question[]): string[] {
   return [...new Set(ids.filter((id): id is string => typeof id === "string"))]
 }
 
+/** The panel draws a choice's reasons as the sentences of one text. */
+const asSentence = (words: string): string => (/[.;!?]$/.test(words) ? words : `${words}.`)
+
 function questionOf(
   batch: QuestionBatch | null,
   questions: Question[],
@@ -139,7 +142,10 @@ function questionOf(
     count: Math.max(members.length, done + open.length),
     question: q.question,
     why: q.why ?? null,
-    choices: q.choices.map((c) => ({ label: c.label, detail: c.detail ?? null })),
+    choices: q.choices.map(({ label, detail, facts }) => ({
+      label,
+      detail: [...(detail ? [detail] : []), ...(facts ?? [])].map(asSentence).join(" ") || null,
+    })),
     recommended: q.recommended,
     multi: q.multi === true,
     takeAll: open

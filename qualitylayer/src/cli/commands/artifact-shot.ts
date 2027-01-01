@@ -19,7 +19,7 @@ import {
   type Where,
   whereArtifact,
 } from "./artifact-shared.ts"
-import { buildShotResult, type SavedShotPicture } from "./artifact-shot-format.ts"
+import { buildShotResult, type SavedShotPicture, shotNote } from "./artifact-shot-format.ts"
 import { loadAskedHtml } from "./artifact-shot-source.ts"
 import { taskOfHome } from "./artifact-stop-page.ts"
 
@@ -191,12 +191,9 @@ async function renderAndSaveShot(
     hasPage: flags.page !== undefined,
     query,
     section,
-    ...(flags.views !== true && declaresViews(loaded.data.html) ? { note: ONE_SIDE } : {}),
+    note: shotNote(drawn, html, entry, flags.views === true),
   })
 }
-
-const ONE_SIDE =
-  "The picture shows each switch as the page opens. --views shows every side of its switches in one picture."
 
 /** `--clean`: parts the page marks `data-ql-controls` (prototype switches, not the design) stay out of the picture. */
 export function withoutPrototypeControls(html: string): string {

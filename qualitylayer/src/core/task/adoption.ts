@@ -12,7 +12,7 @@ import type { Answers } from "../config-values.ts"
 import { RECORDS_DIR } from "../docs/names.ts"
 import { projectRuntimeDir, type RepoRef } from "../paths.ts"
 import type { Lineage } from "../share/types.ts"
-import { HTML_ORIGINAL } from "./adoption-page.ts"
+import { HTML_ORIGINAL, makePlanPage } from "./adoption-page.ts"
 import { documentsIntact, type KeptDocument, keepDocuments } from "./adoption-shared.ts"
 import {
   checkOriginal,
@@ -311,6 +311,7 @@ async function createAndRecordAdoptedTask(
     ...(params.foreign ? { foreign: params.foreign } : {}),
   })
   if (!recorded.ok) return recorded
+  await makePlanPage(ctx, repo, task, { html: params.text, own: html && !theirs })
   return ok({
     task: theirs ? await approvedByPerson(ctx, task) : task,
     created: started.data.created,

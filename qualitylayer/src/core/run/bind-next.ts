@@ -1,8 +1,7 @@
 import { join } from "node:path"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import { resolveRepo } from "../paths.ts"
-import { sessionKey } from "../task/binding.ts"
-import { loadTask, readmeFrontmatter, type Task } from "../task/store.ts"
+import { loadTask, type Task } from "../task/store.ts"
 import { fromLead, managed, ownSession } from "./bind.ts"
 import {
   checkBoundTaskArgs,
@@ -39,26 +38,6 @@ export function matchesPlanningRun(
     ownSession(ctx, run) === run.nativeSession &&
     fromLead(ctx, run, process.pid)
   return sameTask && ownLead
-}
-
-/** Read-only role projection for commands outside next; environment markers alone grant no role. */
-export async function managedPlanningContext(ctx: Ctx, task: Task): Promise<Ctx> {
-  if (ctx.managedBuildEntry || ctx.managedRunPhase === "planning") return ctx
-  const run = managed(ctx)
-  if (!matchesPlanningRun(ctx, run, task)) return ctx
-  let planning =
-    (run.purpose.kind === "task" && run.purpose.phase === "planning") ||
-    (run.purpose.kind === "new-task" && run.allocatedTask === true)
-  if (run.purpose.kind === "terminal" && task.stage === "plan")
-    planning = (await readmeFrontmatter(ctx, task)).startup_owner === sessionKey(ctx.env)
-  const latest = readRun(ctx.home, run.id)
-  const stillSame =
-    latest?.status === "running" &&
-    latest.generation === run.generation &&
-    latest.nativeSession === run.nativeSession
-  return planning && stillSame
-    ? { ...ctx, managedRunPurpose: run.purpose.kind, managedRunPhase: "planning" }
-    : ctx
 }
 
 function isLeadForNext(
@@ -131,11 +110,6 @@ async function buildManagedNextContext(
   const boundCtx: Ctx = {
     ...ctx,
     managedRunPurpose: current.purpose.kind,
-    managedRunPhase: planningOnly ? "planning" : undefined,
-    managedBuildEntry:
-      !planningOnly &&
-      Boolean(expected) &&
-      (explicitTask !== undefined || args.includes("--implement")),
     managedBriefsDir: briefs.data,
     env: {
       get: (name: string) =>

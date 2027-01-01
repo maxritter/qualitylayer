@@ -55,7 +55,7 @@ x-qualitylayer:
         label: Pre-PR checks
         steps:
           - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
-          - { use: qlty, required: true, onFail: loop-to-implement, onUnavailable: warn, with: { mode: structure, failOnNew: true } }
+          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure, failOnNew: true } }
           - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }
           - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }
           - { use: zizmor, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }

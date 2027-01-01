@@ -1,10 +1,10 @@
 /** The workflow graph's nodes and its example run: Standard factory and Custom YAML modes. */
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { Check, CodeXml, Eye, FlaskConical, GitMerge, GitPullRequest, MessageSquare, Network, Palette, ScanEye, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { Check, CodeXml, Eye, FlaskConical, GitMerge, GitPullRequest, MessageSquare, Network, ScanEye, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import type { Who } from "@/lib/steps";
 
 export type FactoryMode = "standard" | "custom";
-export type NodeId = "ask" | "plan" | "approve" | "implement" | "checks" | "security" | "review" | "design" | "second" | "look" | "pr" | "merge";
+export type NodeId = "ask" | "plan" | "approve" | "implement" | "checks" | "security" | "review" | "second" | "look" | "pr" | "merge";
 type Node = { id: NodeId; name: string; who: Who; icon: LucideIcon; about: string };
 
 /** What each node is in the Standard factory. */
@@ -16,7 +16,6 @@ export const NODES: Record<NodeId, Node> = {
   checks: { id: "checks", name: "Checks", who: "check", icon: FlaskConical, about: "Tests, types, linters, qlty and security scans run without model tokens. Every result is recorded." },
   security: { id: "security", name: "Security review", who: "check", icon: ShieldCheck, about: "A separate agent checks inputs, access and secrets." },
   review: { id: "review", name: "Independent review", who: "check", icon: ScanEye, about: "An agent that did not write the code runs the change against every point you approved, and reads the result page beside the code." },
-  design: { id: "design", name: "Design review", who: "check", icon: Palette, about: "A separate agent checks each finished design." },
   second: { id: "second", name: "Second opinion", who: "check", icon: Users, about: "Another coding agent reads the change. Optional." },
   look: { id: "look", name: "Approve", who: "you", icon: Eye, about: "Read the result page: what was built, how it was tested and what the reviews found. One approval covers the page and the code beside it." },
   pr: { id: "pr", name: "Create PR", who: "agent", icon: GitPullRequest, about: "The one button after you approve. You read the text, taken from the result page, and confirm. Your agent then fixes failing checks and drafts replies to reviewers." },
@@ -40,7 +39,7 @@ export function nodeForMode(id: NodeId, mode: FactoryMode): Node {
 }
 
 /** Left to right: a column is one node, or the reviewers that run side by side. */
-export const COLUMNS: NodeId[][] = [["ask"], ["plan"], ["approve"], ["implement"], ["checks"], ["security", "review", "design", "second"], ["look"], ["pr"], ["merge"]];
+export const COLUMNS: NodeId[][] = [["ask"], ["plan"], ["approve"], ["implement"], ["checks"], ["security", "review", "second"], ["look"], ["pr"], ["merge"]];
 const ORDER = COLUMNS.flat();
 
 export type Rail = "review" | "pr" | null;
@@ -84,7 +83,7 @@ const RUN: Beat[] = [
     },
   },
   {
-    now: ["security", "review", "design", "second"], who: "check",
+    now: ["security", "review", "second"], who: "check",
     say: {
       standard: "Agents that did not write the code check all seven results.",
       custom: "The reviews run side by side.",

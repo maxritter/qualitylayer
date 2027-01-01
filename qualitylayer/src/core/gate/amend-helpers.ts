@@ -4,6 +4,7 @@ import { addedBlocks } from "../docs/added.ts"
 import { parseDoc, patchFrontmatter } from "../docs/frontmatter.ts"
 import { folderDoc } from "../docs/names.ts"
 import type { Task } from "../task/store.ts"
+import { isAgentsList } from "./added-points.ts"
 import { bindApprovedPage } from "./approved-page.ts"
 import { approvalFields, documentRevision, gateRevision, reviewTargets } from "./revision.ts"
 
@@ -41,7 +42,8 @@ export async function unagreedBuildAdditions(ctx: Ctx, task: Task): Promise<Addi
     const path = join(task.dir, doc)
     if (!(await ctx.fs.exists(path))) continue
     for (const block of addedBlocks(parseDoc(await ctx.fs.readFile(path)).body)) {
-      if (block.stage === "build" && !agreed.some((a) => a.doc === doc && a.text === block.text))
+      const theirs = block.stage === "build" && !isAgentsList(block)
+      if (theirs && !agreed.some((a) => a.doc === doc && a.text === block.text))
         found.push({ doc, text: block.text })
     }
   }

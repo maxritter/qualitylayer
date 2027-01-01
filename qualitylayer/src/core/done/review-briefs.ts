@@ -9,6 +9,7 @@ import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
 import { reviewFocus } from "../factory-runtime/verify-stage.ts"
 import { buildBase } from "../git/base.ts"
+import { commitsSection } from "../git/commits-since.ts"
 import { leftOutWords } from "../git/left-out.ts"
 import { otherWork, taskDiffCommand, taskFiles } from "../git/task-change.ts"
 import { ticketSection } from "../integrations/ticket-file.ts"
@@ -18,7 +19,8 @@ import { type Task, taskDocPath } from "../task/store.ts"
 import { type PointProof, pointStates } from "./points.ts"
 import type { Review } from "./reviews.ts"
 
-export type OwnBrief = { review: Review; name: string; moved?: string[] }
+/** `files`: the whole change. `moved`: on a second look, what of it this reader is given. */
+export type OwnBrief = { review: Review; name: string; files: string[]; moved?: string[] }
 
 const MINUTES = { first: 10, again: 5 }
 /** A longer agreement is named by its file. */
@@ -102,14 +104,16 @@ const listed = (files: readonly string[]): string =>
 /** What lies in the checkout and does not go out with the change: the reviewer runs with it, others do not. */
 async function besideSection(ctx: Ctx, task: Task): Promise<string> {
   const out = leftOutWords((await taskFiles(ctx, task)).out)
+  const commits = await commitsSection(ctx, task)
+  const others = commits === "" ? "" : `\n\n${commits}`
   return out === ""
-    ? ""
-    : `\n\nBeside it in the checkout, and not in the change:\n\n${quotedBlock(out)}\n\nSay whether the change works without them: what needs one of them is a bug.`
+    ? others
+    : `${others}\n\nBeside it in the checkout, and not in the change:\n\n${quotedBlock(out)}\n\nSay whether the change works without them: what needs one of them is a bug.`
 }
 
-async function changeSection(ctx: Ctx, task: Task, { review, moved }: OwnBrief): Promise<string> {
+async function changeSection(ctx: Ctx, task: Task, own: OwnBrief): Promise<string> {
+  const { review, files: all, moved } = own
   const base = (await buildBase(ctx, task).catch(() => null)) ?? "HEAD"
-  const all = Object.keys(review.files)
   const beside = await besideSection(ctx, task)
   if (moved === undefined)
     return `## The change\n\nRepository \`${task.repoRoot}\`, \`${await taskDiffCommand(ctx, task, base)}\`.\n\n${listed(all)}${beside}`
@@ -117,13 +121,13 @@ async function changeSection(ctx: Ctx, task: Task, { review, moved }: OwnBrief):
   const diff = await taskDiffCommand(ctx, task, base, [...(await otherWork(ctx, task)), ...rest])
   return `${[
     "## This is a second look",
-    "The whole change was read before. Look at what failed then, at the points above and at what was changed since; everything else stands. A new bug counts when it is in those files or of a kind that failed.",
+    `The whole change was read before. Look at the files below, which changed since${review.points.length > 0 ? ", and at the points above" : ""}; everything else stands. A new bug counts when it is in those files.`,
     ...(review.again?.length
-      ? [`What was found:\n\n${quotedBlock(review.again.map((text) => `- ${text}`).join("\n"))}`]
+      ? [
+          `Found then, and said to be fixed. Report one again only where it still stands:\n\n${quotedBlock(review.again.map((text) => `- ${text}`).join("\n"))}`,
+        ]
       : []),
-    moved.length === 0
-      ? `No code changed since. Repository \`${task.repoRoot}\`.`
-      : `Repository \`${task.repoRoot}\`. Changed since, as they differ from before this task (\`${diff}\`):\n\n${listed(moved)}`,
+    `Repository \`${task.repoRoot}\`. Changed since, as they differ from before this task (\`${diff}\`):\n\n${listed(moved)}`,
   ].join("\n\n")}${beside}`
 }
 

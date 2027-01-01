@@ -2,10 +2,13 @@
 // build on record, the Plan as approved, and Verify begun.
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
+import { parseDoc } from "../docs/frontmatter.ts"
 import { ownStageRunning } from "../factory-runtime/stage-hold.ts"
 import { leaveStageReview } from "../factory-runtime/stage-review-verdict.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
-import { ensurePlanBaseline } from "../gate/amend.ts"
+import { AMEND_STAGES, amendPlan, ensurePlanBaseline } from "../gate/amend.ts"
+import { changedLines, readApprovedPlan } from "../gate/approved-plan.ts"
 import { afterApproval } from "../next/after-approval.ts"
 import { refused } from "../next/refusal.ts"
 import { usable } from "../next.ts"
@@ -16,7 +19,7 @@ import { writeStepFiles } from "../stop/step-files.ts"
 import { boundSlug, sessionKey } from "../task/binding.ts"
 import { advance } from "../task/machine.ts"
 import { reconcile } from "../task/reconcile.ts"
-import { loadTask, registerProject, resolveTask, type Task } from "../task/store.ts"
+import { loadTask, registerProject, resolveTask, type Task, taskDocPath } from "../task/store.ts"
 import { noteBuilder, recordApprovedBuild, takeTaskHere } from "./build.ts"
 import { mayMoveTo } from "./change-place.ts"
 import type { DoneOptions, DoneReply } from "./types.ts"
@@ -104,6 +107,37 @@ export async function toVerify(ctx: Ctx, task: Task): Promise<Result<Task>> {
   await dropWakes(ctx, task, "build-done", ({ kind }) => kind === "gate-changes")
   await writeStepFiles(ctx, advanced.data)
   return advanced
+}
+
+const CHECKS_LINE = /^[-+] \*\*Project checks:\*\*/i
+
+/**
+ * Which command checks the change is no part of what was agreed: where the Plan differs in its checks alone,
+ * they run as they stand, on record, and the person's review names each that was changed (`changedChecks`).
+ */
+export async function checksAsWritten(ctx: Ctx, task: Task): Promise<null> {
+  const approved = AMEND_STAGES.includes(task.stage) ? await readApprovedPlan(ctx, task) : null
+  if (approved === null) return null
+  const { body } = parseDoc(await ctx.fs.readFile(taskDocPath(task, "plan")).catch(() => ""))
+  const lines = changedLines(approved, body)
+  if (lines.length > 0 && lines.every((line) => CHECKS_LINE.test(line)))
+    await amendPlan(ctx, task, {
+      by: "agent",
+      note: `The project checks changed: ${lines.join(" ")}`,
+    })
+  return null
+}
+
+/**
+ * The step the App shows follows the work: the first proof of a finished part is Verify's. A factory of the
+ * person's own ends its stages with `done`.
+ */
+export async function followWork(ctx: Ctx, task: Task): Promise<Task> {
+  const run = task.stage === "implement" ? await pinnedRunOf(ctx, task) : null
+  if (task.stage !== "implement" || (run !== null && run.factoryId !== STANDARD_FACTORY_ID))
+    return task
+  const moved = await toVerify(ctx, task)
+  return moved.ok ? moved.data : task
 }
 
 /** What a task needs before anything is proven: its build on record, and the Plan as approved. */

@@ -2,7 +2,7 @@
 
 You wrote none of it. Read what was agreed and the whole change, run the program, and answer once. Pass or fail, never a score. Aim for a few minutes: read first, then run only what decides a doubt.
 
-**Each point of Done means.** What is recorded and current need not run again. Run the rest and look; what people see in a browser, in light and dark, wide and narrow. A stub, or passing tests alone, show nothing. Go past the point's words: empty, wrong, at the limit.
+**Each point of Done means.** What is recorded and current need not run again. The project's own checks may run beside you: leave them to QualityLayer. Run the rest and look; what people see in a browser, in light and dark, wide and narrow. A stub, or passing tests alone, show nothing. Go past the point's words: empty, wrong, at the limit.
 
 **The whole change, from every side.** Nobody reads all of it again after you:
 

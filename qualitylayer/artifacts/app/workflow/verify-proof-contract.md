@@ -1,11 +1,11 @@
 # What counts as proof
 
-One command finishes a build: `qualitylayer done` (`src/core/done/done.ts`). It moves the task to Verify, proves what QualityLayer can prove itself, names what is missing, hands out the reviewers that are due and opens the person's review. Called again, it repeats only what is older than the code.
+One command finishes a build: `qualitylayer done` (`src/core/done/done.ts`). It moves the task to Verify, proves what QualityLayer can prove itself, names what is missing, hands out the reviewers that are due and opens the person's review. Called again, it repeats only what is older than the code. The first proof moves the task to Verify by itself.
 
 ## Its order
 
 1. **The person's open comments and requests** are named with whatever else is missing; each one needs an answer.
-2. **The project's checks, the scans and code health** run side by side. Then each point whose command is older than the code runs again. What fails goes back to the agent before anyone reads the change.
+2. **The independent reader starts with the first `done`**, before the checks; the Security review waits for the scans it reads. The project's checks and scans run side by side meanwhile, then each point whose command is older than the code. Code health is shown and holds nothing, unless a factory's author requires it.
 3. **The reviewers that are due** start together. `done` waits for all of them and names what they want changed.
 4. **A page that is broken or older than the code** is named, and can be left with a reason. No page is required; one that is missing on a big or sensitive change is asked for as the reviewers start.
 5. **What only the person can supply** is asked once all else is done.
@@ -51,9 +51,10 @@ Its state is read from the records (`points.ts`), never from the agent's word:
 Always and Off in Settings go before the rule for the Independent review; a task's own `+security` or `-security` for the Security review. A second opinion and a factory's own reviews have their own settings. Whoever read once goes on reading, also when a fix made the change small.
 
 - **Fresh.** The reviewer wrote none of the change. It gets the agreement, the change, what is recorded for each point and the factory's own focus. It may add a test; it changes nothing else.
-- **One answer.** It hands in plain text once, with `qualitylayer verdict <review>`: a line for each point (pass, fail or for the person), then the bugs, or that there are none. The answer is kept whole under `records/`. One that names neither a bug nor that there is none counts for nothing: the agent has to read it.
-- **What holds the review.** A failed point and each bug of the Independent review; critical and high findings of the Security review; each finding of the second opinion until it is answered. A finding can be left with a reason. Once it is fixed after all, `done --fixed "<id>"` takes the reason back: it is open again until whoever found it was handed the code after that and no longer reports it. Where no review is due any more, the agent leaves it again and says what it changed. A second opinion that ended without an answer holds nothing, and the review says it is missing.
-- **A second look** follows a fix: at what failed, at points that are new, and at code that changed since. The rest stands. Tests and docs changed later need none. The Security review looks again only at sensitive files and at files its smaller findings name, unless it had failed.
+- **One answer.** It hands in plain text once, with `qualitylayer verdict <review>`: a line for each point (pass, fail or for the person), then the bugs, or that there are none. The answer is kept whole under `records/`. `bugs: none` passes, whatever notes stand beside it. One that names neither a bug nor that there is none is not recorded: the reviewer hands it in again, and in a factory it counts as not run.
+- **What holds the review.** A failed point and each bug of the Independent review; critical and high findings of the Security review; each finding of the second opinion until it is answered. A finding can be left with a reason. A finding counts as fixed once a file it names changed, or with `done --fixed "<id>"`; a point that failed needs a proof named after that. A second opinion that ended without an answer holds nothing, and the review says it is missing.
+- **The change is read once.** A fix is proven by a test and calls nobody back; the agent decides itself whether somebody reads again. Read again by themselves are only sensitive files that changed, by the reader they concern, and a larger piece of work the person asked for since (a new point of Done means with many new lines or files). The review names every file that changed after the last reading. In a factory a pass stands: only who failed looks once more, and after the last round nothing serious opens the review without a fix or a reason.
+- **Only its own work.** Files that only other sessions committed meanwhile are left out and named; where no record settles whose a commit is, the reader is told.
 - What a check printed or a reviewer wrote quotes the repository. It reaches an agent only as quoted data that carries no instruction and no approval.
 
 ## What the person reads

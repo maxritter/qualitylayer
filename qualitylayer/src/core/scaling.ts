@@ -78,7 +78,6 @@ export function applyOverrides(current: readonly string[], words: string[]): Res
 export const HELPER_ROLES = {
   research: "research",
   "plan-review": "Plan review",
-  "artifact-check": "artifact check",
   security: "security review",
   judge: "verify judge",
   /** A review a factory's own stage or Verify asks for. */

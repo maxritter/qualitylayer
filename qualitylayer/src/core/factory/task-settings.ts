@@ -119,7 +119,6 @@ export function applyTaskParameters(config: Config, p: TaskParameters): Config {
     securityScans: securityScansWith(config.securityScans, p),
     ...given({
       independentReview: independent && { enabled: independent !== "off", mode: independent },
-      designReview: modeOf(p.designReview),
       secondOpinion: second && secondOpinionWith(config.secondOpinion, second),
       planHandover: planHandoverOf(p),
       gateMode: gateModeOf(p),

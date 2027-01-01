@@ -8,6 +8,9 @@
 import { sectionRanges } from "../docs/rules/types.ts"
 import { forReaders } from "../integrations/for-readers.ts"
 import { PROOF_HEADING } from "../proof-words.ts"
+import { rootOf } from "../stop/markdown-drawings.ts"
+import { lineOf } from "../stop/markdown-inline.ts"
+import { readWithin } from "../stop/markdown-nodes.ts"
 import { forGitHub } from "./pr-markdown.ts"
 
 /** Sections that report QualityLayer's own work, not the change; what is left open is told for others. */
@@ -40,6 +43,20 @@ function partsOf(heading: string, text: string, facts: string): string[] {
 
 /** Cleaned between two passes: a heading that held only a comment or a drawn artifact goes with it. */
 const forPublic = (markdown: string): string => forReaders(forGitHub(forReaders(markdown)))
+
+const bare = (words: string): string =>
+  words
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+
+/** The page's main heading where it says more than the task's title, which a pull request already carries. */
+export function ownHeading(page: string, title: string): string {
+  const body = rootOf(page, {})
+  const heading = body && readWithin(body).find(({ tagName }) => tagName === "h1")
+  const words = heading ? lineOf(heading.childNodes, "markdown") : ""
+  return bare(title).startsWith(bare(words)) || bare(words).startsWith(bare(title)) ? "" : words
+}
 
 /** The result page's text (core/stop/markdown.ts) as a pull request's description. */
 export const pageBody = (text: string): string => forPublic(text)

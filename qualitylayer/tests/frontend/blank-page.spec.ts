@@ -65,3 +65,44 @@ test("a page that shows nothing says so in the App, and shows again where it can
   await expect(said(page, "hiddenInDark")).toHaveCount(0)
   await expect(heading(page, "hiddenInDark")).toBeVisible()
 })
+
+test("a page sized by its window ends in the App, however long a tall one takes to draw", async ({
+  page,
+}) => {
+  const steps = (css: string, script = "") =>
+    withBridge(
+      `<!doctype html><html lang="en"><head><title>Story</title><style>body{margin:0}${css}</style></head><body>${"<p>Step</p>".repeat(6)}<script>${script}</script></body></html>`,
+    )
+  const size =
+    "document.querySelectorAll('p').forEach((p) => { p.style.height = innerHeight * 0.78 + 'px' })"
+  const pages = [
+    steps("p{min-height:78vh}"),
+    steps("", `const size = () => ${size}; size(); addEventListener("resize", size)`),
+  ]
+  await page.goto("/app-demo/")
+  await expect(page.getByTestId("home")).toBeVisible()
+  // As the viewer does it: the frame gets the height the page tells, here later than a page settles.
+  await page.evaluate((pages) => {
+    document.body.replaceChildren(
+      ...pages.map((html) => {
+        const frame = document.createElement("iframe")
+        frame.sandbox.add("allow-scripts")
+        frame.style.cssText = "display:block;width:900px;height:800px"
+        frame.srcdoc = html
+        addEventListener("message", ({ source, data }) => {
+          if (source !== frame.contentWindow || data?.kind !== "layout") return
+          frame.dataset.told = `${frame.dataset.told ?? ""} ${data.size.height}`.trim()
+          const height = Math.min(200_000, data.size.height)
+          setTimeout(() => {
+            frame.style.height = `${height}px`
+          }, 1_600)
+        })
+        return frame
+      }),
+    )
+  }, pages)
+  const told = (at: number) => page.locator("iframe").nth(at)
+  // The page in heights of an ordinary window; one its script sizes keeps that window and scrolls in it.
+  await expect(told(0)).toHaveAttribute("data-told", / 3\d{3}$/, { timeout: 30_000 })
+  await expect(told(1)).toHaveAttribute("data-told", / 800$/, { timeout: 30_000 })
+})

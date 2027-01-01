@@ -4,9 +4,10 @@
 import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { buildBase } from "../git/base.ts"
+import { commitsSince } from "../git/commits-since.ts"
 import { fileRevision } from "../git/entry-revision.ts"
-import { committedByTask, toolHooksSeen } from "../git/session-edits.ts"
-import { buildOwnPaths, editedByTask, taskFiles } from "../git/task-change.ts"
+import { toolHooksSeen } from "../git/session-edits.ts"
+import { buildOwnPaths, taskFiles } from "../git/task-change.ts"
 import { foreignBuildLead, foreignLeadRefusal } from "../handoff/outside-actions.ts"
 import { refused } from "../next/refusal.ts"
 import { shellQuote } from "../shell.ts"
@@ -90,15 +91,14 @@ export async function mayMoveTo(
 }
 
 /**
- * Said when nothing in the task's checkout is known to be the task's: only commits its sessions, whose
- * hooks were seen, did not make. The build then stands elsewhere, and the checks here read other work.
+ * Said when no commit in the task's checkout is known to be the task's, whose hooks were seen, and nothing
+ * lies there uncommitted. The build then stands elsewhere, and the checks here read other work.
  */
 export async function onlyOthersWork(ctx: Ctx, task: Task): Promise<string | null> {
   if (task.stage !== "implement" || !(await toolHooksSeen(ctx, task.runtimeDir))) return null
-  const changed = (await buildOwnPaths(ctx, task)) ?? []
-  if (changed.length === 0 || (await taskFiles(ctx, task)).own.length > 0) return null
-  const edited = new Set(await editedByTask(ctx, task))
-  if (changed.some((path) => edited.has(path))) return null
-  if (await committedByTask(ctx, task.repoId, task.slug)) return null
-  return `What is checked here are commits this task's sessions did not make (${names(changed)}). If its change is in another checkout, run \`qualitylayer task takeover ${task.slug}\` there, then \`qualitylayer done\`.`
+  const { own, others } = await commitsSince(ctx, task)
+  if (own || (await taskFiles(ctx, task)).own.length > 0) return null
+  const changed = [...others, ...((await buildOwnPaths(ctx, task)) ?? [])]
+  if (changed.length === 0) return null
+  return `What lies here are commits this task's sessions did not make (${names(changed)}). If its change is in another checkout, run \`qualitylayer task takeover ${task.slug}\` there, then \`qualitylayer done\`.`
 }

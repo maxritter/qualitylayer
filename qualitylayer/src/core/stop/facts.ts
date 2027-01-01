@@ -9,6 +9,7 @@ import { readCodeHealth } from "../code-health-record.ts"
 import { byCode } from "../code-order.ts"
 import { didNotRun, shortReason } from "../code-quality/scanners/not-run.ts"
 import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
+import { changedSinceRead } from "../done/last-read.ts"
 import { hintsWords, leftNow, leftOpen, SEAT_NAMES } from "../done/left-open.ts"
 import { aboutSecurity } from "../done/reviews.ts"
 import { readPointRuns } from "../done/runs.ts"
@@ -142,6 +143,13 @@ async function changedAt(
   return changed.length > 0 ? { changed } : {}
 }
 
+/** Whether the change is empty, and what nobody read again after it changed: known once it is in Verify. */
+async function inVerify(ctx: Ctx, task: Task): Promise<Pick<StopFacts, "empty" | "unread">> {
+  const empty = await holdsNothing(ctx, task)
+  const unread = await changedSinceRead(ctx, task)
+  return { ...(empty ? { empty } : {}), ...(unread.length > 0 ? { unread } : {}) }
+}
+
 /** The facts of a stop; null while the records say nothing about it. */
 export async function stopFacts(
   ctx: Ctx,
@@ -171,7 +179,6 @@ export async function stopFacts(
         ...(await shownHints(ctx, task, run)),
       ]
     : []
-  const empty = task.stage === "verify" && verified && (await holdsNothing(ctx, task))
   const beside = verified ? await ranBeside(ctx, task, records) : []
   const secrets = verified ? await secretsCommitted(ctx, task) : []
   const changed = await changedAt(ctx, task, judged)
@@ -183,7 +190,7 @@ export async function stopFacts(
     red: [...project.red, ...factory.red],
     ...(left.length > 0 ? { left } : {}),
     ...(smaller.length > 0 ? { smaller } : {}),
-    ...(empty ? { empty } : {}),
+    ...(task.stage === "verify" && verified ? await inVerify(ctx, task) : {}),
     ...(beside.length > 0 ? { beside } : {}),
     ...(secrets.length > 0 ? { secrets } : {}),
     moved: judged !== null,

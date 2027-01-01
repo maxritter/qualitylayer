@@ -6,7 +6,6 @@ import { assertSafeRuntimeId, checkoutIdOf } from "../factory-runtime/paths.ts"
 import { ownValue } from "../own-value.ts"
 import { projectRuntimeDir } from "../paths.ts"
 import {
-  designReviewOf,
   independentReviewModeOf,
   secondOpinionModeOf,
   securityScansModeOf,
@@ -100,7 +99,6 @@ export function standardFromSettings(config: Config): Values {
   return harmonize({
     approvalCadence: config.gateMode,
     planHandover: config.planHandover,
-    designReview: designReviewOf(config.designReview),
     independentReview: independentReviewModeOf(config),
     secondOpinion: secondOpinionModeOf(config),
     securityScans: securityScansModeOf(config),

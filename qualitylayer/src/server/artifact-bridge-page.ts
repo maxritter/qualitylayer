@@ -6,12 +6,12 @@
 /**
  * How tall the page is. A frame that grows to the page's height stretches every part as tall as the
  * window, which asks for a taller frame, without end. A page caught doing that, or shown at its full
- * length, gets the heights of an ordinary window instead. A script that still grows it with its frame
- * is stopped after forty steps; what does not fit then scrolls inside.
+ * length, gets the heights of an ordinary window instead. One whose script still sizes it by its frame
+ * keeps that window and scrolls inside it; one that creeps is stopped after forty steps.
  */
 export const PAGE_HEIGHT = `
   const WINDOW_HEIGHT = 800;
-  let full = false, fitting = false, chased = 0, chasedAt = 0, held = 0, floor = 0, shrunk = 0, told = null;
+  let full = false, fitting = false, chased = 0, resizedAt = 0, held = 0, floor = 0, shrunk = 0, told = null;
   const pinWindowHeights = () => {
     const px = (value) => value.replace(/(-?\\d*\\.?\\d+)[dsl]?v(?:h|b|max)\\b/gi, (unit, n) => Math.round(Number(n) * (/max$/i.test(unit) ? Math.max(innerWidth, WINDOW_HEIGHT) : WINDOW_HEIGHT)) / 100 + "px");
     const fix = (style) => { for (const name of Array.from(style)) { const value = style.getPropertyValue(name), kept = px(value); if (kept !== value) style.setProperty(name, kept, style.getPropertyPriority(name)); } };
@@ -27,15 +27,19 @@ export const PAGE_HEIGHT = `
     const root = document.documentElement, body = document.body, wide = innerWidth, view = innerHeight;
     const drawn = () => Math.max(root.scrollHeight, body ? body.scrollHeight : 0);
     const over = () => root.scrollHeight > innerHeight + 1;
+    const now = Date.now(), resized = told && view !== told.view;
     if (told && told.wide !== wide) { chased = 0; held = 0; floor = 0; shrunk = 0; }
-    // The frame had caught up, and the page is taller than it again.
+    // The frame had caught up, and the page is taller than it again. However long a tall frame takes to
+    // draw, a page that grew with it did so because of it; one that grew much later did not.
     else if (told && view >= told.height - 1 && over()) {
-      const now = Date.now();
-      chased = now - chasedAt < 1500 ? chased + 1 : 1;
-      chasedAt = now;
-      if (chased === 2 || chased === 6) { try { pinWindowHeights(); } catch (_) {} }
+      chased = resized || now - resizedAt < 1500 ? chased + 1 : 1;
+      if (chased === 2 || chased === 6) {
+        try { pinWindowHeights(); } catch (_) {}
+        if (drawn() > view * 1.5) held = WINDOW_HEIGHT;
+      }
       if (chased >= 40) held = told.height;
     }
+    if (resized) resizedAt = now;
     let height = drawn();
     if (held) height = held;
     // A root as tall as its frame hides that the page needs less: its parts say it. A height that comes

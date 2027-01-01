@@ -84,7 +84,7 @@ function mergeOverBlueprint(
     delete overlayDoc.blueprint.extends
     delete overlayDoc.blueprint["x-qualitylayer"]
   }
-  dropRetiredFromOverlay(overlayDoc)
+  dropRetiredFromOverlay(overlayDoc, rawFiles)
   const mergedDoc = deepMergeOverlay(recordOrEmpty(baseParsed.value), overlayDoc)
   const mergedYaml = stringifyYaml(mergedDoc, { version: "1.1", lineWidth: 120 })
   return {

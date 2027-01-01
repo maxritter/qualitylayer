@@ -3,7 +3,7 @@
 
 import { resolve } from "node:path"
 import { doneVerb } from "../../core/done/done.ts"
-import type { DoneReply } from "../../core/done/types.ts"
+import type { DoneOptions, DoneReply, PointCommand } from "../../core/done/types.ts"
 import { factoryChanged } from "../../core/factory-runtime/factory-changed.ts"
 import { stageGateHold } from "../../core/factory-runtime/stage-hold.ts"
 import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
@@ -11,11 +11,12 @@ import { withManagedRunNext } from "../../core/run/bind.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { watchEnvironment } from "./environment.ts"
+import { pointsOf } from "./evidence-args.ts"
 import { requireTask, strictArgs } from "./shared.ts"
 import { showStop } from "./stop-shown.ts"
 
 export const DONE_USAGE =
-  'qualitylayer done [--leave "<id>" --why "<why>"] [--fixed "<id>"]   (at a stage of a factory of your own also [--attempt <id>] [--output <file>] [--not-run "<why>"])'
+  'qualitylayer done [--prove "<n>[,<n>]: <command>"]... [--leave "<id>" --why "<why>"] [--fixed "<id>"]   (--prove: commands that show sentences of Done means, run with the checks; at a stage of a factory of your own also [--attempt <id>] [--output <file>] [--not-run "<why>"])'
 
 /** A stage's output is a record to read, not a log. */
 const OUTPUT_MAX = 20_000
@@ -39,7 +40,7 @@ async function shown(ctx: Ctx, reply: Result<DoneReply>): Promise<Result<DoneRep
   return ok({ ...reply.data, say: `${reply.data.say} ${words}` })
 }
 
-async function handedIn(ctx: Ctx, options: Parameters<typeof doneVerb>[1]) {
+async function handedIn(ctx: Ctx, options: DoneOptions) {
   const task = await requireTask(ctx)
   if (task.ok) await watchEnvironment(ctx, await pinnedRunOf(ctx, task.data))
   const reply = await shown(ctx, await doneVerb(ctx, options))
@@ -49,8 +50,35 @@ async function handedIn(ctx: Ctx, options: Parameters<typeof doneVerb>[1]) {
     : reply
 }
 
-export async function doneCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const parsed = strictArgs(args, DONE_USAGE, {
+/** Every `--prove "1,2: bun test login"`, and the arguments without them. */
+function commandsGiven(args: readonly string[]): Result<{ prove: PointCommand[]; rest: string[] }> {
+  const prove: PointCommand[] = []
+  const rest: string[] = []
+  for (let at = 0; at < args.length; at++) {
+    const arg = args[at] ?? ""
+    if (arg !== "--prove" && !arg.startsWith("--prove=")) {
+      rest.push(arg)
+      continue
+    }
+    const given = arg === "--prove" ? (args[++at] ?? "") : arg.slice("--prove=".length)
+    const [named = "", ...words] = given.split(":")
+    const points = pointsOf(named)
+    const command = words.join(":").trim()
+    if (points === null || command === "")
+      return bad(
+        `--prove takes the points and the command that shows them: --prove "1,2: <command>"`,
+      )
+    prove.push({ points, command })
+  }
+  return ok({ prove, rest })
+}
+
+/** What the command was given, or what is wrong with it. */
+async function optionsOf(ctx: Ctx, args: string[]): Promise<Result<DoneOptions>> {
+  const given = commandsGiven(args)
+  if (!given.ok) return given
+  const { prove, rest } = given.data
+  const parsed = strictArgs(rest, DONE_USAGE, {
     values: ["leave", "why", "fixed", "attempt", "output", "not-run"],
     max: 0,
   })
@@ -63,18 +91,24 @@ export async function doneCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
       ? undefined
       : (await ctx.fs.readFile(resolve(ctx.env.cwd(), file)).catch(() => "")).trim()
   if (output === "") return bad(`Nothing to read in ${file}.`)
-  const options = {
+  return ok({
     ...(leave !== undefined && why !== undefined ? { leave: { what: leave, why } } : {}),
     ...(fixed === undefined ? {} : { fixed }),
+    ...(prove.length === 0 ? {} : { prove }),
     ...(attempt === undefined ? {} : { attemptId: attempt }),
     ...(output === undefined ? {} : { output: output.slice(0, OUTPUT_MAX) }),
     ...(notRun === undefined ? {} : { notRun }),
-  }
+  })
+}
+
+export async function doneCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  const options = await optionsOf(ctx, args)
+  if (!options.ok) return options
   // The App's run is checked under its lock and let go: the checks take minutes, and Stop needs it.
   let bound = ctx
   const held = await withManagedRunNext(ctx, [], async (at) => {
     bound = at
     return ok({})
   })
-  return held.ok ? handedIn(bound, options) : held
+  return held.ok ? handedIn(bound, options.data) : held
 }

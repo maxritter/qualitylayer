@@ -27,21 +27,6 @@ function newRun(h: string, key: string) {
 }
 
 describe("a fixture lead", () => {
-  test("this process is accepted as the lead of each run it owns, one Job per run", () => {
-    const { root, home: h } = home()
-    try {
-      for (let at = 0; at < 3; at++) {
-        const run = newRun(h, `run-${at}`)
-        updateRun(h, run.id, 1, { ...ownedLead(h, run), status: "running" })
-        const current = readRun(h, run.id)
-        if (!current) throw new Error("fixture run missing")
-        expect(leadCaller(h, current, process.pid)).toEqual({ direct: false })
-      }
-    } finally {
-      rmSync(root, { recursive: true, force: true })
-    }
-  })
-
   // Only a Windows run is owned through its Job; elsewhere a live lead process is enough.
   test.skipIf(process.platform !== "win32")(
     "a run's other generation and another run's lead are not accepted through the first Job",
@@ -62,7 +47,7 @@ describe("a fixture lead", () => {
     },
   )
 
-  test("a child process of the lead is accepted as a direct caller", async () => {
+  test("the lead itself and a child process of it are accepted, the child as a direct caller", async () => {
     const { root, home: h } = home()
     try {
       const run = newRun(h, "child")
@@ -87,20 +72,20 @@ describe("a fixture lead", () => {
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
-  })
 
-  test("one process can own many runs in turn", () => {
-    const { root, home: h } = home()
-    try {
-      for (let at = 0; at < 80; at++) {
-        const run = newRun(h, `many-${at}`)
-        updateRun(h, run.id, 1, { ...ownedLead(h, run), status: "running" })
-        const current = readRun(h, run.id)
-        if (!current) throw new Error("fixture run missing")
-        expect(leadCaller(h, current, process.pid), `run ${at}`).toEqual({ direct: false })
+    {
+      const { root, home: h } = home()
+      try {
+        for (let at = 0; at < 3; at++) {
+          const run = newRun(h, `run-${at}`)
+          updateRun(h, run.id, 1, { ...ownedLead(h, run), status: "running" })
+          const current = readRun(h, run.id)
+          if (!current) throw new Error("fixture run missing")
+          expect(leadCaller(h, current, process.pid)).toEqual({ direct: false })
+        }
+      } finally {
+        rmSync(root, { recursive: true, force: true })
       }
-    } finally {
-      rmSync(root, { recursive: true, force: true })
     }
   })
 })

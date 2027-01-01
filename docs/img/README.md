@@ -50,7 +50,7 @@ pixel density. Names, numbers and companies in them are fictional.
 | <img src="screenshots/home.webp" width="220" alt=""> | `home.webp` | 2664 × 1496 | Home: Needs you, Running and Recently finished, each task with its step and your next move |
 | <img src="screenshots/implement.webp" width="220" alt=""> | `implement.webp` | 2664 × 1664 | The whole window at Implement: the slice board while the build runs, with its task cards and the session beside it |
 | <img src="screenshots/verify.webp" width="220" alt=""> | `verify.webp` | 2664 × 1664 | The whole window at Verify, ready for you: what was checked, the code to review and the one Approve |
-| <img src="screenshots/settings-reviews.webp" width="220" alt=""> | `settings-reviews.webp` | 1520 × 596 | Settings, Reviews: independent review, second opinion and design review |
+| <img src="screenshots/settings-reviews.webp" width="220" alt=""> | `settings-reviews.webp` | 1520 × 596 | Settings, Reviews: independent review and second opinion |
 | <img src="screenshots/pull-request.webp" width="220" alt=""> | `pull-request.webp` | 2664 × 1664 | The merged pull request: its checks, its reviewers and the time from the first question to the approval |
 | <img src="screenshots/chat.webp" width="220" alt=""> | `chat.webp` | 2664 × 1664 | The whole window in Chat: no steps or approvals, and Convert to task |
 | <img src="screenshots/memory-local.webp" width="220" alt=""> | `memory-local.webp` | 1520 × 354 | Settings, Local memory: remember useful lessons, lessons in every session |

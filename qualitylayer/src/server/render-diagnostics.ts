@@ -26,11 +26,11 @@ export type ShotSpec = {
   textEnough?: (html: string) => boolean
   /** What the page reported while it was drawn; called once per shot, also when the shot fails. */
   onDiagnostics?: (found: ShotDiagnostics) => void
-  /** After the picture, ask the page once whether its main thread still answers (needs `onDiagnostics`). */
+  /** After the picture, ask the page once whether it still answers, and whether it grows with its window (needs `onDiagnostics`). */
   probeResponsive?: boolean
   /** After the picture, look whether the page shows anything (needs `onDiagnostics`). */
   probeBlank?: boolean
-  /** After the picture, look for words and diagrams a box cuts off, on every side of a switch (needs `onDiagnostics`). */
+  /** After the picture, look for words and diagrams a box cuts off, on every side of a switch, and for a page wider than its window (needs `onDiagnostics`). */
   probeCuts?: boolean
 }
 
@@ -56,6 +56,10 @@ export type ShotDiagnostics = {
   blank?: string
   /** What the page's boxes cut off (only with `probeCuts`). */
   cuts?: PageCut[]
+  /** How wide the page is where its window is narrower (only with `probeCuts`). */
+  wide?: number
+  /** The page's height in its window and in one twice as tall, where it grew by more (only with `probeResponsive`). */
+  grows?: [height: number, inTwice: number]
   clipped?: { pageHeight: number; capturedHeight: number }
 }
 

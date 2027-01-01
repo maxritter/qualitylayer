@@ -2,6 +2,7 @@
 
 import { isNativeAgent, NATIVE_AGENTS } from "../../core/agents/ids.ts"
 import { type GateMode, TASK_GATES } from "../../core/flow.ts"
+import type { Go } from "../../core/next/from-page.ts"
 import { type ExtraPlanner, PLANNERS_USAGE, parsePlanners } from "../../core/review/planners.ts"
 import type { OriginalSource } from "../../core/task/adoption.ts"
 import type { TaskType } from "../../core/task/store.ts"
@@ -36,8 +37,10 @@ export type ParsedTaskStart = {
   gateMode: GateMode | undefined
   /** `--gates none`: the finished change does not wait for the person either. */
   finalLetGo: boolean
-  /** The person's words for an approval or a review this start gives up. */
+  /** The person's words for an approval or a review this start gives up, or to build the page it starts from. */
   asked: string | undefined
+  /** Those words as they typed them, where they approve that page. */
+  go?: Go | undefined
   /** The command's other words, to be shown again. */
   typed: readonly string[]
   planners: ExtraPlanner[]

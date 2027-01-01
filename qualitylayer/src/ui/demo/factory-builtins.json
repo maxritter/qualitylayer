@@ -628,34 +628,6 @@
             ],
             "default": "ask"
           },
-          "designReview": {
-            "id": "designReview",
-            "label": "Design review",
-            "description": "A fresh agent looks at finished designs before you see them.",
-            "scope": "preset",
-            "locked": false,
-            "advanced": false,
-            "stage": "plan",
-            "type": "enum",
-            "choices": [
-              {
-                "value": "off",
-                "label": "Off",
-                "icon": "circle-off"
-              },
-              {
-                "value": "auto",
-                "label": "Auto",
-                "icon": "sparkles"
-              },
-              {
-                "value": "always",
-                "label": "Always",
-                "icon": "check-check"
-              }
-            ],
-            "default": "off"
-          },
           "sessionMode": {
             "id": "sessionMode",
             "label": "Build session",
@@ -944,8 +916,8 @@
                 "onFail": "evidence-only",
                 "span": {
                   "file": "factory.yaml",
-                  "startLine": 183,
-                  "endLine": 183
+                  "startLine": 172,
+                  "endLine": 172
                 },
                 "kind": "builtin",
                 "use": "project-checks"
@@ -961,8 +933,8 @@
                 },
                 "span": {
                   "file": "factory.yaml",
-                  "startLine": 184,
-                  "endLine": 184
+                  "startLine": 173,
+                  "endLine": 173
                 },
                 "kind": "builtin",
                 "use": "betterleaks",
@@ -981,8 +953,8 @@
                 },
                 "span": {
                   "file": "factory.yaml",
-                  "startLine": 185,
-                  "endLine": 185
+                  "startLine": 174,
+                  "endLine": 174
                 },
                 "kind": "builtin",
                 "use": "osv-scanner",
@@ -1001,8 +973,8 @@
                 },
                 "span": {
                   "file": "factory.yaml",
-                  "startLine": 186,
-                  "endLine": 186
+                  "startLine": 175,
+                  "endLine": 175
                 },
                 "kind": "builtin",
                 "use": "zizmor",
@@ -1021,8 +993,8 @@
                 },
                 "span": {
                   "file": "factory.yaml",
-                  "startLine": 187,
-                  "endLine": 187
+                  "startLine": 176,
+                  "endLine": 176
                 },
                 "kind": "builtin",
                 "use": "opengrep",
@@ -1038,8 +1010,8 @@
                 "onFail": "evidence-only",
                 "span": {
                   "file": "factory.yaml",
-                  "startLine": 188,
-                  "endLine": 188
+                  "startLine": 177,
+                  "endLine": 177
                 },
                 "kind": "builtin",
                 "use": "qlty",
@@ -1055,8 +1027,8 @@
                 "onFail": "evidence-only",
                 "span": {
                   "file": "factory.yaml",
-                  "startLine": 189,
-                  "endLine": 189
+                  "startLine": 178,
+                  "endLine": 178
                 },
                 "kind": "builtin",
                 "use": "tla-ts"
@@ -1072,8 +1044,8 @@
                 },
                 "span": {
                   "file": "factory.yaml",
-                  "startLine": 190,
-                  "endLine": 190
+                  "startLine": 179,
+                  "endLine": 179
                 },
                 "kind": "builtin",
                 "use": "sonar"
@@ -1082,21 +1054,6 @@
           }
         },
         "reviews": {
-          "design": {
-            "id": "design",
-            "kind": "design",
-            "label": "Design review",
-            "mode": {
-              "param": "designReview"
-            },
-            "worker": "design-reviewer",
-            "isolation": "auto",
-            "familyConstraint": "any",
-            "fallbackOtherwise": "fresh-session",
-            "required": false,
-            "writes": "none",
-            "recheck": "failed-only"
-          },
           "security": {
             "id": "security",
             "kind": "security",
@@ -1194,8 +1151,8 @@
                   },
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 249,
-                    "endLine": 253
+                    "startLine": 233,
+                    "endLine": 237
                   }
                 }
               },
@@ -1208,8 +1165,8 @@
                   "gate": "plan",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 255,
-                    "endLine": 257
+                    "startLine": 239,
+                    "endLine": 241
                   }
                 },
                 {
@@ -1219,8 +1176,8 @@
                   "gate": "plan",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 258,
-                    "endLine": 260
+                    "startLine": 242,
+                    "endLine": 244
                   }
                 },
                 {
@@ -1230,8 +1187,8 @@
                   "gate": "plan",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 261,
-                    "endLine": 263
+                    "startLine": 245,
+                    "endLine": 247
                   }
                 }
               ],
@@ -1249,11 +1206,11 @@
                 "onBlocked": "handback"
               },
               "memory": "auto",
-              "parallel": ["design", "second-opinion"],
+              "parallel": ["second-opinion"],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 243,
-                "endLine": 271
+                "startLine": 227,
+                "endLine": 255
               }
             },
             "implement": {
@@ -1287,8 +1244,8 @@
               "memory": "auto",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 273,
-                "endLine": 284
+                "startLine": 257,
+                "endLine": 268
               }
             },
             "verify": {
@@ -1307,8 +1264,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 293,
-                    "endLine": 295
+                    "startLine": 277,
+                    "endLine": 279
                   }
                 },
                 "publish": {
@@ -1321,8 +1278,8 @@
                   "action": "pr.create",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 297,
-                    "endLine": 300
+                    "startLine": 281,
+                    "endLine": 284
                   }
                 }
               },
@@ -1335,8 +1292,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 302,
-                    "endLine": 304
+                    "startLine": 286,
+                    "endLine": 288
                   }
                 },
                 {
@@ -1346,8 +1303,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 305,
-                    "endLine": 307
+                    "startLine": 289,
+                    "endLine": 291
                   }
                 }
               ],
@@ -1368,22 +1325,14 @@
               "parallel": ["security", "independent", "second-opinion"],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 286,
-                "endLine": 315
+                "startLine": 270,
+                "endLine": 299
               }
             }
           },
           "stageOrder": ["plan", "implement", "verify"]
         },
         "workers": {
-          "design-reviewer": {
-            "id": "design-reviewer",
-            "workerRole": "review",
-            "uses": "ql/reviewer",
-            "allowOverride": true,
-            "readOnly": true,
-            "instructionsFile": "workers/design-reviewer/worker.md"
-          },
           "lead": {
             "id": "lead",
             "workerRole": "foreman",
@@ -1416,27 +1365,23 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "0a919bccefc8d3502d2268495a5bb339ee21e757bab8d6e9025934a96a061412",
+      "treeDigest": "4e3d84d56670c849c90102c213117b6ef8dc2c4337d4a3afbea82ab28b35ab5d",
       "files": {
         "factory.yaml": {
-          "content": "# ql/standard: built into QualityLayer, read-only, runnable in every project with no file in the repo.\n# Open Factory Spec 0.2.0. Everything QualityLayer-specific sits under x-qualitylayer (profile 1).\nschemaVersion: \"0.2.0\"\nname: Standard\ndescription: For everyday features and bug fixes. You approve the Plan before any code, and the checked change before it ships.\nrepositories: []            # bound to the selected checkout at launch\nworkerDefaults:\n  model: ql/role            # a local alias: each worker's x-qualitylayer.uses names the role this machine binds\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  taskTypes: [feature, bugfix]\n  workspace:\n    mode: launch-choice     # checkout, branch or worktree, picked on the start card\n  # One parameter per Section B control. The App's toggles, a launch parameter (`--param`), the\n  # personal overlay (~/.qualitylayer/factories/standard.override.yaml) and an agent all set these keys.\n  parameters:\n    # Plan\n    planApproval:\n      type: enum\n      label: Plan approval\n      description: Stop for your approval of the Plan before any code is written.\n      choices:\n        - { value: ask, label: Ask me, icon: hand }\n        - { value: skip, label: Skip, icon: fast-forward }\n      default: ask\n      scope: task\n      stage: plan\n    designReview:\n      type: enum\n      label: Design review\n      description: A fresh agent looks at finished designs before you see them.\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: \"off\"\n      scope: preset\n      stage: plan\n    # Implement\n    sessionMode:\n      type: enum\n      label: Build session\n      description: Build in the planning session, or start a fresh session with the approved Plan.\n      choices:\n        - { value: same, label: Same session, icon: arrow-right }\n        - { value: fresh, label: Fresh session, icon: refresh-cw }\n      default: same\n      scope: task\n      stage: implement\n    # Verify\n    finalApproval:\n      type: enum\n      label: Final approval\n      description: \"Ask me: you approve the finished change. Skip: the agents plan, build, verify and fix end to end without stopping you; the final review still opens before anything leaves this computer.\"\n      choices:\n        - { value: ask, label: Ask me, icon: hand }\n        - { value: skip, label: Skip, icon: bot }\n      default: ask\n      scope: task\n      stage: verify\n    independentReview:\n      type: enum\n      label: Independent review\n      description: A fresh agent that never wrote the code proves each result you approved.\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: auto\n      scope: task\n      stage: verify\n    secondOpinion:\n      type: enum\n      label: Second opinion\n      description: Another model family looks for what would break.\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: \"off\"\n      scope: task\n      stage: verify\n    securityScans:\n      type: enum\n      label: Security scans\n      description: Secrets, dependencies, GitHub workflows and code, on what the task changed.\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: auto\n      scope: task\n      stage: verify\n    scanSecrets:\n      type: boolean\n      label: Secrets\n      description: Betterleaks looks for credentials in the change.\n      default: true\n      scope: task\n      stage: verify\n      group: securityScans\n    scanDependencies:\n      type: boolean\n      label: Dependencies\n      description: OSV-Scanner checks changed lockfiles for known vulnerabilities.\n      default: true\n      scope: task\n      stage: verify\n      group: securityScans\n    scanWorkflows:\n      type: boolean\n      label: Workflows\n      description: Zizmor checks changed GitHub Actions workflows.\n      default: true\n      scope: task\n      stage: verify\n      group: securityScans\n    scanRiskyCode:\n      type: boolean\n      label: Risky code\n      description: Opengrep looks for injection, path escapes and unsafe calls in changed code.\n      default: true\n      scope: task\n      stage: verify\n      group: securityScans\n    sonar:\n      type: boolean\n      label: SonarQube\n      description: Report the local SonarQube quality gate, when the project has one.\n      default: true\n      scope: task\n      stage: verify\n    pullRequest:\n      type: enum\n      label: Pull request\n      description: How a pull request opens once you confirm it. QualityLayer never merges on its own.\n      choices:\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n      default: ready\n      scope: task\n      stage: verify\n    pullRequestWatch:\n      type: boolean\n      label: Watch pull requests\n      description: Follow a task's open pull request and wake its build session for failing checks, requested changes and conflicts.\n      default: true\n      scope: preset\n      advanced: true\n      stage: verify\n    # Compatibility: earlier launches and settings migrated from config.json still pin these.\n    approvalCadence:\n      type: enum\n      label: Approval cadence\n      description: Earlier spelling of Plan approval and Final approval.\n      choices:\n        - { value: two-gates, label: Plan + Verify, icon: list-checks }\n        - { value: verify-only, label: Verify only, icon: shield-check }\n        - { value: autonomous, label: Autonomous, icon: bot }\n      default: two-gates\n      scope: task\n      advanced: true\n      supersededBy: [planApproval, finalApproval]\n    planHandover:\n      type: enum\n      label: After Plan approval\n      description: Earlier spelling of Build session.\n      choices:\n        - { value: continue, label: Continue in this session, icon: arrow-right }\n        - { value: fresh, label: Start a fresh build session, icon: refresh-cw }\n      default: continue\n      scope: task\n      advanced: true\n      supersededBy: [sessionMode]\n\n  checks:\n    suites:\n      verify:\n        label: Checks and security\n        steps:\n          - { use: project-checks, required: true, onFail: evidence-only, onUnavailable: warn }\n          - { use: betterleaks, mode: { param: securityScans }, enabled: { param: scanSecrets }, required: true, onFail: evidence-only, onUnavailable: warn }\n          - { use: osv-scanner, mode: { param: securityScans }, enabled: { param: scanDependencies }, required: true, onFail: evidence-only, onUnavailable: warn }\n          - { use: zizmor, mode: { param: securityScans }, enabled: { param: scanWorkflows }, required: true, onFail: evidence-only, onUnavailable: warn }\n          - { use: opengrep, mode: { param: securityScans }, enabled: { param: scanRiskyCode }, required: true, onFail: evidence-only, onUnavailable: warn }\n          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }\n          - { use: tla-ts, required: true, onFail: evidence-only, onUnavailable: warn, timeout: 60s }\n          - { use: sonar, enabled: { param: sonar }, required: false, onFail: evidence-only, onUnavailable: warn }\n\n  reviews:\n    design:\n      kind: design\n      label: Design review\n      mode: { param: designReview }\n      worker: design-reviewer\n    security:\n      kind: security\n      label: Security review\n      mode: auto              # a trust boundary in the Plan, or a change to agent instructions, hooks, package scripts or CI\n      worker: reviewer\n      required: true\n      blocking: { severities: [critical, high] }\n    independent:\n      kind: independent\n      label: Independent review\n      mode: { param: independentReview }\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n    second-opinion:\n      kind: second-opinion\n      label: Second opinion\n      mode: { param: secondOpinion }\n      worker: second-opinion\n      familyConstraint: different-family\n      fallback: { otherwise: fresh-session }\n      required: false\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    create: { gate: publish, confirm: per-run }\n    merge: never\n    autoMerge: never\n    watch: { mode: { param: pullRequestWatch }, wake: true }\n  jira:\n    read: on-link\n    writeBack:\n      mode: manual\n      include: [summary, decisions, acceptance, release-note, pr-link]\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Plan\n      worker: lead\n      prompt: { file: stages/plan.md }\n      outputs: The agreement with Done means and the project checks, and the page the person decides on.\n      gates:\n        plan:\n          prompt: Review what will be built, what changes and for whom, and how it works.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: planApproval, is: skip }\n      to:\n        - stage: plan\n          when: The person requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: The person approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: implement\n          when: Plan approval is set to Skip.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n        parallel: [design, second-opinion]\n        artifacts:\n          expect: { interface: when-ui, diagrams: when-cross-part }\n    implement:\n      displayName: Implement\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The approved Plan.\n      outputs: The built and tested change in the working tree.\n      to: verify\n      x-qualitylayer:\n        surface: build\n        session:\n          start: { param: sessionMode }\n          writes: workspace\n        memory: auto\n    verify:\n      displayName: Verify\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The built change and the approved Done means.\n      outputs: Every Done means point proven or stated as unverified, with the record of what ran.\n      gates:\n        final:\n          prompt: Review what was built, what is different from the Plan and how it was proven.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, source and target branch, commits, reviewers and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: verify\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: verify\n        parallel: [security, independent, second-opinion]\n        loop: { maxRounds: null, onBlocked: handback }\n        memory: auto\n        artifacts:\n          compare: { baseline: approved-design, modes: [before, split, side-by-side, after] }\n",
-          "sha256": "24e68595459434abbd29a80c863cc597fe7f6ff98dce2df6f78aabc591861708"
+          "content": "# ql/standard: built into QualityLayer, read-only, runnable in every project with no file in the repo.\n# Open Factory Spec 0.2.0. Everything QualityLayer-specific sits under x-qualitylayer (profile 1).\nschemaVersion: \"0.2.0\"\nname: Standard\ndescription: For everyday features and bug fixes. You approve the Plan before any code, and the checked change before it ships.\nrepositories: []            # bound to the selected checkout at launch\nworkerDefaults:\n  model: ql/role            # a local alias: each worker's x-qualitylayer.uses names the role this machine binds\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  taskTypes: [feature, bugfix]\n  workspace:\n    mode: launch-choice     # checkout, branch or worktree, picked on the start card\n  # One parameter per Section B control. The App's toggles, a launch parameter (`--param`), the\n  # personal overlay (~/.qualitylayer/factories/standard.override.yaml) and an agent all set these keys.\n  parameters:\n    # Plan\n    planApproval:\n      type: enum\n      label: Plan approval\n      description: Stop for your approval of the Plan before any code is written.\n      choices:\n        - { value: ask, label: Ask me, icon: hand }\n        - { value: skip, label: Skip, icon: fast-forward }\n      default: ask\n      scope: task\n      stage: plan\n    # Implement\n    sessionMode:\n      type: enum\n      label: Build session\n      description: Build in the planning session, or start a fresh session with the approved Plan.\n      choices:\n        - { value: same, label: Same session, icon: arrow-right }\n        - { value: fresh, label: Fresh session, icon: refresh-cw }\n      default: same\n      scope: task\n      stage: implement\n    # Verify\n    finalApproval:\n      type: enum\n      label: Final approval\n      description: \"Ask me: you approve the finished change. Skip: the agents plan, build, verify and fix end to end without stopping you; the final review still opens before anything leaves this computer.\"\n      choices:\n        - { value: ask, label: Ask me, icon: hand }\n        - { value: skip, label: Skip, icon: bot }\n      default: ask\n      scope: task\n      stage: verify\n    independentReview:\n      type: enum\n      label: Independent review\n      description: A fresh agent that never wrote the code proves each result you approved.\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: auto\n      scope: task\n      stage: verify\n    secondOpinion:\n      type: enum\n      label: Second opinion\n      description: Another model family looks for what would break.\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: \"off\"\n      scope: task\n      stage: verify\n    securityScans:\n      type: enum\n      label: Security scans\n      description: Secrets, dependencies, GitHub workflows and code, on what the task changed.\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: auto\n      scope: task\n      stage: verify\n    scanSecrets:\n      type: boolean\n      label: Secrets\n      description: Betterleaks looks for credentials in the change.\n      default: true\n      scope: task\n      stage: verify\n      group: securityScans\n    scanDependencies:\n      type: boolean\n      label: Dependencies\n      description: OSV-Scanner checks changed lockfiles for known vulnerabilities.\n      default: true\n      scope: task\n      stage: verify\n      group: securityScans\n    scanWorkflows:\n      type: boolean\n      label: Workflows\n      description: Zizmor checks changed GitHub Actions workflows.\n      default: true\n      scope: task\n      stage: verify\n      group: securityScans\n    scanRiskyCode:\n      type: boolean\n      label: Risky code\n      description: Opengrep looks for injection, path escapes and unsafe calls in changed code.\n      default: true\n      scope: task\n      stage: verify\n      group: securityScans\n    sonar:\n      type: boolean\n      label: SonarQube\n      description: Report the local SonarQube quality gate, when the project has one.\n      default: true\n      scope: task\n      stage: verify\n    pullRequest:\n      type: enum\n      label: Pull request\n      description: How a pull request opens once you confirm it. QualityLayer never merges on its own.\n      choices:\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n      default: ready\n      scope: task\n      stage: verify\n    pullRequestWatch:\n      type: boolean\n      label: Watch pull requests\n      description: Follow a task's open pull request and wake its build session for failing checks, requested changes and conflicts.\n      default: true\n      scope: preset\n      advanced: true\n      stage: verify\n    # Compatibility: earlier launches and settings migrated from config.json still pin these.\n    approvalCadence:\n      type: enum\n      label: Approval cadence\n      description: Earlier spelling of Plan approval and Final approval.\n      choices:\n        - { value: two-gates, label: Plan + Verify, icon: list-checks }\n        - { value: verify-only, label: Verify only, icon: shield-check }\n        - { value: autonomous, label: Autonomous, icon: bot }\n      default: two-gates\n      scope: task\n      advanced: true\n      supersededBy: [planApproval, finalApproval]\n    planHandover:\n      type: enum\n      label: After Plan approval\n      description: Earlier spelling of Build session.\n      choices:\n        - { value: continue, label: Continue in this session, icon: arrow-right }\n        - { value: fresh, label: Start a fresh build session, icon: refresh-cw }\n      default: continue\n      scope: task\n      advanced: true\n      supersededBy: [sessionMode]\n\n  checks:\n    suites:\n      verify:\n        label: Checks and security\n        steps:\n          - { use: project-checks, required: true, onFail: evidence-only, onUnavailable: warn }\n          - { use: betterleaks, mode: { param: securityScans }, enabled: { param: scanSecrets }, required: true, onFail: evidence-only, onUnavailable: warn }\n          - { use: osv-scanner, mode: { param: securityScans }, enabled: { param: scanDependencies }, required: true, onFail: evidence-only, onUnavailable: warn }\n          - { use: zizmor, mode: { param: securityScans }, enabled: { param: scanWorkflows }, required: true, onFail: evidence-only, onUnavailable: warn }\n          - { use: opengrep, mode: { param: securityScans }, enabled: { param: scanRiskyCode }, required: true, onFail: evidence-only, onUnavailable: warn }\n          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }\n          - { use: tla-ts, required: true, onFail: evidence-only, onUnavailable: warn, timeout: 60s }\n          - { use: sonar, enabled: { param: sonar }, required: false, onFail: evidence-only, onUnavailable: warn }\n\n  reviews:\n    security:\n      kind: security\n      label: Security review\n      mode: auto              # a trust boundary in the Plan, or a change to agent instructions, hooks, package scripts or CI\n      worker: reviewer\n      required: true\n      blocking: { severities: [critical, high] }\n    independent:\n      kind: independent\n      label: Independent review\n      mode: { param: independentReview }\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n    second-opinion:\n      kind: second-opinion\n      label: Second opinion\n      mode: { param: secondOpinion }\n      worker: second-opinion\n      familyConstraint: different-family\n      fallback: { otherwise: fresh-session }\n      required: false\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    create: { gate: publish, confirm: per-run }\n    merge: never\n    autoMerge: never\n    watch: { mode: { param: pullRequestWatch }, wake: true }\n  jira:\n    read: on-link\n    writeBack:\n      mode: manual\n      include: [summary, decisions, acceptance, release-note, pr-link]\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Plan\n      worker: lead\n      prompt: { file: stages/plan.md }\n      outputs: The agreement with Done means and the project checks, and the page the person decides on.\n      gates:\n        plan:\n          prompt: Review what will be built, what changes and for whom, and how it works.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: planApproval, is: skip }\n      to:\n        - stage: plan\n          when: The person requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: The person approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: implement\n          when: Plan approval is set to Skip.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n        parallel: [second-opinion]\n        artifacts:\n          expect: { interface: when-ui, diagrams: when-cross-part }\n    implement:\n      displayName: Implement\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The approved Plan.\n      outputs: The built and tested change in the working tree.\n      to: verify\n      x-qualitylayer:\n        surface: build\n        session:\n          start: { param: sessionMode }\n          writes: workspace\n        memory: auto\n    verify:\n      displayName: Verify\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The built change and the approved Done means.\n      outputs: Every Done means point proven or stated as unverified, with the record of what ran.\n      gates:\n        final:\n          prompt: Review what was built, what is different from the Plan and how it was proven.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, source and target branch, commits, reviewers and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: verify\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: verify\n        parallel: [security, independent, second-opinion]\n        loop: { maxRounds: null, onBlocked: handback }\n        memory: auto\n        artifacts:\n          compare: { baseline: approved-design, modes: [before, split, side-by-side, after] }\n",
+          "sha256": "7c3d1aa8667b97d94d0234202bd00e322299c6af0084d21afb2b195f66d5f79e"
         },
         "stages/implement.md": {
-          "content": "# Implement\n\nUnless it is a small fix, cut the plan into slices before you write code: each one thing somebody can try on its own, from screen to data, with a few plain tasks as a checklist in `02-implement.md` (`## 1. <slice>`, then `- [ ] <task>`), without what a later stage does. The person follows it: tick tasks off at once, change them freely.\n\nBuild and test it as you would for yourself, in the running product where there is one, and leave the changes in the working tree. Fix what stands in the way, also a check that was red before. Stop only processes you started, by their id. Before a step that costs money or cannot be undone, let another agent read the code (`qualitylayer review ask`). What you decided you may change: say so with `qualitylayer plan amend --by agent --note \"<what and why>\"`. What they approved changes only with them: ask, then `--by user --asked \"<their words>\"`. If only the person can help (a login, a right), ask and go on with the rest.\n",
-          "sha256": "347f4cd2a2e554a428eff5b217a876e0b5ae0a9847b9c9b34af3ff641b156155"
+          "content": "# Implement\n\nUnless it is a small fix, cut the plan into slices before you write code: each one thing somebody can try on its own, from screen to data, with a few plain tasks as a checklist in `02-implement.md` (`## 1. <slice>`, then `- [ ] <task>`), without what a later stage does. The person follows it: tick tasks off at once, change them freely.\n\nBuild and test it as you would for yourself, in the running product where there is one, and leave the changes in the working tree. Fix what stands in the way, also a check that was red before; a wrong check command you just correct in the plan. Stop only processes you started, by their id. Before a step that costs money or cannot be undone, let another agent read the code (`qualitylayer review ask`). What you decided you may change: `qualitylayer plan amend --by agent --note \"<why>\"`. What the person asks for meanwhile is approved by that: `--by user --asked \"<their words>\"`. What you want to change of what they approved, ask first. If only they can help (a login, a right), ask and go on with the rest.\n",
+          "sha256": "2519229b7989779451a112b9e8a8278ad4b8d6cd83e0a56bea0577758cb0fbac"
         },
         "stages/plan.md": {
-          "content": "# Plan\n\nRead the code the change touches and the lessons named. Ask early and all at once what only the person can decide: the goal, the scope, what people will see, money, a limit, a trade-off they would notice (`qualitylayer question ask`); one that only stands on the page is not asked. Decide the rest yourself.\n\nFill in `01-plan.md`, half a page: what will be different and for whom; **Done means**, numbered sentences somebody can check; what stays out; the decisions that matter; and whether the project checks named at its end are right. A change people see includes the help, docs and notes that speak of it. New or redesigned screens and a changed structure or interface are always drawn on the page they approve, and so is what a picture explains better than words; otherwise they read your text. Once a fresh helper has told a drawn page back, run `qualitylayer gate open plan`, and build once their approval is recorded.\n",
-          "sha256": "07d698179a630164327f745b0aed1629befd0d75713c27efab2ac55aad4c9319"
+          "content": "# Plan\n\nRead the code the change touches and the lessons named. Ask early and all at once what only the person can decide: the goal, the scope, what people will see, money, a limit, a trade-off they would notice (`qualitylayer question ask`), not only on the page. Decide the rest yourself.\n\nFill in `01-plan.md`, half a page: what will be different, for whom; **Done means**, numbered sentences somebody can check; what stays out; the decisions that matter; and whether the project checks named at its end are right. A change people see includes the help and docs that speak of it. Draw a page for a new screen or a changed structure; otherwise they read your text. One fresh helper reads it once, with all questions together: true against the code, complete, understandable, good to look at? Correct it, run `qualitylayer gate open plan`, and build once their approval is recorded.\n",
+          "sha256": "ec3c2d8a422894f8390492fa6edba8130bdaf7b2d6017af40a0ed4db782e1a1b"
         },
         "stages/verify.md": {
-          "content": "# Verify\n\nWhile you test, keep what proves each point of Done means: `qualitylayer evidence shot <name> --url <local address> --crop <selector> --point <n>`, `evidence add <file> --point <n>`, or `evidence add --point <n> -- <command>` for a command QualityLayer runs itself. Then draw the result page and have a fresh helper tell it back; for a small fix, say on top of `02-implement.md` in two sentences what is different now. Run `qualitylayer done`: it runs the project's checks and scans, names what is missing, and opens the person's review when nothing is. Fix and repeat without asking. When it hands you a reviewer's brief, give it to a fresh helper and work through what comes back. What cannot be fixed stays red, with your reason.\n",
-          "sha256": "4c09e6000ea5ba16944815c7a8bd1fbd21552f5ebd2fc7fca3a526c524051042"
-        },
-        "workers/design-reviewer/worker.md": {
-          "content": "---\ndescription: A fresh look at each finished design before the person sees it.\nworkerRole: review\nx-qualitylayer:\n  uses: ql/reviewer       # a per-CLI Design review model, when the person set one, comes from their overlay\n  readOnly: true\n---\nLook at the finished design as a person would meet it. Report concrete findings; change nothing.\n",
-          "sha256": "5fadf50cbd8b53e1915021881356d5fdf54b92fb42e5047a3c30fd225da4d6ce"
+          "content": "# Verify\n\nOnce the code is there, run `qualitylayer done --prove \"<n>,<n>: <command>\"`, naming the command that shows each point of Done means. Give the reader it hands you to a fresh helper and run `done` again at once: the checks run while it reads. Meanwhile show the other points, `qualitylayer evidence shot <name> --url <local address> --crop <selector> --point <n>` or `evidence add <file> --point <n>`, and draw the result page, which a fresh helper tells back; for a small fix, say on top of `02-implement.md` in two sentences what is different now. `done` names all that is missing and opens the person's review when nothing is. Fix without asking, each fix with a test. What cannot be fixed stays red, with your reason.\n",
+          "sha256": "dd43a28102558bebc34d6d6f42971a79d0ae4eae8864f5cef21b8a9db26600d7"
         },
         "workers/lead/worker.md": {
           "content": "---\ndescription: The task's one lead. It plans, builds and owns every fix round; the only worker that writes to the candidate.\nworkerRole: foreman\nx-qualitylayer:\n  uses: ql/builder        # the plan stage starts its session on ql/planner (stage-level uses)\n  allowOverride: true     # New task and the build card may pick another CLI, model or effort for one launch\n---\nYou are the task's lead. Follow the stage you are in. The person's two approvals, pushes, merges and\nquestions only they can answer are theirs. A pass needs a recorded check or verdict.\n",
@@ -3397,10 +3342,10 @@
               },
               {
                 "id": "qlty",
-                "required": true,
+                "required": false,
                 "timeoutSeconds": 120,
                 "onUnavailable": "warn",
-                "onFail": "loop-to-implement",
+                "onFail": "evidence-only",
                 "span": {
                   "file": "factory.yaml",
                   "startLine": 58,
@@ -3976,11 +3921,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "f462d105260016d238c2a1cd0daeb94895787fa8aafcad93c2fa9c1f665020e9",
+      "treeDigest": "5f5b376cc3c92b988ce32118368cfa509b807c286ce31b10718e0d2819efa647",
       "files": {
         "factory.yaml": {
-          "content": "# ql/blueprint/delivery: structured team delivery pipeline built into QualityLayer.\nschemaVersion: \"0.2.0\"\nname: Feature delivery\ndescription: For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Delivery\n  icon: rocket\n  taskTypes: [feature, bugfix]\n  permissions:\n    unattendedMax: fewer\n  parameters:\n    approvalCadence:\n      type: enum\n      label: Approval cadence\n      choices:\n        - { value: two-gates, label: Plan + Verify, icon: list-checks }\n        - { value: verify-only, label: Verify only, icon: shield-check }\n      default: two-gates\n      scope: task\n    secondOpinion:\n      type: enum\n      label: Extra second opinion\n      description: One more reviewer from another model family.\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: auto\n      scope: task\n    securityScans:\n      type: enum\n      label: Security scans\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: always\n      scope: task\n    riskyChange:\n      type: boolean\n      label: Risky change\n      description: Adds an extra adversarial review for auth, permissions, data writes, or large diffs.\n      default: false\n      scope: task\n\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: qlty, required: true, onFail: loop-to-implement, onUnavailable: warn, with: { mode: structure, failOnNew: true } }\n          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: zizmor, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: sonar, required: false, onFail: evidence-only, onUnavailable: warn }\n\n  reviews:\n    code:\n      kind: code\n      label: Code review\n      mode: always\n      worker: reviewer\n      isolation: auto\n      required: true\n      blocking: { severities: [critical, high] }\n    security:\n      kind: security\n      label: Security review\n      mode: always\n      worker: security-reviewer\n      brief: { file: prompts/security-review.md }\n      isolation: auto\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high] }\n    adversarial:\n      kind: code\n      label: Adversarial review\n      mode: always\n      when: { param: riskyChange, is: true }\n      worker: reviewer\n      brief: { file: prompts/adversarial-review.md }\n      isolation: auto\n      required: true\n      fallback: { otherwise: fresh-session }\n    second-opinion:\n      kind: second-opinion\n      label: Second opinion\n      mode: { param: secondOpinion }\n      worker: second-opinion\n      familyConstraint: different-family\n      fallback: { otherwise: fresh-session }\n      required: false\n\n  pr:\n    forge: github\n    text:\n      voice: first-person-singular\n      titleMaxLength: 70\n      checksSummary: one-line-per-check\n      visuals: required-when-visible\n    requires:\n      suites: [pre-pr]\n      reviews: [code, security]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    merge: never\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Plan\n      worker: planner\n      prompt: { file: stages/plan.md }\n      outputs: The agreement with Done means, the page the person decides on, and the project checks.\n      gates:\n        plan:\n          prompt: Review what will be built, what changes and for whom, and how it works.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: approvalCadence, in: [verify-only] }\n      to:\n        - stage: plan\n          when: The person requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: The person approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: implement\n          when: The approval cadence skips the Plan stop.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        questions: ask\n        memory: auto\n        parallel: [second-opinion]\n        artifacts:\n          expect: { interface: when-ui, diagrams: when-cross-part }\n    implement:\n      displayName: Implement\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The approved Plan.\n      outputs: Built change in the task workspace with passing local checks.\n      to: simplify\n      x-qualitylayer:\n        surface: build\n        session: { start: fresh, writes: workspace }\n        memory: auto\n    simplify:\n      displayName: Simplify\n      worker: lead\n      prompt: { file: stages/simplify.md }\n      outputs: Diff-scoped cleanup without changing behavior.\n      to: checks\n      x-qualitylayer:\n        surface: stage\n        icon: sparkles\n        session: { start: continue, writes: workspace }\n        memory: read-only\n    checks:\n      displayName: Pre-PR Checks\n      worker: lead\n      prompt: { file: stages/checks.md }\n      outputs: Recorded deterministic check results on this exact tree.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: reviews\n          when: Every required check passed on this tree.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: pre-pr\n        memory: \"off\"\n    reviews:\n      displayName: Parallel Reviews\n      worker: lead\n      prompt: { file: stages/reviews.md }\n      outputs: Verified findings with file, line, and disposition.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: Every required review ran and all blocking findings are settled.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [code, security, adversarial]\n        concurrency: { max: 3 }\n        memory: read-only\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      outputs: Proof of each Done means point on the final tree and the drafted pull request.\n      gates:\n        final:\n          prompt: Review what was built, what is different from the Plan, the review verdicts and how it was proven.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show repository, branch, commits, reviewers, and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: The person requested a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: pre-pr\n        parallel: [second-opinion]\n        memory: { read: true, capture: true, maintain: true }\n        artifacts:\n          compare: { baseline: approved-design, modes: [before, split, side-by-side, after] }\n",
-          "sha256": "ed0dbaf69c3b154ed419e9cb6bf9cf5cd47c03b2d6a645ad9db99d713250f7cf"
+          "content": "# ql/blueprint/delivery: structured team delivery pipeline built into QualityLayer.\nschemaVersion: \"0.2.0\"\nname: Feature delivery\ndescription: For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Delivery\n  icon: rocket\n  taskTypes: [feature, bugfix]\n  permissions:\n    unattendedMax: fewer\n  parameters:\n    approvalCadence:\n      type: enum\n      label: Approval cadence\n      choices:\n        - { value: two-gates, label: Plan + Verify, icon: list-checks }\n        - { value: verify-only, label: Verify only, icon: shield-check }\n      default: two-gates\n      scope: task\n    secondOpinion:\n      type: enum\n      label: Extra second opinion\n      description: One more reviewer from another model family.\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: auto\n      scope: task\n    securityScans:\n      type: enum\n      label: Security scans\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: always\n      scope: task\n    riskyChange:\n      type: boolean\n      label: Risky change\n      description: Adds an extra adversarial review for auth, permissions, data writes, or large diffs.\n      default: false\n      scope: task\n\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure, failOnNew: true } }\n          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: zizmor, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: sonar, required: false, onFail: evidence-only, onUnavailable: warn }\n\n  reviews:\n    code:\n      kind: code\n      label: Code review\n      mode: always\n      worker: reviewer\n      isolation: auto\n      required: true\n      blocking: { severities: [critical, high] }\n    security:\n      kind: security\n      label: Security review\n      mode: always\n      worker: security-reviewer\n      brief: { file: prompts/security-review.md }\n      isolation: auto\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high] }\n    adversarial:\n      kind: code\n      label: Adversarial review\n      mode: always\n      when: { param: riskyChange, is: true }\n      worker: reviewer\n      brief: { file: prompts/adversarial-review.md }\n      isolation: auto\n      required: true\n      fallback: { otherwise: fresh-session }\n    second-opinion:\n      kind: second-opinion\n      label: Second opinion\n      mode: { param: secondOpinion }\n      worker: second-opinion\n      familyConstraint: different-family\n      fallback: { otherwise: fresh-session }\n      required: false\n\n  pr:\n    forge: github\n    text:\n      voice: first-person-singular\n      titleMaxLength: 70\n      checksSummary: one-line-per-check\n      visuals: required-when-visible\n    requires:\n      suites: [pre-pr]\n      reviews: [code, security]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    merge: never\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Plan\n      worker: planner\n      prompt: { file: stages/plan.md }\n      outputs: The agreement with Done means, the page the person decides on, and the project checks.\n      gates:\n        plan:\n          prompt: Review what will be built, what changes and for whom, and how it works.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: approvalCadence, in: [verify-only] }\n      to:\n        - stage: plan\n          when: The person requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: The person approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: implement\n          when: The approval cadence skips the Plan stop.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        questions: ask\n        memory: auto\n        parallel: [second-opinion]\n        artifacts:\n          expect: { interface: when-ui, diagrams: when-cross-part }\n    implement:\n      displayName: Implement\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The approved Plan.\n      outputs: Built change in the task workspace with passing local checks.\n      to: simplify\n      x-qualitylayer:\n        surface: build\n        session: { start: fresh, writes: workspace }\n        memory: auto\n    simplify:\n      displayName: Simplify\n      worker: lead\n      prompt: { file: stages/simplify.md }\n      outputs: Diff-scoped cleanup without changing behavior.\n      to: checks\n      x-qualitylayer:\n        surface: stage\n        icon: sparkles\n        session: { start: continue, writes: workspace }\n        memory: read-only\n    checks:\n      displayName: Pre-PR Checks\n      worker: lead\n      prompt: { file: stages/checks.md }\n      outputs: Recorded deterministic check results on this exact tree.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: reviews\n          when: Every required check passed on this tree.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: pre-pr\n        memory: \"off\"\n    reviews:\n      displayName: Parallel Reviews\n      worker: lead\n      prompt: { file: stages/reviews.md }\n      outputs: Verified findings with file, line, and disposition.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: Every required review ran and all blocking findings are settled.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [code, security, adversarial]\n        concurrency: { max: 3 }\n        memory: read-only\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      outputs: Proof of each Done means point on the final tree and the drafted pull request.\n      gates:\n        final:\n          prompt: Review what was built, what is different from the Plan, the review verdicts and how it was proven.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show repository, branch, commits, reviewers, and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: The person requested a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: pre-pr\n        parallel: [second-opinion]\n        memory: { read: true, capture: true, maintain: true }\n        artifacts:\n          compare: { baseline: approved-design, modes: [before, split, side-by-side, after] }\n",
+          "sha256": "61f4c9b8816d846582fce6038729ecfe3eebc6686b4c59ac2d53839ef70b9b07"
         },
         "prompts/adversarial-review.md": {
           "content": "# Adversarial Review\n\nTry to break the change with hostile inputs, race conditions, partial failures, crash recovery, and boundary values. Report concrete failing scenarios with file and line references.\n",

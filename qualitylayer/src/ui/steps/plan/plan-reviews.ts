@@ -117,6 +117,7 @@ export function reviewMeta(
   before = false,
 ): string | null {
   if (review === null) return null
+  // Until version 17: 16.2 wrote the design review of a Plan's page under Reviews.
   if (/^design reviewed$/i.test(review.label.trim())) {
     return `design reviewed, ${review.summary.replace(/\.\s*$/, "")}`
   }

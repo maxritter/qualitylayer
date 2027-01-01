@@ -7,7 +7,7 @@ import type { Ctx } from "../../ctx.ts"
 import type { Reviewer } from "../agents/binary.ts"
 import type { CrossReviewPoint } from "../config.ts"
 import { type BuildPlace, buildPlace } from "../git/build-place.ts"
-import { nativeCommand } from "../platform.ts"
+import { killProcessTree, nativeCommand } from "../platform.ts"
 import { pidAlive, selfCommand } from "../self.ts"
 import type { Task } from "../task/store.ts"
 import { POINT_TARGET, reviewWorkerEnv } from "./cross-env.ts"
@@ -237,4 +237,38 @@ export async function startReview(ctx: Ctx, task: Task, step: CrossReviewStep): 
   }
   await writeRun(ctx, task, run)
   return run
+}
+
+const STOPS_WITHIN_MS = 3_000
+
+/** The worker ends its reviewer when it is told to stop; one that does not listen is ended. */
+export async function stopReview(ctx: Ctx, { state, pid }: ReviewRun): Promise<void> {
+  if (state !== "running" || pid === undefined) return
+  try {
+    process.kill(pid, "SIGTERM")
+    for (let waited = 0; pidAlive(pid) && waited < STOPS_WITHIN_MS; waited += 50)
+      await ctx.clock.sleep(50)
+    if (pidAlive(pid)) killProcessTree(pid)
+  } catch {
+    // It ended by itself.
+  }
+}
+
+/** Ends a review that still reads, and keeps on its record why it has no answer; one that just answered stands. */
+export async function endReview(
+  ctx: Ctx,
+  task: Task,
+  run: ReviewRun,
+  reason: string,
+): Promise<void> {
+  await stopReview(ctx, run)
+  await ctx.fs.withLock(
+    runLockPath(task, run.point),
+    async () => {
+      const now = await storedRun(ctx, task, run.point)
+      if (now?.state !== "running") return
+      await writeRunRecord(ctx, task, { ...now, state: "failed", ended: ctx.clock.now(), reason })
+    },
+    { createParent: false, label: "updating review state" },
+  )
 }

@@ -24,7 +24,7 @@ import {
   writeGeneratedBrief,
 } from "./bind-briefs.ts"
 import { recordRunHook } from "./bind-hook.ts"
-import { managedPlanningContext, withManagedRunNext } from "./bind-next.ts"
+import { withManagedRunNext } from "./bind-next.ts"
 import { continueRunIntent, settleRunStop } from "./bind-stop.ts"
 import type { RunEvent, RunRecord } from "./contracts.ts"
 import { leadCaller } from "./lead-process.ts"
@@ -39,7 +39,6 @@ export {
   continueRunIntent,
   inputBoundaryEvent,
   invalidateRunBoundary,
-  managedPlanningContext,
   permissionChangeBoundary,
   recordRunHook,
   reserveGuardedStop,

@@ -344,7 +344,7 @@ jobs:
           - shard: 1
             files: tests/windows/install-ps1.test.ts tests/windows/install-ps1-updates.test.ts
           - shard: 2
-            files: tests/windows/uninstall-ps1.test.ts tests/windows/repair-defender.test.ts tests/windows/process-output.test.ts tests/windows/review-startup.test.ts tests/windows/fixture-cleanup.test.ts tests/windows/native.test.ts tests/windows/setup-recovery.test.ts tests/windows/automation-command.test.ts
+            files: tests/windows/uninstall-ps1.test.ts tests/windows/repair-defender.test.ts tests/windows/review-startup.test.ts tests/windows/native.test.ts tests/windows/setup-recovery.test.ts tests/windows/automation-command.test.ts
           - shard: 3
             files: tests/server/lock.test.ts tests/core/file-lock.test.ts tests/core/store.test.ts tests/core/config-roundtrip.test.ts tests/e2e/sessions.test.ts tests/e2e/server-survives.test.ts tests/cli/task-lifecycle.test.ts
     defaults:

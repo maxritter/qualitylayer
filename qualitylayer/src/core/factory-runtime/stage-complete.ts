@@ -20,12 +20,12 @@ import type { ReducerEvent } from "./reducer.ts"
 import { holdsStage } from "./stage-findings.ts"
 import { stageGateHold, standardSurface } from "./stage-hold.ts"
 import { outsideOpen } from "./stage-review-outside.ts"
+import { stageNow } from "./stage-review-since.ts"
 import {
   keepOnAttempt,
   type ReviewStanding,
   reviewLabel,
   reviewRecord,
-  stageChange,
   stageReviews,
 } from "./stage-reviews.ts"
 import { keepSuite } from "./stage-suite.ts"
@@ -63,8 +63,8 @@ async function reviewResults(
   digest: string,
 ): Promise<Result<ReviewStanding[]>> {
   const { run, stage, attempt } = at
-  const { files } = await stageChange(ctx, task)
-  const reviews = stageReviews(run, stage, attempt, { files, digest })
+  const { change, since } = await stageNow(ctx, task, run)
+  const reviews = stageReviews(run, stage, attempt, { files: change.files, digest, since })
   // Another agent's review was started, so it is waited for even where the factory does not need it.
   const waiting = reviews.filter(
     (each) => each.state !== "settled" && (each.review.required || each.assignment?.by),

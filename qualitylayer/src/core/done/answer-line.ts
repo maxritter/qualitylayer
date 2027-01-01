@@ -8,9 +8,10 @@ export type Ruling = Extract<VerdictWord, "pass" | "fail" | "user">
 
 export type Line =
   | { kind: "point"; n: number; verdict: Ruling | "unseen"; text: string }
-  | { kind: "bug" | "note" | "unknown"; text: string }
-  /** `none`: it found no bug. `label`: words that say nothing by themselves. */
-  | { kind: "none" | "label"; text: "" }
+  /** `none`: it found no bug, with what it says beside that. */
+  | { kind: "bug" | "note" | "unknown" | "none"; text: string }
+  /** Words that say nothing by themselves. */
+  | { kind: "label"; text: "" }
 
 /** The worst first: a point that is ruled on twice has the worse word. Of two forms the longer first. */
 export const VERDICTS: readonly (readonly [Ruling | "unseen", readonly string[]])[] = [
@@ -92,25 +93,29 @@ function told(line: string, words: readonly string[]): string | null {
   return null
 }
 
-/** `bugs: none`, `Bug - none`. */
-function noneNamed(line: string): boolean {
+/** The end of a sentence, or the start of the next one: what follows `none` does not take it back. */
+const NEXT_SENTENCE = /^(?:$|[.!;:(]|\s+(?:[(–—-]|\p{Lu}))/u
+
+/** What stands beside `bugs: none` or `Bug - none`; null for a line that does not say so by itself. */
+function noneNamed(line: string): string | null {
   const rest = after(line, "bugs") ?? after(line, "bug")
-  if (rest === null) return false
+  if (rest === null) return null
   const text = rest.trimStart()
-  return (startsWithOne(text, `:${DASHES}`) ? text.slice(1).trimStart() : text) === "none"
+  const beside = after(startsWithOne(text, `:${DASHES}`) ? text.slice(1).trimStart() : text, "none")
+  return beside !== null && NEXT_SENTENCE.test(beside) ? beside.replace(/^[\s.!;:–—-]+/, "") : null
 }
 
-/** A line that says by itself that there is no bug, or nothing at all. */
-function bareKind(line: string): "none" | "label" | null {
-  const words = withoutEnd(line).toLowerCase()
-  if (NO_BUG.has(words) || noneNamed(words)) return "none"
+/** A line that says nothing by itself: the head of a list, or that there is nothing more. */
+function isLabel(words: string): boolean {
   const label = words.endsWith(":") ? words.slice(0, -1).trimEnd() : words
-  return NO_MORE.has(words) || LABELS.has(label) ? "label" : null
+  return NO_MORE.has(words) || LABELS.has(label)
 }
 
 export function readLine(line: string, known: ReadonlySet<number>): Line {
-  const bare = bareKind(line)
-  if (bare !== null) return { kind: bare, text: "" }
+  const words = withoutEnd(line).toLowerCase()
+  const none = NO_BUG.has(words) ? "" : noneNamed(line)
+  if (none !== null) return { kind: "none", text: none }
+  if (isLabel(words)) return { kind: "label", text: "" }
   const bug = told(line, ["bug"])
   if (bug !== null) return { kind: "bug", text: bug }
   const note = told(line, ["notes", "note"])

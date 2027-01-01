@@ -27,17 +27,6 @@ x-qualitylayer:
       default: ask
       scope: task
       stage: plan
-    designReview:
-      type: enum
-      label: Design review
-      description: A fresh agent looks at finished designs before you see them.
-      choices:
-        - { value: "off", label: "Off", icon: circle-off }
-        - { value: auto, label: Auto, icon: sparkles }
-        - { value: always, label: Always, icon: check-check }
-      default: "off"
-      scope: preset
-      stage: plan
     # Implement
     sessionMode:
       type: enum
@@ -190,11 +179,6 @@ x-qualitylayer:
           - { use: sonar, enabled: { param: sonar }, required: false, onFail: evidence-only, onUnavailable: warn }
 
   reviews:
-    design:
-      kind: design
-      label: Design review
-      mode: { param: designReview }
-      worker: design-reviewer
     security:
       kind: security
       label: Security review
@@ -266,7 +250,7 @@ blueprint:
         uses: ql/planner
         questions: ask
         memory: auto
-        parallel: [design, second-opinion]
+        parallel: [second-opinion]
         artifacts:
           expect: { interface: when-ui, diagrams: when-cross-part }
     implement:

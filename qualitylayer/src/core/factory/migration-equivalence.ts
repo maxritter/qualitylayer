@@ -5,7 +5,6 @@ import { settleConfig } from "../config-settle.ts"
 import { type Config, DEFAULT_CONFIG } from "../config-values.ts"
 import { gateModeOf } from "../flow.ts"
 import {
-  designReviewOf,
   independentReviewModeOf,
   secondOpinionModeOf,
   securityScansModeOf,
@@ -63,7 +62,6 @@ function reviewsBefore(before: Config) {
   const second = before.secondOpinion
   return {
     independent: independentReviewModeOf(before),
-    design: designReviewOf(before.designReview),
     secondOpinion: secondOpinionModeOf(before),
     plan: second.enabled ? second.plan : "off",
     change: second.enabled ? second.change : "off",
@@ -77,7 +75,6 @@ function reviewsAfter({ migrated, parameters }: Comparison) {
     mode === "off" ? "off" : (points[point] ?? IMPLIED_SECOND_OPINION[mode])
   return {
     independent: parameters.independentReview,
-    design: parameters.designReview,
     secondOpinion: mode,
     plan: effective("plan"),
     change: effective("change"),

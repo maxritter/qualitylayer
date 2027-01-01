@@ -11,6 +11,10 @@ import { verdictCmd } from "../../src/cli/commands/verdict.ts"
 import { writeConfig } from "../../src/core/config.ts"
 import { pointStates } from "../../src/core/done/points.ts"
 import { reviewersDue } from "../../src/core/done/reviewers.ts"
+import { commitsSection } from "../../src/core/git/commits-since.ts"
+import { editsDir } from "../../src/core/git/session-edits/records.ts"
+import { recordEdits } from "../../src/core/git/session-edits.ts"
+import { buildOwnPaths } from "../../src/core/git/task-change.ts"
 import { reviewLanes } from "../../src/core/pages/reader-lanes.ts"
 import { recordEvidence } from "../../src/core/review/screens.ts"
 import { takenOn } from "../../src/core/review/taken-on.ts"
@@ -154,39 +158,68 @@ test.concurrent("with helpers set to this session its own reading proves nothing
     words: "Proven earlier",
     otherwise: "Shown in a picture from before the last change",
   })
-  const second = await w.done()
-  expect(second.say).toContain("Changed since the last round: src/main.ts\n")
-  await w.answer(second.start?.[0]?.brief_file ?? "", "bugs: none\n")
-  expect((await w.done()).kind).toBe("ready")
-  await decide("passt so", "approve")
+  // A small wish calls no reader back, and the person hears which file nobody read again.
   expect(await w.done()).toMatchObject({
+    kind: "ready",
+    say: expect.stringContaining("read these files again after they changed: src/main.ts"),
+  })
+  await decide("passt so", "approve")
+  expect(await w.done("--prove", "1: false")).toMatchObject({
     kind: "ready",
     say: expect.stringContaining("nothing is"),
   })
+  // The proof they approved by stays as they saw it.
+  const proof = join((await w.load(w.slug)).dir, "records/point-1.txt")
+  expect(await Bun.file(proof).text()).toContain("exit 0")
 })
 
-test.concurrent("a review of an empty change says that nothing was changed", async () => {
+test.concurrent("what another session committed beside the task is not its change, and an empty one says so", async () => {
   const w = await built({ independentReview: { enabled: false, mode: "off" } })
+  const session = { repo: w.repo, key: "s1", task: w.slug, cwd: w.cwd }
+  await recordEdits(w.ctx, { ...session, paths: ["taken-back.ts"] })
+  const commit = async (path: string) => {
+    await Bun.write(`${w.cwd}/${path}`, "added()\n")
+    await w.git("add", path)
+    await w.git("commit", "-qm", `Add ${path}`)
+    return w.git("rev-parse", "HEAD")
+  }
+  const theirs = {
+    task: "another",
+    files: {},
+    commits: { [await commit("theirs.ts")]: Date.now() },
+  }
+  await Bun.write(join(editsDir(w.ctx, w.repo.id), "s2.json"), JSON.stringify(theirs))
   for (const point of ["1", "2"])
     unwrap(await evidenceCmd(w.chat, ["add", "--point", point, "--", "true"]))
   const opened = await w.done()
   expect(opened.kind).toBe("ready")
   for (const text of [opened.say, await w.page()]) expect(text).toContain("Nothing was changed")
+  expect(opened.say).toContain("nobody read that for this task: theirs.ts")
+  // One no session's record names, as the person or a generator makes it, is read and named as unsure.
+  await commit("generated.ts")
+  const task = await w.load(w.slug)
+  expect(await buildOwnPaths(w.ctx, task)).toEqual(["generated.ts"])
+  expect(await commitsSection(w.ctx, task)).toMatch(/No record says(?:.|\n)*Add generated\.ts/)
 })
 
 test.concurrent("a finding left open and a reviewer that never answers reach the person with their reasons", async () => {
   const w = await built({ independentReview: { enabled: true, mode: "auto" } }, "src/auth/login.ts")
-  const { start = [], say: due } = await w.done()
-  const [first, second] = start
-  expect(start.map(({ name }) => name)).toEqual(["Independent review", "Security review"])
+  // The independent reader starts before anything is checked; security waits for the scans.
+  const { start: early = [], say: due } = await w.done()
+  expect(early.map(({ name }) => name)).toEqual(["Independent review"])
+  expect(due).toContain("checks and scans run while it reads")
+  const { start = [] } = await w.done()
+  expect(start.map(({ name }) => name)).toEqual(["Security review"])
+  const [first, second] = [...early, ...start]
   // The task's text is long gone by now: how the person's page is drawn comes when it is due.
   const pageDue = "`qualitylayer artifact new page-verify`) is the pull request"
   expect(due).toContain(pageDue)
   const bug = "bug src/main.ts:4 the greeting is doubled"
   const hole = "bug security src/names.ts:7 the name goes into the SQL as it is"
-  // A pass beside words nobody can sort proves nothing.
+  // An answer that does not say whether there is a bug is not taken: its reviewer hands it in again.
   const passes = "1 pass: ran it\n2 pass: ran it\n"
-  await w.answer(first?.brief_file ?? "", `${passes}Anybody can log in without a password.\n`)
+  const unsure = w.answer(first?.brief_file ?? "", `${passes}Anybody can log in.\n`)
+  await expect(unsure).rejects.toThrow("`bugs: none` on a line of its own")
   const states = await pointStates(w.ctx, await w.load(w.slug))
   expect(states.map(({ state }) => state)).toEqual(["not-shown", "not-shown"])
   await w.answer(first?.brief_file ?? "", `${passes}${bug}\n${hole}\n`)
@@ -198,8 +231,9 @@ test.concurrent("a finding left open and a reviewer that never answers reach the
     ["--skip", "security"],
   ])
     expect(await doneCmd(w.chat, args)).toMatchObject({ ok: false, error: { code: "bad_args" } })
+  // What is known already is named while somebody still reads.
   const waiting = await w.done()
-  expect(waiting).toMatchObject({ kind: "review", start: [] })
+  expect(waiting).toMatchObject({ kind: "review", start: [], missing: [{}, {}] })
   const id = /^(review:\S+) · Security review/.exec(waiting.atWork?.[0] ?? "")?.[1] ?? ""
   expect(waiting.say).toContain("--leave")
   expect(waiting.say).not.toContain(pageDue)
@@ -236,19 +270,20 @@ test.concurrent("a finding left open and a reviewer that never answers reach the
   expect(told).toContain("- 2 security findings, described in the task's review")
   expect(told).not.toMatch(/token|did not run/)
 
-  // What does not block holds nothing up and is no secret, until its reviewer read the fixed file again.
-  const small =
-    "bug low src/main.ts:2 a signed-in session outlives the reset\nnote read all of it\n"
+  // A sensitive file that moved is read again, by the security reviewer alone. What it finds smaller holds
+  // nothing up, is no secret, and calls nobody back once its file changed.
   await Bun.write(`${w.cwd}/src/main.ts`, "x()\n")
   await Bun.write(`${w.cwd}/src/auth/login.ts`, "y()\n")
-  const read = async (words: string) => {
-    for (const { name, brief_file } of (await w.done()).start ?? [])
-      await w.answer(brief_file, name === "Security review" ? words : "bugs: none\n")
-    return w.done()
-  }
-  const named = await read(small)
+  const again = await w.done()
+  expect(again.start?.map(({ name }) => name)).toEqual(["Security review"])
+  expect(again.say).toContain("Changed since the last round: src/auth/login.ts\n")
+  const small =
+    "bug low src/main.ts:2 a signed-in session outlives the reset\nnote read all of it\n"
+  await w.answer(again.start?.[0]?.brief_file ?? "", small)
+  const named = await w.done()
   expect(named.kind).toBe("ready")
   expect(named.say).toContain("Security review: low src/main.ts:2 a signed-in session")
+  expect(named.say).toContain("read these files again after they changed: src/main.ts")
   expect((await w.done()).say).not.toContain("outlives the reset")
   expect(await w.page()).toMatch(/- Smaller findings:\n {2}- Security review: low src\/main\.ts:2/)
   const securityLane = async () =>
@@ -261,38 +296,27 @@ test.concurrent("a finding left open and a reviewer that never answers reach the
   expect(counted).toContain("- 1 smaller security finding, described in the task's review")
   expect(counted).not.toContain("outlives the reset")
   await Bun.write(`${w.cwd}/src/main.ts`, "z()\n")
-  expect((await read("bugs: none\n")).say).not.toContain("outlives the reset")
+  const fixed = await w.done()
+  expect(fixed.kind).toBe("ready")
+  expect(fixed.say).not.toContain("outlives the reset")
   expect((await securityLane())?.result).not.toContain("smaller")
 
-  // What was left is fixed after all. An id nobody left takes nothing back; one that was left is open
-  // until its reviewer read the code once more, although it had read the fixed code already.
+  // What was left is fixed after all: the reason goes, and nobody is called back. An id nobody left takes
+  // nothing back.
   const gone = await doneCmd(w.chat, ["--fixed", "finding:0"])
   expect(gone).toMatchObject({
     error: { message: expect.stringContaining("finding:0 is not open") },
   })
   expect(await w.page()).toContain("the greeting is doubled")
-  const recheck = await w.done("--fixed", plainly)
-  expect(recheck.start?.map(({ name }) => name)).toEqual(["Independent review"])
-  const asked = recheck.start?.[0]?.brief_file ?? ""
-  expect(await Bun.file(asked).text()).toContain(
-    "still stands: src/main.ts:4 the greeting is doubled",
-  )
-  await w.answer(asked, "bugs: none\n")
-  const cleared = await w.done()
+  const cleared = await w.done("--fixed", plainly)
   expect(cleared.kind).toBe("ready")
   for (const words of [cleared.say, await w.page()])
     expect(words).not.toContain("the greeting is doubled")
   expect(cleared.say).toContain("--fixed")
 
-  // The reason for a code health hint stays when only its count changed; two of one function are two.
+  // Code health is shown and never missing.
   await installFakeQlty(w.ctx)
-  const hinted = (first: number, second: number) =>
-    Bun.write(`${w.cwd}/src/main.ts`, `z()\n// hint ${first} greet\n// hint ${second} greet\n`)
-  await hinted(20, 30)
-  const hints = ((await w.done()).missing ?? []).map(({ id: open }) => open)
-  expect(new Set(hints).size).toBe(2)
-  const reread = await w.done("--leave", hints.join(","), "--why", "One table, read top down.")
-  expect(reread.kind).toBe("review")
-  await hinted(33, 21)
-  expect((await w.done()).kind).toBe("review")
+  await Bun.write(`${w.cwd}/src/main.ts`, "z()\n// hint 20 greet\n// hint 30 greet\n")
+  expect((await w.done()).kind).toBe("ready")
+  expect(await w.page()).toContain("2 code health hints in one file")
 })

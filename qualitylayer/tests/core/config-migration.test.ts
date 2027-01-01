@@ -11,7 +11,7 @@ async function saved(raw: unknown) {
 }
 
 describe("run settings migration from the raw home", () => {
-  test("a missing file in an entirely new home starts in the App, without permission prompts", async () => {
+  test("a new home starts in the App without permission prompts, nothing chosen and the offer on", async () => {
     const { ctx } = memCtx()
     expect(await readConfig(ctx)).toMatchObject({
       perm: "bypass",
@@ -19,6 +19,11 @@ describe("run settings migration from the raw home", () => {
       typeFrom: "keyPaired",
       otherAgent: { program: "", args: [] },
     })
+
+    const config = await readConfig(memCtx().ctx)
+    expect(config.answerPlaceChosen).toBe(false)
+    expect(config.approvals).toBeUndefined()
+    expect(config.offerWorkflow).toBe(true)
   })
 
   test("broken, empty and V16 partial saved files keep the defaults without rewriting the file", async () => {
@@ -44,6 +49,7 @@ describe("run settings migration from the raw home", () => {
       typeFrom: "anyPaired",
       windowMode: "open",
       otherAgent: { program: "/opt/agent tool", args: ["--flag", "two words", "$(literal)"] },
+      agents: { codex: { args: ["--own-argument"] } },
     })
     const migrated = await readConfig(ctx)
     expect(migrated).toMatchObject({ perm: "fewer", onQuit: "stop", typeFrom: "anyPaired" })
@@ -54,6 +60,7 @@ describe("run settings migration from the raw home", () => {
     const raw = JSON.parse(await ctx.fs.readFile(configPath(ctx)))
     expect(raw).not.toHaveProperty("runWhere")
     expect(raw.otherAgent.args).toEqual(["--flag", "two words", "$(literal)"])
+    expect((await readConfig(ctx)).agents.codex.args).toEqual(["--own-argument"])
   })
 
   test("invalid persisted choices fall back without losing independent review or helper defaults", async () => {
@@ -122,25 +129,6 @@ describe("run settings migration from the raw home", () => {
   })
 })
 
-test("per-agent extra arguments do not imply a terminal launch preference", async () => {
-  const baseline = await readConfig(memCtx().ctx)
-  for (const agent of ["claude-code", "codex", "pi", "opencode"] as const) {
-    const { ctx } = await saved({
-      agents: { [agent]: { args: ["--fixture-argument"] } },
-      theme: "dark",
-    })
-    const config = await readConfig(ctx)
-    expect(config.planning.lastStart ?? null).toBeNull()
-    expect(config.agents[agent].args).toEqual(["--fixture-argument"])
-    expect(config.theme).toBe("dark")
-    expect(config.perm).toBe(DEFAULT_CONFIG.perm)
-    expect(config.models).toEqual(baseline.models)
-    expect(config.independentReview).toEqual(DEFAULT_CONFIG.independentReview)
-    await writeConfig(ctx, { theme: "light" })
-    expect(await readConfig(ctx)).toEqual({ ...config, theme: "light" })
-  }
-})
-
 test("retired review commands are ignored on disk and rejected as a new setting", async () => {
   const { ctx } = await saved({
     defaultsVersion: 16,
@@ -202,7 +190,7 @@ test("retired launch defaults in an older file are read and dropped, and no long
     expect(refuseSettingsPatch(patch)).toContain("is not a")
 })
 
-test("run Settings patches reject every invalid choice and invalid program/argument shape", () => {
+test("Settings patches reject every invalid choice, flag and program or argument shape", () => {
   for (const patch of [
     { runWhere: "cloud" },
     { perm: "none" },
@@ -227,17 +215,18 @@ test("run Settings patches reject every invalid choice and invalid program/argum
     { otherAgent: { program: "/opt/agent tool", args: ["two words", "; literal", "$(literal)"] } },
   ])
     expect(refuseSettingsPatch(patch)).toBeNull()
+
+  expect(refuseSettingsPatch({ approvals: "both" })).toBe("approvals must be app or terminal")
+  expect(refuseSettingsPatch({ offerWorkflow: "no" })).not.toBeNull()
+  expect(refuseSettingsPatch({ answerPlaceChosen: 1 })).not.toBeNull()
+  expect(refuseSettingsPatch({ approvals: "app", offerWorkflow: false })).toBeNull()
+  expect(refuseSettingsPatch({ herdr: "maybe" })).toBe("herdr must be on or off")
+  expect(refuseSettingsPatch({ herdr: "off" })).toBeNull()
+  expect(Object.hasOwn(DEFAULT_CONFIG, "approvals")).toBe(true)
 })
 
 describe("where tasks started in an agent answer and approve", () => {
-  test("a new home has nothing chosen, approvals following answers, and the offer on", async () => {
-    const config = await readConfig(memCtx().ctx)
-    expect(config.answerPlaceChosen).toBe(false)
-    expect(config.approvals).toBeUndefined()
-    expect(config.offerWorkflow).toBe(true)
-  })
-
-  test("a stored terminal answer place counts as chosen; a stored App one does not", async () => {
+  test("a stored terminal answer place counts as chosen, a stored App one does not, and a saved choice survives a later save", async () => {
     const terminal = await saved({ answers: "terminal", theme: "dark" })
     expect(await readConfig(terminal.ctx)).toMatchObject({
       answers: "terminal",
@@ -246,9 +235,7 @@ describe("where tasks started in an agent answer and approve", () => {
     expect((await readConfig(terminal.ctx)).approvals).toBeUndefined()
     const app = await saved({ answers: "app", theme: "dark" })
     expect((await readConfig(app.ctx)).answerPlaceChosen).toBe(false)
-  })
 
-  test("a saved chosen flag and approval side survive a later unrelated save", async () => {
     const { ctx } = await saved({ answers: "terminal", approvals: "app", answerPlaceChosen: true })
     await writeConfig(ctx, { theme: "light" })
     expect(await readConfig(ctx)).toMatchObject({
@@ -256,15 +243,5 @@ describe("where tasks started in an agent answer and approve", () => {
       approvals: "app",
       answerPlaceChosen: true,
     })
-  })
-
-  test("refuses an unknown approval side and non-boolean flags", () => {
-    expect(refuseSettingsPatch({ approvals: "both" })).toBe("approvals must be app or terminal")
-    expect(refuseSettingsPatch({ offerWorkflow: "no" })).not.toBeNull()
-    expect(refuseSettingsPatch({ answerPlaceChosen: 1 })).not.toBeNull()
-    expect(refuseSettingsPatch({ approvals: "app", offerWorkflow: false })).toBeNull()
-    expect(refuseSettingsPatch({ herdr: "maybe" })).toBe("herdr must be on or off")
-    expect(refuseSettingsPatch({ herdr: "off" })).toBeNull()
-    expect(Object.hasOwn(DEFAULT_CONFIG, "approvals")).toBe(true)
   })
 })

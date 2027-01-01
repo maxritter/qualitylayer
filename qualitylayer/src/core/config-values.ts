@@ -17,9 +17,6 @@ import {
 import { byCode } from "./code-order.ts"
 import { type GateMode, gateModeOf } from "./flow.ts"
 import {
-  DESIGN_REVIEW_INPUTS,
-  type DesignReview,
-  designReviewOf,
   independentReviewModeOf,
   REVIEW_MODES,
   type ReviewMode,
@@ -28,9 +25,6 @@ import {
 import { DEFAULT_USAGE_DISPLAY, type UsageDisplay } from "./usage-display.ts"
 
 export {
-  DESIGN_REVIEW_INPUTS,
-  type DesignReview,
-  designReviewOf,
   type GateMode,
   gateModeOf,
   independentReviewModeOf,
@@ -363,7 +357,7 @@ export type Config = {
   /**
    * The models an agent's helpers run on: `helpers` for research, `judge`
    * for the fresh judge (Settings › Models › Independent review) and security reviews, `design` for
-   * the fresh look at each finished design (Design review). `session` as the helpers' model: no
+   * the fresh look at a finished design (`artifact review`). `session` as the helpers' model: no
    * subagents, the session does every step itself.
    */
   models: Record<ReviewerAgent, { helpers: string; judge: string; design: string }>
@@ -388,8 +382,6 @@ export type Config = {
    * `off`: skips security scans unless `--security` is explicitly passed. `enabled` stays synced (`mode !== "off"`).
    */
   securityScans: { enabled: boolean; mode: ReviewMode; advisories: Advisories }
-  /** Whether a fresh agent looks at finished designs before you see them: off, auto (substantial UI), or always. */
-  designReview: DesignReview
   /**
    * The other agent reviews the Plan and the built change (Claude Code reviews Codex's work and
    * the other way round), on the model named for the reviewing agent. `plan` says when it reads
@@ -610,7 +602,6 @@ export const DEFAULT_CONFIG: Config = {
   },
   independentReview: { enabled: true, mode: "auto" },
   securityScans: { enabled: true, mode: "auto", advisories: "online" },
-  designReview: "off",
   profile: { name: "" },
   planning: {
     lastStart: null,

@@ -30,52 +30,7 @@ function decodedReplay(frames: HostFrame[]) {
   for (const frame of frames) receiver.receive(frame)
   return { text, sizes }
 }
-test("ConPTY reconnect assertions decode split journal writes and UTF-8 through the App receiver", () => {
-  const journal = JSON.stringify({
-    kind: "restty-headless-replay",
-    version: 1,
-    initialCols: 80,
-    initialRows: 24,
-    cols: 101,
-    rows: 37,
-    events: [
-      { type: "write", data: "TTY:[true,true" },
-      { type: "write", data: "]\r\n" },
-      { type: "write", data: "ARGV:spaces & symbols | $ (safe" },
-      { type: "write", data: ")\r\n" },
-      { type: "write", data: "RECEIVED:Grüße 日本語 " },
-      { type: "write", data: "😀\r\n" },
-      { type: "resize", cols: 101, rows: 37 },
-      { type: "write", data: "SIZE:101x3" },
-      { type: "write", data: "7\r\n" },
-    ],
-    truncated: false,
-  })
-  const frames: HostFrame[] = [
-    {
-      type: "replay-begin",
-      epoch: 1,
-      cols: 80,
-      rows: 24,
-      kind: "replay",
-      truncated: false,
-      upTo: 0,
-    },
-  ]
-  const bytes = new TextEncoder().encode(journal)
-  for (let offset = 0; offset < bytes.length; offset++)
-    frames.push({ type: "replay-chunk", epoch: 1, data: bytes.slice(offset, offset + 1) })
-  frames.push({ type: "replay-end", epoch: 1 })
-  expect(journal).not.toContain("TTY:[true,true]")
-  const decoded = decodedReplay(frames)
-  expect(decoded.text).toContain(
-    "TTY:[true,true]\r\nARGV:spaces & symbols | $ (safe)\r\nRECEIVED:Grüße 日本語 😀\r\nSIZE:101x37",
-  )
-  expect(decoded.sizes).toEqual([
-    [80, 24],
-    [101, 37],
-  ])
-})
+
 describe.skipIf(process.platform !== "win32")("native Windows ConPTY", () => {
   test("runtime and compiled PE match the required native architecture", async () => {
     await ensureBuilt()

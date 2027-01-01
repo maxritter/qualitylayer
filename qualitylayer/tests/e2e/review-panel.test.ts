@@ -412,8 +412,9 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
       "read-d": "claude-code",
     }
     const at = join(repo.repo, ".qualitylayer/factories/careful")
+    // Until version 17: it also changes the design review that Standard had in 16.2.
     const files = {
-      "factory.yaml": `schemaVersion: "0.2.0"\nname: Careful\ndescription: Two models challenge every plan.\nx-qualitylayer:\n  profile: 1\n  kind: task\n  taskTypes: [feature, bugfix]\n  reviews:\n${Object.keys(readers).map(review).join("")}blueprint:\n  extends: ql/standard\n  stages:\n    plan:\n      x-qualitylayer: { parallel: [${Object.keys(readers).join(", ")}] }\n`,
+      "factory.yaml": `schemaVersion: "0.2.0"\nname: Careful\ndescription: Two models challenge every plan.\nx-qualitylayer:\n  profile: 1\n  kind: task\n  taskTypes: [feature, bugfix]\n  reviews:\n    design: { kind: design, mode: always, worker: design-reviewer }\n${Object.keys(readers).map(review).join("")}blueprint:\n  extends: ql/standard\n  stages:\n    plan:\n      x-qualitylayer: { parallel: [design, ${Object.keys(readers).join(", ")}] }\n`,
       "prompts/plan.md": "Ask whether the measurement proves the claim.\n",
       ...Object.fromEntries(
         Object.entries(readers).map(([id, agent]) => [

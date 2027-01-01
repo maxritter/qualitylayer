@@ -18,7 +18,7 @@ export const reviewRef = (id: string): string => `review:${id.slice(0, 8)}`
 
 /** What to do about a reviewer that is handed out and says nothing. */
 export const NO_ANSWER =
-  'If a helper of yours stopped, start a fresh one with the same brief. One that will not do it, or never answers: `qualitylayer done --leave "<its id under atWork>" --why "<why>"`; the person then reads that it did not run.'
+  'If a helper of yours stopped, start a fresh one with the same brief. One that will not do it, or never answers: `qualitylayer done --leave "<its review: id under atWork>" --why "<why>"`; the person then reads that it did not run, and one that QualityLayer started is ended.'
 
 export type Left = {
   id: string
@@ -50,6 +50,14 @@ export async function leftNow(ctx: Ctx, task: Records): Promise<Map<unknown, Lef
   return left
 }
 
+/** What the agent says it fixed, and when; a point by its words, anything else by its id. */
+export async function saidFixed(ctx: Ctx, task: Records): Promise<ReadonlyMap<unknown, number>> {
+  const said = new Map<unknown, number>()
+  for (const { event, fixed, id, ts } of await readEvents(ctx, task))
+    if (event === "left_over" && fixed === true) said.set(id, Number(ts))
+  return said
+}
+
 /** What a scan found and no longer finds is not open any more; found once more, it is asked about again. */
 export async function dropGone(ctx: Ctx, task: Task, found: ReadonlySet<string>): Promise<void> {
   for (const { id, scanned } of (await leftNow(ctx, task)).values())
@@ -58,7 +66,7 @@ export async function dropGone(ctx: Ctx, task: Task, found: ReadonlySet<string>)
 
 export type OpenThing = { what: string; why: string; security?: true }
 
-/** A seat's latest review that was left: nobody answered it, or its answer could not be sorted. */
+/** A seat's latest review that was left and that nobody answered. */
 async function leftReview(
   ctx: Ctx,
   task: Records,
@@ -67,11 +75,8 @@ async function leftReview(
 ): Promise<OpenThing[]> {
   const why = left.get(reviewRef(id))?.why
   if (why === undefined) return []
-  const ended = await readEnded(ctx, task, id)
-  if (ended === null) return [{ what: `${SEAT_NAMES[seat]} did not run`, why }]
-  if (ended.unread !== true) return []
-  const where = ended.answer === undefined ? "" : ` (\`${ended.answer}\`)`
-  return [{ what: `${SEAT_NAMES[seat]} gave no clear answer${where}`, why }]
+  const answered = (await readEnded(ctx, task, id)) !== null
+  return answered ? [] : [{ what: `${SEAT_NAMES[seat]} did not run`, why }]
 }
 
 /** The findings and reviews that stay open, each with its reason, the reviews first. */

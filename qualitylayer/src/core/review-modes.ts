@@ -4,17 +4,6 @@
 export type ReviewMode = "off" | "auto" | "always"
 export const REVIEW_MODES: ReviewMode[] = ["off", "auto", "always"]
 
-/** Settings › Workflow › Reviews › Design review: Off, Auto (substantial UI designs), or Always. */
-export type DesignReview = ReviewMode
-/** Accepted input values for `designReview`, including legacy `"designs"` (normalized to `"always"`). */
-export const DESIGN_REVIEW_INPUTS = ["off", "auto", "always", "designs"] as const
-
-/** Normalize a design review value (including legacy `"designs"` → `"always"`). */
-export function designReviewOf(value: unknown): DesignReview {
-  if (value === "designs" || value === "always") return "always"
-  return value === "auto" ? "auto" : "off"
-}
-
 /** Resolve the effective 3-way mode for `independentReview`, keeping backward compatibility with boolean-only configs. */
 export function independentReviewModeOf(
   config: { independentReview?: { enabled: boolean; mode?: ReviewMode } } | undefined,
@@ -59,11 +48,6 @@ export function settleReviewMode(
 /** Valid finite defaultsVersion or fallback to the current version. */
 export const defaultsVersionOf = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback
-
-/** Wireframes and tiny drafts, which Design review skips in `auto` mode. */
-export function isSketch(html: string): boolean {
-  return html.includes("A QualityLayer wireframe:") || html.trim().length < 1200
-}
 
 /** Settle `independentReview` against its base mode with boolean backward compatibility. */
 export function settleIndependentReviewPatch(

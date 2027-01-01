@@ -13,6 +13,7 @@ import { delimiter, dirname, join } from "node:path"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { findingsIn } from "../../src/core/review/another-reply.ts"
+import { pidAlive } from "../../src/core/self.ts"
 import { listTasks } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import type { StageAttemptRecord } from "../../src/factory-contracts.ts"
@@ -506,6 +507,15 @@ describe("independent review by the other agent", () => {
     expect((await attempt()).reviewAssignments).toHaveLength(3)
     await until(() => Bun.file(join(repo.root, "codex-args.txt")).exists(), "Codex to start")
     expect(await Bun.file(join(repo.root, "codex-args.txt")).text()).toContain("read-only")
+    // Each has the id it is left by, and leaving one ends its process.
+    const atWork = handed.json.atWork as string[]
+    const name = /^(review:\S+) · Second opinion: /.exec(atWork[1] ?? "")?.[1] ?? ""
+    const second = (await attempt()).reviewAssignments?.find((each) => each.reviewId === "other")
+    const running = join(task.runtimeDir, `review-stage-${second?.id}.json`)
+    const { pid } = (await Bun.file(running).json()) as { pid: number }
+    expect(pidAlive(pid)).toBe(true)
+    await repo.run(["done", "--leave", name, "--why", "Two read it already."])
+    expect(pidAlive(pid)).toBe(false)
     await Bun.write(join(repo.root, "step2"), "")
     await Bun.write(join(repo.root, "release"), "")
     expect((await repo.run(["gate", "wait"])).json).toMatchObject({ decision: "review-ready" })
@@ -515,8 +525,12 @@ describe("independent review by the other agent", () => {
       outcome: "unavailable",
       reason: expect.stringContaining("second opinions are off in Settings"),
     })
-    const read = records.filter((r) => r.stepId !== "unnamed")
-    expect(read).toHaveLength(3)
+    expect(records.find((r) => r.stepId === "other")).toMatchObject({
+      outcome: "unavailable",
+      reason: "Two read it already.",
+    })
+    const read = records.filter((r) => r.outcome !== "unavailable")
+    expect(read).toHaveLength(2)
     for (const record of read)
       expect(record).toMatchObject({
         outcome: "failed",

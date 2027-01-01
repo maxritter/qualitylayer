@@ -15,6 +15,7 @@ import { loadTask } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import {
   atAnotherStage,
+  checksAsWritten,
   leaveInStage,
   ready,
   strayArguments,
@@ -27,7 +28,8 @@ import { leaveStageFinding } from "./leave-stage-finding.ts"
 import { findingsNow } from "./missing.ts"
 import { openReview } from "./open-review.ts"
 import { type Proven, prove } from "./proof.ts"
-import { type At, commandsFound, reviewed, type Step, waits } from "./review-steps.ts"
+import { provesWith } from "./prove-points.ts"
+import { type At, commandsFound, readsEarly, reviewed, type Step, waits } from "./review-steps.ts"
 import { takeBack } from "./take-back.ts"
 import type { DoneOptions, DoneReply } from "./types.ts"
 
@@ -134,6 +136,8 @@ const unchecked = (proven: Proven | undefined): string[] =>
 
 const STEPS: readonly Step[] = [
   prepares((ctx, { task }) => ledElsewhere(ctx, task)),
+  prepares((ctx, { task }) => checksAsWritten(ctx, task)),
+  prepares((ctx, { task, options }) => provesWith(ctx, task, options.prove)),
   prepares((ctx, { task, options }) => strayArguments(ctx, task, options)),
   prepares((ctx, { task, options }) => takeBack(ctx, task, options.fixed)),
   leavesInStage,
@@ -144,6 +148,7 @@ const STEPS: readonly Step[] = [
   verifyBegins,
   ownStages(true),
   settles,
+  readsEarly,
   proves,
   leaves,
   commandsFound,

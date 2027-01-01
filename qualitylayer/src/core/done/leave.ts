@@ -13,6 +13,7 @@ import { appendEvent, type Task } from "../task/store.ts"
 import { reviewRef, SEAT_NAMES } from "./left-open.ts"
 import { pointNamed } from "./points.ts"
 import { filesNow, readEnded, readReviews } from "./reviews.ts"
+import { leaveSecondOpinion, SECOND_OPINION } from "./second-opinion.ts"
 
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim()
 const bad = (message: string) => err({ code: "bad_args", message })
@@ -75,13 +76,15 @@ export async function takeBackUsed(ctx: Ctx, task: Task): Promise<void> {
       await appendEvent(ctx, task, { event: "left_over", id: `${FILE_LEFT}${path}` })
 }
 
-/** A reviewer that never answers, or whose answer nobody can sort; `name` its id or its helper's. */
+/** A reviewer that never answers; `name` its id or its helper's. One that QualityLayer started is ended. */
 const leaveReview: Leave = async (ctx, task, name, why) => {
+  if (`review:${name}` === SECOND_OPINION && (await leaveSecondOpinion(ctx, task, why)))
+    return ok(name)
   const all = await readReviews(ctx, task)
   const found = all.find(({ id, helper }) => reviewRef(id) === `review:${name}` || helper === name)
   if (found === undefined) return leaveStageReview(ctx, task, name, why)
   const ended = await readEnded(ctx, task, found.id)
-  if (ended !== null && ended.unread !== true)
+  if (ended !== null)
     return bad(
       `${SEAT_NAMES[found.seat]} has answered. \`qualitylayer done\` names what it found, each with its id.`,
     )

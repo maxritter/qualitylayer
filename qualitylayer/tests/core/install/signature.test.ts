@@ -17,25 +17,25 @@ describe("verifyReleaseSignature", () => {
   const signer = makeSigner()
   const signature = signer.sign(SUMS)
 
-  test("a SHA256SUMS signed with the key verifies against that key", () => {
+  test("a SHA256SUMS signed with the key verifies against that key, also with Windows line endings", () => {
     expect(verifyReleaseSignature(bytes(SUMS), signature, signer.publicKey)).toBe(true)
+
+    expect(
+      verifyReleaseSignature(bytes(SUMS), signature.replace(/\n/g, "\r\n"), signer.publicKey),
+    ).toBe(true)
   })
 
-  test("a one-byte change to the file fails", () => {
+  test("a changed file, another key or namespace, a damaged signature and a wrong key all fail without throwing", () => {
     const changed = bytes(SUMS)
     changed[0] = changed[0] === 0x30 ? 0x31 : 0x30
     expect(verifyReleaseSignature(changed, signature, signer.publicKey)).toBe(false)
-  })
 
-  test("a signature by another key, or in another namespace, fails", () => {
     const other = makeSigner()
     expect(verifyReleaseSignature(bytes(SUMS), other.sign(SUMS), signer.publicKey)).toBe(false)
     expect(verifyReleaseSignature(bytes(SUMS), signer.sign(SUMS, "file"), signer.publicKey)).toBe(
       false,
     )
-  })
 
-  test("a signature that is garbled or empty fails without throwing", () => {
     expect(verifyReleaseSignature(bytes(SUMS), "", signer.publicKey)).toBe(false)
     expect(verifyReleaseSignature(bytes(SUMS), "not a signature", signer.publicKey)).toBe(false)
     expect(
@@ -45,33 +45,21 @@ describe("verifyReleaseSignature", () => {
         signer.publicKey,
       ),
     ).toBe(false)
-  })
 
-  test("a signature file saved with Windows line endings still verifies", () => {
-    expect(
-      verifyReleaseSignature(bytes(SUMS), signature.replace(/\n/g, "\r\n"), signer.publicKey),
-    ).toBe(true)
-  })
-
-  test("a signature with bytes added after the signed structure fails", () => {
     const body = /-----BEGIN SSH SIGNATURE-----\n([\s\S]+?)\n-----END SSH SIGNATURE-----/.exec(
       signature,
     )?.[1]
     const grown = Buffer.concat([Buffer.from(body ?? "", "base64"), Buffer.from([0, 0, 0, 0])])
     const armored = `-----BEGIN SSH SIGNATURE-----\n${grown.toString("base64")}\n-----END SSH SIGNATURE-----\n`
     expect(verifyReleaseSignature(bytes(SUMS), armored, signer.publicKey)).toBe(false)
-  })
 
-  test("a public key that is no ssh-ed25519 line fails without throwing", () => {
-    expect(verifyReleaseSignature(bytes(SUMS), signature, "")).toBe(false)
-    expect(verifyReleaseSignature(bytes(SUMS), signature, "ssh-rsa AAAAB3NzaC1yc2E")).toBe(false)
-    expect(verifyReleaseSignature(bytes(SUMS), signature, "ssh-ed25519 AAAA")).toBe(false)
-  })
-
-  test("a signature cut off before its end fails without throwing", () => {
     const lines = signature.trim().split("\n")
     const cut = [lines[0], lines[1]?.slice(0, 40), lines[lines.length - 1]].join("\n")
     expect(verifyReleaseSignature(bytes(SUMS), cut, signer.publicKey)).toBe(false)
+
+    expect(verifyReleaseSignature(bytes(SUMS), signature, "")).toBe(false)
+    expect(verifyReleaseSignature(bytes(SUMS), signature, "ssh-rsa AAAAB3NzaC1yc2E")).toBe(false)
+    expect(verifyReleaseSignature(bytes(SUMS), signature, "ssh-ed25519 AAAA")).toBe(false)
   })
 
   test("the key compiled in is the published release signer, in the release namespace", () => {

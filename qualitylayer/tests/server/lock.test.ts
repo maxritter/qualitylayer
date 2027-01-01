@@ -17,7 +17,6 @@ import {
   liveLock,
   lockPath,
   readLock,
-  SERVER_START_WAIT_MS,
   waitForLock,
   writeLock,
 } from "../../src/server/lock.ts"
@@ -64,15 +63,13 @@ describe("the Cockpit lock", () => {
     expect(await liveLock(ctx)).toEqual(lock)
   })
 
-  test("a lock whose process is gone is not live", async () => {
+  test("a lock whose process is gone is not live, also when its pid still answers", async () => {
     const pid = await deadPid()
     expect(pidAlive(pid)).toBe(false)
     await writeLock(ctx, { pid, port: 41999, token: "x", started: 1, ...IDENTITY })
     expect(await readLock(ctx)).not.toBeNull()
     expect(await liveLock(ctx)).toBeNull()
-  })
 
-  test("an inactive native PID is not reused even when kill zero still sees it", async () => {
     const lock = { pid: process.pid, port: 41999, token: "x", started: 1, ...IDENTITY }
     await writeLock(ctx, lock)
     expect(pidAlive(process.pid)).toBe(true)
@@ -120,15 +117,13 @@ describe("the Cockpit lock", () => {
     expect(await readLock(ctx)).toBeNull()
   })
 
-  test("only the owner clears a lock", async () => {
+  test("only the owner clears a lock, and the synchronous clear never throws", async () => {
     await writeLock(ctx, { pid: process.pid, port: 41999, token: "x", started: 1, ...IDENTITY })
     await clearLock(ctx, process.pid + 1)
     expect(await readLock(ctx)).not.toBeNull()
     await clearLock(ctx, process.pid)
     expect(await readLock(ctx)).toBeNull()
-  })
 
-  test("the synchronous clear removes the lock of this pid only, and never throws", async () => {
     await writeLock(ctx, { pid: process.pid, port: 41999, token: "x", started: 1, ...IDENTITY })
     clearLockSync(ctx.home, process.pid + 1)
     expect(await readLock(ctx)).not.toBeNull()
@@ -173,21 +168,18 @@ describe("waiting for a started server's lock", () => {
   }
   const lock = { pid: process.pid, port: 41999, token: "t".repeat(32), started: 1, ...IDENTITY }
 
-  test("gives up only after the time it is given", async () => {
-    const { slow, clock } = counting()
-    expect(await waitForLock(slow, 3000)).toBeNull()
-    expect(clock.passed).toBe(3000)
-  })
-
-  test("returns the lock the moment it appears, however late", async () => {
+  test("waiting returns the lock the moment it appears and gives up only after the time it is given", async () => {
     const { slow, clock } = counting({ after: 4700, run: () => writeLock(ctx, lock) })
     expect(await waitForLock(slow, 9000)).toEqual(lock)
     // 4.7 s: past the 4 s a start waited before, and no longer than the lock took.
     expect(clock.passed).toBe(4700)
-  })
 
-  test("a start waits 20 s on Windows, where a compiled server is slow to write its lock, and 4 s elsewhere", () => {
-    expect(SERVER_START_WAIT_MS).toBe(process.platform === "win32" ? 20_000 : 4000)
+    await clearLock(ctx, process.pid)
+    {
+      const { slow, clock } = counting()
+      expect(await waitForLock(slow, 3000)).toBeNull()
+      expect(clock.passed).toBe(3000)
+    }
   })
 })
 

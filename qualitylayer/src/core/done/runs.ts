@@ -30,6 +30,8 @@ export type PointRun = CodeNow & {
   command: string
   exit: number | null
   at: number
+  /** When the agent named it for the point, where `done` ran it later or again. */
+  named?: number
   /** The output, from the task folder. */
   log: string
   /** Files that lay in the checkout while it ran and are not in the change. */
@@ -116,6 +118,17 @@ export async function keepOutput(
   await ctx.fs.writeFile(
     join(task.dir, log),
     `$ ${command}\n${output}${end}exit ${exit ?? "at the time limit"}\n`,
+  )
+  return log
+}
+
+/** The place of an output whose command was named and did not run yet. */
+export async function keepNotRun(ctx: Ctx, task: Task, name: string, command: string) {
+  const log = `${RECORDS_DIR}/${name}.txt`
+  await ctx.fs.mkdir(join(task.dir, RECORDS_DIR))
+  await ctx.fs.writeFile(
+    join(task.dir, log),
+    `$ ${command}\nNot run yet: \`qualitylayer done\` runs it with the checks.\n`,
   )
   return log
 }

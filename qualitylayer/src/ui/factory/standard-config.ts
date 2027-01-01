@@ -25,7 +25,6 @@ export type ConfigGroup = {
 /** Labels the App uses where the catalog's label reads like a field name. */
 const LABELS: Readonly<Record<string, string>> = {
   planApproval: "Plan approval",
-  designReview: "Design review",
   sessionMode: "Session mode",
   finalApproval: "Final approval",
   independentReview: "Independent review",

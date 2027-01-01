@@ -17,28 +17,32 @@ async function resultPage({ stops }: Pick<TaskDetail, "stops">): Promise<string 
 }
 
 /** The description to edit; null for a task whose result has no page. */
-export async function resultDescription(task: Pick<TaskDetail, "stops">): Promise<string | null> {
+export async function resultDescription(
+  task: Pick<TaskDetail, "stops" | "title">,
+): Promise<string | null> {
   const page = await resultPage(task)
-  return page === null ? null : textOf(page)
+  return page === null ? null : textOf(page, task.title)
 }
 
-async function textOf(page: string): Promise<string> {
-  const [{ pageMarkdown }, { pageBody }] = await Promise.all([
+async function textOf(page: string, title: string): Promise<string> {
+  const [{ pageMarkdown }, { ownHeading, pageBody }] = await Promise.all([
     import("../../core/stop/markdown.ts"),
     import("../../core/ship/pr-text.ts"),
   ])
-  return pageBody(pageMarkdown(page, { title: false }))
+  return pageBody(
+    [ownHeading(page, title), pageMarkdown(page, { title: false })].filter(Boolean).join("\n\n"),
+  )
 }
 
 /** The description with the page's recorded screens in it; undefined for a page that shows none. */
 export async function picturedDescription(
-  task: Pick<TaskDetail, "stops">,
+  task: Pick<TaskDetail, "stops" | "title">,
 ): Promise<PublishFacts["pictured"]> {
   const page = await resultPage(task)
   if (page === null) return undefined
   const { placedPictures } = await import("../../core/stop/evidence-pictures.ts")
   const placed = placedPictures(withScreenNames(page), new Set(SCREEN_FILES))
-  const text = await textOf(placed.html)
+  const text = await textOf(placed.html, task.title)
   const pictures = placed.shown(text)
   return pictures.length === 0 ? undefined : { body: placed.write(text), pictures }
 }

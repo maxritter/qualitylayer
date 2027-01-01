@@ -45,7 +45,7 @@ const ENTRIES: readonly SettingsSection[] = [
     icon: SlidersHorizontalIcon,
     lead: "New tasks, your agent and security data on this computer.",
     words:
-      "interaction workflow defaults default factory standard override overrides pin pinned repository repositories follow instructions answer questions approve approval handover after plan continue session fresh build cadence where terminal ide own agent app claude code codex t3 code orca chat offer independent review design review security scans secrets osv advisories vulnerable packages local copy herdr",
+      "interaction workflow defaults default factory standard override overrides pin pinned repository repositories follow instructions answer questions approve approval handover after plan continue session fresh build cadence where terminal ide own agent app claude code codex t3 code orca chat offer independent review security scans secrets osv advisories vulnerable packages local copy herdr",
     rows: [
       "Default for new tasks",
       "Repository overrides",

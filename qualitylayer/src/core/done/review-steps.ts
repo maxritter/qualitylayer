@@ -6,11 +6,12 @@ import { notedPage } from "../stop/reply.ts"
 import { finalStop } from "../stop/stops.ts"
 import type { Task } from "../task/store.ts"
 import { leftNow } from "./left-open.ts"
-import { missingItems, openPoints } from "./missing.ts"
+import { missingItems, openComments, openPoints } from "./missing.ts"
 import { pageToDraw } from "./page-to-draw.ts"
 import type { Proven } from "./proof.ts"
 import { missingReply, reviewReply, waitingReply } from "./replies.ts"
-import { review, reviewersDue } from "./reviewers.ts"
+import { readersNow, review } from "./reviewers.ts"
+import { readReviews } from "./reviews.ts"
 import type { DoneOptions, DoneReply, MissingItem } from "./types.ts"
 
 /** Where a call stands: each step goes on from what the one before left here. */
@@ -27,36 +28,40 @@ async function pageItem(ctx: Ctx, task: Task): Promise<MissingItem[]> {
     : [{ id: "page", what: page.words, leave: true }]
 }
 
-/** What is open, with the page, which alone is a reason to wait too. */
-async function missing(
-  ctx: Ctx,
-  task: Task,
-  found: readonly MissingItem[],
-): Promise<Result<DoneReply>> {
-  return ok(missingReply(task, [...found, ...(await pageItem(ctx, task))]))
+/**
+ * A reader that needs nothing of the checks starts at once, and they run while it reads. Not while a comment
+ * of the person is open or something is being left: then this call goes on to what it was made for.
+ */
+export const readsEarly: Step = async (ctx, { task, options }) => {
+  if (options.leave !== undefined || (await openComments(ctx, task)).length > 0) return null
+  const read = await review(ctx, task, true)
+  if (read.start.length === 0) return null
+  const toDraw = await pageToDraw(ctx, task)
+  const reply = reviewReply(task, read, [], { toDraw, early: true })
+  return reply && ok(reply)
 }
 
-/** What a command finds is fixed first: nobody reads a change that is about to move. */
+/** What a command finds is named with everything else that is known, also while somebody still reads. */
 export const commandsFound: Step = async (ctx, { task, proven }) => {
   const found = proven ? await missingItems(ctx, task, proven) : []
   if (found.length === 0) return null
-  // Without a reviewer the points are the agent's to show: they are named at once.
-  const read = (await reviewersDue(ctx, task)).seats.length > 0
-  return missing(ctx, task, read ? found : await openPoints(ctx, task, found))
+  const { atWork, open, due } = await readersNow(ctx, task)
+  const all = [...found, ...open]
+  // Who has not answered yet may still show a point: until then none is asked for.
+  const named = atWork.length + due > 0 ? all : await openPoints(ctx, task, all)
+  return ok(missingReply(task, [...named, ...(await pageItem(ctx, task))], atWork))
 }
 
 export const reviewed: Step = async (ctx, { task }) => {
   const read = await review(ctx, task)
-  if (!read.ok) return read
-  const reading = reviewReply(
-    task,
-    read.data,
-    await pageItem(ctx, task),
-    await pageToDraw(ctx, task),
-  )
+  const page = await pageItem(ctx, task)
+  // How the page is drawn is said once, with the first reader, and again when the review opens without one.
+  const first = (await readReviews(ctx, task)).length <= read.start.length
+  const toDraw = first ? await pageToDraw(ctx, task) : ""
+  const reading = reviewReply(task, read, page, { toDraw })
   if (reading !== null) return ok(reading)
-  const open = await openPoints(ctx, task, read.data.open)
-  return open.length > 0 || (await pageItem(ctx, task)).length > 0 ? missing(ctx, task, open) : null
+  const open = [...(await openPoints(ctx, task, read.open)), ...page]
+  return open.length > 0 ? ok(missingReply(task, open)) : null
 }
 
 export const waits: Step = async (ctx, { task }) => {

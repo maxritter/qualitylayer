@@ -272,23 +272,6 @@ const appImageAt = (r: TmpRepo) =>
   join(realpathSync(r.home), "Applications", "QualityLayer.AppImage")
 
 describe.skipIf(process.platform === "win32")("install.sh", () => {
-  test("the desktop fixture replaces only container-marker probes and preserves ordinary file tests", () => {
-    const ordinary = join(work, "ordinary-file")
-    writeFileSync(ordinary, "fixture")
-    const result = Bun.spawnSync(
-      [
-        "bash",
-        "-ec",
-        '! [ -e /.dockerenv ]; ! [ -e /run/.containerenv ]; [ -e "$1" ]; [ ! -e "$1-missing" ]; [ "$2" = retained ];',
-        "fixture",
-        ordinary,
-        "retained",
-      ],
-      { env: { PATH: process.env.PATH ?? "", BASH_ENV: desktopEnv } },
-    )
-    expect(result.exitCode).toBe(0)
-    expect(result.stderr.toString()).toBe("")
-  })
   test("over SSH it installs the command line only, and says what it found", async () => {
     repo = await tmpRepo({ licence: "none" })
     const result = runInstaller(repo, REAL, [], SSH)

@@ -7,6 +7,7 @@ import type { Answers } from "./config-values.ts"
 import { ownStagePayload, stageStands } from "./factory-runtime/stage-compass.ts"
 import { flowStepOf } from "./flow.ts"
 import { requestedShips } from "./next/after-approval.ts"
+import { approvedByGo, builtFromPage, type Go, notApprovedYet } from "./next/from-page.ts"
 import { movesOf } from "./next/moves.ts"
 import type { NextPayload } from "./next/shared.ts"
 import { startedPayload } from "./next/start.ts"
@@ -32,6 +33,8 @@ export type StartOptions = {
   noApprovals?: boolean
   /** The person's own plan, kept as given; the Plan maps it. */
   fromPlan?: OriginalSource
+  /** "Build it", said of that plan in this chat: their message, which approves the page they were shown. */
+  go?: Go
   /** The page someone shared that the task builds from, and the person's words beside it. */
   design?: { words: string; start: SharedStart }
 }
@@ -39,7 +42,7 @@ export type StartOptions = {
 /**
  * `task start --from-plan <file|->`: a task from a plan the person already has. The plan is kept as
  * given (task/adoption.ts) and the task enters the Plan, which maps it. Sending the same plan again
- * from this session continues the task it started.
+ * from this session continues the task it started. With `go`, the page they saw is approved at once.
  */
 export async function startFromPlan(
   ctx: Ctx,
@@ -60,7 +63,18 @@ export async function startFromPlan(
       title: await titleForAgent(ctx, task),
       message: `The plan is kept exactly as given in ${await originalFile(ctx, task)}.`,
     })
-  return finish(ctx, task, "task start", ok(await startedPayload(ctx, repo, task, { created })))
+  // A start said twice approves nothing more: the agent may have written in the Plan since.
+  const approved =
+    options.go && created ? await approvedByGo(ctx, repo, task, { source, go: options.go }) : null
+  if (approved !== null && typeof approved !== "string")
+    return finish(ctx, approved, "task start", ok(await builtFromPage(ctx, approved)))
+  const lead = approved === null ? "" : notApprovedYet(approved)
+  return finish(
+    ctx,
+    task,
+    "task start",
+    ok(await startedPayload(ctx, repo, task, { created, lead })),
+  )
 }
 
 /** The answers and script mark `startTask` takes from a start's options, each only when given. */

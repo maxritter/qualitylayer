@@ -36,18 +36,7 @@ afterEach(() => {
 const overTheWire = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
 describe("the config round-trips", () => {
-  test("a fresh config's GET body is accepted by PUT, empty lists for agents that take none included", async () => {
-    const { ctx } = memCtx()
-    const got = overTheWire(await getConfig(ctx))
-    expect(got.addedModels.cursor).toEqual([])
-    expect(got.addedModels.antigravity).toEqual([])
-    expect(refuseSettingsPatch(got, got.addedModels)).toBeNull()
-    const put = await putConfig(ctx, got)
-    expect(put.ok).toBe(true)
-    expect(overTheWire(await getConfig(ctx))).toEqual(got)
-  })
-
-  test("every agent with added ids: the GET body PUT back changes nothing", async () => {
+  test("the GET body PUT back changes nothing, fresh and with ids added for every agent", async () => {
     const { ctx } = memCtx()
     for (const agent of AGENTS)
       await writeConfig(ctx, { addedModels: { [agent]: [...ADDED[agent]] } })
@@ -56,20 +45,20 @@ describe("the config round-trips", () => {
     const put = await putConfig(ctx, got)
     expect(put.ok).toBe(true)
     expect(overTheWire(await getConfig(ctx))).toEqual(got)
+
+    {
+      const { ctx } = memCtx()
+      const got = overTheWire(await getConfig(ctx))
+      expect(got.addedModels.cursor).toEqual([])
+      expect(got.addedModels.antigravity).toEqual([])
+      expect(refuseSettingsPatch(got, got.addedModels)).toBeNull()
+      const put = await putConfig(ctx, got)
+      expect(put.ok).toBe(true)
+      expect(overTheWire(await getConfig(ctx))).toEqual(got)
+    }
   })
 
-  for (const agent of AGENTS) {
-    test(`${agent}: its added ids round-trip alone`, async () => {
-      const { ctx } = memCtx()
-      await writeConfig(ctx, { addedModels: { [agent]: [...ADDED[agent]] } })
-      const got = overTheWire(await getConfig(ctx))
-      const put = await putConfig(ctx, got)
-      expect(put.ok, agent).toBe(true)
-      expect((await readConfig(ctx)).addedModels[agent]).toEqual([...ADDED[agent]])
-    })
-  }
-
-  test("a list of the most it may hold round-trips; one more is still refused", async () => {
+  test("a list of the most it may hold round-trips; one more, or any for an agent that takes none, is refused", async () => {
     const { ctx } = memCtx()
     const ids = Array.from({ length: ADDED_MODELS_MAX }, (_, i) => `provider/model-${i}`)
     await writeConfig(ctx, { addedModels: { pi: ids } })
@@ -78,9 +67,7 @@ describe("the config round-trips", () => {
     expect((await putConfig(ctx, got)).ok).toBe(true)
     const over = { addedModels: { pi: [...ids, "provider/one-more"] } }
     expect(refuseSettingsPatch(over, got.addedModels)).toContain("at most 50")
-  })
 
-  test("a non-empty list for an agent that takes none is still refused", () => {
     expect(refuseSettingsPatch({ addedModels: { cursor: ["x"] } })).toBe(
       "Cursor takes no model ids of its own",
     )

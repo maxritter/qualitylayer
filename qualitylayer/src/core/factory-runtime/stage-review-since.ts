@@ -4,54 +4,90 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryReviewAssignment, ResolvedFactoryRun } from "../../factory-contracts.ts"
+import { leftNow, saidFixed } from "../done/left-open.ts"
 import { type Files, movedFiles } from "../done/reviews.ts"
 import { fileRevision } from "../git/entry-revision.ts"
 import type { Task } from "../task/store.ts"
-import { answersOf } from "./stage-review-earlier.ts"
+import { readAllVerdictEntries } from "../verdicts-read.ts"
+import { candidateState } from "./candidate-digest.ts"
+import { lastAnswer } from "./stage-review-earlier.ts"
+import { stageChange } from "./stage-reviews.ts"
 
-/** The code a review was handed last, after how many answers, and the code its last answer was given on. */
-type Given = { handed: Files; answers: number; read?: Files | undefined }
+/** What each review was handed, by the digest of the code. */
+type Given = Record<string, Record<string, Files>>
+
+const keptPath = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "review-files.json")
+
+const readGiven = (ctx: Ctx, task: Task): Promise<Given> =>
+  ctx.fs
+    .readFile(keptPath(task))
+    .then(JSON.parse)
+    .catch(() => ({}))
+
+/** The assignments whose reviewer handed in an answer, also where a later one took its record's place. */
+async function answeredIn(ctx: Ctx, task: Task, { attempts }: ResolvedFactoryRun) {
+  const all = attempts.flatMap(({ reviewAssignments = [] }) => reviewAssignments)
+  const lines = await Promise.all(all.map(({ id }) => readAllVerdictEntries(ctx, task, id)))
+  return all.filter((_, at) => (lines[at]?.length ?? 0) > 0)
+}
+
+/** What each of the factory's reviews that answered has read. */
+export async function readByStages(
+  ctx: Ctx,
+  task: Task,
+  run: ResolvedFactoryRun,
+): Promise<Files[]> {
+  const given = await readGiven(ctx, task)
+  return (await answeredIn(ctx, task, run)).flatMap(({ reviewId, candidateDigest }) => {
+    const read = given[reviewId]?.[candidateDigest]
+    return read === undefined ? [] : [read]
+  })
+}
+
+/** The change as it is, its digest, and what happened since each review was read. */
+export async function stageNow(ctx: Ctx, task: Task, run: ResolvedFactoryRun) {
+  const change = await stageChange(ctx, task)
+  const { digest, untracked } = await candidateState(ctx, task.repoRoot)
+  const paths = new Set([...change.files, ...untracked.keys()])
+  return { change, digest: digest.combinedDigest, since: await sinceRead(ctx, task, run, paths) }
+}
 
 /** `moved` is null where nobody knows; `keep` remembers what the reviews handed out now were given. */
-export async function sinceRead(
+async function sinceRead(
   ctx: Ctx,
   task: Task,
   run: ResolvedFactoryRun,
   paths: ReadonlySet<string>,
 ) {
-  const kept = join(task.runtimeDir, "review-files.json")
-  const given: Record<string, Given> = await ctx.fs
-    .readFile(kept)
-    .then(JSON.parse)
-    .catch(() => ({}))
+  const given = await readGiven(ctx, task)
   // A file that left the change without a changed byte, as others' merged work does when a build moves to
   // its worktree, did not change since: what every file read before holds now is looked at, too.
-  const before = Object.values(given).flatMap(({ handed, read = {} }) => [handed, read])
+  const before = Object.values(given).flatMap(Object.values)
   const held: Files = {}
   for (const path of new Set([...paths, ...before.flatMap(Object.keys)]))
     held[path] = await fileRevision(ctx, join(task.repoRoot, path))
   const holding = (wanted: Iterable<string>): Files =>
     Object.fromEntries([...wanted].map((path) => [path, held[path] ?? ""]))
   const now = holding(paths)
-  const readOf = (reviewId: string): Files | undefined => {
-    const last = given[reviewId]
-    return last && answersOf(run, reviewId) > last.answers ? last.handed : last?.read
-  }
+  const answered = await answeredIn(ctx, task, run)
   return {
+    answered: new Set(answered.map(({ id }) => id)),
+    left: await leftNow(ctx, task),
+    fixed: await saidFixed(ctx, task),
     moved: (reviewId: string): string[] | null => {
-      const read = readOf(reviewId)
+      const read = given[reviewId]?.[lastAnswer(run, reviewId)?.candidateDigest ?? ""]
       return read === undefined
         ? null
         : movedFiles(read, holding(new Set([...paths, ...Object.keys(read)])))
     },
     keep: async (fresh: readonly FactoryReviewAssignment[]): Promise<void> => {
       if (fresh.length === 0) return
-      const handed = fresh.map(({ reviewId }): [string, Given] => [
+      const handed = fresh.map(({ reviewId, candidateDigest }) => [
         reviewId,
-        { handed: now, answers: answersOf(run, reviewId), read: readOf(reviewId) },
+        { ...given[reviewId], [candidateDigest]: now },
       ])
       const all = { ...given, ...Object.fromEntries(handed) }
-      await ctx.fs.atomicWrite(kept, `${JSON.stringify(all)}\n`)
+      await ctx.fs.atomicWrite(keptPath(task), `${JSON.stringify(all)}\n`)
     },
   }
 }

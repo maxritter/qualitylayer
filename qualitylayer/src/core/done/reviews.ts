@@ -1,6 +1,6 @@
 // The records of the reviewers `done` hands out: what each was given, the lines it wrote and how it
 // ended. A verdict counts for the words of a point and for the files as they were handed out, whatever
-// is committed meanwhile; what changed since is read again.
+// is committed meanwhile. What changed since is the agent's to prove; the person reads which files it was.
 
 import { createHash } from "node:crypto"
 import { join } from "node:path"
@@ -31,6 +31,7 @@ export type Review = {
   at: number
   /** The id its helper reports progress under. */
   helper: string
+  /** What it was given to read: on a second look, the files it was not given keep what was read before. */
   files: Files
   points: { n: number; outcome: string }[]
   /** A second look: what failed before, in the words that said so. */
@@ -47,7 +48,7 @@ export type Ended = {
   files: Files
   /** Its answer in full, in the task folder. */
   answer?: string
-  /** The answer holds lines nobody can sort, or says neither what it found nor that it found nothing. */
+  /** Until version 17: 16.2 kept an answer it could not sort. */
   unread?: true
 }
 
@@ -75,11 +76,27 @@ export async function keepReviews(ctx: Ctx, task: Task, added: readonly Review[]
   })
 }
 
-export const readEnded = (
+const failsIn = async (ctx: Ctx, task: Pick<Task, "runtimeDir">, id: string) =>
+  (await readAllVerdictEntries(ctx, task, id)).some(({ verdict }) => verdict === "fail")
+
+/** How a review ended; null while nobody gave a verdict. */
+export async function readEnded(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
   id: string,
-): Promise<Ended | null> => readJson<Ended | null>(ctx, endedPath(task, id), null)
+): Promise<Ended | null> {
+  const ended = await readJson<Ended | null>(ctx, endedPath(task, id), null)
+  return ended?.unread && !(await failsIn(ctx, task, id)) ? null : ended
+}
+
+/** Until version 17: whether the review ended in 16.2 with an answer that held no verdict. */
+export const endedWithoutVerdict = async (
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  id: string,
+): Promise<boolean> =>
+  (await readJson<Ended | null>(ctx, endedPath(task, id), null))?.unread === true &&
+  (await readEnded(ctx, task, id)) === null
 
 export const keepEnded = (ctx: Ctx, task: Task, id: string, ended: Ended): Promise<void> =>
   ctx.fs.atomicWrite(endedPath(task, id), `${JSON.stringify(ended)}\n`)
@@ -134,6 +151,17 @@ export const aboutSecurity = (seat: OwnSeat, text: string): boolean =>
  */
 export const isSmall = (seat: OwnSeat, text: string): boolean =>
   seat === "security" && /^\W*(?:medium|low|info)(?![\w-])/i.test(text)
+
+/**
+ * Whether what a reviewer found is still as it read it: no file it names holds anything else since. One that
+ * names no file of the change is over once any code moved.
+ */
+export function stands(text: string, then: Files, now: Files): boolean {
+  const moved = movedFiles(then, now)
+  const named = Object.keys({ ...then, ...now }).filter((path) => text.includes(path))
+  return named.length > 0 ? !named.some((path) => moved.includes(path)) : moved.every(besideCode)
+}
+
 const plain = (text: string): string => text.replace(/\s+/g, " ").trim()
 
 /** One thing a reviewer wants changed. */
@@ -152,22 +180,22 @@ export function findingsOf(seat: OwnSeat, entries: readonly VerdictEntry[]): Fin
   })
 }
 
-/** What the reviewers of a seat said of each point, the latest last; `self` where the session read its own work. */
+/** What the reviewers said of each point, the latest last; `self` where the session read its own work. */
 export async function pointVerdicts(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
-  seat: OwnSeat = "independent",
-): Promise<{ n: number; outcome: string; entry: VerdictEntry; ended: boolean; self: boolean }[]> {
+): Promise<{ n: number; outcome: string; entry: VerdictEntry; files: Files; self: boolean }[]> {
   const said = []
-  for (const review of (await readReviews(ctx, task)).filter((each) => each.seat === seat)) {
+  for (const review of (await readReviews(ctx, task)).filter(
+    ({ seat }) => seat === "independent",
+  )) {
+    const ended = await readEnded(ctx, task, review.id)
+    if (ended === null) continue
     const lines = await readAllVerdictEntries(ctx, task, review.id)
-    const end = await readEnded(ctx, task, review.id)
-    const how = { ended: end !== null, self: end?.judge === BUILT_HERE }
+    const how = { files: ended.files, self: ended.judge === BUILT_HERE }
     for (const { n, outcome } of review.points) {
       const entry = lines.find(({ item }) => item === `done:${n}`)
-      // Nobody could sort the whole answer: what fails in it counts, a pass beside other words does not.
-      const doubtful = end?.unread === true && entry?.verdict === "pass"
-      if (entry !== undefined && !doubtful) said.push({ n, outcome, entry, ...how })
+      if (entry !== undefined) said.push({ n, outcome, entry, ...how })
     }
   }
   return said

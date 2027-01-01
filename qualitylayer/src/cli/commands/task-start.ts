@@ -24,7 +24,7 @@ import {
   serverStart,
   startInNewPlace,
 } from "./task-start-place.ts"
-import { readDesign } from "./task-start-sources.ts"
+import { readDesign, saidOfPage } from "./task-start-sources.ts"
 
 async function resolveLinkedStart(
   ctx: Ctx,
@@ -77,7 +77,8 @@ async function readInput(
  * `task start "<request>"`: a task at Plan. An agent's session gets the Plan's brief and owns the
  * task; a script or a person's own terminal (no agent, or `--plan`) gets the task's names and it
  * waits on Home, where `--plan` also asks the local server to start the planning agent.
- * `--from-plan <file|->` starts it from the person's own plan, kept as given; `--design <link|file>`
+ * `--from-plan <file|->` starts it from the person's own plan, kept as given, and with `--asked` from an
+ * artifact they saw and said to build, which is then the approved Plan; `--design <link|file>`
  * keeps a page someone shared as the task's artifact; `--card <id>` is the idea of the Board it is for.
  */
 export async function startTaskCmd(
@@ -167,6 +168,11 @@ async function startLinked(
 }
 
 async function executeStart(ctx: Ctx, input: ParsedTaskStart): Promise<Result<unknown>> {
+  const go = await saidOfPage(ctx, input)
+  return go.ok ? startChosen(ctx, { ...input, go: go.data }) : go
+}
+
+async function startChosen(ctx: Ctx, input: ParsedTaskStart): Promise<Result<unknown>> {
   const choice = await launchChoice(ctx, input)
   if (!choice.ok) return choice
   // No agent runs this: a script or a person starts the task, and it waits on Home.

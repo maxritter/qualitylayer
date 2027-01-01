@@ -5,6 +5,7 @@ import type { Task } from "../task/store.ts"
 import { passedRun } from "../verdicts.ts"
 import {
   type AddedRow,
+  type EvidenceRow,
   type EvidenceRun,
   isBefore,
   isScreenRow,
@@ -15,11 +16,16 @@ import type { EvidenceInput, ScreenInput } from "./screens.ts"
 import { checkedOutput, checkedScreenPng, digestBytes, imageSize } from "./screens-png.ts"
 import { commitEvidence, screenRows } from "./screens-store.ts"
 
+/** One file can show several points, each by a row; one that named no point yet takes the first. */
+const samePoint = (kept: EvidenceRow, row: EvidenceRow): boolean =>
+  kept.point === undefined || kept.point === row.point
+
 function sameScreenSlot(kept: ScreenRow, row: ScreenRow): boolean {
   const sameRun = kept.run === row.run && kept.step === row.step && kept.key === row.key
   const sameSize = kept.width === row.width && (kept.height ?? 900) === (row.height ?? 900)
   // The state before the change stays beside the one after it, whatever both are called.
-  return sameRun && sameSize && kept.theme === row.theme && isBefore(kept) === isBefore(row)
+  const sameShown = kept.theme === row.theme && samePoint(kept, row)
+  return sameRun && sameSize && sameShown && isBefore(kept) === isBefore(row)
 }
 
 /** A capture of a planned screen, or why there is none; earlier runs' captures stay. */
@@ -74,7 +80,13 @@ export async function recordEvidence(
     at: ctx.clock.now(),
     ...(input.kind === "picture" ? imageSize(bytes) : {}),
   }
-  await commitEvidence(ctx, task, row, bytes, (kept) => kept.file === row.file)
+  await commitEvidence(
+    ctx,
+    task,
+    row,
+    bytes,
+    (kept) => kept.file === row.file && samePoint(kept, row),
+  )
   return row
 }
 

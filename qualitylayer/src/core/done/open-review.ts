@@ -1,6 +1,7 @@
 // Nothing is missing: the change turns to the person. `verify_result` is written here and nowhere else,
 // so no command can open the review past what `done` found.
 
+import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { redactTaskRecords } from "../code-quality/scanners/redact.ts"
 import { backgroundEnd } from "../factory-runtime/background.ts"
@@ -12,11 +13,13 @@ import { approvalAsk } from "../gate/gate-open-format.ts"
 import { APPROVE_PULL_REQUEST } from "../gate/gate-types.ts"
 import { GATE_WAIT, personWait, waitsOutside } from "../gate/outside-wait.ts"
 import { pickedWords } from "../gate/request-picked.ts"
+import { commitsSince } from "../git/commits-since.ts"
 import { newFilesWords } from "../git/left-out.ts"
 import { editedByTask, taskFiles } from "../git/task-change.ts"
 import { quotedBlock } from "../quoted.ts"
 import { settleDecisions } from "../review/triage.ts"
 import { ensureDraftDescription } from "../ship/closing-record.ts"
+import { names } from "../ship/commit-stopped.ts"
 import { createCommand } from "../ship/publish-choices.ts"
 import { alsoSaid, openThings } from "../stop/facts-words.ts"
 import { proofBehind } from "../stop/point-words.ts"
@@ -26,11 +29,12 @@ import { finalStop } from "../stop/stops.ts"
 import type { StopFacts } from "../stop/types.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
+import { readAllVerdictEntries } from "../verdicts-read.ts"
 import { receiptPath, recordProven } from "../verification.ts"
 import { overWithoutThem } from "./over-without-them.ts"
 import { pageToDraw } from "./page-to-draw.ts"
 import { pointStates } from "./points.ts"
-import { BUILT_HERE } from "./reviews.ts"
+import { BUILT_HERE, readEnded, readReviews } from "./reviews.ts"
 import { ownRounds } from "./rounds.ts"
 import type { DoneReply } from "./types.ts"
 
@@ -46,6 +50,28 @@ async function agedPictures(ctx: Ctx, task: Task): Promise<string[]> {
 
 const newFiles = async (ctx: Ctx, task: Task): Promise<string[]> =>
   newFilesWords(ctx, task, await taskFiles(ctx, task), await editedByTask(ctx, task))
+
+/** What of the checkout nobody read for this task, and what the reviewers noted beside their verdict. */
+async function afterReading(ctx: Ctx, task: Task): Promise<string[]> {
+  const { others } = await commitsSince(ctx, task)
+  const noted: string[] = []
+  for (const { id } of await readReviews(ctx, task)) {
+    const answer = (await readEnded(ctx, task, id))?.answer
+    const lines = await readAllVerdictEntries(ctx, task, id)
+    if (answer && lines.some(({ verdict }) => verdict === "note"))
+      noted.push(`\`${join(task.dir, answer)}\``)
+  }
+  return [
+    ...(others.length === 0
+      ? []
+      : [
+          `Other sessions committed to the same checkout, and nobody read that for this task: ${names(others)}.`,
+        ]),
+    ...(noted.length === 0
+      ? []
+      : [`What the reviewers noted beside their verdict is in ${noted.join(", ")}.`]),
+  ]
+}
 
 /** The pass, recorded once: the recorded checks and proof are what it rests on. Whether this call did. */
 async function recordPass(ctx: Ctx, task: Task): Promise<boolean> {
@@ -81,11 +107,11 @@ function staysOpen(facts: StopFacts | null, opened: boolean): string {
   return [
     also,
     block(
-      'This stays open. Tell them each with its reason, before they decide. One you fixed meanwhile: `qualitylayer done --fixed "<the id you left it by>"`; it is read again before the review opens once more.',
+      'This stays open. Tell them each with its reason, before they decide. One you fixed meanwhile: `qualitylayer done --fixed "<the id you left it by>"`.',
       left,
     ),
     block(
-      "Smaller findings hold nothing up. Fix them now and run `qualitylayer done` again, or tell the person about them:",
+      "Smaller findings. They hold nothing up, and the person sees them in the review:",
       smaller,
     ),
   ].join("")
@@ -115,7 +141,13 @@ export async function openReview(
   const stop = await finalStop(ctx, task)
   await notedPage(ctx, task, stop)
   const facts = stop === null ? null : (await stopProof(ctx, task, stop)).facts
-  const more = opened ? [...(await agedPictures(ctx, task)), ...(await newFiles(ctx, task))] : []
+  const more = opened
+    ? [
+        ...(await afterReading(ctx, task)),
+        ...(await agedPictures(ctx, task)),
+        ...(await newFiles(ctx, task)),
+      ]
+    : []
   const letGo = await finalLetGo(ctx, task)
   const over = letGo && (await overWithoutThem(ctx, task, { letGo, facts, unchecked, more }))
   if (over) return over

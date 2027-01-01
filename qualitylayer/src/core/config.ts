@@ -30,7 +30,6 @@ import { type Config, DEFAULT_CONFIG } from "./config-values.ts"
 export {
   type Config,
   type CrossReviewPoint,
-  designReviewOf,
   independentReviewModeOf,
   SESSION_MODEL,
   securityScansModeOf,

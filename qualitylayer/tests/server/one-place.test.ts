@@ -50,7 +50,8 @@ async function world(answers: "app" | "terminal", approvals = answers) {
   return { ctx, task, post }
 }
 
-const Q = { question: "Which format?", choices: ["CSV", "JSON"], recommended: 0 }
+const CSV = { label: "CSV", facts: ["Opens in a spreadsheet", "Loses nested lines"] }
+const Q = { question: "Which format?", choices: [CSV, "JSON"], recommended: 0 }
 const APPROVE = { decision: "approved" }
 
 test("the panel beside the agent's terminal does not ask a second time either", async () => {
@@ -61,6 +62,12 @@ test("the panel beside the agent's terminal does not ask a second time either", 
     if (!view.ok || view.data.kind !== "task") throw new Error("no task view")
     expect(view.data.turn).toBe(answers === "app" ? "question" : "agents")
     expect(view.data.question?.question).toBe(answers === "app" ? Q.question : undefined)
+    // The reasons a choice carries stand under it.
+    if (answers === "app")
+      expect(view.data.question?.choices).toEqual([
+        { label: "CSV", detail: "Opens in a spreadsheet. Loses nested lines." },
+        { label: "JSON", detail: null },
+      ])
     repo.cleanup()
   }
 })

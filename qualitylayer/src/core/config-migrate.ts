@@ -63,7 +63,6 @@ export function migrateV14ToV15(config: Config): Config {
     defaultsVersion: V15_DEFAULTS_VERSION,
     securityScans: { ...config.securityScans, enabled: true, mode: "auto" },
     independentReview: { enabled: true, mode: "auto" },
-    designReview: "off",
     secondOpinion: { ...config.secondOpinion, enabled: false },
     implement: { ...config.implement, defaults: implementDefaults },
   }

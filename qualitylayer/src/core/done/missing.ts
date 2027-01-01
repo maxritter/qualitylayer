@@ -24,7 +24,6 @@ import { type PointState, pointStates } from "./points.ts"
 import { conclusive, type Proven } from "./proof.ts"
 import { factoryReviews } from "./reviewers.ts"
 import { aboutSecurity, findingsOf, readReviews } from "./reviews.ts"
-import { unreadFixes } from "./said-fixed.ts"
 import { unanswered } from "./second-opinion.ts"
 import type { MissingItem } from "./types.ts"
 
@@ -33,9 +32,7 @@ const SHOWN = 20
 const said = (text: string): string =>
   JSON.stringify(text.replace(/\s+/g, " ").trim().slice(0, 300))
 
-function howItEnded({ exit, timedOut, notRun, ran }: CheckResult): string {
-  if (!ran)
-    return 'is not a check the approval covers: record it with `qualitylayer plan amend --by agent --note "<why>"`'
+function howItEnded({ exit, timedOut, notRun }: CheckResult): string {
   if (timedOut)
     return "ran out of time: make it faster, or give it more with QUALITYLAYER_CHECK_TIMEOUT_MS=<ms>"
   if (notRun !== undefined) return `did not do its work: ${notRun}`
@@ -56,7 +53,7 @@ async function redChecks(ctx: Ctx, task: Task, { checks }: Proven): Promise<Miss
       id: `check:${result.command}`,
       what: `\`${result.command}\` ${howItEnded(result)}`,
       ...(result.log === null ? {} : { log: result.log }),
-      leave: result.ran,
+      leave: true,
     }))
 }
 
@@ -91,7 +88,7 @@ const failedModels = ({ report }: Proven): MissingItem[] =>
     .filter(({ passed }) => !passed)
     .map(({ model }) => ({ id: `check:${model}`, what: `the model ${model} fails`, leave: true }))
 
-function openPoint({ point, state, proof, left }: PointState): MissingItem[] {
+function openPoint({ point, state, proof, left, failed }: PointState): MissingItem[] {
   const open = state === "failed" || state === "not-shown"
   if (left !== undefined || !open) return []
   const id = `point:${point.n}`
@@ -104,7 +101,9 @@ function openPoint({ point, state, proof, left }: PointState): MissingItem[] {
   const what =
     state === "failed" && ruled !== undefined
       ? `Done means ${point.n}, the reviewer: ${said(ruled.text)}`
-      : `Done means ${point.n} has nothing that shows it: ${said(point.outcome)}`
+      : failed !== undefined
+        ? `Done means ${point.n} failed in the review (${said(failed)}), and nothing shows your fix yet`
+        : `Done means ${point.n} has nothing that shows it: ${said(point.outcome)}`
   return [{ id, what, leave: true }]
 }
 
@@ -120,7 +119,7 @@ const waits = (comment: Comment, gateOpen: boolean): boolean =>
   isOpen(comment) &&
   (comment.round !== undefined || (comment.stop === undefined && isSent(comment, gateOpen)))
 
-async function openComments(ctx: Ctx, task: Task): Promise<MissingItem[]> {
+export async function openComments(ctx: Ctx, task: Task): Promise<MissingItem[]> {
   await closeWorkedWishes(ctx, task)
   const gate = await readGate(ctx, task)
   const gateOpen = gate?.decision === "pending" && gate.settled !== true
@@ -167,7 +166,6 @@ export async function findingsNow(ctx: Ctx, task: Task, proven: Proven): Promise
       .filter(({ leave }) => leave)
       .map((found) => ({ ...scanned(found), ...SECURITY })),
     ...[...healthFindings(proven), ...failedModels(proven)].map(scanned),
-    ...(await unreadFixes(ctx, task)),
     ...read.flat(),
     ...(await unanswered(ctx, task)).map(({ id, text }) => ({
       id,
@@ -221,18 +219,7 @@ export async function openPoints(
     return open.said && run ? { ...item, what: `${item.what}\n${leaveFinding(run)}` } : item
   })
   const points = (await pointStates(ctx, task)).flatMap(openPoint)
-  const unread = (await unreadFixes(ctx, task)).map(({ id, what }) => ({
-    id,
-    what: `${what}. You said it is fixed, and no review that is due reads it again: leave it once more, with what you changed as the reason.`,
-    leave: true,
-  }))
-  const named = new Set(found.map(({ id }) => id))
-  return [
-    ...found,
-    ...factory,
-    ...(await productItem(ctx, task)),
-    ...[...unread, ...points].filter(({ id }) => !named.has(id)),
-  ].slice(0, SHOWN)
+  return [...found, ...factory, ...(await productItem(ctx, task)), ...points].slice(0, SHOWN)
 }
 
 /** The running product a review needed and that did not start: mended here, or left with the reason. */

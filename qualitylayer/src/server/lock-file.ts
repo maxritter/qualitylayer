@@ -181,7 +181,7 @@ export async function forgetBrowsers(ctx: Ctx): Promise<boolean> {
  * server on a loaded Windows machine took longer than 4 s to write it, and `app ensure` then answered
  * "could not be started" (the nightly, twice).
  */
-export const SERVER_START_WAIT_MS = process.platform === "win32" ? 20_000 : 4000
+const SERVER_START_WAIT_MS = process.platform === "win32" ? 20_000 : 4000
 
 /** The lock of the server that is live within `waitMs`, looked for every 100 ms; null when none is. */
 export async function waitForLock(ctx: Ctx, waitMs: number): Promise<Lock | null> {

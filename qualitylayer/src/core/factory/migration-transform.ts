@@ -143,7 +143,6 @@ export function migrateConfigPure(
       approvalCadence: config.gateMode,
       planHandover: config.planHandover,
       independentReview: config.independentReview.mode,
-      designReview: config.designReview,
       secondOpinion: mode,
       securityScans: config.securityScans.mode,
       pullRequestWatch: config.pullRequests.watch,
@@ -175,7 +174,6 @@ export function restoreConfigPure(input: MigratedConfig, catalog: Config = DEFAU
     catalog.independentReview.mode) as Config["independentReview"]["mode"]
   const securityScansMode = (p.securityScans ??
     catalog.securityScans.mode) as Config["securityScans"]["mode"]
-  const designReview = (p.designReview ?? catalog.designReview) as Config["designReview"]
   const secondOpinionMode = (p.secondOpinion ?? "off") as "off" | "auto" | "always"
   const pullRequestWatch = Boolean(p.pullRequestWatch ?? catalog.pullRequests.watch)
 
@@ -216,7 +214,6 @@ export function restoreConfigPure(input: MigratedConfig, catalog: Config = DEFAU
       mode: securityScansMode,
       advisories: settings.advisories,
     },
-    designReview,
     secondOpinion: {
       enabled: secondOpinionMode !== "off",
       plan: second.points?.plan ?? IMPLIED_SECOND_OPINION[secondOpinionMode],

@@ -9,7 +9,6 @@ window.FACTORIES = [
     "kind": "stop",
     "ask": "Review what will be built, what changes and for whom, and how it works.",
     "rows": [
-     "Design review",
      "Second opinion"
     ],
     "always": [],
@@ -24,7 +23,7 @@ window.FACTORIES = [
     "name": "Implement",
     "surface": "build",
     "kind": "work",
-    "ask": "The built change in the working tree, with its steps and what was decided while building.",
+    "ask": "The built and tested change in the working tree.",
     "rows": [],
     "always": [],
     "back": [],
@@ -130,7 +129,7 @@ window.FACTORIES = [
     ],
     "publishes": true,
     "skips": false,
-    "rounds": 3
+    "rounds": null
    }
   ]
  },
@@ -178,7 +177,7 @@ window.FACTORIES = [
     ],
     "publishes": false,
     "skips": false,
-    "rounds": 4
+    "rounds": null
    },
    {
     "name": "Verify & Draft Fix PR",
@@ -264,7 +263,7 @@ window.FACTORIES = [
     ],
     "publishes": false,
     "skips": false,
-    "rounds": 3
+    "rounds": null
    },
    {
     "name": "Verify & PR",
@@ -351,7 +350,7 @@ window.FACTORIES = [
     ],
     "publishes": false,
     "skips": false,
-    "rounds": 5
+    "rounds": null
    },
    {
     "name": "Parallel Reviews",
@@ -369,7 +368,7 @@ window.FACTORIES = [
     ],
     "publishes": false,
     "skips": false,
-    "rounds": 3
+    "rounds": null
    },
    {
     "name": "Verify & PR",
@@ -443,7 +442,7 @@ window.FACTORIES = [
     ],
     "publishes": false,
     "skips": false,
-    "rounds": 3
+    "rounds": null
    },
    {
     "name": "Visual Media Check",
@@ -460,7 +459,7 @@ window.FACTORIES = [
     ],
     "publishes": false,
     "skips": false,
-    "rounds": 3
+    "rounds": null
    },
    {
     "name": "Human Release Sign-Off",
@@ -575,7 +574,7 @@ window.FACTORIES = [
     ],
     "publishes": false,
     "skips": false,
-    "rounds": 5
+    "rounds": null
    },
    {
     "name": "Verify & PR",
@@ -597,7 +596,7 @@ window.FACTORIES = [
     ],
     "publishes": true,
     "skips": false,
-    "rounds": 3
+    "rounds": null
    }
   ]
  },
@@ -650,7 +649,7 @@ window.FACTORIES = [
     ],
     "publishes": false,
     "skips": false,
-    "rounds": 5
+    "rounds": null
    },
    {
     "name": "Compatibility Review",
@@ -667,7 +666,7 @@ window.FACTORIES = [
     ],
     "publishes": false,
     "skips": false,
-    "rounds": 3
+    "rounds": null
    },
    {
     "name": "Verify",
@@ -736,7 +735,7 @@ window.FACTORIES = [
     ],
     "publishes": false,
     "skips": false,
-    "rounds": 3
+    "rounds": null
    },
    {
     "name": "Verify & PR",
@@ -926,7 +925,7 @@ window.FACTORIES = [
     ],
     "publishes": false,
     "skips": false,
-    "rounds": 5
+    "rounds": null
    },
    {
     "name": "Security Audit",
@@ -936,7 +935,8 @@ window.FACTORIES = [
     "rows": [
      "Security review",
      "Security review, medium findings block",
-     "Security audit"
+     "Security audit",
+     "Security audit, medium findings block"
     ],
     "always": [],
     "back": [
@@ -944,7 +944,7 @@ window.FACTORIES = [
     ],
     "publishes": false,
     "skips": false,
-    "rounds": 3
+    "rounds": null
    },
    {
     "name": "Human Security Sign-Off",
@@ -966,7 +966,7 @@ window.FACTORIES = [
     ],
     "publishes": true,
     "skips": false,
-    "rounds": 3
+    "rounds": null
    }
   ]
  },
@@ -1016,7 +1016,7 @@ window.FACTORIES = [
     ],
     "publishes": false,
     "skips": false,
-    "rounds": 3
+    "rounds": null
    },
    {
     "name": "Verify & PR",

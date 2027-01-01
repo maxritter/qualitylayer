@@ -35,7 +35,6 @@ function countCustomOverrides(overlay: StandardOverlayDoc): number {
     approvalCadence: DEFAULT_CONFIG.gateMode,
     planHandover: DEFAULT_CONFIG.planHandover,
     independentReview: DEFAULT_CONFIG.independentReview.mode,
-    designReview: DEFAULT_CONFIG.designReview,
     secondOpinion: secondOpinionModeOf(DEFAULT_CONFIG),
     securityScans: DEFAULT_CONFIG.securityScans.mode,
     pullRequestWatch: DEFAULT_CONFIG.pullRequests.watch,

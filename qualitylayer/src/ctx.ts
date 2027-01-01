@@ -128,10 +128,6 @@ export type Ctx = {
   visitsTask?: boolean
   /** Set by the validated managed-run wrapper; selecting its task alone does not imply a build. */
   managedRunPurpose?: "new-task" | "task" | "terminal"
-  /** Server-recorded task role, projected only after managed native identity validation. */
-  managedRunPhase?: "planning"
-  /** Explicit build entry for the validated native session's already bound task, for this call only. */
-  managedBuildEntry?: boolean
   /** Generated inputs for this run, set only after its native lead and session are validated. */
   managedBriefsDir?: string
   /**

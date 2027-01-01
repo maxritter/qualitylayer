@@ -1,9 +1,7 @@
 // helper result <helper-id> [--file <path>]: the report a helper returned is kept under the task
 // at once (records/research-<id>.md), so a compaction of the agent's context cannot lose it.
 
-import { join, resolve } from "node:path"
-import { artifactOfCheck, artifactReviewFile } from "../../core/artifact-check.ts"
-import { REVIEWS_DIR } from "../../core/docs/names.ts"
+import { resolve } from "node:path"
 import { reportProgress, saveHelperResult } from "../../core/helpers.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs, requireTask } from "./shared.ts"
@@ -27,31 +25,6 @@ async function readReport(
   }
 }
 
-async function formatHelperResult(
-  ctx: Ctx,
-  task: Awaited<ReturnType<typeof requireTask>> extends Result<infer T> ? T : never,
-  id: string,
-  report: string,
-  saved: Awaited<ReturnType<typeof saveHelperResult>> extends Result<infer T> ? T : never,
-): Promise<Result<unknown>> {
-  // An artifact check's report is that artifact's review, where `plan draft` reads it.
-  const artifact = await artifactOfCheck(ctx, task, id)
-  if (artifact === null) {
-    return ok({
-      ...saved,
-      then_do: `Read ${saved.file} when you fold this helper's answers into the research document; it stays on disk if your context is compacted.`,
-    })
-  }
-  const review = artifactReviewFile(artifact)
-  await ctx.fs.mkdir(join(task.dir, REVIEWS_DIR))
-  await ctx.fs.atomicWrite(join(task.dir, review), report)
-  return ok({
-    ...saved,
-    file: review,
-    then_do: `This is the check of artifact ${artifact}: its report is filed as ${review}. Fix the findings you take, and under each finding write \`Answer: Taken · <what you changed>\` or \`Answer: Kept · <why it stays>\`.`,
-  })
-}
-
 export async function helperCmd(
   ctx: Ctx,
   args: string[],
@@ -70,7 +43,10 @@ export async function helperCmd(
   if (!saved.ok) return saved
   // A helper whose final report was saved has finished: mark its progress done so Verify never stalls waiting on it.
   await reportProgress(ctx, id, "done").catch(() => {})
-  return formatHelperResult(ctx, task.data, id, report.data, saved.data)
+  return ok({
+    ...saved.data,
+    then_do: `Read ${saved.data.file} when you fold this helper's answers into the research document; it stays on disk if your context is compacted.`,
+  })
 }
 
 async function readStdin(): Promise<string> {

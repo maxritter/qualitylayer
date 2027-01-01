@@ -10,13 +10,13 @@ import { type HelperRole, helperRoleName } from "./scaling.ts"
 
 /**
  * The model a helper of this role runs on (`session` when the working session does the helper work); null
- * for an agent without a model table. Reviews use the judge, artifact checks the design model, all else
+ * for an agent without a model table. Reviews use the judge, `artifact review` the design model, all else
  * the helpers' model.
  */
 export async function subagentModel(
   ctx: Ctx,
   agent: string,
-  role: HelperRole,
+  role: HelperRole | "artifact-check",
 ): Promise<string | null> {
   if (!isNativeAgent(agent)) return null
   const helperModels = agentEntry(agent).helperModels ?? {}

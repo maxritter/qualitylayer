@@ -32,12 +32,19 @@ const NOTES = `### New
 `
 
 describe("release notes", () => {
-  test("a section is read as New, Fixed and Good to know, an item to a bullet", () => {
+  test("a section is read as New, Fixed and Good to know, and a hidden candidate marker never becomes a note", () => {
     const groups = parseNotes(NOTES)
     expect(groups.map((g) => g.title)).toEqual(["New", "Fixed", "Good to know"])
     expect(groups[0]?.items).toHaveLength(2)
     // a wrapped line belongs to the bullet above it
     expect(groups[0]?.items[1]).toContain("It also works in")
+
+    {
+      const groups = parseNotes(
+        "## Fixed\n- A corrected release note.\n\n<!-- qualitylayer-candidate:1:1:hash -->",
+      )
+      expect(groups).toEqual([{ title: "Fixed", items: ["A corrected release note."] }])
+    }
   })
 
   test("the terminal gets plain text: no bold marks, ticks or link addresses", () => {
@@ -50,14 +57,7 @@ describe("release notes", () => {
     expect(text.split("\n").filter((l) => /^(New|Fixed|Good to know)$/.test(l))).toHaveLength(3)
   })
 
-  test("GitHub headings render and hidden candidate markers never become notes", () => {
-    const groups = parseNotes(
-      "## Fixed\n- A corrected release note.\n\n<!-- qualitylayer-candidate:1:1:hash -->",
-    )
-    expect(groups).toEqual([{ title: "Fixed", items: ["A corrected release note."] }])
-  })
-
-  test("`qualitylayer update` prints the notes grouped, then the closing line", () => {
+  test("`qualitylayer update` prints the notes grouped, then the closing line; with nothing newer only that", () => {
     const text = updateText({
       from: "12.0.0-beta.13",
       to: "12.0.0-beta.14",
@@ -77,18 +77,18 @@ describe("release notes", () => {
     expect(text.indexOf("New")).toBeLessThan(text.indexOf("Fixed"))
     expect(text.indexOf("Fixed")).toBeLessThan(text.indexOf("Good to know"))
     expect(text.indexOf("Good to know")).toBeLessThan(text.indexOf("Updated. Running"))
-  })
 
-  test("with nothing newer, it says so and prints no notes", () => {
-    const text = updateText({
-      from: "12.0.0-beta.14",
-      to: "12.0.0-beta.14",
-      updated: false,
-      app: false,
-      message: "QualityLayer 12.0.0-beta.14 is up to date.",
-      notes: NOTES,
-    })
-    expect(text).toBe("QualityLayer 12.0.0-beta.14 is up to date.")
+    {
+      const text = updateText({
+        from: "12.0.0-beta.14",
+        to: "12.0.0-beta.14",
+        updated: false,
+        app: false,
+        message: "QualityLayer 12.0.0-beta.14 is up to date.",
+        notes: NOTES,
+      })
+      expect(text).toBe("QualityLayer 12.0.0-beta.14 is up to date.")
+    }
   })
 })
 
@@ -102,12 +102,6 @@ describe("the update state", () => {
     mkdirSync(ctx.home, { recursive: true })
     return ctx
   }
-
-  test("without update.json: the running version and nothing newer", async () => {
-    const info = await readUpdate(home())
-    expect(info).toMatchObject({ available: null, managed: false, state: "idle", later: false })
-    expect(info.current).toBeTruthy()
-  })
 
   test("with update.json: what the shell wrote, nothing it did not", async () => {
     const ctx = home()
@@ -141,7 +135,7 @@ describe("the update state", () => {
     })
   })
 
-  test("a broken file or an unknown state is read as idle, not as an error", async () => {
+  test("no file, a broken one or an unknown state is read as idle, not as an error", async () => {
     const ctx = home()
     writeFileSync(join(ctx.home, "update.json"), "{ not json")
     expect((await readUpdate(ctx)).managed).toBe(false)
@@ -150,6 +144,10 @@ describe("the update state", () => {
       JSON.stringify({ current: "1.0.0", available: null, state: "exploding", checkedAt: null }),
     )
     expect(await readUpdate(ctx)).toMatchObject({ state: "idle", managed: true, checkedAt: null })
+
+    const info = await readUpdate(home())
+    expect(info).toMatchObject({ available: null, managed: false, state: "idle", later: false })
+    expect(info.current).toBeTruthy()
   })
 
   test("install, check and cancel are request files with a timestamp, written whole", async () => {
@@ -166,7 +164,7 @@ describe("the update state", () => {
     ])
   })
 
-  test("Later hides the line and the bar for a day, for that version only", async () => {
+  test("Later hides the line and the bar for a day, for that version only; one without an end time has lapsed", async () => {
     const ctx = home()
     let now = 1_760_000_000_000
     ctx.clock = { now: () => now, sleep: async () => {} }
@@ -188,16 +186,18 @@ describe("the update state", () => {
     await postponeUpdate(ctx)
     file("1.0.2")
     expect((await readUpdate(ctx)).later).toBe(false)
-  })
 
-  test("a Later file from an older App, with no end time, has lapsed", async () => {
-    const ctx = home()
-    writeFileSync(
-      join(ctx.home, "update.json"),
-      JSON.stringify({ current: "1.0.0", available: "1.0.1", state: "ready", downloaded: true }),
-    )
-    writeFileSync(join(ctx.home, "update-later.json"), JSON.stringify({ version: "1.0.1" }))
-    expect((await readUpdate(ctx)).later).toBe(false)
+    {
+      const ctx = home()
+      writeFileSync(
+        join(ctx.home, "update.json"),
+        JSON.stringify({ current: "1.0.0", available: "1.0.1", state: "ready", downloaded: true }),
+      )
+      writeFileSync(join(ctx.home, "update-later.json"), JSON.stringify({ version: "1.0.1" }))
+      expect((await readUpdate(ctx)).later).toBe(false)
+    }
+
+    expect(await postponeUpdate(home())).toBe(false)
   })
 
   test("Later also puts off a version the licence does not cover", async () => {
@@ -219,9 +219,5 @@ describe("the update state", () => {
       JSON.stringify({ current: "1.0.0", available: "1.0.1", state: "ready", downloaded: true }),
     )
     expect((await readUpdate(ctx)).later).toBe(false)
-  })
-
-  test("Later with nothing waiting does nothing", async () => {
-    expect(await postponeUpdate(home())).toBe(false)
   })
 })

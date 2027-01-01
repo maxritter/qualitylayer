@@ -197,7 +197,9 @@ test.concurrent("what another session committed beside the task is not its chang
   await Bun.write(join(editsDir(w.ctx, w.repo.id), "s2.json"), JSON.stringify(theirs))
   for (const point of ["1", "2"])
     unwrap(await evidenceCmd(w.chat, ["add", "--point", point, "--", "true"]))
-  const opened = await w.done()
+  // The page is all the result there is: it is asked for before the person is.
+  expect((await w.done()).missing).toMatchObject([{ id: "page" }])
+  const opened = await w.done("--leave", "page", "--why", "The README says it.")
   expect(opened.kind).toBe("ready")
   for (const text of [opened.say, await w.page()]) expect(text).toContain("Nothing was changed")
   expect(opened.say).toContain("nobody read that for this task: theirs.ts")

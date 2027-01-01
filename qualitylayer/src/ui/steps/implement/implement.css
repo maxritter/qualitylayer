@@ -168,6 +168,12 @@
     font-size: 13px;
     line-height: 22px;
   }
+  .bp-count svg {
+    align-self: center;
+    width: 14px;
+    height: 14px;
+    margin-left: -2px;
+  }
   .bp-helpers li > svg {
     flex: none;
     width: 13px;
@@ -311,12 +317,7 @@
   .bp-count:not(:disabled):hover {
     color: var(--ql-text);
   }
-  .bp-count svg {
-    align-self: center;
-    width: 14px;
-    height: 14px;
-    margin-left: -2px;
-  }
+
   .bp-count[aria-expanded="true"] svg {
     transform: rotate(90deg);
   }

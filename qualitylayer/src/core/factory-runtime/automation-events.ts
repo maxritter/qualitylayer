@@ -1,103 +1,166 @@
-// The events of GitHub one automation has not dealt with yet. Each is written down before anything starts
-// for it, so neither a restart nor a clock that went back starts a second round for the same one.
+// The events of GitHub one automation has not dealt with yet. Each start is written down before it begins
+// and again once its run is there, so neither a crash in between nor a restart loses or doubles one.
 
 import type { Ctx } from "../../ctx.ts"
 import { watchedRepositories } from "./automation-deltas.ts"
 import type { TickInput } from "./automation-start.ts"
-import { githubEventOf } from "./github-event-names.ts"
+import { githubEventOf, loginOf } from "./github-event-names.ts"
 import {
   type Found,
   type GithubEvent,
+  OVERLAP_MS,
   placeOnGithub,
   readGithubEvents,
   signedInLogin,
 } from "./github-events.ts"
-import { changeSchedulerEntry, type EventMemory } from "./scheduler-state.ts"
+import { listFactoryRuns } from "./run-index.ts"
+import { changeSchedulerEntry, type EventMemory, type SourceMemory } from "./scheduler-state.ts"
 
-/** GitHub lists some events late: the last look and this one overlap by that much. */
-const OVERLAP_MS = 10 * 60_000
-const SEEN_MAX = 1000
+const NONE: EventMemory = { sources: {} }
 
 export const listensToGithub = ({ automation }: Pick<TickInput, "automation">): boolean =>
   automation.triggers.some((trigger) => githubEventOf(trigger) !== null)
 
+/** Whether only the account signed in to `gh` starts it: the yes is then for that account. */
+export const startsByLogin = (input: Pick<TickInput, "automation">): boolean =>
+  input.automation.from === undefined && listensToGithub(input)
+
 const change = (
   ctx: Ctx,
   { ref, automation }: TickInput,
-  changed: (events: EventMemory) => EventMemory,
+  changed: (events: EventMemory) => EventMemory | undefined,
 ): Promise<void> =>
   changeSchedulerEntry(ctx, ref, automation.id, (kept) => ({
     ...kept,
-    events: changed(kept.events ?? { seen: [], newest: 0 }),
+    events: changed(kept.events ?? NONE),
   }))
 
-async function read(ctx: Ctx, input: TickInput, since: number): Promise<Found> {
+/** What GitHub shows now, and the account whose events count when the file names nobody. */
+async function look(ctx: Ctx, input: TickInput, { login: kept, sources }: EventMemory) {
   const { automation, checkoutRoot } = input
-  const [watched, login] = await Promise.all([
-    watchedRepositories(ctx, input),
-    automation.from ? null : signedInLogin(ctx, checkoutRoot),
-  ])
+  const login = startsByLogin(input) ? (kept ?? (await signedInLogin(ctx, checkoutRoot))) : null
+  const watched = await watchedRepositories(ctx, input)
   const places = await Promise.all(watched.map(({ cwd, slug }) => placeOnGithub(ctx, cwd, slug)))
-  const people = automation.from ?? (login ? [login] : [])
-  return readGithubEvents(ctx, { triggers: automation.triggers, places, people, since })
+  const people = automation.from ?? (login === null ? [] : [login])
+  const newestOf = (source: string) => sources[source]?.newest
+  const found = await readGithubEvents(ctx, {
+    triggers: automation.triggers,
+    places,
+    people,
+    newestOf,
+  })
+  return { found, ...(login === null ? {} : { login }) }
 }
 
-/** What one look found: the new ones, and the keys of those dealt with that still stand there. */
-export type Heard = { fresh: GithubEvent[]; standing: string[]; newest: number }
-const NOTHING: Heard = { fresh: [], standing: [], newest: 0 }
+type Mark = GithubEvent["mark"]
 
-/** What happened since the trigger was switched on and no look has found yet; why one failed is kept. */
+const tooOld = (mark: Mark, newest: number): boolean =>
+  typeof mark === "number" && mark < newest - OVERLAP_MS
+
+const isNew = ({ newest, seen }: SourceMemory, { name, mark }: GithubEvent): boolean =>
+  seen[name] !== mark && !tooOld(mark, newest)
+
+/** The source with everything that stands there dealt with; what its time alone rules out is forgotten. */
+function caughtUp(kept: SourceMemory | undefined, found: Found): SourceMemory {
+  const newest = Math.max(kept?.newest ?? 0, found.newest)
+  const marks: [string, Mark][] = [
+    ...Object.entries(kept?.seen ?? {}),
+    ...found.events.map(({ name, mark }): [string, Mark] => [name, mark]),
+  ]
+  return { newest, seen: Object.fromEntries(marks.filter(([, mark]) => !tooOld(mark, newest))) }
+}
+
+/** What was being started counts as dealt with. */
+function dealtWith({ starting, ...kept }: EventMemory): EventMemory {
+  const sources = { ...kept.sources }
+  for (const { source, name, mark } of starting?.events ?? []) {
+    const { newest = 0, seen = {} } = sources[source] ?? {}
+    sources[source] = { newest, seen: { ...seen, [name]: mark } }
+  }
+  return { ...kept, sources }
+}
+
+/** A start that failed, or whose process ended: done when its run is there, else its events are new again. */
+async function settled(
+  ctx: Ctx,
+  { ref, automation }: TickInput,
+  memory: EventMemory,
+): Promise<EventMemory> {
+  const { starting, ...kept } = memory
+  if (!starting) return memory
+  const isThere = (await listFactoryRuns(ctx, ref)).some(
+    ({ trigger }) =>
+      trigger.kind === "automation" &&
+      trigger.automationId === automation.id &&
+      trigger.eventKey === starting.key,
+  )
+  return isThere ? dealtWith(memory) : kept
+}
+
+/** Takes what GitHub shows now as known, at the person's yes: only what comes after it starts something. */
+export async function noteGithub(ctx: Ctx, input: TickInput): Promise<void> {
+  const noted = listensToGithub(input) ? await compared(ctx, input, NONE) : undefined
+  await change(ctx, input, () => noted?.memory)
+}
+
+/** What is new since this memory, and the memory once a source with nothing new has caught up. */
+async function compared(ctx: Ctx, input: TickInput, before: EventMemory) {
+  const { found, ...login } = await look(ctx, input, before)
+  const fresh: GithubEvent[] = []
+  const sources: EventMemory["sources"] = {}
+  for (const each of found) {
+    const kept = before.sources[each.source]
+    // A source read for the first time has nothing new: it is noted as it stands.
+    const news = kept ? each.events.filter((event) => isNew(kept, event)) : []
+    fresh.push(...news)
+    sources[each.source] = kept && news.length > 0 ? kept : caughtUp(kept, each)
+  }
+  const memory: EventMemory = { ...login, sources }
+  return { fresh: fresh.sort((a, b) => a.at - b.at), memory }
+}
+
+/** What happened that no start has dealt with, the oldest first; why a look failed is kept. */
 export async function newEvents(
   ctx: Ctx,
   input: TickInput,
-  { enabledAt, before }: { enabledAt: number; before: EventMemory | undefined },
-): Promise<Heard> {
-  const { seen = [], newest = 0, error } = before ?? {}
-  const since = Math.max(enabledAt, newest - OVERLAP_MS)
-  let found: Found
+  before: EventMemory | undefined,
+): Promise<GithubEvent[]> {
+  const known = { ...NONE, ...before }
   try {
-    found = await read(ctx, input, since)
+    const { fresh, memory } = await compared(ctx, input, await settled(ctx, input, known))
+    if (JSON.stringify(memory) !== JSON.stringify(before)) await change(ctx, input, () => memory)
+    return fresh
   } catch (cause) {
-    const said = cause instanceof Error ? cause.message : String(cause)
-    if (said !== error) await change(ctx, input, (events) => ({ ...events, error: said }))
-    return NOTHING
+    const error = cause instanceof Error ? cause.message : String(cause)
+    if (error !== known.error) await change(ctx, input, (kept) => ({ ...kept, error }))
+    return []
   }
-  const known = new Set(seen)
-  const fresh = found.events.filter(
-    // A check can fail on a pull request long after the newest event elsewhere.
-    ({ key, at, pull }) => !known.has(key) && (at === null || at > (pull ? enabledAt : since)),
-  )
-  const standing = found.events.map(({ key }) => key).filter((key) => known.has(key))
-  const moved = fresh.length === 0 && found.newest > newest
-  if (moved || error !== undefined)
-    await change(ctx, input, ({ error: _solved, ...events }) => ({
-      ...events,
-      ...(moved ? { newest: found.newest } : {}),
-    }))
-  return { fresh, standing, newest: found.newest }
 }
 
-/** Writes them down as dealt with; the answer takes that back, for a start that came to nothing. */
-export async function takeUp(
+/** Writes down what starts next, under the key its run will carry. */
+export const noteStart = (
   ctx: Ctx,
   input: TickInput,
-  { fresh, standing, newest }: Heard,
-): Promise<() => Promise<void>> {
-  const keys = new Set(fresh.map(({ key }) => key))
-  const latest = new Set([...standing, ...keys])
-  let before = 0
-  await change(ctx, input, (kept) => {
-    before = kept.newest
-    return {
-      ...kept,
-      seen: [...kept.seen.filter((key) => !latest.has(key)), ...latest].slice(-SEEN_MAX),
-      newest: Math.max(kept.newest, newest),
-    }
-  })
-  return () =>
-    change(ctx, input, (kept) => ({
-      ...kept,
-      seen: kept.seen.filter((key) => !keys.has(key)),
-      newest: before,
-    }))
-}
+  key: string,
+  events: readonly GithubEvent[],
+): Promise<void> =>
+  change(ctx, input, (kept) => ({
+    ...kept,
+    starting: { key, events: events.map(({ source, name, mark }) => ({ source, name, mark })) },
+  }))
+
+/** They started, or an agent read them: they start nothing again. */
+export const noteSpent = (ctx: Ctx, input: TickInput): Promise<void> =>
+  change(ctx, input, dealtWith)
+
+/** Whether someone else is signed in to `gh` than at the yes; one it cannot name now is no one else. */
+export const isOther = (now: string | null | undefined, atYes: string | undefined): boolean =>
+  Boolean(now && atYes) && loginOf(now ?? "") !== loginOf(atYes ?? "")
+
+/** Whether `gh` is signed in as someone else now; why that cannot be read, the look for events says. */
+export const otherAccount = async (
+  ctx: Ctx,
+  { checkoutRoot }: TickInput,
+  atYes: string | undefined,
+): Promise<boolean> =>
+  atYes !== undefined && isOther(await signedInLogin(ctx, checkoutRoot).catch(() => null), atYes)

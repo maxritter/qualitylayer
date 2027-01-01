@@ -31,6 +31,10 @@
   .sp-original-request details[open] > summary > svg {
     transform: rotate(90deg);
   }
+  .sp-original-whole > b {
+    color: var(--ql-text);
+    font-weight: 500;
+  }
   .sp-original-request summary > b {
     color: var(--ql-text);
     font-weight: 500;
@@ -56,10 +60,7 @@
     padding: 10px 12px;
     overflow-wrap: anywhere;
   }
-  .sp-original-whole > b {
-    color: var(--ql-text);
-    font-weight: 500;
-  }
+
   .sp-original-body {
     max-height: min(340px, 45vh);
     overflow: auto;

@@ -1,5 +1,6 @@
 // What the times of an automation's schedules come to after sleep or downtime: whether it starts now.
 
+import type { FactoryAutomationDef } from "../../factory-contracts.ts"
 import { nextOccurrence, occurrences, parseCron } from "./cron.ts"
 import { MINUTE_MS } from "./zone-clock.ts"
 
@@ -27,22 +28,44 @@ function noFire(nextRunAt: number | null, overrides: Partial<DueSlots> = {}): Du
 /** The schedules of one automation, in the time zone they are written in. */
 export type Schedules = { crons: readonly string[]; timezone: string }
 
-/** However long the computer slept: no slot older than this is looked at. */
-const OLDEST_MS = 7 * 24 * 60 * MINUTE_MS
+/** Those an automation names; null when it names none. */
+export const schedulesOf = (
+  { triggers }: FactoryAutomationDef,
+  timezone = "UTC",
+): Schedules | null => {
+  const crons = triggers.flatMap(({ schedule }) => (schedule ? [schedule.cron] : []))
+  return crons.length > 0 ? { crons, timezone } : null
+}
 
-/** Every slot of any schedule since then, oldest first; two that fall together are one. */
-function slotsSince({ crons, timezone }: Schedules, last: number, nowMs: number): number[] {
-  const since = Math.max(last, nowMs - OLDEST_MS)
+const WEEK_MS = 7 * 24 * 60 * MINUTE_MS
+/** However long the computer slept: no slot older than this is looked at. A yearly one is still found. */
+const OLDEST_MS = 53 * WEEK_MS
+
+/** Every slot of any schedule in that time, oldest first; two that fall together are one. */
+function slotsWithin({ crons, timezone }: Schedules, after: number, until: number): number[] {
   const found = new Set<number>()
   for (const expr of crons) {
     const cron = parseCron(expr)
     if (!cron) continue
-    for (const slot of occurrences(cron, timezone, since)) {
-      if (slot > nowMs) break
+    for (const slot of occurrences(cron, timezone, after)) {
+      if (slot > until) break
       found.add(slot)
     }
   }
   return [...found].sort((a, b) => a - b)
+}
+
+/**
+ * The slots since then of the latest week that has any: all missed ones start once, so a schedule that
+ * comes every minute is not read for a year.
+ */
+function slotsSince(schedules: Schedules, last: number, nowMs: number): number[] {
+  const oldest = Math.max(last, nowMs - OLDEST_MS)
+  for (let until = nowMs; until > oldest; until -= WEEK_MS) {
+    const found = slotsWithin(schedules, Math.max(oldest, until - WEEK_MS), until)
+    if (found.length > 0) return found
+  }
+  return []
 }
 
 /** The next time any of them is due; null when none ever is. */

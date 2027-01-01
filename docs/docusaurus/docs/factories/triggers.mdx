@@ -39,7 +39,7 @@ They are read in the factory's own time zone, `x-qualitylayer.timezone` in `fact
 | A time that does not exist that night | It fires once, at the next moment that does: 02:30 fires at 03:00 |
 | A time that comes twice | It fires the first time only. A schedule that repeats within the hour rests during the repeated hour |
 
-**It waits for its last change.** While the task or pull request a schedule opened last is still open, its next time starts nothing. The **Automations** tab puts such a schedule at the top, says which task or pull request it waits for and opens it; `qualitylayer factory triggers` says so too. Once that is closed, a time that came meanwhile starts once. Where one time opens several Tasks, one for each changed pull request, the last one counts. A report or a round opens none, so those schedules never wait.
+**It waits for its last change.** While the task or pull request a schedule opened last is still open, its next time starts nothing. QualityLayer asks the host for the pull request's state when that time comes. The **Automations** tab puts such a schedule at the top, says which task or pull request it waits for and opens it; `qualitylayer factory triggers` says so too. Once that is closed, a time that came meanwhile starts once. Where one time opens several Tasks, one for each changed pull request, the last one counts. A report or a round opens none, so those schedules never wait.
 
 ### GitHub events {#github-events}
 
@@ -51,8 +51,9 @@ QualityLayer looks every minute with your own `gh`, on GitHub.com, in this repos
 | `pull_request.checks_failed` | A check of an open pull request fails, once for each commit | Who opened the pull request | None |
 | `push` | A branch changes, by a push or a merge | Who pushed or merged | `branches: [...]`, each in full; without it the main branch |
 
-- **Only people the file names start anything.** `from` lists their GitHub logins. Without it, only the account signed in to `gh` does.
-- **Each event counts once**, also after a restart or when the computer's clock went back. What happened before you switched the trigger on does not count.
+- **Only people the file names start anything.** `from` lists their GitHub logins. Without it, only the account signed in to `gh` when you switched the trigger on does. Sign in as someone else, and the trigger stops and asks again.
+- **Each event counts once**, also after a crash, a restart or when the computer's clock went back. Once an agent has read it for a report, it is done, even if the report failed.
+- **What was there before does not count**, including a check that had already failed. To know what that is, QualityLayer reads GitHub when you switch the trigger on, and leaves it off when it cannot.
 - **After a long pause** it looks back over the last 1,000 events of a repository's issues and the last 100 changes of a branch.
 - **With `dispatchMode: task`** each event opens its own Task. A report or a round takes all new events together.
 
@@ -75,7 +76,7 @@ A trigger that is on starts without another yes. One that is off needs your word
 
 ### What your yes covers {#consent}
 
-Switching a trigger on is a yes to exactly what the files say then. When its schedules, events, people, commands or scripts change, it stops and asks again.
+Switching a trigger on is a yes to exactly what the files say then. When its schedules, events, people, commands or the factory's own scripts change, it stops and asks again. A script elsewhere in the repository, such as `scripts/open`, asks nothing when it changes: a background factory [keeps running the copy](#act) from your yes.
 
 ## Continuous automation without Tasks {#continuous}
 
@@ -164,7 +165,7 @@ A scheduled prompt that only reports becomes an automation factory; one that pus
 
 <CardGroup cols={2}>
   <Card title="0-token delta check" icon="badge-check">If no pull request changed since the last cursor, the tick ends without starting a model turn.</Card>
-  <Card title="Sleep coalescing" icon="clock">`missed: coalesce` collapses ticks missed while your laptop slept into one run on wake.</Card>
+  <Card title="Sleep coalescing" icon="clock">`missed: coalesce` collapses ticks missed while your laptop slept into one run on wake, for up to a year.</Card>
   <Card title="Overlap dedupe" icon="list-todo">`overlap: skip` prevents a second run while an earlier tick is still active.</Card>
   <Card title="Plan limit guard" icon="shield-check">`minPlanLeftPercent` pauses unattended runs before they exhaust your agent quota.</Card>
 </CardGroup>

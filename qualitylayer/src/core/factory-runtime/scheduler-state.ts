@@ -4,20 +4,21 @@
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryRef, LocalAutomationRuntimeState } from "../../factory-contracts.ts"
 import { projectRuntimeDir } from "../paths.ts"
+import type { GithubEvent } from "./github-events.ts"
 import { inboundSchedulerStatePath } from "./paths.ts"
 
 /** What a stage's `work` command printed when a round last took it up, and what that round reported. */
 export type StageMemory = { seen: string; report: string }
 
+/** The process that works on something for an automation. */
+export type ProcessAtWork = { pid?: number; procStart?: string | null; pidDomain?: string }
+
 /** The round at work: its task, its folder and the process that runs it. */
-export type RoundAtWork = {
+export type RoundAtWork = ProcessAtWork & {
   task: string
   root: string
   /** The copy of the repository its commands run in. */
   copy?: string
-  pid?: number
-  procStart?: string | null
-  pidDomain?: string
 }
 
 export type StoredAutomationEntry = {
@@ -30,6 +31,8 @@ export type StoredAutomationEntry = {
   lastError?: string
   prHeads: Record<string, string>
   round?: RoundAtWork
+  /** Who writes its report now. */
+  report?: ProcessAtWork
   stages?: Record<string, StageMemory>
   /** The task its schedule opened last. */
   opened?: string
@@ -38,12 +41,21 @@ export type StoredAutomationEntry = {
   events?: EventMemory
 }
 
+/** One list of GitHub's as an automation last read it. */
+export type SourceMemory = {
+  /** GitHub's time of the newest entry read: the clock here never counts. */
+  newest: number
+  /** What was dealt with, by name (github-events.ts): a commit for each pull request, and the latest others. */
+  seen: Record<string, GithubEvent["mark"]>
+}
+
 /** Which events of GitHub it dealt with. */
 export type EventMemory = {
-  /** Their keys, the latest last. */
-  seen: string[]
-  /** GitHub's time of the newest one read: the clock here never counts. */
-  newest: number
+  /** The account signed in to `gh` at the person's yes, when only that one starts it. */
+  login?: string
+  sources: Record<string, SourceMemory>
+  /** What is being started: it counts as dealt with once a run with this key is there. */
+  starting?: { key: string; events: Pick<GithubEvent, "mark" | "name" | "source">[] }
   /** Why the last look for events failed. */
   error?: string
 }
@@ -108,16 +120,17 @@ export async function changeSchedulerEntry(
   })
 }
 
-/** What a tick found; what its round and the events write meanwhile stays as it is. */
+/** What a tick found; what its round, its report and the events write meanwhile stays as it is. */
 export const writeSchedulerEntry = (
   ctx: Ctx,
   ref: FactoryRef,
   automationId: string,
   entry: StoredAutomationEntry,
 ): Promise<void> =>
-  changeSchedulerEntry(ctx, ref, automationId, ({ round, stages, opened, events }) => ({
+  changeSchedulerEntry(ctx, ref, automationId, ({ round, report, stages, opened, events }) => ({
     ...entry,
     round,
+    report,
     stages,
     opened,
     events,

@@ -49,7 +49,7 @@ function stateLine(state: LocalAutomationRuntimeState): string {
   const switched = !state.enabledLocally
     ? "off"
     : state.consentStale
-      ? "on, but the factory changed since: it waits until the person switches it on again"
+      ? "on, but it waits until the person switches it on again"
       : "on"
   const last = state.latestRun
     ? `last run ${at(state.latestRun.createdAt)} (${state.latestRun.status})`

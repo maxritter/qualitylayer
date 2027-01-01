@@ -11,10 +11,16 @@ import { filteredBy, type GithubEventName, githubEventOf, loginOf } from "./gith
 type Trigger = FactoryAutomationDef["triggers"][number]
 
 export type GithubEvent = {
+  /** The list it stands in: labels, pushes to one branch or failed checks, each of one repository. */
+  source: string
+  /** What it is there: the event's number, or the pull request's. */
+  name: string
+  /** When it happened by GitHub's clock; for a failed check the commit, since a pull request has one at a time. */
+  mark: number | string
   /** The same for the same event, whenever it is read. */
   key: string
-  /** GitHub's own time of it; null when it names none. */
-  at: number | null
+  /** GitHub's time of it, for the order. */
+  at: number
   /** What a task for it is called: numbers only, nothing anyone wrote. */
   title: string
   /** What the agent reads of it, inside the envelope only. */
@@ -23,8 +29,11 @@ export type GithubEvent = {
   pull: boolean
 }
 
-/** What a look read: `newest` is the time of the latest entry, whoever it is by. */
-export type Found = { events: GithubEvent[]; newest: number }
+/** What a look read of one source: `newest` is the time of its latest entry, whoever it is by. */
+export type Found = { source: string; events: GithubEvent[]; newest: number }
+
+/** GitHub lists some events late: two looks at one source overlap by that much. */
+export const OVERLAP_MS = 10 * 60_000
 
 /** One repository to look into: `slug` is its name on GitHub, `cwd` where `gh` runs. */
 export type Place = { cwd: string; slug: string; main: string }
@@ -34,8 +43,8 @@ type Look = {
   read: (args: readonly string[]) => Promise<unknown>
   place: Place
   people: readonly string[]
-  /** Nothing from before this moment counts. */
-  since: number
+  /** The newest entry an earlier look read there; undefined for the first look. */
+  newestOf: (source: string) => number | undefined
 }
 
 const BODY_MAX = 20_000
@@ -44,7 +53,8 @@ const PAGE = 100
 const PAGES_MAX = 10
 
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "")
-const timeOf = (value: unknown): number => Date.parse(textOf(value)) || 0
+const timeOf = (value: unknown): number => Math.max(0, Date.parse(textOf(value)) || 0)
+const latestOf = (times: readonly number[]): number => Math.max(0, ...times)
 const rowsOf = <T>(answer: unknown): T[] => (Array.isArray(answer) ? answer : [])
 
 type Person = { login?: string } | null
@@ -66,30 +76,33 @@ type IssueEvent = {
   }
 }
 
-async function issueEvents({ read, place, since }: Look): Promise<IssueEvent[]> {
+/** Back to where the last look ended; the first one reads the newest alone. */
+async function issueEvents({ read, place, newestOf }: Look, source: string): Promise<IssueEvent[]> {
   const found: IssueEvent[] = []
   for (let page = 1; page <= PAGES_MAX; page++) {
     const path = `repos/${place.slug}/issues/events?per_page=${PAGE}&page=${page}`
     const rows = rowsOf<IssueEvent>(await read(["api", path]))
     found.push(...rows)
+    const since = (newestOf(source) ?? timeOf(found[0]?.created_at)) - OVERLAP_MS
     if (rows.length < PAGE || timeOf(rows.at(-1)?.created_at) < since) break
   }
   return found
 }
 
-async function labeled(look: Look): Promise<Found> {
+async function labeled(look: Look): Promise<Found[]> {
   const labels = look.named.map((label) => label.toLowerCase())
   const wanted = (name: string) => labels.length === 0 || labels.includes(name.toLowerCase())
   const { slug } = look.place
-  const rows = await issueEvents(look)
+  const source = `label ${slug}`
+  const rows = await issueEvents(look, source)
   const events = rows.flatMap(({ id, event, actor, created_at, label, issue }) => {
     const name = textOf(label?.name)
     const counts = event === "labeled" && issue !== undefined && !issue.pull_request && wanted(name)
     if (!counts || !isOneOf(look.people, actor)) return []
+    const at = timeOf(created_at)
     return [
       {
-        key: `label ${slug} ${id}`,
-        at: timeOf(created_at),
+        ...{ source, name: String(id), mark: at, key: `${source} ${id}`, at },
         title: `Issue #${Number(issue.number)}`,
         facts: {
           event: "issue.labeled",
@@ -105,7 +118,7 @@ async function labeled(look: Look): Promise<Found> {
       },
     ]
   })
-  return { events, newest: timeOf(rows[0]?.created_at) }
+  return [{ source, events, newest: latestOf(rows.map((row) => timeOf(row.created_at))) }]
 }
 
 type Push = {
@@ -119,19 +132,20 @@ type Push = {
 }
 const CHANGES = ["push", "force_push", "pr_merge", "merge_queue_merge"]
 
-async function pushed({ read, place, people, named }: Look): Promise<Found> {
+function pushed({ read, place, people, named }: Look): Promise<Found[]> {
   const { slug, main } = place
   const branches = named.length > 0 ? named : [main]
-  const changesOf = async (branch: string) => {
+  const changesOf = async (branch: string): Promise<Found> => {
+    const source = `push ${slug} ${branch}`
     const ref = encodeURIComponent(`refs/heads/${branch}`)
     const path = `repos/${slug}/activity?ref=${ref}&per_page=${PAGE}`
     const rows = rowsOf<Push>(await read(["api", path]))
-    return rows
+    const events = rows
       .filter((row) => CHANGES.includes(row.activity_type) && isOneOf(people, row.actor))
-      .map(
-        ({ id, actor, before, after, timestamp, activity_type }): GithubEvent => ({
-          key: `push ${slug} ${id}`,
-          at: timeOf(timestamp),
+      .map(({ id, actor, before, after, timestamp, activity_type }): GithubEvent => {
+        const at = timeOf(timestamp)
+        return {
+          ...{ source, name: String(id), mark: at, key: `${source} ${id}`, at },
           title: `Push ${/^[0-9a-f]{7}/.exec(after)?.[0] ?? id}`,
           facts: {
             event: "push",
@@ -143,11 +157,11 @@ async function pushed({ read, place, people, named }: Look): Promise<Found> {
             by: actor?.login,
           },
           pull: false,
-        }),
-      )
+        }
+      })
+    return { source, events, newest: latestOf(rows.map((row) => timeOf(row.timestamp))) }
   }
-  const events = (await Promise.all(branches.map(changesOf))).flat()
-  return { events, newest: Math.max(0, ...events.map(({ at }) => at ?? 0)) }
+  return Promise.all(branches.map(changesOf))
 }
 
 type Pull = {
@@ -163,8 +177,9 @@ const PULL_FIELDS = "number,title,url,author,headRefName,headRefOid,statusCheckR
 /** `gh pr list` takes one author, and names an app its own way. */
 const authorArg = (login: string): string => login.replace(/^(.+)\[bot\]$/, "app/$1")
 
-async function checksFailed({ read, place, people }: Look): Promise<Found> {
+async function checksFailed({ read, place, people }: Look): Promise<Found[]> {
   const { slug } = place
+  const source = `checks ${slug}`
   const list = (login: string) =>
     read([
       ...["pr", "list", "--repo", slug, "--state", "open", "--author", authorArg(login)],
@@ -174,12 +189,12 @@ async function checksFailed({ read, place, people }: Look): Promise<Found> {
   const events = pulls.flatMap((pull) => {
     const failed = (pull.statusCheckRollup ?? []).filter((c) => checkOf(c).result === "failed")
     if (failed.length === 0 || !isOneOf(people, pull.author)) return []
-    // A commit status has no end, so it counts from when it was set; without any time it is new.
-    const times = failed.map((c) => timeOf(c.completedAt) || timeOf(c.startedAt))
+    const [name, mark] = [String(pull.number), pull.headRefOid]
     return [
       {
-        key: `checks ${slug} ${pull.number} ${pull.headRefOid}`,
-        at: times.includes(0) ? null : Math.max(...times),
+        ...{ source, name, mark, key: `${source} ${name} ${mark}` },
+        // A commit status has no end, so the time it was set stands for it.
+        at: latestOf(failed.map((c) => timeOf(c.completedAt) || timeOf(c.startedAt))),
         title: `PR #${Number(pull.number)}`,
         facts: {
           event: "pull_request.checks_failed",
@@ -196,10 +211,10 @@ async function checksFailed({ read, place, people }: Look): Promise<Found> {
       },
     ]
   })
-  return { events, newest: 0 }
+  return [{ source, events, newest: 0 }]
 }
 
-const READERS: Record<GithubEventName, (look: Look) => Promise<Found>> = {
+const READERS: Record<GithubEventName, (look: Look) => Promise<Found[]>> = {
   "issue.labeled": labeled,
   push: pushed,
   "pull_request.checks_failed": checksFailed,
@@ -238,21 +253,19 @@ export async function placeOnGithub(ctx: Ctx, cwd: string, named?: string): Prom
   return { cwd, slug, main: textOf(view.defaultBranchRef?.name) || "main" }
 }
 
-/** Everything the triggers listen for in these places since then, each event once, the oldest first. */
+/** What the triggers listen for in these places, each source once and each event once in it. */
 export async function readGithubEvents(
   ctx: Ctx,
   {
     triggers,
     places,
-    people,
-    since,
-  }: {
+    ...look
+  }: Pick<Look, "newestOf" | "people"> & {
     triggers: readonly Trigger[]
     places: readonly Place[]
-    people: readonly string[]
-    since: number
   },
-): Promise<Found> {
+): Promise<Found[]> {
+  const people = look.people.map(loginOf)
   const reads = places.flatMap((place) =>
     triggers.flatMap((trigger) => {
       const event = githubEventOf(trigger)
@@ -260,13 +273,18 @@ export async function readGithubEvents(
       if (event === null || named === null) return []
       const read = (args: readonly string[]) =>
         ghJson(ctx, place.cwd, args, `events of ${place.slug}`)
-      return [READERS[event]({ read, place, named, people: people.map(loginOf), since })]
+      return [READERS[event]({ ...look, people, read, place, named })]
     }),
   )
-  const found = await Promise.all(reads)
-  const events = new Map(found.flatMap((each) => each.events).map((event) => [event.key, event]))
-  return {
-    events: [...events.values()].sort((a, b) => (a.at ?? 0) - (b.at ?? 0)),
-    newest: Math.max(0, ...found.map(({ newest }) => newest)),
+  const sources = new Map<string, Found>()
+  for (const { source, events, newest } of (await Promise.all(reads)).flat()) {
+    const before = sources.get(source)
+    const each = new Map([...(before?.events ?? []), ...events].map((event) => [event.key, event]))
+    sources.set(source, {
+      source,
+      events: [...each.values()],
+      newest: latestOf([before?.newest ?? 0, newest]),
+    })
   }
+  return [...sources.values()]
 }

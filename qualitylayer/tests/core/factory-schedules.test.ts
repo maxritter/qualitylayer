@@ -50,6 +50,26 @@ test("schedules follow the factory's clock: a skipped time comes at the next mom
     dueSlots({ ...slept, missed, lastWatermarkUtcMs: now, nowMs: now - 2 * HOUR }),
   ).toMatchObject({ shouldFire: false, clockRollback: true })
 
+  // Ten days, and most of a year: a rare schedule is still caught up, and a busy one counts its last week.
+  const longSleep = (crons: string[], last: string, until: string) => {
+    const [lastWatermarkUtcMs, nowMs] = [Date.parse(last), Date.parse(until)]
+    const due = dueSlots({
+      schedules: { crons, timezone: "UTC" },
+      ...{ missed, lastWatermarkUtcMs, nowMs },
+    })
+    return [iso(due.dueSlotUtcMs), due.coalescedCount]
+  }
+  const [jan, feb] = ["2027-01-31T23:59Z", "2027-02-10T00:00Z"]
+  expect(longSleep(["@monthly"], jan, feb)).toEqual(["2027-02-01T00:00", 0])
+  expect(longSleep(["@yearly"], "2026-12-31T00:00Z", "2027-12-01T00:00Z")).toEqual([
+    "2027-01-01T00:00",
+    0,
+  ])
+  expect(longSleep(["* * * 1 *"], "2027-01-01T00:00Z", "2027-12-01T00:00Z")[0]).toBe(
+    "2027-01-31T23:59",
+  )
+  expect(longSleep(["@monthly"], "2027-02-01T00:00Z", feb)).toEqual([null, 0])
+
   const from = Date.parse("2027-01-01T00:00Z")
   expect(iso(nextOccurrence("0 0 29 2 *", "UTC", from))).toBe("2028-02-29T00:00")
   expect(iso(nextOccurrence("0 0 */2 * 1", "UTC", from))).toBe("2027-01-11T00:00")

@@ -1335,7 +1335,7 @@ window.FACTORIES = [
     "name": "Result",
     "surface": "verify",
     "kind": "stop",
-    "ask": "Review what somebody could do today, the line that lets them, and the fix.",
+    "ask": "Review where a check is missing, what it lets through, and the fix.",
     "rows": [],
     "always": [],
     "back": [

@@ -11,11 +11,10 @@ import type {
 } from "../../factory-contracts.ts"
 import { given } from "../factory/document-values.ts"
 import { ownValue } from "../own-value.ts"
+import { isOther, noteGithub, startsByLogin } from "./automation-events.ts"
 import { detectAutomationOverlap, onlyReports } from "./automation-overlap.ts"
 import { readAutomationRuns } from "./automation-runs.ts"
-import { schedulesOf } from "./automation-tick.ts"
-import { nextSlot } from "./due-slots.ts"
-import { githubEventOf } from "./github-event-names.ts"
+import { nextSlot, schedulesOf } from "./due-slots.ts"
 import { signedInLogin } from "./github-events.ts"
 import {
   type LocalAutomationToggleRecord,
@@ -27,7 +26,7 @@ import { openChange } from "./open-change.ts"
 import { dropLeftCopies, holdingCopies } from "./round-copies.ts"
 import { freeze } from "./round-frozen.ts"
 import { entryKey, readSchedulerState, type StoredAutomationEntry } from "./scheduler-state.ts"
-import { triggerRows } from "./trigger-rows.ts"
+import { type Login, triggerRows } from "./trigger-rows.ts"
 
 /** A factory as one checkout holds it now; `definitionDigest` is the digest of its own files. */
 export type FactoryAtCheckout = {
@@ -48,23 +47,12 @@ function effectiveOutcome(
   return last ?? "idle"
 }
 
-/** Whether anyone but the person signed in to `gh` is left out of its events. */
-const asksForLogin = ({ from, triggers }: FactoryAutomationDef): boolean =>
-  from === undefined && triggers.some((trigger) => githubEventOf(trigger) !== null)
+type WhenInput = Pick<FactoryAtCheckout, "spec"> & { enabled: boolean; login: Login }
 
 /** Its schedules and events here, and when the next one is due; null while it is switched off. */
-async function whenOf(
-  ctx: Ctx,
-  auto: FactoryAutomationDef,
-  {
-    checkoutRoot,
-    spec,
-    enabled,
-  }: Pick<FactoryAtCheckout, "checkoutRoot" | "spec"> & { enabled: boolean },
-) {
+function whenOf(ctx: Ctx, auto: FactoryAutomationDef, { spec, enabled, login }: WhenInput) {
   const now = ctx.clock.now()
   const { timezone = "UTC" } = spec
-  const login = asksForLogin(auto) ? await signedInLogin(ctx, checkoutRoot, true) : undefined
   const schedules = schedulesOf(auto, timezone)
   return {
     timezone,
@@ -73,25 +61,23 @@ async function whenOf(
   }
 }
 
-/** The switch as this computer holds it, and whether the person's yes was for an earlier definition. */
-function consentOf(
+/** Why the person's yes no longer covers what would run now; null while it does, or while it is off. */
+function staleWords(
   local: LocalAutomationToggleRecord | null,
   { spec, definitionDigest }: Pick<FactoryAtCheckout, "definitionDigest" | "spec">,
-) {
-  const enabledLocally = local?.enabledLocally === true
-  const consentedDefinitionDigest = local?.consentedDefinitionDigest ?? null
-  return {
-    enabledLocally,
-    consentedDefinitionDigest,
-    consentStale:
-      enabledLocally &&
-      (consentedDefinitionDigest !== definitionDigest ||
-        (spec.background === true && !local.frozen)),
-  }
+  { login, atYes }: { login: Login; atYes: string | undefined },
+): string | null {
+  if (!local?.enabledLocally) return null
+  if (isOther(login, atYes))
+    return `gh is signed in as ${login} now, and your yes was for what ${atYes} does.`
+  const covered =
+    local.consentedDefinitionDigest === definitionDigest &&
+    (spec.background !== true || local.frozen !== undefined)
+  return covered ? null : "The factory changed since your yes."
 }
 
-function countersOf(stored: StoredAutomationEntry | undefined) {
-  const errors = [stored?.events?.error, stored?.lastError].filter(Boolean)
+function countersOf(stored: StoredAutomationEntry | undefined, stale: string | null) {
+  const errors = [stale, stored?.events?.error, stored?.lastError].filter(Boolean)
   return {
     noOpCountSinceLastDispatch: stored?.noOpCountSinceLastDispatch ?? 0,
     missedTicksCoalesced: stored?.missedTicksCoalesced ?? 0,
@@ -118,7 +104,16 @@ export async function listAutomationRuntimeStates(
   for (const auto of Object.values(spec.automations)) {
     const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, auto.id)
     const stored = schedulerState.entries[entryKey(ref, auto.id)]
-    const consent = consentOf(local, { spec, definitionDigest })
+    const login = startsByLogin({ automation: auto })
+      ? await signedInLogin(ctx, checkoutRoot, true)
+      : undefined
+    const atYes = stored?.events?.login
+    const stale = staleWords(local, { spec, definitionDigest }, { login, atYes })
+    const consent = {
+      enabledLocally: local?.enabledLocally === true,
+      consentedDefinitionDigest: local?.consentedDefinitionDigest ?? null,
+      consentStale: stale !== null,
+    }
     const reports = !spec.background && onlyReports(auto, spec)
     const overlapWarning = reports
       ? undefined
@@ -129,7 +124,7 @@ export async function listAutomationRuntimeStates(
       latestRun: runs.find((run) => isRunOf(run, ref, auto.id)),
       ...consent,
       hostRunning,
-      ...(await whenOf(ctx, auto, { checkoutRoot, spec, enabled: consent.enabledLocally })),
+      ...whenOf(ctx, auto, { spec, enabled: consent.enabledLocally, login }),
       ...given({
         waitsFor:
           stored && consent.enabledLocally && schedulesOf(auto)
@@ -141,7 +136,7 @@ export async function listAutomationRuntimeStates(
         { ...consent, overlapWarning },
         stored?.events?.error ? "failed" : stored?.lastOutcome,
       ),
-      ...countersOf(stored),
+      ...countersOf(stored, stale),
       ...(overlapWarning ? { overlapWarning } : {}),
     })
   }
@@ -150,7 +145,8 @@ export async function listAutomationRuntimeStates(
 
 /**
  * Switches one automation here. The person's yes holds for exactly the factory as it is now, and the
- * commands of one that acts by itself run in a copy of the repository made at that moment.
+ * commands of one that acts by itself run in a copy of the repository made at that moment. Refused when
+ * it listens to GitHub and that cannot be read: nobody could say what came before the yes.
  */
 export async function setAutomationLocallyEnabled(
   ctx: Ctx,
@@ -158,7 +154,8 @@ export async function setAutomationLocallyEnabled(
   { automationId, enabled }: { automationId: string; enabled: boolean },
 ): Promise<LocalAutomationRuntimeState | null> {
   const { ref, checkoutRoot, spec, definitionDigest } = factory
-  if (!ownValue(spec.automations, automationId)) return null
+  const automation = ownValue(spec.automations, automationId)
+  if (!automation) return null
   const trigger = { ref, checkoutRoot, automationId }
   const write = async (frozen?: FrozenCopy) =>
     setLocalAutomationRecord(ctx, ref, ref.factoryId, automationId, {
@@ -169,6 +166,7 @@ export async function setAutomationLocallyEnabled(
       // Switched on again later, it is shown again first.
       shown: undefined,
     })
+  if (enabled) await noteGithub(ctx, { ref, checkoutRoot, automation, definitionDigest, spec })
   if (enabled && spec.background)
     await holdingCopies(ctx, ref.projectId, async () => write(await freeze(ctx, trigger)))
   else await write()

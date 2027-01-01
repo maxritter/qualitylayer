@@ -142,6 +142,16 @@ function standing(...[task, view, idle]: Parameters<typeof standsWords>): Fact[]
   return [{ key: "stands", words: line.charAt(0).toUpperCase() + line.slice(1), title }]
 }
 
+/** What was asked stands over the first step, where nothing else says yet what this is about. */
+function askedFor(task: TaskDetail, view: StageView, document: StepDocument | null) {
+  const plan = view.surface === "plan" ? planPreparation(task, document) : undefined
+  const first = task.factoryRun?.pinnedSpec.blueprint.stageOrder[0] === view.key
+  return {
+    preparing: plan !== undefined,
+    asked: plan?.request ?? (first ? task.request : undefined),
+  }
+}
+
 export function StagePage(props: StagePageProps): ReactElement {
   const { task, view, document, sections, host, live, api, reload } = props
   const root = useRef<HTMLDivElement | null>(null)
@@ -154,11 +164,8 @@ export function StagePage(props: StagePageProps): ReactElement {
   const closed = task.archived || task.stage === "shipped" || task.stage === "abandoned"
   const decided = decidedRows(task, live !== undefined && !closed && !approvesOutside(task))
   useSelectionMark(root, closed || view.body !== "list" ? undefined : live)
-  const preparing = view.surface === "plan" ? planPreparation(task, document) : undefined
-  // What was asked stands over the first step, where nothing else says yet what this is about.
-  const first = task.factoryRun?.pinnedSpec.blueprint.stageOrder[0] === view.key
-  const asked = preparing?.request ?? (first ? task.request : undefined)
-  const markdown = markdownOf(props, text, preparing !== undefined)
+  const { preparing, asked } = askedFor(task, view, document)
+  const markdown = markdownOf(props, text, preparing)
   const tools = (shown: ShownPage | null, draw: DrawTools) => (
     <StopTools
       shown={shown}

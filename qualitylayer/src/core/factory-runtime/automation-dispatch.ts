@@ -34,9 +34,6 @@ export type Dispatched = { task: string; run: string }
 /** Why nothing starts for now, though nothing is wrong: the trigger waits instead of failing. */
 export class HeldBack extends Error {}
 
-/** A start that failed once its task was there: what it was for counts as taken up. */
-export class StartedInPart extends Error {}
-
 /** The factory as it is now, pinned for the task an automation starts, and the checkout it starts in. */
 export async function pinnedLaunch(ctx: Ctx, input: Parameters<InboundDispatchCallback>[0]) {
   if (!input.checkoutRoot) {

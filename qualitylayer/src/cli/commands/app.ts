@@ -50,7 +50,7 @@ async function status(ctx: Ctx): Promise<Result<unknown>> {
     setting: planned.setting,
     fellBack: fell !== null,
     awake,
-    message: `The QualityLayer App's server listens on port ${lock.port} (${cockpitUrl(lock)}).${why === null ? "" : ` ${why} Your setting stays ${planned.setting}.`}`,
+    message: `The QualityLayer App's server listens on port ${lock.port} (${cockpitUrl(lock)}).${why === null ? "" : ` ${why} Your setting stays ${planned.setting}.`} ${awake.on ? "It keeps this computer awake" : "This computer may sleep"}: ${awake.reason}`,
   })
 }
 

@@ -129,11 +129,10 @@ function Workspace({
   const { newer } = fresh
   const notes = useMemo(() => {
     const paths = shown.files.map((file) => file.path)
-    return [
-      ...findingNotes(findingsFor(shown, latest, newer) ?? []),
-      ...commentNotes(task),
-      ...draftedNotes(task, paths),
-    ]
+    // Once a review has drafted its comments, they say what its readers noted, and say it once.
+    const drafted = draftedNotes(task, paths)
+    const found = drafted.length > 0 ? [] : (findingsFor(shown, latest, newer) ?? [])
+    return [...findingNotes(found), ...commentNotes(task), ...drafted]
   }, [shown, latest, newer, task])
   const range = shown.changeScope?.range
   const settled = () => {

@@ -44,10 +44,10 @@ blueprint:
       displayName: Result
       worker: lead
       prompt: { file: stages/verify.md }
-      outputs: What somebody could do today, or that nothing was found.
+      outputs: Where a check is missing today, or that none is.
       gates:
         final:
-          prompt: Review what somebody could do today, the line that lets them, and the fix.
+          prompt: Review where a check is missing, what it lets through, and the fix.
           outputs: Approve the report, or ask for another look.
           x-qualitylayer: { kind: approve, final: true }
       to:

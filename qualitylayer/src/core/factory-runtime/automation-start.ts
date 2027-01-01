@@ -8,13 +8,13 @@ import type {
   FactorySpec,
   LocalAutomationRuntimeState,
 } from "../../factory-contracts.ts"
+import { pidDomain, procStart } from "../process-info.ts"
 import { collectDeltas } from "./automation-deltas.ts"
 import {
   dispatchInboundAutomationTask,
   type InboundDispatchCallback,
-  StartedInPart,
 } from "./automation-dispatch.ts"
-import { type Heard, newEvents, takeUp } from "./automation-events.ts"
+import { newEvents, noteSpent, noteStart } from "./automation-events.ts"
 import { onlyReports } from "./automation-overlap.ts"
 import { executeRunLog, type HeadlessRunner } from "./automation-runs.ts"
 import type { DueSlots } from "./due-slots.ts"
@@ -29,7 +29,11 @@ import { claimPrEffect, updatePrEffectState } from "./pr-effect-ledger.ts"
 import { frozenPlace } from "./round-frozen.ts"
 import { openWork } from "./round-work.ts"
 import { timeWords } from "./schedule-words.ts"
-import type { StoredAutomationEntry } from "./scheduler-state.ts"
+import {
+  changeSchedulerEntry,
+  type ProcessAtWork,
+  type StoredAutomationEntry,
+} from "./scheduler-state.ts"
 import { wrapUntrustedInboundEvent } from "./untrusted-event.ts"
 
 /** How a start ended: heads are the new PR cursors, absent when the ones before it stand. */
@@ -152,17 +156,34 @@ async function dispatchItems(
   return { outcome: dispatched ? "dispatched" : "no-op", dispatched, heads }
 }
 
-/** One report under Runs: `reported` when it was written; a run held back or failed keeps the old cursors. */
+const markReport = (ctx: Ctx, { ref, automation }: TickInput, report?: ProcessAtWork) =>
+  changeSchedulerEntry(ctx, ref, automation.id, (kept) => ({ ...kept, report }))
+
+/**
+ * One report under Runs: `reported` when it was written. `read` is called once an agent starts on it, and
+ * from then on it is spent: one that failed is not written again every minute, only at its next time.
+ */
 async function reportUnderRuns(
-  { ctx, input }: Tick,
+  { ctx, input, slot }: Tick,
   items: PrDeltaItem[],
   envelope: string,
   reported: Ending,
+  read: () => Promise<void> = async () => {},
 ): Promise<Ending> {
-  const { status, title, runId } = await executeRunLog(ctx, input, items, envelope)
-  return status === "paused" || status === "failed"
-    ? { outcome: status, lastError: title, run: runId }
-    : { ...reported, run: runId }
+  const { pid } = process
+  let wasRead = false
+  await markReport(ctx, input, { pid, procStart: procStart(pid), pidDomain: pidDomain() })
+  try {
+    const { status, title, runId } = await executeRunLog(ctx, input, items, envelope, async () => {
+      wasRead = true
+      await read()
+    })
+    if (status !== "paused" && status !== "failed") return { ...reported, run: runId }
+    const heads = wasRead && slot === null ? reported.heads : undefined
+    return { outcome: status, lastError: title, run: runId, heads }
+  } finally {
+    await markReport(ctx, input)
+  }
 }
 
 /** One round for whatever is new; nothing new starts nothing and asks no model. */
@@ -237,15 +258,14 @@ export async function startDue(tick: Tick): Promise<Ending> {
 const started = (ending: Ending): boolean => (ending.dispatched ?? 0) > 0
 
 /** One report or one round for all of them. */
-function startOnce(tick: Tick, events: readonly GithubEvent[]): Promise<Ending> {
+function startOnce(tick: Tick, eventKey: string, events: readonly GithubEvent[]): Promise<Ending> {
   const factsOf = (pull: boolean) =>
     events.filter((each) => each.pull === pull).map(({ facts }) => facts)
-  const eventKey = events.map(({ key }) => key).join(", ")
   // A round may act on the pull requests under `items`.
   const envelope = wrapUntrustedInboundEvent({ items: factsOf(true), events: factsOf(false) })
   const ending: Ending = { outcome: "dispatched", dispatched: 1 }
   return reportsOnly(tick.input)
-    ? reportUnderRuns(tick, [], envelope, ending)
+    ? reportUnderRuns(tick, [], envelope, ending, () => noteSpent(tick.ctx, tick.input))
     : roundOf(tick, true, {
         eventKey,
         untrustedEnvelope: envelope,
@@ -254,37 +274,32 @@ function startOnce(tick: Tick, events: readonly GithubEvent[]): Promise<Ending> 
       })
 }
 
-/** Starts for events written down as dealt with; one that came to nothing counts as new again. */
-async function startHeard(tick: Tick, heard: Heard, start: () => Promise<Ending>): Promise<Ending> {
-  const giveBack = await takeUp(tick.ctx, tick.input, heard)
-  try {
-    const ending = await start()
-    if (!started(ending) && ending.outcome !== "no-op") await giveBack()
-    return ending
-  } catch (error) {
-    if (!(error instanceof StartedInPart)) await giveBack()
-    throw error
-  }
+/** Starts for events under one key. One that did not work out is settled by the next look. */
+async function startHeard(
+  { ctx, input }: Tick,
+  events: readonly GithubEvent[],
+  start: (eventKey: string) => Promise<Ending>,
+): Promise<Ending> {
+  const eventKey = events.map(({ key }) => key).join(", ")
+  await noteStart(ctx, input, eventKey, events)
+  const ending = await start(eventKey)
+  if (started(ending) || ending.outcome === "no-op") await noteSpent(ctx, input)
+  return ending
 }
 
 /** What is new on GitHub starts one round or one report, or a task for each event; null: nothing is. */
-export async function startForEvents(tick: Tick, enabledAt: number): Promise<Ending | null> {
+export async function startForEvents(tick: Tick): Promise<Ending | null> {
   const { ctx, input, prev } = tick
-  const heard = await newEvents(ctx, input, { enabledAt, before: prev.events })
-  const { fresh, standing, newest } = heard
+  const fresh = await newEvents(ctx, input, prev.events)
   if (fresh.length === 0) return null
   if (startsRound(input) || reportsOnly(input))
-    return startHeard(tick, heard, () => startOnce(tick, fresh))
-  let dispatched = 0
-  for (const event of fresh) {
-    const { key, title, facts, at } = event
-    // The next ones are still to come: as far as this one, the look is done.
-    const one = { fresh: [event], standing, newest: event === fresh.at(-1) ? newest : (at ?? 0) }
-    await startHeard(tick, one, async () => {
-      const untrustedEnvelope = wrapUntrustedInboundEvent(facts)
-      await dispatcherOf(tick)({ eventKey: key, title, untrustedEnvelope })
-      return { outcome: "dispatched", dispatched: ++dispatched }
+    return startHeard(tick, fresh, (eventKey) => startOnce(tick, eventKey, fresh))
+  const ending: Ending = { outcome: "dispatched", dispatched: fresh.length }
+  for (const event of fresh)
+    await startHeard(tick, [event], async (eventKey) => {
+      const untrustedEnvelope = wrapUntrustedInboundEvent(event.facts)
+      await dispatcherOf(tick)({ eventKey, title: event.title, untrustedEnvelope })
+      return ending
     })
-  }
-  return { outcome: "dispatched", dispatched }
+  return ending
 }

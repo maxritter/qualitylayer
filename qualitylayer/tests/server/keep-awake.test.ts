@@ -5,11 +5,14 @@ import { expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { appCmd } from "../../src/cli/commands/app.ts"
 import { writeConfig } from "../../src/core/config.ts"
 import { holdRound } from "../../src/core/factory-runtime/round-end.ts"
+import { changeSchedulerEntry } from "../../src/core/factory-runtime/scheduler-state.ts"
 import { pidAlive } from "../../src/core/self.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { awakeNow, startKeepAwake } from "../../src/server/keep-awake.ts"
+import { writeLock } from "../../src/server/lock.ts"
 import { Hub } from "../../src/server/watch.ts"
 
 /** Stays until it is ended, as caffeinate does. */
@@ -47,6 +50,29 @@ test("caffeinate runs while an agent works, and only then", async () => {
     await holdRound(ctx, trigger, undefined)
     expect(await says("No agent works.")).toEqual({ on: false, caffeinate: null })
     await ended(first.caffeinate)
+
+    // A report's agent counts like a round.
+    const report = (by?: { pid: number }) =>
+      changeSchedulerEntry(ctx, trigger.ref, trigger.automationId, (kept) => ({
+        ...kept,
+        report: by,
+      }))
+    await report({ pid: process.pid })
+    expect((await says("The factory nightly writes a report.")).on).toBe(true)
+    const lock = {
+      pid: process.pid,
+      port: 1,
+      token: "",
+      started: 0,
+      version: "1",
+      build: "",
+      exe: "",
+    }
+    await writeLock(ctx, lock)
+    const status = await appCmd(ctx, ["status"])
+    const said = (status.ok ? status.data : null) as { awake: { reason: string }; message: string }
+    expect(said.message).toContain(said.awake.reason)
+    await report()
 
     await begin()
     const second = await says(works)

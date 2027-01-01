@@ -280,11 +280,13 @@ function askQuestions(
   }
 }
 
+/** Runs the agent and keeps its report; `begins` is called right before the agent starts. */
 export async function executeRunLog(
   ctx: Ctx,
   input: RunLogInput,
   items: PrDeltaItem[],
   envelope: string,
+  begins: () => Promise<void> = async () => {},
 ) {
   let page: string | undefined
   const def = input.automation
@@ -302,7 +304,11 @@ export async function executeRunLog(
         envelope,
       ].join("\n")
       const timeout = Math.min(600, Math.max(1, def.timeoutSeconds ?? 300)) * 1000
-      const runner = input.runner ?? localHeadlessRunner(ctx)
+      const work = input.runner ?? localHeadlessRunner(ctx)
+      const runner: HeadlessRunner = async (given) => {
+        await begins()
+        return work(given)
+      }
       const result = await isolatedTick(ctx, input.checkoutRoot, runner, { prompt, items, timeout })
       record.title = result.summary.slice(0, 2000)
       askAboutMoves(def, items, result.actions ?? [], asked)

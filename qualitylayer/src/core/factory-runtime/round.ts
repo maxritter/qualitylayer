@@ -18,7 +18,6 @@ import {
   type Dispatched,
   type InboundDispatchCallback,
   pinnedLaunch,
-  StartedInPart,
 } from "./automation-dispatch.ts"
 import { roundFile, runIsOver } from "./background.ts"
 import { consentEnded } from "./enabled-automations.ts"
@@ -118,7 +117,7 @@ export async function startRound(
       )
   } catch (error) {
     await endRound(repoCtx, task, plan, `It could not start: ${wordsOf(error)}`)
-    throw new StartedInPart(wordsOf(error))
+    throw error
   }
   return { task: task.slug, run: factoryRun.runId }
 }

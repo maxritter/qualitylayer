@@ -108,19 +108,25 @@ function standingWords(life: PullRequestLife): string | null {
 }
 
 /** What is left once the pull request is there; where it stands says the task's first row. */
-function leftWords(task: TaskDetail, url: string): string {
+function leftWords(task: TaskDetail, url: string, watched: boolean): string {
   if (requestLacksChange(task)) return "The approved change is not in the pull request yet"
   if (pushWaits(task)) return "Newer commits are not in the pull request yet"
-  return url === "" ? "Finished" : `Finished. Review and merge it on ${forgeNameOf(url)}`
+  if (url === "") return "Finished"
+  const forge = forgeNameOf(url)
+  return watched
+    ? `Review it on ${forge} while its checks run`
+    : `Finished. Review and merge it on ${forge}`
 }
 
-function Stands({ life: { url }, task }: { life: PullRequestLife; task: TaskDetail }) {
+type Standing = { life: PullRequestLife; task: TaskDetail; watched: boolean }
+
+function Stands({ life: { url }, task, watched }: Standing) {
   return (
     <header className="pr-stands">
       <span className="bp-mark" aria-hidden="true">
         <GitPullRequestIcon size={18} />
       </span>
-      <h2>{leftWords(task, url)}</h2>
+      <h2>{leftWords(task, url, watched)}</h2>
     </header>
   )
 }
@@ -164,7 +170,9 @@ function Request({
   const holdLine = <HoldLine life={life} hold={asks && !life.hold ? undefined : hold} />
   return (
     <div className="pr-one" data-testid="pull-request-list">
-      {life.state === "open" && !asks ? <Stands life={life} task={task} /> : null}
+      {life.state === "open" && !asks ? (
+        <Stands life={life} task={task} watched={open.some(({ state }) => state === "working")} />
+      ) : null}
       {life.hold ? holdLine : null}
       {words === null ? null : (
         <p className="sl-empty" data-testid="pull-request-standing">

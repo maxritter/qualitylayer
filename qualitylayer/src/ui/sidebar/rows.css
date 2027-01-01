@@ -62,7 +62,8 @@
 /* Another factory than Standard: its mark and name, the first to give way when the line is short. */
 .tmeta > .tm-fac {
   display: inline-flex;
-  flex: 0 1000 auto;
+  /* So far ahead of the step that the step loses nothing: a hundredth of a pixel already cuts its name. */
+  flex: 0 1000000 auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 3px;

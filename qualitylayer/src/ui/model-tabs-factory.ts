@@ -66,25 +66,33 @@ function attemptTone(
   return executing ? { tone: "live", state: "running" } : { tone: "todo", state: "" }
 }
 
+/** How each stage stands: passed by on a shorter way, to be done again after one was sent back, or as it ended. */
+function tonesOf(run: ResolvedFactoryRun): (stageId: string) => AttemptTone {
+  const { stageOrder } = run.pinnedSpec.blueprint
+  const latest = new Map(run.attempts.map((attempt) => [attempt.stageId, attempt]))
+  const furthest = stageOrder.findLastIndex((stageId) => latest.has(stageId))
+  const now = stageOrder.indexOf(run.executingStageId ?? "")
+  return (stageId) => {
+    const at = stageOrder.indexOf(stageId)
+    const attempt = latest.get(stageId)
+    if (attempt === undefined && at !== now && at < furthest) return ATTEMPT_TONES.skipped
+    // Sent back, the work comes through here once more: an earlier round's result is no result yet.
+    const again = now !== -1 && at > now
+    return attemptTone(again ? undefined : attempt, at === now, run.pinnedSpec)
+  }
+}
+
 export function buildFactoryStageTabs(task: TaskDetail, run: ResolvedFactoryRun): StageTab[] {
   const { stages, stageOrder } = run.pinnedSpec.blueprint
-  const reached = new Set(run.attempts.map(({ stageId }) => stageId))
-  const furthest = stageOrder.findLastIndex((stageId) => reached.has(stageId))
-  const now = stageOrder.indexOf(run.executingStageId ?? "")
-  return stageOrder.flatMap((stageId, at): StageTab[] => {
+  const toneOf = tonesOf(run)
+  return stageOrder.flatMap((stageId): StageTab[] => {
     const stage = stages[stageId]
     if (!stage) return []
-    const latest = run.attempts.filter((a) => a.stageId === stageId).at(-1)
+    const latest = run.attempts.findLast((a) => a.stageId === stageId)
     const executing = run.executingStageId === stageId
-    // The work went past it on a shorter way.
-    const passedBy = latest === undefined && !executing && at < furthest
-    // Sent back, the work comes through here once more: an earlier round's result is no result yet.
-    const again = now !== -1 && at > now && latest !== undefined
-    const { tone, state, skipped } = passedBy
-      ? ATTEMPT_TONES.skipped
-      : attemptTone(again ? undefined : latest, executing, run.pinnedSpec)
+    const { tone, state, skipped } = toneOf(stageId)
     const hasHumanGate = stage.gateOrder.length > 0
-    const round = latest?.visit
+    const round = latest?.visit ?? 1
     return [
       {
         ...makeStageTab({
@@ -98,7 +106,7 @@ export function buildFactoryStageTabs(task: TaskDetail, run: ResolvedFactoryRun)
         }),
         stageId,
         ...(latest ? { attemptId: latest.attemptId } : {}),
-        ...(round !== undefined && round > 1 ? { round } : {}),
+        ...(round > 1 ? { round } : {}),
         ...(executing ? { executing: true } : {}),
         ...(hasHumanGate ? { hasHumanGate: true } : {}),
         ...(skipped ? { skipped: true } : {}),

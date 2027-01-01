@@ -7,7 +7,7 @@ import { finalStop } from "../stop/stops.ts"
 import type { Task } from "../task/store.ts"
 import { leftNow } from "./left-open.ts"
 import { missingItems, openComments, openPoints } from "./missing.ts"
-import { pageToDraw } from "./page-to-draw.ts"
+import { pageOfNothing, pageToDraw } from "./page-to-draw.ts"
 import type { Proven } from "./proof.ts"
 import { missingReply, reviewReply, waitingReply } from "./replies.ts"
 import { readersNow, review } from "./reviewers.ts"
@@ -20,12 +20,12 @@ export type At = { task: Task; options: DoneOptions; proven?: Proven }
 /** One step of `done`: its reply ends the call; null goes on to the next. */
 export type Step = (ctx: Ctx, at: At) => Promise<Result<DoneReply> | null>
 
-/** The result's page where it is broken or older than the code; nothing without one. */
+/** The result's page where it is broken or older than the code, or missing where it is all there is to read. */
 async function pageItem(ctx: Ctx, task: Task): Promise<MissingItem[]> {
+  if ((await leftNow(ctx, task)).has("page")) return []
   const page = await notedPage(ctx, task, await finalStop(ctx, task), { agentOnly: true })
-  return page === null || page.words === "" || (await leftNow(ctx, task)).has("page")
-    ? []
-    : [{ id: "page", what: page.words, leave: true }]
+  const what = page?.words || (await pageOfNothing(ctx, task))
+  return what === "" ? [] : [{ id: "page", what, leave: true }]
 }
 
 /**

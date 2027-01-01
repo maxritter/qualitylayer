@@ -4,7 +4,7 @@ import type { Ctx } from "../../ctx.ts"
 import type { FactoryAutomationDef, LocalAutomationRuntimeState } from "../../factory-contracts.ts"
 import { WorkflowStateBusy } from "../lock-busy.ts"
 import { HeldBack } from "./automation-dispatch.ts"
-import { listensToGithub } from "./automation-events.ts"
+import { listensToGithub, otherAccount } from "./automation-events.ts"
 import { detectAutomationOverlap } from "./automation-overlap.ts"
 import {
   type Ending,
@@ -16,16 +16,13 @@ import {
   type Tick,
   type TickInput,
 } from "./automation-start.ts"
-import { type DueSlots, dueSlots, type Schedules } from "./due-slots.ts"
-import {
-  type LocalAutomationToggleRecord,
-  readLocalAutomationRecord,
-  setLocalAutomationRecord,
-} from "./local-state.ts"
+import { type DueSlots, dueSlots, schedulesOf } from "./due-slots.ts"
+import { type LocalAutomationToggleRecord, readLocalAutomationRecord } from "./local-state.ts"
 import { openChange } from "./open-change.ts"
 import { inboundSchedulerStatePath } from "./paths.ts"
 import { sha256Text } from "./pin-record.ts"
 import {
+  changeSchedulerEntry,
   entryKey,
   neverTicked,
   readSchedulerEntry,
@@ -70,14 +67,16 @@ export async function tickAutomationOnce(ctx: Ctx, input: TickInput): Promise<Ti
   return ticked ?? { outcome: "suppressed-overlap", dispatched: 0, coalescedCount: 0 }
 }
 
-/** Why a switched-on automation does not run: its consent is for an earlier definition, or another watcher is at work. */
+/** Why a switched-on automation does not run: its consent is for an earlier definition or another account, or another watcher is at work. */
 async function refusalOf(
   ctx: Ctx,
   input: TickInput,
   local: LocalAutomationToggleRecord,
+  login: string | undefined,
 ): Promise<"blocked-consent" | "suppressed-overlap" | null> {
   if (local.consentedDefinitionDigest !== input.definitionDigest) return "blocked-consent"
   if (startsRound(input) && !local.frozen) return "blocked-consent"
+  if (await otherAccount(ctx, input, login)) return "blocked-consent"
   if (reportsOnly(input)) return null
   const overlap = await detectAutomationOverlap(
     ctx,
@@ -86,14 +85,6 @@ async function refusalOf(
     local.overlapResolution,
   )
   return overlap?.resolution === "keep-existing" ? "suppressed-overlap" : null
-}
-
-export const schedulesOf = (
-  { triggers }: FactoryAutomationDef,
-  timezone = "UTC",
-): Schedules | null => {
-  const crons = triggers.flatMap(({ schedule }) => (schedule ? [schedule.cron] : []))
-  return crons.length > 0 ? { crons, timezone } : null
 }
 
 /** What its schedules say about now, with a slot that waited; null when it has none. */
@@ -156,6 +147,14 @@ async function finishNotDue(tick: Tick, left: StoredAutomationEntry): Promise<Ti
   return { outcome: "no-op", dispatched: 0, coalescedCount: slot?.coalescedCount ?? 0 }
 }
 
+/** Only one works for a trigger at a time, so a report still marked now lost its process. */
+const closeReport = (ctx: Ctx, { ref, automation }: TickInput): Promise<void> =>
+  changeSchedulerEntry(ctx, ref, automation.id, ({ report: _ended, ...kept }) => ({
+    ...kept,
+    lastOutcome: "failed",
+    lastError: "Its process ended before the report was written.",
+  }))
+
 /** What the automation remembers, and whether its round is still at work; a dead one is closed first. */
 export async function standing(ctx: Ctx, input: TickInput, now: number, enabledAt: number) {
   const { ref, automation, checkoutRoot } = input
@@ -170,7 +169,11 @@ export async function standing(ctx: Ctx, input: TickInput, now: number, enabledA
       waits: waits !== undefined && waits > enabledAt ? waits : undefined,
     }
   }
-  const prev = await remembered()
+  let prev = await remembered()
+  if (prev.report) {
+    await closeReport(ctx, input)
+    prev = await remembered()
+  }
   if (!prev.round) return { prev, atWork: false }
   const { roundGoesOn } = await import("./round-end.ts")
   const atWork = await roundGoesOn(
@@ -205,9 +208,9 @@ function together(heard: Ending | null, own: Ending | null): Ending | null {
 }
 
 /** What is new on GitHub, then what is due; null when neither had anything to look at. */
-async function work(tick: Tick, due: boolean, enabledAt: number): Promise<Ending | null> {
+async function work(tick: Tick, due: boolean): Promise<Ending | null> {
   const { input } = tick
-  const heard = listensToGithub(input) ? await endingOf(startForEvents(tick, enabledAt)) : null
+  const heard = listensToGithub(input) ? await endingOf(startForEvents(tick)) : null
   // One round at a time: the one for the events covers the slot that came with them.
   if (!due || (startsRound(input) && startedBy(heard) > 0)) return heard
   return together(heard, await endingOf(startDue(tick)))
@@ -216,30 +219,22 @@ async function work(tick: Tick, due: boolean, enabledAt: number): Promise<Ending
 const waitsForTurn = ({ overlap }: FactoryAutomationDef, slot: DueSlots | null): boolean =>
   overlap === "queue-one" && slot?.shouldFire !== false
 
-/**
- * From when events count. One switched on by a version that heard none has no such time: it begins now,
- * for its yes was never to years of old labels.
- */
-async function eventsSince(
-  ctx: Ctx,
-  { ref, automation }: TickInput,
-  { enabledAt }: LocalAutomationToggleRecord,
-): Promise<number> {
-  if (enabledAt !== undefined) return enabledAt
-  const now = ctx.clock.now()
-  await setLocalAutomationRecord(ctx, ref, ref.factoryId, automation.id, { enabledAt: now })
-  return now
+/** Whether its schedule's time waits for the change it opened last; the host is asked only when a time comes. */
+async function isHeld({ ctx, input, prev, slot }: Tick): Promise<boolean> {
+  if (!slot?.shouldFire) return false
+  const comes = slot.dueSlotUtcMs !== prev.waits
+  return (await openChange(ctx, input.checkoutRoot, prev, comes)) !== undefined
 }
 
 async function tickAlone(ctx: Ctx, input: TickInput): Promise<TickResult> {
-  const { ref, automation, checkoutRoot } = input
+  const { ref, automation } = input
   const now = ctx.clock.now()
   const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automation.id)
   if (!automation.enabledInDefinition || !local?.enabledLocally)
     return { outcome: "paused", dispatched: 0, coalescedCount: 0 }
   const { enabledAt = 0 } = local
   const { prev, atWork } = await standing(ctx, input, now, enabledAt)
-  const refusal = await refusalOf(ctx, input, local)
+  const refusal = await refusalOf(ctx, input, local, prev.events?.login)
   if (refusal !== null) {
     await writeSchedulerEntry(ctx, ref, automation.id, {
       ...prev,
@@ -254,8 +249,8 @@ async function tickAlone(ctx: Ctx, input: TickInput): Promise<TickResult> {
   // One round at a time: a slot that comes meanwhile is left out, or waits for its end.
   if (atWork) return finishNotDue(tick, waitsForTurn(automation, slot) ? prev : entryAfter(tick))
   const due = slot?.shouldFire ?? forgeOf(input) !== undefined
-  const held = due && slot !== null && (await openChange(ctx, checkoutRoot, prev)) !== undefined
-  const ending = await work(tick, due && !held, await eventsSince(ctx, input, local))
+  const held = await isHeld(tick)
+  const ending = await work(tick, due && !held)
   const waits = held && automation.missed !== "skip" ? (slot?.dueSlotUtcMs ?? undefined) : undefined
   // Outside the catch: a state file that cannot be written is the caller's failure, not this tick's.
   return ending ? finish(tick, ending, waits) : finishNotDue(tick, entryAfter(tick, waits))

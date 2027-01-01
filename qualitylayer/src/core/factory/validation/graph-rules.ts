@@ -26,16 +26,22 @@ const stageAt = ({ id, partOf }: FactoryStageDef) =>
 /** A choice needs an agent that ends the stage and names a way. */
 function whyNobodyChooses(spec: FactorySpec, stage: FactoryStageDef): string | null {
   if (!stage.to.some(({ choice }) => choice)) return null
+  const { surface, guardrails } = stage
   const alone = spec.background === true || spec.kind === "automation"
-  if (stage.surface === "checks" || stage.surface === "reviews")
-    return "QualityLayer ends this stage itself: put the choice on a stage of its own after it"
-  if (stage.gateOrder.length > 0)
-    return "its approval decides where it goes: put the choice on a stage of its own after it"
-  if (stage.surface === "plan" || stage.surface === "verify")
-    return "this stage ends with its page: put the choice on a stage of its own after it"
-  if (stage.when || stage.guardrails?.onExceed === "skip" || (alone && stage.guardrails))
-    return "it can be passed over, and then nobody chooses: take away its `when` or limit, or give it one way on"
-  return null
+  const after = "put the choice on a stage of its own after it"
+  const reasons: [boolean, string][] = [
+    [
+      surface === "checks" || surface === "reviews",
+      `QualityLayer ends this stage itself: ${after}`,
+    ],
+    [stage.gateOrder.length > 0, `its approval decides where it goes: ${after}`],
+    [surface === "plan" || surface === "verify", `this stage ends with its page: ${after}`],
+    [
+      Boolean(stage.when || guardrails?.onExceed === "skip" || (alone && guardrails)),
+      "it can be passed over, and then nobody chooses: take away its `when` or limit, or give it one way on",
+    ],
+  ]
+  return reasons.find(([holds]) => holds)?.[1] ?? null
 }
 
 function stageProblem(spec: FactorySpec, stage: FactoryStageDef): string | null {

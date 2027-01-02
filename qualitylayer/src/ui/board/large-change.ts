@@ -50,7 +50,10 @@ function waitWords(board: BoardState, part: BoardCard): string | undefined {
   const commits = waits.filter(
     (card) => card.change === "uncommitted" && fromCommit(board, part, card),
   )
-  const first = [open, commits, waits].find((each) => each.length > 0)
+  // One commit in its own repository is enough to start from: then only the others have to be merged.
+  const elsewhere = waits.filter((card) => !fromCommit(board, part, card))
+  const merges = waits.length - elsewhere.length === 1 && elsewhere.length > 0 ? elsewhere : waits
+  const first = [open, commits, merges].find((each) => each.length > 0)
   if (first) {
     const names = first.map(({ title }) => title).join(" and ")
     if (first === open) return `After ${names}`

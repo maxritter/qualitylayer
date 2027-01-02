@@ -17,8 +17,8 @@ type Parts = {
   parts: BoardCard[]
   /** Those of them that have not shipped. */
   open: BoardCard[]
-  /** The ids of the others. */
-  gone: string[]
+  /** The others: dropped or put away. */
+  gone: BoardCard[]
   claims: Ledger["claims"]
 }
 
@@ -33,7 +33,7 @@ export async function partsOfTask(ctx: Ctx, task: Task): Promise<Parts | null> {
   // The Board is saved as the App last saw it; since then a part may have shipped, or be open again.
   for (const part of all) await updateProgress(ctx, repo, part)
   const parts = all.filter(counts)
-  const gone = all.flatMap((part) => (counts(part) ? [] : part.id))
+  const gone = all.filter((part) => !counts(part))
   return { whole, parts, open: parts.filter(({ state }) => state !== "shipped"), gone, claims }
 }
 

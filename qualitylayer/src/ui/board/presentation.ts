@@ -1,4 +1,11 @@
-import { agentName, blocked, cardMachine, dependency, waitingFor } from "../../core/board/search.ts"
+import {
+  agentName,
+  blocked,
+  cardMachine,
+  counts,
+  dependency,
+  waitingFor,
+} from "../../core/board/search.ts"
 
 export {
   agentName,
@@ -70,7 +77,7 @@ export function planning(board: BoardState, except?: string, targetMachine?: str
     if (card.id === except) return false
     if (targetMachine !== undefined && (cardMachine(card) ?? "local") !== targetMachine)
       return false
-    if (card.stage !== "plan") return false
+    if (card.stage !== "plan" || !counts(card)) return false
     return card.state === "active" || PLANNER_HELD.includes(card.status ?? "")
   })
 }

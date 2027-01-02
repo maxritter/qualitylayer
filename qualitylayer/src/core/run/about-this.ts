@@ -1,6 +1,7 @@
 // Whether the person's words mean what the command acts on, or another thing that stands beside it.
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { ownWords } from "../task/prompt-words.ts"
 import type { UserMessageProof } from "../task/session-proof-types.ts"
 import { type Subject, taskOfCaller } from "./asked-about.ts"
 import { mentions, namesIt, ownNames, shortName } from "./names-in-words.ts"
@@ -12,7 +13,7 @@ const proof = (message: UserMessageProof | undefined) =>
 
 /**
  * For what the command names itself (`Subject.named`). Their whole message may name no other one alone; what
- * names none is the agent's to read, and an answer then counts when its question named this one.
+ * names none is the agent's to read, unless it answers a question about another one alone.
  */
 async function aboutNamed(
   { names, others: beside }: Subject,
@@ -22,10 +23,11 @@ async function aboutNamed(
   const { names: others } = await beside()
   const namesThis = (words: string) => namesIt(words, names, others)
   const another = (words: string) => !namesThis(words) && namesIt(words, others, names)
-  const free = another(quote) ? [] : said.filter(({ prompt }) => !another(prompt))
+  const own = ({ prompt }: UserMessageProof) => ownWords(prompt, false)
+  const free = another(quote) ? [] : said.filter((message) => !another(own(message)))
   const meant =
-    free.find(({ prompt }) => namesThis(prompt)) ??
-    free.find(({ dialog }) => dialog === undefined || namesThis(dialog.question))
+    free.find((message) => namesThis(own(message))) ??
+    free.find(({ dialog }) => dialog === undefined || !another(dialog.question))
   return meant ? proof(meant) : notThisOne(names, others)
 }
 

@@ -26,6 +26,7 @@ type Found = NonNullable<Awaited<ReturnType<typeof partsOfTask>>>
 
 /** Why a part stays where it is until somebody moves it, and the command that does; null where it goes on. */
 function stuck({ id, state, error, dependsOn = [] }: BoardCard, { gone, claims }: Found) {
+  const over = gone.map((part) => part.id)
   if (state === "failed") {
     const { attempted, machine } = claims[id] ?? {}
     if (attempted && machine) {
@@ -36,9 +37,9 @@ function stuck({ id, state, error, dependsOn = [] }: BoardCard, { gone, claims }
     const why = error ? `: ${said(error)}` : ""
     return { move, words: `it could not start${why}. Put that right, then \`${move}\`` }
   }
-  const dropped = dependsOn.filter((each) => gone.includes(each))
+  const dropped = dependsOn.filter((each) => over.includes(each))
   if (dropped.length === 0 || (state !== "idea" && state !== "scheduled")) return null
-  const rest = dependsOn.filter((each) => !gone.includes(each)).join(",") || "none"
+  const rest = dependsOn.filter((each) => !over.includes(each)).join(",") || "none"
   const move = `qualitylayer board depend ${id} --depends-on ${rest}`
   return { move, words: `it waits for ${dropped.join(" and ")}, which was dropped. \`${move}\`` }
 }

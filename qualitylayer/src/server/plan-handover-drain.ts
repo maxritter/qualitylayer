@@ -37,6 +37,8 @@ async function drainFreshHandover(
     clearPendingHandover(ctx, run)
     return
   }
+  // Dropping a part takes its handover back, also in the moment its task was looked up.
+  if (readRun(ctx.home, run.id)?.pendingHandover?.mode !== "fresh") return
   try {
     await launchFreshBuild(ctx, found.data.task, run, startFresh, pending.gateId)
   } catch (cause) {

@@ -3,11 +3,13 @@
 
 import { agentSession, sessionIdentity } from "../../core/agents/detect.ts"
 import { aboutTask } from "../../core/run/asked-about.ts"
+import { enqueuePendingWake } from "../../core/run/pending-wake.ts"
 import { personAsked } from "../../core/run/person-asked.ts"
 import { sessionCaller } from "../../core/run/session-caller.ts"
 import { openQuestion, type Question } from "../../core/task/question.ts"
 import { answerFromApp } from "../../core/task/question-app.ts"
-import { answerBatch, pickedBatchAnswer, type readBatch } from "../../core/task/question-batch.ts"
+import { answerBatch, pickedBatchAnswer, readBatch } from "../../core/task/question-batch.ts"
+import type { Task } from "../../core/task/store.ts"
 import { requiresChoice, typedAnswer, typedChoiceRefusal } from "../../core/task/typed-choice.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { Host } from "./question-shared.ts"
@@ -92,6 +94,23 @@ export async function answeredElsewhere(
   })
   if (!allowed.ok) return allowed
   const { batch } = asked
+  const saved = await saveElsewhere(ctx, task, open, { batch, raw, choice })
+  // The chat that asked is called for all its answers once the last one is given here.
+  if (saved.ok && batch && !(await readBatch(ctx, task, batch.id))?.questions.length)
+    await enqueuePendingWake(ctx, task, {
+      kind: "answers-ready",
+      batchId: batch.id,
+      questionIds: [open.id],
+    })
+  return saved
+}
+
+async function saveElsewhere(
+  ctx: Ctx,
+  task: Task,
+  open: Question,
+  { batch, raw, choice }: { batch: LoadedBatch; raw: string; choice: number | undefined },
+): Promise<Result<unknown>> {
   if (choice === undefined) return keepTyped(ctx, task, open, { batch, raw })
   if (open.choices[choice - 1] === undefined)
     return err({ code: "bad_args", message: `--choice takes 1 to ${open.choices.length}.` })

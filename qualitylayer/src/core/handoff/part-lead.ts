@@ -38,7 +38,7 @@ export async function ledPart(ctx: Ctx): Promise<LedPart | null> {
   )
   const task = alike.length === 0 ? await linked(card?.task) : null
   if (!large || !card || task === null) return null
-  const beside = large.parts.filter((part) => part !== card)
+  const beside = [...large.parts, ...large.gone].filter((part) => part !== card)
   const tasks = await Promise.all(beside.map((part) => (part.remote ? null : linked(part.task))))
   return {
     task,

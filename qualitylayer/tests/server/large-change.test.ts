@@ -249,10 +249,10 @@ test("the person approves a part in the chat of the session that looks after the
   unwrap(await openReview(copy, await load()))
   await touchSession(copy, await load(), "codex")
 
-  // Said before the review opened, in a dialog about something else, and about another part.
+  // Said before the review opened, in a dialog about another part, and about another part.
   await refused("since this began to wait", "Passt so, nimm das.")
   const another = "do not say that they mean this one"
-  await chat.answers("Which colour?", "Ja, mach das.")
+  await chat.answers("May Write to both ship?", "Ja, mach das.")
   await refused(another, "Ja, mach das.")
   // Their whole message says which one they mean, also a task only the lead's checkout has.
   await chat.types("Only for Write to both. Approve it and open the PR.")
@@ -291,13 +291,20 @@ test("the person approves a part in the chat of the session that looks after the
   await chat.answers("Which part is ready?", "I approve Speak to it.")
   await refused(moved, "I approve Speak to it.", late)
 
+  // A part quoted above their words names nothing, and a dropped one is still another.
+  await chat.types("> Speak to it\nOnly for Write to both. Approve it now.")
+  await refused(another, "Approve it now.")
+  await patch("B-3", { dropped: "Later." })
+  await refused(another, "Approve it now.")
+  await patch("B-3", { dropped: undefined })
+
   // Two parts wait, and one message approves both; a question after it takes nothing back.
   const second = await createTask(w.ctx, w.repo, "Write to both")
   const its = join(second.dir, "01-plan.md")
   await Bun.write(its, replaceBody(await Bun.file(its).text(), TASK_PLAN))
   unwrap(await open(w.ctx, second, "01-plan.md"))
   await patch("B-3", { task: `${w.repo.id}~${second.slug}`, state: "active" })
-  await chat.types("Approve both.")
+  await chat.answers("Which of the two do you approve?", "Approve both.")
   await chat.types("How long will the rest take?")
   expect(unwrap(await approves("Approve both."))).toMatchObject({
     decided: "approved",

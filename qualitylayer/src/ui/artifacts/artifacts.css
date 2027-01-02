@@ -556,7 +556,7 @@
   .lib-grid {
     position: relative;
     display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) 64px 92px minmax(0, 180px) 28px 28px;
+    grid-template-columns: 28px minmax(0, 1fr) 110px 92px minmax(0, 180px) 28px 28px;
     align-items: center;
     gap: 10px;
     min-height: 48px;
@@ -699,6 +699,11 @@
     font-size: 11.5px;
     font-style: italic;
     line-height: 1.4;
+  }
+  .lib-pages {
+    display: flex;
+    gap: 8px;
+    align-items: center;
   }
   .lib-pages,
   .lib-when {
@@ -1015,6 +1020,21 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .lib-version {
+    flex: none;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--ql-surface-3);
+    color: var(--ql-text);
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .lib-card-open {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
   }
   .lib-card-where {
     flex: 0 1 auto;

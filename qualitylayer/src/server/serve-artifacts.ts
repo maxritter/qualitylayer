@@ -92,9 +92,9 @@ async function agentContextRoute(rc: ArtifactRouteContext, file: string): Promis
 
 const workspaceRead =
   (action: "source" | "history"): ItemRoute =>
-  async ({ ctx, scope, id, url }, file) => {
+  async ({ ctx, scope, id, url, thumbs }, file) => {
     const whole = url.searchParams.get("whole") === "1"
-    return json(await artifacts.artifactWorkspaceRead(ctx, scope, id, file, action, whole))
+    return json(await artifacts.artifactWorkspaceRead(ctx, scope, id, file, action, whole, thumbs))
   }
 
 const ITEM_READS = new Map<string | undefined, ItemRoute>([

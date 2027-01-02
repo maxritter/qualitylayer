@@ -5,7 +5,6 @@ import type { ArtifactPageInfo } from "../../core/artifact/format.ts"
 import { LoadingState } from "../kit/LoadingState.tsx"
 import { ArtifactChangeChip, type useArtifactChanges } from "./ArtifactChanges.tsx"
 import { FeedbackHint, SelectionChip } from "./ArtifactFeedback.tsx"
-import { ArtifactManage, type ArtifactManager } from "./ArtifactManage.tsx"
 import {
   type ArtifactLayout,
   type ArtifactMark,
@@ -152,10 +151,6 @@ type Props = {
   onSwitchPage: (file: string | null) => void
   onLinkedSection: (next: { file: string; section: string }) => void
   onKey: (pressed: string) => void
-  pageManager?: ArtifactManager
-  comparing: boolean
-  managing: boolean
-  onCloseManage: () => void
 }
 
 /** The page's states, one shown at a time, and the way to ask for another. */
@@ -264,7 +259,7 @@ function PageFrame(props: Props & { html: string }) {
 }
 
 export function ArtifactPageCanvas(props: Props) {
-  const { canvas, fragment, editor, title, scale, current, pageHtml, pageManager } = props
+  const { canvas, fragment, editor, title, scale, current, pageHtml } = props
   const { changes, onSelection } = props
   const scroller = useScrollStop(canvas)
   const chip = changes?.chip
@@ -297,7 +292,6 @@ export function ArtifactPageCanvas(props: Props) {
         onPointerDownCapture={release}
         aria-label={`Artifact preview: ${title}`}
       >
-        {props.comparing ? <div className="ar-caption">Current</div> : null}
         <CanvasStatusBlocks
           pageError={props.pageError}
           runtimeError={props.runtimeError}
@@ -321,13 +315,6 @@ export function ArtifactPageCanvas(props: Props) {
           onShow={changes.show}
           onUndo={changes.undo}
           onDismiss={changes.dismiss}
-        />
-      ) : null}
-      {pageManager && props.managing ? (
-        <ArtifactManage
-          key={pageManager.file}
-          manager={pageManager}
-          onClose={props.onCloseManage}
         />
       ) : null}
     </div>

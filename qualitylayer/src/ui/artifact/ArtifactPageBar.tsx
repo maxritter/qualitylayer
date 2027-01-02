@@ -2,12 +2,11 @@
 // known of it, how it is drawn, Edit, Share and the ⋯ menu. The Library's one row holds them here; a
 // task takes them into its own two rows (`bar`).
 
-import { CheckIcon, HistoryIcon, LinkIcon, MessageSquareIcon } from "lucide-react"
+import { CheckIcon, LayoutGridIcon, LinkIcon, MessageSquareIcon } from "lucide-react"
 import { type ReactNode, type RefObject, useRef } from "react"
 import type { SharePlace } from "../api-share.ts"
 import { ArtifactExport } from "../export/ArtifactExport.tsx"
 import { useLiveLink } from "../export/use-live-link.ts"
-import { agoPhrase } from "../hooks.ts"
 import type { Fact } from "../shell/bar-facts.ts"
 import { ArtifactBar } from "./ArtifactBar.tsx"
 import { Divider, EditDoor, PageTools } from "./ArtifactBarTools.tsx"
@@ -16,9 +15,11 @@ import type { ArtifactPageProps } from "./artifact-page-props.ts"
 import { EditActions } from "./edit/EditActions.tsx"
 import { editCount, editHint } from "./edit/edit-notes.ts"
 import { sendsOf } from "./edit/use-edit-delivery.ts"
+import { joinableTo } from "./JoinDialog.tsx"
 import { PagePicker } from "./PagePicker.tsx"
 import { ReviewTools } from "./ReviewTools.tsx"
 import type { ArtifactViewer } from "./use-artifact-viewer.ts"
+import { VersionMenu, VersionNews } from "./VersionMenu.tsx"
 import { ViewSwitch } from "./ViewSwitch.tsx"
 
 /** What a task's rows take from the page; the Library's row takes the same. */
@@ -42,9 +43,6 @@ type Input = { viewer: ArtifactViewer; props: ArtifactPageProps }
 /** `openShare` opens the Share card from a fact beside it. */
 type Shared = Input & { openShare: RefObject<(() => void) | null> }
 type BarInput = Input & { requestFullScreen: (on: boolean) => void }
-
-const updatedWords = ({ artifact }: ArtifactPageProps) =>
-  artifact !== null && artifact.updated > 0 ? agoPhrase(artifact.updated) : ""
 
 /** Edit ends, and its edits are told, before another page takes the place; comments wait on this one. */
 function switchTo({ editor, folder }: ArtifactViewer, file: string | null) {
@@ -88,16 +86,11 @@ function Views({ viewer }: Input) {
 }
 
 /** What is known of the page: words that were not sent first, then where the last ones went. */
-function factsOf(
-  { viewer, props }: Input,
-  onSource: (() => void) | undefined,
-  link: Fact[],
-): Fact[] {
+function factsOf({ viewer, props }: Input, link: Fact[]): Fact[] {
   const { feedback, delivery, editor } = viewer
   const { queued } = feedback.comments
   const waiting = queued ? "" : editCount(0, feedback.comments.count)
   const said = queued ? `${props.tell?.agentName ?? "The agent"} reads it next` : delivery.said
-  const updated = updatedWords(props)
   return [
     ...(waiting && editor
       ? [
@@ -115,17 +108,6 @@ function factsOf(
     ...(said ? [{ key: "sent", icon: CheckIcon, words: said }] : []),
     ...(props.facts ?? []),
     ...link,
-    ...(updated && !said
-      ? [
-          {
-            key: "updated",
-            icon: HistoryIcon,
-            words: updated,
-            title: `Updated ${updated}. Source and history`,
-            open: onSource,
-          },
-        ]
-      : []),
   ]
 }
 
@@ -169,7 +151,7 @@ function Tools(input: Shared) {
         <EditActions editor={editor} comments={waiting} sends={sendsOf(props.tell, waiting)} />
       ) : (
         <PageTools>
-          {editor ? (
+          {editor && viewer.versions.older === undefined ? (
             <EditDoor commentsOnly={viewer.commentsOnly} onStart={viewer.startEdit} />
           ) : null}
           <Share {...input} />
@@ -179,46 +161,59 @@ function Tools(input: Shared) {
   )
 }
 
+/** Beside the variations of one page: every artifact of the place on one canvas. */
+const Artboards = ({ onOpen }: { onOpen: () => void }) => (
+  <button type="button" className="ar-action" title="Compare artboards" onClick={onOpen}>
+    <LayoutGridIcon size={15} aria-hidden="true" />
+    <span className="ar-label">Compare artboards</span>
+  </button>
+)
+
 function useParts(input: BarInput): ArtifactBarParts {
   const { viewer, props, requestFullScreen } = input
-  const { folder, editor, setManaging, setOverview } = viewer
+  const { folder, editor, setOverview, versions, inCanvas } = viewer
   const editing = editor?.on === true
   const openShare = useRef<(() => void) | null>(null)
   const live = useLiveLink(placeOf(input))
   const link: Fact[] = live
     ? [{ key: "link", icon: LinkIcon, words: live.words, open: () => openShare.current?.() }]
     : []
-  const onSource = folder.pageManager?.api.artifactMutate
-    ? () => {
-        viewer.showView("page")
-        setManaging((was) => !was)
-      }
-    : undefined
-  const canVary = viewer.canVary && !viewer.inCanvas && viewer.variations.count === 0
+  const canJoin =
+    versions.can &&
+    joinableTo(props.manager?.file ?? "", props.collection?.artifacts ?? []).length > 0
   return {
-    picker: <Picker viewer={viewer} props={props} />,
+    picker: (
+      <>
+        <Picker viewer={viewer} props={props} />
+        {inCanvas ? null : <VersionMenu viewer={viewer} />}
+        {inCanvas ? null : <VersionNews viewer={viewer} />}
+      </>
+    ),
     views: <Views viewer={viewer} props={props} />,
-    facts: editing ? [] : factsOf(input, onSource, link),
+    facts: editing ? [] : factsOf(input, link),
     hint: editing && !viewer.inCanvas ? editHint(editor) : null,
     tools: <Tools viewer={viewer} props={props} openShare={openShare} />,
-    look: viewer.inCanvas ? null : <ReviewTools viewer={viewer} />,
+    look: inCanvas ? (
+      props.collection ? (
+        <Artboards onOpen={() => setOverview(true)} />
+      ) : null
+    ) : (
+      <ReviewTools
+        viewer={viewer}
+        onFullScreen={props.fullScreen ? undefined : () => requestFullScreen(true)}
+      />
+    ),
     menu: (
-      <>
-        <ArtifactMenuItems
-          onVary={canVary ? () => viewer.showView("variations") : undefined}
-          onCompare={props.collection ? () => setOverview(true) : undefined}
-          onSource={onSource}
-          updated={updatedWords(props)}
-          onFullScreen={props.fullScreen ? undefined : () => requestFullScreen(true)}
-          onBrowser={() =>
-            props.onOpenBrowser({
-              file: folder.shownFile ?? undefined,
-              section: viewer.view.partInView(),
-            })
-          }
-        />
-        {props.moreItems}
-      </>
+      <ArtifactMenuItems
+        onVary={viewer.canVary && !inCanvas ? () => viewer.showView("variations") : undefined}
+        onJoin={canJoin ? () => viewer.setJoining(true) : undefined}
+        onBrowser={() =>
+          props.onOpenBrowser({
+            file: folder.shownFile ?? undefined,
+            section: viewer.view.partInView(),
+          })
+        }
+      />
     ),
   }
 }
@@ -244,7 +239,7 @@ export function ArtifactPageBar(input: BarInput) {
       tools={
         <>
           {parts.look}
-          {viewer.inCanvas ? null : <Divider />}
+          <Divider />
           {parts.tools}
         </>
       }

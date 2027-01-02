@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { arrange, line, placement, validateLayout } from "./canvas-layout.ts"
-import { keptText, requireEditable, restoreOriginal, writeOriginal } from "./canvas-original.ts"
+import { requireEditable, restoreOriginal, writeOriginal } from "./canvas-original.ts"
 import { changeCanvasStyle, changeCanvasText } from "./canvas-source.ts"
 import {
   type Direction,
@@ -21,6 +21,7 @@ import { packFork, revise } from "./canvas-variation.ts"
 import { folderArtifactOf } from "./format.ts"
 import type { ArtifactHome } from "./store.ts"
 import { type ArtifactSource, sourceRevision } from "./workspace.ts"
+import { keptText } from "./workspace-history.ts"
 
 export { variationFile } from "./canvas-store.ts"
 

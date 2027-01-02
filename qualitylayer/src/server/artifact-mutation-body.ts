@@ -9,7 +9,7 @@ type Read = (body: Body, expected: string) => ArtifactMutation | null
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null)
 
 const plain =
-  (action: "delete" | "deleteDraft" | "restoreDraft"): Read =>
+  (action: "delete" | "deleteDraft" | "restoreDraft" | "undoRestore" | "part"): Read =>
   (_body, expected) => ({ action, expected })
 
 const named =
@@ -39,6 +39,12 @@ const READS: Record<string, Read> = {
     const id = text(body.id)
     return id === null ? null : { action: "restore", id, expected }
   },
+  undoRestore: plain("undoRestore"),
+  part: plain("part"),
+  join: ({ older }, expected) =>
+    Array.isArray(older) && older.length <= 50 && older.every((each) => typeof each === "string")
+      ? { action: "join", older, expected }
+      : null,
   metadata,
   copy: named("copy"),
   rename: named("rename"),

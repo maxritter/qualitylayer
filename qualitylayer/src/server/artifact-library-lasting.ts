@@ -16,6 +16,7 @@ import {
 import { type CommitOwners, commitOwners, folderHistory } from "../core/artifact/lasting-history.ts"
 import { libraryRevision } from "../core/artifact/library-manage.ts"
 import { stampFolder } from "../core/artifact/pack.ts"
+import { versionOf } from "../core/artifact/versions.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import type { Project } from "./api.ts"
 import { badLibraryArg, rootsOf, taskId, tasksOf } from "./artifact-library-tasks.ts"
@@ -72,6 +73,11 @@ async function describeLasting(input: DescribeInput): Promise<LastingArtifact | 
     ...(managerRevision.ok ? { managerRevision: managerRevision.data } : {}),
     ...(read.config.archivedAt !== undefined ? { archivedAt: read.config.archivedAt } : {}),
     ...(read.config.deletedAt !== undefined ? { deletedAt: read.config.deletedAt } : {}),
+    ...(await versionOf(
+      ctx,
+      { scope: "project", root, repoId: project.id },
+      lastingDoc(read.name, read.pages[0] as string),
+    )),
     lastChange: history.entries[0] ?? null,
     changing: [],
     alsoIn: [],

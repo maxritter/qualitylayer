@@ -1,0 +1,446 @@
+/* The version of an artifact: its switch beside the title, the slim line under the bar, and two versions
+   in the page's place. */
+
+.av-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--ql-text);
+  font: 550 14px / 1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.av-switch > svg {
+  color: var(--ql-text-muted);
+}
+.av-switch:hover,
+.av-switch[data-popup-open] {
+  border-color: var(--ql-line);
+  background: var(--ql-surface-2);
+}
+.av-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ql-accent);
+}
+.av-new {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--ql-text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.av-new > span {
+  overflow: hidden;
+  padding: 0 2px 0 6px;
+  text-overflow: ellipsis;
+}
+.tb-head:has(.av-new) .ar-label,
+.tb-bars:has(.av-new) .ar-compare {
+  display: none;
+}
+.av-link {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: light-dark(var(--ql-accent-hover), var(--ql-accent));
+  font: 550 13px / 1 var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.av-link:hover {
+  background: var(--ql-accent-soft);
+}
+:is(.av-switch, .av-link, .av-row button, .av-step button):focus-visible {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: -2px;
+}
+
+@container tb-frame (max-width: 920px) {
+  .av-new {
+    flex-shrink: 1;
+  }
+}
+
+/* ── The menu of versions ── */
+.av-versions {
+  display: block;
+  width: 536px;
+  max-width: calc(100vw - 24px);
+  max-height: min(70vh, 620px);
+  padding: 6px;
+  overflow: auto;
+}
+.av-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 8px;
+  border-radius: 8px;
+}
+.av-row:hover,
+.av-row:focus-within {
+  background: var(--ql-surface-2);
+}
+.av-row[data-shown] {
+  background: var(--ql-accent-soft);
+}
+.av-pick {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.av-thumb {
+  display: block;
+  width: 112px;
+  height: 84px;
+  border-radius: 6px;
+  background: var(--ql-surface-2);
+  object-fit: cover;
+  object-position: top;
+  box-shadow: 0 0 0 1px var(--ql-border);
+}
+.av-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.av-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--ql-surface-3);
+  color: var(--ql-text);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.av-said {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 2px 0 3px;
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.av-who {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ql-text-muted);
+  font-size: 12px;
+}
+
+/* ── The line under the bar ── */
+.av-view {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+}
+/* The page itself stays loaded behind a version, as large as it was. */
+.av-under {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  visibility: hidden;
+}
+.av-line {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px 0 20px;
+  border-bottom: 1px solid var(--ql-line);
+  background: var(--ql-bg);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.av-line > svg {
+  flex: none;
+  color: var(--ql-text-muted);
+}
+.av-line b {
+  font-weight: 600;
+}
+.av-quiet {
+  overflow: hidden;
+  color: var(--ql-text-muted);
+  text-overflow: ellipsis;
+}
+.av-gap {
+  flex: 1;
+}
+.av-line .q-btn,
+.av-line [data-slot="segmented"] {
+  flex: none;
+}
+.av-side {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.av-sides {
+  width: 236px;
+  font-variant-numeric: tabular-nums;
+}
+.av-sides .av-quiet {
+  margin-left: 8px;
+  font-size: 12px;
+}
+.av-step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.av-step output {
+  min-width: 48px;
+  font-weight: 550;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.av-step button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ── Two versions ── */
+.av-panes,
+.av-slide {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.av-pane {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+.av-pane + .av-pane {
+  border-left: 1px solid var(--ql-border);
+}
+.av-pane > h3 {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin: 0;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--ql-line);
+  background: var(--ql-bg);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.av-since {
+  color: var(--ql-text-muted);
+  font-weight: 400;
+}
+.av-pane .dg-cvs {
+  padding: 14px;
+}
+.av-view .av-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Room below, so the last section of the shorter page reaches the reading line too. */
+:is(.av-pane, .av-layer) .dg-stage {
+  margin-bottom: 55vh;
+}
+.av-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.av-layer .dg-cvs {
+  padding: 20px 0;
+  scrollbar-gutter: stable;
+}
+.av-vtag {
+  position: absolute;
+  top: 10px;
+  right: 27px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgb(15 15 15 / 82%);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.av-layer[data-side="from"] .av-vtag {
+  right: auto;
+  left: 12px;
+}
+.av-knob {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  width: 44px;
+  margin-left: -22px;
+  border: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.av-knob::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 21px;
+  width: 2px;
+  background: var(--ql-accent);
+  content: "";
+}
+.av-knob > span {
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-top: -17px;
+  border-radius: 50%;
+  background: var(--ql-accent);
+  color: var(--ql-text-on-accent);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+}
+.av-knob:focus-visible {
+  outline: none;
+}
+.av-knob:focus-visible span {
+  outline: 2px solid var(--ql-text);
+  outline-offset: 2px;
+}
+.av-mark {
+  position: absolute;
+  border: 1.5px solid var(--ql-accent-line);
+  border-radius: 8px;
+}
+.av-mark i {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--ql-surface-3);
+  color: var(--ql-text);
+  font: 600 11px / 1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.av-mark[data-on="true"] {
+  border-color: var(--ql-accent);
+}
+.av-mark[data-on="true"] i {
+  background: var(--ql-accent);
+  color: var(--ql-text-on-accent);
+}
+.av-mark[data-gone="true"] {
+  border-style: dashed;
+  background: var(--ql-bg);
+}
+.av-mark[data-gone="true"] i {
+  top: 3px;
+}
+.av-mark em {
+  position: absolute;
+  inset: 0 32px 0 10px;
+  overflow: hidden;
+  color: var(--ql-text);
+  font: 500 12px / 24px var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Pages joined as versions ── */
+.av-choices {
+  max-height: 50vh;
+  overflow: auto;
+}
+.av-choice {
+  display: grid;
+  grid-template-columns: 16px 88px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.av-choice:hover {
+  background: var(--ql-surface-2);
+}
+.av-choice .av-thumb {
+  width: 88px;
+  height: 66px;
+}
+.av-choice b {
+  display: block;
+  font-size: 14px;
+  font-weight: 550;
+}
+.av-choice small {
+  color: var(--ql-text-muted);
+  font-size: 12px;
+}
+.av-choice input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ql-accent);
+}
+.av-handled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  font-size: 12.5px;
+}
+.av-handled > svg {
+  flex: none;
+  color: var(--ql-pass);
+}
+.av-handled .av-link {
+  height: 24px;
+  padding: 0 4px;
+  font-size: 12.5px;
+}

@@ -6,20 +6,17 @@ import { packPage } from "../../server/artifact-pack.ts"
 import { withoutNotice } from "../../workflow/notice.ts"
 import { artifactMeta, folderArtifactOf } from "./format.ts"
 import type { ArtifactHome } from "./store.ts"
+import { findVersion } from "./versions.ts"
 import { type ArtifactSource, checkedPath, failure, sourceRevision } from "./workspace.ts"
-import { artifactHistory, resolveRestoredHtml } from "./workspace-history.ts"
+import { resolveRestoredHtml } from "./workspace-history.ts"
 
-/** The page's own source as the revision holds it; `id` is the one `artifact history` lists. */
+/** The page's own source as it was then; `id` is a version (`v2`) or a revision `artifact history` lists. */
 export async function revisionSource(
   ctx: Ctx,
   home: ArtifactHome,
   file: string,
   id: string,
 ): Promise<Result<ArtifactSource>> {
-  const history = await artifactHistory(ctx, home, file)
-  if (!history.ok) return history
-  if (!history.data.revisions.some((each) => each.id === id))
-    return failure("No such revision for this artifact; artifact history lists their ids.")
   try {
     const kept = await resolveRestoredHtml(ctx, home, file, id)
     if (!kept.ok) return kept
@@ -30,7 +27,7 @@ export async function revisionSource(
   }
 }
 
-/** The revision as it is drawn: with the files that sit beside the page today. */
+/** The page as it was drawn then; without files of its own it takes the ones beside the page today. */
 export async function revisionPage(
   ctx: Ctx,
   home: ArtifactHome,
@@ -38,7 +35,9 @@ export async function revisionPage(
   id: string,
 ): Promise<Result<{ html: string }>> {
   try {
-    const kept = await resolveRestoredHtml(ctx, home, file, id)
+    const version = await findVersion(ctx, home, file, id)
+    if (version?.page) return ok({ html: withoutNotice(version.page) })
+    const kept = version ? ok(version.html) : await resolveRestoredHtml(ctx, home, file, id)
     if (!kept.ok) return kept
     const html = withoutNotice(kept.data)
     const page = folderArtifactOf(file)?.page

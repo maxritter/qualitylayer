@@ -1,5 +1,6 @@
 // Artifact and Library route handlers for the demo API (api.ts).
 
+import { artifactMeta } from "../../core/artifact/format.ts"
 import { stopPageOfFile } from "../../core/stop/names.ts"
 import { withBridge, withoutBridge } from "../../server/artifact-bridge.ts"
 import type { Api, ArtifactWhere, Comment, TaskDetail } from "../api.ts"
@@ -13,6 +14,7 @@ import { editedDemoPage } from "./page-edit.ts"
 import { switchPanel } from "./queue-console.ts"
 import { demoKeptPage, demoStopHtml } from "./stop-pages.ts"
 import { tellsPayments } from "./story-place.ts"
+import { demoVersionPage, demoVersions } from "./versions.ts"
 
 export type DemoArtifactDeps = {
   get: (id: string) => TaskDetail
@@ -94,41 +96,33 @@ async function toggleAlsoArtifact(
   return undefined
 }
 
-function demoVersions(deps: DemoArtifactDeps) {
-  const { get, artifactsDemo } = deps
-  // Only versions drawn in this demo tab are available for comparison.
-  const seen = new Map<string, { key: string; html: string; at: number; revision: string }>()
-  const keyOf = (where: ArtifactWhere, file: string) =>
-    JSON.stringify([where.scope, where.id, file])
+async function revisionOf(html: string) {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(html))
+  return Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, "0")).join("")
+}
+
+function pageRoutes({ get, artifactsDemo, ...deps }: DemoArtifactDeps) {
+  const pageOf = async (where: ArtifactWhere, file: string) =>
+    editedDemoPage(where, file) ??
+    artifactsDemo.page(file) ??
+    (where.scope === "task"
+      ? await readArtifactHtml({ get, artifactsDemo, ...deps }, where.id, file)
+      : "<p></p>")
+  const marked = async (html: string) => withBridge(withoutBridge(html), await revisionOf(html))
   return {
     artifactPage: async (where: ArtifactWhere, file: string) => {
-      const html =
-        editedDemoPage(where, file) ??
-        artifactsDemo.page(file) ??
-        (where.scope === "task" ? await readArtifactHtml(deps, where.id, file) : "<p></p>")
-      if (stopPageOfFile(file) || html.length > 2_000_000) return html
-      const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(html))
-      const revision = Array.from(new Uint8Array(hash), (n) =>
-        n.toString(16).padStart(2, "0"),
-      ).join("")
-      const key = keyOf(where, file)
-      const id = key + revision
-      if (!seen.has(id)) seen.set(id, { key, html, at: Date.now(), revision })
-      const oldest = seen.keys().next().value
-      if (seen.size > 12 && oldest) seen.delete(oldest)
-      return withBridge(withoutBridge(html), revision)
+      const html = await pageOf(where, file)
+      return stopPageOfFile(file) || html.length > 2_000_000 ? html : marked(html)
     },
-    artifactHistory: async (where: ArtifactWhere, file: string) =>
-      Array.from(seen.entries())
-        .filter(([, v]) => v.key === keyOf(where, file))
-        .reverse()
-        .map(([id, { revision, at }]) => ({ id, revision, at, file, title: file, action: "seen" })),
+    artifactVersions: async (where: ArtifactWhere, file: string) => {
+      const html = await pageOf(where, file)
+      return stopPageOfFile(file) || html.length > 2_000_000
+        ? []
+        : demoVersions(html, artifactMeta(html).title, revisionOf)
+    },
     artifactRevision: async (where: ArtifactWhere, file: string, id: string) => {
       if (stopPageOfFile(file)) return demoKeptPage(get(where.id), file)
-      const entry = seen.get(id)
-      if (!entry || entry.key !== keyOf(where, file))
-        throw new Error("This version is no longer in the demo.")
-      return entry.html
+      return marked(demoVersionPage(await pageOf(where, file), Number(id.replace("v", ""))))
     },
   }
 }
@@ -139,7 +133,7 @@ export function buildArtifactRoutes(deps: DemoArtifactDeps) {
     artifact: (id: string, name: string) => readArtifactHtml(deps, id, name),
     taskArtifacts: (id: string) => readTaskArtifacts(deps, id),
     projectArtifacts: async () => ({ artifacts: [], comments: structuredClone(lastingNotes) }),
-    ...demoVersions(deps),
+    ...pageRoutes(deps),
     artifactContext: async (where: { scope: "project" | "task"; id: string }, file: string) => {
       const source = await demoArtifactSource(deps.apiRef(), { ...where, file })
       return {

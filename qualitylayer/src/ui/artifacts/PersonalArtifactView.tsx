@@ -19,7 +19,7 @@ import type { ArtifactRouteProps } from "./ArtifactRoute.tsx"
 import { ArtifactViewerShell, useArtifactSide } from "./ArtifactViewerShell.tsx"
 import { artifactContextTarget } from "./artifact-context.ts"
 import { DraftMenuItems, useDraftActions } from "./DraftActions.tsx"
-import { FavoriteFeedback, FavoriteMenuItem } from "./FavoriteButton.tsx"
+import { FavoriteFeedback } from "./FavoriteButton.tsx"
 import {
   deleteFavorite,
   moveFavorite,
@@ -27,7 +27,6 @@ import {
   useArtifactFavorites,
 } from "./favorites.ts"
 import { StandaloneArtifactSidebar } from "./StandaloneArtifactSidebar.tsx"
-import { useBoardMenu } from "./use-board-menu.tsx"
 import { useLibraryTell } from "./use-library-tell.ts"
 
 function personalManagerApi(api: Api, project: string, selectedFile: string, title: string) {
@@ -78,7 +77,12 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
     () => api.artifactPage(where, route.file),
     [api, where, route.file, artifact?.updated, artifact?.revision],
   )
-  useMissingRestoredFallback(html.data === null ? html.error : null, goHome)
+  // It became an earlier version of another page: the address leads there.
+  const into = list.data?.artifacts.find((item) => item.was?.includes(route.file))?.file
+  useEffect(() => {
+    if (!artifact && into) go({ view: "artifact", project: route.project, file: into })
+  }, [artifact, into, go, route.project])
+  useMissingRestoredFallback(html.data === null && list.data && !into ? html.error : null, goHome)
   const title = artifact?.title ?? route.file.replace(/^.*\//, "").replace(/\.html$/, "")
   const managerApi = useMemo(
     () => personalManagerApi(api, route.project, route.file, title),
@@ -90,10 +94,6 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
   const side = useArtifactSide(
     `${where.scope}:${where.id}:${folderArtifactOf(route.file)?.name ?? route.file}`,
     props.fullScreen,
-  )
-  const history = useQuery(
-    () => api.artifactProvenance?.(where, route.file) ?? Promise.resolve(null),
-    [api, where, route.file, artifact?.updated, artifact?.revision],
   )
   const loadPage = useCallback((file: string) => api.artifactPage(where, file), [api, where])
   const back = () => {
@@ -116,10 +116,6 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
     { where, file: route.file },
     { page: openPageOf(artifact?.pages, shownFile), version: versionOf(artifact) },
   )
-  const board = useBoardMenu({
-    ...{ project: route.project, title, go },
-    target: { file: shownFile, section: route.at },
-  })
   const known = knownProjects(props.projects, props.tasks)
   const facts = projectFacts(
     known.find((value) => value.id === route.project) ?? { id: route.project, name: route.project },
@@ -130,7 +126,6 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
     where,
     file: route.file,
     readOnly: false,
-    onOpenTask: (id: string) => go({ view: "task", id, doc: null }),
     onChanged: (next: string, deleted?: boolean) => {
       const key = personalFavoriteKey(route.project, route.file)
       if (!deleted && favorites.ids.includes(key) && next !== route.file)
@@ -152,14 +147,7 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
         api={api}
         project={route.project}
         file={shownFile}
-        manager={{ ...manager, file: shownFile }}
-        personal={{
-          title,
-          purpose: artifact?.purpose ?? "",
-          history: history.data,
-          historyLoading: history.data === null && history.error === null,
-          historyError: history.error?.message,
-        }}
+        personal={{ title, purpose: artifact?.purpose ?? "" }}
         onOpenTask={(id) => go({ view: "task", id, doc: null })}
       />
     </StandaloneArtifactSidebar>
@@ -189,34 +177,24 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
         loadPage={loadPage}
         onPageChange={setSelectedPage}
         ownItems={
-          <>
-            {board.item}
-            {entry ? (
-              <FavoriteMenuItem
-                id={personalFavoriteKey(route.project, entry.file)}
-                title={entry.title}
-              />
-            ) : null}
-            {entry && api.artifactMutate ? (
-              <DraftMenuItems
-                choose={(action) =>
-                  void draft.begin(
-                    {
-                      api,
-                      artifact: entry,
-                      owner: route.project,
-                      reload: list.reload,
-                      go,
-                      onDeleted: back,
-                    },
-                    action,
-                  )
-                }
-              />
-            ) : null}
-          </>
+          entry && api.artifactMutate ? (
+            <DraftMenuItems
+              choose={(action) =>
+                void draft.begin(
+                  {
+                    api,
+                    artifact: entry,
+                    owner: route.project,
+                    reload: list.reload,
+                    go,
+                    onDeleted: back,
+                  },
+                  action,
+                )
+              }
+            />
+          ) : null
         }
-        menuButton={board.button}
         project={facts}
         {...(props.artifactAgent
           ? {
@@ -248,7 +226,6 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
         onFullScreen={props.onFullScreen}
         menu={props.menu}
       />
-      {board.links}
       <QuickAskHost {...ask} />
     </ArtifactViewerShell>
   )

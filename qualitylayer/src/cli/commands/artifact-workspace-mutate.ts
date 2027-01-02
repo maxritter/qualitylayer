@@ -47,6 +47,16 @@ function buildMetadataMutation(flags: ArtifactFlags, expected: string): Result<A
   })
 }
 
+/** A version or a kept text again, the last of those taken back, or a deleted draft. */
+function buildRestore(flags: ArtifactFlags, expected: string): Result<ArtifactMutation> {
+  const { undo, revision, page } = flags
+  if (undo) return ok({ action: "undoRestore", expected })
+  if (typeof revision === "string") return ok({ action: "restore", id: revision, expected })
+  return page || revision
+    ? badArgs("--revision names an entry from artifact history")
+    : ok({ action: "restoreDraft", expected })
+}
+
 function buildMutation(
   ctx: Ctx,
   sub: string,
@@ -70,18 +80,13 @@ function buildMutation(
         ? ok({ action: "rename", name: flags.to, expected })
         : badArgs("--to names the new artifact"),
     delete: () => ok({ action: flags.page ? "delete" : "deleteDraft", expected }),
-    restore: () =>
-      typeof flags.revision === "string"
-        ? ok({ action: "restore", id: flags.revision, expected })
-        : flags.page || flags.revision
-          ? badArgs("--revision names an entry from artifact history")
-          : ok({ action: "restoreDraft", expected }),
+    restore: () => buildRestore(flags, expected),
   }
   const build = ownValue(builders, sub === "retire" ? "delete" : sub)
   return build ? build() : badArgs(WORKSPACE_USAGE)
 }
 
-/** The revision a change is held against: the one passed, or for a removal the one there now. */
+/** The revision a change is held against: the one passed, or for a removal and an old version the one there now. */
 async function expectedRevision(
   ctx: Ctx,
   home: ArtifactHome,
@@ -91,7 +96,8 @@ async function expectedRevision(
 ): Promise<Result<string>> {
   const passed = flags["if-match"]
   if (typeof passed === "string") return ok(passed)
-  if ((sub === "retire" || sub === "delete") && passed === undefined) {
+  const again = sub === "restore" && (flags.undo || flags.revision)
+  if ((again || sub === "retire" || sub === "delete") && passed === undefined) {
     if (folder) return ok(await folderRevision(home, file))
     const read = await readArtifactSource(ctx, home, file)
     return read.ok ? ok(read.data.revision) : read

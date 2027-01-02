@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { folderArtifactOf } from "../../core/artifact/format.ts"
 import type { CommentThread } from "../../interaction/contracts.ts"
 import { subscribeEventCount, useQuery } from "../hooks.ts"
-import type { ArtifactManager } from "./ArtifactManage.tsx"
+import type { ArtifactManager } from "./artifact-manager.ts"
 
 const refresh = new EventTarget()
 const EMPTY: CommentThread[] = []

@@ -8,7 +8,7 @@ import { artifactCanvas } from "../../api-artifacts.ts"
 import { artifactRunFor } from "../../app-runs.ts"
 import { useOptionalRuns } from "../../run-context.tsx"
 import { taskAgentRuns } from "../../runs-api.ts"
-import type { ArtifactManager } from "../ArtifactManage.tsx"
+import type { ArtifactManager } from "../artifact-manager.ts"
 import { sourceRevision } from "./canvas-revision.ts"
 import {
   type CanvasPage,

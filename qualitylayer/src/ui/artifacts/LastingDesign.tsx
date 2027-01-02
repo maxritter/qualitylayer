@@ -33,8 +33,6 @@ export function LastingDesign({
   file: string
   back: Back
   openAgent: () => void
-  /** Where on the design the person is. */
-  onSection?: (section?: string) => void
 }) {
   const { api, route } = props
   const shown = useRef<QuickAskMark | null>(null)

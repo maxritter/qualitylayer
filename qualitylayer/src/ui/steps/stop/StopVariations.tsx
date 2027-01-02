@@ -1,40 +1,8 @@
-// A stop's page beside the page itself: its source and its earlier versions, and its variations. All of
-// it is the artifact viewer's own; only where it stands is the stop's.
+// The variations of a stop's page beside the page itself: the artifact viewer's own, in the stop's place.
 
-import { HistoryIcon } from "lucide-react"
 import { useMemo, useState } from "react"
-import { ArtifactManage, type ArtifactManager } from "../../artifact/ArtifactManage.tsx"
+import type { ArtifactManager } from "../../artifact/artifact-manager.ts"
 import { type CanvasMode, DesignCanvas } from "../../artifact/canvas/DesignCanvas.tsx"
-import { FullscreenDialog } from "../../reader/VisualParts.tsx"
-
-export function StopSource({
-  open,
-  manager,
-  title,
-  onClose,
-}: {
-  open: boolean
-  manager: ArtifactManager
-  title: string
-  onClose: () => void
-}) {
-  return (
-    <FullscreenDialog
-      open={open}
-      onClose={onClose}
-      title={`Source and history of ${title}`}
-      testId="stop-source"
-      bar={
-        <>
-          <HistoryIcon className="size-3.5" aria-hidden="true" />
-          <b>Source and history</b>
-        </>
-      }
-    >
-      <ArtifactManage manager={manager} parts="text" onClose={onClose} />
-    </FullscreenDialog>
-  )
-}
 
 const nothing = () => undefined
 const NO_PAGES: [] = []

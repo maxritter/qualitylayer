@@ -568,7 +568,6 @@
   function LastingArtifact({ app }) {
     const { s, v } = app;
     const [infoOpen, setInfoOpen] = useState(false);
-    const [manageOpen, setManageOpen] = useState(false);
     const [askSpot, setAskSpot] = useState(null), [dragMark, setDragMark] = useState(null);
     const feedbackButton = React.useRef(null);
     const markArtifact = mark => { app.set({ artifactCommenting: false }); setAskSpot(null); setDragMark(null); app.askAgent({ artifact: item, page, section: mark.kind === "text" ? "selection" : mark.region ? "area" : "spot-" + mark.x + "-" + mark.y, revision: item.history?.[0]?.sha || "local-current", quote: mark.quote || page, ...(mark.region ? { region: mark.region } : {}) }); };
@@ -608,15 +607,14 @@
         <span className="ds-sp" />
         {/* One row (Max, 27 December 2026): how it looks, Edit and Share, the menu, its agent. */}
         {item ? <>
+          <QL.ArtifactView app={app} full={s.full}>
           <QL.ArtifactWidth app={app} />
           <span className="artifact-header-zoom" role="group" aria-label="Zoom"><IconBtn icon="zoom-out" label="Zoom out · −" onClick={() => setZoom(zoom - 25)} /><button type="button" className="btn sm" aria-label={zoom === 100 ? "Fit the width" : zoom + " %, fit the width"} title="Fit the width · 0" onClick={() => setZoom(100)}>{zoom === 100 ? "Fit" : zoom + "%"}</button><IconBtn icon="zoom-in" label="Zoom in · +" onClick={() => setZoom(zoom + 25)} /></span>
           <IconBtn icon={theme === "dark" ? "sun" : "moon"} label={theme === "dark" ? "Show the page in light" : "Show the page in dark"} on={theme !== s.theme} onClick={() => app.set({ artifactTheme: theme === "dark" ? "light" : "dark" })} />
+          </QL.ArtifactView>
           <span className="tb-sep" />
           <span className="artifact-header-feedback-tools artifact-feedback-tools"><button ref={feedbackButton} type="button" className={"btn sm" + (s.artifactCommenting ? " on" : "")} aria-label="Edit" aria-pressed={s.artifactCommenting} title="Edit: rewrite it, or tell the agent what to change" onClick={() => { setAskSpot(null); app.set({ artifactCommenting: !s.artifactCommenting }); }}><Icon name="pencil" size={14}/><span>Edit</span></button><QL.ArtifactExportModel app={app} title={item.title} pages={item.pages.length}/></span>
           <QL.LibMenu app={app} rec={item} here={item.project} inViewer viewerTools={[
-            { key: "favorite", icon: "star", text: (s.libFavorites || []).includes(item.id) ? "Remove from favorites" : "Add to favorites", run: () => QL.libActions.favorite(app, item, !(s.libFavorites || []).includes(item.id)) },
-            { key: "information", icon: "info", text: "Artifact information and history", run: information },
-            { key: "source", icon: "history", text: "Source and history", run: () => { information(); setManageOpen(true); } },
             { key: "browser", icon: "external-link", text: "Open in browser", run: () => app.toast("Prototype: " + item.title + " · " + page + " opens at the current section and stays in your browser, with source refresh") },
           ]} />
           {s.full ? <IconBtn icon="minimize-2" label="Leave full screen · Esc" onClick={() => app.set({ full: false, artifactZoom: 100 })} /> : null}
@@ -690,8 +688,6 @@
               </div>
               <div className="sidebar-view-content" id="artifact-sidebar-panel" role="tabpanel" aria-labelledby={"artifact-tab-"+(tab==="agent"?QL.chatViewOf(app):tab==="activity"?"files":"comments")}>
               {s.loading ? <QL.LoadingRail /> : tab === "agent" ? <div id="lasting-panel-agent" className="artifact-agent-content"><QL.ArtifactAgentPanel app={app} artifact={item} /></div> : <div id={"lasting-panel-" + tab} className="rs-b ds-side-body" role="tabpanel" aria-labelledby={"lasting-tab-" + tab}>
-                {tab === "activity" ? <div className="row" style={{margin:"12px 0"}}><Btn sm icon="history" onClick={() => setManageOpen(!manageOpen)}>Source and history</Btn></div> : null}
-                {tab === "activity" && manageOpen ? <QL.ArtifactManage app={app} lasting d={{...item,file:page,what:item.purpose,at:Date.now()}} onClose={() => setManageOpen(false)}/> : null}
                 {tab === "activity" && hasArchive ? <section className="ds-rsec" id="artifact-records" data-screen-label="Artifact annotation history" aria-label="Annotation history">
                   <h3 className="ds-rh"><span>Annotation history</span><span className="ds-rn">{snapshots.length > 1 ? snapshots.length + " versions" : recordCount ? recordCount + (recordCount === 1 ? " record" : " records") : "1 source"}</span></h3>
                   {archiveStatus.state === "preserved" ? <><p className="ds-quiet" role="status">{historyMessage}</p><Btn sm onClick={() => setHistoryRefreshed(true)}>{["unprepared","incomplete"].includes(preservedReason) ? "Save history" : preservedReason === "late-write" ? "Save new history" : "Load history again"}</Btn>{historyRefreshed ? <p className="ds-quiet" role="status">History reread. The original records are kept.</p> : null}</> : null}

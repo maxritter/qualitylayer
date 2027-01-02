@@ -9,7 +9,6 @@ import {
   projectArtifactsRuntime,
   showArtifact,
 } from "../../core/artifact/store.ts"
-import { keepArtifactRevision } from "../../core/artifact/workspace.ts"
 import { folderDoc } from "../../core/docs/names.ts"
 import { networkUses } from "../../core/docs/visuals.ts"
 import { artifactComments } from "../../core/gate/comments.ts"
@@ -26,10 +25,10 @@ import {
   badArgs,
   locateArtifact,
   pageOf,
-  registeredSource,
   type Where,
 } from "./artifact-shared.ts"
 import { shotCmd } from "./artifact-shot.ts"
+import { keepShown } from "./artifact-versions.ts"
 
 async function renderTerminalShow(
   ctx: Ctx,
@@ -85,6 +84,7 @@ async function finalizeShow(
     revision: string
     pageRevision?: string
     unbound: boolean
+    version: { version?: number; earlier?: string[] }
   },
 ): Promise<Result<unknown>> {
   const { home, entry, lasting } = found
@@ -120,6 +120,7 @@ async function finalizeShow(
     ...(flags.page !== undefined ? { page: basename(entry.path) } : {}),
     path: entry.path,
     updated: shownUpdated,
+    ...input.version,
     revision,
     ...(pageRevision !== undefined ? { page_revision: pageRevision } : {}),
     source,
@@ -197,10 +198,8 @@ export async function showCmd(
   const shown =
     lasting && stamp?.ok ? { updated: stamp.data.mtimeMs } : await showArtifact(ctx, entry, changed)
   const unbound = boundBefore && at.task !== null && !(await approvalCurrent(ctx, at.task, plan))
-  const saved = entry.file.endsWith(".html")
-    ? await keepArtifactRevision(ctx, home, entry.file)
-    : await registeredSource(ctx, entry)
-  if (!saved.ok) return saved
+  const kept = await keepShown(ctx, home, entry, changed)
+  if (!kept.ok) return kept
   return finalizeShow(
     ctx,
     at,
@@ -210,9 +209,10 @@ export async function showCmd(
       flags,
       route,
       shownUpdated: shown.updated,
-      revision: lasting && stamp?.ok ? stamp.data.key : saved.data.revision,
-      ...(lasting ? { pageRevision: saved.data.revision } : {}),
+      revision: lasting && stamp?.ok ? stamp.data.key : kept.data.revision,
+      ...(lasting ? { pageRevision: kept.data.revision } : {}),
       unbound,
+      version: kept.data.version,
     },
   )
 }

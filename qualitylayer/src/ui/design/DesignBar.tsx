@@ -1,7 +1,7 @@
 // A structured design's bar: the one every artifact has (ArtifactBar.tsx). Nobody types on a design, so
 // its one door is Comment, and its screens are drawn in the light theme they are made in.
 
-import type { ReactNode, RefObject } from "react"
+import type { ReactNode } from "react"
 import { designExportPages } from "../../core/design/export-html.ts"
 import type { DesignModel, DesignScreen } from "../../core/design/schema.ts"
 import { artifactExportInput } from "../../core/export/prepare.ts"
@@ -25,10 +25,8 @@ export type DesignFrame = {
   back?: Back
   project?: ProjectFacts
   facts?: readonly Fact[]
-  /** The rows of the ⋯ menu: what belongs to the page, and what belongs to the artifact. */
-  moreItems?: ReactNode
+  /** The rows of the ⋯ menu. */
   ownItems?: ReactNode
-  menuButton?: RefObject<HTMLButtonElement | null>
   notice?: ReactNode
   /** The left sidebar is hidden: the bar brings it back. */
   menu?: { compact: boolean; onOpen: () => void } | null
@@ -82,13 +80,8 @@ export function DesignBar({
   frame: DesignFrame
 }) {
   const { title, screens, shown } = view
-  const { back, project, facts, menu, panel, moreItems, ownItems, toolbarHost, notice } = frame
-  const more =
-    moreItems || ownItems ? (
-      <ArtifactMenu ref={frame.menuButton} own={ownItems}>
-        {moreItems}
-      </ArtifactMenu>
-    ) : null
+  const { back, project, facts, menu, panel, ownItems, toolbarHost, notice } = frame
+  const more = ownItems ? <ArtifactMenu>{ownItems}</ArtifactMenu> : null
   return (
     <ArtifactBar
       {...{ title, project, back, menu, panel, notice, more }}

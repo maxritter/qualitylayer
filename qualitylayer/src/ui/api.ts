@@ -762,8 +762,7 @@ type OptionalArtifactMethods = Pick<
   | "recordArtifactComment"
   | "upgradeArtifactAnnotations"
   | "artifactAnnotationUrl"
-  | "artifactHistory"
-  | "artifactProvenance"
+  | "artifactVersions"
   | "artifactRevision"
   | "artifactMutate"
 >

@@ -23,12 +23,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import type { LastingArtifact } from "../../core/artifact/format.ts"
+import { type LastingArtifact, lastingDoc } from "../../core/artifact/format.ts"
 import type { Api } from "../api.ts"
-import { forgetLibraryVisits } from "../artifact/visit-store.ts"
 import type { Route } from "../hooks.ts"
 import { CopyDialog } from "./LibraryCopyDialog.tsx"
 import { DeleteDialog, libraryErrorMessage, RenameDialog } from "./LibraryDialogs.tsx"
+import { useBoardMenu } from "./use-board-menu.tsx"
 
 export type LibraryProject = { id: string; label: string }
 
@@ -203,7 +203,6 @@ export async function runFlipAction(params: {
     expected: revision,
     ...(confirmInUse ? { confirmInUse: true } : {}),
   })
-  if (action === "archive") forgetLibraryVisits(owner, artifact)
   reload()
   const message =
     action === "archive"
@@ -340,12 +339,18 @@ export function useLibraryMenu({
 /** The ⋯ menu of a row in the Library. */
 export function LibraryActions(props: Props) {
   const { items, dialog } = useLibraryMenu(props)
+  const { artifact, owner, go } = props
+  const board = useBoardMenu({
+    ...{ project: owner, title: artifact.title, go },
+    target: { file: lastingDoc(artifact.name, artifact.entry) },
+  })
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
             <button
+              ref={board.button}
               type="button"
               className="lib-more"
               aria-label={`Actions for ${props.artifact.title}`}
@@ -356,10 +361,12 @@ export function LibraryActions(props: Props) {
           <EllipsisIcon aria-hidden="true" className="size-[14px]" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-[250px]">
+          {board.item}
           {items}
         </DropdownMenuContent>
       </DropdownMenu>
       {dialog}
+      {board.links}
     </>
   )
 }

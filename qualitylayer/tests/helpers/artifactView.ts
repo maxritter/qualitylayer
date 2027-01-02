@@ -7,20 +7,17 @@ import { webExpect as expect } from "./webExpect.ts"
 export const artifactTools = (page: Page) =>
   page.locator('[data-testid="artifact-actions"], [data-testid="task-more"]')
 
-/** Fit the width, whatever was chosen before. */
-export async function fitWidth(page: Page): Promise<void> {
-  const zoom = page.getByTestId("artifact-zoom")
-  if ((await zoom.textContent()) !== "Fit") await zoom.click()
-  await expect(zoom).toHaveText("Fit")
-}
-
 /**
  * Its own size, whatever was chosen before. Playwright's hit test does not follow a scaled frame, so a
  * click inside an artifact needs it at 100 %.
  */
 export async function actualSize(page: Page): Promise<void> {
-  await fitWidth(page)
-  await page.getByTestId("artifact-zoom").click()
+  await page.getByTestId("artifact-view").click()
+  const zoom = page.getByTestId("artifact-zoom")
+  if ((await zoom.textContent()) !== "Fit") await zoom.click()
+  await expect(zoom).toHaveText("Fit")
+  await zoom.click()
+  await page.keyboard.press("Escape")
   await expect(page.getByTestId("artifact-canvas")).toHaveAttribute("data-scale", "1")
 }
 
@@ -51,14 +48,14 @@ export async function commentHere(page: Page): Promise<void> {
   }).toPass({ timeout: 30_000 })
 }
 
-/** The variations beside the page: the bar's switch once there is one, "Try a variation" before that. */
+/** The variations beside the page: the bar's switch once there is one, "Try another idea beside it" before that. */
 export async function showVariations(page: Page): Promise<void> {
   const shown = page.getByRole("radio", { name: /^Variations/ })
   await expect(artifactTools(page)).toBeVisible()
-  await expect(page.getByTestId("artifact-zoom").or(shown).first()).toBeVisible()
+  await expect(page.getByTestId("artifact-view").or(shown).first()).toBeVisible()
   if (await shown.isVisible()) return shown.click()
   await artifactTools(page).click()
-  const first = page.getByRole("menuitem", { name: "Try a variation" })
+  const first = page.getByRole("menuitem", { name: "Try another idea beside it" })
   await expect(first.or(shown).first()).toBeVisible()
   if (await first.isVisible()) return first.click()
   // The switch came while the menu opened: the menu lies over it.

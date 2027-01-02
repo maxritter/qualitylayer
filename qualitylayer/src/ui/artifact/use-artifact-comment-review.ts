@@ -3,8 +3,8 @@ import { type ArtifactPageInfo, folderArtifactOf } from "../../core/artifact/for
 import type { CommentThread } from "../../interaction/contracts.ts"
 import { isPlaceOf, placesOf } from "../steps/stop/page-comments.ts"
 import { ArtifactCommentPins } from "./ArtifactCommentsPanel.tsx"
-import type { ArtifactManager } from "./ArtifactManage.tsx"
 import type { LocatedPlace } from "./ArtifactPageFrame.tsx"
+import type { ArtifactManager } from "./artifact-manager.ts"
 import { artifactReviewKey, useArtifactReviewRequests } from "./use-artifact-review-requests.ts"
 
 const pageOf = (thread: CommentThread) => folderArtifactOf(thread.doc)?.page
@@ -117,7 +117,12 @@ export function useArtifactCommentReview({
       navigation.visit(thread, false)
       return requests.state(thread, next)
     },
-    count: outstanding.length,
+    /** Those nobody answered yet. */
+    count: outstanding.filter(({ comments: [root] }) => {
+      const response = root?.artifactResponse
+      return !response || response.reopened
+    }).length,
+    stepping: outstanding.length,
     pageExists: (name: string) => name === page || pages.some((item) => item.page === name),
     key: (pressed: string): boolean => {
       if (!open || !["j", "k"].includes(pressed.toLowerCase())) return false

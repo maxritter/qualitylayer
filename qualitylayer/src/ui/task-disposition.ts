@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react"
 import type { Api, TaskSummary } from "./api.ts"
-import { forgetArtifactVisits } from "./artifact/visit-store.ts"
 import type { RunWindow } from "./run-context.tsx"
 
 type Disposition = "archived" | "deleted" | "restored"
@@ -33,7 +32,6 @@ function createDispositionStore(): { store: TaskDispositionStore; publish: Dispo
   let snapshot: Snapshot = EMPTY
   const listeners = new Set<() => void>()
   const publish: DispositionPublish = (id, state, target) => {
-    if (state !== "restored") forgetArtifactVisits({ scope: "task", id })
     const next = new Map(snapshot)
     next.delete(id)
     const keys = target

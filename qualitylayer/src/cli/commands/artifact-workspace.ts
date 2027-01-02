@@ -1,5 +1,5 @@
 // Workspace subcommands (`inspect`, `push`, `pull`, `import`, `export`, `copy`, `rename`,
-// `delete`, `retire`, `history`, `restore`, `metadata`) for `qualitylayer artifact`.
+// `delete`, `retire`, `history`, `compare`, `join`, `restore`, `metadata`) for `qualitylayer artifact`.
 
 import { deletedDrafts } from "../../core/artifact/deleted-drafts.ts"
 import type { LastingRead } from "../../core/artifact/lasting.ts"
@@ -21,6 +21,7 @@ import {
   taskHome,
   type Where,
 } from "./artifact-shared.ts"
+import { compareVersions, joinCmd } from "./artifact-versions.ts"
 import { mutateWorkspace } from "./artifact-workspace-mutate.ts"
 import {
   READS,
@@ -49,10 +50,14 @@ async function handleLastingWorkspace(
 ): Promise<Result<unknown>> {
   const selected = pageOf(found.entry, input.flags.page)
   if (!selected.ok) return selected
-  if (input.sub === "history") return lastingHistory(ctx, at, found, selected.data.file)
+  const { file } = selected.data
+  if (input.sub === "history" || input.sub === "compare")
+    return input.sub === "history"
+      ? lastingHistory(ctx, at, found, file)
+      : compareVersions(ctx, found.home, file, input.flags)
   // Outside a task its own pages take a new text, as they do from its agent; a task drafts and folds.
   if (at.task === null && ["push", "restore"].includes(input.sub))
-    return mutateWorkspace(ctx, at, found.home, selected.data.file, input)
+    return mutateWorkspace(ctx, at, found.home, file, input)
   if (!READS.has(input.sub))
     return badArgs(
       "A lasting artifact changes through a task: draft on it, then fold it in at Verify.",
@@ -68,6 +73,8 @@ function dispatchLocalWorkspace(
   input: WorkspaceInput,
 ): Promise<Result<unknown>> {
   if (input.sub === "history") return artifactHistory(ctx, home, file)
+  if (input.sub === "compare") return compareVersions(ctx, home, file, input.flags)
+  if (input.sub === "join") return joinCmd(ctx, at, home, file, input)
   if (READS.has(input.sub)) return readWorkspacePage(ctx, at, home, file, input)
   return mutateWorkspace(ctx, at, home, file, input)
 }
@@ -136,19 +143,23 @@ async function localAction(
   return dispatchLocalWorkspace(ctx, at, home, file, { ...input, foundEntry })
 }
 
-const NEEDS_ARTIFACT: ReadonlySet<string> = new Set([...READS, "delete", "retire"])
+const NEEDS_ARTIFACT: ReadonlySet<string> = new Set([
+  ...READS,
+  "delete",
+  "retire",
+  "compare",
+  "join",
+])
 const CHANGES_DRAFT: ReadonlySet<string> = new Set(["delete", "retire", "copy"])
 
 async function workspaceAction(
   ctx: Ctx,
   at: Where,
-  sub: string,
-  name: string,
-  flags: ArtifactFlags,
+  input: WorkspaceInput,
 ): Promise<Result<unknown>> {
-  if (sub === "restore" && !flags.revision && !flags.page)
-    return restoreDeleted(ctx, at, name, flags)
-  const input = { sub, name, flags }
+  const { sub, name, flags } = input
+  const draft = !flags.revision && !flags.page && !flags.undo
+  if (sub === "restore" && draft) return restoreDeleted(ctx, at, name, flags)
   const found = await locateArtifact(ctx, at, name, flags.project === true)
   if (!found.ok) {
     if (NEEDS_ARTIFACT.has(sub)) return found

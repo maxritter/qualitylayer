@@ -8,7 +8,7 @@ import type { ArtifactAnchor } from "./format.ts"
 import { reviewHolder, sameArtifact } from "./review-holder.ts"
 import type { ArtifactHome } from "./store.ts"
 import { checkedPath, safeArtifactPath } from "./workspace.ts"
-import { artifactHistory, keepArtifactRevision } from "./workspace-history.ts"
+import { type ArtifactHistory, artifactHistory, keepArtifactRevision } from "./workspace-history.ts"
 
 export async function reviewThreads(ctx: Ctx, home: ArtifactHome, file: string) {
   const holder = await reviewHolder(ctx, home)
@@ -149,6 +149,8 @@ export async function setArtifactRequestState(
   })
 }
 
+const everyKept = ({ versions, revisions }: ArtifactHistory) => [...versions, ...revisions]
+
 /** An agent links a saved page and a note. The request keeps the reviewer's state. */
 export async function addressArtifactRequest(
   ctx: Ctx,
@@ -160,14 +162,14 @@ export async function addressArtifactRequest(
   if (!history.ok) throw new Error(history.error.message)
   if (
     history.data.current?.revision === revision &&
-    !history.data.revisions.some((row) => row.revision === revision)
+    !everyKept(history.data).some((row) => row.revision === revision)
   ) {
     const kept = await keepArtifactRevision(ctx, home, file)
     if (!kept.ok) throw new Error(kept.error.message)
   }
   const updated = await artifactHistory(ctx, home, file)
   if (!updated.ok) throw new Error(updated.error.message)
-  const saved = updated.data.revisions.find((r) => r.id === revision || r.revision === revision)
+  const saved = everyKept(updated.data).find((r) => r.id === revision || r.revision === revision)
   if (!saved) throw new Error("Use a saved revision from this page's artifact history.")
   const holder = await reviewHolder(ctx, home)
   return ctx.fs.withLock(join(holder.runtimeDir, "comments.lock"), async () => {

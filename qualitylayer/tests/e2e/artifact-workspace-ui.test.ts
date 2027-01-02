@@ -52,9 +52,6 @@ const caseTest = Object.assign(
       test.skipIf(skipped)(name, inItsOwnFixture(body)),
   },
 )
-/** Chooses one of the views in an artifact's details. */
-const SHOW = (view: "Source" | "History") =>
-  `[...document.querySelectorAll("[data-testid=artifact-manager] [role=radio]")].find((each) => each.textContent === ${inCode(view)}).click()`
 const board = (title: string) =>
   `<!doctype html><html lang="en"><head><title>${title}</title><meta name="description" content="Illustrative onboarding direction"><meta name="viewport" content="width=1280"><style>body{margin:0;padding:32px;font:16px/1.5 system-ui;background:white;color:#171717}h1{font-size:32px}button{padding:12px 18px;border:0;border-radius:8px;background:#2076c5;color:white}html[data-theme=dark] body{background:#171717;color:#ededed}</style></head><body><h1>${title}</h1><p>Plan your first change with your agent.</p><button onclick="this.textContent='Project selected'">Choose a project</button></body></html>`
 
@@ -71,8 +68,15 @@ async function buildFixture(): Promise<Own> {
   return { repo, cockpit, id, dir }
 }
 
+/** Every artifact of the task on one canvas, from beside the variations of this one. */
+async function openArtboards(page: Parameters<typeof artifactMenu>[0]) {
+  await artifactMenu(page, "Try another idea beside it")
+  await page.waitFor("document.querySelector('[title=\"Compare artboards\"]')")
+  await page.click('[title="Compare artboards"]')
+}
+
 caseTest.skipIf(skip)(
-  "native artifact controls compare/search, preserve return navigation, duplicate, rename and delete",
+  "native artifact controls compare/search, duplicate, rename and delete",
   async () => {
     const browser = await launchChrome(chrome as string, { window: { width: 1440, height: 900 } })
     try {
@@ -80,185 +84,110 @@ caseTest.skipIf(skip)(
         `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(caseId())}/${encodeURIComponent("artifacts/welcome.html")}`,
       )
       await page.waitFor("document.querySelector('[data-testid=artifact-page]')")
-      await artifactMenu(page, "Compare artboards")
-      // The comparison draws a moment after the menu item is chosen; typing does not wait for its field.
+      await openArtboards(page)
+      // The comparison draws a moment after it is chosen; typing does not wait for its field.
       await page.waitFor("document.querySelector('.dc-tools input[type=\"search\"]')")
+      await page.waitFor("document.querySelectorAll('.dc-board').length>=2")
       await page.type('.dc-tools input[type="search"]', "A simpler", { replace: true })
       await page.waitFor("document.querySelectorAll('.dc-board').length===1")
+      const zoom = "document.querySelector('[aria-label=\"Canvas zoom\"]').textContent"
+      const before = await page.evaluate<string>(zoom)
       await page.click('[aria-label="Zoom canvas in"]')
-      const firstZoom = await page.evaluate<number>(
-        "Number(document.querySelector('[aria-label=\"Canvas zoom\"]').textContent.replace('%',''))",
-      )
-      await page.press("Enter")
-      expect(
-        await page.evaluate<number>(
-          "Number(document.querySelector('[aria-label=\"Canvas zoom\"]').textContent.replace('%',''))",
-        ),
-      ).toBeGreaterThan(firstZoom)
-      await page.click('[aria-label="Zoom canvas out"]')
-      await page.click(".dg-zoom .pct")
-      await page.type('.dc-tools input[type="search"]', "", { replace: true })
-      await page.click(".dc-selection button")
-      await page.waitFor("document.querySelectorAll('.dc-board').length===1")
+      expect(await page.evaluate<string>(zoom)).not.toBe(before)
       await page.click('[aria-label="Back to artifact"]')
       await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')===null")
-      await artifactMenu(page, "Source and history")
-      await page.waitFor("document.querySelector('[data-testid=artifact-manager] input')")
-      await page.type(
-        '[data-testid=artifact-manager] input[placeholder="welcome-alternative"]',
-        "gui-copy",
-        { replace: true },
+      await page.evaluate(
+        "[...document.querySelectorAll('[aria-label=\"Artifact view\"] [role=radio]')][0]?.click()",
       )
-      await page.click(".dm-actions button:first-child")
-      await page.waitFor("location.hash.includes('gui-copy')")
-      await page.waitFor("document.querySelector('[data-testid=artifact-manager]')===null")
+      await artifactMenu(page, "Duplicate…")
+      await page.waitFor("document.querySelector('[data-testid=draft-duplicate] input')")
+      await page.type("[data-testid=draft-duplicate] input", "Gui copy", { replace: true })
+      await page.click("[data-testid=draft-duplicate] .q-btn.primary")
+      await page.waitFor("document.querySelector('[data-testid=draft-duplicate]')===null")
       expect(await Bun.file(join(caseDir(), "artifacts/gui-copy.html")).exists()).toBe(true)
-      await artifactMenu(page, "Source and history")
-      await page.waitFor("document.querySelector('[data-testid=artifact-manager] input')")
-      await page.type(
-        '[data-testid=artifact-manager] input[placeholder="welcome-alternative"]',
-        "gui-renamed",
-        { replace: true },
+      await page.evaluate(
+        `location.hash=${inCode(`#/task/${encodeURIComponent(caseId())}/${encodeURIComponent("artifacts/gui-copy.html")}`)}`,
       )
-      // Deliver the real mutation reply only after the viewer saw the new list.
-      await page.evaluate(`(() => {
-        const original = window.fetch
-        let release
-        const seen = new Promise(resolve => { release = resolve })
-        window.fetch = async (...args) => {
-          const reply = await original(...args)
-          const path = new URL(reply.url).pathname
-          if (path.endsWith("/workspace") && reply.ok) {
-            await seen
-            window.beforeRename = location.hash
-            window.fetch = original
-          }
-          if (path.endsWith("/artifacts") && reply.ok) {
-            const files = await reply.clone().json()
-            if (files.task?.some(item => item.file === "artifacts/gui-renamed.html"))
-              requestAnimationFrame(() => requestAnimationFrame(release))
-          }
-          return reply
-        }
-      })()`)
-      await page.click(".dm-actions button:last-child")
-      await page.waitFor("window.beforeRename")
-      expect(await page.evaluate<string>("window.beforeRename")).toContain("gui-copy")
+      await page.waitFor(
+        "document.querySelector('[data-testid=task-head] h1')?.textContent.includes('Gui copy')",
+      )
+      await artifactMenu(page, "Rename…")
+      await page.waitFor("document.querySelector('[data-testid=rename-artifact] input')")
+      await page.type("[data-testid=rename-artifact] input", "gui-renamed", { replace: true })
+      await page.click("[data-testid=rename-artifact] .q-btn.primary")
       await page.waitFor("location.hash.includes('gui-renamed')")
-      await page.waitFor("document.querySelector('[data-testid=artifact-manager]')===null")
       expect(await Bun.file(join(caseDir(), "artifacts/gui-copy.html")).exists()).toBe(false)
-      await artifactMenu(page, "Source and history")
-      await page.waitFor("document.querySelector('[data-testid=artifact-manager] input')")
-      await page.click("[data-testid=artifact-manager] > .q-btn:last-child")
-      await page.waitFor("document.querySelector('[aria-label=\"Delete this artifact\"]')")
-      await page.click('[aria-label="Delete this artifact"] button:first-of-type')
-      await page.waitFor("document.querySelector('[data-testid=artifact-manager]')===null")
+      await artifactMenu(page, "Delete…")
+      await page.waitFor("document.querySelector('[data-testid=draft-delete]')")
+      await page.click("[data-testid=draft-delete] .q-delete-confirm")
+      await page.waitFor("document.querySelector('[data-testid=draft-delete]')===null")
       expect(await Bun.file(join(caseDir(), "artifacts/gui-renamed.html")).exists()).toBe(false)
-      expect(
-        page.errors,
-        JSON.stringify({
-          artifactRequests: page.requests.filter((url) => url.includes("/artifacts/")),
-        }),
-      ).toEqual([])
+      expect(page.errors).toEqual([])
     } finally {
       await browser.close()
     }
   },
 )
 
+/** Three rounds as versions: an old one is read, compared with the newest, used again and given back. */
+async function usesAnOldVersion() {
+  const fixture = running.getStore()
+  if (!fixture) throw new Error("Missing artifact fixture")
+  const { repo, id, dir } = fixture
+  const at = ["--task", id.split("~")[1] ?? ""]
+  const round = (label: string, words: string) =>
+    `<!doctype html><html lang="en"><head><title>Retry</title></head><body style="height:2400px"><section id="a" data-screen-label="1 What happens"><h2>What happens</h2><p>The same</p></section><section id="b" data-screen-label="2 ${label}"><h2>${label}</h2><p>${words}</p></section></body></html>`
+  const page = join(dir, "artifacts/retry.html")
+  for (const [label, words] of [
+    ["One key", "Sent once"],
+    ["A row lock", "Locked while it is paid"],
+    ["An outbox", "Written first, then sent"],
+  ] as const) {
+    await Bun.write(page, round(label, words))
+    const shown = await repo.run(["artifact", "show", "retry", "--changed", `Drew ${label}`, ...at])
+    expect(shown.json.ok).toBe(true)
+  }
+  const browser = await chromium.launch({ executablePath: chrome as string, headless: true })
+  try {
+    const app = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    const file = encodeURIComponent("artifacts/retry.html")
+    await app.goto(
+      await pairedUrl(
+        `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(id)}/${file}`,
+      ),
+    )
+    const number = app.getByTestId("artifact-versions")
+    await webExpect(number).toHaveText("v3")
+    await number.click()
+    await app.getByRole("button", { name: /Drew One key/ }).click()
+    await webExpect(app.getByText("Version 1 of 3")).toBeVisible()
+    await webExpect(
+      app.frameLocator("iframe[title='Version 1']").getByText("Sent once"),
+    ).toBeVisible()
+    await app.getByRole("button", { name: "Compare with version 3" }).click()
+    const line = app.getByRole("toolbar", { name: "Compare versions" })
+    await webExpect(line).toContainText("One key → An outbox")
+    await webExpect(line).toContainText("1 of 1")
+    await app.getByRole("radio", { name: "Slider" }).click()
+    await webExpect(app.getByRole("slider", { name: "Move between v1 and v3" })).toBeVisible()
+    await line.getByRole("button", { name: "Close" }).click()
+    await app.getByRole("button", { name: "Use this version" }).click()
+    await webExpect(number).toHaveText("v4")
+    expect(await Bun.file(page).text()).toContain("Sent once")
+    await app.getByRole("button", { name: "Undo" }).click()
+    await webExpect(number).toHaveText("v3")
+    await webExpect.poll(() => Bun.file(page).text()).toContain("Written first")
+  } finally {
+    await browser.close()
+  }
+}
+
 caseTest.skipIf(skip)(
-  "native App artifacts: source restoration and revision-linked requests reach the task agent",
+  "native App artifacts: versions, and revision-linked requests reach the task agent",
   async () => {
-    const browser = await launchChrome(chrome as string, { window: { width: 1440, height: 900 } })
-    try {
-      const page = await browser.open(
-        `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(caseId())}/${encodeURIComponent("artifacts/welcome.html")}`,
-      )
-      await page.waitFor("document.querySelector('[data-testid=artifact-page]')")
-      await artifactMenu(page, "Compare artboards")
-      await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')")
-      // The boards draw after the workspace frame does.
-      await page.waitFor("document.querySelectorAll('.dc-board').length>=2")
-      expect(
-        await page.evaluate<number>("document.querySelectorAll('.dc-board').length"),
-      ).toBeGreaterThanOrEqual(2)
-      await page.click(".dg-zoom .pct")
-      expect(
-        await page.evaluate<number>("document.documentElement.scrollWidth-innerWidth"),
-      ).toBeLessThanOrEqual(1)
-      if (process.env.QUALITYLAYER_DOCS_SHOTS)
-        await Bun.write(
-          `${process.env.QUALITYLAYER_DOCS_SHOTS}/canvas.png`,
-          await page.screenshot(),
-        )
-      await page.click('[aria-label="Back to artifact"]')
-      await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')===null")
-      await artifactMenu(page, "Source and history")
-      await page.waitFor("document.querySelector('[data-testid=artifact-manager] label input')")
-      await page.type("[data-testid=artifact-manager] label input", "Welcome renamed", {
-        replace: true,
-      })
-      await page.click('[aria-label="Save artifact details"]')
-      await page.waitFor(
-        `document.querySelector('[data-testid=task-head] h1').textContent.includes(${inCode("Welcome renamed")})`,
-      )
-      expect(await Bun.file(join(caseDir(), "artifacts/welcome.html")).text()).toContain(
-        "Welcome renamed",
-      )
-      // Saving the details goes on after the name changes: it reads the source and history again and
-      // puts the stored source back into the editor, so a source typed before it ends is overwritten
-      // and the save stays disabled. The page says "Artifact saved" when it has finished.
-      await page.waitFor(
-        "document.querySelector('[data-testid=artifact-manager] [role=status]')?.textContent==='Artifact saved'",
-      )
-      await page.evaluate(SHOW("Source"))
-      await page.type(".dm-source", board("Source edited"), { replace: true })
-      await page.click('[aria-label="Save artifact source"]')
-      await page.waitFor(
-        `document.querySelector('[data-testid=task-head] h1').textContent.includes(${inCode("Source edited")})`,
-      )
-      await page.evaluate(SHOW("History"))
-      await page.waitFor("document.querySelector('[data-testid=artifact-restore]')")
-      // An earlier version beside the page of now, both in the App's theme.
-      await page.evaluate(
-        "[...document.querySelectorAll('.dm-history button')].find((each) => each.textContent.trim() === 'Open and compare').click()",
-      )
-      const plan = join(caseDir(), "01-plan.md")
-      const planText = await Bun.file(plan).text()
-      for (const theme of ["light", "dark"]) {
-        expect(
-          await cockpit.json("/api/config", { method: "PUT", body: JSON.stringify({ theme }) }),
-        ).toMatchObject({ ok: true, config: { theme } })
-        // A task save in the same watch batch must still let the App pick up its saved theme.
-        await Bun.write(plan, `${planText}\n<!-- Task saved in ${theme} theme -->\n`)
-        await page.waitFor(
-          `document.documentElement.dataset.theme === ${inCode(theme)} && [...document.querySelectorAll('[data-testid=compare-dialog] iframe')].map(({dataset}) => dataset.theme).join(',') === ${inCode(`${theme},${theme}`)}`,
-        )
-        if (process.env.QUALITYLAYER_DOCS_SHOTS)
-          await Bun.write(
-            `${process.env.QUALITYLAYER_DOCS_SHOTS}/history-compare-${theme}.png`,
-            await page.screenshot(),
-          )
-      }
-      await page.press("Escape")
-      await page.waitFor("document.querySelector('[data-testid=compare-dialog]')===null")
-      await page.click("[data-testid=artifact-restore]")
-      await page.waitFor(
-        `document.querySelector('[data-testid=task-head] h1').textContent.includes(${inCode("Welcome renamed")})`,
-      )
-      expect(
-        await page.evaluate<number>("document.documentElement.scrollWidth-innerWidth"),
-      ).toBeLessThanOrEqual(1)
-      if (process.env.QUALITYLAYER_DOCS_SHOTS)
-        await Bun.write(
-          `${process.env.QUALITYLAYER_DOCS_SHOTS}/details.png`,
-          await page.screenshot(),
-        )
-      expect(page.errors).toEqual([])
-    } finally {
-      await browser.close()
-    }
     await reviewConcurrentEdit()
+    // Its commands count as the agent at work, so it comes after the one that types to it.
+    await usesAnOldVersion()
     await keepOfflineReview()
   },
 )
@@ -302,8 +231,10 @@ async function reviewConcurrentEdit() {
       body: JSON.stringify({ action: "write", expected: original, html: board("The next draft") }),
     })
     expect(written.ok).toBe(true)
-    await webExpect(canvas.getByRole("heading", { name: "The next draft" })).toBeVisible()
-    await webExpect(page.getByTestId("edit-count")).toHaveText(/\b1 comment$/)
+    // What is being written about stays; the newer page only says that it is there.
+    await webExpect(page.getByRole("button", { name: "Show it" })).toBeVisible()
+    await webExpect(canvas.getByRole("heading", { name: "Welcome" })).toBeVisible()
+    await webExpect(page.getByTestId("quick-ask").getByRole("textbox")).toHaveValue(request)
     await page.getByTestId("edit-done").click()
     await until(() => typedText(typed).includes(request))
     // The comment is saved once the agent has it.

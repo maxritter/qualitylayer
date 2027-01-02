@@ -7,16 +7,12 @@ import type {
   LastingLookup,
 } from "../core/artifact/format.ts"
 import type { LibraryMutation, LibraryResult } from "../core/artifact/library-manage.ts"
-import type {
-  ArtifactHistory,
-  ArtifactMutation,
-  ArtifactRevision,
-  ArtifactSource,
-} from "../core/artifact/workspace.ts"
+import type { ArtifactMutation, ArtifactSource } from "../core/artifact/workspace.ts"
 import type { Comment } from "../core/gate/comments.ts"
 import type { ArtifactAnnotationStatus, ArtifactRecordRef } from "../core/records/contract.ts"
 import type { CommentThread } from "../interaction/contracts.ts"
 import type { TaskArtifacts } from "../server/artifacts.ts"
+import type { ArtifactVersions } from "../server/artifacts-workspace.ts"
 import type {
   ArtifactWhere,
   DraftedOn,
@@ -126,13 +122,9 @@ export const artifactApi = {
     `${annotationBase(project, file)}/snapshots/${enc(ref.snapshot)}/${enc(ref.entry)}${ref.asset === undefined ? "" : `/assets/${enc(ref.asset)}`}`,
   artifactSource: (where: ArtifactWhere, file: string, whole = false) =>
     call<ArtifactSource>(`${artifactBase(where)}/${enc(file)}/source${whole ? "?whole=1" : ""}`),
-  artifactHistory: (where: ArtifactWhere, file: string) =>
-    call<{ revisions: ArtifactRevision[] }>(`${artifactBase(where)}/${enc(file)}/history`).then(
-      (r) => r.revisions,
-    ),
-  artifactProvenance: (where: ArtifactWhere, file: string) =>
-    call<ArtifactHistory>(`${artifactBase(where)}/${enc(file)}/history`),
-  /** One kept revision of the page, drawn like the page itself. */
+  artifactVersions: (where: ArtifactWhere, file: string) =>
+    call<ArtifactVersions>(`${artifactBase(where)}/${enc(file)}/history`).then((r) => r.versions),
+  /** One version of the page (`v2`) or a kept text of it by its id, drawn like the page itself. */
   artifactRevision: (where: ArtifactWhere, file: string, id: string) =>
     call<{ html: string }>(`${artifactBase(where)}/${enc(file)}/revision?id=${enc(id)}`).then(
       (r) => r.html,

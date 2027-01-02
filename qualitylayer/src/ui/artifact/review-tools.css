@@ -1,7 +1,6 @@
 .ar-tools,
-.ar-look,
 .ar-action,
-.ar-width form,
+.ar-width,
 .ar-width label {
   display: inline-flex;
   align-items: center;
@@ -33,42 +32,37 @@
   outline: 2px solid var(--ql-accent);
   outline-offset: -2px;
 }
-.ar-width .ar-action {
-  width: 100%;
-  height: 32px;
+.ar-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ar-view {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 24px;
+  align-items: center;
+  width: auto;
+  min-width: 290px;
+  color: var(--ql-text-muted);
   font-size: 13px;
 }
-.ar-width .ar-action span {
-  margin-left: auto;
-  font-size: 12px;
-}
-.ar-width form,
-.ar-width .ar-look {
-  justify-content: space-between;
-  border-top: 1px solid var(--ql-line);
-  padding-top: 8px;
+.ar-view > :nth-child(even) {
+  justify-self: end;
 }
 .ar-width input {
-  width: 78px;
+  width: 72px;
   border: 1px solid var(--ql-border);
   border-radius: 6px;
-  padding: 4px 6px;
+  padding: 3px 6px;
 }
-.tb-steps[data-compact] .ar-tools .ar-look,
 .tb-steps[data-compact] .ar-label {
   display: none;
 }
 .tb-steps[data-compact] .ar-tools .ar-action {
   padding: 0 5px;
 }
-@container tb-frame (max-width: 1150px) {
-  .ab-bar .ar-label {
-    display: none;
-  }
-}
 @container tb-frame (max-width: 920px) {
-  .ar-label,
-  .ar-tools .ar-look {
+  .ar-label {
     display: none;
   }
   .ar-tools {
@@ -89,39 +83,9 @@
   flex: 1;
   container: review-room / inline-size;
 }
-.ar-work > .dm-workspace,
-.ar-work > .ar-last {
+.ar-work .dm-workspace {
   min-width: 0;
   min-height: 0;
   height: 100%;
   flex: 1 1 0;
-}
-.ar-work > .ar-last {
-  border-right: 1px solid var(--ql-border);
-}
-.ar-caption {
-  margin: -16px 0 8px;
-  font-size: 12px;
-  font-weight: 550;
-  color: var(--ql-text-muted);
-}
-@container review-room (max-width: 660px) {
-  .ar-work:has(.ar-last) > .dm-workspace,
-  .ar-work > .ar-last {
-    flex: none;
-    width: 100%;
-    height: 50%;
-  }
-}
-.ar-history-missing {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px;
-  background: var(--ql-bg);
-  color: var(--ql-text);
-  border: 1px solid var(--ql-border);
-  border-radius: 8px;
-  font-size: 14px;
 }

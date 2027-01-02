@@ -1,5 +1,4 @@
 import { StarIcon } from "lucide-react"
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import {
   dismissFavoriteError,
   retryFavorite,
@@ -35,18 +34,6 @@ export function FavoriteButton({ id, title }: { id: string; title: string }) {
         fill={selected ? "currentColor" : "none"}
       />
     </button>
-  )
-}
-
-/** The viewer's Actions menu entry: the star moved out of the header into the menu. */
-export function FavoriteMenuItem({ id, title }: { id: string; title: string }) {
-  const favorites = useArtifactFavorites()
-  const selected = favorites.ids.includes(id)
-  return (
-    <DropdownMenuItem onClick={() => setFavorite(id, title, !selected)}>
-      <StarIcon aria-hidden="true" fill={selected ? "currentColor" : "none"} />
-      {selected ? "Remove from favorites" : "Add to favorites"}
-    </DropdownMenuItem>
   )
 }
 

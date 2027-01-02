@@ -67,6 +67,7 @@ function describeLasting(store: DemoArtifactsStore, d: DemoLasting): LastingArti
       thumb: thumbFor(d.name, p.page),
     })),
     thumb: thumbFor(d.name),
+    version: 1,
     updated: d.history[0]?.at ?? store.now(),
     lastChange: d.history[0] ?? null,
     changing: changingFor(store, d),
@@ -143,7 +144,8 @@ export function buildOverview(store: DemoArtifactsStore, looks: ProjectLooks): A
         sections: [],
         width: null,
         thumb: thumbFor(p.name),
-        comments: 0,
+        comments: p.comments ?? 0,
+        version: p.version ?? 1,
       })),
     drafts: store.state.drafts
       .filter((x) => x.project === project.id)

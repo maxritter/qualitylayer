@@ -45,7 +45,3 @@
   font: 500 12px / 1 var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
-.ab-theme[data-differs] {
-  background: var(--ql-accent-soft);
-  color: var(--ql-accent-hover);
-}

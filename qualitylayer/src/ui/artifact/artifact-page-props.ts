@@ -1,6 +1,6 @@
 // What the artifact viewer is given, and what a mark made in it says.
 
-import type { ReactNode, RefObject } from "react"
+import type { ReactNode } from "react"
 import type { Artifact } from "../../core/artifact/format.ts"
 import type { MessageDraft } from "../agent-window/conversation/context-draft.ts"
 import type { QuickAskResult } from "../quick-ask/deliver.ts"
@@ -8,11 +8,12 @@ import type { QuickAskMark } from "../quick-ask/store.ts"
 import type { Fact } from "../shell/bar-facts.ts"
 import type { ProjectFacts } from "../sidebar/project-model.ts"
 import type { ArtifactPanel, Back } from "./ArtifactBar.tsx"
-import type { ArtifactManager } from "./ArtifactManage.tsx"
 import type { ArtifactBarParts } from "./ArtifactPageBar.tsx"
 import type { ArtifactMark, ArtifactPlace, LocatedPlace } from "./ArtifactPageFrame.tsx"
+import type { ArtifactManager } from "./artifact-manager.ts"
 import type { ReviewRequestDraft } from "./record-artifact-comment.ts"
 import type { ArtifactMarkControls } from "./use-artifact-selection.ts"
+import type { CompareBase } from "./use-versions.ts"
 
 /** A mark on the page being shown: its file (a folder artifact's page), its page name and source. */
 export type ArtifactPageMark = ArtifactMark & {
@@ -78,6 +79,10 @@ export type ArtifactPageProps = {
     onOpen: (artifact: Artifact) => void
   }
   manager?: ArtifactManager
+  /** What a draft builds on, to compare it with. */
+  compareBase?: CompareBase
+  /** The project's name, where "Is a newer version of…" names the pages beside this one. */
+  place?: string
   /**
    * The page of a folder artifact (its file as `artifact.pages` names it), as the bridge-ready HTML. A
    * artifact with more than one page shows the page picker and switches on a link inside the artifact.
@@ -88,12 +93,8 @@ export type ArtifactPageProps = {
   notice?: ReactNode
   /** A mark after a page's title in the page picker, by the page's file name (`settings.html`): a task changes it. */
   pageMarks?: Record<string, ReactNode>
-  /** Items of the ⋯ menu that belong to the page, after the viewer's own. */
-  moreItems?: ReactNode
-  /** The artifact's own part of that menu: its place on the Board, its name, Archive, Delete. */
+  /** The artifact's own part of the ⋯ menu: its name, Archive, Delete. */
   ownItems?: ReactNode
-  /** That menu's button, for what opens under it. */
-  menuButton?: RefObject<HTMLButtonElement | null>
   /** Read the entry page again after it failed to load. */
   onRetry?: () => void
   /** The page (as `artifact.pages` names its file) the artifact opens on; the entry when absent. */

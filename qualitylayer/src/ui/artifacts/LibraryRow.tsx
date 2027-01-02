@@ -9,7 +9,7 @@ import { DEFAULT_WIDTH } from "../artifact/ArtifactPage.tsx"
 import { ArtifactPageFrame } from "../artifact/ArtifactPageFrame.tsx"
 import { agoPhrase, type Route } from "../hooks.ts"
 import { ProjectTile } from "../sidebar/ProjectTile.tsx"
-import { ArtifactCard, Changing } from "./ArtifactCard.tsx"
+import { ArtifactCard, CardComments, CardVersion, Changing } from "./ArtifactCard.tsx"
 import { DraftActions } from "./DraftActions.tsx"
 import { FavoriteButton } from "./FavoriteButton.tsx"
 import { rowFavoriteKey } from "./favorites.ts"
@@ -301,6 +301,8 @@ function LibraryRowItem({
           ) : null}
         </span>
         <span className="lib-pages">
+          <CardVersion version={row.artifact.version} />
+          <CardComments row={row} />
           {row.kind === "lasting" ? pagesWord(row.artifact.pages.length) : ""}
         </span>
         <span className="lib-when">{rowWhen(row, state.view, now)}</span>

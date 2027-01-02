@@ -12,7 +12,7 @@ import {
   excludeArtifacts,
 } from "../../core/artifact/store.ts"
 import { taskTokens } from "../../core/artifact/tokens.ts"
-import { keepArtifactRevision } from "../../core/artifact/workspace.ts"
+import { keepArtifactStart } from "../../core/artifact/workspace.ts"
 import { stopPageOfFile } from "../../core/stop/names.ts"
 import { reservedPages } from "../../core/stop/stops.ts"
 import { isTerminal, listTasks, registerProject } from "../../core/task/store.ts"
@@ -28,6 +28,7 @@ import {
   taskHome,
   type Where,
 } from "./artifact-shared.ts"
+import { follow, followedBy } from "./artifact-versions.ts"
 
 /** Why a draft asked for without `--project` became a project draft: this session is bound to no
  * task. Open tasks are not guessed; the agent names one with `--task`. */
@@ -135,26 +136,25 @@ export async function newCmd(
   return createNewArtifact(ctx, at, home, { name, flags, stopPage, ...resolved.data })
 }
 
-async function createNewArtifact(
+type NewInput = {
+  name: string
+  flags: ArtifactFlags
+  stopPage: boolean
+  template: string
+  folder: boolean
+  wire: boolean
+}
+
+/** The files of a new artifact, its start kept, and the one it follows noted. */
+async function writeNewArtifact(
   ctx: Ctx,
   at: Where,
   home: ArtifactHome,
-  input: {
-    name: string
-    flags: ArtifactFlags
-    stopPage: boolean
-    template: string
-    folder: boolean
-    wire: boolean
-  },
-): Promise<Result<unknown>> {
-  const { name, flags, stopPage, template, folder, wire } = input
-  const given = typeof flags.purpose === "string" ? flags.purpose.trim() : ""
-  const purpose = given === "" && stopPage ? (at.task?.title ?? "") : given
-  // A wireframe is structure only: the product's colours and fonts wait for the finished artifact.
-  const tokens = wire
-    ? null
-    : await taskTokens(ctx, at.repo.root, at.task, { fontMode: folder ? "files" : "inline" })
+  input: NewInput & { purpose: string; tokens: Awaited<ReturnType<typeof taskTokens>> },
+) {
+  const { name, flags, template, folder, purpose, tokens } = input
+  const older = await followedBy(ctx, at, home, flags)
+  if (!older.ok) return older
   const made = await (folder ? createFolderArtifact : createArtifact)(
     ctx,
     home,
@@ -166,8 +166,29 @@ async function createNewArtifact(
   if (!made.ok) return made
   for (const font of tokens?.fontFiles ?? [])
     await writeFile(join(dirname(made.data.path), font.name), font.bytes, { flag: "wx" })
-  const initial = await keepArtifactRevision(ctx, home, made.data.file)
+  const initial = await keepArtifactStart(ctx, home, made.data.file)
   if (!initial.ok) return initial
+  const place = folder ? dirname(made.data.path) : made.data.path
+  const following = await follow(ctx, home, { file: made.data.file, made: place }, older.data)
+  if (!following.ok) return following
+  return ok({ ...made.data, revision: initial.data.revision })
+}
+
+async function createNewArtifact(
+  ctx: Ctx,
+  at: Where,
+  home: ArtifactHome,
+  input: NewInput,
+): Promise<Result<unknown>> {
+  const { flags, stopPage, folder, wire } = input
+  const given = typeof flags.purpose === "string" ? flags.purpose.trim() : ""
+  const purpose = given === "" && stopPage ? (at.task?.title ?? "") : given
+  // A wireframe is structure only: the product's colours and fonts wait for the finished artifact.
+  const tokens = wire
+    ? null
+    : await taskTokens(ctx, at.repo.root, at.task, { fontMode: folder ? "files" : "inline" })
+  const made = await writeNewArtifact(ctx, at, home, { ...input, purpose, tokens })
+  if (!made.ok) return made
   await excludeArtifacts(ctx, at.repo.commonDir, home.scope)
   const { name: base, file, path } = made.data
   if (stopPage) return ok({ artifact: base, path, message: stopPageMessage(base, folder) })
@@ -176,7 +197,7 @@ async function createNewArtifact(
     scope: home.scope,
     file,
     path,
-    revision: initial.data.revision,
+    revision: made.data.revision,
     ...(wire ? { wireframe: true } : {}),
     ...(folder ? { folder: true } : {}),
   }

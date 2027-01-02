@@ -1,10 +1,11 @@
-import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon, XIcon } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { folderArtifactOf } from "../../core/artifact/format.ts"
 import type { CommentThread } from "../../interaction/contracts.ts"
 import { isPlaceOf, placeOfComment } from "../steps/stop/page-comments.ts"
 import type { LocatedPlace } from "./ArtifactPageFrame.tsx"
 import type { ArtifactCommentReview } from "./use-artifact-comment-review.ts"
+import type { ArtifactViewer } from "./use-artifact-viewer.ts"
 import "./artifact-comments.css"
 
 function CommentActions({
@@ -42,19 +43,45 @@ function CommentActions({
   )
 }
 
+/** Where the agent answered it: the version, and the way there. */
+function Handled({ thread, viewer }: { thread: CommentThread; viewer: ArtifactViewer }) {
+  const response = thread.comments[0]?.artifactResponse
+  if (!response || response.reopened) return null
+  const version = viewer.versions.numberOf(response.revision)
+  const see = (number: number) => {
+    viewer.showVersion(number)
+    viewer.review.visit(thread)
+  }
+  return (
+    <div className="av-handled">
+      <CheckIcon size={14} aria-hidden="true" />
+      <span>{version ? `Handled in version ${version}` : "Handled"}</span>
+      {version ? (
+        <>
+          <span aria-hidden="true">·</span>
+          <button type="button" className="av-link" onClick={() => see(version)}>
+            See it
+          </button>
+        </>
+      ) : null}
+    </div>
+  )
+}
+
 function CommentCard({
   thread,
   num,
-  review,
+  viewer,
   located,
 }: {
   thread: CommentThread
   num: number
-  review: ArtifactCommentReview
+  viewer: ArtifactViewer
   located: readonly LocatedPlace[]
 }) {
   const root = thread.comments[0]
   if (!root) return null
+  const { review, versions } = viewer
   const closed = thread.state === "resolved"
   const response = root.artifactResponse
   const selected = thread.id === review.selected
@@ -62,6 +89,7 @@ function CommentCard({
   const place = placeOfComment(root, page === review.page ? located : [])
   const positioned = Boolean(root.spot?.section ?? root.spot?.target ?? root.spot?.quote)
   const missingPage = page !== undefined && !review.pageExists(page)
+  const written = versions.numberOf(root.artifactRevision)
   const missing = missingPage || (positioned && place.gone)
   return (
     <article className="ar-comment-card" data-selected={selected} data-comment-id={thread.id}>
@@ -77,17 +105,10 @@ function CommentCard({
       <div className="ar-comment-detail">
         <small title={root.artifactRevision}>
           {place.words}
-          {missing ? " · Target missing" : ""}
-          {missing && root.artifactRevision ? " · Original version" : null}
+          {written ? ` · written on version ${written}` : missing ? " · Target missing" : ""}
         </small>
         {response || root.answer ? <p>{response?.note ?? root.answer}</p> : null}
-        {response ? (
-          <small title={response.revision}>
-            {response.revision === review.latest
-              ? "Addressed in this revision"
-              : "Addressed in another revision"}
-          </small>
-        ) : null}
+        <Handled thread={thread} viewer={viewer} />
         {closed ? <small>Resolved</small> : response?.reopened ? <small>Reopened</small> : null}
         <CommentActions thread={thread} review={review} />
       </div>
@@ -96,12 +117,13 @@ function CommentCard({
 }
 
 export function ArtifactCommentsPanel({
-  review,
+  viewer,
   located,
 }: {
-  review: ArtifactCommentReview
+  viewer: ArtifactViewer
   located: readonly LocatedPlace[]
 }) {
+  const { review } = viewer
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!review.selected) return
@@ -117,7 +139,7 @@ export function ArtifactCommentsPanel({
             type="button"
             title="Previous comment (K)"
             aria-label="Previous comment"
-            disabled={review.count < 2}
+            disabled={review.stepping < 2}
             onClick={() => review.step(-1)}
           >
             <ArrowUpIcon size={16} />
@@ -126,7 +148,7 @@ export function ArtifactCommentsPanel({
             type="button"
             title="Next comment (J)"
             aria-label="Next comment"
-            disabled={review.count < 2}
+            disabled={review.stepping < 2}
             onClick={() => review.step(1)}
           >
             <ArrowDownIcon size={16} />
@@ -159,7 +181,7 @@ export function ArtifactCommentsPanel({
             key={thread.id}
             num={index + 1}
             thread={thread}
-            review={review}
+            viewer={viewer}
             located={located}
           />
         ))}

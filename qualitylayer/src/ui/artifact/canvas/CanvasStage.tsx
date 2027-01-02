@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { markedCanvasSource } from "../../../core/artifact/canvas-source.ts"
 import type { CanvasOperation, Placement } from "../../../core/artifact/canvas-types.ts"
-import type { ArtifactManager } from "../ArtifactManage.tsx"
+import type { ArtifactManager } from "../artifact-manager.ts"
 import { CanvasPicture } from "./CanvasPicture.tsx"
 import { CanvasScene, ScaledPage } from "./CanvasScene.tsx"
 import { LiveFrame, type LiveFrameProps } from "./LiveFrame.tsx"

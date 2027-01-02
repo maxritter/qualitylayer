@@ -22,6 +22,7 @@ import { changePageStyle, changePageText, inlineRuns } from "./page-text.ts"
 import { type PageUnit, pageUnits } from "./page-units.ts"
 import type { PageStyle } from "./source-style.ts"
 import type { ArtifactHome } from "./store.ts"
+import { keepVersion } from "./versions.ts"
 import { type ArtifactSource, readArtifactSource, sourceRevision } from "./workspace.ts"
 
 export type PageEditState = {
@@ -180,6 +181,13 @@ export function applyPageEdit(at: At, op: Record<string, unknown>): Promise<Resu
     const from = await versionAt(at)
     const done = await run(canvas, op)
     if (!done.ok) return done
+    if (done.data.revision !== canvas.source.revision)
+      await keepVersion({
+        ...at,
+        html: done.data.html,
+        byYou: true,
+        edit: String(op.session ?? "app"),
+      })
     const to = await versionAt(at)
     const made = from && to && (await stillAt(at, done.data.revision)) ? { made: { from, to } } : {}
     const wrote = done.data.revision !== canvas.source.revision

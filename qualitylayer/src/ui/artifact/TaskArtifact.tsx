@@ -3,7 +3,14 @@
 // next door (task-artifacts.ts, TaskArtifactsTab.tsx, DraftChoice.tsx). Kept apart from TaskView, which
 // only places them.
 
-import { type ComponentProps, useCallback, useEffectEvent, useLayoutEffect, useState } from "react"
+import {
+  type ComponentProps,
+  useCallback,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react"
 import { createPortal } from "react-dom"
 import { toast } from "sonner"
 import { isArtifactDoc } from "../../core/artifact/format.ts"
@@ -152,6 +159,21 @@ function DraftWait({
   )
 }
 
+/** The Library's page the draft builds on, to compare it with. */
+function useCompareBase(
+  api: Api,
+  base: ReturnType<typeof resolveDraftBase>["base"],
+  on: string | undefined,
+) {
+  const { artifact, owner } = base ?? {}
+  return useMemo(() => {
+    const page = artifact?.pages.find((each) => each.page === on) ?? artifact?.pages[0]
+    if (!artifact || !owner || !page) return undefined
+    const library = { scope: "project" as const, id: owner }
+    return { label: artifact.title, load: () => api.artifactPage(library, page.file) }
+  }, [api, artifact, owner, on])
+}
+
 export function TaskArtifactView(props: TaskArtifactViewProps) {
   const { api, task, state, file, version, back, surface } = props
   useTurnData(task, api, version)
@@ -175,6 +197,7 @@ export function TaskArtifactView(props: TaskArtifactViewProps) {
     readOnly: state.readOnly,
     current: file,
     onOpen: state.open ?? (() => undefined),
+    onRenaming: manager?.onRenaming,
     reload: state.list.reload,
   })
   const { line, base } = resolveDraftBase(artifact, lasting, task)
@@ -187,6 +210,7 @@ export function TaskArtifactView(props: TaskArtifactViewProps) {
     lasting,
     chooseDraft: props.chooseDraft,
   })
+  const compareBase = useCompareBase(api, base, artifact?.draftOn?.page)
   const openBase = () => {
     if (base !== null) menus.openInLibrary(base.owner, base.artifact, artifact?.draftOn?.page)
   }
@@ -229,6 +253,8 @@ export function TaskArtifactView(props: TaskArtifactViewProps) {
     <ArtifactPage
       section={props.section}
       manager={manager}
+      compareBase={compareBase}
+      place={task.title}
       taskPanel={{ open: props.rail.open, onToggle: () => props.rail.cover(props.rail.open) }}
       collection={{
         artifacts: drafts,

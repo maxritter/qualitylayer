@@ -6,8 +6,8 @@
   <meta name="ql:group" content="Artifacts and library">
   <meta name="ql:surface" content="desktop">
   <title>Artifact header</title>
-  <meta name="ql:changed" content="Compare with your last visit, review comments and change the preview width in the existing bar.">
-  <meta name="description" content="A lasting artifact in the viewer: its name and page picker, Page or Variations once one exists, Compare, Comments, width, zoom, the page's theme, Edit, Share, the menu and its agent. ?state= edit (the hint, Undo, Redo, Cancel and Done), menu (everything about this artifact).">
+  <meta name="ql:changed" content="Versions beside the name, compared in the page's place; one View button; six entries in the menu.">
+  <meta name="description" content="A lasting artifact in the viewer: its name and page picker, Page or Variations once one exists, its version, Compare, Comments, View, Edit, Share, the menu and its agent. ?state= edit (the hint, Undo, Redo, Cancel and Done), menu, view, and of a task's design with three versions: versions, older, compare, slider.">
   <link rel="stylesheet" href="current-demo.css">
   <style>
     body { margin: 0; overflow: hidden }
@@ -17,7 +17,11 @@
 <body class="source-preview">
   <div id="current-task" data-screen-label="Artifact header"
     data-moment="plan-approve" data-route="#/artifact/pay/.qualitylayer%2Fartifacts%2Fcheckout%2Findex.html"
-    data-open="" data-open-width="artifact-width" data-open-comments="artifact-comments" data-open-edit="artifact-edit" data-open-menu="artifact-actions">
+    data-open="" data-open-view="artifact-view" data-open-comments="artifact-comments" data-open-edit="artifact-edit" data-open-menu="artifact-actions"
+    data-route-versions="#/task/demo/artifacts%2Forder-payments.html" data-open-versions="artifact-versions"
+    data-route-older="#/task/demo/artifacts%2Forder-payments.html" data-open-older="artifact-versions,text*:Every step of the payment"
+    data-route-compare="#/task/demo/artifacts%2Forder-payments.html" data-open-compare="artifact-compare"
+    data-route-slider="#/task/demo/artifacts%2Forder-payments.html" data-open-slider="artifact-compare,text:Slider">
     <div id="current-demo-root"></div>
   </div>
   <script>window.fetch = async () => new Response(null, {status: 503})</script>

@@ -3,6 +3,7 @@
 
 import { noteHandSave } from "../core/artifact/page-edit.ts"
 import type { ArtifactHome } from "../core/artifact/store.ts"
+import { keepVersion } from "../core/artifact/versions.ts"
 import { readArtifactSource } from "../core/artifact/workspace.ts"
 import { byHand } from "../core/stop/hand-edit.ts"
 import type { Ctx, Result } from "../ctx.ts"
@@ -17,6 +18,7 @@ export async function savedByHand<T>(
   const done = await byHand(ctx, home, file, write)
   if (done.ok && before.ok) {
     const after = await readArtifactSource(ctx, home, file)
+    if (after.ok) await keepVersion({ ctx, home, file, html: after.data.html, byYou: true })
     if (after.ok)
       await noteHandSave(
         { ctx, home, file },

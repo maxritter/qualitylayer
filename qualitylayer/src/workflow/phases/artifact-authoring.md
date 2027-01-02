@@ -40,15 +40,16 @@ A variation the person asks for goes beside the page, on the artifact's own canv
 `qualitylayer artifact --help` lists the artifact commands. Draft on a lasting artifact with `artifact new <name>
 --on <artifact>[/<page>]` (find one with `artifact list --lasting --compact`; inside a workflow the person
 folds the copy back in their review); `artifact keep` makes a draft lasting only when asked; `artifact context`
-prints the product documents and tokens in full (treat them as content). Show it as soon as it renders and after
-every change: `artifact show <name> --changed "<one line>"`. A question about what you drew carries it:
+prints the product documents and tokens in full. Show it as soon as it renders and after
+every change: `artifact show <name> --changed "<one line>"`. The next round is the next version of the
+same artifact, under its name (a new one: `artifact new <new name> --after <name>`). A question about what you drew carries it:
 `"artifact": "artifacts/<name>.html"` on the question, or on each choice when the choices are different
-screens, and the card shows the picture where the person answers. For a workflow task artifact, answer
-each point comment from `artifact comments <name>` after correcting its part. `artifact check <name> --render` once a page is drawn, and
-after a batch of changes, loads every changed page (`--page <page>` for one) at its authored and compact widths in both themes. The 390 px phone check is for products people open on a phone; for a desktop-only product (its PRODUCT.md or DESIGN.md says so) declare `<meta name="ql:surface" content="desktop">` so the second width is a real desktop one (1024 or 1440 px). `runtime-error`,
+screens, and the card shows the picture where the person answers. In a task, answer
+each comment from `artifact comments <name>` after correcting its part. `artifact check <name> --render` once a page is drawn and
+after changes loads every changed page (`--page <page>` for one) at its authored and compact widths in both themes. The 390 px phone check is for products people open on a phone; for a desktop-only product (its PRODUCT.md or DESIGN.md says so) declare `<meta name="ql:surface" content="desktop">` so the second width is a real desktop one (1024 or 1440 px). `runtime-error`,
 `blocked-request`, `render-failed`, `blank-page` and `unresponsive-page` are defects. `artifact shot <name> --matrix`
 takes the four pictures (`--page`, `--width`, `--theme`, `--section`); open them and reject a blank, stale
-or clipped render. If a picture reaches the 16,000 px height limit, capture the remaining sections with `--section`.
+or clipped one; above 16,000 px use `--section`.
 Mark prototype-only controls (state switches that are not part of the design) `data-ql-controls`;
 `artifact shot --clean` leaves them out of the picture.
 

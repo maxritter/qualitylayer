@@ -23,6 +23,8 @@ export type WorkspaceInput = {
   sub: string
   name: string
   flags: ArtifactFlags
+  /** The names behind the first one. */
+  rest?: string[]
   /** The artifact the name was found as; absent for a page that is not there yet, or no longer. */
   foundEntry?: ArtifactFile
 }

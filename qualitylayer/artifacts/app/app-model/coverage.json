@@ -295,7 +295,6 @@
         "qualitylayer/src/ui/artifact/TaskArtifactsTab.tsx",
         "qualitylayer/src/ui/artifact/task-artifacts.ts",
         "qualitylayer/src/ui/artifact/use-task-artifact-page.ts",
-        "qualitylayer/src/ui/artifacts/ArtifactProvenance.tsx",
         "qualitylayer/src/ui/components/ui/dialog.tsx",
         "qualitylayer/src/ui/components/ui/tooltip.tsx",
         "qualitylayer/src/ui/factory/FactoriesIntro.tsx",
@@ -520,7 +519,6 @@
         "qualitylayer/src/ui/artifact/edit/page-edit-queue.ts",
         "qualitylayer/src/core/artifact/page-edit.ts",
         "qualitylayer/src/core/artifact/canvas-steps.ts",
-        "qualitylayer/src/ui/artifact/ArtifactManage.tsx",
         "qualitylayer/src/ui/artifact/ArtifactPage.tsx",
         "qualitylayer/src/ui/artifact/PagePicker.tsx",
         "qualitylayer/src/ui/artifact/ArtifactMenus.tsx",
@@ -536,16 +534,12 @@
         "qualitylayer/src/ui/artifacts/StandaloneArtifactSidebar.tsx",
         "qualitylayer/src/ui/artifacts/ArtifactFiles.tsx",
         "qualitylayer/src/ui/artifacts/ArtifactFacts.tsx",
-        "qualitylayer/src/ui/artifacts/ArtifactProvenance.tsx",
         "qualitylayer/src/ui/artifacts/ArtifactRecordHistory.tsx",
         "qualitylayer/src/ui/artifacts/ArtifactRecordEntry.tsx",
         "qualitylayer/src/ui/artifacts/ArtifactLibraryStatus.tsx",
         "qualitylayer/src/ui/run/ArtifactAgentLaunch.tsx",
         "qualitylayer/src/ui/artifacts/LibraryActions.tsx",
         "qualitylayer/src/ui/artifact/ArtifactPageBar.tsx",
-        "qualitylayer/src/ui/artifact/ArtifactDetailsTab.tsx",
-        "qualitylayer/src/ui/artifact/ArtifactTextTabs.tsx",
-        "qualitylayer/src/ui/artifact/manage.css",
         "qualitylayer/src/ui/artifact/edit/frame-edit.ts",
         "qualitylayer/src/ui/artifact/edit/use-page-editor.ts",
         "qualitylayer/src/server/artifact-bridge-edit.ts",
@@ -560,11 +554,19 @@
         "qualitylayer/src/ui/artifact/edit/edit-actions.css",
         "qualitylayer/src/ui/artifact/edit/use-artifact-editor.ts",
         "qualitylayer/src/ui/artifact/ReviewTools.tsx",
-        "qualitylayer/src/ui/artifact/LastVisit.tsx",
+        "qualitylayer/src/ui/artifact/VersionMenu.tsx",
+        "qualitylayer/src/ui/artifact/VersionLine.tsx",
+        "qualitylayer/src/ui/artifact/VersionCompare.tsx",
+        "qualitylayer/src/ui/artifact/JoinDialog.tsx",
+        "qualitylayer/src/ui/artifact/use-versions.ts",
+        "qualitylayer/src/ui/artifact/version-places.ts",
+        "qualitylayer/src/ui/artifact/versions.css",
+        "qualitylayer/src/core/artifact/version-changes.ts",
+        "qualitylayer/src/core/artifact/versions.ts",
         "qualitylayer/src/ui/artifact/review-tools.css"
       ],
       "demo": "/app-demo/#/artifact/pay/.qualitylayer%2Fartifacts%2Fcheckout%2Findex.html",
-      "note": "30 December 2026: Compare the last visible revision with the current page. The width picker takes zoom and theme when a long factory needs the room. 27 December 2026: A comment stays the page's own until the agent has received it: while it waits the bar says who reads it next and Edit takes it back; after a reload or the agent's end it reads 1 comment not sent. Every other open window keeps what was changed after the version the agent heard of. 27 December 2026: Each window takes back only its own changes with Cancel, also after it was loaded again; what another window or an earlier start of the App left stays on the page. 27 December 2026: Cancel says when the earlier page cannot be brought back, and which edits from before Edit was opened stay; the bar counts only this round's; each window takes back its own changes. 27 December 2026: Cancel brings back the page as it was when Edit was opened and overwrites nothing somebody else changed; where nobody works on the task the button is Done; while Code covers the page the facts stand again. 27 December 2026, approved by Max (docs/artifacts/top-bars): one row with zoom always visible, the page's theme, one Edit in place of Annotate and Edit, Share, a menu that holds Archive and Delete, and the agent button. The tools for a text stand beside it. 26 December 2026 (Max approved docs/artifacts/share-and-open): Edit beside Annotate turns the bar's tools into its own; they fold by the room there is, and with Variations open only Variations, Source and history, the count and Done stay. History marks one version as Current. A page without a dark look keeps its light sheet in Dark. The page now mounts the App itself (build.ts) in place of the older drawing; Rename, Duplicate and Delete are in the App's own menu there. 23 December 2026. Source and history works on a lasting artifact as on a draft: each change is a revision to open beside the page and to restore, its source can be saved, and the change chip has Undo; its name and deletion stay in the Library. Only an archived artifact, or one whose pages are the project's own source, is read-only and says so. The framed card on the dotted canvas retains the existing artifact navigation contract: a section explicitly opened by a fragment stays visible while automatic Fit sizing settles or the window resizes. Real manual scrolling, panning, zoom or page navigation takes precedence. No new control, layout or route is introduced; the original narrow-window fragment and resize regression remains unchanged. UI review, 31 October 2026: Feedback and Actions are icons at every width; the chip shows the agent mark and name, the default agent when no run exists. Header sync, 1 November 2026: canonical approved Workflow/Artifact header contract in task-header-contract.md; scoped to those surfaces, preserving Chat/Home/Settings. Rendered canonical comparison passed 32 states across 1440, 1024, 760 and 390 pixels in both themes. Desktop Workflow is 48 px with a 52 px strip and the sidebar begins at y=48; compact approval uses its own row, and phone Artifact controls use the Source two-row grid. Existing fixture bodies differ. Evidence: private qualification record Actual Source r6 captures, parent visual inspection and the Artifact More real-click proof are retained there. Later shared Source/model changes require affected parity checks again. 20 December 2026: the personal artifact view passes the selection and change marks through; the header itself is unchanged (artifact-feedback.html owns the new parts). 21 December 2026. Design canvas and Screen map open the same workspace from the header. Focus returns to the document. See artifact-workspace-v2.html."
+      "note": "2 January 2027, approved by Max (docs/artifacts/artifact-versions): the version beside the name, an older one read-only, two compared in the page's place, and one View button (?state=versions, older, compare, slider, view). 27 December 2026: A comment stays the page's own until the agent has received it: while it waits the bar says who reads it next and Edit takes it back; after a reload or the agent's end it reads 1 comment not sent. Every other open window keeps what was changed after the version the agent heard of. 27 December 2026: Each window takes back only its own changes with Cancel, also after it was loaded again; what another window or an earlier start of the App left stays on the page. 27 December 2026: Cancel says when the earlier page cannot be brought back, and which edits from before Edit was opened stay; the bar counts only this round's; each window takes back its own changes. 27 December 2026: Cancel brings back the page as it was when Edit was opened and overwrites nothing somebody else changed; where nobody works on the task the button is Done; while Code covers the page the facts stand again. 27 December 2026, approved by Max (docs/artifacts/top-bars): one row with zoom always visible, the page's theme, one Edit in place of Annotate and Edit, Share, a menu that holds Archive and Delete, and the agent button. The tools for a text stand beside it. 26 December 2026 (Max approved docs/artifacts/share-and-open): Edit beside Annotate turns the bar's tools into its own; they fold by the room there is, and with Variations open only Variations, Source and history, the count and Done stay. History marks one version as Current. A page without a dark look keeps its light sheet in Dark. The page now mounts the App itself (build.ts) in place of the older drawing; Rename, Duplicate and Delete are in the App's own menu there. 23 December 2026. Source and history works on a lasting artifact as on a draft: each change is a revision to open beside the page and to restore, its source can be saved, and the change chip has Undo; its name and deletion stay in the Library. Only an archived artifact, or one whose pages are the project's own source, is read-only and says so. The framed card on the dotted canvas retains the existing artifact navigation contract: a section explicitly opened by a fragment stays visible while automatic Fit sizing settles or the window resizes. Real manual scrolling, panning, zoom or page navigation takes precedence. No new control, layout or route is introduced; the original narrow-window fragment and resize regression remains unchanged. UI review, 31 October 2026: Feedback and Actions are icons at every width; the chip shows the agent mark and name, the default agent when no run exists. Header sync, 1 November 2026: canonical approved Workflow/Artifact header contract in task-header-contract.md; scoped to those surfaces, preserving Chat/Home/Settings. Rendered canonical comparison passed 32 states across 1440, 1024, 760 and 390 pixels in both themes. Desktop Workflow is 48 px with a 52 px strip and the sidebar begins at y=48; compact approval uses its own row, and phone Artifact controls use the Source two-row grid. Existing fixture bodies differ. Evidence: private qualification record Actual Source r6 captures, parent visual inspection and the Artifact More real-click proof are retained there. Later shared Source/model changes require affected parity checks again. 20 December 2026: the personal artifact view passes the selection and change marks through; the header itself is unchanged (artifact-feedback.html owns the new parts). 21 December 2026. Design canvas and Screen map open the same workspace from the header. Focus returns to the document. See artifact-workspace-v2.html."
     },
     "artifact-loading.html": {
       "status": "built",
@@ -587,7 +589,6 @@
       "files": [
         "qualitylayer/src/ui/TaskView.tsx",
         "qualitylayer/src/ui/artifact/ArtifactCanvas.tsx",
-        "qualitylayer/src/ui/artifact/ArtifactManage.tsx",
         "qualitylayer/src/ui/artifact/ArtifactPage.tsx",
         "qualitylayer/src/ui/artifact/DraftChoice.tsx",
         "qualitylayer/src/ui/artifact/PagePicker.tsx",
@@ -599,7 +600,6 @@
         "qualitylayer/src/ui/artifact/canvas.css",
         "qualitylayer/src/ui/artifact/task-artifacts.ts",
         "qualitylayer/src/ui/artifact/use-task-artifact-page.ts",
-        "qualitylayer/src/ui/artifacts/ArtifactProvenance.tsx",
         "qualitylayer/src/ui/artifacts/ArtifactRoute.tsx",
         "qualitylayer/src/ui/artifacts/LibraryActions.tsx",
         "qualitylayer/src/ui/components/ui/dialog.tsx",
@@ -627,7 +627,6 @@
       "files": [
         "qualitylayer/src/ui/ProjectFolderSelect.tsx",
         "qualitylayer/src/ui/artifacts/ArtifactCard.tsx",
-        "qualitylayer/src/ui/artifacts/ArtifactProvenance.tsx",
         "qualitylayer/src/ui/artifacts/ArtifactsPage.tsx",
         "qualitylayer/src/ui/artifacts/NewArtifactDialog.tsx",
         "qualitylayer/src/ui/artifacts/new-artifact-submit.ts",
@@ -1750,8 +1749,7 @@
         "qualitylayer/src/ui/artifacts/ArtifactRoute.tsx",
         "qualitylayer/src/ui/sidebar/RightSidebar.tsx",
         "qualitylayer/src/ui/sidebar/RightSidebarHeader.tsx",
-        "qualitylayer/src/ui/agent-window/layout.tsx",
-        "qualitylayer/src/ui/artifacts/ArtifactProvenance.tsx"
+        "qualitylayer/src/ui/agent-window/layout.tsx"
       ],
       "demo": null,
       "note": "27 December 2026: A Chat's page and its open code share the task's two rows (TaskView.tsx); this state looks as before. Max explicitly approved the displayed revised design on6November2026. The page mounts the App with the demo task (build.ts). Left min200/raw80collapse and raw120expand keep capture through the same gesture; native right min320/raw80collapse restores its previous width. Generic right min280 uses the same threshold.11component checks and12browser cases across light,dark and small desktop pass, with current-source model renders in both themes. Shared handwritten model splitters and rail consumers follow these interactions. Settings and internal Now remain resize-only. No installed-App or release qualification is claimed."

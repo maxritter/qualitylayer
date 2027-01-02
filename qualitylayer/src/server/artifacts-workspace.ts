@@ -5,11 +5,16 @@ import { LASTING_FIXED } from "../core/artifact/lasting-home.ts"
 import { guardRecords } from "../core/artifact/page-lock.ts"
 import { revisionPage } from "../core/artifact/revision-page.ts"
 import type { ArtifactHome } from "../core/artifact/store.ts"
+import { artifactVersions, versionOf } from "../core/artifact/versions.ts"
+import { keepOpened } from "../core/artifact/versions-follow.ts"
+import {
+  type ArtifactVersion,
+  versionPicture,
+  versionsDir,
+} from "../core/artifact/versions-store.ts"
 import {
   type ArtifactMutation,
-  artifactHistory,
   failure,
-  keepChangedRevisions,
   mutateArtifact,
   readArtifactSource,
 } from "../core/artifact/workspace.ts"
@@ -24,16 +29,42 @@ import { keptStopPage, locateArtifact, workspaceHome } from "./artifacts-locate.
 import { savedByHand } from "./saved-by-hand.ts"
 import type { Thumbs } from "./thumbs.ts"
 
+/** What the App's version menu lists; `thumb` is the picture's key once it is drawn. */
+export type ArtifactVersions = { versions: (ArtifactVersion & { thumb?: string })[] }
+
 type Where = { scope: "task" | "project"; id: string; file: string }
 
 /** A lasting design's page is its `design.json`; its history is the design workspace's own. */
 const isDesignEntry = (file: string) => lastingDocOf(file)?.page === DESIGN_ENTRY
 
-async function historyOf(ctx: Ctx, home: ArtifactHome, file: string): Promise<Result<unknown>> {
-  if (isDesignEntry(file)) return ok({ revisions: [] })
-  // An agent may have edited the file without showing it: that change is a revision too.
-  await keepChangedRevisions(ctx, home, [file], false).catch(() => undefined)
-  return artifactHistory(ctx, home, file)
+/** Versions whose pictures the menu shows at once; an older one keeps its words. */
+const PICTURED = 10
+
+async function historyOf(
+  ctx: Ctx,
+  home: ArtifactHome,
+  file: string,
+  thumbs: Thumbs | undefined,
+  repoId: string,
+): Promise<Result<ArtifactVersions>> {
+  if (isDesignEntry(file)) return ok({ versions: [] })
+  const first = (await versionOf(ctx, home, file)).version === undefined
+  const lasting = home.scope === "project" && home.lasting !== undefined
+  // The Library's pages change in the repository, and a page may never have been shown by command: what
+  // the person looks at now is a version too.
+  if (first || lasting) await keepOpened(ctx, home, file).catch(() => undefined)
+  const versions = await artifactVersions(ctx, home, file)
+  const dir = versionsDir(ctx, home, file)
+  return ok({
+    versions: await Promise.all(
+      versions.map(async (version, at) => {
+        if (at >= PICTURED || !thumbs) return version
+        const { path, size } = await versionPicture(ctx, dir, version.version)
+        const thumb = thumbs.lookup(repoId, path, version.at, size)
+        return thumb ? { ...version, thumb } : version
+      }),
+    ),
+  })
 }
 
 async function sourceOf(ctx: Ctx, home: ArtifactHome, file: string, whole: boolean) {
@@ -47,19 +78,21 @@ async function sourceOf(ctx: Ctx, home: ArtifactHome, file: string, whole: boole
 }
 
 export async function artifactWorkspaceRead(
-  ...[ctx, scope, id, file, action, whole = false]: [
+  ...[ctx, scope, id, file, action, whole = false, thumbs]: [
     ctx: Ctx,
     scope: "task" | "project",
     id: string,
     file: string,
     action: "source" | "history",
     whole?: boolean,
+    thumbs?: Thumbs,
   ]
 ): Promise<Result<unknown>> {
   const home = await workspaceHome(ctx, scope, id, file)
-  if (!home.ok) return home
+  // A page that was just renamed or deleted is asked about once more: it has no versions here.
+  if (!home.ok) return action === "history" ? ok({ versions: [] }) : home
   return action === "history"
-    ? historyOf(ctx, home.data, file)
+    ? historyOf(ctx, home.data, file, thumbs, scope === "task" ? (id.split("~")[0] as string) : id)
     : sourceOf(ctx, home.data, file, whole)
 }
 
@@ -128,7 +161,12 @@ async function restoreDraft(
   return err({ code: "bad_args", message: "This draft is no longer in Recently deleted." })
 }
 
-const TEXT_CHANGES = new Set<ArtifactMutation["action"]>(["write", "restore", "metadata"])
+const TEXT_CHANGES = new Set<ArtifactMutation["action"]>([
+  "write",
+  "restore",
+  "undoRestore",
+  "metadata",
+])
 
 /** What the person saves over the page as it is; the records' own parts stay as they are. */
 async function saveText(

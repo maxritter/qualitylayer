@@ -24,7 +24,7 @@ import type {
 import type { ArtifactPageInfo } from "../../../core/artifact/format.ts"
 import { thumbSrc } from "../../artifacts/thumb-src.ts"
 import { Disclosure } from "../../kit/Fold.tsx"
-import type { ArtifactManager } from "../ArtifactManage.tsx"
+import type { ArtifactManager } from "../artifact-manager.ts"
 import { IconTool } from "./BarTools.tsx"
 import { CanvasPicture } from "./CanvasPicture.tsx"
 import { viewLabel } from "./canvas-view.ts"

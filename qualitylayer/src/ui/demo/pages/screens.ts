@@ -2,6 +2,7 @@
 // rests on, the pictures on its question cards and the pages of the Support admin artifact.
 
 import { hasWaitLimit } from "../task/told.ts"
+import { withParts } from "../versions.ts"
 import orderPayments from "./double-charges/order-payments.html" with { type: "text" }
 import paymentPending from "./double-charges/payment-pending.html" with { type: "text" }
 import { limited, unlimited } from "./wait-limit.ts"
@@ -10,6 +11,6 @@ import { limited, unlimited } from "./wait-limit.ts"
 const told = (page: unknown) => (): string => (hasWaitLimit() ? limited : unlimited)(String(page))
 
 export const SCREENS = {
-  "order-payments.html": told(orderPayments),
+  "order-payments.html": () => withParts(told(orderPayments)()),
   "payment-pending.html": told(paymentPending),
 }

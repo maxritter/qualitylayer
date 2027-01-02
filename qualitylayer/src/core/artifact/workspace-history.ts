@@ -9,6 +9,8 @@ import {
 import { artifactMeta } from "./format.ts"
 import { type ArtifactAttribution, attribution, validAttribution } from "./revision-attribution.ts"
 import { type ArtifactHome, commentsHolder } from "./store.ts"
+import { artifactVersions, findVersion, keepStart } from "./versions.ts"
+import type { ArtifactVersion } from "./versions-store.ts"
 import {
   type ArtifactSource,
   boundedRead,
@@ -31,6 +33,9 @@ export type ArtifactRevision = {
   recordedBy?: ArtifactAttribution
 }
 export type ArtifactHistory = {
+  /** What was shown to the person, the newest first. */
+  versions: ArtifactVersion[]
+  /** What Undo needs besides: saves in between, and the template it began as. */
   revisions: ArtifactRevision[]
   current?: { revision: string; updated: number }
 }
@@ -89,16 +94,18 @@ async function readHistoryEntries(ctx: Ctx, home: ArtifactHome): Promise<Artifac
   return all.sort((a, b) => b.at - a.at || b.id.localeCompare(a.id))
 }
 
-/** Whether the newest version kept of this page is this very text. Reads no further than to that one. */
+/** Whether the newest text kept of this page is this very one. Reads no further than to that one. */
 export async function isNewestKept(
   ctx: Ctx,
   home: ArtifactHome,
   file: string,
   html: string,
 ): Promise<boolean> {
+  const revision = sourceRevision(html)
+  if ((await artifactVersions(ctx, home, file))[0]?.revision === revision) return true
   for (const name of await historyNames(ctx, home)) {
     const kept = await readHistoryEntry(ctx, historyDir(ctx, home), name)
-    if (kept?.file === file) return kept.revision === sourceRevision(html)
+    if (kept?.file === file) return kept.revision === revision
   }
   return false
 }
@@ -113,6 +120,7 @@ export async function artifactHistory(
     const current = await readArtifactSource(ctx, home, file)
     const stamp = current.ok ? await ctx.fs.stat?.(path) : null
     return ok({
+      versions: await artifactVersions(ctx, home, file),
       revisions: (await readHistoryEntries(ctx, home)).filter((r) => r.file === file),
       ...(current.ok
         ? { current: { revision: current.data.revision, updated: stamp?.mtimeMs ?? 0 } }
@@ -127,29 +135,35 @@ export async function keepArtifactRevision(
   ctx: Ctx,
   home: ArtifactHome,
   file: string,
+  action = "kept",
 ): Promise<Result<ArtifactSource>> {
   const source = await readArtifactSource(ctx, home, file)
   if (!source.ok) return source
   try {
-    await rememberRevision({ ctx, home, file, html: source.data.html, action: "shown" })
+    await rememberRevision({ ctx, home, file, html: source.data.html, action })
     return source
   } catch (cause) {
     return failure(cause)
   }
 }
 
-/** Record pages as they are now, except one whose newest revision holds it already: any editor's change stays reachable. */
+/** An artifact was just made: what it began as is kept for Undo and is no version. */
+export async function keepArtifactStart(ctx: Ctx, home: ArtifactHome, file: string) {
+  const source = await keepArtifactRevision(ctx, home, file, "started")
+  if (source.ok) await keepStart(ctx, home, file, source.data.html)
+  return source
+}
+
+/** Record pages as they are now, except one that is kept so already: any editor's change stays reachable. */
 export async function keepChangedRevisions(
   ctx: Ctx,
   home: ArtifactHome,
   files: readonly string[],
   attribute: boolean,
 ): Promise<void> {
-  const kept = await readHistoryEntries(ctx, home)
   for (const file of files) {
     const source = await readArtifactSource(ctx, home, file)
-    const newest = kept.find((entry) => entry.file === file)
-    if (!source.ok || newest?.revision === source.data.revision) continue
+    if (!source.ok || (await isNewestKept(ctx, home, file, source.data.html))) continue
     const { html } = source.data
     await rememberRevision({ ctx, home, file, html, action: "changed", attribute })
   }
@@ -220,6 +234,8 @@ export async function resolveRestoredHtml(
   file: string,
   revisionId: string,
 ): Promise<Result<string>> {
+  const version = await findVersion(ctx, home, file, revisionId)
+  if (version) return ok(version.html)
   if (!/^\d{13}-[0-9a-f]{64}$/.test(revisionId))
     return err({ code: "bad_args", message: "No such revision for this artifact" })
   const stored = join(historyDir(ctx, home), `${revisionId}.json`)
@@ -235,4 +251,15 @@ export async function resolveRestoredHtml(
   )
     return err({ code: "bad_args", message: "No such revision for this artifact" })
   return ok(saved.html)
+}
+
+/** An earlier text of this file from its revision history; undefined when it is not kept. */
+export async function keptText(ctx: Ctx, home: ArtifactHome, file: string, revision: string) {
+  const history = await artifactHistory(ctx, home, file)
+  const match =
+    history.ok &&
+    [...history.data.versions, ...history.data.revisions].find((v) => v.revision === revision)
+  if (!match) return undefined
+  const restored = await resolveRestoredHtml(ctx, home, file, match.id)
+  return restored.ok && sourceRevision(restored.data) === revision ? restored.data : undefined
 }

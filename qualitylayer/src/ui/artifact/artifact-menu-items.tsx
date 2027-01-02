@@ -35,7 +35,7 @@ export function buildDraftMenuItems(args: {
   openInLibrary: (owner: string, artifact: LastingArtifact, page?: string) => void
   onKeep: (draft: Artifact) => void
   onAddPage: (draft: Artifact, artifact: LastingArtifact) => void
-  onCompare: (draft: Artifact, artifact: LastingArtifact, owner: string) => void
+  onCompare: (draft: Artifact) => void
   onRename: (draft: Artifact) => void
   onDuplicate: (draft: Artifact) => void
   onDelete: (draft: Artifact) => void
@@ -97,7 +97,7 @@ export function buildDraftMenuItems(args: {
     items.push({
       label: `Compare with ${found.artifact.title}`,
       icon: <ColumnsIcon aria-hidden="true" />,
-      onSelect: () => onCompare(draft, found.artifact, found.owner),
+      onSelect: () => onCompare(draft),
     })
   }
   items.push("separator")

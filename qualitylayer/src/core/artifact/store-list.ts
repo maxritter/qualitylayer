@@ -12,6 +12,7 @@ import {
 import { type ArtifactFile, type ArtifactHome, artifactsInPlan, shownIn } from "./store.ts"
 import { artifactFiles, folderStats } from "./store-files.ts"
 import { folderSays, keptAs, type ReadArtifactResult, readArtifact } from "./store-read.ts"
+import { versionOf } from "./versions.ts"
 
 export type ListOptions = {
   /** Every comment of the home (the task's store, or the project's artifacts folder). */
@@ -37,6 +38,7 @@ function countOpenComments(comments: Comment[]): {
   const openIn = new Map<string, number>()
   for (const c of comments) {
     if (!isArtifactDoc(c.doc) || c.resolved !== undefined) continue
+    if (c.artifactResponse && !c.artifactResponse.reopened) continue
     open.set(c.doc, (open.get(c.doc) ?? 0) + 1)
     const named = folderArtifactOf(c.doc)
     if (named !== null) {
@@ -129,6 +131,7 @@ async function buildArtifactItem(
         ? (pages[0]?.thumb ?? null)
         : (options.thumb?.(entry, updated, size) ?? null),
     comments,
+    ...(await versionOf(ctx, home, entry.file)),
     ...(pages !== undefined ? { pages } : {}),
     ...(shownIn(context.shownInPlan, entry) ? { inPlan: true as const } : {}),
   }

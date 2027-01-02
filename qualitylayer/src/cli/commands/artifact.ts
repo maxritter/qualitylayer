@@ -52,6 +52,8 @@ const WORKSPACE_SUBS = new Set([
   "delete",
   "retire",
   "history",
+  "compare",
+  "join",
   "restore",
   "metadata",
 ])
@@ -70,7 +72,7 @@ const STRICT_FLAGS: Readonly<Record<string, readonly string[]>> = {
 }
 
 const NEW_USAGE_LINE =
-  'qualitylayer artifact new <name> [--purpose "<line>"] [--task <slug>] [--project] [--wire] [--folder] [--on <artifact>[/<page>[,<page>…]]]'
+  'qualitylayer artifact new <name> [--purpose "<line>"] [--task <slug>] [--project] [--wire] [--folder] [--after <artifact>] [--on <artifact>[/<page>[,<page>…]]]'
 
 const SUB_USAGE = {
   canvas:
@@ -83,6 +85,7 @@ const SUB_USAGE = {
     "  --project           Save under docs/artifacts/ (also the fallback when the session is bound to no task)",
     "  --wire              Start a wireframe for an unresolved layout (two options when <name> ends in -options)",
     "  --folder            Create a multi-file folder artifact (index.html plus local styles, scripts and pages)",
+    "  --after <artifact>  The next round of that artifact under a new name: at its first show that one becomes its earlier versions",
     "  --on <artifact>     Draft on a lasting Library artifact (optionally /<page>[,<page>…])",
   ].join("\n"),
   show: 'qualitylayer artifact show <name> [--project] [--task <slug>] [--page <page>] [--changed "<line>"] [--open] [--terminal]',
@@ -110,9 +113,13 @@ const SUB_USAGE = {
   delete:
     "qualitylayer artifact delete <name> [--project] [--task <slug>] [--page <page>] [--if-match <revision>] (moves a whole draft to Recently deleted; use folderRevision from inspect for a folder, revision for one page)",
   retire: "qualitylayer artifact retire <name> [--project] [--page <page>] [--if-match <revision>]",
-  history: "qualitylayer artifact history <name> [--project] [--page <page>]",
+  history:
+    "qualitylayer artifact history <name> [--project] [--page <page>] (its versions with number and note, and the revisions in between)",
+  compare:
+    "qualitylayer artifact compare <name> [--from v1] [--to v3] [--project] [--page <page>] (the sections that differ; by default the last two versions)",
+  join: "qualitylayer artifact join <name> <older> [<older>…] [--project] (older artifacts become its earlier versions) · artifact join <name> --undo",
   restore:
-    "qualitylayer artifact restore <name> [--project | --task <slug>] [--if-match <deletion-id>] · artifact restore <name> --revision <id> --if-match <revision|0> [--project] [--page <page>]",
+    "qualitylayer artifact restore <name> [--project | --task <slug>] [--if-match <deletion-id>] · artifact restore <name> --revision <v2|id> [--if-match <revision|0>] [--project] [--page <page>] (that version again, as the newest one) · artifact restore <name> --undo",
   metadata:
     "qualitylayer artifact metadata <name> [--title <title>] [--purpose <purpose>] --if-match <revision> [--project]",
   library: ARTIFACT_LIBRARY_USAGE,
@@ -145,6 +152,8 @@ export const ARTIFACT_FULL_USAGE = [
   SUB_USAGE.delete,
   SUB_USAGE.retire,
   SUB_USAGE.history,
+  SUB_USAGE.compare,
+  SUB_USAGE.join,
   SUB_USAGE.restore,
   SUB_USAGE.metadata,
   SUB_USAGE.library,
@@ -181,8 +190,8 @@ function artifactArgs(args: string[]) {
     "pages",
     "link",
     "days",
-    // `artifact new --on` names an artifact.
-    ...(args[0] === "new" ? ["on"] : []),
+    // `artifact new --on` and `--after` name an artifact.
+    ...(args[0] === "new" ? ["on", "after"] : []),
   ])
 }
 
@@ -204,6 +213,7 @@ export async function artifactWorkflowTask(ctx: Ctx, args: string[]): Promise<Ta
       "export",
       "share",
       "history",
+      "compare",
       "shot",
       "check",
     ].includes(sub ?? "")
@@ -314,7 +324,7 @@ function dispatchArtifactSub(
   if (sub === "export" && isAppExport(flags)) return exportCmd(ctx, at, name, flags)
   if (flags.revision !== undefined && (sub === "inspect" || sub === "pull"))
     return revisionCmd(ctx, at, sub, name, flags)
-  if (WORKSPACE_SUBS.has(sub)) return workspaceCmd(ctx, at, sub, name, flags)
+  if (WORKSPACE_SUBS.has(sub)) return workspaceCmd(ctx, at, { sub, name, flags, rest })
   const handlers: Record<string, () => Promise<Result<unknown>> | Result<unknown>> = {
     canvas: () => canvasCmd(ctx, at, name, flags),
     adopt: () => adoptCmd(ctx, at, name, rest, flags),

@@ -2,8 +2,9 @@
 // the file and text it leaves behind.
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { folderArtifactOf, withMeta, withTitle } from "./format.ts"
+import { artifactMeta, folderArtifactOf, withMeta, withTitle } from "./format.ts"
 import type { ArtifactHome } from "./store.ts"
+import { findVersion, usedOver } from "./versions.ts"
 import {
   type ArtifactMutation,
   boundedRead,
@@ -12,7 +13,7 @@ import {
   sourceRevision,
   workspaceFile,
 } from "./workspace.ts"
-import { resolveRestoredHtml } from "./workspace-history.ts"
+import { keptText, resolveRestoredHtml } from "./workspace-history.ts"
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 
@@ -40,6 +41,30 @@ function describedAs(old: string, change: Extract<ArtifactMutation, { action: "m
   return change.purpose === undefined ? titled : withMeta(titled, "description", change.purpose)
 }
 
+type Payload = Result<{ nextFile: string; html: string; note?: string }>
+
+async function restoredText(
+  { ctx, home, file }: { ctx: Ctx; home: ArtifactHome; file: string },
+  old: string | null,
+  id: string,
+): Promise<Payload> {
+  const version = await findVersion(ctx, home, file, id)
+  if (!version) {
+    const kept = await resolveRestoredHtml(ctx, home, file, id)
+    return kept.ok ? ok({ nextFile: file, html: kept.data }) : kept
+  }
+  // The artifact keeps its name, whatever it was called in that round.
+  const html = old === null ? version.html : withTitle(version.html, artifactMeta(old).title)
+  return ok({ nextFile: file, html, note: `Version ${version.version} again` })
+}
+
+async function textBefore(ctx: Ctx, home: ArtifactHome, file: string): Promise<Payload> {
+  const html = await keptText(ctx, home, file, (await usedOver(ctx, home, file)) ?? "")
+  return html === undefined
+    ? bad("There is no version to take back.")
+    : ok({ nextFile: file, html })
+}
+
 /** The file and the text after the change. */
 export async function mutationPayload(
   ctx: Ctx,
@@ -47,17 +72,19 @@ export async function mutationPayload(
   file: string,
   old: string | null,
   change: ArtifactMutation,
-): Promise<Result<{ nextFile: string; html: string }>> {
+): Promise<Payload> {
   const html = old ?? ""
   switch (change.action) {
     case "write":
-      return ok({ nextFile: file, html: change.html })
     case "metadata":
-      return ok({ nextFile: file, html: describedAs(html, change) })
-    case "restore": {
-      const restored = await resolveRestoredHtml(ctx, home, file, change.id)
-      return restored.ok ? ok({ nextFile: file, html: restored.data }) : restored
-    }
+      return ok({
+        nextFile: file,
+        html: change.action === "write" ? change.html : describedAs(html, change),
+      })
+    case "restore":
+      return restoredText({ ctx, home, file }, old, change.id)
+    case "undoRestore":
+      return textBefore(ctx, home, file)
     case "copy":
     case "rename": {
       const target = await copyTarget(ctx, home, file, change.name)

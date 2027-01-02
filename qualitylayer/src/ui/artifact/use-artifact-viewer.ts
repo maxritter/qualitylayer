@@ -26,7 +26,8 @@ import { useArtifactCommentReview } from "./use-artifact-comment-review.ts"
 import { useArtifactFeedback } from "./use-artifact-feedback.ts"
 import { useArtifactView } from "./use-artifact-view.ts"
 import { useVariationCount } from "./use-variation-count.ts"
-import { useVisitComparison } from "./use-visit-comparison.ts"
+import { useVersions } from "./use-versions.ts"
+import { viewerMoves } from "./viewer-moves.ts"
 
 /** What the design canvas shows, for Export and Open in browser while it stands in the page's place. */
 type CanvasTarget = { html: string; section?: string; state?: string; width: number }
@@ -78,7 +79,9 @@ function useViewerEdit({
   comments,
   sent,
   onVariation,
+  still,
 }: {
+  still: boolean
   tell: ArtifactPageProps["tell"]
   folder: ReturnType<typeof useFolderPageState>
   rights: ReturnType<typeof rightsOf>
@@ -106,6 +109,7 @@ function useViewerEdit({
     html: folder.pageHtml,
     failed: folder.pageError !== null,
     can: rights.changeable || rights.commentable,
+    still,
     commentsOnly: !rights.changeable,
     comments: {
       settle: () => comments.current?.settle() ?? true,
@@ -115,7 +119,8 @@ function useViewerEdit({
     deliver: delivery.deliver,
     tellRef,
   })
-  shown.current = page.html ?? ""
+  // The agent works on the newest page, also while the person still looks at the one before.
+  shown.current = page.waiting ?? page.html ?? ""
   return { editor, page, delivery }
 }
 
@@ -138,40 +143,6 @@ function usePlacesOnPage(
     setLocated(found)
   }
   return { pins, located, places, onLocated }
-}
-
-/** Into Edit, and between the page and its variations. */
-function viewerMoves({
-  editor,
-  setCanvasMode,
-  setManaging,
-  changes,
-  delivery,
-  feedback,
-}: {
-  editor: ReturnType<typeof useArtifactEditor>["editor"]
-  setCanvasMode: (mode: CanvasMode | null) => void
-  setManaging: (on: boolean) => void
-  changes: ReturnType<typeof useArtifactChanges>
-  delivery: ReturnType<typeof useEditDelivery>
-  feedback: Feedback
-}) {
-  const startEdit = () => {
-    setCanvasMode(null)
-    setManaging(false)
-    changes.dismiss()
-    delivery.forget()
-    feedback.setWords(null)
-    editor?.start()
-  }
-  /** The page, or its variations beside it, while it is read and while it is edited. */
-  const showView = (next: "page" | "variations") => {
-    feedback.setWords(null)
-    if (next === "variations") setManaging(false)
-    if (editor?.on) editor.setView(next)
-    else setCanvasMode(next === "page" ? null : "design")
-  }
-  return { startEdit, showView }
 }
 
 /** When the two panels would cover the page, the one just requested takes the other's place. */
@@ -202,6 +173,26 @@ function useReviewPanel(
   })
 }
 
+/** Whether the page on the screen stays while another one is there: the person writes, and did not make it. */
+function useStill(read: string | null, page: string) {
+  const [writes, setWrites] = useState(false)
+  const own = useRef<string>(undefined)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on another page nothing was made yet
+  useEffect(() => {
+    own.current = undefined
+  }, [page])
+  const isMade = useCallback((html: string) => own.current === shownArtifactRevision(html), [])
+  const made = useCallback((revision: string) => {
+    own.current = revision
+  }, [])
+  return {
+    now: writes && !(read !== null && isMade(read)),
+    isMade,
+    made,
+    setWrites,
+  }
+}
+
 export function useArtifactViewer(props: ArtifactPageProps) {
   const { artifact, manager, readOnly = false, fullScreen, tell } = props
   const [route] = useRoute()
@@ -209,11 +200,10 @@ export function useArtifactViewer(props: ArtifactPageProps) {
   const [overview, setOverview] = useState(false)
   const [canvasMode, setCanvasMode] = useState<CanvasMode | null>(null)
   const [target, setTarget] = useState<CanvasTarget>()
-  const [managing, setManaging] = useState(false)
+  const [joining, setJoining] = useState(false)
   const [layout, setLayout] = useState<ArtifactLayout | null>(null)
   const canvas = useRef<HTMLElement | null>(null)
-  const ownButton = useRef<HTMLButtonElement | null>(null)
-  const menuButton = props.menuButton ?? ownButton
+  const menuButton = useRef<HTMLButtonElement | null>(null)
   const tellRef = useRef<((data: Record<string, unknown>) => void) | null>(null)
   const folder = useFolderPageState({
     artifact,
@@ -228,6 +218,7 @@ export function useArtifactViewer(props: ArtifactPageProps) {
     onResetLayout: useCallback(() => setLayout(null), []),
   })
   const { pageManager } = folder
+  const still = useStill(folder.pageHtml, shownKey(folder))
   const rights = rightsOf(props, pageManager)
   const { canVary, changeable } = rights
   const comments = useRef<EditComments | null>(null)
@@ -240,6 +231,7 @@ export function useArtifactViewer(props: ArtifactPageProps) {
     comments,
     sent,
     onVariation: () => setCanvasMode("design"),
+    still: still.now,
   })
   const editing = editor?.on === true
   const inCanvas = canvasMode !== null || editor?.view === "variations"
@@ -259,7 +251,10 @@ export function useArtifactViewer(props: ArtifactPageProps) {
     file: folder.shownFile,
     html: page.html,
     manager: pageManager,
-    isOwn: page.isOwn,
+    isOwn: useCallback(
+      (html: string) => page.isOwn(html) || still.isMade(html),
+      [page.isOwn, still.isMade],
+    ),
   })
   const runtime = useRuntimeError(page.html)
   const feedback = useArtifactFeedback({
@@ -292,8 +287,17 @@ export function useArtifactViewer(props: ArtifactPageProps) {
   comments.current = feedback.comments
   sent.current = feedback.selection.sent
   const latest = shownArtifactRevision(page.html)
-  const active = !editing && !inCanvas && !overview && !managing
-  const comparison = useVisitComparison(pageManager, page.html, active && !!latest)
+  const active = !editing && !inCanvas && !overview
+  const writes = editing || feedback.comments.count + feedback.selection.places.length > 0
+  const { setWrites } = still
+  useEffect(() => setWrites(writes), [writes, setWrites])
+  const versions = useVersions({
+    manager: latest ? pageManager : undefined,
+    html: page.html,
+    waiting: page.waiting,
+    base: props.compareBase,
+    onMade: still.made,
+  })
   const review = useArtifactCommentReview({
     manager: latest && artifact ? manager : undefined,
     page: folder.paged ? folder.current?.page : undefined,
@@ -314,11 +318,13 @@ export function useArtifactViewer(props: ArtifactPageProps) {
   })
   useReviewPanel(props, review, canvas)
   const marks = usePlacesOnPage(feedback, changes.pins, review.places, props.received?.places)
-  const moves = viewerMoves({ editor, setCanvasMode, setManaging, changes, delivery, feedback })
+  const moves = viewerMoves({
+    ...{ editor, page, versions, review, setCanvasMode, changes, delivery, feedback },
+  })
   const variations = useVariationCount(canVary ? pageManager : undefined, page.html)
   return {
     ...{ viewQuery, overview, setOverview, canvasMode, setCanvasMode, target, setTarget },
-    ...{ managing, setManaging, layout, setLayout, canvas, menuButton, tellRef, folder, canVary },
+    ...{ joining, setJoining, layout, setLayout, canvas, menuButton, tellRef, folder, canVary },
     ...{
       editor,
       page,
@@ -328,7 +334,7 @@ export function useArtifactViewer(props: ArtifactPageProps) {
       runtime,
       feedback,
       ...marks,
-      comparison,
+      versions,
       review,
       variations,
       delivery,

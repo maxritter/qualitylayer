@@ -1,6 +1,6 @@
 // The menus of the artifacts in a task's Files tab, defined once: a draft's (the "…" button and a
 // right-click) and a lasting artifact's. Each opens at the pointer through the App's point menu and owns
-// the dialogs its choices ask for (Keep, Add as a page, Compare, Rename, Delete).
+// the dialogs its choices ask for (Keep, Add as a page, Rename, Delete).
 
 import type { ReactNode } from "react"
 import { toast } from "sonner"
@@ -10,12 +10,7 @@ import { DraftMenuItems, useDraftActions } from "../artifacts/DraftActions.tsx"
 import { runFlipAction } from "../artifacts/LibraryActions.tsx"
 import { noteOrigin } from "../artifacts/origin.ts"
 import { usePointMenu } from "../kit/PointMenu.tsx"
-import {
-  ArtifactMenuDialogs,
-  compareSidesOf,
-  lastingAsArtifact,
-  useMenuDialogs,
-} from "./ArtifactMenuDialogs.tsx"
+import { ArtifactMenuDialogs, lastingAsArtifact, useMenuDialogs } from "./ArtifactMenuDialogs.tsx"
 import {
   buildDraftMenuItems,
   buildLastingMenuItems,
@@ -23,6 +18,7 @@ import {
   manageMenuItems,
 } from "./artifact-menu-items.tsx"
 import { draftLine, type TaskLasting } from "./task-lasting.ts"
+import { compareOnOpen } from "./use-versions.ts"
 import "./task-lasting.css"
 
 type Pointer = Parameters<ReturnType<typeof usePointMenu>["open"]>[0]
@@ -36,6 +32,8 @@ type MenusInput = {
   readOnly: boolean
   current: string | null
   onOpen: (where: ArtifactWhere, artifact: Artifact) => void
+  /** The artifact on the screen is being renamed: it is not gone. */
+  onRenaming?: ((pending: boolean) => void) | undefined
   reload: () => void
 }
 
@@ -165,8 +163,10 @@ export function useArtifactMenus(input: MenusInput): ArtifactMenus {
         openInLibrary,
         onKeep: dialogs.setKeeping,
         onAddPage: (d, artifact) => dialogs.setAdding({ draft: d, artifact }),
-        onCompare: (d, artifact, owner) =>
-          dialogs.setComparing(compareSidesOf({ api, task, draft: d, artifact, owner })),
+        onCompare: (d) => {
+          compareOnOpen(d.file)
+          onOpen(where, d)
+        },
         onRename: (d) => choose(d, "rename"),
         onDuplicate: (d) => choose(d, "duplicate"),
         onDelete: (d) => choose(d, "delete"),
@@ -225,6 +225,7 @@ export function useArtifactMenus(input: MenusInput): ArtifactMenus {
           baseOf={(draft) => baseLineOf(context, draft)}
           ownerLabel={ownerLabel}
           onOpen={onOpen}
+          onRenaming={input.onRenaming}
           reload={reload}
           refresh={refresh}
           onArchive={archive}

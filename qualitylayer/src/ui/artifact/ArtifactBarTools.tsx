@@ -2,7 +2,7 @@
 // and Share. The same in the Library's one row and in a task's second one; zoom and theme stay while the
 // page is edited.
 
-import { MessageSquareIcon, MinusIcon, MoonIcon, PencilIcon, PlusIcon, SunIcon } from "lucide-react"
+import { MessageSquareIcon, MinusIcon, PencilIcon, PlusIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import "../shell/task-bar.css"
@@ -39,34 +39,6 @@ export function ZoomTools({ zoom, scale, onStep, onZoom }: ZoomToolsProps) {
         <PlusIcon size={14} aria-hidden="true" />
       </button>
     </fieldset>
-  )
-}
-
-export function ThemeTool({
-  theme,
-  differs,
-  onTheme,
-}: {
-  theme: "light" | "dark"
-  /** The page is shown in another theme than the App. */
-  differs: boolean
-  onTheme: (next: "light" | "dark") => void
-}) {
-  const dark = theme === "dark"
-  const label = dark ? "Dark page. Switch to light" : "Light page. Switch to dark"
-  const Icon = dark ? MoonIcon : SunIcon
-  return (
-    <button
-      type="button"
-      className="tb-ic ab-theme"
-      aria-label={label}
-      title={differs ? `${label}. The App is ${dark ? "light" : "dark"}` : label}
-      data-differs={differs || undefined}
-      data-testid="artifact-theme"
-      onClick={() => onTheme(dark ? "light" : "dark")}
-    >
-      <Icon size={15} aria-hidden="true" />
-    </button>
   )
 }
 

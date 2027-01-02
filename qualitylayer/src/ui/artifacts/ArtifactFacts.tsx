@@ -13,12 +13,10 @@ import type {
   LastingArtifact,
   TaskMark,
 } from "../../core/artifact/format.ts"
-import type { ArtifactHistory } from "../../core/artifact/workspace.ts"
 import { agoPhrase, type Query } from "../hooks.ts"
 import { LoadingLines } from "../kit/LoadingState.tsx"
 import { ProjectTile } from "../sidebar/ProjectTile.tsx"
 import type { ProjectFacts } from "../sidebar/project-model.ts"
-import { ArtifactProvenance, ArtifactFact as Fact } from "./ArtifactProvenance.tsx"
 import { changingByTask, pagesWord, stepWord } from "./model.ts"
 import { TaskMarkDot } from "./TaskMark.tsx"
 
@@ -185,6 +183,15 @@ function IconFact({
   )
 }
 
+function Fact({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="ds-fact">
+      <dt>{term}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
+
 const stamp = (at: number) =>
   Number.isFinite(at) && at > 0 ? new Date(at).toLocaleString() : "not recorded"
 
@@ -290,38 +297,19 @@ export function PersonalDetails({
   title,
   purpose,
   file,
-  history,
-  historyLoading,
-  historyError,
-  onOpenTask,
 }: {
   title: string
   purpose: string
   file: string
-  history?: ArtifactHistory | null
-  historyLoading?: boolean
-  historyError?: string | null
-  onOpenTask?: (id: string) => void
 }) {
   return (
     <dl className="ds-facts ds-grid" data-testid="artifact-details">
       <Fact term="Name">{title}</Fact>
-      <ArtifactProvenance
-        history={history}
-        loading={historyLoading}
-        error={historyError}
-        onOpenTask={onOpenTask}
-        file={file}
-        between={
-          <>
-            <Fact term="What it shows">{purpose === "" ? "Not written yet." : purpose}</Fact>
-            <Fact term="Where it is">
-              <code>{file}</code>
-              <span className="ds-dim"> Only on this computer; git does not see it.</span>
-            </Fact>
-          </>
-        }
-      />
+      <Fact term="What it shows">{purpose === "" ? "Not written yet." : purpose}</Fact>
+      <Fact term="Where it is">
+        <code>{file}</code>
+        <span className="ds-dim"> Only on this computer; git does not see it.</span>
+      </Fact>
     </dl>
   )
 }

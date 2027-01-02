@@ -2,7 +2,7 @@ import { ImageOffIcon } from "lucide-react"
 import { type CSSProperties, type RefObject, useEffect, useRef, useState } from "react"
 import type { Placement } from "../../../core/artifact/canvas-types.ts"
 import { canvasPicture } from "../../api-artifacts.ts"
-import type { ArtifactManager } from "../ArtifactManage.tsx"
+import type { ArtifactManager } from "../artifact-manager.ts"
 import type { PictureCache } from "./picture-cache.ts"
 
 type Job = { run: () => Promise<void>; signal: AbortSignal }

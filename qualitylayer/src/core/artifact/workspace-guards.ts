@@ -3,6 +3,8 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { readComments } from "../gate/comments.ts"
 import { ARTIFACT_SOURCE_MAX_BYTES, ARTIFACT_SOURCE_TOO_LARGE } from "../home-caps.ts"
 import { readTeamComments } from "../team/comments.ts"
+import { lastingDocOf } from "./format.ts"
+import { LASTING_FIXED } from "./lasting-home.ts"
 import { guardPage } from "./page-lock.ts"
 import { reviewHolder, sameArtifact } from "./review-holder.ts"
 import type { ArtifactHome } from "./store.ts"
@@ -17,6 +19,19 @@ import {
 import { requireUnreferenced } from "./workspace-adopt.ts"
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
+
+/** A lasting artifact's page takes a new text here; its name and place are the Library's. */
+export function lastingRefusal(
+  home: ArtifactHome,
+  file: string,
+  action: ArtifactMutation["action"],
+) {
+  if (lastingDocOf(file) === null) return null
+  if (home.scope !== "project" || home.lasting?.fixed !== false) return bad(LASTING_FIXED)
+  return ["write", "restore", "undoRestore"].includes(action)
+    ? null
+    : bad("Rename, duplicate or delete this artifact in the Library.")
+}
 
 async function validateSiblings(
   ctx: Ctx,

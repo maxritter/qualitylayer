@@ -3,7 +3,7 @@
 // loaded again only where it does not show it yet.
 
 import { type RefObject, useCallback, useRef, useState } from "react"
-import type { ArtifactManager } from "../ArtifactManage.tsx"
+import type { ArtifactManager } from "../artifact-manager.ts"
 import type { PageMade } from "./page-edit-queue.ts"
 import {
   type PageEditorOptions as Options,
@@ -46,12 +46,16 @@ function readAgain(held: Held, read: string | null): Held {
  * read while a change of the person's is on its way may hold that change already: only the answer tells it
  * from somebody else's version, and until then nothing takes the words being typed away.
  */
-function useHeldPage(of: string, given: string | null, failed: boolean) {
+function useHeldPage(of: string, given: string | null, failed: boolean, still: boolean) {
   const own = useRef<string[]>([])
   const isOwn = useCallback((html: string) => own.current.includes(html), [])
   const [held, setHeld] = useState<Held>({ of, read: given, ...NOTHING, n: 0, sending: 0 })
   const same = held.of === of
-  const stays = given === null ? !failed : held.sending > 0
+  // While the person writes a comment or edits, somebody else's page only says that it is there.
+  const foreign =
+    given !== null && ![held.read, held.html, ...held.due, ...own.current].includes(given)
+  const waiting = same && still && foreign && held.read !== null ? given : null
+  const stays = given === null ? !failed : held.sending > 0 || waiting !== null
   const read = same && stays ? held.read : given
   if (!same) setHeld({ ...NOTHING, of, read, n: held.n, sending: 0 })
   else if (held.read !== read) setHeld(readAgain(held, read))
@@ -70,7 +74,11 @@ function useHeldPage(of: string, given: string | null, failed: boolean) {
       setHeld((was) => (was.of === of ? { ...was, sending: Math.max(0, was.sending + by) } : was)),
     [of],
   )
-  return { html: held.html ?? read, drawn: held.drawn ?? read, n: held.n, adopt, isOwn, sent }
+  const show = () => setHeld((was) => readAgain(was, given))
+  return {
+    ...{ html: held.html ?? read, drawn: held.drawn ?? read, n: held.n, adopt, isOwn, sent },
+    ...{ waiting, show },
+  }
 }
 
 const NOWHERE = { scope: "task" as const, id: "" }
@@ -80,6 +88,7 @@ export function useArtifactEditor({
   html,
   failed = false,
   can,
+  still,
   tellRef,
   ...told
 }: Pick<Options, "commentsOnly" | "comments" | "deliver"> & {
@@ -89,11 +98,13 @@ export function useArtifactEditor({
   /** It could not be read. */
   failed?: boolean
   can: boolean
+  /** The person writes: another version waits until they ask for it. */
+  still: boolean
   tellRef: RefObject<((data: Record<string, unknown>) => void) | null>
 }) {
   const { where = NOWHERE, file = null } = manager ?? {}
   const of = `${where.scope}:${where.id}:${file ?? ""}`
-  const page = useHeldPage(of, html, failed)
+  const page = useHeldPage(of, html, failed, still)
   // Edit may be chosen while its page is still read: that page is on its way, not gone.
   const chosenFor = useRef<string | null>(null)
   const coming = !failed && chosenFor.current === of

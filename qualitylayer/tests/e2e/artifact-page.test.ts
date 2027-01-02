@@ -169,97 +169,68 @@ test.skipIf(skip || macRunner)(
   },
 )
 
-/** Direct edits may leave no server history. The visited packed copy survives a reload and page switch. */
-async function compareFolderVisits(page: Page) {
+/** Each version of a folder's page keeps the styles it was shown with, and two of them stand side by side. */
+async function compareFolderVersions(page: Page) {
   const folder = join(fixtureDir, "artifacts", "review-checkout")
   await mkdir(folder, { recursive: true })
-  const head = '<link rel="stylesheet" href="style.css">'
-  await Bun.write(
-    join(folder, "index.html"),
-    `<!doctype html><title>Review checkout</title>${head}<style>body{min-height:1800px}</style><h1>Checkout</h1><p>Cart</p><p>Address</p><p>Payment</p>`,
-  )
-  await Bun.write(
-    join(folder, "details.html"),
-    `<!doctype html><title>Review details</title>${head}<h1>Checkout details</h1>`,
-  )
+  const index = join(folder, "index.html")
   const css = join(folder, "style.css")
-  await Bun.write(css, "h1{--checkout-color-witness:first;color:rgb(18,30,42)}")
-  const route = (file: string) =>
-    `#/task/${encodeURIComponent(id)}/${encodeURIComponent(`artifacts/review-checkout/${file}.html`)}`
-  const current = "document.querySelector('.dm-workspace iframe.dg-frame')"
-  const move = (file: string) => page.evaluate(`location.hash=${inCode(route(file))}`)
-  await move("index")
-  await page.waitFor(`${current}?.srcdoc.includes('--checkout-color-witness:first')`)
-  await layoutSettled(page)
-
-  await Bun.write(css, "h1{--checkout-color-witness:second;color:rgb(42,30,18)}")
-  await page.reload()
-  await page.waitFor(`${current}?.srcdoc.includes('--checkout-color-witness:second')`)
-  const compare = '[data-testid="artifact-compare"]'
-  const earlier = `document.querySelector('iframe[title="Last seen"]')`
-  const openCompare = async () => {
-    await page.waitFor(
-      `document.querySelector(${inCode(compare)})?.getAttribute('aria-label')?.includes('v1–2')`,
-    )
-    await page.click(compare)
-    await page.waitFor(`${earlier}?.srcdoc.includes('--checkout-color-witness:first')`)
-    expect(
-      await page.evaluate<boolean>(`${earlier}.style.transform === ${current}.style.transform`),
-    ).toBe(true)
+  const html = `<!doctype html><title>Review checkout</title><link rel="stylesheet" href="style.css"><style>body{min-height:1800px}</style><h1>Checkout</h1><p>Cart</p>`
+  const show = async (note: string, styles: string, text: string) => {
+    await Bun.write(css, `h1{--checkout-color-witness:${styles}}`)
+    await Bun.write(index, text)
+    const task = ["--task", id.split("~")[1] ?? ""]
+    const shown = await repo.run([
+      "artifact",
+      "show",
+      "review-checkout",
+      "--changed",
+      note,
+      ...task,
+    ])
+    expect(shown.json.ok).toBe(true)
+    return shown.json.version
   }
-  await openCompare()
-  await page.click(compare)
-
-  await move("details")
-  await page.waitFor(`${current}?.srcdoc.includes('<h1>Checkout details</h1>')`)
-  await move("index")
-  await page.waitFor(`${current}?.srcdoc.includes('<h1>Checkout</h1>')`)
-  await openCompare()
-  await page.reload()
-  await page.waitFor(`${current}?.srcdoc.includes('--checkout-color-witness:second')`)
-  await openCompare()
-  // The page moves on beside it: the version chosen stays where it is, until the person closes it.
-  await page.evaluate(`${earlier}.dataset.kept = "yes"`)
-  await Bun.write(css, "h1{--checkout-color-witness:third;color:rgb(9,9,9)}")
-  await page.waitFor(`${current}?.srcdoc.includes('--checkout-color-witness:third')`)
-  await layoutSettled(page)
-  expect(await page.evaluate<string>(`${earlier}?.dataset.kept ?? "closed"`)).toBe("yes")
-  await page.click(compare)
-  await page.waitFor(
-    `document.querySelector(${inCode(compare)})?.getAttribute('aria-label')?.includes('v2–3')`,
-  )
-
-  // Another width gives every line another size; only what the agent rewrote is a change.
+  expect(await show("The cart", "first", html)).toBe(1)
   await page.evaluate(
-    "addEventListener('message',({data})=>{if(data?.kind==='snapshot')window.cart=data.items.find(({text})=>text==='Cart')?.width})",
+    `location.hash=${inCode(`#/task/${encodeURIComponent(id)}/${encodeURIComponent("artifacts/review-checkout/index.html")}`)}`,
   )
-  await page.click("[data-testid=artifact-width]")
-  await page.click(".ar-width button[aria-pressed]:nth-of-type(2)")
-  await page.waitFor(`${current}?.style.width==='768px' && window.cart<768`)
-  // Applying the displayed width again must keep the existing height even without a new layout event.
-  await page.waitFor(`parseInt(${current}.style.height) >= 1800`)
-  await page.click("[data-testid=artifact-width]")
-  await page.click(".ar-width button[aria-pressed=true]")
+  const current = "document.querySelector('.dm-workspace iframe.dg-frame')"
+  await page.waitFor(`${current}?.srcdoc.includes('--checkout-color-witness:first')`)
+  const number = "document.querySelector('[data-testid=artifact-versions]')?.textContent"
+  await page.waitFor(`${number} === "v1"`)
+  expect(await show("A clearer heading", "second", html.replace("Checkout<", "Pay<"))).toBe(2)
+  await page.waitFor(`${number} === "v2"`)
+  await page.waitFor(
+    "document.querySelector('.av-new')?.textContent.includes('New since you looked')",
+  )
+  await page.click(".av-new button")
+  const side = (name: string) => `document.querySelector('[data-side=${name}] iframe')?.srcdoc`
+  await page.waitFor(`${side("from")}?.includes('--checkout-color-witness:first')`)
+  await page.waitFor(`${side("to")}?.includes('--checkout-color-witness:second')`)
+  await page.waitFor("document.querySelector('.av-step output')?.textContent === '1 of 1'")
+  await bothThemes(page, "compare-versions")
+  await page.click("[data-testid=artifact-compare]")
+
+  // The same width again must keep the page's height even without a new layout event.
+  const width = async (name: string) => {
+    await page.click("[data-testid=artifact-view]")
+    await page.click(`.ar-view [role=radio][aria-label="${name}"]`)
+    await page.press("Escape")
+  }
+  await width("Tablet")
+  await page.waitFor(`${current}?.style.width==='768px'`)
+  await width("Tablet")
   await layoutSettled(page, ".dm-workspace iframe.dg-frame")
   expect(await page.evaluate<number>(`parseInt(${current}.style.height)`)).toBeGreaterThanOrEqual(
     1800,
   )
-  const index = join(folder, "index.html")
-  const html = await Bun.file(index).text()
-  await Bun.write(index, html.replace("<h1>Checkout<", "<h1>Pay for your order<"))
-  await page.waitFor(`${current}?.srcdoc.includes('<h1>Pay for your order</h1>')`)
-  const chip = "document.querySelector('[data-testid=artifact-change-chip] b')?.textContent"
-  await page.waitFor(`${chip} === "1 change"`)
-  // The agent's change note is a version of its own that looks the same: no visit to compare with.
-  const note = ["--changed", "Clearer heading", "--task", id.split("~")[1] ?? ""]
-  expect((await repo.run(["artifact", "show", "review-checkout", ...note])).json.ok).toBe(true)
-  await page.waitFor(`${current}?.srcdoc.includes('Clearer heading')`)
-  const label = `document.querySelector(${inCode(compare)})?.getAttribute('aria-label')`
-  await page.waitFor(`${label}?.includes('–')`)
-  expect(await page.evaluate<string>(label)).toContain("v3–4")
-  await page.click(compare)
-  await page.waitFor(`${earlier}?.srcdoc.includes('<h1>Checkout</h1>')`)
-  await bothThemes(page, "compare-after-change-note")
+  // What the agent writes without showing it is no version; the chip says it changed.
+  await Bun.write(index, html.replace("Checkout<", "Pay for your order<"))
+  await page.waitFor(
+    "document.querySelector('[data-testid=artifact-change-chip] b')?.textContent === '1 change'",
+  )
+  expect(await page.evaluate<string>(number)).toBe("v2")
 }
 
 /** The view in the App's dark theme and then its light one: every page in it follows. */
@@ -348,7 +319,7 @@ test.concurrent.skipIf(skip)(
       await layoutSettled(page)
       expect(
         await page.evaluate<boolean>(
-          "['artifact-zoom','artifact-theme','artifact-edit'].every(id=>(document.querySelector('[data-testid='+id+']')?.getBoundingClientRect().width??0)>0)",
+          "['artifact-view','artifact-edit'].every(id=>(document.querySelector('[data-testid='+id+']')?.getBoundingClientRect().width??0)>0)",
         ),
       ).toBe(true)
       expect(
@@ -374,6 +345,7 @@ test.concurrent.skipIf(skip)(
           "!!document.querySelector('[data-testid=\"artifact-comment-mode\"]')",
         ),
       ).toBe(false)
+      await page.click("[data-testid=artifact-view]")
       await page.click('[aria-label="Zoom in"]')
       const readout = () =>
         page.evaluate<string>(
@@ -381,16 +353,15 @@ test.concurrent.skipIf(skip)(
         )
       expect(await readout()).toMatch(/%$/)
       const zoomed = await readout()
-      await page.click("[data-testid=artifact-width]")
-      await page.click(".ar-width button[aria-pressed]:nth-of-type(2)")
+      await page.click('.ar-view [role=radio][aria-label="Tablet"]')
       await page.waitFor(
         "document.querySelector('.dm-workspace iframe.dg-frame')?.style.width==='768px'",
       )
       expect(await readout()).toBe(zoomed)
-      await page.click("[data-testid=artifact-width]")
-      await page.click(".ar-width button[aria-pressed]:first-of-type")
+      await page.click('.ar-view [role=radio][aria-label="Desktop"]')
       await page.click("[data-testid=artifact-zoom]")
       expect(await readout()).toBe("Fit")
+      await page.press("Escape")
       await layoutSettled(page)
       // F enters full screen; the bar's one full-screen button leaves it.
       await page.evaluate("document.querySelector('[data-testid=artifact-canvas]').focus()")
@@ -406,7 +377,7 @@ test.concurrent.skipIf(skip)(
       await page.waitFor(
         "document.querySelector('[data-testid=document-workspace] [data-testid=artifact-preview]')",
       )
-      await compareFolderVisits(page)
+      await compareFolderVersions(page)
       expect(page.errors).toEqual([])
     } finally {
       await browser.close()

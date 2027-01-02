@@ -81,7 +81,6 @@ function Actions({ props, stop }: Part) {
   const beside = {
     compare: page?.compare && api !== undefined ? () => setBeside("compare") : undefined,
     variations: manager && stop.theirs ? () => setBeside("variations") : undefined,
-    source: manager?.api.artifactMutate ? () => setBeside("source") : undefined,
     save: page !== null && saving.save !== undefined ? () => saving.save?.(page) : undefined,
     back: editing.aside ? () => setBeside(null) : undefined,
   }

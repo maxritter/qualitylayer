@@ -1,4 +1,4 @@
-// The dialogs a choice in an artifact's menu asks for (Keep, Add as a page, Compare, Rename, and a
+// The dialogs a choice in an artifact's menu asks for (Keep, Add as a page, Rename, and a
 // lasting artifact's own), and which of them is open.
 
 import { type ReactNode, useState } from "react"
@@ -16,7 +16,6 @@ import { LibraryActiveDialog, type LibraryProject } from "../artifacts/LibraryAc
 import { AddPageDialog } from "./AddPageDialog.tsx"
 import { RenameArtifactDialog } from "./ArtifactDialogs.tsx"
 import type { ManageAction } from "./artifact-menu-items.tsx"
-import { CompareDialog, type CompareSides } from "./CompareArtifacts.tsx"
 import { KeepDialog } from "./KeepDialog.tsx"
 import type { DraftLine, TaskLasting } from "./task-lasting.ts"
 
@@ -38,35 +37,6 @@ export function lastingAsArtifact(artifact: LastingArtifact, page?: string): Art
   }
 }
 
-export function compareSidesOf(args: {
-  api: Api
-  task: TaskDetail
-  draft: Artifact
-  artifact: LastingArtifact
-  owner: string
-}): CompareSides {
-  const { api, task, draft, artifact, owner } = args
-  const on = draft.draftOn
-  const pages =
-    draft.pages !== undefined
-      ? draft.pages
-          .filter((each) => on?.page === undefined || each.page === on.page)
-          .map(({ page, title, file }) => ({ page, title, file }))
-      : [{ page: on?.page ?? `${draft.name}.html`, title: draft.title, file: draft.file }]
-  return {
-    api,
-    task,
-    project: owner,
-    artifact: {
-      name: artifact.name,
-      title: artifact.title,
-      pages: artifact.pages.map(({ page, title, file }) => ({ page, title, file })),
-    },
-    draft: { name: draft.name, title: draft.title, pages },
-    ...(on?.page !== undefined ? { page: on.page } : {}),
-  }
-}
-
 export function notifyKept(result: KeepResult, notShown: string[], projectName: string) {
   toast.success(
     result.where === "repository"
@@ -83,7 +53,6 @@ type Managed = { artifact: LastingArtifact; owner: string; open: ManageAction }
 export function useMenuDialogs() {
   const [keeping, setKeeping] = useState<Artifact | null>(null)
   const [adding, setAdding] = useState<{ draft: Artifact; artifact: LastingArtifact } | null>(null)
-  const [comparing, setComparing] = useState<CompareSides | null>(null)
   const [renaming, setRenaming] = useState<Artifact | null>(null)
   const [managing, setManaging] = useState<Managed | null>(null)
   return {
@@ -91,8 +60,6 @@ export function useMenuDialogs() {
     setKeeping,
     adding,
     setAdding,
-    comparing,
-    setComparing,
     renaming,
     setRenaming,
     managing,
@@ -113,6 +80,7 @@ type DialogsProps = {
   baseOf: (draft: Artifact) => DraftLine | null
   ownerLabel: (owner: string) => string
   onOpen: (where: ArtifactWhere, artifact: Artifact) => void
+  onRenaming: ((pending: boolean) => void) | undefined
   /** The task's own list is read again. */
   reload: () => void
   /** The task's list and the Library are read again. */
@@ -147,8 +115,9 @@ function ManagedDialog({
 }
 
 export function ArtifactMenuDialogs({ children, ...props }: DialogsProps) {
-  const { api, task, where, lasting, current, dialogs, baseOf, onOpen, reload, refresh } = props
-  const { keeping, adding, comparing, renaming, managing } = dialogs
+  const { api, task, where, lasting, current, dialogs, baseOf, onOpen, onRenaming } = props
+  const { reload, refresh } = props
+  const { keeping, adding, renaming, managing } = dialogs
   const renamed = (next: string) => {
     toast.success("Renamed")
     if (renaming !== null && current === renaming.file)
@@ -184,13 +153,13 @@ export function ArtifactMenuDialogs({ children, ...props }: DialogsProps) {
           refresh()
         }}
       />
-      <CompareDialog sides={comparing} onClose={() => dialogs.setComparing(null)} />
       <RenameArtifactDialog
         api={api}
         where={where}
         draft={renaming}
         onClose={() => dialogs.setRenaming(null)}
         onDone={renamed}
+        {...(renaming?.file === current ? { onRenaming } : {})}
       />
       {children}
       {managing && <ManagedDialog {...props} managing={managing} />}

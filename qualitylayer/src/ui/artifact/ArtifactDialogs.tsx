@@ -17,12 +17,15 @@ export function RenameArtifactDialog({
   draft,
   onClose,
   onDone,
+  onRenaming,
 }: {
   api: Api
   where: ArtifactWhere
   draft: Artifact | null
   onClose: () => void
   onDone: (file: string) => void
+  /** The old path can leave the live list before the new one is known. */
+  onRenaming?: ((pending: boolean) => void) | undefined
 }) {
   return (
     <Dialog open={draft !== null} onOpenChange={(next) => (next ? undefined : onClose())}>
@@ -34,6 +37,7 @@ export function RenameArtifactDialog({
           draft={draft}
           onClose={onClose}
           onDone={onDone}
+          onRenaming={onRenaming}
         />
       ) : null}
     </Dialog>
@@ -46,12 +50,14 @@ function RenameForm({
   draft,
   onClose,
   onDone,
+  onRenaming,
 }: {
   api: Api
   where: ArtifactWhere
   draft: Artifact
   onClose: () => void
   onDone: (file: string) => void
+  onRenaming?: ((pending: boolean) => void) | undefined
 }) {
   const [name, setName] = useState(draft.name)
   const [busy, setBusy] = useState(false)
@@ -67,6 +73,7 @@ function RenameForm({
       if (api.artifactSource === undefined || api.artifactMutate === undefined)
         throw new Error("This App cannot rename artifacts.")
       const source = await api.artifactSource(where, draft.file)
+      onRenaming?.(true)
       const changed = await api.artifactMutate(where, draft.file, {
         action: "rename",
         name,
@@ -75,6 +82,7 @@ function RenameForm({
       onDone(changed.file)
       onClose()
     } catch (cause) {
+      onRenaming?.(false)
       setProblem(cause instanceof Error ? cause.message : "The artifact could not be renamed.")
       setBusy(false)
     }

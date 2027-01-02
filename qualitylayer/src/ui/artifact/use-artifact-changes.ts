@@ -9,9 +9,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { artifactMeta } from "../../core/artifact/format.ts"
 import { withoutBridge } from "../../server/artifact-bridge.ts"
-import type { ArtifactManager } from "./ArtifactManage.tsx"
 import type { ArtifactPinOverlay, ArtifactSnapshotItem } from "./ArtifactPageFrame.tsx"
 import { type ChangeBox, changedParts } from "./artifact-change-marks.ts"
+import type { ArtifactManager } from "./artifact-manager.ts"
 
 /** A page as it reported itself, and the document in the frame that did. */
 type Seen = { html: string; items: ArtifactSnapshotItem[]; document: string | undefined }

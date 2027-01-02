@@ -2,7 +2,7 @@ import { CircleCheckIcon, ClipboardIcon, FilePlusIcon, MessageSquarePlusIcon } f
 import { type ReactNode, useState } from "react"
 import type { Placement } from "../../../core/artifact/canvas-types.ts"
 import { selectedDesign } from "../../api-artifacts.ts"
-import type { ArtifactManager } from "../ArtifactManage.tsx"
+import type { ArtifactManager } from "../artifact-manager.ts"
 import { viewLabel } from "./canvas-view.ts"
 
 type Props = {

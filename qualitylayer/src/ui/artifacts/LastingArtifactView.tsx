@@ -1,7 +1,5 @@
-import { InfoIcon } from "lucide-react"
 import { type ReactNode, useCallback, useState } from "react"
 import { toast } from "sonner"
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import {
   type Artifact,
   LASTING_ARTIFACTS,
@@ -11,9 +9,9 @@ import {
 } from "../../core/artifact/format.ts"
 import { useTerminalLayout } from "../agent-window/layout.tsx"
 import type { Back } from "../artifact/ArtifactBar.tsx"
-import type { ArtifactManager } from "../artifact/ArtifactManage.tsx"
 import { ArtifactPage } from "../artifact/ArtifactPage.tsx"
 import { openPageOf } from "../artifact/artifact-folder-page.ts"
+import type { ArtifactManager } from "../artifact/artifact-manager.ts"
 import { useReceived } from "../artifact/ReceivedPins.tsx"
 import { versionOf } from "../artifact/received-places.ts"
 import { useArtifactRecipient } from "../artifact/use-artifact-recipient.ts"
@@ -30,13 +28,11 @@ import {
 } from "./ArtifactLibraryStatus.tsx"
 import { ArtifactViewerShell, useArtifactSide } from "./ArtifactViewerShell.tsx"
 import { artifactContextTarget } from "./artifact-context.ts"
-import { FavoriteFeedback, FavoriteMenuItem } from "./FavoriteButton.tsx"
-import { favoriteKey } from "./favorites.ts"
+import { FavoriteFeedback } from "./FavoriteButton.tsx"
 import { LastingDesign } from "./LastingDesign.tsx"
 import { useLibraryMenu } from "./LibraryActions.tsx"
 import { originOf } from "./origin.ts"
 import { StandaloneArtifactSidebar } from "./StandaloneArtifactSidebar.tsx"
-import { useBoardMenu } from "./use-board-menu.tsx"
 import { useLibraryTell } from "./use-library-tell.ts"
 import { type LastingViewerProps, useLastingArtifact } from "./useLastingArtifact.tsx"
 
@@ -74,14 +70,12 @@ function LastingSidebar({
   entry,
   file,
   side,
-  manager,
 }: {
   props: LastingViewerProps
   data: LibraryData
   entry: LastingArtifact
   file: string
   side: ReturnType<typeof useArtifactSide>
-  manager: ArtifactManager
 }) {
   const openTask = (id: string) => props.go({ view: "task", id, doc: null })
   return (
@@ -97,7 +91,6 @@ function LastingSidebar({
         api={props.api}
         project={props.route.project}
         file={file}
-        manager={manager}
         lasting={{
           artifact: entry,
           history: data.history,
@@ -162,11 +155,6 @@ function LastingViewer({
     ...{ api, artifact: entry, owner: route.project, projects: data.choices, go },
     reload: overview.reload,
   })
-  const [place, setPlace] = useState(route.at)
-  const board = useBoardMenu({
-    ...{ project: route.project, title: entry.title, go },
-    target: { file: shownFile, section: entry.kind === "design" ? place : route.at },
-  })
   const manager: ArtifactManager = {
     api,
     where,
@@ -174,30 +162,12 @@ function LastingViewer({
     readOnly: false,
     archived: entry.archivedAt !== undefined,
     fixed: entry.archivedAt !== undefined || entry.folder !== `${LASTING_ARTIFACTS}/${entry.name}`,
-    onOpenTask: (id) => go({ view: "task", id, doc: null }),
     onChanged: () => {
       overview.reload()
       page.reload()
       history.reload()
     },
   }
-  const openFiles = () => {
-    layout?.setPanel("files")
-    side.show(true)
-  }
-  const moreItems = (
-    <DropdownMenuItem onClick={openFiles}>
-      <InfoIcon aria-hidden="true" />
-      Artifact information and history
-    </DropdownMenuItem>
-  )
-  const ownItems = (
-    <>
-      {board.item}
-      <FavoriteMenuItem id={favoriteKey(route.project, entry.name)} title={entry.title} />
-      {manage.items}
-    </>
-  )
   const panel = props.artifactAgent
     ? {
         open: side.open,
@@ -213,9 +183,7 @@ function LastingViewer({
     back,
     menu: props.menu,
     toolbarHost: toolbar.host,
-    menuButton: board.button,
-    moreItems,
-    ownItems,
+    ownItems: manage.items,
     panel,
     notice,
   }
@@ -226,14 +194,7 @@ function LastingViewer({
       show={side.show}
       toolbar={toolbar.set}
       sidebar={
-        <LastingSidebar
-          props={props}
-          data={data}
-          entry={entry}
-          file={shownFile}
-          side={side}
-          manager={manager}
-        />
+        <LastingSidebar props={props} data={data} entry={entry} file={shownFile} side={side} />
       }
     >
       {entry.kind === "design" ? (
@@ -243,7 +204,6 @@ function LastingViewer({
           entry={entry}
           file={shownFile}
           openAgent={openAgent}
-          onSection={setPlace}
         />
       ) : (
         <ArtifactPage
@@ -275,7 +235,6 @@ function LastingViewer({
         />
       )}
       {manage.dialog}
-      {board.links}
       <QuickAskHost {...ask} />
     </ArtifactViewerShell>
   )

@@ -3,7 +3,7 @@
 
 import { join } from "node:path"
 import { ok, type Result } from "../../ctx.ts"
-import { keptText, writeOriginal } from "./canvas-original.ts"
+import { writeOriginal } from "./canvas-original.ts"
 import {
   forgetSinceOpened,
   noteOpened,
@@ -14,7 +14,7 @@ import {
 import { type OpenCanvas, writeCanvas } from "./canvas-store.ts"
 import { type PageChange, pageChanges } from "./page-changes.ts"
 import { type ArtifactSource, boundedRead, safeArtifactPath, sourceRevision } from "./workspace.ts"
-import { historyDir } from "./workspace-history.ts"
+import { historyDir, keptText } from "./workspace-history.ts"
 
 type Page = Pick<OpenCanvas, "ctx" | "home" | "file">
 

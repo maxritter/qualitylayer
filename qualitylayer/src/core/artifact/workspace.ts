@@ -12,11 +12,8 @@ import {
 import { type ArtifactHome, artifactPath } from "./store.ts"
 
 export {
-  type ArtifactAttribution,
-  type ArtifactHistory,
-  type ArtifactRevision,
   artifactHistory,
-  keepArtifactRevision,
+  keepArtifactStart,
   keepChangedRevisions,
 } from "./workspace-history.ts"
 export { mutateArtifact } from "./workspace-mutate.ts"
@@ -38,6 +35,9 @@ export type ArtifactMutation =
   | { action: "copy" | "rename"; name: string; expected: string }
   | { action: "delete"; expected: string }
   | { action: "restore"; id: string; expected: string }
+  /** "Use this version" and "Is a newer version of…", and each taken back. */
+  | { action: "undoRestore" | "part"; expected: string }
+  | { action: "join"; older: string[]; expected: string }
 
 export const sourceRevision = (html: string): string =>
   createHash("sha256").update(html).digest("hex")

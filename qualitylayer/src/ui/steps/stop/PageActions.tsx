@@ -1,14 +1,7 @@
 // What a person can do with a stop's page: Edit, Share and its sections in the task's second row, the rare
 // things in its ⋯ menu. While the page is edited, Edit's own tools stand in the row's place.
 
-import {
-  ArrowLeftIcon,
-  ColumnsIcon,
-  CopyPlusIcon,
-  HistoryIcon,
-  PencilIcon,
-  PinIcon,
-} from "lucide-react"
+import { ArrowLeftIcon, ColumnsIcon, CopyPlusIcon, PencilIcon, PinIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { EditActions } from "../../artifact/edit/EditActions.tsx"
 import type { EditSends } from "../../artifact/edit/edit-notes.ts"
@@ -25,7 +18,6 @@ export type OutlineEntry = { text: string; run: () => boolean }
 export type PageBeside = {
   compare?: (() => void) | undefined
   variations?: (() => void) | undefined
-  source?: (() => void) | undefined
   /** Saves a copy of the page to the Library. */
   save?: (() => void) | undefined
   /** Set while the variations stand in the page's place: back to it. */
@@ -52,7 +44,6 @@ function Sections({ path, outline }: { path: string; outline: readonly OutlineEn
 function PageRows({
   compare,
   variations,
-  source,
   save,
   count,
   editing,
@@ -80,16 +71,6 @@ function PageRows({
           {count > 0 ? "Variations" : "Try a variation"}
         </MenuEntry>
       ) : null}
-      {source ? (
-        <MenuEntry
-          icon={<HistoryIcon aria-hidden="true" />}
-          title="The page's source, and every earlier version of it"
-          data-testid="stop-source-open"
-          onClick={source}
-        >
-          Source and history
-        </MenuEntry>
-      ) : null}
       {save ? (
         <MenuEntry
           icon={<PinIcon aria-hidden="true" />}
@@ -112,7 +93,6 @@ function afterEdit(editor: PageEditor | null, beside: PageBeside): PageBeside {
   return {
     compare: ended(beside.compare),
     variations: ended(beside.variations),
-    source: ended(beside.source),
     save: ended(beside.save),
   }
 }

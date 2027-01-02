@@ -6,7 +6,7 @@ import type {
   Placement,
 } from "../../../core/artifact/canvas-types.ts"
 import { artifactCanvas } from "../../api-artifacts.ts"
-import type { ArtifactManager } from "../ArtifactManage.tsx"
+import type { ArtifactManager } from "../artifact-manager.ts"
 import { sourceRevision, viewRevision } from "./canvas-revision.ts"
 
 export type Recovery = Extract<CanvasOperation, { kind: "recover" }>

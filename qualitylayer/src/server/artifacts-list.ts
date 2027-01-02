@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import type { Artifact } from "../core/artifact/format.ts"
+import { reviewHolder } from "../core/artifact/review-holder.ts"
 import {
   type ArtifactFile,
   type ArtifactHome,
@@ -80,13 +81,15 @@ export async function projectList(
   thumbs?: Thumbs,
 ): Promise<{ artifacts: Artifact[]; comments: Comment[] }> {
   const homes = await projectHomes(ctx, project)
-  const comments =
-    homes[0] !== undefined ? await readComments(ctx, commentsHolder(ctx, homes[0])) : []
+  const [first] = homes
+  const comments = first ? await readComments(ctx, commentsHolder(ctx, first)) : []
+  const reviews = first ? await readComments(ctx, await reviewHolder(ctx, first)) : []
+  const open = reviews.filter((row) => row.artifactReviewTrash === undefined)
   const seen = new Map<string, Artifact>()
   const thumb = thumbOf(thumbs, project.id)
   for (const home of homes) {
     const list = await listArtifacts(ctx, home, {
-      comments,
+      comments: [...comments, ...open],
       ...(thumb !== undefined ? { thumb } : {}),
     })
     mergeNewest(seen, list)

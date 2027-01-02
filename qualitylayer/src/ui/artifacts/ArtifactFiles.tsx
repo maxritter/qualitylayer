@@ -1,7 +1,5 @@
-import { useState } from "react"
 import type { ArtifactHistoryList, LastingArtifact, TaskMark } from "../../core/artifact/format.ts"
 import type { Api } from "../api.ts"
-import { ArtifactManage, type ArtifactManager } from "../artifact/ArtifactManage.tsx"
 import type { Query } from "../hooks.ts"
 import { Disclosure } from "../kit/Fold.tsx"
 import type { ProjectFacts } from "../sidebar/project-model.ts"
@@ -12,7 +10,6 @@ export function ArtifactFiles({
   api,
   project,
   file,
-  manager,
   lasting,
   personal,
   onOpenTask,
@@ -20,7 +17,6 @@ export function ArtifactFiles({
   api: Api
   project: string
   file: string
-  manager?: ArtifactManager
   lasting?: {
     artifact: LastingArtifact
     history: Query<ArtifactHistoryList | null>
@@ -31,25 +27,11 @@ export function ArtifactFiles({
   personal?: {
     title: string
     purpose: string
-    history: Parameters<typeof PersonalDetails>[0]["history"]
-    historyLoading: boolean
-    historyError?: string
   }
   onOpenTask(id: string): void
 }) {
-  const [managing, setManaging] = useState(false)
   return (
     <>
-      {manager ? (
-        <div className="my-3">
-          <button type="button" className="q-btn sm" onClick={() => setManaging((value) => !value)}>
-            Source and history
-          </button>
-        </div>
-      ) : null}
-      {manager && managing ? (
-        <ArtifactManage manager={manager} onClose={() => setManaging(false)} />
-      ) : null}
       <ArtifactRecordHistory
         key={JSON.stringify([project, file])}
         api={api}
@@ -74,7 +56,7 @@ export function ArtifactFiles({
           </Disclosure>
         </>
       ) : null}
-      {personal ? <PersonalDetails {...personal} file={file} onOpenTask={onOpenTask} /> : null}
+      {personal ? <PersonalDetails {...personal} file={file} /> : null}
     </>
   )
 }

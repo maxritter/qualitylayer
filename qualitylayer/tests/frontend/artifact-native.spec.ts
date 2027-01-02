@@ -95,58 +95,6 @@ const test = base.extend<object, { artifactApp: ArtifactApp }>({
   ],
 })
 
-test("CLI-created artifact supports native UI duplicate, rename, source/history and delete", async ({
-  page,
-  artifactApp,
-}, info) => {
-  const errors: string[] = []
-  page.on("pageerror", (error) => errors.push(error.message))
-  await page.goto(await artifactApp.pair())
-  await page.goto(
-    `${artifactApp.base}/?in=app#/task/${encodeURIComponent(artifactApp.id)}/${encodeURIComponent("artifacts/incident-alerts.html")}`,
-  )
-  const title = page.getByTestId("task-head").getByRole("heading")
-  await expect(title).toContainText("Incident alerts")
-  await artifactTool(page, "Source and history")
-  const manager = page.getByTestId("artifact-manager")
-  const copy = `incident-copy`
-  const renamed = `incident-renamed`
-  await manager.getByRole("textbox", { name: "New artifact name", exact: true }).fill(copy)
-  await manager.getByRole("button", { name: "Duplicate", exact: true }).click()
-  await expect(page).toHaveURL(new RegExp(copy))
-  await artifactTool(page, "Source and history")
-  await manager.getByRole("textbox", { name: "New artifact name", exact: true }).fill(renamed)
-  await manager.getByRole("button", { name: "Rename", exact: true }).click()
-  await expect(page).toHaveURL(new RegExp(renamed))
-  await artifactTool(page, "Source and history")
-  await manager.getByRole("textbox", { name: "Title", exact: true }).fill("Updated incident alerts")
-  await manager.getByRole("button", { name: "Save artifact details", exact: true }).click()
-  await expect(title).toContainText("Updated incident alerts")
-  await manager.getByRole("radio", { name: "Source" }).click()
-  const source = manager.getByRole("textbox", { name: "HTML source", exact: true })
-  await source.fill(
-    (await source.inputValue()).replaceAll("Updated incident alerts", "Revised incident alerts"),
-  )
-  await manager.getByRole("button", { name: "Save artifact source", exact: true }).click()
-  await expect(title).toContainText("Revised incident alerts")
-  await manager.getByRole("radio", { name: "History" }).click()
-  await manager.getByTestId("artifact-restore").first().click()
-  await expect(title).toContainText("Updated incident alerts")
-  await manager.getByRole("radio", { name: "Details" }).click()
-  await manager.getByRole("button", { name: "Delete…", exact: true }).click()
-  await manager
-    .getByRole("group", { name: "Delete this artifact", exact: true })
-    .getByRole("button", { name: "Delete", exact: true })
-    .click()
-  await expect(manager).toHaveCount(0)
-  await expect(page).not.toHaveURL(new RegExp(renamed))
-  expect(errors).toEqual([])
-  await info.attach("artifact-crud-result", {
-    body: await page.screenshot(),
-    contentType: "image/png",
-  })
-})
-
 test("canvas focus returns to an artifact and a click while editing opens the comment field there", async ({
   page,
   artifactApp,
@@ -157,7 +105,8 @@ test("canvas focus returns to an artifact and a click while editing opens the co
   await page.goto(
     `${artifactApp.base}/?in=app#/task/${encodeURIComponent(artifactApp.id)}/${encodeURIComponent("artifacts/incident-alerts.html")}`,
   )
-  await artifactTool(page, "Compare artboards")
+  await artifactTool(page, "Try another idea beside it")
+  await page.getByRole("button", { name: "Compare artboards" }).click()
   await expect(page.getByTestId("artifact-workspace")).toBeVisible()
   await page.getByRole("searchbox", { name: "Find artifacts", exact: true }).fill("Incident alerts")
   await expect(page.locator(".dc-board")).toHaveCount(1)
@@ -182,7 +131,7 @@ test("canvas focus returns to an artifact and a click while editing opens the co
   })
 })
 
-test("artifact edits and renamed alternatives preserve the original Plan return", async ({
+test("a renamed artifact keeps the way back to the Plan it was opened from", async ({
   page,
   artifactApp,
 }) => {
@@ -201,24 +150,11 @@ test("artifact edits and renamed alternatives preserve the original Plan return"
   await expect(page.getByRole("tab", { name: /^Files/ })).toHaveAttribute("aria-selected", "true")
   await expect(original).toHaveCount(1)
   await original.click()
-  await artifactTool(page, "Source and history")
-  const manager = page.getByTestId("artifact-manager")
-  await manager
-    .getByRole("textbox", { name: "Title", exact: true })
-    .fill("Incident alerts return check")
-  await manager.getByRole("button", { name: "Save artifact details", exact: true }).click()
-  await expect(page.getByTestId("task-head").getByRole("heading")).toContainText(
-    "Incident alerts return check",
-  )
-  const copy = `return-copy`
-  const renamed = `return-renamed`
-  await manager.getByRole("textbox", { name: "New artifact name", exact: true }).fill(copy)
-  await manager.getByRole("button", { name: "Duplicate", exact: true }).click()
-  await expect(page).toHaveURL(new RegExp(copy))
-  await artifactTool(page, "Source and history")
-  await manager.getByRole("textbox", { name: "New artifact name", exact: true }).fill(renamed)
-  await manager.getByRole("button", { name: "Rename", exact: true }).click()
-  await expect(page).toHaveURL(new RegExp(renamed))
+  await artifactTool(page, "Rename…")
+  const dialog = page.getByTestId("rename-artifact")
+  await dialog.getByRole("textbox").fill("return-renamed")
+  await dialog.getByRole("button", { name: "Rename", exact: true }).click()
+  await expect(page).toHaveURL(/return-renamed/)
   // The task's one header row carries the way back.
   await page.getByRole("button", { name: /^Back to / }).click()
   await expect(page).toHaveURL(/01-plan\.md$/)

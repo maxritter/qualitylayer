@@ -204,6 +204,10 @@ export type Artifact = {
   thumb: string | null
   /** The open comments on it, on every page of a folder artifact. */
   comments: number
+  /** Its newest version's number; absent before it was first shown. */
+  version?: number
+  /** Artifacts that became its earlier versions: their addresses lead here. */
+  was?: string[]
   /**
    * An artifact that is a folder lists once, with its pages (the entry first); `file` is the entry
    * page. A single-page artifact has none.
@@ -330,6 +334,8 @@ export type LastingArtifact = {
   /** The entry page's picture. */
   thumb: string | null
   /** The newest change of any of its files. */
+  /** Its first page's newest version's number. */
+  version?: number
   updated: number
   /** All dependency paths, sizes and times; a newer entry page cannot hide another file's edit. */
   revision?: string

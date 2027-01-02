@@ -2,7 +2,13 @@
 // placeholder until there is one), its name, where it lives and when it last changed. The card's whole
 // face opens the artifact (the title button stretches over it); the star and the row menu sit on its corner.
 
-import { AppWindowIcon, GitBranchIcon, MonitorIcon, UsersIcon } from "lucide-react"
+import {
+  AppWindowIcon,
+  GitBranchIcon,
+  MessageSquareIcon,
+  MonitorIcon,
+  UsersIcon,
+} from "lucide-react"
 import { useState } from "react"
 import { type LastingArtifact, lastingDoc } from "../../core/artifact/format.ts"
 import type { Api } from "../api.ts"
@@ -165,6 +171,19 @@ function CardWhere({
   )
 }
 
+/** How often the artifact was shown anew. */
+export const CardVersion = ({ version }: { version?: number }) =>
+  version ? <span className="lib-version">v{version}</span> : null
+
+/** The person's comments that still wait for an answer. */
+export const CardComments = ({ row }: { row: ReadableRow }) =>
+  row.kind === "personal" && row.artifact.comments > 0 ? (
+    <span className="lib-card-open" title="Open comments">
+      <MessageSquareIcon aria-hidden="true" className="size-3" />
+      {row.artifact.comments} open
+    </span>
+  ) : null
+
 export function ArtifactCard(props: ArtifactCardProps) {
   const { row, now, location } = props
   if (row.kind === "broken")
@@ -204,7 +223,9 @@ export function ArtifactCard(props: ArtifactCardProps) {
             favorite={props.favorite}
             projectLabel={props.projectLabel}
           />
+          <CardVersion version={row.artifact.version} />
           <span className="lib-card-when">{edited}</span>
+          <CardComments row={row} />
         </span>
         <CardStatus row={row} go={props.go} />
         {props.kept ? (

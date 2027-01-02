@@ -124,6 +124,7 @@ export const PLAN_DESIGNS: Artifact[] = [
     title: "Payments of an order",
     purpose: "Support sees every step of an order's payment, with its time",
     changed: "Each step has its time, and a silent bank stands out",
+    version: 3,
     thumb: artifactThumb("app"),
   },
   PAYMENT_PENDING,

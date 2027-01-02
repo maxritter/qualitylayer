@@ -19,11 +19,11 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { type Artifact, folderArtifactOf } from "../../core/artifact/format.ts"
 import type { Api } from "../api.ts"
-import { forgetArtifactVisits } from "../artifact/visit-store.ts"
 import type { Route } from "../hooks.ts"
 import { deleteFavorite, personalFavoriteKey } from "./favorites.ts"
 import { DetailsDialog, LibraryProblem, libraryErrorMessage } from "./LibraryDialogs.tsx"
 import { artifactSlug } from "./NewArtifactDialog.tsx"
+import { useBoardMenu } from "./use-board-menu.tsx"
 
 type Props = {
   api: Api
@@ -84,13 +84,6 @@ function DeleteDraft({ props, onClose }: { props: OpenDraft; onClose: () => void
     setProblem(null)
     try {
       const removed = await draft.remove()
-      const where = { scope: artifact.scope, id: props.owner }
-      const folder = folderArtifactOf(artifact.file)
-      forgetArtifactVisits(
-        where,
-        folder ? `${folder.root}/${folder.name}` : artifact.file,
-        !!folder,
-      )
       props.onDeleted?.()
       reload()
       toast.success(`Deleted “${artifact.title}”.`, {
@@ -164,9 +157,6 @@ function DraftDetails({
   const draft = draftWriter(props)
   const rename = async (title: string, purpose: string) => {
     await draft.rename(title, purpose)
-    const where = { scope: artifact.scope, id: owner }
-    const folder = folderArtifactOf(artifact.file)
-    forgetArtifactVisits(where, folder ? `${folder.root}/${folder.name}` : artifact.file, !!folder)
     onRenamed?.()
     reload()
     toast.success(`Renamed to “${title}”`)
@@ -279,6 +269,11 @@ export function DraftMenuItems({ choose }: { choose: (action: Action) => void })
 
 export function DraftActions(props: Props) {
   const { begin, dialog } = useDraftActions()
+  const { artifact, owner, go } = props
+  const board = useBoardMenu({
+    ...{ project: owner, title: artifact.title, go: go ?? (() => undefined) },
+    target: { file: artifact.file },
+  })
   if (props.artifact.scope !== "project" || !props.api.artifactMutate || !props.api.artifactSource)
     return null
   return (
@@ -287,6 +282,7 @@ export function DraftActions(props: Props) {
         <DropdownMenuTrigger
           render={
             <button
+              ref={board.button}
               type="button"
               className="lib-more"
               aria-label={`Actions for ${props.artifact.title}`}
@@ -297,10 +293,12 @@ export function DraftActions(props: Props) {
           <EllipsisIcon aria-hidden="true" className="size-[14px]" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {go ? board.item : null}
           <DraftMenuItems choose={(action) => void begin(props, action)} />
         </DropdownMenuContent>
       </DropdownMenu>
       {dialog}
+      {board.links}
     </>
   )
 }

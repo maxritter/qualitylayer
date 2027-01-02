@@ -13,7 +13,7 @@ import {
   TriangleAlertIcon,
   WorkflowIcon,
 } from "lucide-react"
-import { type ReactNode, useEffect, useMemo, useState } from "react"
+import { type ReactNode, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { checkDesignModel, type DesignFinding } from "../../core/design/checks.ts"
 import type { DesignModel } from "../../core/design/schema.ts"
@@ -43,8 +43,6 @@ export type DesignArtifactViewProps = DesignFrame & {
   /** Changes when the design's files do: the model is read again, on the same screen and state. */
   revision?: string | number
   section?: string
-  /** Told which place is in view, for the links that name it. */
-  onSection?: ((section?: string) => void) | undefined
   /** Puts the words in the agent panel; resolves true once they wait there. */
   onAskAgent?: (prompt: string) => Promise<boolean> | undefined
   /** Parts chosen on the screen (or + on the States strip): the quick field opens under them. */
@@ -76,18 +74,6 @@ export function DesignArtifactView(props: DesignArtifactViewProps) {
       model={model}
     />
   )
-}
-
-/** The address of what is in view, for the links that name it. */
-function shownSection(
-  props: { section?: string; missing?: string; tab: DesignViewTab; flowId?: string },
-  screen: { id: string } | null,
-  variantId: string | null,
-) {
-  if (props.missing) return props.section
-  if (props.tab === "flow") return props.flowId ? `flow:${props.flowId}` : undefined
-  if (props.tab !== "screen" || !screen) return undefined
-  return `screen:${screen.id}${variantId ? `:${variantId}` : ""}`
 }
 
 /** Play and Feedback take turns on the screen: each one brings the screen forward when it starts. */
@@ -129,7 +115,6 @@ function DesignWorkspace({
   title,
   model,
   section,
-  onSection,
   onAskAgent,
   onPlaces,
   ...frame
@@ -151,8 +136,6 @@ function DesignWorkspace({
   )
   const pickable = onScreen ? base : null
   const { scale, zoom } = useDesignZoom()
-  const shownAt = shownSection({ ...place, section }, active, variantId)
-  useEffect(() => onSection?.(shownAt), [onSection, shownAt])
 
   const views: Record<DesignViewTab, () => ReactNode> = {
     screen: () =>

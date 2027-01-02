@@ -1,14 +1,7 @@
 // The ⋯ menu of an artifact: what is looked up or done now and then. First the page that is open, then the
 // artifact itself; inside a task the task's own part follows (TaskMoreMenu.tsx).
 
-import {
-  Columns2Icon,
-  CopyPlusIcon,
-  EllipsisIcon,
-  ExternalLinkIcon,
-  HistoryIcon,
-  MaximizeIcon,
-} from "lucide-react"
+import { CopyPlusIcon, EllipsisIcon, ExternalLinkIcon, LayersIcon } from "lucide-react"
 import type { ReactNode, Ref } from "react"
 import {
   DropdownMenu,
@@ -21,53 +14,35 @@ import { offersHostActions } from "../machines/framed.ts"
 import "../shell/task-bar.css"
 
 export type ArtifactMenuActions = {
-  /** Absent where nothing can be varied, and once the switch in the bar leads there. */
+  /** Absent where nothing can be varied. */
   onVary?: (() => void) | undefined
-  onCompare?: (() => void) | undefined
-  onSource?: (() => void) | undefined
-  /** "20 min ago", beside Source and history. */
-  updated: string
-  onFullScreen?: (() => void) | undefined
+  /** Absent without an older page beside it that could be joined. */
+  onJoin?: (() => void) | undefined
   onBrowser?: (() => void) | undefined
 }
 
-type Entry = [icon: ReactNode, words: string, act: (() => void) | undefined, note?: string]
-
 /** Its heading comes from the menu it stands in: this one, or a task's. */
-export function ArtifactMenuItems({
-  onVary,
-  onCompare,
-  onSource,
-  updated,
-  onFullScreen,
-  onBrowser,
-}: ArtifactMenuActions) {
-  const entries: Entry[] = [
-    [<CopyPlusIcon key="vary" aria-hidden="true" />, "Try a variation", onVary],
-    [<Columns2Icon key="compare" aria-hidden="true" />, "Compare artboards", onCompare],
-    [<HistoryIcon key="source" aria-hidden="true" />, "Source and history", onSource, updated],
-    [<MaximizeIcon key="full" aria-hidden="true" />, "Full screen", onFullScreen],
-    [
-      <ExternalLinkIcon key="browser" aria-hidden="true" />,
-      "Open in browser",
-      offersHostActions() ? onBrowser : undefined,
-    ],
-  ]
+export function ArtifactMenuItems({ onVary, onJoin, onBrowser }: ArtifactMenuActions) {
   return (
     <>
-      {entries.map(([icon, words, act, note]) =>
-        act === undefined ? null : (
-          <DropdownMenuItem key={words} onClick={act}>
-            {icon}
-            {words}
-            {note ? (
-              <span className="tb-menu-note" aria-hidden="true">
-                {note}
-              </span>
-            ) : null}
-          </DropdownMenuItem>
-        ),
-      )}
+      {onVary ? (
+        <DropdownMenuItem onClick={onVary}>
+          <CopyPlusIcon aria-hidden="true" />
+          Try another idea beside it
+        </DropdownMenuItem>
+      ) : null}
+      {onJoin ? (
+        <DropdownMenuItem onClick={onJoin}>
+          <LayersIcon aria-hidden="true" />
+          Is a newer version of…
+        </DropdownMenuItem>
+      ) : null}
+      {onBrowser && offersHostActions() ? (
+        <DropdownMenuItem onClick={onBrowser}>
+          <ExternalLinkIcon aria-hidden="true" />
+          Open in browser
+        </DropdownMenuItem>
+      ) : null}
     </>
   )
 }
@@ -79,7 +54,7 @@ export function ArtifactMenu({
 }: {
   /** What belongs to the page that is open. */
   children: ReactNode
-  /** What belongs to the artifact: its place on the Board, its name, Archive, Delete. */
+  /** What belongs to the artifact: its name, Archive, Delete. */
   own?: ReactNode
   ref?: Ref<HTMLButtonElement>
 }) {

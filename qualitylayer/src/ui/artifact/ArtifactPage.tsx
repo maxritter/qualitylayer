@@ -4,17 +4,21 @@
 // changing it never replaces the iframe.
 
 import { type RefObject, useLayoutEffect, useRef, useState } from "react"
+import { shownArtifactRevision } from "../../core/artifact/review-revision.ts"
 import { useCommandKeys } from "../kit/command-keys.ts"
 import { ArtifactCanvas } from "./ArtifactCanvas.tsx"
 import { ArtifactCommentsPanel } from "./ArtifactCommentsPanel.tsx"
-import type { ArtifactManager } from "./ArtifactManage.tsx"
 import { ArtifactPageBar } from "./ArtifactPageBar.tsx"
 import { ArtifactPageCanvas } from "./ArtifactPageCanvas.tsx"
+import type { ArtifactManager } from "./artifact-manager.ts"
 import { useArtifactPageKeys } from "./artifact-page-keys.ts"
 import type { ArtifactPageProps } from "./artifact-page-props.ts"
 import { type CanvasMode, DesignCanvas } from "./canvas/DesignCanvas.tsx"
-import { LastVisit } from "./LastVisit.tsx"
+import { JoinDialog, joinableTo } from "./JoinDialog.tsx"
 import { type ArtifactViewer, useArtifactViewer } from "./use-artifact-viewer.ts"
+
+import { VersionCompare } from "./VersionCompare.tsx"
+import { OlderVersion } from "./VersionStage.tsx"
 
 export type { ArtifactPageMark, ArtifactPageProps } from "./artifact-page-props.ts"
 export { DEFAULT_WIDTH } from "./artifact-width.ts"
@@ -146,7 +150,6 @@ function PageOnCanvas({
       adding={selection.adding}
       places={viewer.places}
       onLocated={viewer.onLocated}
-      comparing={viewer.comparison.open}
       over={
         <>
           {viewer.review.draw(viewer.located, view.scale)}
@@ -165,7 +168,8 @@ function PageOnCanvas({
         editor?.onSaid(said)
       }}
       onSnapshot={changes.onSnapshot}
-      changes={changes}
+      // A version says so beside its number; the chip is for what was written in between.
+      changes={viewer.versions.numberOf(shownArtifactRevision(page.html)) ? undefined : changes}
       states={layout?.states}
       shownState={view.activeState}
       onState={view.setShownState}
@@ -186,7 +190,6 @@ function PageOnCanvas({
       back={props.back}
       onClearRuntimeError={runtime.again}
       onLayout={viewer.setLayout}
-      onDrawn={viewer.comparison.drawn}
       onRuntimeError={runtime.setError}
       onTheme={view.setTheme}
       onAsk={feedback.askAbout}
@@ -196,9 +199,6 @@ function PageOnCanvas({
       onSwitchPage={folder.switchPage}
       onLinkedSection={folder.setLinkedSection}
       onKey={onKey}
-      pageManager={folder.pageManager}
-      managing={viewer.managing}
-      onCloseManage={() => viewer.setManaging(false)}
     />
   )
 }
@@ -212,12 +212,25 @@ function PageBody(props: {
   const manager = canvasManagerOf(folder.pageManager)
   if (inCanvas && manager && page.html)
     return <PageVariations viewer={props.viewer} manager={manager} html={page.html} />
-  return <PageOnCanvas {...props} />
+  const { older, comparing } = props.viewer.versions
+  return (
+    <>
+      {comparing ? (
+        <VersionCompare viewer={props.viewer} />
+      ) : older !== undefined ? (
+        <OlderVersion key={older} viewer={props.viewer} version={older} />
+      ) : null}
+      <div className={comparing || older !== undefined ? "av-under" : "contents"}>
+        <PageOnCanvas {...props} />
+      </div>
+    </>
+  )
 }
 
-function leaveReview({ feedback, comparison, review }: ArtifactViewer) {
+function leaveReview({ feedback, versions, review }: ArtifactViewer) {
   if (feedback.letGo()) return true
-  if (comparison.open) comparison.close()
+  if (versions.comparing) versions.close()
+  else if (versions.older !== undefined) versions.reset()
   else if (review.open) review.close()
   else return false
   return true
@@ -265,12 +278,22 @@ export function ArtifactPage(props: ArtifactPageProps) {
         </p>
       ) : null}
       <div className="ar-work">
-        {viewer.comparison.open ? <LastVisit viewer={viewer} /> : null}
         <PageBody viewer={viewer} props={props} onKey={onKey} />
         {viewer.review.open ? (
-          <ArtifactCommentsPanel located={viewer.located} review={viewer.review} />
+          <ArtifactCommentsPanel located={viewer.located} viewer={viewer} />
         ) : null}
       </div>
+      {viewer.joining && props.manager ? (
+        <JoinDialog
+          title={props.title}
+          place={props.place ?? props.project?.label ?? "this project"}
+          api={props.manager.api}
+          where={props.manager.where}
+          choices={joinableTo(props.manager.file, collection?.artifacts ?? [])}
+          versions={viewer.versions}
+          onClose={() => viewer.setJoining(false)}
+        />
+      ) : null}
     </div>
   )
 }

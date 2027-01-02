@@ -31,6 +31,7 @@ const ARTIFACT_READS = new Set([
   "export",
   "share",
   "history",
+  "compare",
   "context",
 ])
 

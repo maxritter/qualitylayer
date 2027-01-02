@@ -5,7 +5,7 @@ import {
   folderArtifactOf,
 } from "../../core/artifact/format.ts"
 import { useArtifactViewing } from "../viewing.tsx"
-import type { ArtifactManager } from "./ArtifactManage.tsx"
+import type { ArtifactManager } from "./artifact-manager.ts"
 
 type OtherPageState = {
   file: string

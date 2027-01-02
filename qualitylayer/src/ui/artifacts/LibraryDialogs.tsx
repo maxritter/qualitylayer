@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/dialog"
 import type { LastingArtifact } from "../../core/artifact/format.ts"
 import type { Api } from "../api.ts"
-import { forgetLibraryVisits } from "../artifact/visit-store.ts"
 
 export const libraryErrorMessage = (cause: unknown) =>
   cause instanceof Error ? cause.message : String(cause)
@@ -186,7 +185,6 @@ export function RenameDialog({
           title,
           purpose,
         })
-        forgetLibraryVisits(owner, artifact)
         onRenamed?.()
         reload()
         toast.success(`Renamed to “${title}”`)
@@ -233,7 +231,6 @@ export function DeleteDialog({
         expected: artifact.managerRevision,
         ...(inUse.length > 0 ? { confirmInUse: true } : {}),
       })
-      forgetLibraryVisits(owner, artifact)
       reload()
       toast.success(`Deleted “${artifact.title}” from ${ownerLabel}.`, {
         action: {

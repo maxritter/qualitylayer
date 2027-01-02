@@ -29,11 +29,13 @@ export const QUALITY_HOOK_SESSIONS_KEPT = 64
 export const QUALITY_HOOK_PENDING_MAX = 200
 export const QUALITY_PROJECTS_MAX = 100
 /**
- * Saved artifact sources share one bounded history folder per task or project: at most this many
+ * What Undo and Cancel of artifacts need shares one folder per task or project: at most this many
  * revisions and this many bytes, whichever is reached first (the newest revision always stays).
  */
 export const ARTIFACT_REVISIONS_KEPT = 60
 export const ARTIFACT_HISTORY_MAX_BYTES = 128 * 1024 * 1024
+/** Versions each artifact keeps for itself, within the same bytes; no other artifact counts. */
+export const ARTIFACT_VERSIONS_KEPT = 50
 /**
  * The most HTML one self-contained page may hold, so a page of real screenshots as `data:` pictures
  * opens. Raised from 2 MiB on 10 November 2026 (Max: a page of App captures did not load, and

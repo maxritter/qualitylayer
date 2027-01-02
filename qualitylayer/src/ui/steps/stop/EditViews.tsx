@@ -1,15 +1,15 @@
-// What stands beside a stop's page: its source and history, and its variations, with the page as the
+// What stands beside a stop's page, its variations, with the page as the
 // parts of the artifact viewer take it.
 
 import { type RefObject, useMemo } from "react"
-import type { ArtifactManager } from "../../artifact/ArtifactManage.tsx"
 import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
+import type { ArtifactManager } from "../../artifact/artifact-manager.ts"
 import { askForVersion } from "./ask-version.ts"
 import type { DrawnPageHandle } from "./DrawnPage.tsx"
 import type { StopPageProps } from "./StopPage.tsx"
-import { StopSource, StopVariations } from "./StopSource.tsx"
+import { StopVariations } from "./StopVariations.tsx"
 
-/** The page as the parts of the artifact viewer take it: its source, versions and variations. */
+/** The page as the parts of the artifact viewer take it: its source and variations. */
 export function usePageManager(
   { task, api, reload }: Pick<StopPageProps, "task" | "api" | "reload">,
   file: string | null,
@@ -35,7 +35,7 @@ export function usePageManager(
 }
 
 /** What is open beside the page. */
-export type Beside = "compare" | "source" | "variations"
+export type Beside = "compare" | "variations"
 
 export function EditViews({
   html,
@@ -55,19 +55,15 @@ export function EditViews({
   onCount: (count: number) => void
 }) {
   if (manager === null) return null
+  if (beside !== "variations" || html === undefined) return null
   return (
-    <>
-      <StopSource open={beside === "source"} manager={manager} title={title} onClose={onClose} />
-      {beside === "variations" && html !== undefined ? (
-        <StopVariations
-          manager={manager}
-          html={html}
-          theme={host.theme ?? "light"}
-          ask={askForVersion(host.ask, manager.file, title, html)}
-          onCount={onCount}
-          onClose={onClose}
-        />
-      ) : null}
-    </>
+    <StopVariations
+      manager={manager}
+      html={html}
+      theme={host.theme ?? "light"}
+      ask={askForVersion(host.ask, manager.file, title, html)}
+      onCount={onCount}
+      onClose={onClose}
+    />
   )
 }

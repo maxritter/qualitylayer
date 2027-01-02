@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react"
 import { artifactCanvas } from "../api-artifacts.ts"
-import type { ArtifactManager } from "./ArtifactManage.tsx"
+import type { ArtifactManager } from "./artifact-manager.ts"
 
 export function useVariationCount(manager: ArtifactManager | undefined, html: string | null) {
   const [count, setCount] = useState(0)

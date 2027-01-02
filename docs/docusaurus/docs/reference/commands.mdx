@@ -245,7 +245,7 @@ Approvals, reviews and scans are yours too. Your agent switches one off only whe
 
 | Command | What it does |
 | --- | --- |
-| `artifact new <name>` | Start one. `--wire` for a wireframe, `--folder` for several pages, `--on <artifact>` for a draft on a lasting one |
+| `artifact new <name>` | Start one. `--wire` for a wireframe, `--folder` for several pages, `--on <artifact>` for a draft on a lasting one, `--after <artifact>` for the next round under a new name |
 | `artifact show\|open <name>` | Show or open it, at `--page` and `--section`, with `--browser` |
 | `artifact list [--all \| --deleted]` | This project's, every project's, or the deleted ones |
 | `artifact keep <name>` | Make it a [lasting artifact](../artifacts.mdx#lasting) |
@@ -261,7 +261,10 @@ Approvals, reviews and scans are yours too. Your agent switches one off only whe
 | --- | --- |
 | `artifact export … [--page <page> \| --all-pages] [--section <id>] [--state <name>]` | Part of it. Several PNG pages become one ZIP. `--comments` adds the open comments to an HTML file. The page of a stop is an artifact too, such as `page-plan` |
 | `artifact export <name> --out <file>` · `artifact pull <name> --out <file>` | The page alone as HTML: with its diagrams drawn and a light/dark switch, or as the agent wrote it |
-| `artifact history <name>` | Its versions. `inspect`, `shot` and `pull` take one with `--revision <id>` |
+| `artifact history <name>` | Its versions with number and note. `inspect`, `shot` and `pull` take one with `--revision v2` |
+| `artifact compare <name> [--from v1] [--to v3]` | The sections that differ between two versions |
+| `artifact restore <name> --revision v1` | Use that version again, as the newest one. `--undo` takes it back |
+| `artifact join <name> <older>…` | Older artifacts become its earlier versions. `--undo` parts them again |
 | `artifact check <name> [--render]` | Check the HTML. `--render` also finds empty pages and cut-off text. Needs Chrome |
 | `artifact shot <name>` | Take a picture. `--matrix`: two widths, light and dark. `--views`: every side of a `data-ql-view` switch. `--clean`: without `data-ql-controls`. `--frame`: one variation. Needs Chrome |
 | `artifact review <name>` · `artifact tokens <name> [--refresh]` | Brief a design review, or fix values that differ from the project's design file |
@@ -273,7 +276,7 @@ Approvals, reviews and scans are yours too. Your agent switches one off only whe
 <details>
 <summary>Delete one page, or only the version you saw</summary>
 
-- **One page:** `artifact delete <name> --page <file.html>`. To bring it back, use `artifact history <name> --page <file.html>`, then `artifact restore <name> --page <file.html> --revision <id> --if-match 0`.
+- **One page:** `artifact delete <name> --page <file.html>`. To bring it back, use `artifact history <name> --page <file.html>`, then `artifact restore <name> --page <file.html> --revision <v2 or id>`.
 - **Only the version you saw:** `artifact inspect <name>` prints its `revision`, or `folderRevision` for a folder. Pass it as `--if-match`. Edits take it too.
 - **Which draft:** `--project` or `--task <slug>`. `retire` works like `delete`. Restoring never overwrites a new file.
 - **Structured designs:** `design inspect <name>` gives the revision for `design apply`. `design init <name>` is only for a new name.

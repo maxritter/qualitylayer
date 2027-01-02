@@ -36,7 +36,14 @@ export type DemoDraft = {
   changes: { page: string; status: "new" | "changed" }[]
 }
 
-export type DemoPersonal = { project: string; name: string; title: string; purpose: string }
+export type DemoPersonal = {
+  project: string
+  name: string
+  title: string
+  purpose: string
+  version?: number
+  comments?: number
+}
 
 export type DemoArtifactsOptions = {
   now?: () => number
@@ -579,12 +586,15 @@ export function seedPersonalArtifacts(story?: boolean): DemoPersonal[] {
           title: "Incident review · 3 October",
           purpose:
             "What slowed the gateway for 14 minutes, and the three changes since. A draft, only for me so far.",
+          version: 2,
+          comments: 1,
         },
         {
           project: "platform",
           name: "pricing-experiments",
           title: "Pricing experiments",
           purpose: "Three ways to price the Growth tier, side by side, before Finance sees them.",
+          version: 3,
         },
       ]
     : [
@@ -593,6 +603,8 @@ export function seedPersonalArtifacts(story?: boolean): DemoPersonal[] {
           name: "old-sketch",
           title: "Old sketch",
           purpose: "An early sketch, kept only on this computer.",
+          version: 3,
+          comments: 1,
         },
       ]
 }

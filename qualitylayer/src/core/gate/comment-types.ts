@@ -61,6 +61,8 @@ export type Comment = {
   section?: string
   ambiguous?: boolean
   where?: { section: string | null; original: string | null; moved: boolean; ambiguous: boolean }
+  /** An artifact's page that became an earlier version of `doc`; the comment was made on it. */
+  artifactFrom?: string
   remark: string
   /** What came with it from someone else, already quoted: a proposal its remark asks to check. */
   from_someone_else?: string

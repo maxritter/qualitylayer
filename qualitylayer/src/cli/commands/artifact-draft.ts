@@ -9,7 +9,7 @@ import {
   parseOnPages,
 } from "../../core/artifact/lasting-write.ts"
 import { excludeArtifacts, findArtifact } from "../../core/artifact/store.ts"
-import { keepArtifactRevision } from "../../core/artifact/workspace.ts"
+import { keepArtifactStart } from "../../core/artifact/workspace.ts"
 import { carryReceived, isReceivedAt } from "../../core/share/received.ts"
 import { registerProject } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
@@ -110,7 +110,7 @@ async function draftOnInTask(
   const { draft, file, draftOn, copied } = made.data
   const path = join(task.dir, file)
   const home = taskHome(task)
-  const initial = await keepArtifactRevision(ctx, home, file)
+  const initial = await keepArtifactStart(ctx, home, file)
   if (!initial.ok) return initial
   await excludeArtifacts(ctx, at.repo.commonDir, "task")
   const from = join(task.repoRoot, LASTING_ARTIFACTS, asked.artifact)

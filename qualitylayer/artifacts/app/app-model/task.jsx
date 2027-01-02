@@ -1091,36 +1091,10 @@
     );
   }
 
-  /* Artifact details: what the artifact is for, its source and its history; duplicate, rename or delete it. */
-  function ArtifactManage({ app, d, onClose, lasting = false }) {
-    const [tab, setTab] = useState(app.s.dm === "history" ? "history" : "details");
-    const [title, setTitle] = useState(d.title);
-    const [name, setName] = useState(d.id + "-alternative");
-    const [sure, setSure] = useState(false);
-    const revs = [["now", "Claude Code · " + fmt.ago(Date.now() - d.at) + " ago", "the current artifact"], ["r2", "Claude Code · 3 h ago", "before your feedback on the header"], ["r1", "Claude Code · yesterday", "first draft"]];
-    return (
-      <aside className="dw-manage" aria-label="Artifact details">
-        <div className="dw-mh"><b>Artifact details</b><IconBtn icon="x" label="Close details" onClick={onClose} /></div>
-        <Seg value={tab} options={[{ value: "details", label: "Details" }, { value: "source", label: "Source" }, { value: "history", label: "History" }]} onChange={setTab} />
-        {lasting && tab === "details" && <p>Rename, duplicate or delete it from the Library.</p>}
-        {tab === "details" ? (
-          <div className="dw-form">
-            <label>Title<input readOnly={lasting} className="field" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-            <label>Purpose<textarea readOnly={lasting} className="field" rows={3} defaultValue={d.what} /></label>
-            {!lasting && <><Btn sm onClick={() => app.toast("Saved. The agent sees the new title and purpose.")}>Save details</Btn>
-            <div className="menu-sep" />
-            <label>New artifact name<input className="field mono" value={name} onChange={(e) => setName(e.target.value)} /></label>
-            <div className="row"><Btn sm onClick={() => app.toast("Duplicated as " + name + ". The original stays as it is.")}>Duplicate</Btn><Btn sm quiet onClick={() => app.toast("Renamed to " + name + ". Feedback and links follow it.")}>Rename</Btn></div>
-            <div className="menu-sep" />
-            {sure ? <div className="row"><span className="dim">Delete {d.file.split("/").at(-1)}? {Array.isArray(d.pages) ? "Only this page moves to version history." : "Restore this draft from Artifacts › Archived › Recently deleted."}</span><Btn sm danger className="delete-confirm" onClick={() => { setSure(false); app.toast("In the App this deletes the artifact. The model keeps it."); }}>Delete</Btn><Btn sm quiet onClick={() => setSure(false)}>Keep it</Btn></div> : <Btn sm quiet icon="trash-2" onClick={() => setSure(true)}>Delete…</Btn>}</>}
-          </div>
-        ) : tab === "source" ? (
-          <div className="dw-form"><textarea className="field mono" rows={12} aria-label="HTML source" defaultValue={"<!doctype html>\n<html lang=\"en\">\n<!-- " + d.file + " -->\n…"} /><Btn sm onClick={() => app.toast("Saved. A wrong edit is one restore away in History.")}>Save source</Btn><span className="dim">Source is checked before saving. History keeps earlier versions for restoration.</span></div>
-        ) : (
-          <ul className="dw-hist">{revs.map(([id, who, what]) => <li key={id}><span><b>{who}</b><br /><span className="dim">{what}</span></span>{id === "now" ? <span className="dim">Current</span> : <span className="row"><Btn sm quiet onClick={() => app.toast("Opens beside the page as it is now: Before, Split, Side-by-Side or After.")}>Open and compare</Btn><Btn sm quiet onClick={() => app.toast("Restored. The current version is kept in History.")}>Restore</Btn></span>}</li>)}</ul>
-        )}
-      </aside>
-    );
+  /* The artifact's width, zoom, theme and full screen, in one View button (ReviewTools.tsx). */
+  function ArtifactView({ app, full, children }) {
+    const open = app.s.pop === "artifact-view";
+    return <span className="dv-menu"><Btn sm icon="sliders-horizontal" aria-expanded={open} onClick={() => app.togglePop("artifact-view")}>View</Btn>{open ? <div className="pop" role="dialog" aria-label="View" style={{ right: 0, top: "calc(100% + 6px)", padding: 10, display: "flex", gap: 8, alignItems: "center" }}>{children}<IconBtn icon={QL.ICON.fullscreen} label={full ? "Leave full screen" : "Full screen"} onClick={() => app.set({ full: !full, artifactZoom: 100, pop: null })} /></div> : null}</span>;
   }
 
   /* Share › Link (export/ShareLinkForm.tsx, ShareLinkMade.tsx) in the drawn viewers. artifact-export.html mounts the App's own card. */
@@ -1205,7 +1179,6 @@
     const [canvas, setCanvas] = useState(s.dm === "canvas");
     const [selectedWords, setSelectedWords] = useState(null), [dragMark, setDragMark] = useState(null);
     const feedbackButton = useRef(null);
-    const [manage, setManage] = useState(s.dm === "details" || s.dm === "history");
     const openMark = (mark) => {
       app.set({ artifactCommenting: false, artifactSpot: null }); setSelectedWords(null); setDragMark(null);
       if (QL.askInlineOpen) QL.askInlineOpen(Object.assign({ kind: "artifact", page: d.file || d.id + ".html", place: d.title, section: "artifact", rects: [] }, mark));
@@ -1264,26 +1237,27 @@
           {/* Back to the step is a real button first in the bar; the title names this draft and its page once. */}
           <Btn sm icon="arrow-left" className="dv-back" onClick={() => app.unread()}>{back.label}</Btn>
           <span className="dv-title" title={d.title + (base && base.pages.length ? " · " + base.pages[0] : "")}><b>{d.title}</b></span>
+          <Btn sm quiet title="Versions" onClick={() => app.toast("Its versions open in artifact-header.html?state=versions")}>v3<Icon name="chevron-down" size={13}/></Btn>
           {relation}
           <span className="sp" />
+          <ArtifactView app={app} full={s.full}>
           <ArtifactWidth app={app} />
           <span className="artifact-header-zoom zoom-group" role="group" aria-label="Zoom"><IconBtn icon="zoom-out" label="Zoom out · −" onClick={() => setZoom((z) => Math.max(25, z - 25))} /><button type="button" className="btn sm" aria-label={zoom === 100 ? "Fit the width" : zoom + " %, fit the width"} title="Fit the width · 0" onClick={() => setZoom(100)}>{zoom === 100 ? "Fit" : zoom + "%"}</button><IconBtn icon="zoom-in" label="Zoom in · +" onClick={() => setZoom((z) => Math.min(200, z + 25))} /></span>
           <IconBtn icon={theme === "dark" ? "sun" : "moon"} label={theme === "dark" ? "Show the page in light" : "Show the page in dark"} on={theme !== s.theme} onClick={() => setTheme(theme === "dark" ? "light" : "dark")} />
+          </ArtifactView>
           <span className="tb-sep dv-vs" aria-hidden="true" />
           <span className="artifact-header-feedback-tools artifact-feedback-tools"><button ref={feedbackButton} type="button" className={"btn sm" + (s.artifactCommenting ? " on" : "")} aria-label="Edit" aria-pressed={s.artifactCommenting} title="Edit: rewrite it, or tell the agent what to change" onClick={() => { setSelectedWords(null); app.set({ artifactCommenting: !s.artifactCommenting }); }}><Icon name="pencil" size={14}/><span>Edit</span></button><ArtifactExportModel app={app} title={d.title} pages={Array.isArray(d.pages) ? d.pages.length : 1}/></span>
           <span className="dv-menu"><IconBtn icon="ellipsis" label="More: this artifact" aria-expanded={s.pop === "artifact-more"} onClick={() => app.togglePop("artifact-more")} />{s.pop === "artifact-more" ? <div className="pop menu" role="menu" aria-label="More: this artifact" style={{ right: 0, top: "calc(100% + 6px)" }}>
+            <QL.MenuItem icon="copy-plus" onClick={() => { app.set({ pop: null }); app.toast("A variation opens beside this page"); }}>Try another idea beside it</QL.MenuItem>
+            <QL.MenuItem icon="layers" onClick={() => { app.set({ pop: null }); app.toast("Older pages become earlier versions of this one"); }}>Is a newer version of…</QL.MenuItem>
+            <QL.MenuItem icon="external-link" onClick={() => { app.set({ pop: null }); app.toast("Opens " + d.title + " in your browser · simulated"); }}>Open in browser</QL.MenuItem>
+            <div className="menu-sep" />
             <QL.MenuItem icon="pencil" onClick={() => app.toast("Rename the draft without changing its links")}>Rename…</QL.MenuItem>
             <QL.MenuItem icon="copy" onClick={() => app.toast("Copy the draft with every page and asset")}>Duplicate…</QL.MenuItem>
             <QL.MenuItem icon="trash-2" onClick={() => app.toast("This moves the whole folder, including every page and asset, to Recently deleted. Restore it from Artifacts › Archived.")}>Delete…</QL.MenuItem>
             <div className="menu-sep" />
             {baseRec ? <QL.MenuItem icon={QL.ICON.library} onClick={() => { app.set({ pop: null }); QL.openLibrary(app, baseRec, { page: base.pages[0] || null }); }}>Open {baseRec.title} in the Library</QL.MenuItem> : null}
             <QL.MenuItem icon={QL.ICON["library.save"]} onClick={saveToLibrary}>Save to library…</QL.MenuItem>
-            <div className="menu-sep" />
-            <QL.MenuItem icon={QL.ICON.history} onClick={() => { setManage(true); app.set({ pop: null }); }}>Source and history</QL.MenuItem>
-            <QL.MenuItem icon={QL.ICON.compare} onClick={() => { setCanvas(true); app.set({ pop: null }); }}>Compare artboards</QL.MenuItem>
-            <QL.MenuItem icon="external-link" onClick={() => { app.set({ pop: null }); app.toast("Opens " + d.title + " in your browser · simulated"); }}>Open in browser</QL.MenuItem>
-            <QL.MenuItem icon={QL.ICON.fullscreen} onClick={() => app.set({ full: !s.full, artifactZoom: 100, pop: null })}>{s.full ? "Leave full screen" : "Full screen"}</QL.MenuItem>
-            <div className="menu-sep" /><span className="dim" style={{ padding: 10, fontSize: 12 }}>Updated {fmt.ago(Date.now() - d.at)} ago · {d.by}</span>
           </div> : null}</span>
         </div>
 
@@ -1298,12 +1272,11 @@
 
             </div>
           </div>
-          {manage ? <ArtifactManage key={d.id} app={app} d={d} onClose={() => setManage(false)} /> : null}
         </div>
       </div>
     );
   }
 
   // The interaction cards and shared pieces the page frame and the other pages draw with.
-  Object.assign(QL, { ArtifactWidth, FoldedDoc, QxTop, LoadingState, LoadingRail, HomeLoading, NavLoading, Stage, Reader, ArtifactViewer, ArtifactExportModel, ArtifactManage, YourTurn, Choices, OwnWords, ImplementStart, BatchCard, ArtifactInCard, ArtifactFrame, Diagram, Blk });
+  Object.assign(QL, { ArtifactWidth, FoldedDoc, QxTop, LoadingState, LoadingRail, HomeLoading, NavLoading, Stage, Reader, ArtifactViewer, ArtifactExportModel, ArtifactView, YourTurn, Choices, OwnWords, ImplementStart, BatchCard, ArtifactInCard, ArtifactFrame, Diagram, Blk });
 })();

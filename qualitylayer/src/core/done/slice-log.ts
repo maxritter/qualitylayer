@@ -71,10 +71,10 @@ async function nextLog(
   return { at, files, seen, slices }
 }
 
-/** Called after each tool call of the task's agents; reads two small files while no slice got ready. */
-export async function noteSlices(ctx: Ctx, task: Task): Promise<void> {
+/** After each tool call of the task's agents: whether the slices are new or got further. Else it reads two small files. */
+export async function noteSlices(ctx: Ctx, task: Task): Promise<boolean> {
   // A last tick and `done` in one command: the task is in Verify by now.
-  if (task.stage !== "implement" && task.stage !== "verify") return
+  if (task.stage !== "implement" && task.stage !== "verify") return false
   const file = taskDocPath(task, "implement")
   const path = sliceLogPath(task)
   const look = async () => {
@@ -86,13 +86,14 @@ export async function noteSlices(ctx: Ctx, task: Task): Promise<void> {
     const same = JSON.stringify(before?.seen ?? {}) === JSON.stringify(seen)
     return same ? null : { before, seen }
   }
-  if ((await look()) === null) return
+  if ((await look()) === null) return false
   await ctx.fs.withLock(`${path}.lock`, async () => {
     const now = await look()
     if (now === null) return
     const log = await nextLog(ctx, task, now.before, now.seen)
     await ctx.fs.atomicWrite(path, `${JSON.stringify(log)}\n`)
   })
+  return true
 }
 
 /** The slices with what each took, where that was noted. */

@@ -114,7 +114,9 @@ test("a slice ready on its own has its files and time; two ready at once have no
     now += minutes * 60_000
     for (const [name, text] of Object.entries(files)) await writeFile(join(w.cwd, name), text)
     await writeFile(join(task.dir, "02-implement.md"), list(ticks))
-    await noteSlices(w.ctx, await w.load(task.slug))
+    // New or further slices are the sign that a build goes on, however the agent writes its files.
+    expect(await noteSlices(w.ctx, await w.load(task.slug))).toBe(true)
+    expect(await noteSlices(w.ctx, await w.load(task.slug))).toBe(false)
   }
   const took = async () =>
     (await stepPages(w.ctx, await w.load(task.slug)))[1]?.slices?.map(({ files, ms }) => [

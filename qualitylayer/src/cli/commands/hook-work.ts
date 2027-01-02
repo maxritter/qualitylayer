@@ -93,10 +93,13 @@ export async function recordOwnWork(
   const shelled = await recordShellEdits(at, { repo, key, task: task.slug, cwd, paths: patched })
   await recordApprovedCheckoutWork(at, task, { key, cwd, edited, patched }).catch(() => {})
   // The first edit after the approval starts the build: nobody has to say so.
-  const builds = touched.length + shelled.length > 0 && task.stage === "implement"
-  if (builds && sessionKey(at.env) === key && !(await buildStarted(at, task)))
-    await noteBuilder(at, task).catch(() => {})
+  if (touched.length + shelled.length > 0) await startsBuild(at, task, key)
   return shelled
+}
+
+async function startsBuild(at: Ctx, task: Task, key: string): Promise<void> {
+  if (task.stage !== "implement" || sessionKey(at.env) !== key) return
+  if (!(await buildStarted(at, task))) await noteBuilder(at, task).catch(() => {})
 }
 
 async function runActivityHook(ctx: Ctx, argument?: string): Promise<void> {
@@ -126,7 +129,9 @@ async function runActivityHook(ctx: Ctx, argument?: string): Promise<void> {
     await recordHook(at, payload, "PostToolUse", undefined, true)
     // Record edited paths silently for change tracking and Qlty quality hooks (no tool-choice nagging).
     await recordOwnWork(at, task, payload, { call: "done" })
-    await noteSlices(at, task).catch(() => {})
+    // An agent that writes its files in a way no edit shows has started too once its slices are there.
+    if (await noteSlices(at, task).catch(() => false))
+      await startsBuild(at, task, keyOf(payload.session_id as string))
     await noteToolHook(at, task.runtimeDir, keyOf(payload.session_id as string), "post").catch(
       () => {},
     )

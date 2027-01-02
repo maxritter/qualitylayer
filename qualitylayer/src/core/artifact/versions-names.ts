@@ -59,13 +59,17 @@ async function settleUse(ctx: Ctx, home: ArtifactHome, use: Extract<Pending, { d
   if (rows.length < history.rows.length) await writeHistory(ctx, home, use.of, { ...history, rows })
 }
 
-export async function settle(ctx: Ctx, home: ArtifactHome): Promise<Index> {
-  const { pending, ...index } = await readIndex(ctx, home)
-  if (!pending) return index
+async function finish(ctx: Ctx, home: ArtifactHome, index: Index, pending: Pending) {
   if (pending.do === "aside") await settleAside(ctx, index, pending.receipt)
   else if (pending.do === "move") await settleMove(ctx, index, pending)
   else await settleUse(ctx, home, pending)
   await writeIndex(ctx, home, index)
+}
+
+/** The index, once what was under way is finished or taken back. */
+export async function settle(ctx: Ctx, home: ArtifactHome): Promise<Index> {
+  const { pending, ...index } = await readIndex(ctx, home)
+  if (pending) await finish(ctx, home, index, pending)
   return index
 }
 

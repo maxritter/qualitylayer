@@ -11,9 +11,14 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 When a pull request's checks failed, the cause is found and fixed in one change, or you read why it is not the code.
 
-## What starts it {#starts}
+<Flow
+  label="The stages: Find the Cause, Fix, Result"
+  nodes={[{"icon":"search","label":"Find the Cause"},{"icon":"code-xml","tone":"implement","label":"Fix"},{"icon":"badge-check","tone":"verify","label":"Result","detail":"You approve"}]}
+/>
 
-The checks of a pull request fail. It arrives switched off. You switch it on for your computer under the factory's **Automations**, or tell your agent ([triggers](../triggers.mdx)).
+## Start it {#starts}
+
+**The checks of a pull request fail.** It arrives switched off. Switch it on under the factory's **Automations**, or tell your agent ([how triggers work](../triggers.mdx#switch-on)).
 
 ## What it asks you {#asks}
 
@@ -22,16 +27,9 @@ The checks of a pull request fail. It arrives switched off. You switch it on for
 
 ## What you get {#get}
 
-One change that fixes the check, or why it is not the code.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: Find the Cause, Fix, Result"
-  nodes={[{"icon":"search","label":"Find the Cause"},{"icon":"code-xml","tone":"implement","label":"Fix"},{"icon":"badge-check","tone":"verify","label":"Result","detail":"You approve"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
 | Find the Cause | The cause of the failed check, with the line of its log that shows it. |
 | Fix | One change after which the failed check passes here. |
@@ -39,19 +37,21 @@ One change that fixes the check, or why it is not the code.
 
 When there is nothing to do, it says so and changes nothing.
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-red-check/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-red-check --template red-check --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-red-check/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/red-check).
+
 - **What each stage does:** `stages/fix.md`, `stages/look.md`, `stages/verify.md`
-- **Checks:** `project-checks`
+- **[Checks](../../reference/factory-schema.mdx#blocks-catalog):** `project-checks`
 - **When it starts:** `automations/failed/automation.md`
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

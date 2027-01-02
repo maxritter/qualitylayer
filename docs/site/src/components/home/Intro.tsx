@@ -1,25 +1,11 @@
 /** After the hero: the agents QualityLayer works with, the models you already pay for, the skills it adds and where it runs. */
 import type { LucideIcon } from "lucide-react";
 import { ArrowRight, FileText, KeyRound, Laptop, MessageCircle, Palette, ShieldCheck, SquareTerminal, Workflow } from "lucide-react";
-import type { NativeAgent } from "@ql/core/agents/ids";
-import { AGENT_LOGOS } from "@ql/ui/kit/marks/agent-logos";
 import { SHOWN_AGENTS } from "@/lib/shown-agents";
+import { AgentLogo } from "./AgentLogo";
 import SecondOpinion from "./SecondOpinion";
 
 type Chip = [label: string, icon: string];
-
-
-/** An agent's own logo, drawn as the App's AgentMark draws it; only the drawings are imported, not the agent registry. */
-const Logo = ({ agent }: { agent: NativeAgent }) => {
-  const logo = AGENT_LOGOS[agent];
-  return (
-    <span className="mx-logo" data-agent={agent} aria-hidden="true">
-      <svg viewBox={logo.viewBox} focusable="false">
-        {logo.paths.map((path) => <path key={path.d} d={path.d} fill="currentColor" fillRule={path.fillRule} opacity={path.soft ? 0.32 : undefined} />)}
-      </svg>
-    </span>
-  );
-};
 
 const MODELS: Chip[] = [
   ["Opus 5.6", "cpu"],
@@ -72,13 +58,13 @@ export default function Intro() {
         </div>
         <ul className="mx-withg">
           {SHOWN_AGENTS.map(([label, agent]) => (
-            <li key={label} className="mx-wi" data-agent={agent}><Logo agent={agent} /><b>{label}</b></li>
+            <li key={label} className="mx-wi" data-agent={agent}><AgentLogo agent={agent} /><b>{label}</b></li>
           ))}
         </ul>
         <div className="mx-own">
           <div>
             <h3>With the models you already pay for</h3>
-            <p>Use your subscription or an API key, and pick a model for each job.</p>
+            <p>Use your subscription or an API key, and <a href="/docs/reference/settings#models">pick a model for each job</a>.</p>
           </div>
           <Chips chips={MODELS} label="Models" />
         </div>

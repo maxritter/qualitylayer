@@ -10,12 +10,11 @@
 .fx-code-pane{display:flex;flex-direction:column;padding:20px 24px 22px;border-right:1px solid var(--mx-line);min-width:0}
 .fx-file-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
 .fx-file{font:500 12.5px/1.3 "Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mx-ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fx-badge{flex:none;padding:3px 9px;border:1px solid color-mix(in srgb,var(--ql-accent) 35%,var(--mx-line2));border-radius:999px;background:color-mix(in srgb,var(--ql-accent) 10%,var(--mx-panel));color:var(--ql-accent-hover);font:600 11.5px/1.2 Geist,system-ui,sans-serif}
+.fx-badge{flex:none;padding:3px 9px;border:1px solid color-mix(in srgb,var(--ql-accent) 35%,var(--mx-line2));border-radius:999px;background:color-mix(in srgb,var(--ql-accent) 10%,var(--mx-panel));color:var(--ql-accent-hover);font:600 11.5px/1.2 Geist,system-ui,sans-serif;text-decoration:none}
+.fx-badge:hover{text-decoration:underline}
 .fx-summary{margin:0 0 14px;font-size:15px;line-height:1.5;color:var(--mx-ink2);text-wrap:pretty}
 .fx-pre{margin:0;padding:16px 18px;border:1px solid var(--mx-line);border-radius:12px;background:var(--mx-sunk);color:var(--mx-ink);font:400 12.5px/1.6 "Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;tab-size:2}
-.fx-notes{display:flex;flex-direction:column;gap:6px;margin:14px 0 0;padding:0;list-style:none}
-.fx-notes li{position:relative;padding-left:16px;font-size:13.5px;line-height:1.45;color:var(--mx-ink2)}
-.fx-notes li:before{content:"";position:absolute;left:0;top:.58em;width:6px;height:6px;border-radius:50%;background:var(--ql-amber)}
+.fx-note{margin:14px 0 0;font-size:13.5px;line-height:1.45;color:var(--mx-ink2)}
 
 .fx-preview{display:flex;flex-direction:column;justify-content:space-between;margin:0;padding:20px 24px 18px;background:color-mix(in srgb,var(--mx-sunk) 55%,var(--mx-panel))}
 .fx-watcher{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:360px;flex:1;padding:24px;text-align:center;border:1px solid var(--mx-line);border-radius:12px;background:var(--mx-panel);font-size:15px;color:var(--mx-ink2)}
@@ -23,6 +22,7 @@
 .fx-watcher svg{margin:14px 0;color:var(--ql-accent)}
 .fx-preview img{display:block;width:100%;height:auto;border:1px solid var(--mx-line);border-radius:12px;background:var(--mx-panel)}
 .fx-cap{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 14px;margin-top:14px;font-size:13.5px;line-height:1.45;color:var(--mx-ink2)}
+.fx-cap>a:first-child{color:var(--mx-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .w7-root .fx-cap .ed-link{min-height:32px;font-size:14px;white-space:nowrap}
 
 /* Diagram showcase bands (Visual C cycle, the tabbed system and layers) */

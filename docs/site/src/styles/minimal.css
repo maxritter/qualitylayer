@@ -362,12 +362,20 @@ html{scroll-padding-top:76px}
 }
 @media(prefers-reduced-motion:reduce){.sx-live:hover .hs-stage,.sx-live:focus-visible .hs-stage{transform:none}}
 
-/* ---- A second opinion beside the list of checks it joins, then the other skills ---- */
+/* ---- A second opinion: what the other model found and the fix, each under the agent that wrote it, then the other skills ---- */
 .sk-opinion{display:grid;grid-template-columns:minmax(260px,7fr) minmax(0,11fr);gap:clamp(24px,3.5cqi,48px);align-items:center}
 .w7-root .sk-opinion .ed-link{margin-top:10px}
-.sk-checks{position:relative}
-/* The second opinion's line in the capture, lit in the checks' colour. */
-.sk-checks:after{content:"";position:absolute;left:6.54%;top:74.4%;width:88.54%;height:13.9%;border-radius:0 0 8px 8px;box-shadow:0 0 0 2px var(--hue),0 0 0 7px color-mix(in srgb,var(--hue) 18%,transparent);pointer-events:none}
+.sk-proof{display:grid;gap:24px}
+.sk-proof figure{margin:0}
+.sk-proof figcaption{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:16px;line-height:1.4;color:var(--mx-ink2)}
+.sk-proof figcaption b{font-weight:700;color:var(--mx-ink)}
+.sk-proof .mx-logo{flex:none;display:grid;width:22px;height:22px;color:var(--mx-ink)}
+.sk-proof .mx-logo[data-agent="claude-code"]{color:#d97757}
+.sk-code{padding:16px 20px 18px;border:1px solid var(--mx-line);border-radius:16px;background:var(--mx-sunk)}
+.sk-code .fx-file{display:block;margin-bottom:12px}
+.sk-code pre{margin:0;color:var(--mx-ink);font:400 13px/1.7 "Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.sk-code code{display:block;padding-left:4ch;text-indent:-4ch;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.sk-code mark{border-radius:4px;background:color-mix(in srgb,var(--ql-accent) 16%,transparent);color:var(--ql-accent-hover);font-weight:600;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 #agents .sk-more{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin:clamp(28px,3.4cqi,40px) 0 0;padding:0;list-style:none}
 #agents .sk-more li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;align-content:start;column-gap:12px;row-gap:12px;padding:20px 22px;border:1px solid var(--mx-line2);border-radius:16px;background:var(--mx-panel)}
 #agents .sk-more .mx-tile{margin:0}
@@ -379,10 +387,12 @@ html{scroll-padding-top:76px}
 }
 @container (max-width:860px){
   .sk-opinion{grid-template-columns:minmax(0,1fr)}
-  .sk-checks .ed-frame.ed-inline{width:100%}
+  .sk-proof .ed-frame.ed-inline{width:100%}
   #agents .sk-more{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container (max-width:640px){
+  /* Code this wide cannot be read on a phone; the review above says what was fixed. */
+  .sk-fix{display:none}
   #agents .sk-more{grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--mx-line2);border-radius:16px;background:var(--mx-panel);overflow:hidden}
   #agents .sk-more li{column-gap:14px;row-gap:2px;padding:16px;border:0;border-radius:0;background:none}
   #agents .sk-more li+li{border-top:1px solid var(--mx-line)}

@@ -3,6 +3,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
 import { listTarget } from "@/lib/list-keys";
+import { GITHUB_URL } from "@/lib/product";
 import { LocalChain } from "./Intro";
 import "@/styles/factory-explorer.css";
 
@@ -54,8 +55,8 @@ export function FactoryArchitecture() {
         )}
       </figure>
       <div className="ed-outcome">
-        <p>The 25 blueprints and their building blocks are open source (Apache-2.0).</p>
-        <div><a className="ed-link" href="/docs/factories/components">Browse building blocks<ArrowRight size={15} aria-hidden="true" /></a></div>
+        <p>The blueprints and their building blocks are open source (Apache-2.0).</p>
+        <div><a className="ed-link" href={`${GITHUB_URL}/tree/main/factory`}>Source on GitHub</a><a className="ed-link" href="/docs/factories/components">Browse building blocks<ArrowRight size={15} aria-hidden="true" /></a></div>
       </div>
     </section>
   );

@@ -34,11 +34,16 @@ export const STORY = {
   "artifacts-open": ["plan-approve", "#/artifact/platform/.qualitylayer%2Fartifacts%2Fplatform-backend%2Findex.html"],
   "new-task": ["plan-approve", "#/"],
   automations: ["plan-approve", "#/settings/webhooks"],
+  // Verify with its checks, for the docs.
   "code-health": ["verify-checking", task],
+  // What the other vendor's model found in the finished change, and what became of it.
+  "second-opinion": ["verify", task + "/reviews%2Fverify.md"],
   question: ["plan-decide", task],
   "verify-review": ["verify", task],
   // Standard's Factory Studio: its blueprint beside the panel, every stage's controls.
   factories: ["plan-approve", "#/factories/ql/standard"],
+  // A schedule of a factory: its switch, when it comes next and Run now.
+  "factory-triggers": ["plan-approve", "#/factories/pr-watcher?project=pay&tab=automations"],
 };
 
 export function storyUrl(scene, phone = false) {
@@ -48,25 +53,32 @@ export function storyUrl(scene, phone = false) {
 }
 
 export const ELEMENT_CROPS = {
-  question: { find: (page) => page.getByTestId("focus-card").first(), bottom: 16 },
-  "code-health": { find: (page) => page.getByTestId("step-part").first(), bottom: 16 },
+  question: { find: (page) => page.getByTestId("focus-card").first(), margin: 16 },
+  "code-health": { find: (page) => page.getByTestId("step-part").first(), margin: 16 },
+  // From the review's title to its last finding.
+  "second-opinion": {
+    find: (page) => page.getByTestId("doc-reader").getByRole("heading", { level: 1 }),
+    to: (page) => page.getByTestId("doc-reader").getByRole("list"),
+    margin: 20,
+  },
 };
 
-function boxFitsViewport(box, view, bottom) {
-  if (!box) return false;
-  const fitsX = box.x >= 16 && box.x + box.width <= view.width - 16;
-  const fitsY = box.y >= 16 && box.y + box.height <= view.height - bottom;
+function boxFitsViewport(box, view, margin) {
+  const fitsX = box.x >= margin && box.x + box.width <= view.width - margin;
+  const fitsY = box.y >= margin && box.y + box.height <= view.height - margin;
   return fitsX && fitsY;
 }
 
+/** The element, or everything from it to the end of `to`, with an even margin. */
 export async function elementClip(page, scene) {
-  const { find, bottom } = ELEMENT_CROPS[scene];
-  const box = await find(page).boundingBox();
-  const view = page.viewportSize();
-  if (!boxFitsViewport(box, view, bottom)) {
-    throw new Error(scene + ": the complete element and its margin do not fit the capture: " + JSON.stringify(box));
+  const { find, to = find, margin } = ELEMENT_CROPS[scene];
+  const [box, last] = await Promise.all([find(page).boundingBox(), to(page).boundingBox()]);
+  if (!box || !last) throw new Error(scene + ": the element to capture is not on the page");
+  const whole = { x: box.x, y: box.y, width: last.x + last.width - box.x, height: last.y + last.height - box.y };
+  if (!boxFitsViewport(whole, page.viewportSize(), margin)) {
+    throw new Error(scene + ": the complete element and its margin do not fit the capture: " + JSON.stringify(whole));
   }
-  return { x: Math.floor(box.x - 16), y: Math.floor(box.y - 16), width: Math.ceil(box.width + 32), height: Math.floor(box.height + 16 + bottom) };
+  return { x: Math.floor(whole.x - margin), y: Math.floor(whole.y - margin), width: Math.ceil(whole.width + margin * 2), height: Math.floor(whole.height + margin * 2) };
 }
 
 /** Words of the agent's answer, so a picture never shows a conversation that is still loading. */
@@ -88,7 +100,7 @@ export const desktopHeights = {
   ...Object.fromEntries(Object.keys(FACTORY_SCENES).map((scene) => [scene, 780])),
   board: 824, plan: 960, "plan-screen": 780, implement: 780, "implement-code": 780, verify: 780, "verify-screen": 780,
   approved: 780, "verify-checking": 780, "pull-request": 780, artifact: 920, "artifacts-open": 920, chat: 780,
-  memory: 1080, "new-task": 780, automations: 820, "code-health": 1200, question: 1400, "verify-review": 780, factories: 860,
+  memory: 1080, "new-task": 780, automations: 820, "code-health": 1200, "second-opinion": 780, question: 1400, "verify-review": 780, factories: 860,
 };
 
 /** The page the agent drew, inside its frame. */

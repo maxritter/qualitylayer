@@ -11,9 +11,14 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 When an issue gets the label needs-sorting, a short answer you can send: what kind it is, whether it is a double, what is missing. Nothing is posted.
 
-## What starts it {#starts}
+<Flow
+  label="The stages: Sort"
+  nodes={[{"icon":"clock","label":"It starts by itself"},{"icon":"search","label":"Sort"},{"icon":"file-text","label":"You read the result","detail":"Under Runs"}]}
+/>
 
-An issue gets the label `needs-sorting`. It arrives switched off. You switch it on for your computer under the factory's **Automations**, or tell your agent ([triggers](../triggers.mdx)).
+## Start it {#starts}
+
+**An issue gets the label `needs-sorting`.** It arrives switched off. Switch it on under the factory's **Automations**, or tell your agent ([how triggers work](../triggers.mdx#switch-on)).
 
 ## What it asks you {#asks}
 
@@ -21,31 +26,26 @@ Nothing. It reports, and you decide what to do with the report.
 
 ## What you get {#get}
 
-One short answer the person can send, in this factory's Runs tab.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: Sort"
-  nodes={[{"icon":"search","label":"Sort"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
-| Sort | One short answer the person can send, in this factory's Runs tab. |
+| Sort | One short answer you can send, in this factory's Runs tab. |
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-issue-sorting/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-issue-sorting --template issue-sorting --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-issue-sorting/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/issue-sorting).
+
 - **What each stage does:** `stages/sort.md`
 - **When it starts:** `automations/labelled/automation.md`
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

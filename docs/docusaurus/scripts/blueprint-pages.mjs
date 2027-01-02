@@ -56,18 +56,21 @@ function startOfTrigger(trigger) {
   return words;
 }
 
+const triggersOf = ({ automations }) => automations.flatMap((automation) => automation.triggers ?? []);
+const fence = (command) => `\`\`\`sh\n${command}\n\`\`\``;
+
 function startsWith(one) {
-  const { name, factory, automations } = one;
-  const triggers = automations.flatMap((automation) => automation.triggers ?? []);
-  const command = `\`qualitylayer task start "<request>" --factory ql/${name}\``;
+  const { name, factory } = one;
+  const triggers = triggersOf(one);
+  const command = fence(`qualitylayer task start "<request>" --factory ql/${name}`);
   if (triggers.length > 0) {
     const lines = triggers.map(startOfTrigger).join(", or ");
-    return `${lines}. It arrives switched off. You switch it on for your computer under the factory's **Automations**, or tell your agent ([triggers](../triggers.mdx)).`;
+    return `**${lines}.** It arrives switched off. Switch it on under the factory's **Automations**, or tell your agent ([how triggers work](../triggers.mdx#switch-on)).`;
   }
-  if (ext(factory).runs === "background") return `Your agent starts it: ${command}.`;
+  if (ext(factory).runs === "background") return `Your agent starts it when you ask for it by name, and you find it under the factory's **Runs**:\n\n${command}`;
   if (ext(factory).kind === "review")
-    return `You name a pull request under **+ New › Review**, or ask your agent: \`qualitylayer task start "<pull request link>" --factory ql/${name}\`.`;
-  return `You, in **New task** or by asking your agent: ${command}.`;
+    return `Choose **+ New › Review** in the App and name a pull request, or ask your agent. It runs:\n\n${fence(`qualitylayer task start "<pull request link>" --factory ql/${name}`)}`;
+  return `Choose it in **New task** in the App, or ask your agent. It runs:\n\n${command}`;
 }
 
 function asksYou(one) {
@@ -93,21 +96,42 @@ function nodeOf(id, stage) {
   return { ...look, label: stage.displayName, ...(approvalsOf(stage).length > 0 ? { detail: "You approve" } : {}) };
 }
 
-function stageSection(one) {
+/** The stages as one picture. A single stage stands between what starts it and where its result is. */
+function picture(one) {
   const entries = Object.entries(one.factory.blueprint.stages);
-  const nodes = entries.map(([id, stage]) => nodeOf(id, stage));
-  const label = `The stages: ${nodes.map((node) => node.label).join(", ")}`;
-  const rows = entries.map(([, stage]) => `| ${stage.displayName} | ${cell(stage.outputs)} |`);
-  const ways = entries.some(([, stage]) => Array.isArray(stage.to) && stage.to.some((way) => way.when?.startsWith("Nothing to do")))
-    ? "\n\nWhen there is nothing to do, it says so and changes nothing."
-    : "";
-  return [
-    `<Flow\n  label=${JSON.stringify(label)}\n  nodes={${JSON.stringify(nodes)}}\n/>`,
-    rows.every((row) => !row.endsWith("|  |")) ? `| Stage | What it hands on |\n| --- | --- |\n${rows.join("\n")}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n") + ways;
+  const stages = entries.map(([id, stage]) => nodeOf(id, stage));
+  const label = `The stages: ${stages.map((node) => node.label).join(", ")}`;
+  const nodes =
+    stages.length > 1
+      ? stages
+      : [
+          triggersOf(one).length > 0 ? { icon: "clock", label: "It starts by itself" } : { icon: "message-square", label: "You ask for it" },
+          ...stages,
+          { icon: "file-text", label: "You read the result", detail: "Under Runs" },
+        ];
+  return `<Flow\n  label=${JSON.stringify(label)}\n  nodes={${JSON.stringify(nodes)}}\n/>`;
 }
+
+function stageTable(one) {
+  const stages = stagesOf(one);
+  const rows = stages.map((stage) => `| ${stage.displayName} | ${cell(plain(stage.outputs))} |`);
+  const endsEarly = stages.some((stage) => Array.isArray(stage.to) && stage.to.some((way) => way.when?.startsWith("Nothing to do")));
+  const table = `| Stage | What you get from it |\n| --- | --- |\n${rows.join("\n")}`;
+  return endsEarly ? `${table}\n\nWhen there is nothing to do, it says so and changes nothing.` : table;
+}
+
+/** A stage's words are written for agents; these say the same to the reader. */
+const PLAIN = [
+  ["the person decides", "you decide"],
+  ["the person can", "you can"],
+  ["for the person", "for you"],
+  ["this exact tree", "the final code"],
+  ["the candidate tree", "the final code"],
+  ["the final tree", "the final code"],
+  ["Every surface the change affects with its stale text", "Every page the change makes wrong, with its old text"],
+  ["deterministic ", ""],
+];
+const plain = (words = "") => PLAIN.reduce((text, [from, to]) => text.replaceAll(from, to), words);
 
 const cell = (words = "") => words.replaceAll("|", "\\|");
 
@@ -124,8 +148,8 @@ function adapt(one) {
   const parameters = Object.values(root.parameters ?? {}).filter((parameter) => !parameter.supersededBy && parameter.label);
   return [
     prompts.length > 0 ? `- **What each stage does:** ${code(prompts.map((file) => `stages/${file}`))}` : "",
-    checks.length > 0 ? `- **Checks:** ${code([...new Set(checks)])}` : "",
-    reviews.length > 0 ? `- **Reviews:** ${code(reviews)}` : "",
+    checks.length > 0 ? `- **[Checks](../../reference/factory-schema.mdx#blocks-catalog):** ${code([...new Set(checks)])}` : "",
+    reviews.length > 0 ? `- **[Reviews](../../reference/factory-schema.mdx#blocks-catalog):** ${code(reviews)}` : "",
     parameters.length > 0 ? `- **Settings for one task:** ${parameters.map((parameter) => parameter.label).join(", ")}` : "",
     automations.length > 0 ? `- **When it starts:** ${code(automations.map(({ id }) => `automations/${id}/automation.md`))}` : "",
   ]
@@ -135,7 +159,6 @@ function adapt(one) {
 
 function page(one) {
   const { name, meta, factory } = one;
-  const last = stagesOf(one).findLast((stage) => stage.outputs);
   const preview = meta.preview ? `\n<Note>**Preview.** ${meta.preview}</Note>\n` : "";
   return `---
 title: ${JSON.stringify(meta.title)}
@@ -150,7 +173,9 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 ${factory.description ?? meta.description}
 ${preview}
-## What starts it {#starts}
+${picture(one)}
+
+## Start it {#starts}
 
 ${startsWith(one)}
 
@@ -160,25 +185,23 @@ ${asksYou(one)}
 
 ## What you get {#get}
 
-${last?.outputs ?? meta.description}
+<span id="stages"></span>
 
-## Stages {#stages}
+${stageTable(one)}
 
-${stageSection(one)}
+## Make it yours {#adapt}
 
-## What to adapt {#adapt}
+Copy it into your repository and change what differs for you:
 
-Copy it into your repository, then change what differs for you in \`.qualitylayer/factories/my-${name}/\`:
+${fence(`qualitylayer factory init my-${name} --template ${name} --mode custom`)}
 
-\`\`\`sh
-qualitylayer factory init my-${name} --template ${name} --mode custom
-\`\`\`
+It lies in \`.qualitylayer/factories/my-${name}/\`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/${name}).
 
 ${adapt(one)}
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />
 `;
 }

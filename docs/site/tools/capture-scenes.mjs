@@ -5,11 +5,11 @@ export const CAPTURE_SCENES = [
   "plan", "hero", "plan-screen", "implement", "implement-code", "verify", "verify-screen", "approved",
   "verify-checking", "pull-request", "artifact",
   "home", "board", "setup", "memory", "artifacts", "artifacts-open", "chat",
-  "new-task", "automations", "code-health", "question", "verify-review", "factories",
+  "new-task", "automations", "code-health", "second-opinion", "question", "verify-review", "factories", "factory-triggers",
 ];
 
 /** Pictures only the docs show: captured at desktop width and always copied into the docs' images. */
-export const DOCS_SCENES = ["new-task", "automations", "code-health", "question", "verify-review"];
+export const DOCS_SCENES = ["new-task", "automations", "code-health", "question", "verify-review", "factory-triggers"];
 /** Moments between the step pictures that only the walkthrough plays (src/lib/showcase.ts). */
 export const WALKTHROUGH_SCENES = [...FACTORY_SCENES, "plan-screen", "implement-code", "verify-screen", "approved"];
 export const DESKTOP_ONLY_SCENES = ["hero", "chat", "verify-checking", "factories", "artifacts", "artifacts-open", "pull-request", ...WALKTHROUGH_SCENES, ...DOCS_SCENES];

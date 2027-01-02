@@ -11,9 +11,18 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row.
 
-## What starts it {#starts}
+<Flow
+  label="The stages: Collect Logs & Reproduce, Root-Cause Fix, Soak Proof (5 runs), Verify & Draft Fix PR"
+  nodes={[{"icon":"file-text","tone":"plan","label":"Collect Logs & Reproduce","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Root-Cause Fix"},{"icon":"square-terminal","tone":"verify","label":"Soak Proof (5 runs)"},{"icon":"badge-check","tone":"verify","label":"Verify & Draft Fix PR","detail":"You approve"}]}
+/>
 
-You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/ci-flake-healer`.
+## Start it {#starts}
+
+Choose it in **New task** in the App, or ask your agent. It runs:
+
+```sh
+qualitylayer task start "<request>" --factory ql/ci-flake-healer
+```
 
 ## What it asks you {#asks}
 
@@ -23,36 +32,31 @@ You, in **New task** or by asking your agent: `qualitylayer task start "<request
 
 ## What you get {#get}
 
-The root cause, the fix and the soak runs on the final tree, and the drafted pull request.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: Collect Logs & Reproduce, Root-Cause Fix, Soak Proof (5 runs), Verify & Draft Fix PR"
-  nodes={[{"icon":"file-text","tone":"plan","label":"Collect Logs & Reproduce","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Root-Cause Fix"},{"icon":"square-terminal","tone":"verify","label":"Soak Proof (5 runs)"},{"icon":"badge-check","tone":"verify","label":"Verify & Draft Fix PR","detail":"You approve"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
 | Collect Logs & Reproduce | The failing CI logs, a local reproduction command, the root cause and Done means. |
 | Root-Cause Fix | The fix, with a test that fails reliably without it. |
-| Soak Proof (5 runs) | Five consecutive run results on the candidate tree. |
-| Verify & Draft Fix PR | The root cause, the fix and the soak runs on the final tree, and the drafted pull request. |
+| Soak Proof (5 runs) | Five consecutive run results on the final code. |
+| Verify & Draft Fix PR | The root cause, the fix and the soak runs on the final code, and the drafted pull request. |
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-ci-flake-healer/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-ci-flake-healer --template ci-flake-healer --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-ci-flake-healer/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/ci-flake-healer).
+
 - **What each stage does:** `stages/fix.md`, `stages/reproduce.md`, `stages/soak.md`, `stages/verify.md`
-- **Checks:** `flake-soak`, `project-checks`
-- **Reviews:** `independent`
+- **[Checks](../../reference/factory-schema.mdx#blocks-catalog):** `flake-soak`, `project-checks`
+- **[Reviews](../../reference/factory-schema.mdx#blocks-catalog):** `independent`
 - **Settings for one task:** Plan approval, Pull request
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

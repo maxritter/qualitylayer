@@ -48,7 +48,7 @@ async function openShotPage(browser, { base, theme, scene, phone, desktopHeight,
 
 async function writeFramedShot(context, page, opts) {
   const { scene, theme, phone, tour, output } = opts;
-  const clip = !phone && ELEMENT_CROPS[scene] ? await elementClip(page, scene) : null;
+  const clip = ELEMENT_CROPS[scene] ? await elementClip(page, scene) : null;
   const rawPng = await page.screenshot({ animations: "disabled", ...(clip ? { clip } : {}) });
   const hero = scene === "hero";
   const file = hero ? DESKTOP_HERO_FILES.find((f) => f.endsWith(`-${theme}.webp`)) : scene + (phone ? "-phone-" : "-") + theme + ".webp";

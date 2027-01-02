@@ -47,7 +47,7 @@ def pull_request_ill(c: Theme) -> str:
     top = [(0, 'After approval', ['Press Create pull', 'request in the header'], 'amber', 'amberf'),
            (207, 'Confirm the PR', ['Check the files and', 'branch before you push'], 'blue', 'bluef'),
            (414, 'QualityLayer follows it', ['Checks and comments,', 'every two minutes'], 'cardline', 'card'),
-           (621, 'You merge it', ['On GitHub, your own way.', 'QualityLayer never merges'], 'amber', 'amberf'),
+           (621, 'You merge it', ['On GitHub, your own way,', 'when you are ready'], 'amber', 'amberf'),
            (828, 'The task closes', ['Its documents and its', 'cost stay in your repo'], 'violet', 'card')]
     for x, title, sub, col, fill in top:
         sw = 1 if col == 'cardline' else 1.8

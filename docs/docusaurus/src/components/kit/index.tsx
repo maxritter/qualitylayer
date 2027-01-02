@@ -128,7 +128,7 @@ type FlowNode = { icon: IconName; label: string; detail?: string; tone?: Tone };
 /** A small left-to-right diagram of icon nodes; it turns top to bottom on a phone. `via` labels the arrows. */
 export function Flow({ nodes, via = [], label }: { nodes: FlowNode[]; via?: string[]; label: string }): ReactNode {
   return (
-    <figure className={styles.flow} aria-label={label}>
+    <figure className={clsx(styles.flow, nodes.length > 4 && styles.flowLong)} aria-label={label}>
       {nodes.map((node, index) => (
         <React.Fragment key={node.label}>
           {index > 0 && (

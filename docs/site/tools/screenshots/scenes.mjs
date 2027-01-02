@@ -79,6 +79,9 @@ const READY_HANDLERS = {
     await checks.getByText("Security scans", { exact: true }).waitFor({ state: "visible" });
     await positionInScroller(checks, 40);
   },
+  "second-opinion": async (page) => {
+    await page.getByTestId("doc-reader").getByText("4 findings · 3 taken · 1 kept", { exact: true }).waitFor({ state: "visible" });
+  },
   question: async (page) => {
     const card = page.getByTestId("focus-card").first();
     await card.waitFor({ state: "visible" });

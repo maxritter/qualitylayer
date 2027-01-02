@@ -1,62 +1,137 @@
 ---
 title: Building blocks
-description: Author, validate, preview and share building blocks in factory/ and .qualitylayer/components/.
+description: Write a check, a review or a Plan section of your own, look at it, and add it to a factory.
 mdx:
   format: mdx
 ---
 
-import { Card, CardGroup, Steps, Step, Tip, NextSteps } from "@site/src/components/kit";
+import { Card, CardGroup, Steps, Step, Tip, Flow, NextSteps } from "@site/src/components/kit";
 
-Every blueprint, Plan block, check, review, stage and skill that ships with QualityLayer is open source (Apache-2.0) in [`factory/`](https://github.com/maxritter/qualitylayer/tree/main/factory). Create your own in `.qualitylayer/components/<name>/`, or ask your agent to, and share it through Git.
+A building block is one reusable part of a [factory](index.mdx), such as a check or a review. QualityLayer ships [dozens](../reference/factory-schema.mdx#blocks-catalog), all [open source](https://github.com/maxritter/qualitylayer/tree/main/factory). You can write your own.
 
-## Component families {#families}
+<Flow
+  label="You write a block in a folder, look at it, add it to a factory and share it through Git"
+  nodes={[
+    { icon: "file-text", label: "Write it", detail: "A folder with a few files" },
+    { icon: "app-window", label: "Look at it", detail: "With example data" },
+    { icon: "spline", label: "Add it", detail: "To a factory, by name", tone: "implement" },
+    { icon: "git-pull-request", label: "Share it", detail: "With your commit", tone: "verify" },
+  ]}
+/>
 
-| Kind | Purpose | Key sidecar files |
-| --- | --- | --- |
-| `plan-block` | Something the Plan page must show, such as a threat matrix | `prompt.md`, `data.schema.json`, `example.json`, optional `view.html` |
-| `check` | Deterministic 0-token command check returning JSON or SARIF | `example-result.json` |
-| `review` | Read-only review rubric or command reviewer | `brief.md` |
-| `stage` | Reusable workflow stage inserted into a factory | `stage.yaml`, `prompt.md` |
-| `skill` | Agent skill body following the skill contract | `SKILL.md` |
-| `blueprint` | Complete factory preset (`factory.yaml`) | `factory.yaml`, `stages/`, `workers/` |
+## Write a building block {#create}
 
-## Create a component {#create}
+Ask your agent, for example: *"Using QualityLayer, write a check that fails when a translation is missing."* Or do it yourself:
 
 <Steps>
-  <Step title="Scaffold">
+  <Step title="Create it">
 
 ```sh
 qualitylayer component init snowflake-lineage --kind plan-block --tier 1
 ```
 
-For a sandboxed interactive HTML view with a static fallback, pass `--tier 2`.
+It lies in `.qualitylayer/components/snowflake-lineage/`.
 
   </Step>
-  <Step title="Validate and preview">
+  <Step title="Look at it">
 
 ```sh
 qualitylayer component validate local/snowflake-lineage
 qualitylayer component preview local/snowflake-lineage
 ```
 
-`preview` renders `example.json` in light or dark mode without starting an agent.
+The preview uses the block's `example.json` and starts no agent.
 
   </Step>
-  <Step title="Wire into a factory">
+  <Step title="Add it to a factory">
 
 ```sh
-qualitylayer factory init delivery --mode overlay --template delivery   # once, if you have no copy yet
 qualitylayer component use local/snowflake-lineage --factory delivery --after approach
 ```
 
-This adds the block reference to `.qualitylayer/factories/delivery/factory.yaml`.
+No factory yet? [Make one first](index.mdx#quick-start).
 
   </Step>
 </Steps>
 
-## Example: Plan block {#example-plan-block}
+<Tip>To change a built-in block, copy it: `qualitylayer component eject ql/check/qlty --as team-qlty`.</Tip>
 
-Your agent draws the block on the Plan page from its `hint` and `prompt.md`. `render` describes a second drawing for the preview and the plain document; a Tier 1 block uses native primitives there (`metrics-strip`, `table`, `fold`, `diagram`), with zero HTML or JavaScript.
+## Types {#families}
+
+| Kind | What it is | Its main file |
+| --- | --- | --- |
+| [`check`](#example-check) | A command that passes or fails | `component.yaml` |
+| [`review`](#example-review) | Instructions for an agent that only reads | `brief.md` |
+| [`plan-block`](#example-plan-block) | Something the Plan page must show | `prompt.md` |
+| `stage` | A stage you reuse in several factories | `stage.yaml`, `prompt.md` |
+| `skill` | Know-how for an agent | `SKILL.md` |
+| `blueprint` | A whole factory | `factory.yaml` |
+
+[All files and their limits](../reference/component-protocol.mdx#sidecars) are in the reference.
+
+## Example: a check {#example-check}
+
+A check is a command that prints one JSON object. Any language works. This one finds missing translations:
+
+```yaml
+# checks/i18n-key-parity/component.yaml (excerpt)
+kind: check
+params:
+  baseLocale: { type: string, default: en }
+check:
+  run: python3 {component}/i18n_parity.py --worktree {worktree} --since {since} --base-locale {param:baseLocale}
+  since: base
+  when: { changed: ["**/locales/**"] }
+  result: { format: ql-check-result/v1, failOn: medium }
+```
+
+It prints:
+
+```json
+{ "format": "ql-check-result/v1", "status": "failed", "summary": "1 translation gap(s) across 2 locale file(s).",
+  "durationMs": 12, "findings": [{ "id": "missing/fr/inbox.empty", "file": "src/locales/fr.json",
+  "startLine": null, "endLine": null, "severity": "medium", "classification": "unambiguous",
+  "message": "fr: missing key `inbox.empty`." }] }
+```
+
+| `status` | Means |
+| --- | --- |
+| `passed` | Checked and clean |
+| `failed` | At least one finding at or above `failOn` |
+| `not-needed` | Nothing of its kind changed |
+| `unavailable` | The tool or its input was missing. Never counted as clean |
+
+Put a small test for all four beside the script, as [`i18n-key-parity`](https://github.com/maxritter/qualitylayer/tree/main/factory/checks/i18n-key-parity) does.
+
+## Example: a review {#example-review}
+
+A review is a `brief.md` and a few lines of `component.yaml`:
+
+```yaml
+kind: review
+review: { mode: agent, point: change, isolation: auto, blocking: [critical, high] }
+```
+
+Write in the brief what to look for, how severe each kind is, and how a finding looks: `file:line · severity · what breaks · fix`.
+
+Add it to a copy of `delivery` like this:
+
+```yaml
+x-qualitylayer:
+  reviews:
+    sql:
+      component: ql/review/sql-query-plan
+      when: { changed: ["**/migrations/**", "**/*.sql"] }
+      required: true
+blueprint:
+  stages:
+    reviews:
+      x-qualitylayer: { parallel: [code, security, adversarial, sql] }   # keep the others
+```
+
+## Example: a Plan section {#example-plan-block}
+
+Your agent draws the section on the Plan page from its `hint` and its `prompt.md`:
 
 ```yaml
 protocol: 1
@@ -91,79 +166,23 @@ render:
         - { label: Defined in, field: file, format: file }
 ```
 
-Its `example.json` fills the preview. Describe the same fields in the scaffold's `data.schema.json`, or delete that file:
+`render` is a second drawing, for the preview and the plain document. Tier 1 uses [ready-made parts](../reference/component-protocol.mdx#tier-1), without HTML. For an interactive view of your own, use `--tier 2`.
+
+`example.json` fills the preview. Describe its fields in `data.schema.json`, or delete that file:
 
 ```json
 { "totals": { "objects": 1, "downstream": 2 },
   "objects": [{ "name": "ANALYTICS.ORDERS", "access": "write", "file": "models/orders.sql" }] }
 ```
 
-## Example: zero-token check {#example-check}
-
-A check is a command that prints one JSON object. Any language works; the built-in scripts use only Python 3's standard library.
-
-```yaml
-# checks/i18n-key-parity/component.yaml (excerpt)
-kind: check
-params:
-  baseLocale: { type: string, default: en }
-check:
-  run: python3 {component}/i18n_parity.py --worktree {worktree} --since {since} --base-locale {param:baseLocale}
-  since: base
-  when: { changed: ["**/locales/**"] }
-  result: { format: ql-check-result/v1, failOn: medium }
-```
-
-```json
-{ "format": "ql-check-result/v1", "status": "failed", "summary": "1 translation gap(s) across 2 locale file(s).",
-  "durationMs": 12, "findings": [{ "id": "missing/fr/inbox.empty", "file": "src/locales/fr.json",
-  "startLine": null, "endLine": null, "severity": "medium", "classification": "unambiguous",
-  "message": "fr: missing key `inbox.empty`." }] }
-```
-
-| `status` | Means |
-| --- | --- |
-| `passed` | Checked and clean |
-| `failed` | At least one finding at or above `failOn` |
-| `not-needed` | Nothing of its kind changed; neither passed nor failed |
-| `unavailable` | The tool, base revision or input was missing; never recorded as clean |
-
-Ship a self-test beside the script that covers all four statuses with temporary fixtures, as `i18n-key-parity` does (`python3 test_*.py`).
-
-## Example: review lens {#example-review}
-
-A review is a `brief.md` read by a read-only reviewer, plus a few lines of `component.yaml`:
-
-```yaml
-kind: review
-review: { mode: agent, point: change, isolation: auto, blocking: [critical, high] }
-```
-
-Write the brief as numbered things to look for, a severity scale, and the exact finding format (`file:line · severity · what breaks · fix`). In a copy of **Feature delivery**, add the review and its `when:` rule. Append `sql` to the existing `parallel` list to keep the other reviews.
-
-```yaml
-x-qualitylayer:
-  reviews:
-    sql:
-      component: ql/review/sql-query-plan
-      when: { changed: ["**/migrations/**", "**/*.sql"] }
-      required: true
-blueprint:
-  stages:
-    reviews:
-      x-qualitylayer: { parallel: [code, security, adversarial, sql] }   # the stage that runs it
-```
-
-## What a block may do {#trust}
+## Permissions {#trust}
 
 <CardGroup cols={2}>
-  <Card title="Commands" icon="square-terminal">Run when you start a task with a factory that uses them, as you. Read a factory from somebody else before you start one with it.</Card>
+  <Card title="Commands" icon="square-terminal">Run as you, once you start a task with a factory that uses them. Read somebody else's factory before you start one with it.</Card>
   <Card title="Tier 2 views" icon="shield-check">Stay in a sandbox: no network, and no way to approve, push or change your task.</Card>
 </CardGroup>
 
-<Tip>Run `qualitylayer component eject ql/check/qlty --as team-qlty` to fork any built-in component into `.qualitylayer/components/team-qlty/`.</Tip>
-
 <NextSteps items={[
-  { title: "Component protocol", href: "/docs/reference/component-protocol", text: "Tier 1 primitives, Tier 2 sandbox bridge, and check JSON/SARIF." },
-  { title: "Custom factories", href: "/docs/factories", text: "Add components to your YAML workflow." },
+  { title: "Custom factories", href: "/docs/factories", text: "Where a block goes." },
+  { title: "Component protocol", href: "/docs/reference/component-protocol", text: "Every file, format and limit." },
 ]} />

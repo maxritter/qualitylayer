@@ -7,7 +7,7 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
-Your agent reads the code, asks only what you must decide and draws the Plan as one page. You read it from top to bottom and approve it before any code changes, in the App or in your agent's chat.
+Your agent reads the code, asks only what you must decide and draws the Plan as one page. You approve it before any code changes, in the App or in your agent's chat.
 
 <Flow
   label="Your agent reads the code, asks you the open choices, draws the Plan, and you approve it before the build"
@@ -40,71 +40,77 @@ Plan a CSV export with QualityLayer.
 
 ## Answer the questions {#the-question}
 
-Your agent asks early and together, and only what the code leaves open, each with a recommendation. A small change may get none.
-
-<Steps>
-  <Step title="Pick a choice">**Your turn** shows one question at a time. Press **Choose this**, or write your own answer and press **Send**.</Step>
-  <Step title="Go faster">Answer in any order from the numbered strip. **Use all recommended** takes every recommendation. **Tell me more** asks the agent to explain the choices.</Step>
-  <Step title="Change your mind">Each answer saves at once. **Change**, or its number, shows it as you gave it, with your words and files. It stands until you send a different one.</Step>
-</Steps>
+Your agent asks only what the code leaves open, and recommends an answer to each. A small change may get no question.
 
 <Screenshot name="question" alt="A Plan question in Your turn: the recommended choice open with its diagram, the other folded to one line, and your own answer below" />
 
-<Tip>Your agent keeps reading the code while you answer. A new question comes only when an answer opens a new decision.</Tip>
+- **Your turn** shows one question at a time. Press **Choose this**, or write your own answer and press **Send**.
+- **Use all recommended** takes every recommendation. **Tell me more** asks the agent to explain.
+- **Change your mind** with **Change**, or by its number in the strip. Your answer stands until you send another one.
+
+Answering a question does not approve the Plan. Your agent reads on while you answer, and asks again only when an answer opens a new decision.
 
 ## Read the Plan {#items}
 
-The Plan is one page, drawn for this change in your project's own look, so you can also present it to your team. Where a small change has nothing to draw, you read the agreement itself: a few lines.
+The page is drawn for this change, in your project's own look. You can show it to your team as it is.
 
 <CardGroup cols={2}>
-  <Card title="Before and after" icon="shapes">Every screen, message or number that changes, as it is today and as it will be. New parts are marked, and you can click the mockups to try them.</Card>
-  <Card title="How it works" icon="spline">Where a picture explains it better than words, a diagram of the parts or of one run through them. New and changed parts are marked. Click a part to see what it does and what it is connected to.</Card>
-  <Card title="What you agree to" icon="list-todo">What is in and what comes later. Rules, edge cases and smaller decisions stand in the agreement behind the page.</Card>
-  <Card title="Try it" icon="app-window">An example you can click through: a request and its answer, a screen in each of its states, a number that moves.</Card>
+  <Card title="Before and after" icon="shapes">Each screen, message or number that changes, today and afterwards. You can click the mockups.</Card>
+  <Card title="How it works" icon="spline">A diagram of the parts, or of one run through them. New and changed parts are marked. Click one to see what it does.</Card>
+  <Card title="What you agree to" icon="list-todo">What is in and what comes later.</Card>
+  <Card title="Try it" icon="app-window">An example you can click through, such as a request and its answer.</Card>
 </CardGroup>
 
-Your agent chooses the sections and the form that shows each thing best: a screen, a diagram, a chart, a table of real rows or an output. You can [settle what it always shows or leaves out](../factories/authoring.mdx#pages), for a factory, a repository or only for you. **Decided with you**, above the page, opens all your answers.
+Your agent chooses what the page needs. You can [set what it always shows](../factories/authoring.mdx#pages). **Decided with you**, above the page, opens all your answers.
 
-<Note>Behind the page stands `01-plan.md`, the agreement your agent builds against: what will be different, numbered sentences under **Done means** that you can check, what stays out, and the project's own checks. One approval covers both, and [Verify](verify.mdx#items) shows what came of each sentence.</Note>
+<Note>Behind the page is the exact agreement, `01-plan.md`. Under **Done means** it lists sentences you can check, and [Verify](verify.mdx#items) shows what came of each. One approval covers both. When a small change has nothing to draw, you read the agreement itself.</Note>
 
-**Copy** takes the page with you as formatted text for Confluence or as Markdown for Jira. **Share** makes a [link or a file](../artifacts.mdx#share) from it. Whoever opens the link in QualityLayer can change the Plan and share it back to you.
+To take the page with you, **Copy** it for Confluence or Jira, or **Share** it as a [link or file](../artifacts.mdx#share). Whoever opens the link in QualityLayer can change the Plan and send it back.
 
 ## Approve {#answering}
 
 <span id="diagrams"></span><span id="before-it-reaches-you"></span>
 
 <Steps>
-  <Step title="Ask for changes">Press **Edit**. Click a text to change it yourself, or anything else to say what should change. **Done and send** gives it all to your agent, who redraws the page and brings the document in line. **⋯ › Compare with what I last saw** puts the two versions side by side. While a [second opinion](../reference/settings.mdx#second-opinion) reads the Plan, approving waits for it.</Step>
+  <Step title="Ask for changes">Press **Edit**. Click a text to change it, or anything else to say what should change. **Done and send** gives it all to your agent, who redraws the page. **⋯ › Compare with what I last saw** shows both versions.</Step>
   <Step title="Approve">
     <Tabs groupId="where">
-      <Tab value="app" label="In the App">**Approve Plan** at the top right. The build starts the way [**Session**](../reference/settings.mdx#standard-defaults) says, or pick another way under **▾**.</Tab>
-      <Tab value="agent" label="In my own agent">The page opens in your browser to read. Pick **Approve Plan** in your agent's chat or [say so in your own words](../work-in-your-agent.mdx#own-words), or approve in the App when **Approve in** is set to the App.</Tab>
+      <Tab value="app" label="In the App">Press **Approve Plan** at the top right. The build starts.</Tab>
+      <Tab value="agent" label="In my own agent">The page opens in your browser. Pick **Approve Plan** in the chat, or [say so in your own words](../work-in-your-agent.mdx#own-words).</Tab>
     </Tabs>
   </Step>
 </Steps>
 
+To build another way, open **▾** beside **Approve Plan**:
+
 | Under **▾** | What happens |
 | --- | --- |
-| **Continue in this session** | The planning session builds, keeping what it learned. It starts once its current turn ends. |
-| **Start a fresh build session** | A clean session starts on your Build defaults model and effort. |
-| **Choose where to build** | Pick the agent, model, effort and branch in [Start the build](implement.mdx#start-implement). |
-| **Schedule build…** | Approve now; the build starts at a time you pick or at the next quota reset. For a planner in your own agent, pick **Later** in [Start the build](implement.mdx#start-implement) instead. |
+| **Continue in this session** | The planning session builds and keeps what it learned |
+| **Start a fresh build session** | A clean session builds, with your default model and effort |
+| **Choose where to build** | You pick the agent, model, effort and branch in [Start the build](implement.mdx#start-implement) |
+| **Schedule build…** | The build starts at a time you pick, or when your plan limit resets |
 
-The menu leaves out the option the button already uses.
+The button's own way is missing from the menu. [**Session**](../reference/settings.mdx#standard-defaults) sets which one that is.
 
-- A page you know and told your agent to build is [approved already](#a-bug).
-- Answering a question does not approve the Plan. While your agent takes in an edit, the button says **Taking in your edit**, and you can still approve.
-- You can no longer edit an approved page. If it changes anyway, it says so, and **View the change** shows what is different.
-- With [**Your approval**](../reference/settings.mdx#standard-defaults) in Plan on **Skip**, the Plan is approved for you and the build starts the same way.
+<details>
+<summary>When approving works differently</summary>
 
-## Other kinds of Plan {#a-bug}
+- **A second opinion still reads:** approving waits for the [other agent](../reference/settings.mdx#second-opinion).
+- **Your agent takes in an edit:** the button says **Taking in your edit**. You can approve anyway.
+- **The page changes after your approval:** it says so, and **View the change** shows what is different.
+- **Your approval is on Skip** in [Standard's defaults](../reference/settings.mdx#standard-defaults): the Plan is approved for you.
+- **The planner runs in your own agent:** to schedule the build, pick **Later** in [Start the build](implement.mdx#start-implement).
+
+</details>
+
+## Other ways to start {#a-bug}
 
 <span id="too-small"></span><span id="prd"></span><span id="existing-plan"></span>
 
 <Tabs groupId="plan-kind">
-  <Tab value="bugfix" label="Bug">
+  <Tab value="bugfix" label="A bug">
 
-Your agent makes the bug happen, keeps that output and finds the cause before it plans the fix. The page shows the bug on one real case, for example:
+Your agent makes the bug happen and finds the cause before it plans the fix. The page shows it on one real case:
 
 <CardGroup cols={2}>
   <Card title="When">Someone opens `/reports?page=2`.</Card>
@@ -114,19 +120,25 @@ Your agent makes the bug happen, keeps that output and finds the cause before it
 </CardGroup>
 
   </Tab>
-  <Tab value="small" label="Small">
-    A few lines to approve, a direct build and no extra reviewer, unless your settings ask for one. How much a task takes follows the change itself; there is no size to choose.
+  <Tab value="small" label="A small change">
+    A few lines to approve, a direct build and no extra reviewer, unless your settings ask for one. There is no size to choose.
   </Tab>
-  <Tab value="prd" label="No ticket">
-    Ask for a PRD, or leave what to build open: your agent settles the problem and the scope with you first, then draws the Plan.
+  <Tab value="prd" label="Only an idea">
+    Ask for a PRD, or leave open what to build. Your agent settles the problem and the scope with you first, then draws the Plan.
   </Tab>
-  <Tab value="existing" label="Your plan">
-    Start from **Existing plan**: paste it or a shared link, attach a Markdown, text or HTML file, or press **Choose artifact**. A Chat offers its **Saved plan**. Your plan stays exactly as given: an HTML page or an artifact is the Plan's page, from any other file your agent draws it. It asks only what the plan leaves open. Say “Build it with QualityLayer” about an artifact your agent opened for you, and that version is approved; after a later change it asks you.
+  <Tab value="existing" label="A plan you have">
+
+Choose **Existing plan** in **New task**. Paste it, attach a Markdown, text or HTML file, or press **Choose artifact**.
+
+Your plan stays as it is. An HTML page or an artifact becomes the Plan's page; from other files your agent draws it. It asks only what the plan leaves open.
+
+Your agent opened an [artifact](../artifacts.mdx) for you? Say "Build it with QualityLayer", and that version is approved.
+
   </Tab>
 </Tabs>
 
 <NextSteps items={[
-  { title: "Implement", href: "/docs/steps/implement", text: "Your agent builds the Plan its own way; you watch or look away." },
+  { title: "Implement", href: "/docs/steps/implement", text: "Your agent builds the Plan; you watch or look away." },
   { title: "Verify", href: "/docs/steps/verify", text: "Checks and a review by another agent, then yours." },
   { title: "Second opinion", href: "/docs/reference/settings#second-opinion", text: "A review from another model, and extra planners." },
 ]} />

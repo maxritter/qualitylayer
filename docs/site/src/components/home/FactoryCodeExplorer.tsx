@@ -7,6 +7,7 @@ import { ArrowDown, ArrowRight, Blocks, FileCode2, Layers, Zap } from "lucide-re
 import { ScrollPre } from "@ql/ui/components/ui/scroll-stop";
 import { useTheme } from "@/hooks/useTheme";
 import { listTarget } from "@/lib/list-keys";
+import { GITHUB_URL } from "@/lib/product";
 import "@/styles/factory-explorer.css";
 
 type TabId = "factory" | "stages" | "blocks" | "automations";
@@ -18,7 +19,7 @@ type ExplorerTab = {
   icon: typeof FileCode2;
   summary: string;
   code: string;
-  notes: string[];
+  note: string;
 };
 
 const TABS: ExplorerTab[] = [
@@ -49,10 +50,7 @@ x-qualitylayer:
 
 blueprint:
   extends: ql/blueprint/delivery`,
-    notes: [
-      "The dependency scan runs only when package-lock.json changes.",
-      "Everyone who pulls the repository gets the same factory.",
-    ],
+    note: "Everyone who pulls the repository gets the same factory.",
   },
   {
     id: "stages",
@@ -84,11 +82,7 @@ blueprint:
     verify:
       outputs: The result, and how it was proven
       x-qualitylayer: { surface: verify, suite: pre-pr }`,
-    notes: [
-      "The prompt says what you review there. Your agent draws the page for it.",
-      "QualityLayer runs the checks itself; fresh agents do the reviews.",
-      "A blocking finding goes back to Implement, at most maxRounds times.",
-    ],
+    note: "A blocking finding goes back to Implement, at most maxRounds times.",
   },
   {
     id: "blocks",
@@ -113,10 +107,7 @@ blueprint:
   stages:
     reviews:
       x-qualitylayer: { parallel: [code, security, adversarial, sql] }`,
-    notes: [
-      "The SQL review runs only when a migration or query changed.",
-      "Every block is open source (Apache-2.0): copy one and change it.",
-    ],
+    note: "The SQL review runs only when a migration or query changed.",
   },
   {
     id: "automations",
@@ -142,10 +133,7 @@ blueprint:
       outputs: What changed, and what needs you
       to: end
       x-qualitylayer: { surface: stage, memory: read-only }`,
-    notes: [
-      "Turn on the watcher separately on each computer.",
-      "It only reads. You push, reply and merge.",
-    ],
+    note: "It only reads. You push, reply and merge.",
   },
 ];
 
@@ -169,7 +157,7 @@ export default function FactoryCodeExplorer() {
     <section id="factory-code" className="ed-section mx-wrap" aria-labelledby="fx-h">
       <div className="ed-head">
         <h2 id="fx-h">Define your factory in YAML</h2>
-        <p>A factory defines the steps, the checks and where it stops for you. Standard needs no YAML. For your own, start from one of 25 blueprints, change its stages and share it in Git. Those marked Preview are still being tested.</p>
+        <p>Start from a <a href="/docs/factories#blueprints">blueprint</a>, then change its steps, its checks and where it stops for you. Their source is on <a href={`${GITHUB_URL}/tree/main/factory/blueprints`}>GitHub</a>.</p>
       </div>
       <div className="fx-card">
         <div className="fx-tabs" role="tablist" aria-label="Parts of a factory">
@@ -200,13 +188,11 @@ export default function FactoryCodeExplorer() {
           <div className="fx-code-pane" role="tabpanel" id={`fx-panel-${current.id}`} aria-labelledby={`fx-tab-${current.id}`}>
             <div className="fx-file-bar">
               <span className="fx-file">{current.file}</span>
-              <span className="fx-badge">Open Factory Spec</span>
+              <a className="fx-badge" href="https://www.warp.dev/open-source/open-factory-spec">Open Factory Spec</a>
             </div>
             <p className="fx-summary">{current.summary}</p>
             <ScrollPre key={current.id} className="fx-pre" name={current.file}><code>{current.code}</code></ScrollPre>
-            <ul className="fx-notes">
-              {current.notes.map((note) => <li key={note}>{note}</li>)}
-            </ul>
+            <p className="fx-note">{current.note}</p>
           </div>
           <figure className="fx-preview" aria-label="Factory blueprint preview">
             {watcher ? (
@@ -230,8 +216,8 @@ export default function FactoryCodeExplorer() {
               />
             )}
             <figcaption className="fx-cap">
-              <span>{watcher ? "Pull request watcher" : "Feature delivery"}</span>
-              <a className="ed-link" href={watcher ? "/docs/factories/triggers" : "/docs/factories"}>Factory docs<ArrowRight size={15} aria-hidden="true" /></a>
+              <a href={watcher ? "/docs/factories/blueprints/watcher" : "/docs/factories/blueprints/delivery"}>{watcher ? "Pull request watcher" : "Feature delivery"}</a>
+              <a className="ed-link" href={watcher ? "/docs/factories/triggers" : "/docs/factories"}>{watcher ? "Trigger docs" : "Factory docs"}<ArrowRight size={15} aria-hidden="true" /></a>
             </figcaption>
           </figure>
         </div>

@@ -10,7 +10,10 @@ const sidebars: SidebarsConfig = {
     { type: "category", label: "Workflow", collapsed: false, items: [
       "steps/plan", "steps/implement", "steps/verify", "steps/pull-request",
       "factories/index", "factories/components", "factories/authoring", "factories/triggers",
-      { type: "category", label: "Blueprints", items: blueprints as SidebarsConfig[string] },
+    ] },
+    { type: "category", label: "Blueprints", collapsed: false, items: [
+      { type: "link", label: "Overview", href: "/docs/factories#blueprints" },
+      ...(blueprints as Extract<SidebarsConfig[string], readonly unknown[]>),
     ] },
     { type: "category", label: "App", collapsed: false, items: [
       "app", "chat", "artifacts", "reference/code-health", "memory", "automations",

@@ -11,9 +11,18 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 For everyday features and bug fixes. You approve the Plan before any code, and the checked change before it ships.
 
-## What starts it {#starts}
+<Flow
+  label="The stages: Plan, Implement, Verify"
+  nodes={[{"icon":"file-text","tone":"plan","label":"Plan","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Implement"},{"icon":"badge-check","tone":"verify","label":"Verify","detail":"You approve"}]}
+/>
 
-You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/standard`.
+## Start it {#starts}
+
+Choose it in **New task** in the App, or ask your agent. It runs:
+
+```sh
+qualitylayer task start "<request>" --factory ql/standard
+```
 
 ## What it asks you {#asks}
 
@@ -23,35 +32,30 @@ You, in **New task** or by asking your agent: `qualitylayer task start "<request
 
 ## What you get {#get}
 
-Every Done means point proven or stated as unverified, with the record of what ran.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: Plan, Implement, Verify"
-  nodes={[{"icon":"file-text","tone":"plan","label":"Plan","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Implement"},{"icon":"badge-check","tone":"verify","label":"Verify","detail":"You approve"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
-| Plan | The agreement with Done means and the project checks, and the page the person decides on. |
+| Plan | The agreement with Done means and the project checks, and the page you decide on. |
 | Implement | The built and tested change in the working tree. |
 | Verify | Every Done means point proven or stated as unverified, with the record of what ran. |
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-standard/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-standard --template standard --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-standard/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/standard).
+
 - **What each stage does:** `stages/implement.md`, `stages/plan.md`, `stages/verify.md`
-- **Checks:** `project-checks`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `qlty`, `tla-ts`, `sonar`
-- **Reviews:** `security`, `independent`, `second-opinion`
+- **[Checks](../../reference/factory-schema.mdx#blocks-catalog):** `project-checks`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `qlty`, `tla-ts`, `sonar`
+- **[Reviews](../../reference/factory-schema.mdx#blocks-catalog):** `security`, `independent`, `second-opinion`
 - **Settings for one task:** Plan approval, Build session, Final approval, Independent review, Second opinion, Security scans, Secrets, Dependencies, Workflows, Risky code, SonarQube, Pull request, Watch pull requests
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

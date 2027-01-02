@@ -1,89 +1,56 @@
 ---
 title: Supported agents
 sidebar_label: Supported agents
-description: Set up supported coding agents and choose their models, permissions and reviewers.
+description: Set up Claude Code, Codex and seven more coding agents, and choose their models, permissions and reviewers.
 mdx:
   format: mdx
 ---
 
-import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Warning, Screenshot, NextSteps } from "@site/src/components/kit";
+import { Card, CardGroup, Steps, Step, Note, Warning, Screenshot, NextSteps } from "@site/src/components/kit";
 
-These coding agents run natively: QualityLayer adds its skills and hooks to each, and the App shows their sessions. Each keeps its own login and provider.
+QualityLayer works with the coding agent you already have. Nine agents run inside the App, each with its own login and provider. [Any other agent](other.mdx) can use the command line.
 
 <Steps>
-  <Step title="Install your agent">Install it and sign in, or let Setup do both: it installs Claude Code, Codex and Cursor and opens their sign-in in a terminal beside the card.</Step>
-  <Step title="Run Setup">Setup connects every supported agent it finds. An agent counts as ready once its sign-in is confirmed.</Step>
-  <Step title="Start a task">**+ New › Task** in the App, or tell your agent "Using QualityLayer, plan a CSV export" (**QL** works too, in any language).</Step>
+  <Step title="Install your agent">Install it and sign in. Setup can do both for Claude Code, Codex and Cursor.</Step>
+  <Step title="Run Setup">It connects every supported agent it finds.</Step>
+  <Step title="Start a task">Choose **+ New › Task**, or tell your agent: "Using QualityLayer, plan a CSV export".</Step>
 </Steps>
 
 <Screenshot name="new-task" alt="New task in the App: the Planner row holds the agent, its model and the effort" />
 
-| Agent | Checked with | What QualityLayer adds |
-| --- | --- | --- |
-| [Claude Code](https://code.claude.com/docs/en/setup) | 2.1.306 | Skills, lifecycle hooks, the memory server and its existing prompt integration |
-| [Codex](https://developers.openai.com/codex/cli) | 0.167.1 (macOS) | Skills, implicit invocation policies, lifecycle hooks and the memory server |
-| [Cursor](https://cursor.com/docs/cli/installation) | 2026.10.19 | Skills, lifecycle hooks in its own hooks file and the memory server |
-| [Grok](https://docs.x.ai/build/overview) | 1.0.62 | Skills, hooks in its own hooks folder and the memory server |
-| [Antigravity](https://antigravity.google/docs/getting-started/) | 1.4.12 | Skills, a workflow command and lifecycle hooks |
-| [Pi](https://pi.dev/docs/latest/quickstart) | 1.2.0 | Skills, a lifecycle extension and fresh helper sessions |
-| [Oh My Pi](https://github.com/can1357/oh-my-pi) | 19.4.9 | Skills and a lifecycle extension, as in Pi |
-| [OpenCode](https://opencode.ai/docs/) | 2.0.29 | Skills, a command and a lifecycle plugin |
-| [GitHub Copilot](https://docs.github.com/copilot/how-tos/copilot-cli) | 1.0.105 | Skills, a hook file and the memory server |
+| Agent | Checked with |
+| --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/setup) | 2.1.306 |
+| [Codex](https://developers.openai.com/codex/cli) | 0.167.1 (macOS) |
+| [Cursor](https://cursor.com/docs/cli/installation) | 2026.10.19 |
+| [Grok](https://docs.x.ai/build/overview) | 1.0.62 |
+| [Antigravity](https://antigravity.google/docs/getting-started/) | 1.4.12 |
+| [Pi](https://pi.dev/docs/latest/quickstart) | 1.2.0 |
+| [Oh My Pi](https://github.com/can1357/oh-my-pi) | 19.4.9 |
+| [OpenCode](https://opencode.ai/docs/) | 2.0.29 |
+| [GitHub Copilot](https://docs.github.com/copilot/how-tos/copilot-cli) | 1.0.105 |
 
-<Note>Cursor, Grok and Antigravity are set up only after you have started them once from a terminal. GitHub Copilot Business and Enterprise need an organization admin to enable Copilot CLI in the Copilot policies.</Note>
+<Note>Start Cursor, Grok and Antigravity once from a terminal before you run Setup. For GitHub Copilot Business and Enterprise, an admin has to enable Copilot CLI.</Note>
 
 ## The five skills {#the-six-skills}
 
-Ask in plain words; your agent picks the skill. An ordinary coding request does not start a workflow.
+Setup gives each agent five skills. Ask in plain words, and your agent picks one:
 
 <CardGroup cols={3}>
-  <Card title="ql-workflow" icon="network" tone="plan" href="/docs/steps/plan">Plan, build, verify and review a change. The only skill that starts a task.</Card>
+  <Card title="ql-workflow" icon="network" tone="plan" href="/docs/steps/plan">Plan, build, verify and review a change. The only one that starts a task.</Card>
   <Card title="ql-artifact" icon="shapes" href="/docs/artifacts">Mockups, diagrams and clickable pages.</Card>
-  <Card title="ql-manage" icon="list-todo" href="/docs/memory">Tasks, memory, settings and setup.</Card>
-  <Card title="ql-quality" icon="badge-check" href="/docs/reference/code-health">Code complexity, structure and duplication.</Card>
+  <Card title="ql-manage" icon="list-todo" href="/docs/reference/commands#commands-by-group">Tasks, the Board, factories and settings.</Card>
+  <Card title="ql-quality" icon="badge-check" href="/docs/reference/code-health">Code complexity and duplication.</Card>
   <Card title="ql-chat" icon="message-square" href="/docs/chat">A Chat without workflow steps.</Card>
 </CardGroup>
 
-## Models and reviews
+## Permission prompts {#permission-modes}
 
-Pick the agent, model and effort for each task. Plans start on High effort, builds on Medium ([Settings › Models](../reference/settings.mdx#models)).
+On a new install, agents edit files and run commands without asking. Your Plan and final approvals still apply. To change it, open **Settings › Agents › Permission prompts** and choose **Keep their prompts**.
 
-| Agent | Model choices |
-| --- | --- |
-| Claude Code | Opus, Sonnet, Fable and Haiku. **Reviewer** lists only these, because its subagents take no other ID |
-| Codex | The models your Codex account offers, as Codex lists them; a default your plan lacks moves to Codex's own model |
-| Pi / Oh My Pi / OpenCode | Provider-qualified IDs, such as `openai/gpt-6.3-astra`; subscription providers such as `github-copilot` or `openai-codex` work too. OpenCode models without effort levels use their own defaults |
-| Antigravity | A model, then one of the effort levels it offers; it launches with the exact ID, such as `gemini-4-neon-high` |
-| Cursor | Effort is part of the model name, such as Opus 5.5 (High) |
-| GitHub Copilot | Auto works on every plan; paid plans can choose Claude Opus 5.5 |
+You can also set a mode per agent or task:
 
-- **Where the list comes from:** Codex, OpenCode and Cursor report their own models; one they no longer offer shows **· not offered**. The other menus list the models QualityLayer knows.
-- **Another model:** except for Cursor, **Add a model…** takes any ID the agent accepts, such as one you pass to `agy --model`.
-- **Ollama in OpenCode** waits up to 15 minutes for a reply; `providers.ollama.settings.headerTimeout` in OpenCode changes that.
-
-Reviewers work in a separate context and edit nothing. Cursor and Antigravity review disposable copies and stop at the first tool that is not read-only ([choosing reviewers](../reference/settings.mdx#second-opinion)).
-
-## Sessions in the App
-
-The **Conversation** view reads each agent's session record ([controls](../app.mdx#agent-runs)). Some records hold less:
-
-| Agent | What its Conversation lacks |
-| --- | --- |
-| Claude Code, Codex, Pi, Oh My Pi, OpenCode | Nothing |
-| Grok | Context fill, permission questions |
-| Antigravity | Permission questions |
-| Cursor | Thinking, tool output, token counts, context fill, permission questions |
-| GitHub Copilot | Permission questions |
-
-Permission waits show in Conversation. A reply that only the Terminal view shows gets **Open Terminal**. Cursor gets numbered workflow questions; the others ask in their own picker ([In your agent](../work-in-your-agent.mdx#pickers)).
-
-After a crash, stop the old run and ask "Using QL, continue verification of task retry-webhooks."
-
-### Permission modes {#permission-modes}
-
-On a new install, agents edit files and run commands without asking: each starts in the last mode listed below. Change it for all of them under **Settings › Agents › Permission prompts**.
-
-| Agent | Modes |
+| Agent | Modes, the freest last |
 | --- | --- |
 | Claude Code | Auto, Ask first, Accept edits, Bypass |
 | Codex | On request, Ask first, Auto review, Full access |
@@ -93,28 +60,74 @@ On a new install, agents edit files and run commands without asking: each starts
 | OpenCode | Agent settings, Auto-approve, Bypass |
 | Pi | None; its own tool permissions apply |
 | Oh My Pi | Ask first, Accept edits, Bypass |
-| GitHub Copilot | Manual Approval, Assisted Permissions, Allow All; older sessions use the Terminal view's `/permissions` menu |
+| GitHub Copilot | Manual Approval, Assisted Permissions, Allow All |
 
-- An existing install keeps its choice, and a mode saved for one agent wins.
-- With **Keep their prompts**, each agent asks as its own settings say: Claude Code rarely, Codex when it leaves its sandbox.
-- Hook review, sign-in and another agent's folder trust can still ask when it starts.
-- A new task opens with the agent and choices you last planned with. A build that continues the planning session keeps them, including permission changes you accepted; a fresh one starts on your Build defaults.
+<Warning>In a running session, the freest mode asks you to confirm first. **Apply changes** switches after the current turn.</Warning>
 
-<Warning>Switching a running session to Bypass, Full access or Run everything asks you to confirm first. **Apply changes** switches after the current turn and keeps the conversation. Pi has no bypass switch, and OpenCode keeps explicit denials. Your Plan and final approvals still apply.</Warning>
+<details>
+<summary>Exceptions</summary>
+
+- **A mode saved for one agent** wins over the setting for all. An existing install keeps its choice.
+- **With Keep their prompts,** Claude Code asks rarely, Codex when it leaves its sandbox.
+- **At the start,** hook review, sign-in and another agent's folder trust can still ask.
+- **A new task** opens with the choices you last planned with. A fresh build session starts on your Build defaults.
+- **OpenCode** keeps explicit denials. Older GitHub Copilot sessions use `/permissions` in the Terminal view.
+
+</details>
+
+## Models and reviews
+
+Pick the agent, model and effort for each task. Plans start on High effort, builds on Medium ([Settings › Models](../reference/settings.mdx#models)).
+
+| Agent | Model choices |
+| --- | --- |
+| Claude Code | Opus, Sonnet, Fable and Haiku |
+| Codex | What your Codex account offers |
+| Pi, Oh My Pi, OpenCode | IDs with their provider, such as `openai/gpt-6.3-astra`. Subscriptions such as `github-copilot` work too |
+| Antigravity | A model, then one of its effort levels |
+| Cursor | Effort is part of the name, such as Opus 5.5 (High) |
+| GitHub Copilot | Auto on every plan. Paid plans can choose Claude Opus 5.5 |
+
+**Add a model…** takes any other ID your agent accepts, except in Cursor.
+
+Reviewers work in a separate session and edit nothing. Cursor and Antigravity review a copy that is thrown away ([choose your reviewers](../reference/settings.mdx#second-opinion)).
+
+<details>
+<summary>Model lists in detail</summary>
+
+- **Codex, OpenCode and Cursor** report their own models. One they no longer offer shows **· not offered**. The other menus list the models QualityLayer knows.
+- **A Codex default your plan lacks** moves to Codex's own model.
+- **Claude Code's reviewers** take only the four names above.
+- **OpenCode models without effort levels** use their own defaults.
+- **Ollama in OpenCode** waits up to 15 minutes for a reply. `providers.ollama.settings.headerTimeout` in OpenCode changes that.
+
+</details>
+
+## Sessions in the App
+
+You read and answer in [**Conversation**](../app.mdx#agent-runs). Some agents record less:
+
+| Agent | What its Conversation lacks |
+| --- | --- |
+| Claude Code, Codex, Pi, Oh My Pi, OpenCode | Nothing |
+| Antigravity, GitHub Copilot | Permission questions |
+| Grok | Permission questions, how full the context is |
+| Cursor | The same as Grok, and thinking, tool output and token counts |
+
+What is missing there is in the **Terminal** view, and **Open Terminal** takes you to it. After a crash, stop the old run and ask: "Using QL, continue verification of task retry-webhooks."
 
 ### Plan limits {#plan-limits}
 
-**Claude Code**, **Antigravity**, **Codex** and **GitHub Copilot** show the usage windows their records report, such as **This week · 58 % used**. Agents billed by use show the session's estimated cost instead.
+Claude Code, Codex, Antigravity and GitHub Copilot show how much of your plan is used, such as **This week · 58 % used**. Other agents show the session's estimated cost.
 
-- [Settings › Usage](../reference/settings.mdx#usage) switches the readings to **Remaining** and can show them in the macOS menu bar.
-- At its limit, the task shows **Limit · resets 17:23**. With **Resume when a limit resets** on, QualityLayer continues the session then; **Cancel resume** stops that. Otherwise copy the command that continues it.
+At a limit, the task shows **Limit · resets 17:23**. With [**Resume when a limit resets**](../reference/settings.mdx#usage) on, it goes on by itself then.
 
-## How QualityLayer finds your agents {#finding-agents}
+## Agent not found {#finding-agents}
 
-**Not installed** means it was not found. Enter the full path in **⋯ › Edit launch…** › **Command**, such as `/opt/tools/bin/codex`, or press **Check again**.
+**Not installed** means QualityLayer did not find it. Press **Check again**, or enter the full path in **⋯ › Edit launch…** › **Command**, such as `/opt/tools/bin/codex`.
 
 <details>
-<summary>Search order</summary>
+<summary>Where QualityLayer looks</summary>
 
 1. The **Command** you set. If it cannot run, the agent counts as missing.
 2. The App's PATH, then your login shell's PATH.
@@ -126,11 +139,28 @@ On a new install, agents edit files and run commands without asking: each starts
 
 </details>
 
-## Setup and removal
+## What Setup adds {#setup-and-removal}
 
-- `qualitylayer agents list` and `qualitylayer agents check` show what **Settings › Agents** shows; `qualitylayer agents repair <agent>` puts QualityLayer's skills and hooks back in one agent.
-- Pi's files go to `~/.pi/agent`, Oh My Pi's to `~/.omp/agent`, OpenCode's to `~/.config/opencode`, GitHub Copilot's to `~/.copilot`.
-- Updates replace only unchanged files QualityLayer owns; uninstall keeps your logins, settings, session history and edited files.
+Setup adds QualityLayer's skills and small hooks to each agent. Most also get [Memory](../memory.mdx#what-your-agents-get) as a tool.
+
+- **Something missing?** `qualitylayer agents check` shows it, and `qualitylayer agents repair <agent>` puts it back.
+- **Updates** replace only files you did not change. Uninstalling keeps your logins, settings and history.
+
+<details>
+<summary>Files per agent</summary>
+
+| Agent | What it gets |
+| --- | --- |
+| Claude Code | Skills, hooks, the memory server and the band above your prompt |
+| Codex | Skills with their rules for when to use them, hooks and the memory server |
+| Cursor, Grok | Skills, hooks in their own hooks file or folder and the memory server |
+| Antigravity | Skills, a workflow command and hooks |
+| Pi, in `~/.pi/agent` | Skills, an extension and fresh helper sessions |
+| Oh My Pi, in `~/.omp/agent` | Skills and an extension |
+| OpenCode, in `~/.config/opencode` | Skills, a command and a plugin |
+| GitHub Copilot, in `~/.copilot` | Skills, a hook file and the memory server |
+
+</details>
 
 <NextSteps items={[
   { title: "Other agents", href: "/docs/agents/other", text: "Any agent that runs shell commands, through the CLI." },

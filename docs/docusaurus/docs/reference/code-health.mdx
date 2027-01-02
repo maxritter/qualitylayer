@@ -1,64 +1,81 @@
 ---
 title: Code health
-description: Local checks for code complexity, duplication, secrets, vulnerable packages and risky code.
+description: Local checks for complex code, duplication, secrets, vulnerable packages and risky code. Your agent fixes what a change made worse.
 mdx:
   format: mdx
 ---
 
 import { Note, Warning, Screenshot, NextSteps } from "@site/src/components/kit";
 
-QualityLayer checks your code on your computer and hands the findings to your agent and its reviewers. Code health covers complexity and duplication; security scans cover secrets, vulnerable or malicious packages, unsafe workflows and risky code.
-
-<Screenshot name="code-health" alt="Verify's checks for the example task: project checks, security scans, the security review, the independent review and the second opinion" caption="An example task in a fictional project." />
-
-## What happens as you work {#what-happens-as-you-work}
+QualityLayer checks your code on your computer while your agent works. Your agent fixes what its change made worse. Old problems never stop it.
 
 ![Edited code is checked locally. Your agent fixes what the change added, or records why Qlty misreads the code. Tests verify the change.](pathname:///img/diagrams/code-health-light.svg)
 ![Edited code is checked locally. Your agent fixes what the change added, or records why Qlty misreads the code. Tests verify the change.](pathname:///img/diagrams/code-health-dark.svg)
 
-When your agent ends a turn, the files it edited are compared with the code before that turn; with **Security scans** on **Always**, for secrets too. If something is new or worse, your agent is asked once to fix it. Older findings are not mentioned, and you get no message.
+## When it runs {#what-happens-as-you-work}
 
-## Security scans {#security-scans}
+- **While your agent works:** after each turn, the edited files are compared with the code before it. If something is new or worse, your agent is asked once to fix it. You get no message.
+- **At [Verify](../steps/verify.mdx#lanes):** all checks run on the whole change, beside your project's own.
 
-When your agent has finished, `qualitylayer done` runs your project checks, [Qlty](https://github.com/qltysh/qlty) code health and the scans below. Where the Plan names a second repository, code health and the scans read the task's files there too. They cost no model tokens.
+<Screenshot name="code-health" alt="Verify's checks for the example task: project checks, security scans, the security review, the independent review and the second opinion" caption="An example task in a fictional project." />
 
-- **What they read:** the task's change, which is `git diff <base>...HEAD` and its uncommitted and untracked files. Other work in the same folder is left out.
-- **When they run:** on **Auto** (default) or **Always** in [Settings](settings.mdx#security-scans), or when you ask your agent for a security review of the task.
-- **What fails Verify:** a failed project check or formal model, and a scan or Qlty finding only when the change brought it. Your agent fixes it. What was in a changed file before is listed as **there before**, such as a secret on a line the change did not touch; if that cannot be told, the finding counts. Where Qlty cannot run, Verify goes on and says code health was **not checked**. In a factory whose Qlty check is not required, its findings are shown and hold nothing up.
+## What is checked {#security-scans}
 
-| Scan | Reads | Tool |
+| Check | Reads | Tool |
 | --- | --- | --- |
-| Secrets | Every changed and untracked file | [Betterleaks](https://github.com/betterleaks/betterleaks) |
+| Complexity and duplication | Changed source files | [Qlty](https://github.com/qltysh/qlty) |
+| Secrets | Every changed and new file | [Betterleaks](https://github.com/betterleaks/betterleaks) |
 | Dependencies | Changed lockfiles | [OSV-Scanner](https://github.com/google/osv-scanner) |
-| GitHub workflows | Changed workflows or actions | [zizmor](https://github.com/zizmorcore/zizmor) |
-| Code | Changed JavaScript, TypeScript and Python | OpenGrep, with QualityLayer's rules |
-| Maintainability | Changed source files | Qlty, plus [Sonar](https://www.sonarsource.com/products/sonarqube/) or `tla-ts` if you use them |
+| GitHub workflows | Changed workflows and actions | [zizmor](https://github.com/zizmorcore/zizmor) |
+| Risky code | Changed JavaScript, TypeScript and Python | [OpenGrep](https://github.com/opengrep/opengrep) |
+| Your own, if set up | Changed source files | [Sonar](https://www.sonarsource.com/products/sonarqube/) or `tla-ts` |
 
-The Security review starts from these findings, and the Independent review rules on them. A scan with nothing to read says **not needed**; a scan that could not read a file says **not checked**, never clean. Secrets found in task records are removed before you commit.
+They cost no model tokens. The security and independent reviews start from what they find. Turn scans on or off in [Settings](settings.mdx#security-scans).
 
-<Note>Only dependency advisories leave your computer: when a lockfile changes, its package names and versions are checked against [osv.dev](https://osv.dev). Choose **Local copy** in [Settings](settings.mdx#security-scans) to keep them here; the database is about 250 MB.</Note>
+- **Your change brought it:** your agent fixes it before you approve.
+- **It was there before:** it is listed as **there before** and stops nothing. If that can't be told, it counts as new.
+- **Not needed:** the scan had nothing to read.
+- **Not checked:** it could not run. It never counts as clean.
+
+<Note>Only package names and versions of a changed lockfile leave your computer, to [osv.dev](https://osv.dev). Choose **Local copy** in [Settings](settings.mdx#security-scans) to keep them here too.</Note>
+
+<details>
+<summary>More about the scans</summary>
+
+- **The change** is `git diff <base>...HEAD` and the task's uncommitted and new files. Other work in the folder is left out.
+- **A second repository** the Plan names gets the same checks for the task's files there.
+- **With Security scans on Always,** edited files are also scanned for secrets after each turn.
+- **Secrets in the task's own records** are removed before you commit.
+- **When Qlty can't run,** Verify goes on and says so. In a factory whose Qlty check is not required, its findings hold nothing up.
+
+</details>
 
 ## What a finding means {#what-a-finding-means}
 
-| Finding | What your agent looks for |
+| Finding | What it is |
 | --- | --- |
-| Complex function | Branches or responsibilities that make a change hard to follow |
-| Duplicated code | Copies that could drift apart; broader duplication checks run when you ask |
-| Possible secret | A key or password in a file; a real one is moved out and rotated |
-| Advisory | A package version with a known vulnerability or known malware |
-| New or worse | A finding the change added, or a higher metric than before; it is fixed |
-| Known | A finding from before the change; it never stops the work |
-| Acknowledged | Code that Qlty misreads, with the reason; the independent review checks it |
+| Complex function | So many branches or jobs that a change is hard to follow |
+| Duplicated code | Copies that could drift apart |
+| Possible secret | A key or password in a file. A real one is moved out and replaced |
+| Advisory | A package version with a known vulnerability or malware |
 
-An acknowledgment ends when its function, its duplicate or the analyzer's configuration changes, or when its metric goes up. Your agent cannot record debt as acceptable. To keep a new finding anyway, run `qualitylayer quality acknowledge <id> --accept-debt --reason "<why>"` in your own terminal.
+If Qlty misreads the code, your agent records why, and the independent review checks the reason. The record ends when the code changes or gets worse.
 
-## Ask for a broader check {#ask-for-a-broader-check}
+Your agent can't accept a problem as good enough. Only you can, in your own terminal:
 
-Try "Check this project's duplication", "Review the complexity of the files we changed" or "Scan this branch for secrets." Your agent can also run your project's enabled linters.
+```sh
+qualitylayer quality acknowledge <id> --accept-debt --reason "<why>"
+```
 
-To keep the total from growing in CI, run `qualitylayer quality check --ratchet`: it counts each rule in the whole repository against `.qualitylayer/quality-baseline.json` and fails when one grew. `--update` creates that file and later only lowers it.
+## Ask for more {#ask-for-a-broader-check}
 
-<Warning>Your tests and release requirements still apply. A failed or unavailable check never counts as passing.</Warning>
+- "Check this project's duplication."
+- "Review the complexity of the files we changed."
+- "Scan this branch for secrets."
+
+**In CI,** `qualitylayer quality check --ratchet` fails when a rule has more findings than before in the whole repository. `--update` creates the baseline, `.qualitylayer/quality-baseline.json`, and later only lowers it.
+
+<Warning>Your tests and release requirements still apply. A failed or unavailable check never counts as passed.</Warning>
 
 <NextSteps items={[
   { title: "Commands", href: "/docs/reference/commands#code-health", text: "Code health commands and setup troubleshooting." },

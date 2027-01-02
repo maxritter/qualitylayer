@@ -11,9 +11,18 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 For a small change your agent makes on its own. It is built, checked and read by a fresh reviewer in the background, and stays on your computer.
 
-## What starts it {#starts}
+<Flow
+  label="The stages: Make the Change"
+  nodes={[{"icon":"message-square","label":"You ask for it"},{"icon":"search","label":"Make the Change"},{"icon":"file-text","label":"You read the result","detail":"Under Runs"}]}
+/>
 
-Your agent starts it: `qualitylayer task start "<request>" --factory ql/quick-change`.
+## Start it {#starts}
+
+Your agent starts it when you ask for it by name, and you find it under the factory's **Runs**:
+
+```sh
+qualitylayer task start "<request>" --factory ql/quick-change
+```
 
 ## What it asks you {#asks}
 
@@ -21,32 +30,27 @@ Nothing. Your agent works through it alone, and it never pushes or publishes.
 
 ## What you get {#get}
 
-The change with a test that fails without it, and what was decided on the way.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: Make the Change"
-  nodes={[{"icon":"search","label":"Make the Change"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
 | Make the Change | The change with a test that fails without it, and what was decided on the way. |
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-quick-change/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-quick-change --template quick-change --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-quick-change/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/quick-change).
+
 - **What each stage does:** `stages/change.md`
-- **Checks:** `project-checks`, `betterleaks`
-- **Reviews:** `code`
+- **[Checks](../../reference/factory-schema.mdx#blocks-catalog):** `project-checks`, `betterleaks`
+- **[Reviews](../../reference/factory-schema.mdx#blocks-catalog):** `code`
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

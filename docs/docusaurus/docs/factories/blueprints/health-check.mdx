@@ -11,9 +11,18 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 Your agent runs the project's checks and scans in the background and reports what broke since last time. It changes no code.
 
-## What starts it {#starts}
+<Flow
+  label="The stages: What Changed, Checks & Scans, Report"
+  nodes={[{"icon":"search","label":"What Changed"},{"icon":"square-terminal","tone":"verify","label":"Checks & Scans"},{"icon":"search","label":"Report"}]}
+/>
 
-Your agent starts it: `qualitylayer task start "<request>" --factory ql/health-check`.
+## Start it {#starts}
+
+Your agent starts it when you ask for it by name, and you find it under the factory's **Runs**:
+
+```sh
+qualitylayer task start "<request>" --factory ql/health-check
+```
 
 ## What it asks you {#asks}
 
@@ -21,33 +30,28 @@ Nothing. Your agent works through it alone, and it never pushes or publishes.
 
 ## What you get {#get}
 
-What is broken now, what is new since last time, and what to do first.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: What Changed, Checks & Scans, Report"
-  nodes={[{"icon":"search","label":"What Changed"},{"icon":"square-terminal","tone":"verify","label":"Checks & Scans"},{"icon":"search","label":"Report"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
 | What Changed | The commits since the last health check, and the project's own check commands. |
 | Checks & Scans | The result of every check and scan. |
 | Report | What is broken now, what is new since last time, and what to do first. |
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-health-check/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-health-check --template health-check --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-health-check/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/health-check).
+
 - **What each stage does:** `stages/checks.md`, `stages/look.md`, `stages/report.md`
-- **Checks:** `project-checks`, `betterleaks`, `osv-scanner`, `zizmor`
+- **[Checks](../../reference/factory-schema.mdx#blocks-catalog):** `project-checks`, `betterleaks`, `osv-scanner`, `zizmor`
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

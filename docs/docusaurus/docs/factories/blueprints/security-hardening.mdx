@@ -11,9 +11,18 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off.
 
-## What starts it {#starts}
+<Flow
+  label="The stages: Threat & Trust-Boundary Plan, Implement, Deterministic Security Suite, Security Audit, Human Security Sign-Off"
+  nodes={[{"icon":"file-text","tone":"plan","label":"Threat & Trust-Boundary Plan","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Implement"},{"icon":"square-terminal","tone":"verify","label":"Deterministic Security Suite"},{"icon":"shield-check","tone":"verify","label":"Security Audit"},{"icon":"badge-check","tone":"verify","label":"Human Security Sign-Off","detail":"You approve"}]}
+/>
 
-You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/security-hardening`.
+## Start it {#starts}
+
+Choose it in **New task** in the App, or ask your agent. It runs:
+
+```sh
+qualitylayer task start "<request>" --factory ql/security-hardening
+```
 
 ## What it asks you {#asks}
 
@@ -23,37 +32,32 @@ You, in **New task** or by asking your agent: `qualitylayer task start "<request
 
 ## What you get {#get}
 
-Each mitigation proven on the final tree, and the drafted pull request.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: Threat & Trust-Boundary Plan, Implement, Deterministic Security Suite, Security Audit, Human Security Sign-Off"
-  nodes={[{"icon":"file-text","tone":"plan","label":"Threat & Trust-Boundary Plan","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Implement"},{"icon":"square-terminal","tone":"verify","label":"Deterministic Security Suite"},{"icon":"shield-check","tone":"verify","label":"Security Audit"},{"icon":"badge-check","tone":"verify","label":"Human Security Sign-Off","detail":"You approve"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
 | Threat & Trust-Boundary Plan | The threat matrix, the mitigations with their tests, and Done means. |
 | Implement | The hardened change with one test per mitigation. |
-| Deterministic Security Suite | Recorded scanner and project check results on this exact tree. |
+| Deterministic Security Suite | Recorded scanner and project check results on the final code. |
 | Security Audit | Verified findings with file, line, severity and disposition. |
-| Human Security Sign-Off | Each mitigation proven on the final tree, and the drafted pull request. |
+| Human Security Sign-Off | Each mitigation proven on the final code, and the drafted pull request. |
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-security-hardening/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-security-hardening --template security-hardening --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-security-hardening/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/security-hardening).
+
 - **What each stage does:** `stages/audit.md`, `stages/checks.md`, `stages/implement.md`, `stages/plan.md`, `stages/verify.md`
-- **Checks:** `project-checks`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `qlty`
-- **Reviews:** `security`, `security-strict`, `audit`, `audit-strict`, `independent`
+- **[Checks](../../reference/factory-schema.mdx#blocks-catalog):** `project-checks`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `qlty`
+- **[Reviews](../../reference/factory-schema.mdx#blocks-catalog):** `security`, `security-strict`, `audit`, `audit-strict`, `independent`
 - **Settings for one task:** Security scans, Block on medium findings, Pull request
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { STEPS } from "@/lib/steps";
 
-/** `phone` names another capture for phones, or null for none; `size` is the capture's when it is not a whole window. */
-export type Shot = { id: string; title: string; alt: string; phone?: string | null; size?: [width: number, height: number] };
+/** `phone` names another capture for phones, or null for none; `size` and `phoneSize` are the captures' when they are not a whole window. */
+export type Shot = { id: string; title: string; alt: string; phone?: string | null; size?: [width: number, height: number]; phoneSize?: [width: number, height: number] };
 
 const src = (shot: Shot, theme: "light" | "dark") => `/product/${shot.id}-${theme}.webp`;
 /** The App's own phone layout, captured at 390 px, so phones get a picture they can read. */
@@ -20,7 +20,7 @@ function Picture({ shot, theme, eager, inDialog }: { shot: Shot; theme: "light" 
   return (
     <>
     <picture>
-      {shot.phone === null ? null : <source media={PHONE} srcSet={phoneSrc(shot, theme)} width={shot.id === "plan" ? 680 : 836} height={shot.id === "plan" ? 282 : 1456} />}
+      {shot.phone === null ? null : <source media={PHONE} srcSet={phoneSrc(shot, theme)} width={shot.phoneSize?.[0] ?? (shot.id === "plan" ? 680 : 836)} height={shot.phoneSize?.[1] ?? (shot.id === "plan" ? 282 : 1456)} />}
       <img src={src(shot, theme)} alt={shot.alt} width={shot.size?.[0] ?? 2664} height={shot.size?.[1] ?? DESKTOP_HEIGHTS[shot.id] ?? 1496} loading={eager || inDialog ? undefined : "lazy"} decoding="async" onError={() => setFailed(true)} onLoad={() => setFailed(false)} />
     </picture>
     {failed ? <span className="ed-image-error">{shot.title} image unavailable. {inDialog ? "Use Full size to retry." : "Open the preview to retry."}</span> : null}

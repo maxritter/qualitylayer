@@ -105,7 +105,7 @@ The building blocks are open source under Apache-2.0, in [`factory/`](https://gi
 
 | | |
 | --- | --- |
-| [**Blueprints**](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/) | 25 factories in five groups, such as Bugfix or Dependency updates |
+| [**Blueprints**](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/) | [Ready factories](https://qualitylayer.dev/docs/factories#blueprints) for one kind of work, such as [Bugfix](https://qualitylayer.dev/docs/factories/blueprints/bugfix) or [Dependency updates](https://qualitylayer.dev/docs/factories/blueprints/dependency-updates) |
 | [**Checks**](https://github.com/maxritter/qualitylayer/tree/main/factory/checks/) | Commands that cost no model tokens: [`qlty`](https://github.com/qltysh/qlty), [`betterleaks`](https://github.com/betterleaks/betterleaks), [`osv-scanner`](https://github.com/google/osv-scanner), [`zizmor`](https://github.com/zizmorcore/zizmor), [`opengrep`](https://github.com/opengrep/opengrep) and more |
 | [**Reviews**](https://github.com/maxritter/qualitylayer/tree/main/factory/reviews/) | Reviews by agents: plan, security, independent, design and more |
 | [**Blocks**](https://github.com/maxritter/qualitylayer/tree/main/factory/blocks/) and [**stages**](https://github.com/maxritter/qualitylayer/tree/main/factory/stages/) | Plan sections and whole stages. The [protocol](https://github.com/maxritter/qualitylayer/blob/main/factory/protocol/PROTOCOL.md) says how a block plugs in |
@@ -163,7 +163,7 @@ Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) c
 
 | | |
 | --- | --- |
-| [**Board**](https://qualitylayer.dev/docs/app#board) | Rank ideas, answer on a card and start it. Big changes ship in parts. |
+| [**Board**](https://qualitylayer.dev/docs/app#board) | Rank ideas, answer on a card and start it. [Big changes](https://qualitylayer.dev/docs/app#large-change) ship in parts. |
 | [**Home**](https://qualitylayer.dev/docs/app#home) | See the questions and pages waiting for you, with desktop notifications. |
 | [**Artifacts**](https://qualitylayer.dev/docs/artifacts) | Click through a mockup, change it, share it or start a task from it. |
 | [**Triggers**](https://qualitylayer.dev/docs/factories/triggers) | Start a factory on a schedule or when GitHub calls for it: a labelled issue, a red check, a push. |

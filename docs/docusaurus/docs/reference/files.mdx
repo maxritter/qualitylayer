@@ -48,7 +48,7 @@ Questions, answers and approvals are kept in one `gate.json` under `~/.qualityla
 
 | Location | What it holds |
 | --- | --- |
-| `.qualitylayer/artifacts/<name>/` | A [lasting artifact](../artifacts.mdx#keep) and its `artifact.json`, committed with the change (the older `.qualitylayer/designs/` is still read) |
+| `.qualitylayer/artifacts/<name>/` | A [lasting artifact](../artifacts.mdx#lasting) and its `artifact.json`, committed with the change (the older `.qualitylayer/designs/` is still read) |
 | `docs/artifacts/` | Artifacts kept only on this computer, out of Git |
 | `docs/memories/` | Project lessons you [export](../memory.mdx) to Git, with a readable `LESSONS.md`; you commit them |
 | `~/.qualitylayer/factories/<name>/` | Your own [factories for every repository](../factories/authoring.mdx#personal). `standard.override.yaml` beside them holds your defaults for Standard |
@@ -61,7 +61,7 @@ Your code, diff, documents, evidence, answers, approvals, sessions, memories and
 
 | Destination | What is sent |
 | --- | --- |
-| **Downloads and updates** | Requests for the official App, CLI, update information, release notes and code scanners, and for your project's Qlty linters |
+| **Downloads and updates** | Requests for the official App, CLI, update information, release notes and code scanners, and for your project's [Qlty](code-health.mdx) linters |
 | **Licence and trial service** | To qualitylayer.dev and Polar: your licence key, a code for this computer and its name, when you activate it, start the trial and once a day after that |
 | [**osv.dev**](https://osv.dev) | The package names and versions of a changed lockfile. **Local copy** in **Settings › General** sends no package names and downloads the database from Google ([Dependency advisories](settings.mdx#security-scans)) |
 | **Your coding agent** | Your request, project instructions and relevant context, through the agent's own integration |

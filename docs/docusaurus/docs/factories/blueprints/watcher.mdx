@@ -13,9 +13,14 @@ Every five minutes, a report when one of your own open pull requests changed: wh
 
 <Note>**Preview.** Its real rounds so far read a stand-in for GitHub; it has not run against a real repository yet.</Note>
 
-## What starts it {#starts}
+<Flow
+  label="The stages: Triage"
+  nodes={[{"icon":"clock","label":"It starts by itself"},{"icon":"search","label":"Triage"},{"icon":"file-text","label":"You read the result","detail":"Under Runs"}]}
+/>
 
-Every five minutes. It arrives switched off. You switch it on for your computer under the factory's **Automations**, or tell your agent ([triggers](../triggers.mdx)).
+## Start it {#starts}
+
+**Every five minutes.** It arrives switched off. Switch it on under the factory's **Automations**, or tell your agent ([how triggers work](../triggers.mdx#switch-on)).
 
 ## What it asks you {#asks}
 
@@ -23,31 +28,26 @@ Nothing. It reports, and you decide what to do with the report.
 
 ## What you get {#get}
 
-One line per pull request with what changed and what needs you, in this factory's Runs tab.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: Triage"
-  nodes={[{"icon":"search","label":"Triage"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
 | Triage | One line per pull request with what changed and what needs you, in this factory's Runs tab. |
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-watcher/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-watcher --template watcher --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-watcher/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/watcher).
+
 - **What each stage does:** `stages/triage.md`
 - **When it starts:** `automations/watch/automation.md`
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

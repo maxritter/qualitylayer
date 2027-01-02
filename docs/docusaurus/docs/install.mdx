@@ -7,7 +7,7 @@ mdx:
 
 import { Card, CardGroup, Note, Steps, Step, Tabs, Tab, NextSteps } from "@site/src/components/kit";
 
-Install the App on a computer with a screen. On WSL2, a dev container or a server, install the command line and open the App in your browser.
+A computer with a screen gets the App. A server, WSL2 or a dev container gets the command line, and you open the App in your browser.
 
 ![One rule: a machine with a screen gets the App, which updates itself; WSL2, dev containers and servers get the command line and open the App in a browser](pathname:///img/diagrams/install-light.svg)
 ![One rule: a machine with a screen gets the App, which updates itself; WSL2, dev containers and servers get the command line and open the App in a browser](pathname:///img/diagrams/install-dark.svg)
@@ -17,7 +17,7 @@ Install the App on a computer with a screen. On WSL2, a dev container or a serve
 <CardGroup cols={3}>
   <Card title="A computer" icon="monitor">macOS, Windows or Linux, with Git.</Card>
   <Card title="A repository" icon="file-text">Any Git repository you work in.</Card>
-  <Card title="A coding agent" icon="square-terminal">A [supported](agents/native.mdx) or [other](agents/other.mdx) agent. Setup can install one and sign you in, now or later.</Card>
+  <Card title="A coding agent" icon="square-terminal">A [supported](agents/native.mdx) or [other](agents/other.mdx) one. Setup can install it.</Card>
 </CardGroup>
 
 ## On your computer
@@ -28,9 +28,7 @@ Install the App on a computer with a screen. On WSL2, a dev container or a serve
       <Tab value="mac" label="macOS and Linux">**[Download the App](https://qualitylayer.dev/download)** and open it.</Tab>
       <Tab value="windows" label="Windows">
 
-**[Download the App](https://qualitylayer.dev/download)**, or install the App and the command line from PowerShell.
-
-By default, agents edit files and run commands without asking, including Claude Code and Codex outside QualityLayer. To keep their prompts, run `qualitylayer settings set perm own`.
+**[Download the App](https://qualitylayer.dev/download)**, or install it from PowerShell:
 
 ```powershell
 irm https://qualitylayer.dev/install.ps1 | iex
@@ -39,29 +37,30 @@ irm https://qualitylayer.dev/install.ps1 | iex
       </Tab>
     </Tabs>
   </Step>
-  <Step title="Run Setup">Setup starts your 14-day trial or takes your licence key, then installs the security checks and the command line and connects your agents. If something fails, it names the cause and the fix, with **Try again**. Agents run without permission prompts by default, including Claude Code and Codex outside QualityLayer; choose **Keep their prompts** to leave that decision to each agent.</Step>
-  <Step title="Open QualityLayer">This works before any agent is signed in. Your first Home then offers **Sign in to** your agent, and asks **What do you want to build?** once it is ([First task](first-task.mdx)).</Step>
+  <Step title="Run Setup">It starts your 14-day trial or takes your licence key, then connects your agents. If something fails, it names the cause and offers **Try again**.</Step>
+  <Step title="Open QualityLayer">Sign in to your agent if Home asks you to. Then write under **What do you want to build?** ([First task](first-task.mdx)).</Step>
 </Steps>
 
-## Agent setup {#agent-setup}
+<Note>**Agents run without permission prompts by default,** also Claude Code and Codex outside QualityLayer. They edit files and run commands without asking. To keep their prompts, choose **Keep their prompts** in Setup, or run `qualitylayer settings set perm own`.</Note>
 
-Setup adds missing Claude Code, Codex and Grok settings, such as native task tools, commits without attribution and questions that wait for you ([full list](reference/settings.mdx#what-setup-sets)). Settings you chose stay.
+## What Setup changes in your agents {#agent-setup}
 
-- **Keep their prompts** can also be chosen later, under **Settings › Agents**. A permission policy you already set in Claude Code or Codex stays in place either way.
-- Without prompts, the project you start a task in is also trusted in Claude Code and Codex, so they do not ask about its folder.
+Setup adds missing settings to Claude Code, Codex and Grok, such as questions that wait for you and commits without attribution ([full list](reference/settings.mdx#what-setup-sets)).
+
+- **Your own settings stay,** also a permission policy you set in Claude Code or Codex.
+- **You can change your mind** about prompts later, under **Settings › Agents**.
+- **Without prompts,** Claude Code and Codex also trust the project you start a task in.
 
 ## Without the desktop App {#browser}
 
-`qualitylayer app` opens the same workspace in your browser. Agents run where QualityLayer is installed.
+`qualitylayer app` opens the same App in your browser.
 
 ### WSL2, dev containers and servers {#without-a-screen}
 
 ![Install QualityLayer where your agent runs, in a dev container, WSL2 or on a server. Its pages open in the browser on your computer through one forwarded port](pathname:///img/diagrams/remote-light.svg)
 ![Install QualityLayer where your agent runs, in a dev container, WSL2 or on a server. Its pages open in the browser on your computer through one forwarded port](pathname:///img/diagrams/remote-dark.svg)
 
-Install QualityLayer where your agent runs. You can [work only in your agent](work-in-your-agent.mdx).
-
-By default, agents edit files and run commands without asking, including Claude Code and Codex outside QualityLayer. To keep their prompts, run `qualitylayer settings set perm own`.
+Install it where your agent runs. Here too, agents [run without prompts](#agent-setup) until you run `qualitylayer settings set perm own`.
 
 ```bash
 curl -fsSL https://qualitylayer.dev/install.sh | bash
@@ -73,7 +72,7 @@ curl -fsSL https://qualitylayer.dev/install.sh | bash
 
 The pages open in your browser; VS Code forwards the port. In the App, [add the container as a machine](machines.mdx#second-machine).
 
-To keep QualityLayer and your agent's sign-in when the container is rebuilt, keep them in volumes:
+To keep QualityLayer and your sign-in after a rebuild, put both in volumes:
 
 ```json title=".devcontainer/devcontainer.json"
 "mounts": [
@@ -83,19 +82,29 @@ To keep QualityLayer and your agent's sign-in when the container is rebuilt, kee
 "postCreateCommand": "sudo chown vscode ~/.qualitylayer ~/.claude && curl -fsSL https://claude.ai/install.sh | bash && curl -fsSL https://qualitylayer.dev/install.sh | bash"
 ```
 
-Many images have no machine ID, which a trial needs; a licence key works without one. Create it once:
+A trial needs a machine ID, which many images lack. Create it once. A licence key works without one.
 
 ```bash
 tr -d - </proc/sys/kernel/random/uuid | sudo tee /etc/machine-id
 ```
 
   </Tab>
-  <Tab value="server" label="Server over ssh">In the App, [add it as a machine](machines.mdx), which also installs QualityLayer there. In a browser, VS Code Remote-SSH forwards the port for you; with plain `ssh`, forward the port that `qualitylayer app pair --no-open` prints.</Tab>
+  <Tab value="server" label="Server over ssh">
+
+In the App, [add it as a machine](machines.mdx). That also installs QualityLayer there.
+
+For a browser, VS Code Remote-SSH forwards the port. With plain `ssh`, forward [the port](#port) yourself.
+
+  </Tab>
 </Tabs>
+
+You can also [work only in your agent](work-in-your-agent.mdx).
 
 ### A port for each machine {#port}
 
-Machines added in **Settings › Machines** need no port of yours. In a browser, the server listens on port 41888 (41910 on WSL2) or the next free one, so give each remote machine its own:
+You need this only for a browser. Machines added in **Settings › Machines** bring their own connection.
+
+The server listens on port 41888, or 41910 on WSL2, or the next free one. Give each remote machine its own:
 
 ```bash
 qualitylayer settings set cockpit.port 41901   # on the server
@@ -103,52 +112,58 @@ qualitylayer app restart
 ssh -N -L 41901:127.0.0.1:41901 first-server   # on your laptop
 ```
 
-Keep the tunnel open. On the server, run `qualitylayer app pair --no-open` and open the full link it prints on your laptop. To try a port once without saving it, see [Server settings](reference/settings.mdx#server).
+Keep the tunnel open. Run `qualitylayer app pair --no-open` on the server and open the link it prints on your laptop. More under [Server settings](reference/settings.mdx#server).
 
 ## Updates {#updates}
 
-The App checks every hour and downloads in the background; when **Update ready** appears in the sidebar, choose **Restart and update**. Without the App, run `qualitylayer update`.
+The App updates itself: when **Update ready** appears in the sidebar, choose **Restart and update**. Without the App, run `qualitylayer update`.
 
-- If a 12.x install finds no update, run the installation command again.
-- Choose **Stable** or **Beta** in [Settings › About](reference/settings.mdx#about).
-- A licence bought once gets the versions released within its [time of updates](reference/settings.mdx#licence-updates).
+- **Stable or beta:** choose in [Settings › About](reference/settings.mdx#about).
+- **A licence bought once** gets every version released within its [time of updates](reference/settings.mdx#licence-updates).
+- **From version 12:** if it finds no update, run the installation command again.
 
-## Remove it {#uninstall}
+## Uninstall {#uninstall}
 
 <Tabs groupId="os">
   <Tab value="mac" label="macOS and Linux">
 
-`qualitylayer uninstall` undoes what the installer changed, then asks whether to remove QualityLayer's settings, licence and tasks too (`--purge` says yes, `--keep-data` no). Plans in your repositories stay.
+```bash
+qualitylayer uninstall
+```
+
+It undoes what the installer changed, then asks about your settings, licence and tasks. `--purge` removes them, `--keep-data` keeps them. Plans in your repositories stay.
 
   </Tab>
   <Tab value="windows" label="Windows">
 
-<span id="uninstall-windows"></span>This works even when the App or command line is blocked or gone. Your plans, logins, licence and tasks stay; add `-Purge` to remove QualityLayer's settings, licence and tasks too.
+<span id="uninstall-windows"></span>This works even when the App is blocked or gone:
 
 ```powershell
 & ([scriptblock]::Create((irm https://qualitylayer.dev/install.ps1))) -Uninstall
 ```
 
+Your plans, logins, licence and tasks stay. Add `-Purge` to remove QualityLayer's settings, licence and tasks too.
+
   </Tab>
 </Tabs>
 
-<Note>To move your licence, run `qualitylayer licence activate <key>` on the other computer. A key works on 5 computers ([Licence](reference/settings.mdx#licence)).</Note>
+<Note>To use your licence on another computer, run `qualitylayer licence activate <key>` there. A key works on 5 computers ([Licence](reference/settings.mdx#licence)).</Note>
 
-## Windows with Intune or Defender Exploit Guard {#managed-windows}
+## Windows warnings {#managed-windows}
 
-If Defender Exploit Guard blocks Setup or removes installed files, check your managed-device policy with IT.
+On a managed computer, Intune or Defender Exploit Guard can block Setup or remove its files. One of these helps:
 
-| Fix | How |
+| Who | What to do |
 | --- | --- |
-| **Exclusion** (IT) | Exclude `%LOCALAPPDATA%\QualityLayer` and `%USERPROFILE%\.qualitylayer\bin` (Intune: *Attack Surface Reduction Only Exclusions*) |
-| **File indicator** (IT) | Allow the setup file by its SHA-256 from `SHA256SUMS` on the release page |
-| **WSL** (no IT) | Install [in WSL2](#without-a-screen) |
+| **Your IT** | Exclude `%LOCALAPPDATA%\QualityLayer` and `%USERPROFILE%\.qualitylayer\bin` (Intune: *Attack Surface Reduction Only Exclusions*) |
+| **Your IT** | Or allow the setup file by its SHA-256, from `SHA256SUMS` on the [release page](https://github.com/maxritter/qualitylayer/releases) |
+| **You** | Install [in WSL2](#without-a-screen) instead |
 
 Then run `qualitylayer doctor` and open the App once.
 
-### Antivirus holds a tool {#antivirus}
+### Antivirus {#antivirus}
 
-A scan of every new file can make `qualitylayer quality setup` fail. Run it again: it waits up to 30 seconds for the scan, and `qualitylayer quality status` names what is still missing. If a tool keeps failing, exclude `%USERPROFILE%\.qualitylayer\tools` and run it once more. Your tasks keep working meanwhile.
+A virus scan can make `qualitylayer quality setup` fail. Run it again; it waits up to 30 seconds. `qualitylayer quality status` names what is still missing. If it keeps failing, exclude `%USERPROFILE%\.qualitylayer\tools`. Your tasks keep working meanwhile.
 
 <NextSteps items={[
   { title: "Your first task", href: "/docs/first-task", text: "Plan, build and review one small change." },

@@ -11,9 +11,18 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 Checks that only the right people get in, and reports only what a second agent could not disprove.
 
-## What starts it {#starts}
+<Flow
+  label="The stages: Check Who Gets In, Try to Disprove, Write the Report, Result"
+  nodes={[{"icon":"search","label":"Check Who Gets In"},{"icon":"shield-check","tone":"verify","label":"Try to Disprove"},{"icon":"search","label":"Write the Report"},{"icon":"badge-check","tone":"verify","label":"Result","detail":"You approve"}]}
+/>
 
-You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/security-review`.
+## Start it {#starts}
+
+Choose it in **New task** in the App, or ask your agent. It runs:
+
+```sh
+qualitylayer task start "<request>" --factory ql/security-review
+```
 
 ## What it asks you {#asks}
 
@@ -21,16 +30,9 @@ You, in **New task** or by asking your agent: `qualitylayer task start "<request
 
 ## What you get {#get}
 
-Where a check is missing today, or that none is.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: Check Who Gets In, Try to Disprove, Write the Report, Result"
-  nodes={[{"icon":"search","label":"Check Who Gets In"},{"icon":"shield-check","tone":"verify","label":"Try to Disprove"},{"icon":"search","label":"Write the Report"},{"icon":"badge-check","tone":"verify","label":"Result","detail":"You approve"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
 | Check Who Gets In | Each missing check with its line and what it leaves open, or that none is missing. |
 | Try to Disprove | For each finding, whether it holds. |
@@ -39,18 +41,20 @@ Where a check is missing today, or that none is.
 
 When there is nothing to do, it says so and changes nothing.
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-security-review/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-security-review --template security-review --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-security-review/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/security-review).
+
 - **What each stage does:** `stages/look.md`, `stages/report.md`, `stages/verify.md`
-- **Reviews:** `disprove`
+- **[Reviews](../../reference/factory-schema.mdx#blocks-catalog):** `disprove`
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

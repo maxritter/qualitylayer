@@ -1,13 +1,13 @@
 ---
 title: Implement
-description: Start the build in the App or in your own agent. Your agent builds the approved Plan its own way, and never commits on its own.
+description: Your agent builds the approved Plan and tests it. You can watch, comment, or do something else. It never commits on its own.
 mdx:
   format: mdx
 ---
 
-import { Card, CardGroup, Tabs, Tab, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
+import { Card, CardGroup, Tabs, Tab, Tip, Note, Screenshot, NextSteps } from "@site/src/components/kit";
 
-Your agent splits the approved Plan into slices that can be tried on their own, then builds and tests them with its own helpers and tools. You do nothing here. Look in when you like, comment on the code, and choose yourself when to commit.
+Your agent splits the approved Plan into slices, builds each one and tests it. You do nothing here. Look in when you like, and decide yourself when to commit.
 
 <Screenshot name="implement" alt="Implement in the App: the slices with their tasks, what the agent is doing now, the files it changed and the page you approved, beside the conversation" caption="An example task in a fictional project." />
 
@@ -16,71 +16,70 @@ Your agent splits the approved Plan into slices that can be tried on their own, 
 <Tabs groupId="where">
   <Tab value="app" label="In the App">
 
-**Approve Plan** continues in the same session by default. With [**Fresh session**](../reference/settings.mdx#standard-defaults), the build starts after the planner’s turn ends. To pick an agent for this build, open **▾** beside **Approve Plan** and select **Choose where to build**. **Start the build** opens.
+**Approve Plan** starts it in the same session. For another agent, open **▾** beside it and select **Choose where to build**. **Start the build** opens:
 
-<CardGroup cols={2}>
-  <Card title="Builder" icon="square-terminal">Choose the agent, **Build model** and effort for this build. **What’s different** explains the agent’s options.</Card>
-  <Card title="Subagent model" icon="network">In Claude Code and Codex, expand this row to pick a model for this build’s subagents.</Card>
-  <Card title="Files" icon="file-text">Attachments the build should read.</Card>
-  <Card title="Workspace" icon="code-xml">Where it runs, and the [branch or worktree](#where-it-lands).</Card>
-  <Card title="When" icon="clock">**Now**, or **Later**: a time you pick, **+1 hour**, **Tonight**, **Tomorrow** or the next quota reset.</Card>
-</CardGroup>
+| Row | What you choose |
+| --- | --- |
+| **Builder** | The agent, its **Build model** and effort |
+| **Subagent model** | In Claude Code and Codex, the model of its helpers |
+| **Files** | Attachments the build should read |
+| **Workspace** | Where it runs, and the [branch or worktree](#where-it-lands) |
+| **When** | **Now** or **Later**: a time you pick, **+1 hour**, **Tonight**, **Tomorrow** or the next limit reset |
 
-Press **Approve & start**; closing the sidebar keeps the run going ([agent runs](../app.mdx#agent-runs)). A scheduled build shows a card on Implement with **Start now**, **Change time** and **Cancel schedule**.
+Press **Approve & start**. You can close the panel; the build goes on.
 
-- It starts only while QualityLayer runs. If the computer slept more than 15 minutes past the time, it waits for you as **Missed scheduled build** with **Reschedule**.
-- If the build already started elsewhere, the schedule stands down.
+<details>
+<summary>Scheduled builds</summary>
 
-</Tab>
+- The card on Implement has **Start now**, **Change time** and **Cancel schedule**.
+- A build starts only while QualityLayer runs. If the computer slept more than 15 minutes past the time, **Missed scheduled build** waits for you with **Reschedule**.
+- If the build already started elsewhere, the schedule does nothing.
+
+</details>
+
+  </Tab>
   <Tab value="agent" label="In my own agent">
 
-After approval, your agent builds in the same session. If you chose **Start a fresh build session**, it gives you the prompt to use there.
+After approval, your agent builds in the same session. If you chose **Start a fresh build session**, it gives you the prompt to paste there.
 
-To build in another agent, the Implement page shows one request with **Copy**. For a Plan still waiting, **Approve and copy** approves it and copies the request; after approval, **Ready to build** offers **Copy prompt**.
+To build in another agent, copy the request from the Implement page. **Approve and copy** approves a waiting Plan first. After approval, **Ready to build** offers **Copy prompt**.
 
   </Tab>
 </Tabs>
 
-The defaults for each role are in [Settings › Models](../reference/settings.mdx#models), with the commands for helpers, build subagents, design reviews and second opinions.
+[Settings › Models](../reference/settings.mdx#models) sets the default agent and model for each role. Runs start in the [permission mode](../agents/native.mdx#permission-modes) you chose.
 
-<Tip>Runs start in the [permission mode](../agents/native.mdx#permission-modes) you chose. Sign-ins and any permission prompts you kept still need you, and a stop or pause stays in force.</Tip>
-
-### Where the build lands {#where-it-lands}
-
-A new branch or worktree starts at this checkout's HEAD; a worktree's name sets its branch and its folder beside the project (`qualitylayer branch new [name]`). If the code is already in another worktree, such as an open pull request's branch, the agent takes the task there with `qualitylayer task takeover <task>`. `qualitylayer done` finishes a build where its change lies: from a checkout without it, or from another session while the one that builds still runs, it says where to go on. The Plan stays approved, and what was checked before is checked again on the code there. A pull request needs a branch other than its target.
-
-## While the agent builds {#while-the-agent-builds}
-
-<Flow
-  label="Your agent builds and tests in its own way, keeps what proves each result, and hands the finished code over to be checked"
-  nodes={[
-    { icon: "code-xml", label: "Builds and tests", detail: "In its own way", tone: "implement" },
-    { icon: "badge-check", label: "Keeps the proof", detail: "Screens and outputs", tone: "implement" },
-    { icon: "shield-check", label: "Hands it over", detail: "When it is finished", tone: "verify" },
-  ]}
-/>
+## During the build {#while-the-agent-builds}
 
 <CardGroup cols={3}>
-  <Card title="Slices and tasks" icon="list-todo">Each slice with its tasks, ticked off as they are done. At the open task: what the agent does now, its helpers and what it last said. A small fix may have no slices.</Card>
-  <Card title="What changed" icon="code-xml">The files so far. **Code** opens them as soon as the first one changed; comment on a line, and your agent takes it in as it goes on.</Card>
-  <Card title="Your part" icon="message-square">Usually nothing. A matter only you can settle comes as one question, and the build goes on while you answer.</Card>
+  <Card title="Slices and tasks" icon="list-todo">Ticked off as they are done. At the open one you see what the agent does now and its helpers.</Card>
+  <Card title="What changed" icon="code-xml">**Code** opens the files so far. Comment on a line, and your agent takes it in as it goes on.</Card>
+  <Card title="Your part" icon="message-square">Usually nothing. What only you can settle comes as one question, and the build goes on.</Card>
 </CardGroup>
 
-- **While you read a file,** it stays as you opened it. When your agent changed it since, Code offers the newer version.
-- **If you want something more,** say so in the chat. It counts at once and joins **Done means** in your words.
-- **If the Plan turns out wrong,** your agent asks before it changes anything you approved. What it decided itself it may change, and the change stands in the Plan where you can see it.
-- **If the agent stops,** the page says so and that the work is kept. After a usage limit it also says when the build goes on or when the limit resets.
+- **You want something more:** say so in the chat. It counts at once and joins **Done means** in your words.
+- **The Plan turns out wrong:** your agent asks before it changes anything you approved.
+- **The agent stops:** the page says so, and the work is kept. After a usage limit it says when the build goes on.
 
-<Note>A login, a secret or anything else only you can provide never counts as done. Your agent finishes the rest first and then asks you once; the App never takes the secret.</Note>
+<Note>A login or a secret only you have never counts as done. Your agent finishes the rest first, then asks you once. The App never takes the secret.</Note>
 
-A factory of your own can add stages, such as a clean-up, checks or reviews, and limit fix rounds with `loop.maxRounds` ([schema](../reference/factory-schema.mdx)).
+## Branches and worktrees {#where-it-lands}
 
-## When the build is done {#when-done}
+A new branch or worktree starts at your checkout's current commit. A worktree lies in a folder beside the project, named like its branch.
 
-Your agent runs `qualitylayer done`. From there the finished code is [checked](verify.mdx): your commits and the task's uncommitted and new files together. QualityLayer never commits on its own, and a push needs your approval.
+- **Create one yourself:** `qualitylayer branch new [name]`.
+- **The code is already elsewhere,** such as on the branch of an open pull request: your agent takes the task there with `qualitylayer task takeover <task>`. The Plan stays approved, and the checks run again there.
+- **Pull requests** need a branch other than their target.
+
+## After the build {#when-done}
+
+Your agent runs `qualitylayer done`, and [Verify](verify.mdx) checks the finished code: your commits and the uncommitted files of this task together. Run it where the change lies; from another folder it tells you where to go.
+
+QualityLayer never commits on its own, and a push needs your approval.
+
+<Tip>Your own [factory](../factories/index.mdx) can add stages here, such as a clean-up, and limit the fix rounds.</Tip>
 
 <NextSteps items={[
   { title: "Verify", href: "/docs/steps/verify", text: "Your checks on the finished code, then your review." },
-  { title: "Plan", href: "/docs/steps/plan", text: "What your agent asks and what you approve." },
   { title: "Supported agents", href: "/docs/agents/native", text: "Models and permissions per agent." },
 ]} />

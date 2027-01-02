@@ -1,55 +1,63 @@
 ---
 title: Factory schema
-description: "Reference for Open Factory Spec v0.2.0 and QualityLayer Factory Profile v1 (x-qualitylayer.profile: 1)."
+description: "Every key of a factory file: stages, checks, reviews, triggers, gates and the running product. Open Factory Spec v0.2.0 with the QualityLayer profile 1."
 mdx:
   format: mdx
 ---
 
 import { NextSteps } from "@site/src/components/kit";
 
-QualityLayer factories use **Open Factory Spec v0.2.0** (`schemaVersion: "0.2.0"`). Every QualityLayer-specific field lives under `x-qualitylayer` with `profile: 1`.
+Look up a key of `factory.yaml` here. To write your first factory, start with [Authoring](../factories/authoring.mdx).
 
-Run `qualitylayer factory schema --list` to inspect the pinned JSON Schemas bundled inside the binary.
+The smallest useful factory extends Standard and changes one thing:
+
+```yaml title=".qualitylayer/factories/my-factory/factory.yaml"
+schemaVersion: "0.2.0"          # Open Factory Spec
+name: My factory
+repositories: []
+workerDefaults: { model: ql/role }
+x-qualitylayer: { profile: 1 }  # everything of QualityLayer's own stands under this key
+blueprint:
+  extends: ql/standard
+```
+
+`qualitylayer factory validate` checks a file. `qualitylayer factory schema --list` lists the JSON Schemas in the program.
+
+| Look up | |
+| --- | --- |
+| The file | [Top-level keys](#top-level) · [`x-qualitylayer`](#profile-keys) · [The folder](#folder) |
+| A stage | [Keys](#stage-keys) · [Checks and reviews](#short-form) · [Where it leads](#edges) |
+| What starts it | [Triggers](#triggers) |
+| Around it | [Pull request gates](#pr-gates) · [Running product](#environment) · [Building blocks](#blocks-catalog) |
 
 ## Top-level keys {#top-level}
 
-| Key | Required | Description |
+| Key | Required | What it is |
 | --- | --- | --- |
 | `schemaVersion` | Yes | Always `"0.2.0"` |
-| `name` | Yes | Title shown in **Factories** |
-| `description` | No | Summary shown below the title |
-| `repositories` | Yes | Empty `[]` to bind the active checkout at launch |
-| `workerDefaults.model` | Yes | Use `ql/role` so each person binds their own local CLI |
-| `x-qualitylayer` | Yes | QualityLayer Factory Profile v1 block (`profile: 1`) |
-| `blueprint` | Yes | `start`, `worker`, `stages`, or `extends` overlay |
+| `name` | Yes | The title in **Factories** |
+| `description` | No | The line below the title |
+| `repositories` | Yes | `[]` takes the repository you start it in |
+| `workerDefaults.model` | Yes | `ql/role`: each person [chooses their own agent](../factories/authoring.mdx#agent-roles) |
+| `x-qualitylayer` | Yes | [QualityLayer's own keys](#profile-keys) |
+| `blueprint` | Yes | `start`, `worker` and `stages`, or `extends` |
 
-## `x-qualitylayer` Profile v1 keys {#profile-keys}
+## Keys under `x-qualitylayer` {#profile-keys}
 
-| Key | Values / shape | Purpose |
+| Key | Values | What it does |
 | --- | --- | --- |
-| `profile` | `1` | Pins QualityLayer Factory Profile v1 |
-| `kind` | `task` \| `review` \| `automation` | A task, a review of an existing change or an automation |
-| `runs` | `supervised` \| `background` | Whether every run is in the App and waits for you (default), or an agent works through it alone and it stands only under **Runs**. With a trigger it runs as a round, see `triggers` |
-| `commands` | `{ <name>: command }` | Your own commands, named once. A stage's `checks` use the name. A name QualityLayer has for a check of its own, such as `qlty`, is refused |
-| `setup` | One command | Runs once in a new worktree, before an agent starts there, for example `pnpm install`. If it fails, no agent starts, and you read the command and its last line |
-| `timezone` | Such as `Europe/Berlin` | The time zone its [schedules](../factories/triggers.mdx#schedules) are written in, also on the nights the clock changes. Without it they are UTC, as every other Open Factory Spec tool reads them |
-| `parameters` | Map of `enum`, `boolean`, `number` or `string` parameters | Exposed on the New task card (e.g. `approvalCadence`, `securityScans`) |
-| `checks.suites.<id>` | `{ label, steps[], parallel?, concurrency? }` | Named 0-token check suite referenced by `stage.x-qualitylayer.suite`. With `parallel: true`, up to `concurrency.max` checks (default 3) run at once |
-| `reviews.<id>` | `{ kind, mode, worker, blocking?, familyConstraint?, needs? }` | Review lane referenced by `stage.x-qualitylayer.parallel` |
-| `environment` | `{ parts: { <id>: { run, ready } }, copy?, signIn? }` | How your product runs, for the reviews and stages that use it. See [the keys](#environment) |
-| `pr` | `{ forge, create: { gate, confirm }, merge, watch }` | Separate PR creation (`publish` gate); `merge: never` by default. `watch` follows the open pull request, with [gates of your own](#pr-gates) |
-| `triggers` | `{ missed, overlap, minPlanLeftPercent }` | Trigger policy and sleep coalescing |
-| `triggers`, for a round | `{ repositories, prPolicy, commands, read }` | What a `runs: background` factory may do when a trigger starts it: `prPolicy` with `ownPrs: { push: auto, reply: auto, merge: when-approved }` and `teammatePrs: { review: auto, approve: auto }`, your own `commands` by name, and folders in your home its tools `read`. What is not named, it only reports |
-
-### Keys of an `automation.md` {#automation-keys}
-
-| Key | Values / shape | Purpose |
-| --- | --- | --- |
-| `triggers[].provider`, `event` | `schedule` with `cron_fired`; `github` with `issue.labeled`, `pull_request.checks_failed`, `push` or `pull_request`; `bitbucket` with `pull_request` | What [starts it](../factories/triggers.mdx#starts). Any other word is refused |
-| `triggers[].schedule.cron` | Five fields, `@hourly`, `@daily`, `@weekly` or `@monthly` | Each one of the file fires. Where there are several, each has a `schedule.name` |
-| `triggers[].filter` | `{ labels: [...] }` or `{ branches: [...] }` | For `issue.labeled` and `push` |
-| `x-qualitylayer.from` | `[login, ...]` | Whose GitHub events start it. Without it only the account that was signed in to `gh` when you switched it on |
-| `x-qualitylayer.enabledLocally` | `false` | Each machine switches it on |
+| `profile` | `1` | The version of these keys |
+| `kind` | `task`, `review`, `automation` | A change, a review of an existing change, or a report |
+| `runs` | `supervised`, `background` | Supervised (default) waits for you in the App. Background works alone and stands only under **Runs** |
+| `commands` | `{ <name>: command }` | Your commands, named once for the stages' `checks`. Names of built-in checks, such as `qlty`, are refused |
+| `setup` | One command | Runs once in a new worktree before an agent starts, such as `pnpm install`. If it fails, no agent starts and you see its last line |
+| `timezone` | Such as `Europe/Berlin` | The time zone of its [schedules](#trigger-schedules). Without it: UTC |
+| `parameters` | `enum`, `boolean`, `number`, `string` | Settings on the New task card, such as `securityScans` |
+| `checks.suites.<id>` | `{ label, steps[], parallel?, concurrency? }` | A named list of checks for a stage's `suite`. `parallel: true` runs up to `concurrency.max` at once (default 3) |
+| `reviews.<id>` | `{ kind, mode, worker, blocking?, familyConstraint?, needs? }` | A review for a stage's `reviewed_by` or `parallel` |
+| `environment` | `{ parts, copy?, signIn? }` | How [your product runs](#environment) |
+| `pr` | `{ forge, create: { gate, confirm }, merge, watch }` | The pull request. `merge: never` is the default. `watch` follows it, with [your own gates](#pr-gates) |
+| `triggers` | `{ dispatchMode, missed, overlap, minPlanLeftPercent, … }` | What holds for [all its triggers](#trigger-keys) |
 
 ## What lies in the folder {#folder}
 
@@ -66,58 +74,44 @@ acme-delivery/
     invoice-rules/SKILL.md
 ```
 
-- **`scripts/`** A command that names `scripts/bundle-size.sh` runs the factory's file when the folder has one, otherwise your repository's. A task keeps the version it started with. A file behind a link or a path that leads out with `../` is refused.
-- **`skills/`** Each skill is a folder with a `SKILL.md` and a `description` in its front matter. Every worker is told the name, the description and the path, and opens the file when the work calls for it.
+- **`scripts/`** A command that names `scripts/bundle-size.sh` runs the factory's file, or your repository's when the factory has none. A task keeps the version it started with. Links and paths that lead out with `../` are refused.
+- **`skills/`** Each skill is a folder with a `SKILL.md` and a `description` in its front matter. Workers see the name, description and path, and open the file when they need it.
 
-Commands, scripts and `setup` run like a check: with a reduced environment, and only for a task you started with this factory or a trigger you switched on.
+Commands, scripts and `setup` run with a reduced environment. They run only for a task you started or a trigger you switched on.
 
-## Gates on the pull request {#pr-gates}
+## Keys of a stage {#stage-keys}
 
-`pr.watch.gates` names what has to pass beside the builds:
+These stand under `x-qualitylayer` of a stage.
 
-```yaml
-x-qualitylayer:
-  pr:
-    forge: bitbucket
-    watch:
-      mode: true
-      gates:
-        quality: { label: Quality gate, run: scripts/quality-gate, after: builds }
-        rollout: { label: Rollout, run: scripts/rollout-has-commit, after: merge }
-```
+**What it is**
 
-`after: builds` asks once every build of the open pull request is green, or once `pr watch` finds that none comes, `after: merge` once it is merged. The commands run one after the other in the task's checkout, and only while it is on the pull request's branch, or after the merge on the base branch too; otherwise the answer is *not yet*. They run like a suite's own command: in the version the task started with, with a reduced environment and your home folder. Each can read `QL_COMMIT` (after the merge, the merge commit), `QL_BRANCH`, `QL_BASE`, `QL_PULL_REQUEST` (its address) and `QL_REPOSITORY` (such as `acme/web`), and has two minutes.
-
-| It ends with | Meaning |
+| Key | What it does |
 | --- | --- |
-| `0` | Passed. It is not asked again for this commit |
-| `1` | Failed. Your agent is woken once and gets what the command printed |
-| `75` | Not yet. It is asked again with the next read of the pull request |
-| `77` | Waiting for you, for example to sign in again. Not a failure |
-| Anything else | The command itself broke. It is shown as waiting for you, with the reason |
+| `surface` | `plan`, `build`, `checks`, `reviews`, `verify` or `stage`. Stages named `plan`, `implement` and `verify` get theirs by themselves; others are `stage`. In a background factory all are `stage` |
+| `when` | [Runs the stage only for some changes](../factories/index.mdx#one-factory), such as `{ type: bug }`. Otherwise it is not needed and the run goes on |
+| `loop` | `{ maxRounds, onBlocked }` on a stage that leads back. After the last round, `ask` (default) waits for you and `stop` ends the run as failed. Without it there is no limit. A background factory needs one where a stage leads back by itself |
+| `guardrails` | `{ maxAttempts, maxMinutes, onExceed }` [stops a stage that circles](#trigger-limits) |
+| `work` | In a background factory: a command that [prints what is open](#background-rules) |
 
-The first line it prints is the reason people read. If it also prints a line `commit: <sha>`, the answer counts only for that commit; one for an older commit means *not yet*. QualityLayer stops asking a gate 24 hours after it first asked it for the merge; your agent can still ask it with `qualitylayer pr watch`. A pull request on hold is not asked about.
+**What has to pass**
 
-A pull request [in a second repository](../steps/pull-request.mdx#two-repositories) gets the same gates, with its own values and its own answers. The commands still run in the task's checkout, while that is on the task's own change. If a gate fits only one repository, let it look at `QL_REPOSITORY` and, for any other, print `not for this repository` and end with `0`: the App shows that line beside the gate.
-
-## Stage `x-qualitylayer` keys {#stage-keys}
-
-| Key | Purpose |
+| Key | What it does |
 | --- | --- |
-| `surface` | `plan` \| `build` \| `checks` \| `reviews` \| `verify` \| `stage`. Left out, stages named `plan`, `implement` and `verify` get `plan`, `build` and `verify`, every other one `stage`; in a background factory all are `stage` |
-| `checks` | What has to pass before the stage is done: built-in checks, your `commands` and building blocks by name. A failure goes back to this stage. [An example](#short-form) |
-| `reviewed_by` | The reviews that read the result before the stage is done, by their name under `reviews`. A finding that blocks goes back to this stage |
-| `rounds` | How often the checks, and how often the reviews, may send the stage back. Without it there is no limit; in a background factory 3 for checks and 2 for reviews |
-| `page` | On a `plan`, `build` or `verify` stage: a Markdown file with [what its page always shows or leaves out](../factories/authoring.mdx#page-sections), such as `pages/plan.md`. It takes the place of `sections` and the Plan's `blocks`. On any other stage only `none`: no page is drawn, and you read the stage's output before you decide |
-| `when` | [Runs the stage only for some changes](../factories/index.mdx#one-factory): `{ type: bug }` for bug fixes, `{ type: feature }` for features, or by changed files and parameters. A stage whose `when` does not hold is not needed, and the run goes on |
-| `suite` | Check suite QualityLayer runs itself when the agent completes this stage. A red required check takes the stage's `suite.failed` edge; without one the stage stays until the check passes. `onFail: evidence-only` records it and goes on. One that cannot run is recorded as not run |
-| `work` | In a round: a command that prints what is open for this stage. When it prints nothing, or the same as last time, no agent starts. When it fails, the stage is recorded as not run and the round goes on |
-| `sections` | On the `plan` stage: the building blocks and your own sections the Plan shows, as in the example below |
-| `parallel` | Reviews handed to fresh reviewers in this stage. When you or the factory named another agent for a review, QualityLayer starts that agent itself, read-only. With **Second opinion** on in Settings it also does so for a review that asks for another model family. One whose `when` does not hold is not needed; one whose `mode` is `off` is not run |
-| `needs` | `environment`: every review of this stage, and its agent, use the [running product](#environment). On a review of its own it counts for that one. The commands of a `suite` run without it |
-| `loop` | `{ maxRounds: number \| null, onBlocked: "ask" \| "stop" }`. When no round is left, `ask` (default) waits for you and `stop` ends the run as failed. It stands on the stage that leads back. Without it there is no limit; a background factory needs one where a stage leads back by itself |
-| `memory` | `"off"` \| `"read-only"` \| `"auto"` \| `{ read, capture, maintain }`: what the agent may do with lessons in this stage. `"auto"` leaves it to Settings; no value allows more than Settings do |
-| `blocks` | [Building blocks](../factories/components.mdx) whose words your agent gets in this stage. A `build-block` or `verify-block` is always your own: a `component.yaml`, and a `prompt.md` when its `description` is not enough |
+| `checks` | Built-in checks, your `commands` and building blocks, by name. A failure goes back to this stage ([example](#short-form)) |
+| `reviewed_by` | Reviews that read the result, by their name under `reviews`. A blocking finding goes back to this stage |
+| `rounds` | How often checks and reviews may each send it back. Default: no limit; in a background factory 3 for checks and 2 for reviews |
+| `suite` | A named check suite that runs when the agent completes the stage. [More below](#suites) |
+| `parallel` | Reviews handed to fresh reviewers in this stage. [More below](#suites) |
+| `needs` | `environment`: the agent and every review use the [running product](#environment). Set it on one review for that one only. A `suite` runs without it |
+
+**What people and agents read**
+
+| Key | What it does |
+| --- | --- |
+| `page` | A Markdown file with [what the page always shows or leaves out](../factories/authoring.mdx#page-sections), on a `plan`, `build` or `verify` stage. It replaces `sections` and the Plan's `blocks`. Other stages take only `none`: no page is drawn, and you read the stage's output |
+| `sections` | On the `plan` stage: building blocks and your own sections |
+| `blocks` | [Building blocks](../factories/components.mdx) whose words your agent gets here. A `build-block` or `verify-block` is always your own |
+| `memory` | `"off"`, `"read-only"`, `"auto"` or `{ read, capture, maintain }`: [what it does with lessons](../memory.mdx#memory-in-factories). Never more than Settings allow |
 
 ```yaml
 blueprint:
@@ -130,12 +124,20 @@ blueprint:
           - { add: risks, title: Risks, as: text, after: approach }
 ```
 
-The schema needs `as`; it no longer changes how the page looks. Words for a format or layout in the headings of older `page` files are ignored too.
+The schema needs `as`, but it no longer changes the look. Layout words in the headings of older `page` files are ignored too.
 
-- **Gates** stand under `blueprint.stages.<id>.gates.<gate>`. The `prompt` says what the person reviews there, and the agent draws [the page of that stop](../factories/authoring.mdx#pages) for it.
+- **Approvals** stand under `blueprint.stages.<id>.gates.<gate>`. The `prompt` says what you review there, and the agent draws [the page](../factories/authoring.mdx#pages) for it.
 - **`taskTypes`** with one entry decides the kind of task.
-- **A reviewer's finding that blocks** sends the change back. Your agent fixes it, or leaves it open with a reason (`done --leave`), and you read both in your final review.
-- **What the agent reads** in a stage is the text of that stage and its worker, with the Plan sections and blocks, from the version pinned to the task.
+- **A blocking finding** sends the change back. Your agent fixes it, or leaves it open with a reason you read in the final review.
+- **The agent reads** the text of its stage and worker, with the Plan sections and blocks, in the version the task started with.
+
+### Suites and parallel reviews {#suites}
+
+- **A red required check** takes the stage's `suite.failed` way. Without one, the stage stays until the check passes.
+- **`onFail: evidence-only`** records the failure and goes on.
+- **A check that cannot run** is recorded as not run.
+- **Another agent as reviewer:** QualityLayer starts it itself, read-only, when you or the factory named one. With **Second opinion** on in Settings, it does so too for a review that asks for another model family.
+- **A review** whose `when` does not hold is not needed. One with `mode: off` is not run.
 
 ### Checks and reviews on a stage {#short-form}
 
@@ -165,52 +167,227 @@ blueprint:
         rounds: 3
 ```
 
-QualityLayer reads this as three stages: `implement`, then `checks`, then `review`, with the ways back between them. They look and run like stages you write yourself. When a name is taken, the added stage is called `implement-checks` or `implement-review`. A `stages/checks.md` in the folder replaces the words of the added stage.
+QualityLayer reads this as three stages with the ways back between them: `implement`, `checks` and `review`.
 
-- The stage leads to one other stage. Put an approval or a choice on a stage of its own after it.
-- On `plan` and `verify`, `reviewed_by` adds to `parallel`. On `verify`, `checks` becomes its `suite`.
-- Write `surface: checks` or `surface: reviews` stages yourself when several stages share them or a failure should go somewhere else.
+- **Names:** if one is taken, the added stage is called `implement-checks` or `implement-review`. A `stages/checks.md` in the folder replaces the added stage's words.
+- **One way out:** the stage leads to one other stage. Put an approval or a choice on its own stage after it.
+- **On `plan` and `verify`,** `reviewed_by` adds to `parallel`. On `verify`, `checks` becomes its `suite`.
+- **Write `checks` or `reviews` stages yourself** when several stages share them or a failure should go elsewhere.
 
-### Keys older factories may hold {#older-keys}
+## Where a stage leads {#edges}
 
-These did nothing and are gone: `workspace`, `jira`, `artifacts`, `category`, `permissions.unattendedMax`, `triggers.from`, `triggers.localActivation`, `triggers.escalations`, `pr.media`, `pr.requires`, `pr.autoMerge`, `pr.watch.wake`, `pr.text.skill`, `pr.text.checksSummary`, `pr.text.visuals`, a stage's `uses`, `questions`, `concurrency`, `artifacts` and `whileBuilding`, a review's `isolation`, `timeout` and `with`, a check's `cleanup` and `localTools`, a worker's `smallChangeRole`, `subagentRole` and `permission`, an automation's `escalations`, `onBlocked: handback` and gates of `kind: choice`. A factory that still has them works as before, and `qualitylayer factory validate` names them.
+`to:` takes the name of the next stage, or a list. Each entry has a `stage`, a `when` in plain words and the `fact` that decides. `end` finishes the run. See [a whole example](../factories/index.mdx#branches) with a branch and a loop.
 
-`networkPolicy`, `hooks`, `permissions.max` and `{tool:<name>}` in a command read like a protection or a tool that QualityLayer does not provide. Validation and saving refuse them. A factory saved earlier still starts.
+| `fact` | Taken when |
+| --- | --- |
+| `gate.approved` | You approved. Name the approval with `gate` |
+| `gate.changes-requested` | You asked for changes |
+| `gate.skipped` | That approval is set to **Skip** |
+| `suite.passed`, `suite.failed` | Every required check passed, or one failed |
+| `suite.incomplete` | A required check could not run. Without this entry the run takes `suite.passed` |
+| `reviews.clear`, `reviews.blocking` | No blocking finding is left, or one needs a fix |
+| `publish.done`, `publish.declined` | You let the pull request open, or left it. Name the approval with `gate` |
+| none | Always, when it is the only way without a `fact` |
 
-QualityLayer checks `benchmarks/` and `scorers/` folders against their schema and does not run them.
+Several ways without a `fact` are a choice for the agent. Validation refuses:
+
+- a `fact` the stage never reports
+- a choice on a stage that `when` can pass over
+- stages inside a stage
+- a stage without a way out
+
+## Triggers {#triggers}
+
+[Triggers](../factories/triggers.mdx) explains them with examples. Here are the exact rules.
+
+### Keys {#trigger-keys}
+
+<span id="automation-keys"></span>In `automations/<name>/automation.md`:
+
+| Key | Values | What it does |
+| --- | --- | --- |
+| `triggers[].provider`, `event` | `schedule`: `cron_fired` · `github`: `issue.labeled`, `pull_request.checks_failed`, `push`, `pull_request` · `bitbucket`: `pull_request` | What starts it. Another word is refused, with the one that works |
+| `triggers[].schedule.cron` | Five fields, `@hourly`, `@daily`, `@weekly`, `@monthly` | Every schedule in the file counts. Give each a `schedule.name` when there are several |
+| `triggers[].filter` | `{ labels: [...] }` or `{ branches: [...] }` | For `issue.labeled` and `push`. Branches are named in full |
+| `stage` | A stage's name | Where it starts |
+| `x-qualitylayer.from` | `[login, ...]` | Whose GitHub events count. Without it, only the account signed in to `gh` when you switched it on |
+| `x-qualitylayer.enabledLocally` | `false` | Each computer switches it on |
+
+Under `x-qualitylayer.triggers` in `factory.yaml`:
+
+| Key | What it does |
+| --- | --- |
+| `dispatchMode` | `run-log`: a report under **Runs**. `task`: each start opens a task. Default: `run-log` for `kind: automation`, otherwise `task` |
+| `repositories` | Several repositories in one automation. Each computer finds its own checkout |
+| `delta` | What counts as new on a pull request: `{ heads, comments, builds, approvals }` |
+| `prPolicy.ownPrs`, `teammatePrs` | In a report: the next moves it may suggest on your own pull requests; on those of others it suggests none. In a background factory: what it does by itself |
+| `commands`, `read` | For [background factories](#background-rules): your commands by name, and folders in your home their tools need |
+| `missed`, `overlap`, `minPlanLeftPercent` | [Limits](#trigger-limits) |
+
+### Schedules {#trigger-schedules}
+
+Two schedules due in the same minute start the factory once.
+
+| When the clock changes | What happens |
+| --- | --- |
+| A time does not exist that night | It starts at the next moment that does: 02:30 at 03:00 |
+| A time comes twice | It starts the first time only. A schedule within the hour rests in the repeated hour |
+
+**A schedule waits for its last change.** While the last task or pull request it opened is open, its next time starts nothing. **Automations** says what it waits for. Once that is closed, a time that passed meanwhile starts once. If one time opens several tasks, the last one counts. Reports and background factories never wait.
+
+### GitHub events {#trigger-events}
+
+QualityLayer reads GitHub.com every minute with your own `gh`, in this repository or those under `repositories`.
+
+| `event` | Who counts |
+| --- | --- |
+| `issue.labeled` | Who set the label, not who wrote the issue |
+| `pull_request.checks_failed` | Who opened the pull request. Once for each commit |
+| `push` | Who pushed or merged |
+
+- **Another `gh` account:** the trigger stops and asks you again.
+- **Each event counts once,** also after a crash or restart. If no agent could start, it says why and tries again. A failed report is not repeated.
+- **What was there before does not count.** QualityLayer reads GitHub when you switch the trigger on. If it can't, the trigger stays off.
+- **After a long pause** it looks back over the last 1,000 issue events of a repository and the last 1,000 changes of a branch.
+- **With `dispatchMode: task`** each event opens its own task. Reports and background factories take all new ones together.
+- **An unreadable filter** in an older file starts nothing. Its other triggers still run.
+
+### Run now {#trigger-run}
+
+`qualitylayer factory triggers run <factory> <trigger>` starts one run. It does not wait for an open change.
+
+- **While the trigger is on,** it needs no further yes.
+- **While it is off,** an agent passes your words with `--asked`, such as *"Run the trigger maintain of my-factory once."* They allow this one run. If they don't name the trigger, it asks you once.
+- **A trigger with only GitHub events** takes what is there now: open issues with the label, red pull requests and the newest push. A report or background factory takes them all. Otherwise one task opens, for the newest without one.
+
+It answers in JSON:
+
+| Key | What it says |
+| --- | --- |
+| `trigger`, `run` | The factory and trigger, and the task or run it started |
+| `started` | Whether something started |
+| `state` | `started`, `at-work`, `nothing-open`, `held-back` or `failed` |
+| `next_at`, `last`, `timezone` | The next time, the last look and the time zone |
+| `next` | What you can do now, and why a schedule waits |
+
+### Background factories {#background-rules}
+
+With `runs: background`, a trigger lets an agent act within `prPolicy`, `commands` and `read`:
+
+```yaml
+x-qualitylayer:
+  runs: background
+  triggers:
+    repositories: [acme/web]
+    prPolicy:
+      ownPrs: { push: auto, reply: auto, merge: when-approved }
+      teammatePrs: { review: auto, approve: auto }
+    commands: { ticket: "scripts/ticket {1}" }   # what else the agent may have run, by name
+    read: [~/.bun]                               # folders in your home its tools need
+```
+
+| Rule | What it means |
+| --- | --- |
+| **Something new** | A stage's `work` command prints each open pull request on its own line, starting with `#12` or `owner/name#12`, or as `gh pr list` does. Nothing new: no agent starts. If the command fails, that stage is not run and the others go on |
+| **Done** | A stage is done when its checks pass. A red one gets a fresh try. If it stays red, the run goes on and says so |
+| **Access** | The agent has no network and no sign-ins. It reaches Jira, Sonar or a cluster only through `commands`. Each is one program with plain words; put a pipe into a script |
+| **Limits** | At most 20 moves (push, reply, review, approve, merge) and 20 `commands` in one run |
+| **Other people's code** | After a stage checked out someone else's pull request, it no longer pushes, replies, merges or runs your `commands` |
+| **Merging** | Someone else approved the current commit, and there is at least one check and all are green |
+| **Agents** | Claude Code, Codex and Antigravity. Proven on macOS, untried on Linux. Claude Code can't do it on native Windows |
+| **Hosts** | GitHub.com and Bitbucket Data Center, not GitHub Enterprise or Bitbucket Cloud |
+
+**Commands stay as you approved them.** When you switch the trigger on, QualityLayer copies the repository as it stands, uncommitted files included. `work`, checks and `commands` run in that copy.
+
+- **To use newer ones,** switch the trigger on again. The list and each run name the commit and date.
+- **Files Git ignores,** such as `.env` or installed packages, come from your checkout as each run starts. If the branch checked out then brings its own, nothing runs and the trigger says why.
+- **A full path to your checkout** runs in the copy too. A path written another way still means the checkout.
+- **Space:** the copy takes about twice the size of your tracked files. Switching off removes it.
+
+**What asks you again:** a change to the schedules, events, people, commands or the factory's own scripts, even during a run. A script elsewhere in your repository does not.
+
+### Limits {#trigger-limits}
+
+| Key | What it does |
+| --- | --- |
+| `missed: coalesce` | Times missed while the computer slept become one run on wake, for up to a year |
+| `overlap: skip` | No second run while one is at work |
+| `minPlanLeftPercent` | Starts nothing when less of your agent's plan is left |
+| A stage's `guardrails: { maxAttempts, maxMinutes, onExceed }` | Stops a stage that circles. `pause-human` stops it for you, and you can run it again; `skip` and `fail` need nobody |
+
+## Gates on the pull request {#pr-gates}
+
+`pr.watch.gates` names what has to pass beside the builds:
+
+```yaml
+x-qualitylayer:
+  pr:
+    forge: bitbucket
+    watch:
+      mode: true
+      gates:
+        quality: { label: Quality gate, run: scripts/quality-gate, after: builds }
+        rollout: { label: Rollout, run: scripts/rollout-has-commit, after: merge }
+```
+
+`after: builds` asks once every build is green, or once it is clear that none comes. `after: merge` asks once the pull request is merged.
+
+The exit code is the answer. The first line it prints is the reason people read.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Passed. It is not asked again for this commit |
+| `1` | Failed. Your agent is woken once with what the command printed |
+| `75` | Not yet. It is asked again with the next read of the pull request |
+| `77` | Waiting for you, for example to sign in again. Not a failure |
+| Anything else | The command broke. It waits for you, with the reason |
+
+- **Variables:** `QL_COMMIT` (after the merge, the merge commit), `QL_BRANCH`, `QL_BASE`, `QL_PULL_REQUEST` (its address) and `QL_REPOSITORY` (such as `acme/web`).
+- **Where it runs:** in the task's checkout, one gate after the other, two minutes each. The checkout has to be on the pull request's branch, or after the merge on the base branch. Otherwise the answer is *not yet*.
+- **Which version:** the one the task started with, with a reduced environment and your home folder.
+- **One commit only:** if it also prints `commit: <sha>`, the answer counts for that commit. An older commit means *not yet*.
+- **How long:** QualityLayer stops asking 24 hours after it first asked for the merge. `qualitylayer pr watch` still asks. A pull request on hold is not asked about.
+
+A pull request [in a second repository](../steps/pull-request.mdx#two-repositories) gets the same gates with its own values, run from the same checkout. If a gate fits only one repository, check `QL_REPOSITORY`. For any other, print `not for this repository` and end with `0`.
 
 ## The running product {#environment}
 
 `x-qualitylayer.environment` says how your product runs. [Let reviewers use it](../factories/authoring.mdx#environment) shows a whole example.
 
-| Key | Purpose |
+| Key | What it does |
 | --- | --- |
-| `parts.<id>.run` | The command that runs this part. It gets its own port as `PORT` and `{port}`, and every part's as `QL_PORT_<PART>` and `{port:<part>}`. Leave it out on a shared part something else keeps up, such as a tunnel: QualityLayer then only looks whether it answers |
-| `parts.<id>.ready` | The address that answers once the part is ready: `http://`, `https://` or `tcp://host:port` |
+| `parts.<id>.run` | The command that runs this part. Leave it out on a shared part that something else keeps up, such as a tunnel |
+| `parts.<id>.ready` | The address that answers once it is ready: `http://`, `https://` or `tcp://host:port` |
 | `parts.<id>.timeout` | How long that may take. Default `60s` |
-| `parts.<id>.folder` | Where the command runs, from the task's checkout. `../panel` is another repository beside your project. If the task works in a worktree of that repository, the part runs there. `qualitylayer environment up` prints the folder of each part |
+| `parts.<id>.folder` | Where the command runs, from the task's checkout. `../panel` is another repository beside your project, or the task's worktree of it |
 | `parts.<id>.open` | The address to look at. Default: the start page of `ready` |
-| `parts.<id>.shared` | `true` for one that serves every task on this computer, such as containers. QualityLayer starts it where it does not answer and never stops it. Only a shared part names its `port` |
+| `parts.<id>.shared` | `true` for one that serves every task, such as containers. QualityLayer starts it when it does not answer and never stops it. Only a shared part names its `port` |
 | `parts.<id>.reloads` | `true` when it takes up changed code by itself. Any other part starts again after a fix |
-| `copy` | Files Git ignores that a new worktree lacks, such as `.env`. They are copied from your project's own checkout, where each has to be a real file and no link, and removed again when the product stops |
+| `copy` | Files Git ignores that a new worktree needs, such as `.env`. Real files only, no links. They are removed when the product stops |
 | `signIn` | `run`: a command that prints a token. `open`: the address to sign in at. Reviewers are told both; QualityLayer runs neither. Never write a password or token into the file |
 
-The parts start one after the other, in the order of the file. A factory with `runs: background` cannot have an environment.
+- **Ports:** each part gets its own as `PORT` and `{port}`, and every part's as `QL_PORT_<PART>` and `{port:<part>}`.
+- **Order:** the parts start one after the other, as in the file.
+- A factory with `runs: background` cannot have an environment.
 
 ## Built-in building blocks {#blocks-catalog}
 
-| Family | Component IDs |
+Each links to its folder on GitHub. [Building blocks](../factories/components.mdx) shows how to use and write one.
+
+| Family | Names |
 | --- | --- |
-| Checks (`ql/check/*`) | `project-checks`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `regression-test`, `shell`, `a11y-contrast`, `bundle-budget`, `compare-with-base`, `dead-code-check`, `docs-links`, `flake-soak`, `i18n-key-parity`, `license-compliance`, `migration-dry-run`, `openapi-breaking-diff` |
-| Reviews (`ql/review/*`) | `plan`, `security`, `independent`, `design`, `second-opinion`, `accessibility-audit`, `api-breaking`, `concurrency-and-races`, `deslop-copy`, `performance`, `prompt-injection-audit`, `sql-query-plan` |
-| Plan (`ql/plan/*`) | `backward-compat-matrix`, `blast-radius-map`, `migration-rollback`, `observability-plan`, `performance-budget`, `release-notes-preview`, `threat-matrix` |
-| Stages (`ql/stage/*`) | `plan`, `implement`, `simplify`, `checks`, `reviews`, `verify`, `docs-sync`, `triage` |
-| Blueprints (`ql/blueprint/*`) | `standard`, `delivery`, `bugfix`, `hotfix`, `security-hardening`, `migration-zero-downtime`, `data-logic-change`, `ci-flake-healer`, `version-upgrade`, `performance-fix`, `docs-and-release`, `pr-review-triage`, `continuous-pr-maintainer`, `watcher`, `quick-change`, `health-check`, `missing-tests`, `small-cleanups`, `security-review`, `browser-walkthrough`, `docs-keep-up`, `dependency-updates`, `issue-sorting`, `red-check`, `large-change` |
-| Skills (`ql/skill/*`) | `factory-authoring`, `component-authoring` |
+| [Checks](https://github.com/maxritter/qualitylayer/tree/main/factory/checks) `ql/check/*` | `project-checks`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `regression-test`, `shell`, `a11y-contrast`, `bundle-budget`, `compare-with-base`, `dead-code-check`, `docs-links`, `flake-soak`, `i18n-key-parity`, `license-compliance`, `migration-dry-run`, `openapi-breaking-diff` |
+| [Reviews](https://github.com/maxritter/qualitylayer/tree/main/factory/reviews) `ql/review/*` | `plan`, `security`, `independent`, `design`, `second-opinion`, `accessibility-audit`, `api-breaking`, `concurrency-and-races`, `deslop-copy`, `performance`, `prompt-injection-audit`, `sql-query-plan` |
+| [Plan](https://github.com/maxritter/qualitylayer/tree/main/factory/blocks/plan) `ql/plan/*` | `backward-compat-matrix`, `blast-radius-map`, `migration-rollback`, `observability-plan`, `performance-budget`, `release-notes-preview`, `threat-matrix` |
+| [Stages](https://github.com/maxritter/qualitylayer/tree/main/factory/stages) `ql/stage/*` | `plan`, `implement`, `simplify`, `checks`, `reviews`, `verify`, `docs-sync`, `triage` |
+| Blueprints `ql/blueprint/*` | [All of them, by group](../factories/index.mdx#blueprints) |
+| [Skills](https://github.com/maxritter/qualitylayer/tree/main/factory/skills) `ql/skill/*` | `factory-authoring`, `component-authoring` |
 
-A factory for a team that always runs one command names it itself: `{ use: project-checks, with: { command: "./scripts/check.sh" } }`. Every new Plan then starts with that project check, and you still approve it with the Plan.
+If your team always runs one command, name it: `{ use: project-checks, with: { command: "./scripts/check.sh" } }`. Every new Plan then starts with it.
 
-A factory can name who challenges every plan. Give each reader a worker of its own and list the reviews on the Plan stage:
+### Who challenges the Plan {#plan-reviews}
+
+Give each reader a worker of its own and list the reviews on the Plan stage:
 
 ```yaml
 x-qualitylayer:
@@ -227,7 +404,7 @@ blueprint:
       x-qualitylayer: { parallel: [plan-codex, plan-antigravity] }
 ```
 
-Each worker is a file of its own, here `workers/plan-codex/worker.md`:
+Each worker is a file, here `workers/plan-codex/worker.md`:
 
 ```md
 ---
@@ -240,26 +417,14 @@ x-qualitylayer:
 Look for what the plan misses. Change nothing.
 ```
 
-With two or three readers, each also answers the others' findings once. One that is not set up on this computer is named in the Plan, and the others count. For a single task, `qualitylayer task set planners=<agent:model>,…` names others while it is planned, or the same ones to read a changed Plan again. They read it with the same brief.
+- **Two or three readers** each answer the others' findings once.
+- **A stand-in:** `fallback: [{ agent: codex, model: gpt-6.3-astra }]` next to `pin`. It reads when the pinned agent is not set up, is signed out or stops without a verdict.
+- **Without a stand-in,** the other readers count. The Plan names everyone who did not read it, with the reason.
+- **For one task,** `qualitylayer task set planners=<agent:model>,…` names other readers, with the same brief. Naming the same ones has them read a changed Plan again.
 
-A reviewer's worker can name who stands in with `fallback: [{ agent: codex, model: gpt-6.3-astra }]`, next to its `pin`. The stand-in reads when the pinned agent is not set up, is signed out or stops without a verdict, and the review's record says why. The same holds where several read a Plan: without a stand-in, the others count. The Plan names everyone who did not read it, with the reason.
+## Two examples {#examples}
 
-## Where a stage leads {#edges}
-
-`to:` takes the name of the next stage, or a list of entries, each with a `stage`, a `when` in plain words and the `fact` that decides. `end` finishes the run. [A whole example](../factories/index.mdx#branches) shows a branch and a loop.
-
-| `fact` | Taken when |
-| --- | --- |
-| `gate.approved`, `gate.changes-requested`, `gate.skipped` | You approved, asked for changes, or that approval is set to Skip. Name the approval with `gate` |
-| `suite.passed`, `suite.failed` | Every required check of the stage's `suite` passed, or one failed |
-| `suite.incomplete` | A required check could not run. Without this entry the run takes `suite.passed` |
-| `reviews.clear`, `reviews.blocking` | No blocking finding is left, or one needs a fix |
-| `publish.done`, `publish.declined` | You let the pull request open, or left it. Name the approval with `gate` |
-| none | Always, when it is the only way without a `fact` |
-
-Several ways without a `fact` are a choice. Every stage needs a way out that somebody can take: validation refuses a `fact` the stage never reports, a choice on a stage that `when` can pass over, and stages inside a stage.
-
-## Example: thin overlay extending `ql/standard` {#example-overlay}
+### Standard with mandatory security scans {#example-overlay}
 
 ```yaml
 schemaVersion: "0.2.0"
@@ -294,7 +459,7 @@ blueprint:
     requires: "^1"
 ```
 
-## Example: multi-stage check and review loop {#example-multi-stage}
+### A checks stage that sends failures back {#example-multi-stage}
 
 ```yaml
 blueprint:
@@ -317,7 +482,28 @@ blueprint:
         memory: "off"
 ```
 
+## Keys older factories may hold {#older-keys}
+
+A factory with old keys works as before, and `qualitylayer factory validate` names them.
+
+<details>
+<summary>Keys that did nothing and are gone</summary>
+
+- **Root:** `workspace`, `jira`, `artifacts`, `category`, `permissions.unattendedMax`
+- **Triggers:** `triggers.from`, `triggers.localActivation`, `triggers.escalations`, an automation's `escalations`
+- **Pull request:** `pr.media`, `pr.requires`, `pr.autoMerge`, `pr.watch.wake`, `pr.text.skill`, `pr.text.checksSummary`, `pr.text.visuals`
+- **Stages:** `uses`, `questions`, `concurrency`, `artifacts`, `whileBuilding`, `onBlocked: handback`, gates of `kind: choice`
+- **Reviews:** `isolation`, `timeout`, `with`
+- **Checks:** `cleanup`, `localTools`
+- **Workers:** `smallChangeRole`, `subagentRole`, `permission`
+
+</details>
+
+Validation and saving refuse `networkPolicy`, `hooks`, `permissions.max` and `{tool:<name>}` in a command. They read like a protection QualityLayer does not provide. A factory saved earlier still starts.
+
+QualityLayer checks `benchmarks/` and `scorers/` folders against their schema and does not run them.
+
 <NextSteps items={[
-  { title: "Component protocol", href: "/docs/reference/component-protocol", text: "Tier 1 primitives, Tier 2 sandbox bridge, and check output format." },
-  { title: "Commands", href: "/docs/reference/commands#factories", text: "All qualitylayer factory and component subcommands." },
+  { title: "Component protocol", href: "/docs/reference/component-protocol", text: "How a check answers and what a block may draw." },
+  { title: "Commands", href: "/docs/reference/commands#factories", text: "All factory and component commands." },
 ]} />

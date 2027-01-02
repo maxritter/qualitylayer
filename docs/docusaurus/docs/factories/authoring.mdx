@@ -1,36 +1,58 @@
 ---
 title: Authoring
-description: Create factory files with your agent, say what each stop shows you, validate locally, share through Git and bind agent roles.
+description: Write and change a factory with your agent or by hand, say what its pages show, test it, and share it through Git.
 mdx:
   format: mdx
 ---
 
-import { Steps, Step, Warning, Tip, NextSteps } from "@site/src/components/kit";
+import { Flow, Steps, Step, Warning, Tip, NextSteps } from "@site/src/components/kit";
 
-A **factory file** lives at `.qualitylayer/factories/<name>/factory.yaml` inside your repository. Commit it once, and everyone who pulls the repository gets the same workflow.
+A [factory](index.mdx) lives in `.qualitylayer/factories/<name>/factory.yaml` in your repository. Commit it, and everyone who pulls gets the same workflow.
 
-## Agent-first authoring {#authoring}
+<Flow
+  label="You write a factory, check it, try it on a task and commit it"
+  nodes={[
+    { icon: "message-square", label: "Write", detail: "Ask, or copy a blueprint" },
+    { icon: "badge-check", label: "Check", detail: "Mistakes with their line" },
+    { icon: "list-todo", label: "Try", detail: "On a real task", tone: "implement" },
+    { icon: "git-pull-request", label: "Commit", detail: "Everyone gets it", tone: "verify" },
+  ]}
+/>
 
-Ask your agent to inspect the repository and draft a factory, or scaffold one with the CLI:
+## Write the YAML {#authoring}
+
+Ask your agent: *"Using QualityLayer, write a factory for this repository."* It looks at your repository and drafts one. Or start from a [blueprint](index.mdx#blueprints):
 
 ```sh
-# Extend Feature delivery (omit --template delivery for Standard)
+# Extend a blueprint: your file holds only what differs
 qualitylayer factory init delivery --mode overlay --template delivery
 
-# Full standalone copy of a built-in blueprint
+# Copy all of it: later updates to the blueprint don't reach you
 qualitylayer factory init team-delivery --mode custom --template delivery
-
-# Inspect a built-in blueprint before extending it
-qualitylayer factory inspect ql/delivery
 ```
 
-The built-in `factory-authoring` skill has your agent read the pinned schemas first, with `qualitylayer factory schema --list`.
+`qualitylayer factory inspect ql/delivery` shows a blueprint before you copy it.
 
-To improve a factory that runs, ask in plain words: *"Using QualityLayer, find out what keeps going wrong in our delivery factory, and fix it."* `factory runs delivery --problems` shows why stages went back. The agent changes a draft (`factory draft begin`), `factory plan` lists what the draft newly allows, and `factory draft save` puts it into use.
+## Validate {#validate}
 
-## Let a stage check its own work {#checks}
+```sh
+qualitylayer factory validate delivery
+```
 
-Name your commands once, then say on a stage what has to pass and who reads the result:
+Each mistake gets one line, often with the word you meant. In the App, open the factory and choose **Split** to see the file beside its drawing.
+
+## Edit a factory {#change}
+
+- **By hand:** choose **Visual**, click a stage and change its settings beside the drawing. **Definition** holds its instructions. **Save** writes the files.
+- **By asking:** write what should change below the settings. Your agent works on a draft, and the drawing marks what is New, Changed or Removed.
+
+You decide on the draft. The bar lists what it newly allows, such as a review that goes. **Show changes** lists the lines, **Use it** writes the files, **Discard…** leaves them as they were. Running tasks keep the version they started with.
+
+To improve a factory that runs, ask: *"Using QualityLayer, find out what keeps going wrong in our delivery factory, and fix it."* Your agent reads why stages went back (`factory runs delivery --problems`).
+
+## Checks inside a stage {#checks}
+
+Name your commands once. Then say what has to pass and who reads the result:
 
 ```yaml
 x-qualitylayer:
@@ -47,31 +69,15 @@ blueprint:
         rounds: 3
 ```
 
-- A failed check or a finding that blocks goes back to `implement`, here at most three times each.
-- `setup` prepares a new worktree before your agent starts in it.
-- Programs of the factory's own go into its `scripts/` folder, know-how for the agent into `skills/<name>/SKILL.md`.
+- **A failed check or a blocking finding** goes back to `implement`, here at most three times each.
+- **`setup`** prepares a new worktree before your agent starts.
+- **The factory's own programs** go into its `scripts/` folder, know-how into `skills/<name>/SKILL.md`.
 
-[The reference](../reference/factory-schema.mdx#short-form) has the whole example and every key.
+See [the whole example](../reference/factory-schema.mdx#short-form).
 
-## One factory for several repositories {#personal}
+## Page contents {#pages}
 
-A factory of your own can lie on your computer instead, in `~/.qualitylayer/factories/<name>/`. It has the same files, works in every project and reads **This computer** in **Factories**:
-
-```sh
-qualitylayer factory init delivery --personal --template delivery
-qualitylayer factory default-for project delivery   # in each repository, or once with global
-```
-
-- A repository's factory with the same name wins in that repository.
-- Its own [building blocks](components.mdx) lie in its `components/` folder. `local/` never means a repository's block there.
-- A schedule or webhook needs a repository's factory; validation says so.
-- `qualitylayer factory copy delivery` copies it into a repository, blocks included. With `--personal` it goes the other way.
-
-Copies with the same content in several repositories show as one card that names each of them.
-
-## The page at each stop {#pages}
-
-A stage with a gate stops for you, and your agent draws one page for that stop. The gate's `prompt` says what the page is for, so write it as a sentence to a person:
+At a stage with an approval, your agent draws one page for that stop. The `prompt` says what it is for, so write it to a person:
 
 ```yaml
 blueprint:
@@ -82,11 +88,11 @@ blueprint:
           prompt: Review the root cause and the fix.
 ```
 
-A stage of your own needs nothing else. A stage without a gate shows its progress, then the result it handed on: a sentence, a document, JSON as tables or a log.
+A stage without an approval shows its progress, then the result it handed on.
 
-### What a page always shows or leaves out {#page-sections}
+### Required and hidden sections {#page-sections}
 
-QualityLayer brings a standard for each page: a Plan shows the whole change in pictures, a result reads like a pull request. Your team may want something else, so every part of it is yours to change. Settle a topic when you want it every time, or never: open a stage in **Factories**, choose **Edit page**, and set it to **Always** or **Leave out**. On **Auto** the agent shows it when the change has it.
+Your agent decides what a page needs. Settle a topic when you want it every time, or never: open a stage in **Factories**, choose **Edit page**, and set **Always** or **Leave out**.
 
 | Plan | Verify |
 | --- | --- |
@@ -99,11 +105,11 @@ QualityLayer brings a standard for each page: a Plan shows the whole change in p
 | Release and way back | Different from the Plan |
 | How we know it was worth it | Before and after in numbers |
 
-**Your own sections** come below the topics. The editor writes both into one Markdown file, which you can also edit by hand: each `##` heading is a topic or a section, at most 24 of them, and the words under it tell your agent what belongs there. The agent chooses how it looks. Where your file and the standard differ, your file counts.
+Or ask: *"Using QualityLayer, always show a rollback on our Plan page."*
 
-**A page of your own from top to bottom:** say so in the words under the first heading, for example “Only these sections. Our support team reads this, so name no files and no tools.”
+Your choices are one Markdown file. Each `##` heading is a topic or a section of your own, and the words below it tell your agent what belongs there:
 
-```md
+```md title="pages/plan.md"
 # Plan
 
 Short enough to read in two minutes.
@@ -123,36 +129,56 @@ Short enough to read in two minutes.
 
 | Write | Effect |
 | --- | --- |
-| `leave out` | The page never shows it; what you need for your decision still gets one sentence |
-| `only if needed`, `only if the UI changes` | The agent may leave the section out |
-| `block: ql/plan/threat-matrix` | A [building block](components.mdx), built in or your own, says what belongs there |
-| `# Operations` | A second `#` heading groups the sections after it |
+| `leave out` | The page never shows it. What you need for your decision still gets one sentence |
+| `only if needed`, `only if the UI changes` | The agent may leave it out |
+| `block: ql/plan/threat-matrix` | A [building block](components.mdx) says what belongs there |
+| `# Operations` | Groups the sections after it |
 
-Or ask your agent: “Using QualityLayer, always show a rollback on our Plan page”. The three [example pages](https://github.com/maxritter/qualitylayer/tree/main/factory/examples/pages/) are ready to copy.
+Three [example pages](https://github.com/maxritter/qualitylayer/tree/main/factory/examples/pages/) are ready to copy.
 
-You can name sections for Plan, Implement and Verify. Those for Implement stand on the page of the next stop, because a build stage has no page of its own. Your Verify sections also go into the pull request description.
+<details>
+<summary>More about page files</summary>
 
-### Where the file lives {#page-places}
+- **Where your file and the standard differ,** your file counts. It can have up to 24 sections.
+- **For a page of your own from top to bottom,** say so under the first heading: “Only these sections. Our support team reads this, so name no files and no tools.”
+- **Sections for Implement** stand on the page of the next stop, because a build stage has no page of its own.
+- **Your Verify sections** also go into the pull request description.
+
+</details>
+
+### File location {#page-places}
 
 The first file found counts, for each stage on its own:
 
-1. The factory's file, named by its stage: `x-qualitylayer: { surface: plan, page: pages/plan.md }`. Implement's surface is `build`.
-2. `.qualitylayer/pages/plan.md`, `implement.md` or `verify.md`: every factory in this repository without a file of its own, Standard included.
-3. The same names in `~/.qualitylayer/pages/`: you, in every repository.
+1. **The factory's own:** the stage names it with `x-qualitylayer: { surface: plan, page: pages/plan.md }`. Implement's surface is `build`.
+2. **The repository's:** `.qualitylayer/pages/plan.md`, `implement.md` or `verify.md`. It holds for every factory without its own, Standard included.
+3. **Yours:** the same names in `~/.qualitylayer/pages/`, for every repository.
 
-Without a file, every topic is on Auto. A task keeps the file it started with; the next one takes your change.
+A task keeps the file it started with.
 
-### What QualityLayer adds {#page-parts}
+### Required content {#page-parts}
 
-**How it was proven** and the facts above the page come from QualityLayer's own records. The results stand on every page after the build:
+**How it was proven** and the facts above the page come from QualityLayer's records. If a page leaves a result out, it is added at the end. If a page can't be drawn, you read the same content as a plain document.
 
-- Rows a page leaves out are added at the end.
-- A page that is missing or can't be drawn never holds up a stop: you read the same content as a plain document.
-- When a file has a mistake, `qualitylayer factory validate` and the editor name the line and the fix. A task skips a shared file with a mistake for the next one in the order, and says so when it starts.
+A mistake in a page file is named with its line by `qualitylayer factory validate` and the editor. A task skips a shared file with a mistake for the next one in the order, and says so.
 
-## Let reviewers use the running product {#environment}
+## Use in all repositories {#personal}
 
-A reviewer finds more when it can use what you build. Say once how your product runs, and which review needs it:
+Keep a factory on your computer instead, in `~/.qualitylayer/factories/<name>/`:
+
+```sh
+qualitylayer factory init delivery --personal --template delivery
+qualitylayer factory default-for project delivery   # in each repository, or once with global
+```
+
+- A repository's factory with the same name wins there.
+- Its own blocks lie in its `components/` folder.
+- It can't have [triggers](triggers.mdx). Those need a repository's factory.
+- `qualitylayer factory copy delivery` copies it into a repository, with `--personal` the other way.
+
+## Running product for reviewers {#environment}
+
+A reviewer finds more when it can use what you build. Say how your product runs, and which review needs it:
 
 ```yaml
 x-qualitylayer:
@@ -183,66 +209,52 @@ x-qualitylayer:
       needs: environment
 ```
 
-- **Started once.** QualityLayer starts the parts before the reviewers and gives each one the addresses, the way to sign in and the code it runs on. After a fix, a part starts again unless it `reloads`.
-- **Ports of its own.** Each task gets free ports, so several tasks run side by side.
-- **Not up is not a failure.** When a part does not start or a tunnel is down, the review is recorded as not run, with the last lines of the log.
-- **Stopped for you.** At the end of the task, or after an hour without use, QualityLayer stops what it started. Shared parts stay.
+- **It starts once,** before the reviewers. Each gets the addresses and the way to sign in. After a fix, a part starts again unless it `reloads`.
+- **Each task has its own ports,** so several run side by side.
+- **If a part doesn't start,** the review is recorded as not run, with the last lines of the log.
+- **It stops by itself** at the end of the task, or after an hour without use. Shared parts stay.
 
-The stage's page shows where to open the product. Your agent can use it too: `qualitylayer environment up` starts it, `status` shows the addresses and the folder each part runs in, `down` stops it. A part runs in the worktree the task works in, also in another repository. To run one from a different worktree, your agent names it, once per part: `environment up --folder panel=../panel-fix`.
+The stage's page shows where to open the product. Your agent uses `qualitylayer environment up`, `status` and `down`. For a part in another worktree, it adds `--folder panel=../panel-fix`. See [all keys](../reference/factory-schema.mdx#environment).
 
-A task runs the commands its factory had when you started it. [All keys](../reference/factory-schema.mdx#environment) are in the reference.
+## Share through Git {#git-sharing}
 
-## Validate before committing {#validate}
+<Warning>Many repositories ignore `.qualitylayer/`. Then your factory never reaches anybody else.</Warning>
 
-<Steps>
-  <Step title="Check syntax and profile rules">
-
-```sh
-qualitylayer factory validate delivery
-```
-
-A typing mistake gets one line with the word you probably meant, or with the names there are. Pass `--json` for structured line-level errors and fix hints.
-
-  </Step>
-  <Step title="Open in Factories">Open the factory and choose **Split** to edit the YAML beside its Blueprint. In **Visual**, select a stage to see and change its settings in the panel beside the drawing. **Save** writes them to `factory.yaml`. Under **Definition** you edit a stage's instructions.</Step>
-  <Step title="Change it by asking">Write what should change in the field at the end of the panel; with a stage selected, it is about that stage. Your agent works beside the drawing on a draft: stages read New, Changed or Removed, and the bar lists what the draft newly allows, such as a review that goes. **Show changes** lists the lines. **Use it** writes the files, **Discard…** leaves them as they were, and running tasks keep the version they started with; their agent is told once what is new.</Step>
-  <Step title="Eject when you want full control">`qualitylayer factory eject ql/standard --as team-standard` copies the built-in blueprint into `.qualitylayer/factories/team-standard/`.</Step>
-</Steps>
-
-## Share through Git (watch `.gitignore`) {#git-sharing}
-
-<Warning>Many repositories ignore `.qualitylayer/` to keep local task state out of Git. If `.qualitylayer/*` is ignored, your factory file never reaches the repository.</Warning>
-
-Check and fix this before committing:
+Check it before you commit. `--apply` fixes `.gitignore`:
 
 ```sh
 qualitylayer factory check-ignore delivery
 qualitylayer factory check-ignore delivery --apply
 ```
 
-`--apply` updates `.gitignore` so `.qualitylayer/factories/`, `.qualitylayer/components/` and `.qualitylayer/pages/` are tracked while local runtime state stays ignored.
-
-| Path | Commit to Git? | Contains |
+| Path | Commit it? | Holds |
 | --- | --- | --- |
-| `.qualitylayer/factories/<name>/` | Yes | `factory.yaml`, stage prompts, worker briefs, scripts, skills |
-| `.qualitylayer/components/<name>/` | Yes | Shared custom building blocks |
-| `.qualitylayer/pages/` | Yes | What your pages always show or leave out, for every factory in this repository |
-| `~/.qualitylayer/projects/<id>/factories.local.json` | No (local) | Which triggers are on here, your agent roles and tool paths |
+| `.qualitylayer/factories/<name>/` | Yes | The factory |
+| `.qualitylayer/components/<name>/` | Yes | Your building blocks |
+| `.qualitylayer/pages/` | Yes | What your pages show, for every factory here |
+| `~/.qualitylayer/projects/<id>/factories.local.json` | No, it is local | Which triggers are on, your agents and tool paths |
 
-## Teammate agent roles {#agent-roles}
+## Agents per person {#agent-roles}
 
-Factory YAML names no vendor or model ID. Workers reference a role:
+A factory names a role, not a model:
 
 ```yaml
 workerDefaults:
   model: ql/role
 ```
 
-Each role runs on an agent you have installed. To choose another agent, model or effort, click the role in the factory's panel or open **Settings › Models**. It counts for every factory on your computer. So one person runs Claude Code and another Codex on the same factory file.
+Each person chooses the agent for a role in the factory's settings or in [**Settings › Models**](../reference/settings.mdx#models). One person runs Claude Code and another Codex on the same file.
 
-<Tip>Keep personal memory records, credentials and approval bypass flags out of committed factory files.</Tip>
+<Tip>Keep credentials, personal lessons and flags that skip approvals out of a file you commit.</Tip>
+
+<details>
+<summary>Full control over a built-in factory</summary>
+
+`qualitylayer factory eject ql/standard --as team-standard` copies it into `.qualitylayer/factories/team-standard/`.
+
+</details>
 
 <NextSteps items={[
-  { title: "Factory schema reference", href: "/docs/reference/factory-schema", text: "Complete OFS v0.2.0 and Profile v1 key reference." },
-  { title: "Triggers", href: "/docs/factories/triggers", text: "Get reports on your open pull requests." },
+  { title: "Factory schema", href: "/docs/reference/factory-schema", text: "Look up every key." },
+  { title: "Triggers", href: "/docs/factories/triggers", text: "Start it on a schedule or a GitHub event." },
 ]} />

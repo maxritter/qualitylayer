@@ -365,7 +365,7 @@ def factory_system(theme="light"):
         out.append(f'<circle cx="1028" cy="{ry + 23}" r="12" fill="{p["amber_soft"]}" stroke="{p["amber_stroke"]}" stroke-width="1.1"/>')
         out.append(_t(1028, ry + 28, str(i + 1), p["amber"], TextStyle(13, 700, "middle")))
         out.append(_t(1050, ry + 28, step, p["text"], TextStyle(15, 550)))
-    out.append(_t(1118, top + 312, "Agents never merge.", p["muted"], TextStyle(14, anchor="middle")))
+    out.append(_t(1118, top + 312, "Agents merge only if you allow it.", p["muted"], TextStyle(14, anchor="middle")))
 
     # What it runs on
     by, bh = 410, 200
@@ -390,7 +390,44 @@ def factory_system(theme="light"):
     return _wrap((w, h), p, "How a factory runs, from the work that comes in to the merge", "".join(out), uid)
 
 
+def triggers(theme="light"):
+    """What starts a factory without a task card: a schedule, a GitHub event or Run now."""
+    p = PALETTE[theme]
+    w, h = 1000, 276
+    uid = f"trg-{theme}"
+    out = []
+
+    def box(rect, name, line, color=None):
+        x, y, bw, bh = rect
+        out.append(_rect(rect, p["card"], color or p["line_strong"], rx=12, sw=1.3))
+        out.append(_t(x + bw / 2, y + bh / 2 - 4, name, p["text"], TextStyle(17, 650, "middle")))
+        out.append(_t(x + bw / 2, y + bh / 2 + 18, line, p["muted"], TextStyle(14, anchor="middle")))
+
+    def arrow(start, end, color="line_strong", marker="arr"):
+        (x1, y1), (x2, y2) = start, end
+        mid = (x1 + x2) / 2
+        out.append(
+            f'<path d="M {x1} {y1} C {mid} {y1} {mid} {y2} {x2 - 4} {y2}" fill="none" stroke="{p[color]}" '
+            f'stroke-width="1.6" marker-end="url(#{marker}-{uid})"/>'
+        )
+
+    starts = [("Schedule", "Fridays at 15:00"), ("GitHub event", "A label, a red check, a push"), ("Run now", "You press the button")]
+    for i, (name, line) in enumerate(starts):
+        y = 24 + i * 80
+        box((24, y, 250, 66), name, line)
+        arrow((274, y + 33), (366, 138))
+    box((366, 96, 250, 84), "Your computer looks", "Is there anything to do?", p["blue"])
+    arrow((616, 138), (716, 81), "blue", "arr-blue")
+    arrow((616, 138), (716, 195))
+    for y, word in ((92, "yes"), (196, "no")):
+        out.append(_t(660, y, word, p["muted"], TextStyle(14, 600, "middle")))
+    box((716, 48, 260, 66), "Your agent starts", "A report, a task or the work itself", p["blue"])
+    box((716, 162, 260, 66), "Nothing starts", "It costs no tokens")
+    return _wrap((w, h), p, "Three ways to start a factory", "".join(out), uid)
+
+
 FACTORY_DIAGRAMS = [
+    ("triggers", triggers),
     ("factory-stack", factory_stack),
     ("factory-blueprint", factory_blueprint),
     ("factory-cycle", factory_cycle),

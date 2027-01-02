@@ -11,9 +11,18 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 For a wish too big for one change. You approve one Plan; each part ships alone and has its own final approval.
 
-## What starts it {#starts}
+<Flow
+  label="The stages: Plan the Parts, The Parts"
+  nodes={[{"icon":"file-text","tone":"plan","label":"Plan the Parts","detail":"You approve"},{"icon":"badge-check","tone":"verify","label":"The Parts","detail":"You approve"}]}
+/>
 
-You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/large-change`.
+## Start it {#starts}
+
+Choose it in **New task** in the App, or ask your agent. It runs:
+
+```sh
+qualitylayer task start "<request>" --factory ql/large-change
+```
 
 ## What it asks you {#asks}
 
@@ -22,31 +31,26 @@ You, in **New task** or by asking your agent: `qualitylayer task start "<request
 
 ## What you get {#get}
 
-Every part shipped.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: Plan the Parts, The Parts"
-  nodes={[{"icon":"file-text","tone":"plan","label":"Plan the Parts","detail":"You approve"},{"icon":"badge-check","tone":"verify","label":"The Parts","detail":"You approve"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
 | Plan the Parts | The parts on the Board, and the Plan that names them. |
 | The Parts | Every part shipped. |
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-large-change/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-large-change --template large-change --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-large-change/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/large-change).
+
 - **What each stage does:** `stages/parts.md`, `stages/plan.md`
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

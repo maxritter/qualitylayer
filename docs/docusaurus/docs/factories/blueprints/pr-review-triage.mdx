@@ -11,9 +11,18 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 For a pull request someone else wrote. You get draft comments on its lines, ready to copy. None of its code runs, and nothing is posted.
 
-## What starts it {#starts}
+<Flow
+  label="The stages: Read Diff & Context, Scans, Reviews, Draft Inline Findings"
+  nodes={[{"icon":"search","label":"Read Diff & Context"},{"icon":"square-terminal","tone":"verify","label":"Scans"},{"icon":"shield-check","tone":"verify","label":"Reviews"},{"icon":"search","label":"Draft Inline Findings","detail":"You approve"}]}
+/>
 
-You name a pull request under **+ New › Review**, or ask your agent: `qualitylayer task start "<pull request link>" --factory ql/pr-review-triage`.
+## Start it {#starts}
+
+Choose **+ New › Review** in the App and name a pull request, or ask your agent. It runs:
+
+```sh
+qualitylayer task start "<pull request link>" --factory ql/pr-review-triage
+```
 
 ## What it asks you {#asks}
 
@@ -21,36 +30,31 @@ You name a pull request under **+ New › Review**, or ask your agent: `qualityl
 
 ## What you get {#get}
 
-Inline comments anchored to file and line, and one short summary comment, all as drafts.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: Read Diff & Context, Scans, Reviews, Draft Inline Findings"
-  nodes={[{"icon":"search","label":"Read Diff & Context"},{"icon":"square-terminal","tone":"verify","label":"Scans"},{"icon":"shield-check","tone":"verify","label":"Reviews"},{"icon":"search","label":"Draft Inline Findings","detail":"You approve"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
 | Read Diff & Context | A review brief with intent, touched areas, risky files and what the reviews must look at. |
 | Scans | What the scanners found in the files the pull request changes. |
 | Reviews | Verified findings with file, line, severity and a concrete failing example. |
 | Draft Inline Findings | Inline comments anchored to file and line, and one short summary comment, all as drafts. |
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-pr-review-triage/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-pr-review-triage --template pr-review-triage --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-pr-review-triage/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/pr-review-triage).
+
 - **What each stage does:** `stages/checks.md`, `stages/findings.md`, `stages/reviews.md`, `stages/triage.md`
-- **Checks:** `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `docs-links`
-- **Reviews:** `code`, `api-breaking`, `performance`, `second-opinion`
+- **[Checks](../../reference/factory-schema.mdx#blocks-catalog):** `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `docs-links`
+- **[Reviews](../../reference/factory-schema.mdx#blocks-catalog):** `code`, `api-breaking`, `performance`, `second-opinion`
 - **Settings for one task:** Second opinion, Performance review
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

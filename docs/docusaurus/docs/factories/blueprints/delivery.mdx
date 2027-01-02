@@ -11,9 +11,18 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change.
 
-## What starts it {#starts}
+<Flow
+  label="The stages: Plan, Implement, Simplify, Pre-PR Checks, Parallel Reviews, Verify & PR"
+  nodes={[{"icon":"file-text","tone":"plan","label":"Plan","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Implement"},{"icon":"search","label":"Simplify"},{"icon":"square-terminal","tone":"verify","label":"Pre-PR Checks"},{"icon":"shield-check","tone":"verify","label":"Parallel Reviews"},{"icon":"badge-check","tone":"verify","label":"Verify & PR","detail":"You approve"}]}
+/>
 
-You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/delivery`.
+## Start it {#starts}
+
+Choose it in **New task** in the App, or ask your agent. It runs:
+
+```sh
+qualitylayer task start "<request>" --factory ql/delivery
+```
 
 ## What it asks you {#asks}
 
@@ -23,38 +32,33 @@ You, in **New task** or by asking your agent: `qualitylayer task start "<request
 
 ## What you get {#get}
 
-Proof of each Done means point on the final tree and the drafted pull request.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: Plan, Implement, Simplify, Pre-PR Checks, Parallel Reviews, Verify & PR"
-  nodes={[{"icon":"file-text","tone":"plan","label":"Plan","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Implement"},{"icon":"search","label":"Simplify"},{"icon":"square-terminal","tone":"verify","label":"Pre-PR Checks"},{"icon":"shield-check","tone":"verify","label":"Parallel Reviews"},{"icon":"badge-check","tone":"verify","label":"Verify & PR","detail":"You approve"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
-| Plan | The agreement with Done means, the page the person decides on, and the project checks. |
+| Plan | The agreement with Done means, the page you decide on, and the project checks. |
 | Implement | Built change in the task workspace with passing local checks. |
 | Simplify | Diff-scoped cleanup without changing behavior. |
-| Pre-PR Checks | Recorded deterministic check results on this exact tree. |
+| Pre-PR Checks | Recorded check results on the final code. |
 | Parallel Reviews | Verified findings with file, line, and disposition. |
-| Verify & PR | Proof of each Done means point on the final tree and the drafted pull request. |
+| Verify & PR | Proof of each Done means point on the final code and the drafted pull request. |
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-delivery/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-delivery --template delivery --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-delivery/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/delivery).
+
 - **What each stage does:** `stages/checks.md`, `stages/implement.md`, `stages/plan.md`, `stages/reviews.md`, `stages/simplify.md`, `stages/verify.md`
-- **Checks:** `project-checks`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`
-- **Reviews:** `code`, `security`, `adversarial`, `second-opinion`
+- **[Checks](../../reference/factory-schema.mdx#blocks-catalog):** `project-checks`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`
+- **[Reviews](../../reference/factory-schema.mdx#blocks-catalog):** `code`, `security`, `adversarial`, `second-opinion`
 - **Settings for one task:** Approval cadence, Extra second opinion, Security scans, Risky change
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

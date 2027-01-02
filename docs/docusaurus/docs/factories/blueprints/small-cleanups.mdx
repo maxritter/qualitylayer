@@ -11,9 +11,18 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 Makes one small cleanup, such as unused code or an outdated call, and proves that nothing else changed.
 
-## What starts it {#starts}
+<Flow
+  label="The stages: Pick One, Clean Up, Result"
+  nodes={[{"icon":"search","label":"Pick One"},{"icon":"code-xml","tone":"implement","label":"Clean Up"},{"icon":"badge-check","tone":"verify","label":"Result","detail":"You approve"}]}
+/>
 
-You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/small-cleanups`.
+## Start it {#starts}
+
+Choose it in **New task** in the App, or ask your agent. It runs:
+
+```sh
+qualitylayer task start "<request>" --factory ql/small-cleanups
+```
 
 ## What it asks you {#asks}
 
@@ -22,16 +31,9 @@ You, in **New task** or by asking your agent: `qualitylayer task start "<request
 
 ## What you get {#get}
 
-One small change, or nothing to do.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: Pick One, Clean Up, Result"
-  nodes={[{"icon":"search","label":"Pick One"},{"icon":"code-xml","tone":"implement","label":"Clean Up"},{"icon":"badge-check","tone":"verify","label":"Result","detail":"You approve"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
 | Pick One | The one cleanup that is most certain, and what shows that nothing uses it, or that there is none. |
 | Clean Up | The cleanup, with the same behaviour before and after. |
@@ -39,18 +41,20 @@ One small change, or nothing to do.
 
 When there is nothing to do, it says so and changes nothing.
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-small-cleanups/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-small-cleanups --template small-cleanups --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-small-cleanups/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/small-cleanups).
+
 - **What each stage does:** `stages/clean.md`, `stages/look.md`, `stages/verify.md`
-- **Checks:** `project-checks`
+- **[Checks](../../reference/factory-schema.mdx#blocks-catalog):** `project-checks`
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

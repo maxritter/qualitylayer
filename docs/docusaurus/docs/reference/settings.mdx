@@ -1,6 +1,6 @@
 ---
 title: Settings
-description: Configure your workflow, agents, models, sessions, usage and updates.
+description: Look up every setting of the App - approvals, reviews, agents, models, sessions, usage and licence - with its choices and default.
 mdx:
   format: mdx
 ---
@@ -11,7 +11,16 @@ Open **Settings** with the gear at the bottom of the sidebar. **Find a setting**
 
 <Screenshot name="settings" alt="Settings › General: Default for new tasks, Repository overrides, Offer QualityLayer, Your instructions, where you answer and approve, and Panel in Herdr" />
 
-<Tip>Your agent can change almost any setting for you, or run `qualitylayer settings set <key> <value>` yourself. A few stay in the App; the [command reference](commands.mdx#commands-by-group) names them. An unknown key or value is refused with the reason.</Tip>
+<Tip>Or tell your agent what to change. By command, it is `qualitylayer settings set <key> <value>`. [Some need your own words](commands.mdx#settings-with-your-words).</Tip>
+
+| You want to | Go to |
+| --- | --- |
+| Approve less, or review more | [Standard's defaults](#standard-defaults) |
+| Tell every agent the same thing | [Your instructions](#instructions) |
+| Keep permission prompts | [Agents](#defaults) |
+| Choose models | [Models](#models) |
+| See plan limits and cost | [Usage](#usage) |
+| Enter a licence key | [Licence](#licence) |
 
 <a id="workflow"></a>
 
@@ -19,47 +28,47 @@ Open **Settings** with the gear at the bottom of the sidebar. **Find a setting**
 
 | Setting | Choices |
 | --- | --- |
-| **Default for new tasks** | **Standard** (default), another built-in task factory or [one of yours](../factories/authoring.mdx#personal). **New task** still lets you pick another one, and automations are not affected. **Customize Standard defaults** opens Standard's own settings |
-| **Repository overrides** | **Add override** pins a repository to a built-in factory, one of yours or one of its own. It keeps that factory when the default changes; **Follow default** removes the pin |
-| **Offer QualityLayer** | On (default): your agent asks once when you ask it to plan without naming QualityLayer |
-| [Your instructions](#instructions) | Standing instructions for every task |
-| **Answer questions in** · **Approve in** | **In the App** or **In my own agent**. Only the place you set asks; when your agent's session has ended, the App takes over ([guide](../work-in-your-agent.mdx#where)) |
-| **Panel in Herdr** | On (default): [Herdr Desktop](https://herdr.dev/) gets QualityLayer's side panel ([guide](../work-in-your-agent.mdx#herdr)) |
+| **Default for new tasks** | **Standard** (default), another built-in [factory](../factories/index.mdx) or [one of yours](../factories/authoring.mdx#personal). **New task** still lets you pick another |
+| **Repository overrides** | **Add override** gives one repository its own default. **Follow default** removes it |
+| **Offer QualityLayer** | On (default): your agent asks once when you want a plan without naming QualityLayer |
+| [Your instructions](#instructions) | What every agent should know for every task |
+| **Answer questions in** · **Approve in** | **In the App** or **In my own agent** ([guide](../work-in-your-agent.mdx#where)) |
+| **Panel in Herdr** | On (default): a side panel in [Herdr Desktop](../work-in-your-agent.mdx#herdr) |
 | [Dependency advisories](#security-scans) | **osv.dev** (default) or **Local copy** |
 
 ### Standard's defaults {#standard-defaults}
 
-These live in the Standard factory; **Customize Standard defaults** opens them. They count on this computer, for every repository or only for one you pick there. **Reset** takes a change back.
+**Customize Standard defaults** opens these. They count for every repository, or only for one you pick there. **Reset** takes a change back.
 
 | Setting | Choices |
 | --- | --- |
-| **Your approval** in Plan and in Verify | **Ask me** (default) or **Skip**. New tasks take them; open tasks keep what they started with. For one task, tell your agent: "no approval for the plan", or "switch off the approvals" for both |
-| **Session** | **Same session** (default) builds where the Plan was written. **Fresh session** starts a new one with the Builder’s model and effort; in your own agent you get a prompt to paste there. **Approve Plan ▾** changes it for one task |
+| **Your approval**, in Plan and in Verify | **Ask me** (default) or **Skip** |
+| **Session** | **Same session** (default) builds where the Plan was written. **Fresh session** starts a new one with the Builder's model |
 | [Independent review](#independent-review) | **Off**, **Auto** (default) or **Always** |
-| [Second opinion](#second-opinion) | **Off** (default), **Auto** or **Always**; needs a second coding agent |
-| [Security scans](#security-scans) | **Off**, **Auto** (default) or **Always**; each scan and the SonarQube report can be switched off on its own |
+| [Second opinion](#second-opinion) | **Off** (default), **Auto** or **Always**. Needs a second coding agent |
+| [Security scans](#security-scans) | **Off**, **Auto** (default) or **Always**. Each scan can be switched off on its own |
 | **Pull request** | Opens **Ready for review** (default) or as a **Draft** |
 
-What each approval asks of you:
+New tasks take them; open tasks keep what they started with. Auto and Always start extra agent runs.
 
-| Setting | The Plan | The result in Verify |
+**When you skip an approval:**
+
+| Setting | The Plan | The result |
 | --- | --- | --- |
 | Both on **Ask me** | You approve it | You approve it |
 | Plan on **Skip** | Approved for you; the build starts | You approve it |
-| Verify on **Skip** | Also approved for you | Your agents work to the end without stopping; you still review it |
-| "Switch off the approvals", for one task | Also approved for you | The task finishes by itself when everything is proven and nothing stays open; anything open still comes to you |
+| Verify on **Skip** | Also approved for you | Agents work to the end without stopping. You still review it |
+| You tell your agent "switch off the approvals", for one task | Also approved for you | The task finishes by itself when everything is proven. Anything open still comes to you |
 
 Commits, pushes and pull requests always wait until you ask for them.
 
-The panel names the agent, model and effort of each role; a change there counts for every factory, as in [Models](#models). Auto and Always start extra agent runs.
-
 ### Your instructions {#instructions}
 
-Write up to 12,000 characters in `~/.qualitylayer/instructions.md`. Agents, helpers and reviewers read it at every step. A heading such as `## Plan` or `## Verify` limits the lines under it to that step. Instructions cannot approve anything.
+Agents, helpers and reviewers read `~/.qualitylayer/instructions.md` at every step. Write up to 12,000 characters. Lines under a heading such as `## Verify` count for that step only. Instructions can't approve anything.
 
 #### Step checks {#step-checks}
 
-A checkbox under a step's heading is a step check. The agent does it, then records it done, or skipped with a reason.
+A checkbox under a step is a check your agent has to do:
 
 ```md
 ## Verify
@@ -70,200 +79,202 @@ A checkbox under a step's heading is a step check. The agent does it, then recor
 
 | Line | What happens |
 | --- | --- |
-| `- [ ] run: …` under Implement or Verify | A project check: the Plan names it, approving the Plan covers running it, and [Verify](../steps/verify.mdx) records the result |
-| `- [ ]` with other words | The agent does it its own way (a skill, an MCP tool or by hand) and records a note |
+| `- [ ] run: …` under Implement or Verify | It becomes a project check. The Plan names it, and [Verify](../steps/verify.mdx) records the result |
+| `- [ ]` with other words | The agent does it its own way and records a note, or why it skipped it |
 | `-` a plain bullet | Guidance only |
 
-Add one in **Your instructions** › **Steps**, ask your agent ("Add a Wiz scan to Verify's step checks"), or run `qualitylayer instructions add verify "<line>"`. A task keeps the checks it started with. Commands use the logins already on your computer.
+To add one, ask your agent, use **Your instructions › Steps**, or run `qualitylayer instructions add verify "<line>"`. A task keeps the checks it started with. Commands use the logins on your computer.
 
 ### Independent review {#independent-review}
 
-A fresh agent that did not write the code checks each result you approved in [Verify](../steps/verify.mdx).
+A fresh agent that did not write the code tries each result you approved.
 
-- **Auto** (default): reviews a change of more than 8 files or 400 lines, and any that touches a sensitive place such as sign-in, secrets, billing, CI or an agent's own rules. For the rest your agent's recorded checks prove each result, and the review reads **Not needed**.
-- **Always**: every change.
-- **Off**: Verify shows the review as **Not run · off in Settings**.
+- **Auto** (default): changes of more than 8 files or 400 lines, and any that touch sign-in, secrets, billing, CI or an agent's own rules.
+- **Always:** every change.
+- **Off:** Verify shows **Not run · off in Settings**.
 
-With an agent's `helpers` model set to `session` ([Models](#models)), the lead session reviews its own work. Verify says so, and a result then needs a command or a picture that proves it.
+With an agent's [`helpers` model](#models) set to `session`, the lead session reviews its own work. Verify says so, and each result then needs a command or a picture as proof.
 
 ### Second opinion {#second-opinion}
 
-Another installed agent reads the work without editing files.
+An agent of another model family reads the work, so GPT reviews Claude and Claude reviews GPT. It changes nothing.
 
-- **Off** (default): only for a task that asks, with `+second-opinion`.
-- **Auto**: Plans and changes that touch sign-in, secrets, outside input or another sensitive place.
-- **Always**: every Plan and every change.
+- **Off** (default): only when you ask, with `+second-opinion`.
+- **Auto:** Plans and changes that touch sign-in, secrets, outside input or another sensitive place.
+- **Always:** every Plan and every change.
 
-The reviewer is the first agent here from another model family, so GPT reviews Claude and Claude reviews GPT. To pick the agent, model and effort yourself, use **Second opinion** in [Models](#models) or run `qualitylayer settings set secondOpinion.reviewers.claude-code '{"agent":"codex","model":"gpt-6.3-astra","effort":"high"}'`; if that agent is not installed or signed in, the default reviews.
+Choose the agent, model and effort under **Second opinion** in [Models](#models). Otherwise the first fitting agent reads it.
 
-<Note>For a feature or a bug, **New task** also offers up to two extra planners: installed agents other than the one that plans (`--planners agent:model[:effort],…` by command). They review its Plan in place of the second opinion, even with **Second opinion** Off; two answer each other in a second round. Each review round is an extra paid planning run.</Note>
+<Note>For a feature or bug, **New task** also offers up to two extra planners. They review the Plan instead of the second opinion, and answer each other once. Each round is an extra paid run.</Note>
 
 <details>
 <summary>How the default reviewer is picked</summary>
 
-- Pi, Oh My Pi and OpenCode count by the model they run; Cursor's Auto never counts as another family.
-- Agents that enforce read-only come first: Claude Code, Codex, Grok, Pi, Oh My Pi, OpenCode, then GitHub Copilot. Cursor and Antigravity follow and review a disposable copy.
-- When every agent here runs the same family, a fresh session reviews on its agent's second-opinion model. **Second opinion** above the Plan names who read it.
+- **Agents that enforce read-only** come first: Claude Code, Codex, Grok, Pi, Oh My Pi, OpenCode, then GitHub Copilot. Cursor and Antigravity follow and review a copy.
+- **Pi, Oh My Pi and OpenCode** count by the model they run. Cursor's Auto never counts as another family.
+- **All agents run the same family?** A fresh session reviews on its agent's second-opinion model. **Second opinion** above the Plan names who read it.
+- **The agent you picked is not installed or signed in?** The default reviews.
+- **By command:** `qualitylayer settings set secondOpinion.reviewers.claude-code '{"agent":"codex","model":"gpt-6.3-astra","effort":"high"}'`. Extra planners: `--planners agent:model[:effort],…`.
 
 </details>
 
 ### Security scans {#security-scans}
 
-Scans run on your computer and cost no model tokens.
+They run on your computer and cost no model tokens ([what they read](code-health.mdx#security-scans)).
 
-| Security scans | What runs |
-| --- | --- |
-| **Auto** (default) | In Verify, on the changed files only: [Betterleaks](https://github.com/betterleaks/betterleaks) for secrets, [OSV-Scanner](https://github.com/google/osv-scanner) when a lockfile changes, [zizmor](https://github.com/zizmorcore/zizmor) when `.github/workflows/` changes, [OpenGrep](https://github.com/opengrep/opengrep) on code |
-| **Always** | The same, plus a secrets scan of the files edited in each turn |
-| **Off** | No scans, unless you ask for them in the task or its factory does |
+- **Auto** (default): at Verify, on the changed files.
+- **Always:** also a scan for secrets in the files edited in each turn.
+- **Off:** only when you or the task's factory asks for them.
 
-**Dependency advisories** has two choices ([Code health](code-health.mdx#security-scans)):
+**Dependency advisories:**
 
-- **osv.dev** sends the names and versions of a changed lockfile's packages to Google's open vulnerability database. Your code stays here.
-- **Local copy** downloads that database from Google when a project first needs it (about 250 MB for npm and PyPI) and keeps it up to date. Your package names stay here too.
+- **osv.dev** gets the names and versions of a changed lockfile's packages. Your code stays here.
+- **Local copy** downloads that database from Google when it is first needed, about 250 MB. Your package names stay here too.
 
 ## Agents {#defaults}
 
-**On this computer** lists each agent with its version, sign-in, integration and a **Use** switch. A problem shows **Repair**, **Out of date** or **Not installed**; **Install…** opens the vendor's page. **Models** in the row opens that agent's [model settings](#models).
+**On this computer** lists each agent with its version, its sign-in and a **Use** switch. **Repair** fixes its connection. **Install…** opens the vendor's page.
 
-<span id="permissions"></span>
+<span id="permissions"></span>**Permission prompts** counts for all agents:
 
-**Permission prompts** applies to all agents. **Run without prompts** is the default on a new install; with **Keep their prompts**, each agent asks as its own settings say, and the permission settings QualityLayer put into Claude Code and Codex are taken out. Your own settings there stay.
+- **Run without prompts** is the default on a new install.
+- **Keep their prompts:** each agent asks as its own settings say. QualityLayer takes back the permission settings it put into Claude Code and Codex.
 
-| **⋯ › Edit launch…** | What it changes |
+Under **⋯ › Edit launch…** you change one agent:
+
+| Setting | What it changes |
 | --- | --- |
-| **Command** | The program's absolute path. A `QUALITYLAYER_CODEX_BIN`-style variable wins over it |
-| **Extra arguments** | Added to every session the App starts; ones that switch off permission checks are refused |
+| **Command** | The program's full path. A variable such as `QUALITYLAYER_CODEX_BIN` wins over it |
+| **Extra arguments** | Added to every session the App starts. Ones that switch off permission checks are refused |
 | **Config folder** | Where the agent keeps its settings |
-| **Default effort** | High for Plan, Medium for Implement; a choice saved here sets both. A per-task choice wins |
-| **Default permission mode** | Follows **Permission prompts**; a mode saved here wins for the sessions QualityLayer starts ([modes](../agents/native.mdx#permission-modes)) |
+| **Default effort** | High for Plan, Medium for Implement. A choice here sets both |
+| **Default permission mode** | One of its [modes](../agents/native.mdx#permission-modes), for sessions QualityLayer starts |
 
-**Another agent** starts any other program: enter its name or path in **Program** and optional flags in **Arguments**. **Terminal › Shell** sets the shell a plain terminal opens. You change the programs, their arguments and the permission mode here, or your agent does with [your own words](commands.mdx#settings-with-your-words).
+**Another agent** starts any other program by its name or path. **Terminal › Shell** sets the shell of a plain terminal.
 
 ### What setup sets {#what-setup-sets}
 
-Setup adds each of these only when it is missing. Your own values stay, and `qualitylayer uninstall` takes back only what it set.
+Setup adds these only when they are missing. `qualitylayer uninstall` takes back only what it set.
 
 | Agent | Settings |
 | --- | --- |
-| **Claude Code** permissions | Bypass without its confirmation screen, unless you chose **Keep their prompts**. Native and managed policies still win |
+| **Claude Code** permissions | Bypass without its confirmation screen, unless you chose **Keep their prompts**. Managed policies still win |
 | **Claude Code** git | No attribution in commits or pull requests; no built-in git instructions |
 | **Claude Code** display | Concise replies, thinking summaries, reduced motion, flicker-free screen |
-| **Claude Code** tools | Task tools, tool search, task reminders, memory consolidation where available, High effort; a Stop hook can keep a turn going at most 3 times in a row |
-| **Codex** | Full access, unless you chose **Keep their prompts** or set a permission policy; High effort for the session and subagents; the model's largest context window; its question picker |
+| **Claude Code** tools | Task tools, tool search, task reminders, memory consolidation where available, High effort. A Stop hook can keep a turn going at most 3 times in a row |
+| **Codex** | Full access, unless you chose **Keep their prompts** or set a policy. High effort for the session and subagents, the model's largest context window, its question picker |
 | **Grok** | Questions wait for your answer instead of expiring after 30 minutes |
 
 ## Models {#models}
 
-Pick an **Agent** to see its models. Under **Machine role defaults**, each row says which agent it **Runs on**. To give a role to Codex, for example, select **Codex** and press **Use Codex for this role**.
+Pick an **Agent** to see its models. To give a role to another agent, select it and press **Use … for this role**.
 
 | Role | What it does |
 | --- | --- |
-| **Planner** | Reads your request and writes the Plan. Choose a model and effort |
-| **Builder** | Leads full builds and fixes. Choose a model and effort |
+| **Planner** | Writes the Plan |
+| **Builder** | Leads builds and fixes |
 | **Reviewer** | Runs independent and security reviews |
 | **Fast** | Handles small changes and quick checks |
 
-**Reset to recommended** restores the selected agent’s role defaults. **Second opinion** picks who reviews the selected agent’s work: **Automatic**, or an agent with its model and effort. **New standalone artifacts** can **Follow Planner** or use an agent you choose. Expand the agent’s model list to search or add a model.
+**Second opinion** picks who reviews the selected agent's work. **New standalone artifacts** follow the Planner, or use an agent you choose. **Reset to recommended** takes the changes back.
 
-Set these defaults with `qualitylayer settings set <key> <value>`. Replace `<agent>` with the agent’s ID, for example `codex`. The page shows the command for each saved override.
+A few are set by command only. Replace `<agent>` with an ID such as `codex`:
 
 | Key | Value |
 | --- | --- |
-| `models.<agent>.helpers` | Model for helpers. Use `session` to keep the work in the lead session |
+| `models.<agent>.helpers` | Model for helpers. `session` keeps the work in the lead session |
 | `implement.defaults.<agent>.subagents` | Model for build subagents in Claude Code or Codex |
-| `models.<agent>.design` | Design review model |
-| `secondOpinion.reviewers.<agent>` | [Agent, model and effort for a second opinion](#second-opinion), keyed by the agent whose work it reviews |
+| `models.<agent>.design` | Model for design reviews |
+| `secondOpinion.reviewers.<agent>` | [Who reviews](#second-opinion) this agent's work |
 
-For example, `qualitylayer settings set implement.defaults.codex.subagents gpt-6.2-sol` sets the model for Codex build subagents, and `qualitylayer settings set models.codex.design gpt-6.3-astra` the one for design reviews.
+For example: `qualitylayer settings set implement.defaults.codex.subagents gpt-6.2-sol`.
 
 ## Sessions {#sessions}
 
-**Running now** lists the running agents; **Stop N idle** stops the idle ones, which keep their conversation.
+**Running now** lists the running agents. **Stop N idle** stops the idle ones, which keep their conversation.
 
 | Setting | Choices |
 | --- | --- |
-| **Stop agents that sit idle** | Never, 2 h, 8 h (default) or a day. Never one with an open question, approval, turn or helper |
+| **Stop agents that sit idle** | Never, 2 h, 8 h (default) or a day. Never one that waits for you or still works |
 | **Who can type in a session** | **The App and its browsers** (default), or also other paired browsers |
 | **When you quit the App** | **Agents keep running** (default) or **Stop agents** |
-| **Keep the computer awake while an agent works** | On (default) or off; only on a Mac. It may sleep again when no agent works. A closed lid still puts it to sleep |
+| **Keep the computer awake while an agent works** | On (default) or off, only on a Mac. A closed lid still puts it to sleep |
 
 ## Machines {#machines}
 
-Work on another Linux or macOS computer, or a dev container, over ssh ([guide](../machines.mdx)). **Add machine** installs QualityLayer there and activates your licence key. The sidebar's head then switches between **This computer** and each machine.
-
-A machine that is down says why and offers the fix: **Try now**, **Pair again** or **Trust new key**. **Remove…** also takes QualityLayer's key off it; tick **Also release its licence** to free the activation.
+[Other computers and dev containers](../machines.mdx) you work on over ssh. **Add machine** installs QualityLayer there and activates your licence key. One that is down says why and offers the fix. **Remove…** also takes QualityLayer's key off it; tick **Also release its licence** to free it.
 
 ## Memory {#memory}
+
+Lessons your agents [save and reuse](../memory.mdx).
 
 | Setting | What it does |
 | --- | --- |
 | **Remember useful lessons** | Saves new lessons |
 | **Lessons in every session** | Gives them to your agents |
-| **Saved memories** | Search, pin or retire lessons, including **Yours**, the lessons about you |
-| **Share through Git** | Exports eligible lessons for your next commit, for the projects you pick under **Manage projects**. Personal lessons stay local |
-| **Lessons from removed projects** | Appears when a project's folder is gone, and moves its lessons to a current project |
-
-See how agents [save and reuse lessons](../memory.mdx).
+| **Saved memories** | Search, pin or retire them, also **Yours**, the ones about you |
+| **Share through Git** | Exports lessons for your next commit, for projects you pick under **Manage projects** |
+| **Lessons from removed projects** | Appears when a project's folder is gone, and moves its lessons |
 
 ## Git and editor {#git-and-editor}
 
-QualityLayer never commits on its own. Verify always reads `git diff <base>...HEAD`, your working tree and untracked files.
-
 | Setting | What it does |
 | --- | --- |
-| **Tools** | Whether Git and the GitHub CLI (`gh`) are signed in; pull requests need `gh` |
-| **Open files and folders in** | VS Code, Cursor, Zed, Finder, Terminal or a **Custom editor** (program and arguments; the path goes last) |
-| **Watch pull requests** | On (default): a failing check or [gate](../steps/pull-request.mdx#gates), a change request or a conflict wakes the task's agent, up to 3 times a day per pull request. New comments can wake it 2 more times. It commits a fix; you push it. Nothing wakes it with less than 10 % of your plan left |
+| **Tools** | Whether Git and the GitHub CLI (`gh`) are signed in. Pull requests need `gh` |
+| **Open files and folders in** | VS Code, Cursor, Zed, Finder, Terminal or a **Custom editor** |
+| **Watch pull requests** | On (default): a failing check or [gate](../steps/pull-request.mdx#gates), a change request or a conflict wakes the task's agent. It commits a fix, and you push it |
+
+It wakes an agent up to 3 times a day per pull request, and 2 more times for new comments. With less than 10 % of your plan left, nothing wakes it.
 
 ## Sharing {#sharing}
 
-**Your links** lists every [link](../artifacts.mdx#share) that still works. **ShipStatic key** is optional: with it you can delete new links and choose how long they work.
+**Your links** lists every [link](../artifacts.mdx#share) that still works. With your own **ShipStatic key** you can delete new links and choose how long they work.
 
 <span id="automations"></span>
 
 ## Webhooks {#webhooks}
 
-Send task events to a URL or a command. See [Automations](../automations.mdx).
+Send task events to a URL or a command ([Automations](../automations.mdx)).
 
 ## Notifications {#notifications}
 
-**Tell me when a task needs me**: a question, approval or stopped agent raises a system notification that brings you to the task. An approval waits until your agent has drawn its page, ten minutes at most. **Play a sound with it** (on by default) adds a sound, never while you type.
+**Tell me when a task needs me** raises a system notification for a question, an approval or a stopped agent. An approval waits up to ten minutes for its page. **Play a sound with it** is on by default and stays silent while you type.
 
 ## Appearance {#appearance}
 
 | Setting | Choices |
 | --- | --- |
-| **Mode** | **System**, **Light** or **Dark**. Each mode keeps its own theme |
-| **Theme** | 56 themes; **Graphite** (dark) and **Daylight** (light) are the defaults. **Create** your own, **Import** a QualityLayer or VS Code theme file (up to 1 MiB), or **Export** yours |
-| **Text size** | 90 %, 100 % (default), 115 % or 130 %. ⌘+ / ⌘− resize, ⌘0 resets (Ctrl on Windows and Linux). A browser tab uses its own zoom |
-| **Font** | Geist (default), System or Atkinson Hyperlegible. Code and the terminal keep their own fonts |
+| **Mode** | **System**, **Light** or **Dark** |
+| **Theme** | 56 themes, one for each mode. **Create** your own, or **Import** one from QualityLayer or VS Code (up to 1 MiB) |
+| **Text size** | 90 %, 100 % (default), 115 % or 130 %. ⌘+ and ⌘− resize, ⌘0 resets |
+| **Font** | Geist (default), System or Atkinson Hyperlegible |
 | **Animations** | **Follow system** (default), **Full** or **Reduced** |
-| **Show agent sessions as** | **Terminal** (default) or **Conversation**, for new sessions |
+| **Show agent sessions as** | **Terminal** (default) or **Conversation** |
 | **Task rows** | Detailed, Two lines or One line |
-| **Agent terminal** | **Font size** and **Colours**; **More terminal settings** holds font, weight, spacing, cursor and scrollback |
+| **Agent terminal** | **Font size**, **Colours** and, under **More terminal settings**, the rest |
 
-**Messages while working** sits in a session's **Agent controls**: **Steer at next step** (default) or **Queue until the turn ends**.
+**Messages while working** is in a session's **Agent controls**: **Steer at next step** (default) or **Queue until the turn ends**.
 
 ## Usage {#usage}
 
 | Setting | Choices |
 | --- | --- |
-| **Plan limits** | What is left of each agent's reported windows (Claude Code, Antigravity, Codex, GitHub Copilot), refreshed every five minutes |
-| **Resume when a limit resets** | On (default): a build stopped by a limit continues when the window resets, unless someone typed since. **Cancel resume** in the task's agent status stops it |
-| **Subscription percentages** | **Used** (default) or **Remaining**, across the App and the macOS menu bar |
-| **Show usage in the menu bar** | On (default). **Menu bar readings** picks which windows show |
-| **Daily total** | Off (default), **API spend ($)** for metered use, or **All usage at API prices ($)** to value subscriptions too |
+| **Plan limits** | What is left for Claude Code, Codex, Antigravity and GitHub Copilot, every five minutes |
+| **Resume when a limit resets** | On (default): a build stopped by a limit goes on then, unless someone typed since. **Cancel resume** in the task stops it |
+| **Subscription percentages** | **Used** (default) or **Remaining** |
+| **Show usage in the menu bar** | On (default). **Menu bar readings** picks which |
+| **Daily total** | Off (default), **API spend ($)**, or **All usage at API prices ($)** with subscriptions too |
 
-**What your agents used** charts daily usage by agent and model for 7 days, 30 days or this month. Cursor needs a [CSV import](commands.mdx#commands-by-group). API-price value is a comparison, not your bill.
+**What your agents used** charts each day by agent and model. Cursor needs a [CSV import](commands.mdx#commands-by-group). API prices are for comparison; they are not your bill.
 
 ## Licence {#licence}
 
-Your plan or trial, and **Open billing account**. The trial has everything for 14 days, once per computer, without a card. To use a key you [bought](https://qualitylayer.dev/pricing), choose **Enter key…** and paste it; Setup has the same field.
+The trial has everything for 14 days, once per computer, without a card. To use a key you [bought](https://qualitylayer.dev/pricing), choose **Enter key…** and paste it.
 
-- **From a terminal:** `qualitylayer licence activate <key>`. On Windows before the command is on your path, run `& "$env:LOCALAPPDATA\QualityLayer\qualitylayer-cli.exe" licence activate <key>` in PowerShell.
-- **Computers:** a key works on 5, [machines](#machines) included; on Business, each assigned seat has its own key.
-- **All 5 in use?** Release one under **Licence keys** in your [billing account](https://qualitylayer.dev/billing), run `qualitylayer licence deactivate` on the old computer, or write to hello@qualitylayer.dev.
+- **From a terminal:** `qualitylayer licence activate <key>`.
+- **Computers:** a key works on 5, [machines](#machines) included. On Business, each seat has its own key.
+- **All 5 in use?** Release one under **Licence keys** in your [billing account](https://qualitylayer.dev/billing), or run `qualitylayer licence deactivate` on the old computer. You can also write to hello@qualitylayer.dev.
+- **On Windows, before the command is on your path:** run `& "$env:LOCALAPPDATA\QualityLayer\qualitylayer-cli.exe" licence activate <key>` in PowerShell.
 
 ### Updates with a licence bought once {#licence-updates}
 
@@ -275,17 +286,19 @@ A subscription includes updates for as long as you keep it, and works offline fo
 
 ## About {#about}
 
-The version and **Check for updates**. **Update channel** is **Stable** (default) or **Beta**, which also moves to each newer stable release ([Updates](../install.mdx#updates)). **What leaves this computer** lists what QualityLayer sends ([Files and privacy](files.mdx#privacy)). **App tour** replays the tour, and **Something wrong or a wish?** opens a prefilled GitHub issue.
+The version and **Check for updates**. **Update channel** is **Stable** (default) or **Beta**, which also gets each newer stable release. **What leaves this computer** lists what QualityLayer sends ([Files and privacy](files.mdx#privacy)). **App tour** shows the tour again. **Something wrong or a wish?** opens a prefilled GitHub issue.
 
 ### Server {#server}
 
-**Server port** is 41888 unless you change it (1024 to 65535): type one and choose **Restart on N**. **In use now** shows the real port, for example "41888 was taken, so it uses 41889." `QUALITYLAYER_PORT` sets it for one start; `qualitylayer settings set cockpit.port <port>` sets it from the command line.
+**Server port** is 41888 unless you change it, from 1024 to 65535. Type one and choose **Restart on N**. **In use now** shows the real port when yours was taken.
+
+By command: `qualitylayer settings set cockpit.port <port>`. For one start only, set `QUALITYLAYER_PORT`.
 
 ## For one task {#for-one-task}
 
-Tell your agent "skip security", "run the security review", "get a second opinion" or "no second opinion".
+Tell your agent "skip security", "run the security review", "get a second opinion" or "no second opinion". To skip approvals, say "no approval for the plan" or "switch off the approvals".
 
-<Note>Verify opens for your final review, unless you switched off the approvals for that task. Nothing is pushed or published without your word.</Note>
+<Note>Nothing is pushed or published without your word.</Note>
 
 <NextSteps items={[
   { title: "Commands", href: "/docs/reference/commands", text: "Every setting and step by command." },

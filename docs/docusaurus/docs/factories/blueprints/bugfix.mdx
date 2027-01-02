@@ -11,9 +11,18 @@ import { Flow, Note, NextSteps } from "@site/src/components/kit";
 
 For a bug you want to see proven first. No code changes until you confirm the reproduction; the fix comes with a test that failed before it.
 
-## What starts it {#starts}
+<Flow
+  label="The stages: Reproduce, Root cause, Fix, Verify & PR"
+  nodes={[{"icon":"search","label":"Reproduce","detail":"You approve"},{"icon":"file-text","tone":"plan","label":"Root cause","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Fix"},{"icon":"badge-check","tone":"verify","label":"Verify & PR","detail":"You approve"}]}
+/>
 
-You, in **New task** or by asking your agent: `qualitylayer task start "<request>" --factory ql/bugfix`.
+## Start it {#starts}
+
+Choose it in **New task** in the App, or ask your agent. It runs:
+
+```sh
+qualitylayer task start "<request>" --factory ql/bugfix
+```
 
 ## What it asks you {#asks}
 
@@ -24,36 +33,31 @@ You, in **New task** or by asking your agent: `qualitylayer task start "<request
 
 ## What you get {#get}
 
-The reproduction red before and green after, check results, review verdicts and the drafted pull request.
+<span id="stages"></span>
 
-## Stages {#stages}
-
-<Flow
-  label="The stages: Reproduce, Root cause, Fix, Verify & PR"
-  nodes={[{"icon":"search","label":"Reproduce","detail":"You approve"},{"icon":"file-text","tone":"plan","label":"Root cause","detail":"You approve"},{"icon":"code-xml","tone":"implement","label":"Fix"},{"icon":"badge-check","tone":"verify","label":"Verify & PR","detail":"You approve"}]}
-/>
-
-| Stage | What it hands on |
+| Stage | What you get from it |
 | --- | --- |
 | Reproduce | The exact command or failing test, its red output on the unchanged code, and expected versus actual behaviour. |
 | Root cause | The root cause with file and line, why it produces the symptom, the smallest fix, and Done means. |
 | Fix | A regression test that was red before the fix and is green after it, and the smallest fix. |
 | Verify & PR | The reproduction red before and green after, check results, review verdicts and the drafted pull request. |
 
-## What to adapt {#adapt}
+## Make it yours {#adapt}
 
-Copy it into your repository, then change what differs for you in `.qualitylayer/factories/my-bugfix/`:
+Copy it into your repository and change what differs for you:
 
 ```sh
 qualitylayer factory init my-bugfix --template bugfix --mode custom
 ```
 
+It lies in `.qualitylayer/factories/my-bugfix/`. You can also read [its files on GitHub](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/bugfix).
+
 - **What each stage does:** `stages/fix.md`, `stages/reproduce.md`, `stages/root-cause.md`, `stages/verify.md`
-- **Checks:** `regression-test`, `project-checks`, `betterleaks`, `osv-scanner`, `opengrep`, `openapi-breaking-diff`, `qlty`
-- **Reviews:** `code`, `security`, `races`, `sql`
+- **[Checks](../../reference/factory-schema.mdx#blocks-catalog):** `regression-test`, `project-checks`, `betterleaks`, `osv-scanner`, `opengrep`, `openapi-breaking-diff`, `qlty`
+- **[Reviews](../../reference/factory-schema.mdx#blocks-catalog):** `code`, `security`, `races`, `sql`
 - **Settings for one task:** Root-cause approval, Security scans
 
 <NextSteps items={[
-  { title: "All blueprints", href: "/docs/factories#blueprints", text: "The five groups, in one table each." },
-  { title: "Authoring", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "All blueprints", href: "/docs/factories#blueprints", text: "For features, bugs, security, upkeep and pull requests." },
+  { title: "Authoring", href: "/docs/factories/authoring", text: "Change your copy, check it and share it through Git." },
 ]} />

@@ -1,6 +1,6 @@
 import { priorityFirst, recentFirst } from "../../core/board/order.ts"
 import type { BoardAction, BoardCard, ProjectBoard } from "../../core/board/types.ts"
-import { rowOnly } from "./large-change.ts"
+import { laneCard, rowOnly } from "./large-change.ts"
 import { agentName, cardWait, startTiming, visibleCards } from "./presentation.ts"
 
 export type Entry = { card: BoardCard; owner: ProjectBoard }
@@ -11,7 +11,7 @@ export function entries(groups: ProjectBoard[], search: string, filter: string, 
   const visible = groups.flatMap((owner) =>
     visibleCards(owner.board, search, filter)
       .filter((card) => !whole || !rowOnly(owner.board, card))
-      .map((card) => ({ card, owner })),
+      .map((card) => ({ card: laneCard(owner.board, card), owner })),
   )
   const shipped = visible
     .filter(({ card }) => card.state === "shipped")

@@ -40,6 +40,7 @@ import { taskDetail } from "../../src/server/api-detail.ts"
 import { readFactoryFields } from "../../src/server/api-detail-components.ts"
 import { taskFactoryProblem } from "../../src/server/api-projects.ts"
 import { decideStageGate } from "../../src/server/stage-decisions.ts"
+import { statusOf } from "../../src/ui/live-status.ts"
 import { buildFactoryStageTabs } from "../../src/ui/model-tabs-factory.ts"
 import { gistOf } from "../../src/ui/steps/factory/stage-words.ts"
 import { buildNow } from "../../src/ui/steps/implement/build-now.ts"
@@ -457,6 +458,17 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   expect(page && buildNow(idle, page, now, false)?.words).toStartWith(
     "Waits for its own background work since ",
   )
+  // With a helper still at work nobody is called; without one the ended turn is the person's move.
+  const over = { ...signals, transcript: end.at, process: "alive", end }
+  const ended = (agents: object[], at = now) =>
+    statusOf({ ...idle, live: { ...idle.live, signals: { ...over, agents } } } as TaskDetail, at)
+      .state
+  const helper = { id: "reader", type: "reader", started: now, stopped: null }
+  expect([ended([]), ended([helper]), ended([helper], now + 3_600_000)]).toEqual([
+    "your-move",
+    "working",
+    "your-move",
+  ])
   // A permission it waits for leads the page: nobody works meanwhile.
   const asking = { ...signals, process: "alive", end: { at: now, kind: "permission" }, agents: [] }
   const held = { ...idle, live: { ...idle.live, signals: asking } } as TaskDetail

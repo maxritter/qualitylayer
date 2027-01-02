@@ -1,4 +1,5 @@
 import { AGENT_NAMES, isNativeAgent } from "../agents/ids.ts"
+import { pullOf } from "./progress-pull.ts"
 import type { BoardCard, BoardState } from "./types.ts"
 
 export const agentName = (agent: string) => (isNativeAgent(agent) ? AGENT_NAMES[agent] : agent)
@@ -56,6 +57,13 @@ export function heldUp(cards: readonly BoardCard[], part: BoardCard): BoardCard[
     const waits = card.state === "idea" || card.state === "scheduled"
     return waits && counts(card) && card.partOf === part.partOf && card.dependsOn?.includes(part.id)
   })
+}
+
+/** A card that waits for the person; an approved part does by its pull request, one to create or one that asks. */
+export function asksPerson(cards: readonly BoardCard[], card: BoardCard): boolean {
+  if (card.state === "needs-you" || card.state === "failed") return true
+  if (card.state !== "shipped" || card.partOf === undefined) return false
+  return pullOf(card)?.asks !== undefined || heldUp(cards, card).length > 0
 }
 
 /** How many of a large change's parts shipped. One that holds up another is the person's move first. */
@@ -141,7 +149,7 @@ export function matchingCards(
       case "archived":
         return card.state === "archived"
       case "needs-you":
-        return card.state === "needs-you" || card.state === "failed"
+        return asksPerson(board.cards, card)
       case "blocked":
         return unmet(board, card).length > 0
       case "high":

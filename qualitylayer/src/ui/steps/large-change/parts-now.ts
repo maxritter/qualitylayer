@@ -1,12 +1,19 @@
 // The parts of a large change on the page of its own task: the cards the Board keeps, and in one line how far
 // they are or which one waits for the person.
 
-import { counts, heldUp, repositoryName, shippedOf, unmet } from "../../../core/board/search.ts"
+import {
+  asksPerson,
+  counts,
+  heldUp,
+  repositoryName,
+  shippedOf,
+  unmet,
+} from "../../../core/board/search.ts"
 import type { BoardCard, BoardState } from "../../../core/board/types.ts"
 import { STOPPED_LABEL } from "../../../core/run/contracts.ts"
 import type { TaskDetail } from "../../api.ts"
 import { useBoard } from "../../board/api.ts"
-import { partsOf } from "../../board/large-change.ts"
+import { partsOf, pullMove } from "../../board/large-change.ts"
 import { waitingMove } from "../../board/presentation.ts"
 
 export type LargeChange = { board: BoardState; cards: BoardCard[] }
@@ -53,16 +60,17 @@ function partThatHolds({ board, cards }: LargeChange) {
 export function partThatAsks(whole: LargeChange) {
   const { cards } = whole
   const at = cards.findIndex(
-    (part) => counts(part) && (part.state === "needs-you" || part.state === "failed"),
+    (part) => counts(part) && asksPerson(cards, part) && heldUp(cards, part).length === 0,
   )
   const part = cards[at]
   if (!part) return partThatHolds(whole)
   const wants = part.state === "failed" ? "could not start" : ASKS[part.status ?? ""]
+  const pull = pullMove(whole, part)
   return {
     part,
     headline: `Part ${at + 1} ${wants ?? "needs you"}`,
-    why: shippedCount(whole).words,
-    move: waitingMove(part).move,
+    why: pull?.words ?? shippedCount(whole).words,
+    move: pull?.move ?? waitingMove(part).move,
   }
 }
 

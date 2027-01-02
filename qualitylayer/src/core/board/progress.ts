@@ -3,7 +3,9 @@ import type { Ctx } from "../../ctx.ts"
 import { readLive } from "../live/read.ts"
 import { projectRuntimeDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
 import { listRuns } from "../run/registry.ts"
-import { readPullRequestRecord } from "../ship/pr-record.ts"
+import { pullRequestLife } from "../ship/pr-life-view.ts"
+import { currentRequest } from "../ship/pr-merge-order.ts"
+import { waitingWords } from "../ship/pr-words.ts"
 import { STAGE_ORDER } from "../task/stages.ts"
 import { loadTask, readSession, type Task } from "../task/store.ts"
 import { heldFor } from "./held.ts"
@@ -99,8 +101,11 @@ export async function taskAgent(ctx: Ctx, task: Task): Promise<string | undefine
 
 /** The pull request of a part, which ships alone. */
 async function pullLive(ctx: Ctx, card: BoardCard, task: Task): Promise<PartLive> {
-  const pull = card.partOf ? await readPullRequestRecord(ctx, task) : null
-  return pull ? { pull: { url: pull.url, number: pull.number, state: pull.state } } : {}
+  const pull = card.partOf ? await pullRequestLife(ctx, task) : null
+  if (!pull) return {}
+  const { url, number, state } = pull
+  const asks = task.stage === "shipped" ? waitingWords(currentRequest(pull)) : null
+  return { pull: { url, number, state, ...(asks ? { asks } : {}) } }
 }
 
 /** An open card as it stands now: held for the person, and what its task does. Shown, never saved. */

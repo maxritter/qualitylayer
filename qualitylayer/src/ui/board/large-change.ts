@@ -1,6 +1,7 @@
 // The parts of a large change as its card shows them: where each stands, and what it waits for.
 
-import { counts, dependency, fromCommit, heldUp, unmet } from "../../core/board/search.ts"
+import { pullOf } from "../../core/board/progress-pull.ts"
+import { asksPerson, counts, dependency, fromCommit, unmet } from "../../core/board/search.ts"
 import type { BoardCard, BoardState } from "../../core/board/types.ts"
 import { PULL_REQUEST_FIRST } from "../shell/landing-words.ts"
 import { cardStatus } from "./presentation.ts"
@@ -10,12 +11,25 @@ type Cards = Pick<BoardState, "cards">
 export const partsOf = (board: Cards, id: string) =>
   board.cards.filter((card) => card.partOf === id && card.state !== "archived")
 
-const asksPerson = ({ state }: BoardCard) => state === "needs-you" || state === "failed"
-
 /** A part is a row of its large change; one that waits for the person stands among their cards as well. */
 export function rowOnly(board: Cards, card: BoardCard) {
   const whole = board.cards.find(({ id }) => id === card.partOf)
-  return whole !== undefined && whole.state !== "archived" && !asksPerson(card)
+  return whole !== undefined && whole.state !== "archived" && !asksPerson(board.cards, card)
+}
+
+/** What an approved part wants of the person, in Home's words; null while it wants nothing. */
+export function pullMove({ cards }: Cards, part: BoardCard) {
+  if (part.state !== "shipped" || !asksPerson(cards, part)) return null
+  const asks = pullOf(part)?.asks
+  return asks === undefined
+    ? { words: PULL_REQUEST_FIRST, move: "Create pull request" }
+    : { words: asks, move: "Open the pull request" }
+}
+
+/** The card as its lane shows it: an approved part that wants something stands among the person's cards. */
+export function laneCard(board: Cards, card: BoardCard): BoardCard {
+  const wants = pullMove(board, card)
+  return wants ? { ...card, state: "needs-you", status: wants.move } : card
 }
 
 const closed = ({ state }: BoardCard) => state === "idea" || state === "scheduled"
@@ -51,7 +65,8 @@ export function partRow(board: BoardState, part: BoardCard): { mark: PartMark; w
   if (!counts(part)) return { mark: "dropped", words: `Dropped: ${part.dropped}` }
   const waits = waitWords(board, part)
   if (waits) return { mark: "waits", words: waits }
-  if (heldUp(board.cards, part).length > 0) return { mark: "you", words: PULL_REQUEST_FIRST }
+  const wants = pullMove(board, part)
+  if (wants) return { mark: "you", words: wants.words }
   const landed = part.state === "shipped" && part.landed === true
   return { mark: MARKS[part.state] ?? "next", words: landed ? "Merged" : cardStatus(part) }
 }

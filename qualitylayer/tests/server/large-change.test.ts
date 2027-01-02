@@ -9,7 +9,7 @@ import { changeBoard } from "../../src/core/board/actions.ts"
 import { addIdeas, readIdeas } from "../../src/core/board/ideas-file.ts"
 import { nextIdea } from "../../src/core/board/next.ts"
 import { readProgress } from "../../src/core/board/progress.ts"
-import { unmet } from "../../src/core/board/search.ts"
+import { matchingCards, unmet } from "../../src/core/board/search.ts"
 import { readLedger, snapshot, transact } from "../../src/core/board/store.ts"
 import type { BoardCard } from "../../src/core/board/types.ts"
 import { leftOpen } from "../../src/core/done/left-open.ts"
@@ -17,11 +17,14 @@ import { resolveTaskAttention } from "../../src/core/interaction-shell/attention
 import { liveRow, shellStatus } from "../../src/core/interaction-shell/status.ts"
 import { factoryBuilds } from "../../src/core/next/after-approval.ts"
 import { recordApproval } from "../../src/core/ship/landing.ts"
+import { recordPath } from "../../src/core/ship/pr-record.ts"
+import { watchPath } from "../../src/core/ship/pr-watch-record.ts"
 import { createTask, patchReadme } from "../../src/core/task/store.ts"
 import { taskDetail } from "../../src/server/api-detail.ts"
 import { postGate } from "../../src/server/api-gates.ts"
 import { listAllTasks, taskSummary } from "../../src/server/api-summary.ts"
 import { partRow } from "../../src/ui/board/large-change.ts"
+import { entries } from "../../src/ui/board/overview-model.ts"
 import { shellGroups } from "../../src/ui/shell/model.ts"
 import { stepDocumentOrPending } from "../../src/ui/step-page/document.ts"
 import { readableDraft } from "../../src/ui/step-page/state-preparation.ts"
@@ -102,6 +105,10 @@ test("an approved part is the person's next step until a commit holds it, and on
       leads: partThatAsks(now),
       count: shippedCount(now),
       needsYou: shellGroups(tasks, "", "").you.some(({ id }) => id === task),
+      lane: entries([{ project: ref.id, name: "shop", board }], "", "all", false)
+        .lanes[2]?.filter(({ card }) => card.partOf)
+        .map(({ card }) => `${card.id} ${card.status}`),
+      found: matchingCards(board, "", "needs-you").flatMap(({ id, partOf }) => (partOf ? id : [])),
       now,
     }
   }
@@ -114,6 +121,8 @@ test("an approved part is the person's next step until a commit holds it, and on
     },
     count: { words: "0 of 2 shipped" },
     needsYou: true,
+    lane: ["B-2 Create pull request"],
+    found: ["B-2"],
   })
   // With another one committed beside it, its own commit holds not both: nothing promises that the next starts.
   const beside = { ...waiting.now.cards[0], id: "B-9", title: "Beside", change: undefined }
@@ -139,11 +148,27 @@ test("an approved part is the person's next step until a commit holds it, and on
   await repo.git("add", "bank.ts")
   await repo.git("commit", "-q", "-m", "bank")
   const committed = await look()
-  expect(committed).toMatchObject({ rows: [{ mark: "shipped" }, {}], leads: null, needsYou: false })
+  const quiet = { rows: [{ mark: "shipped" }, {}], leads: null, needsYou: false, lane: [] }
+  expect(committed).toMatchObject(quiet)
   expect(committed.rows[1]?.words).not.toContain("After")
   expect(committed.count).toEqual({ words: "1 of 2 shipped", all: false })
   const merged = committed.now.cards.map((card) => ({ ...card, state: "shipped", landed: true }))
   expect(shippedCount({ ...committed.now, cards: merged as BoardCard[] }).all).toBe(true)
+
+  // Its pull request conflicts: the person's again everywhere, until an agent is at work on it.
+  const url = "https://github.com/acme/shop/pull/7"
+  const request = { url, number: 7, state: "open", head: "a".repeat(40), readAt: 1 }
+  const conflicts = { ...request, base: "main", branch: "speak", conflicting: true }
+  await Bun.write(recordPath(part), JSON.stringify(conflicts))
+  expect(await look()).toMatchObject({
+    rows: [{ mark: "you", words: "Pull request · conflict" }, {}],
+    leads: { why: "Pull request · conflict", move: "Open the pull request" },
+    needsYou: true,
+    lane: ["B-2 Open the pull request"],
+  })
+  const resolving = { url, state: "resolving", attempt: 1, at: Date.now() }
+  await Bun.write(watchPath(part), JSON.stringify(resolving))
+  expect(await look()).toMatchObject(quiet)
 }, 30_000)
 
 test("a large change reaches its final approval only once each part shipped or was dropped with a reason", async () => {

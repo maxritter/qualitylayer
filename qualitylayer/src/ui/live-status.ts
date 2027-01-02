@@ -155,13 +155,21 @@ function livenessForTask(task: StatusInput, now: number): Liveness {
   return signals !== null ? agentLiveness(task, signals, now) : NO_SIGNALS
 }
 
-/** `held`: the open stop is still the agents', so a turn that ended calls nobody. */
-function liveStatusOf(task: StatusInput, now: number, held: boolean): Status {
+/** A turn that ended while its helpers work goes on once they are back; after this long it counts as ended. */
+const HELPERS_BACK_MS = 20 * 60_000
+
+/** `waiting`: the open stop is still the agents', so a turn that ended calls nobody. */
+function liveStatusOf(task: StatusInput, now: number, waiting: boolean): Status {
   const name = agentName(task.session?.agent ?? task.live?.signals?.agent ?? null)
   const liveness = livenessForTask(task, now)
   const base: Defaults = { target: null, command: null, liveness }
   const make: StatusMaker = (s) => ({ ...base, ...s })
   const resume = stoppedResume(task)
+  const goesOn =
+    liveness.state === "turn-end" &&
+    now - liveness.at < HELPERS_BACK_MS &&
+    agentsAtWork(task, now) > 0
+  const held = waiting || goesOn
   return (
     doneOrImplementStatus(task, resume, make) ??
     // A question outlives the session that asked it: the App takes the answer.

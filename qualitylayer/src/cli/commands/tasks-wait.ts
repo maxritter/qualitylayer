@@ -132,6 +132,16 @@ async function news(ctx: Ctx, { look, words, after = 0, endedAfter }: Wait) {
   return coming || heard.some((each) => !each?.done) ? null : NONE
 }
 
+/** Between two of its own steps a task asks for a moment: only what still stands after this is news. */
+const MOMENT_MS = 2_000
+
+async function settledNews(ctx: Ctx, wait: Wait) {
+  const first = await news(ctx, wait)
+  if (first === null || !ASKS.has(first.status)) return first
+  await ctx.clock.sleep(MOMENT_MS)
+  return news(ctx, wait)
+}
+
 const NONE = { task: null, status: "none", next: OVER_NEXT }
 /** The same wait without the news just told: what came since is never missed, nor told twice. */
 const waitOn = (words: readonly string[], at: number) =>
@@ -166,7 +176,7 @@ export async function waitCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
   }
   const seconds = values["wait-seconds"]
   const slice = waitSliceMs(ctx, seconds === undefined ? undefined : Number(seconds))
-  const found = await waitForRuntimeChange(dirs, () => news(ctx, wait), slice)
+  const found = await waitForRuntimeChange(dirs, () => settledNews(ctx, wait), slice)
   const again = ["qualitylayer tasks", ...args].join(" ")
   return ok(found ?? { task: null, status: "working", next: again })
 }

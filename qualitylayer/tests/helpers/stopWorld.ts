@@ -48,12 +48,14 @@ export async function world() {
     }),
   )
   const git = async (...args: string[]) => {
-    const who = ["-c", "user.name=t", "-c", "user.email=t@e.x"]
-    const ran = await ctx.git.run(cwd, [...who, ...args])
+    const ran = await ctx.git.run(cwd, args)
     if (ran.code !== 0) throw new Error(ran.stderr)
     return ran.stdout.trim()
   }
   await git("init", "-q")
+  // What QualityLayer commits needs a name too, and a Linux runner has none to guess.
+  await git("config", "user.name", "t")
+  await git("config", "user.email", "t@e.x")
   await writeFile(join(cwd, "app.ts"), "export const one = 1\n")
   await git("add", "-A")
   await git("commit", "-qm", "start")

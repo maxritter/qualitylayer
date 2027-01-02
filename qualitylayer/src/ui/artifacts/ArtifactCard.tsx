@@ -173,7 +173,7 @@ function CardWhere({
 
 /** How often the artifact was shown anew. */
 export const CardVersion = ({ version }: { version?: number }) =>
-  version ? <span className="lib-version">v{version}</span> : null
+  version !== undefined && version > 1 ? <span className="lib-version">v{version}</span> : null
 
 /** The person's comments that still wait for an answer. */
 export const CardComments = ({ row }: { row: ReadableRow }) =>

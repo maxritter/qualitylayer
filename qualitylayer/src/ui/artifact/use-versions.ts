@@ -1,7 +1,7 @@
 // The versions of the page that is open: which one is on the screen, what is new since the person looked,
 // an older one in its place, and two of them beside each other.
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { shownArtifactRevision } from "../../core/artifact/review-revision.ts"
 import type { ArtifactMutation } from "../../core/artifact/workspace.ts"
@@ -80,7 +80,10 @@ function useList(manager: ArtifactManager | undefined, revisions: string) {
     [key, revisions],
   )
   useEffect(() => (key ? subscribeEventCount("artifacts", reload) : undefined), [key, reload])
-  return { key, list: data?.key === key ? data.rows : NONE, reload }
+  // The list stays while it is read again, or the number beside the title would vanish for a moment.
+  const last = useRef(data)
+  if (data) last.current = data
+  return { key, list: last.current?.key === key ? last.current.rows : NONE, reload }
 }
 
 /** "Use this version" and joining, each with its Undo. */

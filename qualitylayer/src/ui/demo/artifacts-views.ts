@@ -67,7 +67,8 @@ function describeLasting(store: DemoArtifactsStore, d: DemoLasting): LastingArti
       thumb: thumbFor(d.name, p.page),
     })),
     thumb: thumbFor(d.name),
-    version: 1,
+    // The one design the demo's agent showed in rounds (versions.ts).
+    version: d.name === "support-admin" ? 3 : 1,
     updated: d.history[0]?.at ?? store.now(),
     lastChange: d.history[0] ?? null,
     changing: changingFor(store, d),

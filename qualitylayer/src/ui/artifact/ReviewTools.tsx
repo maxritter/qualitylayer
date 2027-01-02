@@ -143,20 +143,19 @@ export function ReviewTools({
   const comparable = newest !== undefined && versions.besides(newest) !== undefined
   return (
     <div className="ar-tools">
-      {newest === undefined ? null : (
+      {comparable ? (
         <button
           className="ar-action ar-compare"
           type="button"
-          title={comparable ? "Compare two versions" : "There is one version so far"}
+          title="Compare two versions"
           data-testid="artifact-compare"
           aria-pressed={comparing !== undefined}
-          disabled={!comparable}
           onClick={comparing ? versions.close : viewer.compareDefault}
         >
           <Columns2Icon size={15} aria-hidden="true" />
           <span className="ar-label">Compare</span>
         </button>
-      )}
+      ) : null}
       {review.available ? (
         <button
           className="ar-action"

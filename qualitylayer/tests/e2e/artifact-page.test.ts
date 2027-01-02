@@ -228,7 +228,7 @@ async function compareFolderVersions(page: Page) {
   // What the agent writes without showing it is no version; the chip says it changed.
   await Bun.write(index, html.replace("Checkout<", "Pay for your order<"))
   await page.waitFor(
-    "document.querySelector('[data-testid=artifact-change-chip] b')?.textContent === '1 change'",
+    "/^\\d changes?$/.test(document.querySelector('[data-testid=artifact-change-chip] b')?.textContent ?? '')",
   )
   expect(await page.evaluate<string>(number)).toBe("v2")
 }

@@ -7,8 +7,8 @@ import { detectAgent } from "../agents/detect.ts"
 import { QUALITY_HOOK_PENDING_MAX } from "../home-caps.ts"
 
 export type Payload = Record<string, unknown>
-/** `at` is when it was last edited. */
-export type Pending = { path: string; version: number; attempted?: number; at?: number }
+/** `task`: it was edited for a task, whose Verify checks the whole change. */
+export type Pending = { path: string; version: number; attempted?: number; task?: true }
 export type Queue = {
   sequence: number
   pending: Pending[]
@@ -80,7 +80,7 @@ function parsePendingEntry(item: unknown): Pending[] {
       path: entry.path as string,
       version,
       ...(entry.attempted === version ? { attempted: version } : {}),
-      ...(typeof entry.at === "number" ? { at: entry.at } : {}),
+      ...(entry.task === true ? { task: true as const } : {}),
     },
   ]
 }

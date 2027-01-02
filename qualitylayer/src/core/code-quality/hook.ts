@@ -55,10 +55,13 @@ async function editTarget(ctx: Ctx, raw: unknown): Promise<Edit | null> {
   return { key, root: project.root, hooks: join(project.folder, "hooks"), local }
 }
 
+/** Whether the session works on a task; asked only where the tool call edits a file. */
+type InTask = () => Promise<boolean>
+
 /** Records only named writes from this native session; no checker runs on a tool event. */
-export async function recordQualityEdit(ctx: Ctx, raw: unknown): Promise<void> {
+export async function recordQualityEdit(ctx: Ctx, raw: unknown, forTask: InTask): Promise<void> {
   const edit = await editTarget(ctx, raw)
-  if (edit) await enqueueHookEdits(ctx, edit, false)
+  if (edit) await enqueueHookEdits(ctx, edit, { before: false, task: await forTask() })
 }
 
 /**
@@ -66,15 +69,15 @@ export async function recordQualityEdit(ctx: Ctx, raw: unknown): Promise<void> {
  * so turn end compares with the code before the turn. The file is queued at once: the hook after the
  * edit may run in the background and miss the turn's end.
  */
-export async function recordQualityBase(ctx: Ctx, raw: unknown): Promise<void> {
+export async function recordQualityBase(ctx: Ctx, raw: unknown, forTask: InTask): Promise<void> {
   const edit = await editTarget(ctx, raw)
-  if (edit) await enqueueHookEdits(ctx, edit, true)
+  if (edit) await enqueueHookEdits(ctx, edit, { before: true, task: await forTask() })
 }
 
 async function enqueueHookEdits(
   ctx: Ctx,
   { hooks: folder, key, root, local }: Edit,
-  before: boolean,
+  { before, task }: { before: boolean; task: boolean },
 ): Promise<void> {
   const file = join(folder, `${key}.json`)
   await ctx.fs.mkdir(folder)
@@ -97,7 +100,7 @@ async function enqueueHookEdits(
       for (const path of local) {
         // Past the cap, Verify checks the whole change.
         if (!pending.has(path) && pending.size >= QUALITY_HOOK_PENDING_MAX) continue
-        pending.set(path, { path, version: queue.sequence, at: ctx.clock.now() })
+        pending.set(path, { path, version: queue.sequence, ...(task ? { task } : {}) })
       }
       queue.pending = [...pending.values()]
       await writeQueue(ctx, file, queue)
@@ -147,14 +150,14 @@ function isInterruptedTurn(payload: Payload | null): boolean {
  * At turn end: checks the files this session edited against the code before the turn and returns
  * the words that continue the turn when it added or worsened findings; null otherwise. Old debt in
  * an edited file says nothing, and neither does a check that is missing, slow or broken: its files
- * stay queued until their next edit. `startedMs` is when this hook began on `performance.now()`'s clock;
- * what was edited before `settledAt` has been checked and approved and is left alone.
+ * stay queued until their next edit. `startedMs` is when this hook began on `performance.now()`'s clock.
+ * Outside a task (`inTask`), what was edited for one is settled: it was checked and approved there.
  */
 export async function qualityTurnContinuation(
   ctx: Ctx,
   raw: unknown,
   startedMs = performance.now(),
-  settledAt = 0,
+  inTask = true,
 ): Promise<string | null> {
   const payload = asObject(raw)
   if (isInterruptedTurn(payload)) return null
@@ -164,7 +167,7 @@ export async function qualityTurnContinuation(
   // No time for a real answer: the edits wait for the next turn's end.
   if (time < 1000) return null
   const claimed = await claimPendingBatch(ctx, target.file)
-  const batch = claimed.filter(({ at = 0 }) => at >= settledAt)
+  const batch = claimed.filter(({ task }) => inTask || !task)
   if (!batch.length) return null
   const check = await runTurnCheck(
     ctx,

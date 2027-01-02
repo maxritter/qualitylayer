@@ -24,7 +24,7 @@ import {
   readHookPayload,
   settlePendingPrompt,
 } from "./hook-shared.ts"
-import { finishedAt, planningAnswerContext, type StopHookOutcome, stopHook } from "./hook-stop.ts"
+import { planningAnswerContext, type StopHookOutcome, stopHook } from "./hook-stop.ts"
 import { makeHeldCall } from "./stop-shown.ts"
 
 async function checkPreToolDenial(
@@ -85,14 +85,14 @@ async function finishLiveEvent(
     : { blocked: false, continueReason: null }
   // Code health speaks to the agent alone, by continuing its turn; the person never sees it.
   // From Verify on, `done` checks the whole change: a hint here would change what the person reads or approved.
-  // So is one for what was written before the person approved the result.
-  const checked = ended?.task.stage === "verify"
-  const settled = ended ? 0 : await finishedAt(at, payload).catch(() => 0)
+  // A task that is approved has let the session go: what was edited for it is settled.
+  const task = ended?.task ?? (await hookTask(at, payload).catch(() => null))
+  const checked = task?.stage === "verify"
   const goesOn = stopping ? isCleanStopPayload(payload) : HELPER_CONTINUES.has(agent)
   const health =
     blocked || ended?.held || checked || !goesOn
       ? null
-      : await qualityTurnContinuation(at, payload, PROCESS_START, settled).catch(() => null)
+      : await qualityTurnContinuation(at, payload, PROCESS_START, task !== null).catch(() => null)
   if (ended && health === null) await continueRunIntent(at, event, ended.task, ended.halt)
   // A Stop that returns a continuation is not a turn boundary: the agent goes on.
   if (stopping)
@@ -120,7 +120,9 @@ async function liveHook(ctx: Ctx, payload: Prompt, forceStop: boolean): Promise<
     const pending = helper ? null : await settlePendingPrompt(at, payload)
     if (!forceStop && (await checkPreToolDenial(ctx, at, payload, pending))) return
     // An edit about to run: its files as they are now are the turn's code-health base.
-    if (!forceStop && named === "PreToolUse") await recordQualityBase(at, payload).catch(() => {})
+    const forTask = async () => (await hookTask(at, payload)) !== null
+    if (!forceStop && named === "PreToolUse")
+      await recordQualityBase(at, payload, forTask).catch(() => {})
     await trackLiveWork(at, payload, named, forceStop)
     const answers =
       forceStop || helper ? null : await planningAnswerContext(at, payload).catch(() => null)

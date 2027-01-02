@@ -121,8 +121,8 @@ async function runActivityHook(ctx: Ctx, argument?: string): Promise<void> {
     const lessons = agent === "copilot" || !reads ? null : await compactedBlock(ctx, payload)
     if (lessons !== null) told.push(lessons)
     const at = activityRepository(inDirectory(ctx, payload.cwd), payload.session_id)
-    await recordQualityEdit(at, payload).catch(() => {})
     const task = await hookTask(at, payload)
+    await recordQualityEdit(at, payload, async () => task !== null).catch(() => {})
     if (task === null) return
     await captureWorkingEdit(at, task, { ...payload, hook_event_name: "PostToolUse" }, nativeEvent)
     const pending = await settlePendingPrompt(at, payload)

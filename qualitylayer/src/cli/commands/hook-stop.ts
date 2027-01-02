@@ -15,15 +15,13 @@ import {
   heldByPerson,
   recordTurnInterrupted,
 } from "../../core/run/stop-guard.ts"
-import { shipStatePath } from "../../core/ship/closing-record.ts"
 import { GitSilent, liveTaskFor, probeCheckout } from "../../core/status/report.ts"
 import { isArchived } from "../../core/task/archive.ts"
 import { keyOf } from "../../core/task/binding.ts"
-import { observedTarget } from "../../core/task/bound-target.ts"
 import { reviewFindings } from "../../core/task/items-findings.ts"
 import { answeredQuestions } from "../../core/task/question.ts"
 import { batchProgress, readBatch } from "../../core/task/question-batch.ts"
-import { loadTask, type Task } from "../../core/task/store.ts"
+import type { Task } from "../../core/task/store.ts"
 import type { Ctx } from "../../ctx.ts"
 import { hookTask, type Prompt } from "./hook-shared.ts"
 
@@ -150,16 +148,6 @@ async function resolveLiveStop(
   const error = stopErrorWords(payload)
   const halt = error === null ? (guard.halt ?? null) : { kind: "error" as const, words: error }
   return { blocked: false, continueReason: null, ended: { task, halt, held } }
-}
-
-/** When the session's task was approved and finished; 0 while it is not, or there is none. */
-export async function finishedAt(ctx: Ctx, payload: Prompt): Promise<number> {
-  const target = await observedTarget(ctx, keyOf(String(payload.session_id ?? "")))
-  if (target.kind !== "bound") return 0
-  const task = await loadTask(ctx, target.repo, target.slug)
-  if (task?.stage !== "shipped") return 0
-  const state = JSON.parse(await ctx.fs.readFile(shipStatePath(task))) as { shipped?: number }
-  return state.shipped ?? 0
 }
 
 /** An agent ends a hook after 5 to 10 seconds, so git gets less time here than in a status read. */

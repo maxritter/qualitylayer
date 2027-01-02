@@ -177,6 +177,25 @@ async function usesAnOldVersion() {
     await app.getByRole("button", { name: "Undo" }).click()
     await webExpect(number).toHaveText("v3")
     await webExpect.poll(() => Bun.file(page).text()).toContain("Written first")
+    // Another session gives the versions other numbers: what is on the screen is what is used.
+    await number.click()
+    await app.getByRole("button", { name: /Drew One key/ }).click()
+    await webExpect(app.getByText("Version 1 of 3")).toBeVisible()
+    await Bun.write(join(dir, "artifacts/before.html"), round("Nothing", "Sent again and again"))
+    await repo.run(["artifact", "show", "before", ...at])
+    expect((await repo.run(["artifact", "join", "retry", "before", ...at])).json.ok).toBe(true)
+    await webExpect(app.getByText("Version 2 of 4")).toBeVisible()
+    await webExpect(
+      app.frameLocator("iframe[title='Version 2']").getByText("Sent once"),
+    ).toBeVisible()
+    await app.getByRole("button", { name: "Use this version" }).click()
+    await webExpect(number).toHaveText("v5")
+    expect(await Bun.file(page).text()).toContain("Sent once")
+    // Its Undo takes back this use, not the one another session makes after it.
+    await repo.run(["artifact", "restore", "retry", "--revision", "v3", ...at])
+    await app.getByRole("button", { name: "Undo" }).last().click()
+    await webExpect(app.getByText("Nothing was undone")).toBeVisible()
+    expect(await Bun.file(page).text()).toContain("Locked while it is paid")
   } finally {
     await browser.close()
   }

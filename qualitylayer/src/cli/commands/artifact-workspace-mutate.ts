@@ -98,7 +98,7 @@ async function expectedRevision(
   if (typeof passed === "string") return ok(passed)
   const again = sub === "restore" && (flags.undo || flags.revision)
   if ((again || sub === "retire" || sub === "delete") && passed === undefined) {
-    if (folder) return ok(await folderRevision(home, file))
+    if (folder && !again) return ok(await folderRevision(home, file))
     const read = await readArtifactSource(ctx, home, file)
     return read.ok ? ok(read.data.revision) : read
   }

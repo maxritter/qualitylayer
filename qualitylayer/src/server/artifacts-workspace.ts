@@ -1,67 +1,29 @@
 import { readFile } from "node:fs/promises"
 import { deletedDrafts, folderRevision } from "../core/artifact/deleted-drafts.ts"
-import { DESIGN_ENTRY, folderArtifactOf, lastingDocOf } from "../core/artifact/format.ts"
+import { folderArtifactOf, lastingDocOf } from "../core/artifact/format.ts"
 import { LASTING_FIXED } from "../core/artifact/lasting-home.ts"
 import { guardRecords } from "../core/artifact/page-lock.ts"
 import { revisionPage } from "../core/artifact/revision-page.ts"
 import type { ArtifactHome } from "../core/artifact/store.ts"
-import { versionOf, versionRows } from "../core/artifact/versions.ts"
-import { keepAsItStands } from "../core/artifact/versions-keep.ts"
-import { type ArtifactVersion, versionPicture } from "../core/artifact/versions-store.ts"
 import {
   type ArtifactMutation,
   failure,
   mutateArtifact,
   readArtifactSource,
 } from "../core/artifact/workspace.ts"
-import { withVersions } from "../core/artifact/workspace-lock.ts"
 import { isKeptCopy } from "../core/stop/record.ts"
 import { isArchived } from "../core/task/archive.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate } from "./api.ts"
 import { withBridge } from "./artifact-bridge.ts"
 import { mutationOf } from "./artifact-mutation-body.ts"
+import { historyOf } from "./artifact-versions.ts"
 import { findProject, projectHomes, taskHomes } from "./artifacts-list.ts"
 import { keptStopPage, locateArtifact, workspaceHome } from "./artifacts-locate.ts"
 import { savedByHand } from "./saved-by-hand.ts"
 import type { Thumbs } from "./thumbs.ts"
 
-/** What the App's version menu lists; `thumb` is the picture's key once it is drawn. */
-export type ArtifactVersions = { versions: (ArtifactVersion & { thumb?: string })[] }
-
 type Where = { scope: "task" | "project"; id: string; file: string }
-
-/** A lasting design's page is its `design.json`; its history is the design workspace's own. */
-const isDesignEntry = (file: string) => lastingDocOf(file)?.page === DESIGN_ENTRY
-
-/** Versions whose pictures the menu shows at once; an older one keeps its words. */
-const PICTURED = 10
-
-async function historyOf(
-  ctx: Ctx,
-  home: ArtifactHome,
-  file: string,
-  thumbs: Thumbs | undefined,
-  repoId: string,
-): Promise<Result<ArtifactVersions>> {
-  if (isDesignEntry(file)) return ok({ versions: [] })
-  const first = (await versionOf(ctx, home, file)).version === undefined
-  const lasting = home.scope === "project" && home.lasting !== undefined
-  // The Library's pages change in the repository, and a page may never have been shown by command: what
-  // the person looks at now is a version too.
-  if (first || lasting)
-    await withVersions(ctx, home, () => keepAsItStands({ ctx, home, file })).catch(() => undefined)
-  return ok({
-    versions: await Promise.all(
-      (await versionRows(ctx, home, file)).map(async ({ row, version }, at) => {
-        if (at >= PICTURED || !thumbs) return version
-        const { path, size } = await versionPicture(ctx, home, row)
-        const thumb = thumbs.lookup(repoId, path, version.at, size)
-        return thumb ? { ...version, thumb } : version
-      }),
-    ),
-  })
-}
 
 async function sourceOf(ctx: Ctx, home: ArtifactHome, file: string, whole: boolean) {
   const read = await readArtifactSource(ctx, home, file)
@@ -177,11 +139,7 @@ async function saveText(
     const kept = await guardRecords(ctx, home, file, words)
     if (!kept.ok) return kept
   }
-  // A version used again is one already, and its Undo leaves none.
-  const keep = change.action === "write" || change.action === "metadata"
-  return savedByHand(ctx, { home, file, step: true, keep }, () =>
-    mutateArtifact(ctx, home, file, change),
-  )
+  return savedByHand(ctx, { home, file, step: true }, () => mutateArtifact(ctx, home, file, change))
 }
 
 export async function artifactWorkspaceWrite(

@@ -4,51 +4,87 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { ARTIFACT_SOURCE_MAX_BYTES } from "../home-caps.ts"
+import { deletedFolder } from "./deleted-draft-receipt.ts"
 import { artifactMeta, folderArtifactOf } from "./format.ts"
-import { type ArtifactHome, artifactPath } from "./store.ts"
-import { type Index, type Kept, look, type Row, writeIndex, writeRow } from "./versions-store.ts"
-import { boundedRead, safeArtifactPath, sourceRevision } from "./workspace.ts"
+import type { ArtifactHome } from "./store.ts"
+import { holdersOf, homesOf, type Receipt, receiptOf, receiptsOf } from "./versions-older-places.ts"
+import {
+  emptyHistory,
+  type History,
+  type Index,
+  keepTexts,
+  look,
+  nameOf,
+  type Row,
+  writeHistory,
+  writeIndex,
+} from "./versions-store.ts"
+import { artifactAnchor, boundedRead, safeArtifactPath, sourceRevision } from "./workspace.ts"
 import { historyDir } from "./workspace-history.ts"
 
 type Older = { id: string; file: string; html: string; at: number; action: string } & Pick<
-  Kept,
+  Row,
   "recordedBy"
 >
+/** What one artifact of that name was: until it was deleted (`receipt`), or to this day. */
+type Life = { id: string; file: string; receipt?: Receipt; history: History; action: string }
 
 /** The template's own words, both still there: nobody drew on it yet. */
 export const isTemplate = (html: string) =>
   html.includes("<!-- draw it here, in the project's own design system -->") &&
   html.includes("One sentence on what this part shows.")
 
-/** Each file's id comes from its name, so a second attempt writes the same versions again. */
-const olderId = (file: string) => sourceRevision(`older\n${file}`).slice(0, 32)
-
 export async function bringOlder(ctx: Ctx, home: ArtifactHome, index: Index) {
   const from = historyDir(ctx, home)
   await writeIndex(ctx, home, index)
+  const homes = await homesOf(ctx, home)
+  const receipts = await receiptsOf(ctx, homes)
+  const lives = new Map<string, Life>()
   const names = ((await ctx.fs.exists(from)) ? await ctx.fs.readdir(from) : [])
     .filter((name) => /^\d{13}-[0-9a-f]{64}\.json$/.test(name))
     .sort((a, b) => a.localeCompare(b))
-  const rows = new Map<string, Row>()
-  const before = new Map<string, string>()
   for (const name of names) {
     const path = join(from, name)
     await safeArtifactPath(ctx, ctx.home, path)
     const old = parsed(await boundedRead(ctx, path, ARTIFACT_SOURCE_MAX_BYTES * 6 + 4096))
     if (!old) continue
-    const { file, action } = old
-    const was = before.get(file)
-    before.set(file, action)
-    if (!["shown", "saved", "restored"].includes(action)) continue
-    if (was === undefined && isTemplate(old.html)) continue
-    rows.set(file, await bringOne(ctx, home, old, rows.get(file), was === "saved"))
+    const { file, at } = old
+    const holders = await holdersOf(ctx, homes, file)
+    const receipt = receiptOf(receipts, holders, { file, at })
+    // The id comes from the name, so a second attempt writes the same histories again.
+    const id = sourceRevision(`older\n${file}\n${receipt?.id}`).slice(0, 32)
+    const life = lives.get(id) ?? { id, file, history: emptyHistory(), action: "" }
+    await bringOne(ctx, home, { ...life, ...(receipt ? { receipt } : {}) }, old)
+    lives.set(id, { ...life, ...(receipt ? { receipt } : {}), action: old.action })
   }
-  for (const [file, { of }] of rows) {
-    const path = before.get(file) === "delete" ? artifactPath(home, file) : null
-    const names = path && !(await ctx.fs.exists(path)) ? index.gone : index.files
-    names[file] = of
-  }
+  for (const life of lives.values())
+    if (life.history.rows.length > 0) await nameLife(ctx, home, { index, homes }, life)
   await writeIndex(ctx, home, { ...index, ready: true })
+}
+
+/** Its history under the name it has: in Recently deleted, or in the checkout whose page it is. */
+async function nameLife(
+  ctx: Ctx,
+  home: ArtifactHome,
+  { index, homes }: { index: Index; homes: ArtifactHome[] },
+  { id, file, receipt, history, action }: Life,
+) {
+  await writeHistory(ctx, home, id, history)
+  if (receipt) {
+    const payload = join(artifactAnchor(receipt.home), deletedFolder(receipt.home), receipt.id)
+    index.deleted[receipt.id] ??= { payload: join(payload, "payload"), names: {}, gone: {} }
+    const names = index.deleted[receipt.id]?.names ?? {}
+    names[await nameOf(ctx, receipt.home, file)] = id
+    return
+  }
+  const holders = await holdersOf(ctx, homes, file)
+  let owner = holders[0]
+  if (holders.length > 1)
+    for (const each of holders)
+      if (sourceRevision(await boundedRead(ctx, each.path)) === history.rows.at(-1)?.revision)
+        owner = each
+  const names = !owner && action === "delete" ? index.gone : index.names
+  names[await nameOf(ctx, owner?.home ?? homes[0] ?? home, file)] = id
 }
 
 function parsed(text: string): Older | null {
@@ -62,27 +98,25 @@ function parsed(text: string): Older | null {
 }
 
 /** Saves that followed each other were one time of editing. */
-async function bringOne(
-  ctx: Ctx,
-  home: ArtifactHome,
-  old: Older,
-  last: Row | undefined,
-  edited: boolean,
-): Promise<Row> {
+async function bringOne(ctx: Ctx, home: ArtifactHome, life: Life, old: Older) {
   const { html, id, at, action, recordedBy } = old
+  const { rows } = life.history
+  if (!["shown", "saved", "restored"].includes(action)) return
+  if (life.action === "" && isTemplate(html)) return
   const { title, changed } = artifactMeta(html)
-  const own = (last?.own ?? 0) + (edited && action === "saved" && last ? 0 : 1)
+  const last = rows.at(-1)
   const note = action === "shown" ? changed : null
-  const fresh: Row = {
-    ...{ version: own, own, of: olderId(old.file) },
-    ...{ id, at, revision: sourceRevision(html), look: look(html), title },
-    ...(recordedBy ? { recordedBy } : {}),
-    ...(folderArtifactOf(old.file) ? { bare: true as const } : {}),
-    ...(note ? { note } : {}),
+  const kept = { revision: sourceRevision(html), ...(note ? { note } : {}) }
+  const same = last?.look === look(html) ? last : undefined
+  if (same && (!note || note === same.note)) return
+  const texts = await keepTexts(ctx, home, life.id, html)
+  if (same) rows[rows.length - 1] = { ...same, ...kept, ...texts }
+  else {
+    if (last && life.action === "saved" && action === "saved") rows.pop()
+    rows.push({
+      ...{ id, at, title, look: look(html), ...kept, ...texts },
+      ...(recordedBy ? { recordedBy } : {}),
+      ...(folderArtifactOf(old.file) ? { bare: true as const } : {}),
+    })
   }
-  const same = last?.look === fresh.look ? last : undefined
-  if (same && (!note || note === same.note)) return same
-  const row = same ? { ...same, revision: fresh.revision, ...(note ? { note } : {}) } : fresh
-  await writeRow(ctx, home, row, html)
-  return row
 }

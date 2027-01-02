@@ -103,7 +103,7 @@ async function write(
   const begins = await beginEditing(canvas, session, to)
   recordStep(saved, { on: "original", from: source.revision, to })
   noteHand(saved, source.revision, to, begins)
-  return writeOriginal(canvas, html)
+  return writeOriginal(canvas, html, false)
 }
 
 async function step(
@@ -118,7 +118,7 @@ async function step(
   const begins = await beginEditing(canvas, session, to)
   moveStep(saved, direction, (each) => each === found)
   noteHand(saved, source.revision, to, begins)
-  return restoreOriginal(canvas, found, direction)
+  return restoreOriginal(canvas, found, direction, false)
 }
 
 const words = (value: unknown): string => {

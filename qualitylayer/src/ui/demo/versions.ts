@@ -1,7 +1,7 @@
 // The rounds the agent of the demo showed of one design before the one on the screen: the page of an
 // order's payments, without what each later round added.
 
-import type { ArtifactVersions } from "../../server/artifacts-workspace.ts"
+import type { ArtifactVersions } from "../../server/artifact-versions.ts"
 
 const PARTS = [
   ['<div class="hd title">', "customer", "Customer"],

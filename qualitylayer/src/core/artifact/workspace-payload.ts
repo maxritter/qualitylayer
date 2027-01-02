@@ -3,11 +3,9 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { artifactMeta, folderArtifactOf, withMeta, withTitle } from "./format.ts"
-import { STORAGE_TAG } from "./pack-assets.ts"
 import type { ArtifactHome } from "./store.ts"
 import { findVersion } from "./versions.ts"
-import { type At, lastUse, packed } from "./versions-keep.ts"
-import { look } from "./versions-store.ts"
+import { textBefore, usable } from "./versions-use.ts"
 import {
   type ArtifactMutation,
   boundedRead,
@@ -46,17 +44,6 @@ function describedAs(old: string, change: Extract<ArtifactMutation, { action: "m
 
 type Payload = Result<{ nextFile: string; html: string; note?: string }>
 
-/** A version's source to write: with its own styles and pictures in it where the folder has others now. */
-async function usable(
-  at: At,
-  { html, page, whole }: { html: string; page: string | null; whole?: string },
-) {
-  if (page === null) return html
-  const now = await packed(at, html)
-  if (now !== undefined && look(now) === whole) return html
-  return page.replace(`<meta charset="utf-8">${STORAGE_TAG}`, "").replace(STORAGE_TAG, "")
-}
-
 async function restoredText(
   { ctx, home, file }: { ctx: Ctx; home: ArtifactHome; file: string },
   old: string | null,
@@ -94,7 +81,7 @@ export async function mutationPayload(
     case "undoRestore":
       return ok({
         nextFile: file,
-        html: (await lastUse({ ctx, home, file }, sourceRevision(html))).html,
+        html: await textBefore({ ctx, home, file }, html, change.id),
       })
     case "copy":
     case "rename": {

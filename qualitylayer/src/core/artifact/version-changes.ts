@@ -14,7 +14,7 @@ export type SectionPair = { from?: VersionSection; to?: VersionSection; changed:
 export const TOP = "top"
 const START_TAG = /<[a-z][^\s/>]*/gi
 const text = (html: string) =>
-  decodeHtmlEntities(html.replace(/<[^>]*>/g, " "))
+  decodeHtmlEntities(html.replace(/<[^<>]*>/g, " "))
     .replace(/\s+/g, " ")
     .trim()
 const plainName = (words: string) => words.replace(/^\d+(?:[.)]\s*|\s+)/, "") || words

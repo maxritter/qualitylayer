@@ -4,7 +4,7 @@ The task viewer stays in two rows, the Library in one. Compare and Comments belo
 
 ## Versions
 
-Approved by Max on 2 January 2027 (`docs/artifacts/artifact-versions`). A version is what was shown to the person: `artifact show`, a save in the App, Use this version. The blank template and what an agent writes in between are none, and the same page shown again adds none. Numbers count up per page of an artifact; joining artifacts numbers them anew from 1. Each keeps the agent's one line, its time and who made it. An artifact keeps its last 50, whatever other artifacts do, and takes them along when it is renamed, deleted or restored.
+Approved by Max on 2 January 2027 (`docs/artifacts/artifact-versions`). A version is what was shown to the person: `artifact show`, a save in the App, Use this version. The blank template and what an agent writes in between are none, and the same page shown again adds none. Numbers count up per page of an artifact; joining artifacts numbers them anew from 1. Each keeps the agent's one line, its time and who made it. An artifact keeps its last 300, whatever other artifacts do, and takes them along when it is renamed, deleted or restored.
 
 The number stands beside the name and opens the menu: picture, number, note, time and agent of each version, and Compare with the newest (from the newest: with the one before). A blue dot and **New since you looked · See what changed** stand beside it when another version came since this browser showed the artifact. While a comment or an edit is not finished, the page on the screen stays: the bar says **Version 4 is here · Show it**. The person's own click shows its result at once. Beside a new version the tools show their icons only.
 

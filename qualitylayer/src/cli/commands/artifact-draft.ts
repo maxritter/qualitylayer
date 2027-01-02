@@ -10,6 +10,7 @@ import {
 } from "../../core/artifact/lasting-write.ts"
 import { excludeArtifacts, findArtifact } from "../../core/artifact/store.ts"
 import { keepArtifactStart } from "../../core/artifact/workspace.ts"
+import { withWorkspace } from "../../core/artifact/workspace-lock.ts"
 import { carryReceived, isReceivedAt } from "../../core/share/received.ts"
 import { registerProject } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
@@ -98,20 +99,23 @@ async function draftOnInTask(
   const task = at.task
   if (await closedTask(ctx, task))
     return badArgs("This task is closed; its artifacts are read-only")
-  const made = await draftOnArtifact(writeTaskOf(task), {
-    artifact: asked.artifact,
-    ...(asked.page !== undefined ? { page: asked.page } : {}),
-    ...several,
-    as: name.replace(/\.html$/, ""),
-    ...(typeof flags.title === "string" ? { title: flags.title.trim() } : {}),
-    ...(typeof flags.purpose === "string" ? { purpose: flags.purpose.trim() } : {}),
+  const home = taskHome(task)
+  const made = await withWorkspace(ctx, home, async () => {
+    const copy = await draftOnArtifact(writeTaskOf(task), {
+      artifact: asked.artifact,
+      ...(asked.page !== undefined ? { page: asked.page } : {}),
+      ...several,
+      as: name.replace(/\.html$/, ""),
+      ...(typeof flags.title === "string" ? { title: flags.title.trim() } : {}),
+      ...(typeof flags.purpose === "string" ? { purpose: flags.purpose.trim() } : {}),
+    })
+    if (!copy.ok) return copy
+    const initial = await keepArtifactStart(ctx, home, copy.data.file)
+    return initial.ok ? ok({ ...copy.data, revision: initial.data.revision }) : initial
   })
   if (!made.ok) return made
   const { draft, file, draftOn, copied } = made.data
   const path = join(task.dir, file)
-  const home = taskHome(task)
-  const initial = await keepArtifactStart(ctx, home, file)
-  if (!initial.ok) return initial
   await excludeArtifacts(ctx, at.repo.commonDir, "task")
   const from = join(task.repoRoot, LASTING_ARTIFACTS, asked.artifact)
   await carryReceived(ctx, from, path)
@@ -119,7 +123,7 @@ async function draftOnInTask(
   const own = lasting.ok && !(await isReceivedAt(ctx, from))
   const title = own ? lasting.data.config.title : asked.artifact
   const label = `${title}${draftOn.page !== undefined ? ` (${draftOn.page})` : ""}`
-  const current = await startCurrent(ctx, home, at, draft, initial.data.revision)
+  const current = await startCurrent(ctx, home, at, draft, made.data.revision)
   return ok({
     artifact: draft,
     scope: "task",

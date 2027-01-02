@@ -12,7 +12,8 @@ import {
   excludeArtifacts,
 } from "../../core/artifact/store.ts"
 import { taskTokens } from "../../core/artifact/tokens.ts"
-import { keepArtifactStart } from "../../core/artifact/workspace.ts"
+import { failure, keepArtifactStart } from "../../core/artifact/workspace.ts"
+import { withWorkspace } from "../../core/artifact/workspace-lock.ts"
 import { stopPageOfFile } from "../../core/stop/names.ts"
 import { reservedPages } from "../../core/stop/stops.ts"
 import { isTerminal, listTasks, registerProject } from "../../core/task/store.ts"
@@ -145,7 +146,7 @@ type NewInput = {
   wire: boolean
 }
 
-/** The files of a new artifact, its start kept, and the one it follows noted. */
+/** The files of a new artifact, its start kept, and the one it follows noted: in one go, under the lock. */
 async function writeNewArtifact(
   ctx: Ctx,
   at: Where,
@@ -187,7 +188,9 @@ async function createNewArtifact(
   const tokens = wire
     ? null
     : await taskTokens(ctx, at.repo.root, at.task, { fontMode: folder ? "files" : "inline" })
-  const made = await writeNewArtifact(ctx, at, home, { ...input, purpose, tokens })
+  const made = await withWorkspace(ctx, home, () =>
+    writeNewArtifact(ctx, at, home, { ...input, purpose, tokens }),
+  ).catch(failure)
   if (!made.ok) return made
   await excludeArtifacts(ctx, at.repo.commonDir, home.scope)
   const { name: base, file, path } = made.data

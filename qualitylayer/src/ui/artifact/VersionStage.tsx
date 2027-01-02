@@ -11,12 +11,14 @@ import { OlderLine } from "./VersionLine.tsx"
 export function usePageOf(viewer: ArtifactViewer, version: number | undefined) {
   const { versions, folder } = viewer
   const manager = folder.pageManager
+  const id = version === undefined ? undefined : versions.idOf(version)
   return useQuery(async () => {
     if (version === undefined || !manager) return null
     if (version === 0) return (await versions.base?.load()) ?? null
+    if (id === undefined) throw new Error("This version is no longer kept.")
     if (!manager.api.artifactRevision) throw new Error("This version cannot be opened here.")
-    return manager.api.artifactRevision(manager.where, manager.file, `v${version}`)
-  }, [manager?.where.scope, manager?.where.id, manager?.file, version])
+    return manager.api.artifactRevision(manager.where, manager.file, id)
+  }, [manager?.where.scope, manager?.where.id, manager?.file, id])
 }
 
 /** As the viewer draws a page: fitted into the room there is, or as large as was chosen. */

@@ -1,23 +1,33 @@
 // Artifacts joined as versions of one: a new round that got a name of its own, or pages a person joins.
-// A join is a link to the older histories, and its undo takes the link away: no version moves. The older
-// ones' files go to Recently deleted once the link is written, and come back from there.
+// A join copies the older versions in front of this one's own; the older artifacts keep their histories and
+// go to Recently deleted. Its undo takes exactly those copies out and brings the files back.
 
-import { basename, join } from "node:path"
+import { basename, dirname } from "node:path"
 import { type Ctx, ok } from "../../ctx.ts"
-import { type Comment, readComments, writeComments } from "../gate/comment-types.ts"
 import { requireVacant } from "./deleted-draft-moves.ts"
 import { deletedDrafts, folderRevision } from "./deleted-drafts.ts"
 import { folderArtifactOf, lastingDocOf } from "./format.ts"
-import { reviewHolder } from "./review-holder.ts"
-import { type ArtifactHome, commentsHolder } from "./store.ts"
-import { idFor, keepAsItStands } from "./versions-keep.ts"
-import { settleNames } from "./versions-names.ts"
-import { allRows, type Link, readIndex, textOf, writeIndex } from "./versions-store.ts"
+import { guardPage } from "./page-lock.ts"
+import type { ArtifactHome } from "./store.ts"
+import { joinComments, partComments } from "./versions-comments.ts"
+import { historyOf, keepAsItStands } from "./versions-keep.ts"
+import { settle } from "./versions-names.ts"
+import {
+  copyTexts,
+  type History,
+  type Joined,
+  newId,
+  type Row,
+  readIndex,
+  writeHistory,
+} from "./versions-store.ts"
 import { type ArtifactMutation, checkedPath } from "./workspace.ts"
 import { type DraftChange, mutateDraft } from "./workspace-mutate.ts"
 import { expectedSource } from "./workspace-payload.ts"
 
-export type JoinChange = Extract<ArtifactMutation, { action: "join" | "part" }>
+export type JoinChange =
+  | Extract<ArtifactMutation, { action: "join" }>
+  | { action: "part"; expected: string; id?: string }
 export const isJoin = (change: ArtifactMutation): change is JoinChange =>
   change.action === "join" || change.action === "part"
 
@@ -35,19 +45,9 @@ async function joinable(ctx: Ctx, home: ArtifactHome, file: string) {
   if (lastingDocOf(file))
     throw new Error(`${nameOf(file)} is in the Library; only drafts are joined.`)
   if (!folderArtifactOf(file)) return
-  const dir = (await checkedPath(ctx, home, file)).replace(/[^/\\]+$/, "")
-  const pages = (await ctx.fs.readdir(dir)).filter((each) => each.endsWith(".html"))
-  if (pages.length > 1)
+  const pages = await ctx.fs.readdir(dirname(await checkedPath(ctx, home, file)))
+  if (pages.filter((each) => each.endsWith(".html")).length > 1)
     throw new Error(`${nameOf(file)} has several pages; only single pages are joined.`)
-}
-
-async function carryComments(ctx: Ctx, home: ArtifactHome, turn: (row: Comment) => Comment) {
-  for (const holder of [commentsHolder(ctx, home), await reviewHolder(ctx, home)])
-    await ctx.fs.withLock(join(holder.runtimeDir, "comments.lock"), async () => {
-      const rows = await readComments(ctx, holder)
-      const next = rows.map(turn)
-      if (next.some((row, at) => row !== rows[at])) await writeComments(ctx, holder, next)
-    })
 }
 
 /**
@@ -57,122 +57,157 @@ async function carryComments(ctx: Ctx, home: ArtifactHome, turn: (row: Comment) 
 async function wholeVersion(ctx: Ctx, home: ArtifactHome, file: string) {
   const folder = folderArtifactOf(file) ? await folderRevision(home, file) : null
   const revision = await keepAsItStands({ ctx, home, file })
-  const index = await readIndex(ctx, home)
-  const id = index.files[file] as string
-  const rows = await allRows(ctx, home, index, id)
-  const last = rows.at(-1)
-  if (last?.revision !== revision || (folder && !last.whole))
+  const { id, history } = await historyOf({ ctx, home, file })
+  const last = history.rows.at(-1)
+  if (last?.revision !== revision || (folder && !last.page))
     throw new Error(
       `${nameOf(file)} has no version with all it shows yet. Draw and show it, or delete it instead.`,
     )
-  await textOf(ctx, home, last, "html")
-  if (folder) await textOf(ctx, home, last, "page.html")
   if (folder && folder !== (await folderRevision(home, file)))
     throw new Error(`${nameOf(file)} changed meanwhile. Nothing was joined; try again.`)
-  const upTo = Math.max(0, ...rows.filter(({ of }) => of === id).map(({ own }) => own))
-  return { file, id, upTo, last: last.at, expected: folder ?? revision }
+  return { file, id, history, last: last.at, expected: folder ?? revision }
+}
+type Older = Awaited<ReturnType<typeof wholeVersion>>
+
+/** The older one's versions in front of this one's own, by time among those joined before. */
+async function copyIn(
+  { ctx, home }: Joining,
+  [own, to, join]: [string, History, string],
+  older: Older,
+) {
+  const copies: Row[] = []
+  for (const row of older.history.rows) {
+    const { edit: _edit, over: _over, ...kept } = row
+    const texts = await copyTexts(ctx, home, [older.id, own], row)
+    copies.push({ ...kept, ...texts, from: { join, of: older.id } })
+  }
+  // Joined once more, after a try that was interrupted: the same version stands there once.
+  const ids = new Set(copies.map(({ id }) => id))
+  const others = to.rows.filter(({ id }) => !ids.has(id))
+  const next = others.findIndex((row) => !row.from || row.at > older.last)
+  const place = next === -1 ? others.length : next
+  to.rows = [...others.slice(0, place), ...copies, ...others.slice(place)]
+  const still = new Set(to.rows.map(({ from }) => from && `${from.join} ${from.of}`))
+  const inner = older.history.joins.map((each) => ({ ...each, join, via: true as const }))
+  to.joins = [
+    ...to.joins.filter((each) => each.of !== older.id || still.has(`${each.join} ${each.of}`)),
+    ...inner,
+    { join, of: older.id, file: older.file },
+  ]
 }
 
 async function joinArtifacts(at: Joining, asked: readonly string[]) {
   const { ctx, home, file } = at
   const files = [...new Set(asked)].filter((each) => each !== file)
   if (files.length === 0) throw new Error("Choose at least one older artifact.")
-  for (const each of [...files, file]) await joinable(ctx, home, each)
-  const older = []
+  await requireOpen(at, [file, ...files])
+  for (const each of [file, ...files]) await joinable(ctx, home, each)
+  const older: Older[] = []
   for (const each of files) older.push(await wholeVersion(ctx, home, each))
-  await keepAsItStands({ ctx, home, file })
-  const index = await readIndex(ctx, home)
-  const own = index.files[file] as string
-  await allRows(ctx, home, index, own)
-  const { after, links: had = [], ...facts } = index.facts[own] ?? {}
-  const joined = Math.max(0, ...had.map((each) => each.joined)) + 1
-  const added = older.flatMap(({ expected: _, ...link }): Link[] => [
-    ...(index.facts[link.id]?.links ?? []).map((each) => ({
-      ...{ ...each, last: link.last, joined, inner: true as const },
-    })),
-    { ...link, joined },
-  ])
-  const links = [...had.filter(({ id }) => added.every((each) => each.id !== id)), ...added]
-    .filter(({ id }) => id !== own)
-    .sort((a, b) => a.last - b.last)
-  index.facts[own] = { ...index.facts[own], links }
-  await writeIndex(ctx, home, index)
+  await keepAsItStands(at)
+  const { id, history } = await historyOf(at)
+  const join = newId()
+  for (const each of older.toSorted((a, b) => a.last - b.last))
+    await copyIn(at, [id, history, join], each)
+  await writeHistory(ctx, home, id, history)
   try {
-    await carryComments(ctx, home, (row) =>
-      files.includes(row.doc) && row.artifactReviewTrash === undefined
-        ? { ...row, doc: file, artifactFrom: row.doc }
-        : row,
-    )
+    await joinComments(ctx, home, file, older)
     for (const { file: each, expected } of older)
       await moveDraft(at, each, { action: "deleteDraft", expected })
-    if (after) {
-      const now = await readIndex(ctx, home)
-      now.facts[own] = { ...facts, links }
-      await writeIndex(ctx, home, now)
-    }
   } catch (cause) {
-    await partArtifacts(at).catch(() => undefined)
+    await partArtifacts(at, join).catch(() => undefined)
     throw cause
   }
+  return join
 }
 
-/** The newest join taken back: each artifact has its file, its comments and its own history again. */
-async function partArtifacts(at: Joining) {
-  const { ctx, home, file } = at
-  const index = await settleNames(ctx, home)
-  const own = index.files[file]
-  const links = (own && index.facts[own]?.links) || []
-  const joined = Math.max(0, ...links.map((each) => each.joined))
-  const last = links.filter((each) => each.joined === joined && !each.inner)
-  if (!own || last.length === 0) throw new Error("No artifact was joined to this one.")
-  const kept = new Set((await deletedDrafts(ctx, home)).map((each) => each.managerRevision))
-  const back = []
-  for (const { id, file: each } of last) {
-    if (Object.values(index.files).includes(id)) continue
-    const aside = Object.entries(index.deleted).find(([, { files }]) => files[each] === id)
-    if (!aside || !kept.has(aside[0]))
-      throw new Error("An older page is no longer in Recently deleted. Its versions stay here.")
-    await requireVacant(ctx, home, folderArtifactOf(each)?.name ?? basename(each, ".html"))
-    back.push({ each, receipt: aside[0] })
+/** None of them is closed or decided: checked before any of them is read or kept. */
+async function requireOpen({ ctx, home }: Joining, files: readonly string[]) {
+  for (const [at, file] of files.entries()) {
+    const change = at === 0 ? MARK : REMOVE
+    const free = await guardPage(ctx, home, file, { change, exists: true })
+    if (!free.ok) throw new Error(free.error.message)
   }
-  for (const { each, receipt } of back)
+}
+const MARK = { action: "part", expected: "" } as const
+const REMOVE = { action: "deleteDraft", expected: "" } as const
+
+/** Where each of them waits in Recently deleted; those that are back already need nothing. */
+async function waiting({ ctx, home }: Joining, joins: readonly Joined[]) {
+  const index = await settle(ctx, home)
+  const kept = new Set((await deletedDrafts(ctx, home)).map((each) => each.managerRevision))
+  const found: { file: string; receipt: string }[] = []
+  for (const { of, file } of joins) {
+    if (Object.values(index.names).includes(of)) continue
+    const [receipt] =
+      Object.entries(index.deleted).find(([, { names }]) => Object.values(names).includes(of)) ?? []
+    if (!receipt || !kept.has(receipt))
+      throw new Error("An older page is no longer in Recently deleted. Its versions stay here.")
+    await requireVacant(ctx, home, folderArtifactOf(file)?.name ?? basename(file, ".html"))
+    found.push({ file, receipt })
+  }
+  return found
+}
+
+/** The newest join taken back: each artifact has its file and its comments again, and this one its own. */
+async function partArtifacts(at: Joining, asked?: string) {
+  const { ctx, home, file } = at
+  const { id, history } = await historyOf(at)
+  const join = history.joins.at(-1)?.join
+  if (!join) throw new Error("No artifact was joined to this one.")
+  if (asked !== undefined && asked !== join)
+    throw new Error("Another artifact was joined since. Nothing was undone.")
+  const own = history.joins.filter((each) => each.join === join && !each.via)
+  for (const { file: each, receipt } of await waiting(at, own))
     await moveDraft(at, each, { action: "restoreDraft", expected: receipt })
-  const now = await readIndex(ctx, home)
-  const names = new Map(Object.entries(now.files).map(([name, id]) => [id, name]))
-  const places = new Map(last.map((each) => [each.file, names.get(each.id) ?? each.file]))
-  await carryComments(ctx, home, (row) => {
-    const { artifactFrom = "", ...rest } = row
-    const doc = row.doc === file && places.get(artifactFrom)
-    return doc ? { ...rest, doc } : row
-  })
-  const left = links.filter((each) => each.joined !== joined)
-  const { links: _links, ...facts } = now.facts[own] ?? {}
-  now.facts[own] = { ...facts, ...(left.length > 0 ? { links: left } : {}) }
-  await writeIndex(ctx, home, now)
+  const places = await placesOf(ctx, home, own)
+  await partComments(ctx, home, file, places)
+  history.rows = history.rows.filter(({ from }) => from?.join !== join)
+  history.joins = history.joins.filter((each) => each.join !== join)
+  await writeHistory(ctx, home, id, history)
+}
+
+/** The file each of them is now: one that came back before may have another name. */
+async function placesOf(ctx: Ctx, home: ArtifactHome, joins: readonly Joined[]) {
+  const { names } = await readIndex(ctx, home)
+  const places = new Map<string, string>()
+  for (const { of, file } of joins) {
+    const name = Object.keys(names).find((each) => names[each] === of)
+    places.set(of, name?.slice(name.indexOf(":") + 1) ?? file)
+  }
+  return places
 }
 
 export async function mutateJoin(ctx: Ctx, home: ArtifactHome, file: string, change: JoinChange) {
   const source = await expectedSource(ctx, await checkedPath(ctx, home, file), change)
   if (!source.ok) return source
   const at = { ctx, home, file }
-  await (change.action === "join" ? joinArtifacts(at, change.older) : partArtifacts(at))
-  return ok({ file, revision: source.data.current })
+  const { current: revision } = source.data
+  if (change.action === "join")
+    return ok({ file, revision, made: await joinArtifacts(at, change.older) })
+  await requireOpen(at, [file])
+  await partArtifacts(at, change.id)
+  // Taken back by a person: the next show does not join them again.
+  const { id, history } = await historyOf(at)
+  const { after, ...rest } = history
+  if (after) await writeHistory(ctx, home, id, rest)
+  return ok({ file, revision })
 }
 
 /** `artifact new --after`: they are joined when the new page is shown for the first time. */
 export async function joinLater(ctx: Ctx, home: ArtifactHome, file: string, older: string) {
   await joinable(ctx, home, older)
-  const after = await idFor({ ctx, home, file: older })
-  const own = await idFor({ ctx, home, file })
-  const index = await readIndex(ctx, home)
-  index.facts[own] = { ...index.facts[own], after }
-  await writeIndex(ctx, home, index)
+  const { id: after } = await historyOf({ ctx, home, file: older })
+  const { id, history } = await historyOf({ ctx, home, file })
+  await writeHistory(ctx, home, id, { ...history, after })
 }
 
 /** The artifact it follows, under the name that one has now. */
 export async function waitingToJoin(ctx: Ctx, home: ArtifactHome, file: string) {
-  const { files, facts } = await readIndex(ctx, home)
-  const after = facts[files[file] ?? ""]?.after
-  const named = after && Object.keys(files).find((each) => files[each] === after)
-  return named && (await ctx.fs.exists(await checkedPath(ctx, home, named))) ? named : undefined
+  const { after, joins } = (await historyOf({ ctx, home, file })).history
+  if (!after || joins.some(({ of }) => of === after)) return undefined
+  const { names } = await readIndex(ctx, home)
+  if (!Object.values(names).includes(after)) return undefined
+  const named = (await placesOf(ctx, home, [{ join: "", of: after, file: "" }])).get(after) ?? ""
+  return (await ctx.fs.exists(await checkedPath(ctx, home, named))) ? named : undefined
 }

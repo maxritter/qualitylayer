@@ -1,8 +1,9 @@
-// An artifact's history belongs to its id, not to its file name. One index says which id a file has; the
-// versions lie in a folder of that id and are only added to. A rename, a deletion or a join writes the
-// index and moves no version.
+// An artifact's history belongs to its id, not to its file name: one index says which id a name has, and a
+// folder per id holds its history. Every text is written under a name of its own and never changed; the
+// history names them and is replaced as a whole, last.
 
 import { randomUUID } from "node:crypto"
+import { link } from "node:fs/promises"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import {
@@ -10,12 +11,14 @@ import {
   ARTIFACT_VERSION_INDEX_MAX_BYTES,
   ARTIFACT_VERSIONS_KEPT,
 } from "../home-caps.ts"
+import { lastingDocOf } from "./format.ts"
 import { withoutDetails } from "./format-head.ts"
 import type { ArtifactAttribution } from "./revision-attribution.ts"
 import { type ArtifactHome, artifactPath, commentsHolder } from "./store.ts"
 import { boundedRead, safeArtifactPath, sourceRevision } from "./workspace.ts"
 
 export type ArtifactVersion = {
+  /** Its place in the history: a join puts others before it. `id` is what stays. */
   version: number
   id: string
   revision: string
@@ -29,201 +32,214 @@ export type ArtifactVersion = {
   /** A page of a folder that was kept without the files beside it: it is drawn with today's. */
   bare?: true
 }
-export type Kept = ArtifactVersion & {
+export type Row = Omit<ArtifactVersion, "version"> & {
   /** What the page shows, and what it shows with its folder's files: the same again is no new version. */
   look: string
   whole?: string
+  /** The files that hold its text, and the page with what it loads. */
+  text: string
+  page?: string
   /** The time of editing that made it: what follows in it is still the same version. */
   edit?: string
-  /** The text "Use this version" wrote over, for its Undo. */
+  /** The version "Use this version" wrote over, for its Undo. */
   over?: string
+  /** The artifact it was copied from, and the join that did it. */
+  from?: { join: string; of: string }
 }
-/** A version where it lies; `version` counts the joined histories before its own. */
-export type Row = Kept & { of: string; own: number }
-
-/** A history in front of another one, as long as it was when they were joined. */
-export type Link = {
-  id: string
-  file: string
-  upTo: number
-  last: number
-  /** Which join it came with: Undo takes back the newest. */
-  joined: number
-  /** It was joined to the older artifact before, and stays with that one. */
-  inner?: true
+/** An older artifact in front of this one; `via`: it had been joined to that one before. */
+export type Joined = { join: string; of: string; file: string; via?: true }
+export type History = {
+  /** How many of the oldest went past the cap: the numbers of the others stay. */
+  dropped: number
+  rows: Row[]
+  joins: Joined[]
+  /** The template it began as, and the artifact it follows from its first show on. */
+  start?: string
+  after?: string
 }
 type Names = Record<string, string>
+/** What is being done to a file, written first: whoever comes next finishes it, or takes it back. */
+export type Pending =
+  | { do: "aside"; receipt: string }
+  | { do: "move"; from: string; fromPath: string; revision: string; to?: string; toPath?: string }
+  | { do: "use"; of: string; row: string; path: string; present: string; absent: string }
 export type Index = {
   /** What earlier releases kept is in it. */
   ready?: true
-  files: Names
+  names: Names
   /** Single pages that were deleted for good: their names still find their versions. */
   gone: Names
   /** By receipt in Recently deleted: where the files wait, and the names they had. */
-  deleted: Record<string, { payload: string; files: Names; gone: Names }>
-  facts: Record<string, { start?: string; after?: string; links?: Link[] }>
+  deleted: Record<string, { payload: string; names: Names; gone: Names }>
+  pending?: Pending
 }
 
 const ID = /^[0-9a-f]{32}$/
 export const newId = () => randomUUID().replaceAll("-", "")
 export const look = (html: string) => sourceRevision(withoutDetails(html))
-/** The same page, with the same styles and pictures. */
-export const sameLook = (a: Kept, b: Kept) =>
-  a.whole && b.whole ? a.whole === b.whole : a.look === b.look
+export const emptyHistory = (): History => ({ dropped: 0, rows: [], joins: [] })
 
 const versionsRoot = (ctx: Ctx, home: ArtifactHome) =>
   join(commentsHolder(ctx, home).runtimeDir, "versions")
-const indexPath = (ctx: Ctx, home: ArtifactHome) => join(versionsRoot(ctx, home), "index.json")
-
-const unread = (path: string, cause: unknown) =>
-  new Error(
-    `The versions of this artifact cannot be read, so nothing was changed. Check ${path}: ${cause instanceof Error ? cause.message : cause}`,
-    { cause },
-  )
-
-const isFile = async (ctx: Ctx, path: string) => (await ctx.fs.lstat?.(path))?.kind === "file"
-
-/** A folder's names; none where it is not there yet. */
-async function namesIn(ctx: Ctx, dir: string): Promise<string[]> {
-  await safeArtifactPath(ctx, ctx.home, dir)
-  return (await ctx.fs.lstat?.(dir)) ? ctx.fs.readdir(dir) : []
-}
-
 const isMap = (value: unknown) =>
   typeof value === "object" && value !== null && !Array.isArray(value)
+const isFile = async (ctx: Ctx, path: string) => (await ctx.fs.lstat?.(path))?.kind === "file"
 
-export async function readIndex(ctx: Ctx, home: ArtifactHome): Promise<Index> {
-  const path = indexPath(ctx, home)
+/** A record as it was written, or an error that says where to look: nothing is guessed. */
+async function readRecord<T>(ctx: Ctx, path: string, whole: (value: T) => boolean): Promise<T> {
   try {
     await safeArtifactPath(ctx, ctx.home, path)
-    if (await ctx.fs.lstat?.(path)) {
-      const text = await boundedRead(ctx, path, ARTIFACT_VERSION_INDEX_MAX_BYTES)
-      const index = JSON.parse(text) as Index
-      if (![index.files, index.gone, index.deleted, index.facts].every(isMap))
-        throw new Error("It is not an index of versions.")
-      return index
-    }
-    if ((await namesIn(ctx, versionsRoot(ctx, home))).some((name) => ID.test(name)))
-      throw new Error("It is missing.")
+    const value = JSON.parse(await boundedRead(ctx, path, ARTIFACT_VERSION_INDEX_MAX_BYTES)) as T
+    if (!isMap(value) || !whole(value)) throw new Error("It is not what was written there.")
+    return value
   } catch (cause) {
-    throw unread(path, cause)
+    const why = cause instanceof Error ? cause.message : cause
+    throw new Error(
+      `The versions cannot be read, so nothing was changed. Check ${path}: ${why}`,
+      cause instanceof Error ? { cause } : {},
+    )
   }
-  return { files: {}, gone: {}, deleted: {}, facts: {} }
+}
+
+/* ── Names ──────────────────────────────────────────────────── */
+
+/**
+ * The name a file has in the index. A project's drafts are each checkout's own: the one of a worktree
+ * begins with the name Git knows that worktree by, which stays when its folder moves.
+ */
+export async function nameOf(ctx: Ctx, home: ArtifactHome, file: string): Promise<string> {
+  if (home.scope === "task" || lastingDocOf(file)) return file
+  const git = join(home.root, ".git")
+  if (!(await isFile(ctx, git))) return file
+  const [worktree, kind] = (await ctx.fs.readFile(git)).trim().split(/[/\\]/).reverse()
+  return kind === "worktrees" ? `${worktree}:${file}` : file
+}
+
+export async function readIndex(ctx: Ctx, home: ArtifactHome): Promise<Index> {
+  const root = versionsRoot(ctx, home)
+  const path = join(root, "index.json")
+  await safeArtifactPath(ctx, ctx.home, root)
+  const there = (await ctx.fs.lstat?.(root)) ? await ctx.fs.readdir(root) : []
+  if (!there.includes("index.json") && !there.some((name) => ID.test(name)))
+    return { names: {}, gone: {}, deleted: {} }
+  return readRecord<Index>(ctx, path, (index) =>
+    [index.names, index.gone, index.deleted].every(isMap),
+  )
 }
 
 export async function writeIndex(ctx: Ctx, home: ArtifactHome, index: Index) {
-  await ctx.fs.mkdir(versionsRoot(ctx, home))
-  await ctx.fs.atomicWrite(indexPath(ctx, home), `${JSON.stringify(index)}\n`)
+  const root = versionsRoot(ctx, home)
+  await ctx.fs.mkdir(root)
+  await ctx.fs.atomicWrite(join(root, "index.json"), `${JSON.stringify(index)}\n`)
 }
 
-/** The id behind a name. A page that is there and was never kept does not take over a deleted one's. */
+/** The id behind a file. A page that is there and was never kept does not take over a deleted one's. */
 export async function idOf(ctx: Ctx, home: ArtifactHome, index: Index, file: string) {
-  const old = index.gone[file]
-  if (index.files[file] || !old) return index.files[file]
+  const name = await nameOf(ctx, home, file)
+  const old = index.gone[name]
+  if (index.names[name] || !old) return index.names[name]
   const path = artifactPath(home, file)
   return path && !(await ctx.fs.exists(path)) ? old : undefined
 }
 
-/* ── The versions of one id ─────────────────────────────────── */
+/* ── One history ────────────────────────────────────────────── */
 
-type Kind = "json" | "html" | "page.html"
-const META = /^(\d{4,})\.json$/
-const entry = (version: number, kind: Kind) => `${String(version).padStart(4, "0")}.${kind}`
-const numbersIn = (names: readonly string[]) =>
-  names.flatMap((name) => META.exec(name)?.[1] ?? []).map(Number)
-const at = (ctx: Ctx, home: ArtifactHome, { of, own }: { of: string; own: number }, kind: Kind) =>
-  join(versionsRoot(ctx, home), of, entry(own, kind))
+const isRow = (row: Row) =>
+  isMap(row) && [row.id, row.revision, row.look, row.text].every((each) => typeof each === "string")
 
-async function readRow(ctx: Ctx, home: ArtifactHome, of: string, own: number): Promise<Row> {
-  const path = at(ctx, home, { of, own }, "json")
-  if (!(await isFile(ctx, path))) throw new Error("It is not a file.")
-  const row = JSON.parse(await boundedRead(ctx, path, 64 * 1024)) as Kept
-  if (row.version !== own || ![row.revision, row.look].every((each) => typeof each === "string"))
-    throw new Error("It is not a version.")
-  for (const kind of ["html", ...(row.whole ? ["page.html"] : [])] as Kind[])
-    if (!(await isFile(ctx, at(ctx, home, { of, own }, kind))))
-      throw new Error(`${entry(own, kind)} is missing or not a file.`)
-  return { ...row, of, own }
+export const readHistory = (ctx: Ctx, home: ArtifactHome, id: string): Promise<History> =>
+  readRecord<History>(
+    ctx,
+    join(versionsRoot(ctx, home), id, "history.json"),
+    ({ rows, joins, dropped }) =>
+      Array.isArray(rows) && rows.every(isRow) && Array.isArray(joins) && dropped >= 0,
+  )
+
+/** Texts no version names any more go; one that stays behind is swept by the next write. */
+async function sweep(ctx: Ctx, dir: string, { rows }: History) {
+  const used = new Set(["history.json", ...rows.flatMap(({ text, page }) => [text, page])])
+  for (const name of await ctx.fs.readdir(dir))
+    if (!used.has(name)) await ctx.fs.remove(join(dir, name))
 }
 
-/**
- * One id's versions, the oldest first. A change reads them all or stops (`strict`); a list shows what it
- * can. Numbers run without a gap; a text without its facts is a write that never finished.
- */
-export async function ownRows(ctx: Ctx, home: ArtifactHome, of: string, strict = true) {
-  const dir = join(versionsRoot(ctx, home), of)
-  const rows: Row[] = []
-  for (const own of numbersIn(await namesIn(ctx, dir)).sort((a, b) => a - b))
-    try {
-      const before = rows.at(-1)?.own
-      if (strict && before !== undefined && own !== before + 1)
-        throw new Error("The version before it is missing.")
-      rows.push(await readRow(ctx, home, of, own))
-    } catch (cause) {
-      if (strict) throw unread(join(dir, entry(own, "json")), cause)
-    }
-  return rows
+export async function writeHistory(ctx: Ctx, home: ArtifactHome, id: string, history: History) {
+  const dir = join(versionsRoot(ctx, home), id)
+  await safeArtifactPath(ctx, ctx.home, join(dir, "history.json"))
+  await ctx.fs.mkdir(dir)
+  await ctx.fs.atomicWrite(join(dir, "history.json"), `${JSON.stringify(history)}\n`)
+  await sweep(ctx, dir, history).catch(() => undefined)
 }
 
-/** The joined histories and then its own, numbered from 1. */
-export async function allRows(
+/** Past the cap the oldest go. */
+export function trim(history: History) {
+  const over = Math.max(0, history.rows.length - ARTIFACT_VERSIONS_KEPT)
+  history.rows.splice(0, over)
+  history.dropped += over
+}
+
+/** Writes a version's texts under names nothing has yet. */
+export async function keepTexts(
   ctx: Ctx,
   home: ArtifactHome,
-  index: Index,
-  id: string | undefined,
-  strict = true,
-) {
-  if (!id) return []
-  const rows: Row[] = []
-  let before = 0
-  for (const { id: of, upTo } of [...(index.facts[id]?.links ?? []), { id, upTo: Infinity }]) {
-    for (const row of await ownRows(ctx, home, of, strict))
-      if (row.own <= upTo) rows.push({ ...row, version: before + row.own })
-    before += upTo
+  id: string,
+  html: string,
+  page?: string,
+): Promise<Pick<Row, "text" | "page">> {
+  const dir = join(versionsRoot(ctx, home), id)
+  await safeArtifactPath(ctx, ctx.home, dir)
+  await ctx.fs.mkdir(dir)
+  const put = async (words: string) => {
+    const name = `${newId()}.html`
+    await ctx.fs.atomicWrite(join(dir, name), words)
+    return name
   }
-  return rows
-}
-
-/** The newest number, read from names alone. */
-export async function newestOf(ctx: Ctx, home: ArtifactHome, { facts }: Index, id: string) {
-  const own = numbersIn(await namesIn(ctx, join(versionsRoot(ctx, home), id)))
-  const before = (facts[id]?.links ?? []).map(({ upTo }) => upTo)
-  return Math.max(0, ...own) + before.reduce((sum, each) => sum + each, 0)
+  return { text: await put(html), ...(page === undefined ? {} : { page: await put(page) }) }
 }
 
 /** A version's text, or the page with what it loads: exactly what was kept, or an error. */
-export async function textOf(ctx: Ctx, home: ArtifactHome, row: Row, kind: "html" | "page.html") {
-  const path = at(ctx, home, row, kind)
+export async function textOf(
+  ctx: Ctx,
+  home: ArtifactHome,
+  id: string,
+  row: Row,
+  kind: "text" | "page" = "text",
+) {
+  const path = join(versionsRoot(ctx, home), id, row[kind] ?? "")
   await safeArtifactPath(ctx, ctx.home, path)
   const text = await boundedRead(ctx, path, ARTIFACT_SOURCE_MAX_BYTES * 2)
-  const same = kind === "html" ? sourceRevision(text) === row.revision : look(text) === row.whole
-  if (!same) throw new Error(`Version ${row.version} is not what was kept: ${path} changed.`)
+  const same = kind === "text" ? sourceRevision(text) === row.revision : look(text) === row.whole
+  if (!same) throw new Error(`A version is not what was kept: ${path} changed.`)
   return text
 }
 
-/** The facts are written last: until then there is no such version. */
-export async function writeRow(ctx: Ctx, home: ArtifactHome, row: Row, html: string, page = "") {
-  const { of, own, ...facts } = row
-  await safeArtifactPath(ctx, ctx.home, at(ctx, home, row, "json"))
-  await ctx.fs.mkdir(join(versionsRoot(ctx, home), of))
-  await ctx.fs.atomicWrite(at(ctx, home, row, "html"), html)
-  if (page) await ctx.fs.atomicWrite(at(ctx, home, row, "page.html"), page)
-  const text = `${JSON.stringify({ ...facts, version: own })}\n`
-  await ctx.fs.atomicWrite(at(ctx, home, row, "json"), text)
+/** Both texts of a version are there, as they were kept. */
+export async function requireIntact(ctx: Ctx, home: ArtifactHome, id: string, row: Row) {
+  await textOf(ctx, home, id, row)
+  if (row.page) await textOf(ctx, home, id, row, "page")
 }
 
-export async function dropRow(ctx: Ctx, home: ArtifactHome, row: Row) {
-  for (const kind of ["json", "html", "page.html"] as const)
-    await ctx.fs.remove(at(ctx, home, row, kind))
-}
-
-/** Past the cap the oldest go, one by one from the front. */
-export async function trimRows(ctx: Ctx, home: ArtifactHome, rows: readonly Row[]) {
-  for (const row of rows.slice(0, -ARTIFACT_VERSIONS_KEPT)) await dropRow(ctx, home, row)
+/** A version's texts in another history. They never change, so both may be the same file on disk. */
+export async function copyTexts(
+  ctx: Ctx,
+  home: ArtifactHome,
+  [from, to]: [string, string],
+  row: Row,
+): Promise<Pick<Row, "text" | "page">> {
+  const dir = join(versionsRoot(ctx, home), to)
+  await ctx.fs.mkdir(dir)
+  const put = async (kind: "text" | "page") => {
+    const words = await textOf(ctx, home, from, row, kind)
+    const name = `${newId()}.html`
+    const own = join(versionsRoot(ctx, home), from, row[kind] ?? "")
+    await link(own, join(dir, name)).catch(() => ctx.fs.atomicWrite(join(dir, name), words))
+    return name
+  }
+  return { text: await put("text"), ...(row.page ? { page: await put("page") } : {}) }
 }
 
 /** The file a version's picture is drawn from: the page with what it loads, where it has that. */
-export async function versionPicture(ctx: Ctx, home: ArtifactHome, row: Row) {
-  const path = at(ctx, home, row, row.whole ? "page.html" : "html")
-  return { path, size: (await ctx.fs.stat?.(path))?.size ?? 0 }
+export async function versionPicture(ctx: Ctx, home: ArtifactHome, id: string, row: Row) {
+  const path = join(versionsRoot(ctx, home), id, row.page ?? row.text)
+  const size = (await isFile(ctx, path)) ? (await ctx.fs.stat?.(path))?.size : undefined
+  return size === undefined ? null : { path, size }
 }

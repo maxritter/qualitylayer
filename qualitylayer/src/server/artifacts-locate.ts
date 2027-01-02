@@ -3,6 +3,7 @@ import { folderArtifactOf, LASTING_ARTIFACTS, lastingDocOf } from "../core/artif
 import { readLasting } from "../core/artifact/lasting.ts"
 import { lastingHome } from "../core/artifact/lasting-home.ts"
 import { type ArtifactHome, artifactPath } from "../core/artifact/store.ts"
+import { folderStats } from "../core/artifact/store-files.ts"
 import { readArtifactSource } from "../core/artifact/workspace.ts"
 import { isArtifactDoc } from "../core/gate/comments.ts"
 import { showStopPage } from "../core/stop/decision.ts"
@@ -19,18 +20,34 @@ import { findProject, projectHomes, taskHome, taskHomes } from "./artifacts-list
 
 type Located = { home: ArtifactHome; path: string; repoId: string; folder: string }
 
+/**
+ * The home whose file of that name changed last: a name may stand in several checkouts, and the lists show
+ * that one too. Null for a file that cannot be an artifact there.
+ */
+async function newestHome(ctx: Ctx, homes: readonly ArtifactHome[], file: string) {
+  const found: { home: ArtifactHome; path: string }[] = []
+  for (const home of homes) {
+    const path = artifactPath(home, file)
+    if (path === null) return null
+    if (await ctx.fs.exists(path)) found.push({ home, path })
+  }
+  if (found.length < 2) return found[0]
+  const updated = await Promise.all(
+    found.map(async ({ path }) => {
+      const folder = folderArtifactOf(file) ? await folderStats(ctx, dirname(path)) : null
+      return Math.max((await ctx.fs.stat?.(path))?.mtimeMs ?? 0, folder?.mtimeMs ?? 0)
+    }),
+  )
+  return found[updated.indexOf(Math.max(...updated))]
+}
+
 async function locateTaskArtifact(ctx: Ctx, id: string, file: string): Promise<Result<Located>> {
   const found = await locate(ctx, id)
   if (!found.ok) return found
-  const candidates: { home: ArtifactHome; path: string; updated: number }[] = []
-  for (const home of await taskHomes(ctx, found.data.project, found.data.task)) {
-    const path = artifactPath(home, file)
-    if (path === null)
-      return err({ code: "bad_args", message: `"${file}" is not an artifact of this task` })
-    if (await ctx.fs.exists(path))
-      candidates.push({ home, path, updated: (await ctx.fs.stat?.(path))?.mtimeMs ?? 0 })
-  }
-  const newest = candidates.sort((a, b) => b.updated - a.updated)[0]
+  const homes = await taskHomes(ctx, found.data.project, found.data.task)
+  const newest = await newestHome(ctx, homes, file)
+  if (newest === null)
+    return err({ code: "bad_args", message: `"${file}" is not an artifact of this task` })
   if (newest === undefined) return err({ code: "no_task", message: `${file} does not exist` })
   return ok({
     home: newest.home,
@@ -72,20 +89,16 @@ async function locateProjectArtifact(ctx: Ctx, id: string, file: string): Promis
   // A project's lasting artifact: its pages live where its `artifact.json` says, read through the guard.
   const lasting = lastingDocOf(file)
   if (lasting !== null) return locateLastingArtifact(ctx, project.data, lasting)
-  for (const home of await projectHomes(ctx, project.data)) {
-    const path = artifactPath(home, file)
-    if (path === null)
-      return err({ code: "bad_args", message: `"${file}" is not an artifact of this project` })
-    if (await ctx.fs.exists(path)) {
-      return ok({
-        home,
-        path,
-        repoId: project.data.id,
-        folder: join((home as { root: string }).root, "docs", "artifacts"),
-      })
-    }
-  }
-  return err({ code: "no_task", message: `${file} does not exist` })
+  const newest = await newestHome(ctx, await projectHomes(ctx, project.data), file)
+  if (newest === null)
+    return err({ code: "bad_args", message: `"${file}" is not an artifact of this project` })
+  if (newest === undefined) return err({ code: "no_task", message: `${file} does not exist` })
+  return ok({
+    home: newest.home,
+    path: newest.path,
+    repoId: project.data.id,
+    folder: join((newest.home as { root: string }).root, "docs", "artifacts"),
+  })
 }
 
 /** Where a task's artifact or a project's artifact is on disk; refused for anything else. */

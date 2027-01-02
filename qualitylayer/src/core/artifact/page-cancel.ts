@@ -135,7 +135,7 @@ export async function backToOpening(
   forgetSinceOpened(saved, opened)
   if (opened.revision === source.revision) await writeCanvas(canvas)
   else {
-    const written = await writeOriginal(canvas, html)
+    const written = await writeOriginal(canvas, html, false)
     if (!written.ok) return written
   }
   await dropOpening(canvas, opened.session)

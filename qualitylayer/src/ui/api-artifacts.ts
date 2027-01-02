@@ -11,8 +11,8 @@ import type { ArtifactMutation, ArtifactSource } from "../core/artifact/workspac
 import type { Comment } from "../core/gate/comments.ts"
 import type { ArtifactAnnotationStatus, ArtifactRecordRef } from "../core/records/contract.ts"
 import type { CommentThread } from "../interaction/contracts.ts"
+import type { ArtifactVersions } from "../server/artifact-versions.ts"
 import type { TaskArtifacts } from "../server/artifacts.ts"
-import type { ArtifactVersions } from "../server/artifacts-workspace.ts"
 import type {
   ArtifactWhere,
   DraftedOn,
@@ -130,7 +130,7 @@ export const artifactApi = {
       (r) => r.html,
     ),
   artifactMutate: (where: ArtifactWhere, file: string, change: ArtifactMutation) =>
-    call<{ file: string; revision: string; deleted?: true }>(
+    call<{ file: string; revision: string; deleted?: true; made?: string }>(
       `${artifactBase(where)}/${enc(file)}/workspace`,
       { method: "POST", body: JSON.stringify(change) },
     ),

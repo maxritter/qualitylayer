@@ -42,6 +42,7 @@ export async function createFolderArtifact(
   await ctx.fs.writeFile(
     path,
     fillArtifact(withTokens(template, product), titleOfName(base), purpose),
+    { exclusive: true },
   )
   return ok({
     file: `${relative}/${base}/index.html`,

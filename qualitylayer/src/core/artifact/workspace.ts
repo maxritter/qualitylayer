@@ -30,13 +30,14 @@ export type SiblingWrite = { path: string; expectedSha: string; content: string 
 export type ArtifactMutation =
   | { action: "deleteDraft" | "restoreDraft"; expected: string }
   | { action: "copyDraft"; expected: string; name: string }
-  | { action: "write"; html: string; expected: string; siblings?: SiblingWrite[] }
-  | { action: "metadata"; title?: string; purpose?: string; expected: string }
+  /** `keep`: the person saved it in the App, which makes it a version. */
+  | { action: "write"; html: string; expected: string; siblings?: SiblingWrite[]; keep?: true }
+  | { action: "metadata"; title?: string; purpose?: string; expected: string; keep?: true }
   | { action: "copy" | "rename"; name: string; expected: string }
   | { action: "delete"; expected: string }
   | { action: "restore"; id: string; expected: string }
-  /** "Use this version" and "Is a newer version of…", and each taken back. */
-  | { action: "undoRestore" | "part"; expected: string }
+  /** "Use this version" and "Is a newer version of…" taken back: the one `id` names, else the newest. */
+  | { action: "undoRestore" | "part"; expected: string; id?: string }
   | { action: "join"; older: string[]; expected: string }
 
 export const sourceRevision = (html: string): string =>

@@ -1,4 +1,5 @@
-// One change of an artifact as the App posts it, checked before anything reads the file.
+// One change of an artifact as the App posts it, checked before anything reads the file. What the person
+// saves there is kept as a version.
 
 import type { ArtifactMutation } from "../core/artifact/workspace.ts"
 import { err, ok, type Result } from "../ctx.ts"
@@ -9,8 +10,16 @@ type Read = (body: Body, expected: string) => ArtifactMutation | null
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null)
 
 const plain =
-  (action: "delete" | "deleteDraft" | "restoreDraft" | "undoRestore" | "part"): Read =>
+  (action: "delete" | "deleteDraft" | "restoreDraft"): Read =>
   (_body, expected) => ({ action, expected })
+
+/** An Undo names what it takes back: something newer stays. */
+const undo =
+  (action: "undoRestore" | "part"): Read =>
+  (body, expected) => {
+    const id = text(body.id)
+    return id === null ? { action, expected } : { action, expected, id }
+  }
 
 const named =
   (action: "copy" | "rename" | "copyDraft"): Read =>
@@ -25,6 +34,7 @@ const metadata: Read = (body, expected) => {
   return {
     action: "metadata",
     expected,
+    keep: true,
     ...(title === null ? {} : { title: title.slice(0, 300) }),
     ...(purpose === null ? {} : { purpose: purpose.slice(0, 2000) }),
   }
@@ -33,14 +43,14 @@ const metadata: Read = (body, expected) => {
 const READS: Record<string, Read> = {
   write: (body, expected) => {
     const html = text(body.html)
-    return html === null ? null : { action: "write", html, expected }
+    return html === null ? null : { action: "write", html, expected, keep: true }
   },
   restore: (body, expected) => {
     const id = text(body.id)
     return id === null ? null : { action: "restore", id, expected }
   },
-  undoRestore: plain("undoRestore"),
-  part: plain("part"),
+  undoRestore: undo("undoRestore"),
+  part: undo("part"),
   join: ({ older }, expected) =>
     Array.isArray(older) && older.length <= 50 && older.every((each) => typeof each === "string")
       ? { action: "join", older, expected }

@@ -13,7 +13,7 @@ import { DELETED_STORE, deletedFolder, readReceipt } from "./deleted-draft-recei
 import { ARTIFACT_NAME, folderArtifactOf } from "./format.ts"
 import { changeLibraryReview } from "./review-deletion.ts"
 import { type ArtifactHome, artifactFolder } from "./store.ts"
-import { bringingBack, settingAside, settleNames } from "./versions-names.ts"
+import { bringingBack, settingAside, settle } from "./versions-names.ts"
 import { type ArtifactSource, artifactAnchor, sourceRevision } from "./workspace.ts"
 import { requireUnreferenced } from "./workspace-adopt.ts"
 import { rememberRevision } from "./workspace-history.ts"
@@ -55,7 +55,7 @@ export async function restoreDraft(place: DraftPlace, expected: string) {
   const saved = readReceipt(project, home, expected)
   if (!saved || saved.file !== file) throw new Error("This draft is no longer in Recently deleted.")
   await requireVacant(ctx, home, place.name)
-  await bringingBack(ctx, home, file, expected)
+  await bringingBack(ctx, home, expected)
   const dir = `${deletedFolder(home)}/${expected}`
   const payload = `${dir}/payload`
   if (place.folder) {
@@ -66,7 +66,7 @@ export async function restoreDraft(place: DraftPlace, expected: string) {
       held.close()
     }
   } else project.moveExclusive(payload, target, artifactFileSnapshot(project, payload).version)
-  await settleNames(ctx, home)
+  await settle(ctx, home)
   project.unlinkFile(`${dir}/draft.json`)
   project.removeEmptyDirectory(dir)
   await changeLibraryReview(ctx, home, file, { restored: expected })
@@ -168,7 +168,7 @@ export async function deleteDraft(
     }
     throw cause
   }
-  await settleNames(ctx, home)
+  await settle(ctx, home)
   await changeLibraryReview(ctx, home, file, { deleted: id })
   return { file, revision: id, deleted: true as const, stored: payload }
 }

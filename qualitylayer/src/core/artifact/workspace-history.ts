@@ -21,7 +21,7 @@ import {
   safeArtifactPath,
   sourceRevision,
 } from "./workspace.ts"
-import { readyIndex, withVersions } from "./workspace-lock.ts"
+import { readyIndex } from "./workspace-lock.ts"
 
 export type { ArtifactAttribution } from "./revision-attribution.ts"
 export type ArtifactRevision = {
@@ -149,11 +149,10 @@ export async function keepArtifactRevision(
   }
 }
 
-/** An artifact was just made: what it began as is kept for Undo and is no version. */
+/** An artifact was just made, under the lock: what it began as is kept for Undo and is no version. */
 export async function keepArtifactStart(ctx: Ctx, home: ArtifactHome, file: string) {
   const source = await keepArtifactRevision(ctx, home, file, "started")
-  if (source.ok)
-    await withVersions(ctx, home, () => keepStart({ ctx, home, file }, source.data.html))
+  if (source.ok) await keepStart({ ctx, home, file }, source.data.html)
   return source
 }
 
@@ -244,6 +243,11 @@ export async function resolveRestoredHtml(
     return err({ code: "bad_args", message: "No such revision for this artifact" })
   const stored = join(historyDir(ctx, home), `${revisionId}.json`)
   await safeArtifactPath(ctx, ctx.home, stored)
+  if (!(await ctx.fs.exists(stored)))
+    return err({
+      code: "bad_args",
+      message: "That version is no longer kept. Nothing was changed.",
+    })
   const saved = JSON.parse(
     await boundedRead(ctx, stored, ARTIFACT_SOURCE_MAX_BYTES * 6 + 4096),
   ) as SavedRevision

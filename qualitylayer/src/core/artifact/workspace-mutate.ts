@@ -10,8 +10,9 @@ import { guardPage } from "./page-lock.ts"
 import { changeLibraryReview } from "./review-deletion.ts"
 import type { ArtifactHome } from "./store.ts"
 import { isJoin, mutateJoin } from "./versions-join.ts"
-import { beforeWrite, byYou, keepAsItStands } from "./versions-keep.ts"
-import { pageGone } from "./versions-names.ts"
+import { byYou, keepAsItStands } from "./versions-keep.ts"
+import { movingPage, settle } from "./versions-names.ts"
+import { beforeWrite } from "./versions-use.ts"
 import {
   type ArtifactMutation,
   boundedRead,
@@ -33,7 +34,8 @@ import { expectedSource, mutationPayload } from "./workspace-payload.ts"
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 
-type Mutated = { file: string; revision: string; deleted?: true }
+/** `made`: the version or the join it made, which its Undo names. */
+type Mutated = { file: string; revision: string; deleted?: true; made?: string }
 
 /** One change, checked against the file as it is and ready to be written. */
 type PreparedWrite = {
@@ -49,6 +51,8 @@ type PreparedWrite = {
   siblings: SiblingWrite[]
   /** Of a version used again: what says so in its place. */
   note?: string
+  keep?: true
+  asked?: string
 }
 
 async function writeFile(prepared: PreparedWrite, destination: string) {
@@ -73,9 +77,10 @@ async function commitArtifactWrite(prepared: PreparedWrite): Promise<Result<Muta
   const { ctx, home, file, nextFile, html, action } = prepared
   const destination = await checkedPath(ctx, home, nextFile)
   if (folderArtifactOf(nextFile) !== null) await ctx.fs.mkdir(dirname(destination))
-  const follow = await beforeWrite({ ...prepared, over: prepared.old })
-  await writeFile(prepared, destination)
   await rememberRevision({ ctx, home, file: nextFile, html, action: "saved" })
+  // From here to `follow` the change is under way: nobody reads the versions, and nothing but the file moves.
+  const { made, settle: follow } = await beforeWrite(prepared)
+  await writeFile(prepared, destination)
   await follow()
   const written = await boundedRead(ctx, destination)
   if (written !== html) throw new Error("The artifact could not be verified after writing")
@@ -83,7 +88,7 @@ async function commitArtifactWrite(prepared: PreparedWrite): Promise<Result<Muta
     await carryCanvas(ctx, home, { from: file, to: nextFile, copy: action === "copy" })
   if (action === "rename" && home.scope === "project")
     await renameSharedArtifact(ctx, home.repoId, file, nextFile)
-  return ok({ file: nextFile, revision: sourceRevision(written) })
+  return ok({ file: nextFile, revision: sourceRevision(written), ...(made ? { made } : {}) })
 }
 
 async function prepareWrite(
@@ -100,7 +105,11 @@ async function prepareWrite(
   const siblings = await validateMutationGuards(guard)
   if (!siblings.ok) return siblings
   const { action } = change
-  return ok({ ...at, ...source.data, ...payload.data, action, siblings: siblings.data })
+  return ok({
+    ...{ ...at, ...source.data, ...payload.data, action, siblings: siblings.data },
+    ...("keep" in change && change.keep ? { keep: true } : {}),
+    ...(change.action === "undoRestore" && change.id ? { asked: change.id } : {}),
+  })
 }
 
 export async function runLockedMutation(
@@ -122,8 +131,9 @@ export async function runLockedMutation(
     await rememberRevision({ ctx, home, file, html: old, action: change.action, attribute: false })
   for (const sibling of siblings) await ctx.fs.atomicWrite(sibling.path, sibling.content)
   if (change.action !== "delete") return commitArtifactWrite(prepared.data)
+  await movingPage(ctx, home, { file, revision: prepared.data.current })
   await ctx.fs.remove(path)
-  await pageGone(ctx, home, file)
+  await settle(ctx, home)
   await changeLibraryReview(ctx, home, file, { deleted: "permanent" })
   return ok({ file, revision: "0", deleted: true })
 }

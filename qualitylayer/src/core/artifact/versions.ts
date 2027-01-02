@@ -6,52 +6,62 @@ import { validAttribution } from "./revision-attribution.ts"
 import type { ArtifactHome } from "./store.ts"
 import {
   type ArtifactVersion,
-  allRows,
+  emptyHistory,
   idOf,
-  newestOf,
   type Row,
+  readHistory,
   textOf,
 } from "./versions-store.ts"
 import { shownIndex } from "./workspace-lock.ts"
 
-const shown = (row: Row) => {
-  const { look: _l, whole: _w, edit: _e, over: _o, of: _of, own: _own, ...rest } = row
+function shown(row: Row, version: number): ArtifactVersion {
+  const { id, revision, at, title, note, byYou, bare } = row
   const recordedBy = validAttribution(row.recordedBy)
-  return { ...rest, ...(recordedBy ? { recordedBy } : {}) } as ArtifactVersion
+  return {
+    ...{ version, id, revision, at, title },
+    ...(note ? { note } : {}),
+    ...(recordedBy ? { recordedBy } : {}),
+    ...(byYou ? { byYou } : {}),
+    ...(bare ? { bare } : {}),
+  }
 }
 
-/** An artifact's versions, the newest first, each with the row its picture is found by. */
+/** An artifact's versions, the newest first, each with its row in the history `of`. */
 export async function versionRows(ctx: Ctx, home: ArtifactHome, file: string) {
   const index = await shownIndex(ctx, home)
-  const rows = await allRows(ctx, home, index, await idOf(ctx, home, index, file), false)
-  return rows.reverse().map((row) => ({ row, version: shown(row) }))
+  const of = await idOf(ctx, home, index, file)
+  const { dropped, rows } = of ? await readHistory(ctx, home, of) : emptyHistory()
+  return rows
+    .map((row, at) => ({ of: of ?? "", row, version: shown(row, dropped + at + 1) }))
+    .reverse()
 }
 export const artifactVersions = async (ctx: Ctx, home: ArtifactHome, file: string) =>
   (await versionRows(ctx, home, file)).map(({ version }) => version)
 
-/** For a list: each artifact's newest number and the ones that became earlier ones, from names alone. */
+/** For a list: each artifact's newest number and the ones that became earlier ones. */
 export async function versionReader(ctx: Ctx, home: ArtifactHome) {
   const index = await shownIndex(ctx, home).catch(() => null)
   return async (file: string) => {
     const id = index && (await idOf(ctx, home, index, file))
-    if (!id) return {}
-    const version = await newestOf(ctx, home, index, id).catch(() => 0)
-    const was = index.facts[id]?.links?.map((link) => link.file)
-    return { ...(version > 0 ? { version } : {}), ...(was?.length ? { was } : {}) }
+    const history = id ? await readHistory(ctx, home, id).catch(() => null) : null
+    if (!history) return {}
+    const version = history.dropped + history.rows.length
+    const was = history.joins.map((each) => each.file)
+    return { ...(version > 0 ? { version } : {}), ...(was.length > 0 ? { was } : {}) }
   }
 }
 export const versionOf = async (ctx: Ctx, home: ArtifactHome, file: string) =>
   (await versionReader(ctx, home))(file)
 
-/** A version by its number (`3`, `v3`) or its id, with its text and the page as it was drawn. */
+/** A version by its id, or by the number it has now (`3`, `v3`): its text and the page as it was drawn. */
 export async function findVersion(ctx: Ctx, home: ArtifactHome, file: string, asked: string) {
   const number = /^v?(\d{1,6})$/.exec(asked)?.[1]
-  const index = await shownIndex(ctx, home)
-  const rows = await allRows(ctx, home, index, await idOf(ctx, home, index, file), false)
-  const row = rows.findLast((each) =>
-    number === undefined ? [each.id, each.revision].includes(asked) : each.version === +number,
+  const rows = await versionRows(ctx, home, file)
+  const found = rows.find(({ row, version }) =>
+    number === undefined ? [row.id, row.revision].includes(asked) : version.version === +number,
   )
-  if (!row) return null
-  const page = row.whole ? await textOf(ctx, home, row, "page.html") : null
-  return { ...row, html: await textOf(ctx, home, row, "html"), page }
+  if (!found) return null
+  const { of, row, version } = found
+  const page = row.page ? await textOf(ctx, home, of, row, "page") : null
+  return { ...row, version: version.version, html: await textOf(ctx, home, of, row), page }
 }

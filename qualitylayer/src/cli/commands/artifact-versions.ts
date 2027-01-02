@@ -2,17 +2,16 @@
 
 import { type ArtifactFile, type ArtifactHome, showArtifact } from "../../core/artifact/store.ts"
 import { changeWords, pairSections } from "../../core/artifact/version-changes.ts"
-import { artifactVersions, findVersion } from "../../core/artifact/versions.ts"
+import { artifactVersions, findVersion, versionOf } from "../../core/artifact/versions.ts"
 import { joinLater } from "../../core/artifact/versions-join.ts"
+import { sameLook } from "../../core/artifact/versions-keep.ts"
 import { showVersion } from "../../core/artifact/versions-show.ts"
-import { sameLook } from "../../core/artifact/versions-store.ts"
 import {
   artifactHistory,
   failure,
   mutateArtifact,
   readArtifactSource,
 } from "../../core/artifact/workspace.ts"
-import { withVersions } from "../../core/artifact/workspace-lock.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import {
   type ArtifactFlags,
@@ -50,7 +49,7 @@ export async function follow(
 ): Promise<Result<unknown>> {
   if (older === null) return ok(null)
   try {
-    await withVersions(ctx, home, () => joinLater(ctx, home, made.file, older))
+    await joinLater(ctx, home, made.file, older)
     return ok(null)
   } catch (cause) {
     await ctx.fs.remove(made.made)
@@ -58,18 +57,22 @@ export async function follow(
   }
 }
 
-/** Marks the artifact as shown and keeps what it shows; the Library's page is a file nobody touches here. */
+/**
+ * Marks the artifact as shown and keeps what it shows. The Library's page is a file nobody touches here, and
+ * a closed task's (`closed`) is only looked at.
+ */
 export async function keepShown(
   ctx: Ctx,
   home: ArtifactHome,
   entry: ArtifactFile,
-  { changed, lasting }: { changed: string | undefined; lasting: boolean },
+  { changed, lasting, closed }: { changed?: string; lasting: boolean; closed?: boolean },
 ): Promise<Result<Shown>> {
   let updated = 0
   const touch = async () => {
     if (!lasting) updated = (await showArtifact(ctx, entry, changed)).updated
   }
   try {
+    if (closed) return await lookedAt(ctx, home, entry)
     if (entry.file.endsWith(".html")) {
       const kept = await showVersion(ctx, home, entry.file, { note: changed?.trim(), touch })
       if (!kept.ok) return kept
@@ -83,6 +86,15 @@ export async function keepShown(
     return failure(cause)
   }
 }
+
+async function lookedAt(ctx: Ctx, home: ArtifactHome, entry: ArtifactFile): Promise<Result<Shown>> {
+  const updated = (await ctx.fs.stat?.(entry.path))?.mtimeMs ?? 0
+  const read = await registeredSource(ctx, entry)
+  if (!read.ok) return read
+  const { version } = await versionOf(ctx, home, entry.file)
+  return ok({ updated, revision: read.data.revision, version: version ? { version } : {} })
+}
+
 type Shown = {
   updated: number
   revision: string

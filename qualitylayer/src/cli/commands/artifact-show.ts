@@ -22,6 +22,7 @@ import { formatShowMessage, isTerminalShow, type TerminalShowView } from "./arti
 import {
   type ArtifactFlags,
   badArgs,
+  closedTask,
   locateArtifact,
   pageOf,
   type Where,
@@ -167,7 +168,10 @@ async function resolveShowPage(ctx: Ctx, at: Where, name: string, flags: Artifac
     entry.file,
   )
   if (flags.open === true && route === null) return badArgs("This artifact has no valid App route")
-  return ok({ home, entry, lasting, route })
+  const closed = home.scope === "task" && at.task !== null && (await closedTask(ctx, at.task))
+  return closed && flags.changed !== undefined
+    ? badArgs("This task is closed; its artifacts are read-only. Show it without --changed.")
+    : ok({ home, entry, lasting, route, closed })
 }
 
 export async function showCmd(
@@ -185,7 +189,7 @@ export async function showCmd(
   }
   const target = await resolveShowPage(ctx, at, name, flags)
   if (!target.ok) return target
-  const { home, entry, lasting, route } = target.data
+  const { home, entry, lasting, route, closed } = target.data
   const changed = typeof flags.changed === "string" ? flags.changed : undefined
   const stamp = lasting ? await stampFolder(lasting.dir) : null
   if (stamp && !stamp.ok) return stamp
@@ -194,7 +198,10 @@ export async function showCmd(
     changed !== undefined && !lasting && at.task !== null
       ? await approvalCurrent(ctx, at.task, plan)
       : false
-  const kept = await keepShown(ctx, home, entry, { changed, lasting: lasting !== undefined })
+  const kept = await keepShown(ctx, home, entry, {
+    ...{ lasting: lasting !== undefined, closed },
+    ...(changed === undefined ? {} : { changed }),
+  })
   if (!kept.ok) return kept
   const unbound = boundBefore && at.task !== null && !(await approvalCurrent(ctx, at.task, plan))
   return finalizeShow(

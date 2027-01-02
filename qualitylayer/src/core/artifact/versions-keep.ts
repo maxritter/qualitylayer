@@ -6,22 +6,20 @@ import { packPage } from "../../server/artifact-pack.ts"
 import { artifactMeta, folderArtifactOf } from "./format.ts"
 import { attribution } from "./revision-attribution.ts"
 import type { ArtifactHome } from "./store.ts"
-import { renaming, settleNames } from "./versions-names.ts"
 import { isTemplate } from "./versions-older.ts"
 import {
-  allRows,
-  dropRow,
-  type Index,
+  emptyHistory,
+  keepTexts,
   look,
+  nameOf,
   newId,
-  ownRows,
   type Row,
+  readHistory,
   readIndex,
-  sameLook,
-  textOf,
-  trimRows,
+  requireIntact,
+  trim,
+  writeHistory,
   writeIndex,
-  writeRow,
 } from "./versions-store.ts"
 import { checkedPath, readArtifactSource, sourceRevision } from "./workspace.ts"
 
@@ -36,22 +34,33 @@ export async function packed({ ctx, home, file }: At, html: string) {
   return done.ok ? done.data.html : undefined
 }
 
-/** The id a page is kept under: the one its name has, else a new one. */
-async function claim({ ctx, home, file }: At, index: Index, id = index.files[file] ?? newId()) {
-  if (index.files[file] === id) return id
-  index.files[file] = id
-  if (index.gone[file] === id) delete index.gone[file]
+/** Without an agent's session it is the person's own doing in the App. */
+export const byYou = (home: ArtifactHome) => !home.provenance?.captureSession
+
+/** The same page, with the same styles and pictures; where only one has those, they are not known to be. */
+export const sameLook = (a: Pick<Row, "look" | "whole">, b: Pick<Row, "look" | "whole">) =>
+  a.whole && b.whole ? a.whole === b.whole : a.look === b.look
+
+/** The history a page is kept in: the one its name has, else a new one. */
+export async function historyOf(at: At, how: "named" | "fresh" | "deleted" = "named") {
+  const { ctx, home, file } = at
+  const index = await readIndex(ctx, home)
+  const name = await nameOf(ctx, home, file)
+  const named = index.names[name] ?? (how === "deleted" ? index.gone[name] : undefined)
+  const id = how === "fresh" || !named ? newId() : named
+  const history = id === named ? await readHistory(ctx, home, id) : emptyHistory()
+  if (index.names[name] === id) return { id, history }
+  if (id !== named) await writeHistory(ctx, home, id, history)
+  index.names[name] = id
+  if (index.gone[name] === id) delete index.gone[name]
   await writeIndex(ctx, home, index)
-  return id
+  return { id, history }
 }
-export const idFor = async (at: At) => claim(at, await readIndex(at.ctx, at.home))
 
 /** The template an artifact begins as: a history of its own, and not a version while it is just that. */
 export async function keepStart(at: At, html: string) {
-  const { ctx, home } = at
-  const index = await readIndex(ctx, home)
-  index.facts[await claim(at, index, newId())] = { start: look(html) }
-  await writeIndex(ctx, home, index)
+  const { id, history } = await historyOf(at, "fresh")
+  await writeHistory(at.ctx, at.home, id, { ...history, start: look(html) })
 }
 
 export type NewVersion = At & {
@@ -60,68 +69,80 @@ export type NewVersion = At & {
   byYou?: boolean
   /** Saves of one time of editing make one version. */
   edit?: string
-  /** A version used again: always one more, with the text it writes over for its Undo. */
-  again?: { over?: string }
   /** A copy: nothing that had this name before is part of it. */
   fresh?: true
   /** When the person was shown it, where that is not now. */
   at?: number
 }
 
-function rowOf(input: NewVersion, of: string, before: Row | undefined, page?: string): Row {
-  const { ctx, home, file, html, byYou, edit, again } = input
+export function rowOf(
+  input: NewVersion,
+  before: Row | undefined,
+  page?: string,
+): Omit<Row, "text"> {
+  const { ctx, home, file, html, byYou, edit } = input
   const { at = ctx.clock.now() } = input
-  const revision = sourceRevision(html)
   const { title, changed } = artifactMeta(html)
-  const own = (before?.own ?? 0) + 1
   // The line in the page may still be the last round's.
   const note = input.note ?? (byYou || changed === before?.note ? undefined : changed)
   const recordedBy = byYou ? undefined : attribution(ctx, home)
   return {
-    ...{ version: own, own, of },
-    id: `${at}-${sourceRevision(`${of}\n${own}\n${revision}`)}`,
-    ...{ revision, at, title, look: look(html) },
+    ...{ id: `${at}-${sourceRevision(newId())}`, at, title },
+    ...{ revision: sourceRevision(html), look: look(html) },
     ...(note ? { note } : {}),
     ...(recordedBy ? { recordedBy } : {}),
     ...(byYou ? { byYou: true as const } : {}),
     ...(edit ? { edit } : {}),
-    ...(again?.over ? { over: again.over } : {}),
     ...(page !== undefined ? { whole: look(page) } : folderArtifactOf(file) ? { bare: true } : {}),
   }
 }
 
-/** The same page under another title, or with the line that says what it changed. */
-function renamed(before: Row, { revision, title, whole, note = before.note }: Row): Row | null {
-  if (before.revision === revision && before.note === note) return null
+/**
+ * The newest version, shown again: under another title, with a new note, with the styles it lacked, or in
+ * the place of a text that was damaged. Null where it is all there.
+ */
+async function again({ ctx, home }: At, id: string, before: Row, now: Omit<Row, "text">) {
+  const { revision, title, whole, note = before.note } = now
+  const changed = before.revision !== revision
+  const lacks = whole !== undefined && before.whole === undefined
+  const intact = () =>
+    requireIntact(ctx, home, id, before).then(
+      () => true,
+      () => false,
+    )
+  if (!changed && !lacks && before.note === note && (await intact())) return null
   // Changed after it was used again: an Undo would write over that.
-  const { over, ...kept } = before
-  const same = over && before.revision === revision ? { over } : {}
-  return { ...kept, ...same, revision, title, ...(whole && { whole }), ...(note && { note }) }
+  const { over, bare, ...kept } = before
+  return {
+    ...{ ...kept, revision, title },
+    ...(whole ? { whole } : bare ? { bare } : {}),
+    ...(note ? { note } : {}),
+    ...(over && !changed ? { over } : {}),
+  }
 }
 
 /** Keep what the person was shown. The same page again adds none; a new note goes to the one there is. */
 export async function keepVersion(input: NewVersion): Promise<void> {
-  const { ctx, home, html, edit, again } = input
+  const { ctx, home, html, edit } = input
   const page = await packed(input, html)
-  const index = await readIndex(ctx, home)
-  // A deleted page that is brought back from its versions goes on with them.
-  const old = again && !again.over ? index.gone[input.file] : undefined
-  const of = await claim(input, index, input.fresh ? newId() : (index.files[input.file] ?? old))
-  const rows = await ownRows(ctx, home, of)
+  const { id, history } = await historyOf(input, input.fresh ? "fresh" : "named")
+  const { rows, start } = history
   const last = rows.at(-1)
   const ongoing = edit !== undefined && last?.edit === edit
   const before = ongoing ? rows.at(-2) : last
-  const row = rowOf(input, of, before, page)
-  const { start, links } = index.facts[of] ?? {}
-  if (!before && !links && (start === row.look || isTemplate(html))) return
-  if (again || !before || !sameLook(before, row)) {
-    await writeRow(ctx, home, row, html, page)
-    // What a version used again wrote over stays for its Undo; the next one trims.
-    return row.over ? undefined : trimRows(ctx, home, ongoing ? rows : [...rows, row])
+  const row = rowOf(input, before, page)
+  if (!before && (start === row.look || isTemplate(html))) return
+  const same = before !== undefined && sameLook(before, row)
+  if (ongoing) rows.pop()
+  // A page that only lost its styles for a moment keeps the version that has them.
+  const next = same ? (edit ? null : await again(input, id, before, row)) : row
+  if (!next && !ongoing) return
+  if (next) {
+    if (same) rows.pop()
+    rows.push({ ...next, ...(await keepTexts(ctx, home, id, html, page)) })
   }
-  if (ongoing && last) await dropRow(ctx, home, last)
-  const named = edit ? null : renamed(before, row)
-  if (named) await writeRow(ctx, home, named, html, page)
+  trim(history)
+  await writeHistory(ctx, home, id, history)
 }
 
 /** The page as it stands is a version too, from when it was written, unless the person just wrote it. */
@@ -133,71 +154,4 @@ export async function keepAsItStands(at: At, more: Pick<NewVersion, "byYou" | "f
   const when = time && !more.byYou ? { at: Math.round(time) } : {}
   await keepVersion({ ...at, ...more, ...when, html: source.data.html })
   return source.data.revision
-}
-
-/* ── "Use this version" and its Undo ────────────────────────── */
-
-const rowsNow = async ({ ctx, home, file }: At) => {
-  const index = await readIndex(ctx, home)
-  return { id: index.files[file], rows: await allRows(ctx, home, index, index.files[file]) }
-}
-
-/** What is about to be written over is a version first, where none has it. */
-async function keepBefore(at: At, html: string) {
-  const revision = sourceRevision(html)
-  const page = await packed(at, html)
-  const whole = page && look(page)
-  const has = (row: Row) =>
-    row.revision === revision && (!whole || !row.whole || row.whole === whole)
-  if (!(await rowsNow(at)).rows.some(has)) await keepAsItStands(at)
-}
-
-/** The newest version, where it is one used again and the page is still that one; and what it wrote over. */
-export async function lastUse(at: At, current: string) {
-  const { id, rows } = await rowsNow(at)
-  const used = rows.findLast(({ of }) => of === id)
-  const before = used?.over ? rows.findLast(({ revision }) => revision === used.over) : undefined
-  if (!used || !before) throw new Error("There is no version to take back.")
-  // Its Undo was interrupted where the page is already the one from before.
-  if (![used.revision, used.over].includes(current))
-    throw new Error("The page changed again. Nothing was undone.")
-  return { used, html: await textOf(at.ctx, at.home, before, "html") }
-}
-
-/* ── What a write makes of its versions ─────────────────────── */
-
-/** Without an agent's session it is the person's own doing in the App. */
-export const byYou = (home: ArtifactHome) => !home.provenance?.captureSession
-
-/** Gets the versions ready for a change of the file; what it returns is done once the file is written. */
-export async function beforeWrite({
-  action,
-  nextFile,
-  over,
-  note,
-  ...change
-}: At & {
-  action: string
-  nextFile: string
-  html: string
-  /** The text it is written over; null where there is no file yet. */
-  over: string | null
-  note?: string
-}): Promise<() => Promise<unknown>> {
-  const { ctx, home, file, html } = change
-  const at = { ctx, home, file }
-  const kept = { ctx, home, file: nextFile, html, note, byYou: byYou(home) }
-  if (action === "copy") return () => keepVersion({ ...kept, fresh: true })
-  if (action === "rename") {
-    await renaming(ctx, home, file, nextFile)
-    return () => settleNames(ctx, home)
-  }
-  if (action === "undoRestore") {
-    const { used } = await lastUse(at, sourceRevision(over ?? ""))
-    return () => dropRow(ctx, home, used)
-  }
-  if (action !== "restore") return async () => undefined
-  if (over !== null) await keepBefore(at, over)
-  const again = over === null ? {} : { over: sourceRevision(over) }
-  return () => keepVersion({ ...kept, again })
 }

@@ -5,13 +5,15 @@ import { dropPart as dropFromBoard, unconfirmedStart, undoDrop } from "../board/
 import { transact } from "../board/store.ts"
 import { partName, partsOfTask } from "../board/task-parts.ts"
 import type { BoardCard } from "../board/types.ts"
+import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
+import { stageWords } from "../integrations/ticket-file.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 import { unknownIds } from "./leave.ts"
 import { leftNow } from "./left-open.ts"
 import { openComments, said } from "./missing.ts"
 import { EACH_COMMENT } from "./replies.ts"
 import type { Step } from "./review-steps.ts"
-import type { DoneReply, MissingItem } from "./types.ts"
+import type { DoneReply } from "./types.ts"
 
 const STANDS: Partial<Record<BoardCard["state"], string>> = {
   idea: "it has not started",
@@ -42,7 +44,9 @@ function stuck({ id, state, error, dependsOn = [] }: BoardCard, { gone, claims }
 }
 
 /** What is left of the large change, and what moves it on: nothing here is built by this task. */
-function partsReply(task: Task, found: Found, asked: MissingItem[]): DoneReply {
+async function partsReply(ctx: Ctx, task: Task, found: Found): Promise<DoneReply> {
+  const asked = await openComments(ctx, task)
+  const instructions = await stageWords(ctx, task, await pinnedRunOf(ctx, task))
   const { whole, open } = found
   const wait = "qualitylayer tasks --wait"
   const held = open.map((part) => ({ part, stuck: stuck(part, found) }))
@@ -56,11 +60,12 @@ function partsReply(task: Task, found: Found, asked: MissingItem[]): DoneReply {
     `${parts.length === 1 ? "One part of this large change has" : `${parts.length} parts of this large change have`} not shipped, so it is not finished.`,
     ...(asked.length > 0 ? [EACH_COMMENT] : []),
     ...(first ? ["A part that cannot go on by itself names its command: run that first."] : []),
-    `Run \`${wait}\` in the background: it answers once a part needs somebody or ends. \`qualitylayer board show ${whole.id} --parts\` says where each stands and what comes next. Once all have shipped, run \`qualitylayer done\` again.`,
+    `Each part asks the person itself. Unless a wait runs already, run \`${wait}\` in the background: it answers once a part needs somebody or ends. \`qualitylayer board show ${whole.id} --parts\` says where each stands and what comes next. Once all have shipped, run \`qualitylayer done\` again.`,
     'A part the person dropped: `qualitylayer done --leave "part:<id>" --why "<their reason>"`.',
   ]
   return {
     ...{ task: task.slug, kind: "missing", say: words.join(" ") },
+    ...(instructions ? { instructions } : {}),
     missing: [...asked, ...parts],
     then_do: first?.move ?? wait,
   }
@@ -119,6 +124,5 @@ export const partsShipped: Step = async (ctx, at) => {
     now = await openNow()
   } else if (dropped !== null) return dropped
   if (now === null) return null
-  const asked = await openComments(ctx, task)
-  return ok(partsReply(task, now, asked))
+  return ok(await partsReply(ctx, task, now))
 }

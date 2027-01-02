@@ -74,7 +74,7 @@ Your agent runs `qualitylayer pr watch` until the checks pass:
 Failing checks, review threads and conflicts appear in **Needs you** while the App is open.
 
 - **Held for you:** a thread or comment from someone who cannot write to the repository waits until you open it and press **Hand to agent** (or run `qualitylayer pr hand <id>`).
-- **While you are away:** with [Watch pull requests](../reference/settings.mdx#git-and-editor) on, a failing check, a conflict or new comments can wake your agent with a short message about what is new. If its session has grown long or its record is gone, a fresh one starts from the task's files. It commits its fix, and the push is yours.
+- **While you are away:** with [Watch pull requests](../reference/settings.mdx#git-and-editor) on, a failing check, a conflict or new comments can wake your agent with a short message about what is new. If its session has grown long or its record is gone, a fresh one starts from the task's files. It commits its fix, and the push is yours. If it was not woken, the list says why, and **Hand to agent** tells it anyway.
 
 <Steps>
   <Step title="Ask your agent">"Using QualityLayer, review task retry-webhooks", with your task's name.</Step>

@@ -15,12 +15,13 @@ import {
 } from "lucide-react"
 import type { ReactNode } from "react"
 import { pullOf } from "../../core/board/progress-pull.ts"
+import { repositoryName, shippedOf } from "../../core/board/search.ts"
 import type { BoardCard, BoardState } from "../../core/board/types.ts"
 import { AgentMark } from "../kit/marks/AgentMark.tsx"
 import { useProjectLooks } from "../sidebar/look-context.tsx"
 import { ProjectTile } from "../sidebar/ProjectTile.tsx"
 import { projectFacts } from "../sidebar/project-model.ts"
-import { type PartMark, partRow, repositoryName, shippedOf } from "./large-change.ts"
+import { type PartMark, partRow } from "./large-change.ts"
 
 const ICONS: Record<PartMark, LucideIcon> = {
   shipped: Check,

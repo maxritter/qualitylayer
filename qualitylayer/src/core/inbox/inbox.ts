@@ -4,6 +4,7 @@
 
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { linkedTask } from "../board/progress.ts"
 import { supervised } from "../factory-runtime/background.ts"
 import { addComment, type Comment, readComments, resolveComments } from "../gate/comments.ts"
 import { type GateFile, readGate } from "../gate/gate-types.ts"
@@ -113,9 +114,19 @@ export async function resolveInboxTask(ctx: Ctx, slug?: string): Promise<Result<
       })
 }
 
+/** The task to read: one of this checkout, else where it is worked on, by its name or as `<project>~<task>`. */
+async function readableTask(ctx: Ctx, slug?: string): Promise<Result<Task>> {
+  const here = await resolveInboxTask(ctx, slug)
+  const repo = here.ok || !slug ? null : await resolveRepo(ctx)
+  if (!repo?.ok) return here
+  const ref = slug?.includes("~") ? slug : `${repo.data.id}~${slug}`
+  const there = await linkedTask(ctx, repo.data, ref).catch(() => null)
+  return there === null ? here : ok(there)
+}
+
 /** Inspect one task's plain folder assets (`plan.md`, `.html`, `.mmd`), comments, question, and gate. */
 export async function inspectInboxTask(ctx: Ctx, slug?: string): Promise<Result<InboxTaskDetail>> {
-  const found = await resolveInboxTask(ctx, slug)
+  const found = await readableTask(ctx, slug)
   if (!found.ok) return found
   const task = found.data
   const [summary, comments, question] = await Promise.all([

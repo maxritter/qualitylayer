@@ -538,8 +538,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ url, ...(reason === undefined ? {} : { reason }) }),
     }),
-  /** *Hand to agent*: a held review thread or comment (by someone who cannot write to the repository) goes to the agent like any other. */
-  handPullRequestThread: (id: string, url: string, thread: string) =>
+  /** *Hand to agent*: a held review thread or comment (by someone who cannot write to the repository) goes to the agent like any other; without one, what it was not woken about. */
+  handPullRequestThread: (id: string, url: string, thread?: string) =>
     call<{ handed: true; pullRequest: PullRequestLife | null }>(
       `/api/tasks/${enc(id)}/pull-request/hand`,
       { method: "POST", body: JSON.stringify({ url, thread }) },

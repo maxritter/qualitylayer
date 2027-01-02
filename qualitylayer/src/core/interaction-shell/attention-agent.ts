@@ -44,6 +44,7 @@ const WAKE_LABELS: Readonly<Record<string, string>> = {
   "answers-ready": "Your answers waiting for agent",
   "feedback-batch": "Your feedback waiting for agent",
   "need-resolved": "Resolved prerequisite waiting for agent",
+  "pull-request": "Pull request waiting for agent",
   "jira-sync": "Jira update waiting for agent",
   "review-done": "Review result waiting for agent",
 }

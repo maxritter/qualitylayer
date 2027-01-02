@@ -11,7 +11,7 @@ import type { TaskSummary } from "./api.ts"
 import { leadWords, type OwnWords, ownActionWords } from "./home-rows-action.ts"
 import { agentInfo, type ForYouItem, type NeedsGroup } from "./model.ts"
 import { outsideAction, outsideSub } from "./outside-home.ts"
-import { openLine, openMove, statusWords } from "./shell/lines.ts"
+import { openLine, statusWords } from "./shell/lines.ts"
 import { needsLine } from "./sidebar/needs-line.ts"
 
 /** A time already gone, rounded down: 61 minutes is "1 h", never "2 h". */
@@ -23,6 +23,12 @@ export function elapsedWords(ms: number): string {
 export function agentOf(task: TaskSummary): { id: string | null; name: string } {
   const id = agentIdOf(task)
   return { id, name: agentInfo(id ?? undefined).name }
+}
+
+/** What Home asks of the person for an open shipped task. */
+function openMove(task: TaskSummary): string {
+  if (task.holdsPart) return "Create pull request"
+  return task.pullRequest !== undefined ? "Open the pull request" : "Open the task"
 }
 
 /** The pull request line with its number and without "open", which the chip and the list already say. */

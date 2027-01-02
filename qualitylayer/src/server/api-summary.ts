@@ -39,7 +39,7 @@ import { pullRequestOfSummary } from "./api-summary-ship.ts"
 import { pendingWakeOf } from "./api-summary-wake.ts"
 import type { Project, TaskSummary } from "./api-types.ts"
 import { cachedFrontmatter } from "./doc-cache.ts"
-import { largeChangeOf } from "./large-change.ts"
+import { largeChangeOf, markHolding } from "./large-change.ts"
 
 async function buildSummaryExtras(
   ctx: Ctx,
@@ -173,7 +173,7 @@ export async function listAllTasks(ctx: Ctx, projectId?: string): Promise<TaskSu
       }
     }
   }
-  return summaries.sort((a, b) => b.created - a.created)
+  return markHolding(summaries).sort((a, b) => b.created - a.created)
 }
 
 export async function taskSummary(ctx: Ctx, id: string): Promise<Result<TaskSummary>> {

@@ -28,7 +28,14 @@ export type Handout = {
 }
 
 export type DoneReply = { task: string; say: string } & (
-  | { kind: "missing"; missing: MissingItem[]; atWork?: string[]; then_do: string }
+  | {
+      kind: "missing"
+      missing: MissingItem[]
+      atWork?: string[]
+      /** The factory's words for a stage whose work is not this task's own. */
+      instructions?: string
+      then_do: string
+    }
   | {
       kind: "review"
       start: Handout[]

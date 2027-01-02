@@ -87,7 +87,7 @@ Decide what to build next and hand it to an agent ([try the invoice example](htt
 
 A wish too big for one change starts on the [Large change](factories/blueprints/large-change.mdx) factory. Your agent cuts it into parts on the Board and you approve one Plan. Each part then ships alone, with its own checks, final approval and pull request, also in another repository.
 
-A part starts once what it waits for is approved and committed in the same repository, or landed in another one. A part you changed after approving asks you again in its own Plan. One you drop leaves the queue and keeps its row, with your reason. Once every part has shipped, or you dropped the ones that have not, you close the large change.
+A part starts once what it waits for is approved and committed in the same repository, or landed in another one. While one waits for an approved part without a commit, that part stands under **Needs you**: create its pull request or commit it. A part you changed after approving asks you again in its own Plan. One you drop leaves the queue and keeps its row, with your reason. Once every part has shipped, or you dropped the ones that have not, you close the large change.
 
 Choose a project beside the Board title, or stay on **All projects**. **Filter** narrows every lane to what needs you, what waits for another card, a label, an agent or a machine.
 

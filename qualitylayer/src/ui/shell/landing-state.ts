@@ -95,9 +95,13 @@ export function sinceOutsidePullRequest(
 export const pushWaits = (task: Parameters<typeof sinceOutsidePullRequest>[0]): boolean =>
   prOpen(task) && sinceOutsidePullRequest(task).length > 0
 
-/** Something waits on the person in an open shipped task: a thread or check of its pull request, or a fix to push. */
-export const openWaits = (task: Parameters<typeof sinceOutsidePullRequest>[0]): boolean =>
-  prWaits(task) || pushWaits(task)
+/**
+ * Something waits on the person in an open shipped task: a thread or check of its pull request, a fix to push,
+ * or the pull request another part of its large change waits for.
+ */
+export const openWaits = (
+  task: Parameters<typeof sinceOutsidePullRequest>[0] & Pick<TaskSummary, "holdsPart">,
+): boolean => prWaits(task) || pushWaits(task) || task.holdsPart === true
 
 /** A shipped task whose change is not in its base branch yet: its pull request is open, or it has not landed. */
 export const unlanded = (task: Pick<TaskSummary, "stage" | "pullRequest" | "landing">): boolean =>
@@ -109,5 +113,4 @@ export const unlanded = (task: Pick<TaskSummary, "stage" | "pullRequest" | "land
  * act on stands with the finished ones from the click on, its pull request open or not: nothing
  * runs (Max, 10 November 2026).
  */
-export const staysOpen = (task: Pick<TaskSummary, "stage" | "pullRequest" | "landing">): boolean =>
-  openWaits(task)
+export const staysOpen = (task: Parameters<typeof openWaits>[0]): boolean => openWaits(task)

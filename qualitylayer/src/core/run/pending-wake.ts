@@ -26,6 +26,8 @@ export type WakeTrigger =
       summary?: string
     }
   | { kind: "need-resolved"; needFor: string; note?: string }
+  /** What is new on its pull request, handed over by the person. */
+  | { kind: "pull-request"; message: string }
   | { kind: "jira-sync"; ticketKey: string; ticketUrl: string; summary: string }
   | {
       kind: "review-done"

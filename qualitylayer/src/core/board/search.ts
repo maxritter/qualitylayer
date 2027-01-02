@@ -14,10 +14,53 @@ export function cardMachine(card: Pick<BoardCard, "machine" | "remote">): string
 /** A part of a large change builds in a copy of its own, or another repository. */
 const apart = ({ partOf, repository }: BoardCard) => (partOf ?? repository) !== undefined
 
-function landedElsewhere(card: BoardCard, parent: BoardCard) {
-  const together = (cardMachine(parent) ?? "local") === (cardMachine(card) ?? "local")
-  if (card.task !== undefined || (together && !apart(card))) return true
-  return parent.landed === true || parent.remote?.landed === true
+const together = (card: BoardCard, parent: BoardCard) =>
+  (cardMachine(parent) ?? "local") === (cardMachine(card) ?? "local")
+
+/** The name of a repository, from its project id or as the part says it. */
+export const repositoryName = (repository: string) => repository.replace(/-[0-9a-f]{12}$/, "")
+
+/** Both build in one repository here, so a part starts from the commit of what it waits for, merged or not. */
+export function fromCommit(board: BoardState, part: BoardCard, parent: BoardCard): boolean {
+  const projectOf = (card?: BoardCard) => card?.task?.split("~")[0] ?? ""
+  const there = projectOf(parent)
+  const own = part.repository ?? projectOf(dependency(board, part.partOf))
+  return together(part, parent) && there !== "" && [there, repositoryName(there)].includes(own)
+}
+
+const landed = ({ landed, remote }: BoardCard) => landed === true || remote?.landed === true
+
+/** One commit has to hold all a part waits for: the last of them, built on the others, or a merge of them. */
+function holdsAll(board: BoardState, { dependsOn = [] }: BoardCard, parent: BoardCard) {
+  return dependsOn.every((id) => {
+    const other = dependency(board, id)
+    if (other === undefined || other === parent || landed(other)) return true
+    return parent.dependsOn?.includes(id) || other.dependsOn?.includes(parent.id)
+  })
+}
+
+/** Whether what shipped is where the card starts from. */
+function there(board: BoardState, card: BoardCard, parent: BoardCard): boolean {
+  if (card.task !== undefined || (together(card, parent) && !apart(card))) return true
+  if (landed(parent)) return true
+  const committed = parent.change !== "uncommitted" && fromCommit(board, card, parent)
+  return committed && holdsAll(board, card, parent)
+}
+
+/** The parts that cannot start before this approved one is a commit: its pull request is the person's next step. */
+export function heldUp(cards: readonly BoardCard[], part: BoardCard): BoardCard[] {
+  if (part.state !== "shipped" || part.change !== "uncommitted") return []
+  return cards.filter((card) => {
+    const waits = card.state === "idea" || card.state === "scheduled"
+    return waits && counts(card) && card.partOf === part.partOf && card.dependsOn?.includes(part.id)
+  })
+}
+
+/** How many of a large change's parts shipped. One that holds up another is the person's move first. */
+export function shippedOf(cards: readonly BoardCard[]) {
+  const counted = cards.filter(counts)
+  const shipped = counted.filter((card) => card.state === "shipped" && !heldUp(cards, card).length)
+  return { shipped: shipped.length, of: counted.length }
 }
 
 /** Whether the large change still counts this part: one put away or dropped is over, unless it shipped. */
@@ -33,11 +76,11 @@ export function blocked(board: BoardState, ids: readonly string[] = []) {
   return ids.some((id) => dependency(board, id)?.state !== "shipped")
 }
 
-/** The cards one still waits for: those to ship, else those to merge on its machine. */
+/** The cards one still waits for: those to ship, else those not yet where it starts from. */
 export function unmet(board: BoardState, card: BoardCard): string[] {
   return (card.dependsOn ?? []).filter((id) => {
     const parent = dependency(board, id)
-    return parent?.state !== "shipped" || !landedElsewhere(card, parent)
+    return parent?.state !== "shipped" || !there(board, card, parent)
   })
 }
 

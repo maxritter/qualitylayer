@@ -7,9 +7,12 @@ import { handThread } from "../core/ship/pr-hand.ts"
 import { holdRequest, liftHold } from "../core/ship/pr-hold.ts"
 import { leavePullRequest, pushFix } from "../core/ship/pr-life.ts"
 import { pullRequestLife } from "../core/ship/pr-life-view.ts"
+import { readPullRequestRecord } from "../core/ship/pr-record.ts"
+import { handSkipped } from "../core/ship/pr-wake.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate, refuseArchived } from "./api-projects.ts"
+import { wakeTaskSession } from "./task-wake.ts"
 
 export { openChosenPullRequest } from "./api-ship-open.ts"
 
@@ -62,17 +65,39 @@ export async function postHoldPullRequest(
   return done.ok ? ok({ pullRequest: await pullRequestLife(ctx, ownerOf(request.data)) }) : done
 }
 
-/** *Hand to agent*: the person hands a held review thread (a comment in it by someone who cannot write to the repository) to the agent. */
+/** What the agent was not woken about, such as a conflict: its session is told now, or once its turn ends. */
+async function handRequest(ctx: Ctx, task: Task): Promise<Result<unknown>> {
+  const record = await readPullRequestRecord(ctx, task)
+  const tell = async (message: string) => {
+    const wake = await wakeTaskSession(ctx, ownerOf(task), { kind: "pull-request", message })
+    return wake.status === "delivered" || wake.status === "queued-for-turn-end"
+  }
+  const handed = record && (await handSkipped(ctx, task, record, tell))
+  if (handed) return ok(null)
+  const message =
+    handed === null
+      ? "Your agent has this already."
+      : "Its session could not be continued here. Your agent reads this once you continue the task in it."
+  return err({ code: "bad_args", message })
+}
+
+/**
+ * *Hand to agent*: a held review thread (a comment in it by someone who cannot write to the repository), or
+ * without one what the agent was not woken about.
+ */
 export async function postHandThread(
   ctx: Ctx,
   id: string,
   body: { thread?: unknown; url?: unknown } = {},
 ) {
-  if (typeof body?.thread !== "string" || body.thread === "")
+  const { thread, url } = body
+  if (thread !== undefined && (typeof thread !== "string" || thread === ""))
     return err({ code: "bad_args", message: "expected { thread: <the thread's id> }" })
-  const request = await namedRequest(ctx, id, body.url)
+  const request = await namedRequest(ctx, id, url)
   if (!request.ok) return request
-  const handed = await handThread(ctx, request.data, body.thread)
+  const handed = await (thread === undefined
+    ? handRequest(ctx, request.data)
+    : handThread(ctx, request.data, thread))
   return handed.ok
     ? ok({ handed: true, pullRequest: await pullRequestLife(ctx, ownerOf(request.data)) })
     : handed

@@ -80,13 +80,14 @@ export async function updateProgress(ctx: Ctx, repo: Here, card: BoardCard) {
   // A Plan document is created before launch. Only later workflow evidence
   // can resolve a lost acknowledgement without starting the planner twice.
   if (revivesFailedPlan(card, info.state, info.stage)) return false
-  if (info.state === card.state && sameProgress(card, info) && info.landed === card.landed)
-    return false
+  const landing = info.landed === card.landed && info.change === card.change
+  if (info.state === card.state && sameProgress(card, info) && landing) return false
   delete card.error
   Object.assign(card, info)
   if (!info.shipped) delete card.shipped
   if (!info.shippedAt) delete card.shippedAt
   if (!info.landed) delete card.landed
+  if (!info.change) delete card.change
   return true
 }
 

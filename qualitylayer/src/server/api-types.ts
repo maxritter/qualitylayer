@@ -145,7 +145,14 @@ export type TaskSummary = TaskFactoryIdentity & {
    */
   pageDue?: { since: number }
   /** Once its Plan is approved: how many parts of a large change have shipped, by its card on the Board. */
-  largeChange?: { shipped: number; of: number }
+  largeChange?: {
+    shipped: number
+    of: number
+    /** The approved parts, by task id, whose pull request another part waits for. */
+    holds?: string[]
+  }
+  /** An approved part of a large change that is no commit yet, and another part waits for it. */
+  holdsPart?: true
   pendingWake?: {
     count: number
     since: number

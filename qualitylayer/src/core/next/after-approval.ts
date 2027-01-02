@@ -14,6 +14,14 @@ import { secretWords } from "../stop/facts-words.ts"
 import { loadTask, type Task } from "../task/store.ts"
 import { shipCommand, waitingShips } from "./ship.ts"
 
+/** Whether the task builds its Plan itself: a factory may have that done by other tasks. */
+export async function factoryBuilds(ctx: Ctx, task: Task): Promise<boolean> {
+  const stages = (await pinnedRunOf(ctx, task))?.pinnedSpec.blueprint.stages
+  return (
+    !stages || Object.values(stages).some(({ stepProjection }) => stepProjection === "implement")
+  )
+}
+
 /** Whether the task's factory goes on after the final approval: with a stage of its own, or to publish. */
 export async function factoryGoesOn(ctx: Ctx, task: Task): Promise<boolean> {
   const run = await pinnedRunOf(ctx, task)

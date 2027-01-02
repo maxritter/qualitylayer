@@ -62,7 +62,7 @@ whose `why` says what sent the work back; `<ref> --problems` shows what repeats.
 
 For a large change, put its task on the Board (`board link-task`), then write its parts with `board create --from`
 (`partOf`, `after`, `repository`) before the Plan is opened. The approval covers those parts and they open by
-themselves; then only run the `wait_on` command each `tasks --wait` answers with.
+themselves, and each part asks the person itself. Only run the `wait_on` command each `tasks --wait` answers with.
 
 To improve a factory from its runs: take the problem that repeats most, `factory draft begin <ref>`, change one
 sentence in the draft's files, `factory plan <ref>` and show the person every line under `looser`, then

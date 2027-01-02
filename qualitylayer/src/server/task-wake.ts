@@ -283,6 +283,7 @@ const PERSON_ACTS: ReadonlySet<WakeTrigger["kind"]> = new Set([
   "answers-ready",
   "feedback-batch",
   "factory-gate",
+  "pull-request",
 ])
 
 /**

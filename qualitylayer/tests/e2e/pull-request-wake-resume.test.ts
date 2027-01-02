@@ -23,11 +23,13 @@ import {
   writeLaunch,
 } from "../../src/core/run/registry.ts"
 import type { PullRequestRecord } from "../../src/core/ship/pr-record.ts"
-import { pendingWakes, wakeNote, wakeSession } from "../../src/core/ship/pr-wake.ts"
+import { handSkipped, pendingWakes, wakeNote, wakeSession } from "../../src/core/ship/pr-wake.ts"
 import { remember } from "../../src/core/ship/pull-request.ts"
 import { loadTask, patchReadme, type Task } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { wakeDeps } from "../../src/server/pull-request-wake.ts"
+import { wakeTaskSession } from "../../src/server/task-wake.ts"
+import { pullRequestItems } from "../../src/ui/steps/progress/pull-request-items.ts"
 import { admitted } from "../helpers/admission.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { installFakeBkt } from "../helpers/fakeBkt.ts"
@@ -140,6 +142,31 @@ test("an idle session is told once; one someone typed in is left alone until the
     expect(await wakeSession(w.ctx, w.target("aaa"), deps)).toBe("none")
     // The message went in as input too: the next event waits out the quiet time as for a person.
     expect(await wakeSession(w.ctx, w.target("bbb"), deps)).toBe("waiting")
+
+    // With little of its plan left the agent is not woken; the person's own click hands it over all the same.
+    const [repoId = "", slug = ""] = TASK_ID.split("~")
+    const task = { ...w.task, repoId, slug }
+    updateRun(w.home, w.id, 1, { runEvents: turnEnd })
+    const low = { ...laterDeps, planLeft: async () => 7 }
+    expect(await wakeSession(later, w.target("bbb"), low)).toBe("skipped")
+    const wake = await wakeNote(later, task, failing("bbb"))
+    const waiting = { threads: 0, threadIds: [], failing: 1, changes: false } as never
+    const handed: unknown[] = []
+    const [row] = pullRequestItems(
+      { ...failing("bbb"), followed: true, waiting, wake },
+      async () => {
+        const tell = async (message: string) => {
+          const trigger = { kind: "pull-request", message } as const
+          return (await wakeTaskSession(later, task, trigger)).status === "delivered"
+        }
+        handed.push(await handSkipped(later, task, failing("bbb"), tell))
+      },
+    )
+    expect(row).toMatchObject({ open: true, detail: { action: { label: "Hand to agent" } } })
+    await row?.detail?.action?.run()
+    expect(handed).toEqual([true])
+    await until(() => typedText(w.typed).split("QualityLayer: pull request #412").length === 3)
+    expect(await wakeNote(later, task, failing("bbb"))).toMatchObject({ state: "woken" })
   } finally {
     await stopHost(w)
     w.repo.cleanup()

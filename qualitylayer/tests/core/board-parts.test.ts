@@ -13,6 +13,7 @@ import { linkedTask } from "../../src/core/board/progress.ts"
 import type { RemoteBoardBridge } from "../../src/core/board/remote-bridge.ts"
 import { readLedger, transact } from "../../src/core/board/store.ts"
 import type { BoardAction } from "../../src/core/board/types.ts"
+import { inspectInboxTask } from "../../src/core/inbox/inbox.ts"
 import type { RunRecord } from "../../src/core/run/contracts.ts"
 import { createRun, updateRun } from "../../src/core/run/registry.ts"
 import { appendEvent, createTask, patchReadme, registerProject } from "../../src/core/task/store.ts"
@@ -172,6 +173,9 @@ test("a part's start goes on where the server stopped: one copy, one setup, one 
   const copies = (await app.git("worktree", "list", "--porcelain")).match(/^worktree /gm)
   expect(copies).toHaveLength(3)
   const copy = task?.repoRoot ?? ""
+  // The commands that name it work where the whole is watched.
+  for (const name of [part.task, task?.slug])
+    expect(await inspectInboxTask(app.ctx, name)).toMatchObject({ data: { dir: task?.dir } })
   expect(await Bun.file(join(copy, "setup.log")).text()).toBe("release\n")
   expect(await readdir(join(copy, "docs", "plans"))).toHaveLength(1)
   const run = [...runs.values()].find(({ cwd }) => cwd === copy)

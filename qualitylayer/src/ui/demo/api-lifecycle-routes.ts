@@ -113,7 +113,7 @@ function applyHold(task: TaskDetail, reason: string | undefined, onChange: () =>
 }
 
 /** *Hand to agent*: a held thread waits in Your turn from now; a held comment leaves the card. */
-function applyHandThread(task: TaskDetail, thread: string, onChange: () => void) {
+function applyHandThread(task: TaskDetail, thread: string | undefined, onChange: () => void) {
   const life = task.pullRequest
   if (life?.remarks?.some((remark) => remark.id === thread && remark.outside === true)) {
     const now = Date.now()
@@ -133,7 +133,7 @@ function applyHandThread(task: TaskDetail, thread: string, onChange: () => void)
     throw new Error(`The pull request has no unresolved thread "${thread}" held for you.`)
   if (row.outside === true) {
     const now = Date.now()
-    const ids = [...life.waiting.threadIds, thread]
+    const ids = [...life.waiting.threadIds, row.id]
     task.pullRequest = {
       ...life,
       threads: life.threads.map((t) => (t.id === thread ? { ...ordinary(t), handed: now } : t)),
@@ -226,7 +226,7 @@ export function buildLifecycleRoutes(deps: DemoLifecycleDeps) {
     leavePullRequest: async (id: string) => applyLeavePullRequest(get(id), onChange),
     holdPullRequest: async (id: string, _url: string, reason?: string) =>
       applyHold(get(id), reason, onChange),
-    handPullRequestThread: async (id: string, _url: string, thread: string) =>
+    handPullRequestThread: async (id: string, _url: string, thread?: string) =>
       applyHandThread(get(id), thread, onChange),
     buildHere: async (id: string, body: Parameters<Api["buildHere"]>[1]) =>
       deps.gate(id, "approved", body.remark, body.gateId),

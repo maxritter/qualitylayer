@@ -1,7 +1,8 @@
 // The parts of a large change as its card shows them: where each stands, and what it waits for.
 
-import { counts, dependency, unmet } from "../../core/board/search.ts"
+import { counts, dependency, fromCommit, heldUp, unmet } from "../../core/board/search.ts"
 import type { BoardCard, BoardState } from "../../core/board/types.ts"
+import { PULL_REQUEST_FIRST } from "../shell/landing-words.ts"
 import { cardStatus } from "./presentation.ts"
 
 type Cards = Pick<BoardState, "cards">
@@ -28,12 +29,20 @@ const MARKS: Partial<Record<BoardCard["state"], PartMark>> = {
   failed: "failed",
 }
 
-/** What a part waits for, by name: the parts to ship, else those only a merge is missing of. */
+/** What a part waits for, by name: the parts to ship, else those a commit or only the merge is missing of. */
 function waitWords(board: BoardState, part: BoardCard): string | undefined {
-  const ids = closed(part) ? unmet(board, part) : []
-  const open = ids.filter((id) => dependency(board, id)?.state !== "shipped")
-  const names = (open.length ? open : ids).map((id) => dependency(board, id)?.title ?? id)
-  if (names.length) return `After ${names.join(" and ")}${open.length ? "" : " merged"}`
+  const waits = closed(part) ? unmet(board, part).flatMap((id) => dependency(board, id) ?? []) : []
+  const open = waits.filter(({ state }) => state !== "shipped")
+  const commits = waits.filter(
+    (card) => card.change === "uncommitted" && fromCommit(board, part, card),
+  )
+  const first = [open, commits, waits].find((each) => each.length > 0)
+  if (first) {
+    const names = first.map(({ title }) => title).join(" and ")
+    if (first === open) return `After ${names}`
+    const is = first.length > 1 ? "are" : "is"
+    return `After ${names} ${is} ${first === commits ? "committed" : "merged"}`
+  }
   if (part.state === "scheduled") return part.status
   return part.state === "idea" ? "After the Plan is approved" : undefined
 }
@@ -42,15 +51,7 @@ export function partRow(board: BoardState, part: BoardCard): { mark: PartMark; w
   if (!counts(part)) return { mark: "dropped", words: `Dropped: ${part.dropped}` }
   const waits = waitWords(board, part)
   if (waits) return { mark: "waits", words: waits }
+  if (heldUp(board.cards, part).length > 0) return { mark: "you", words: PULL_REQUEST_FIRST }
   const landed = part.state === "shipped" && part.landed === true
   return { mark: MARKS[part.state] ?? "next", words: landed ? "Merged" : cardStatus(part) }
 }
-
-/** How many of the parts the large change counts have shipped. */
-export function shippedOf(cards: BoardCard[]) {
-  const counted = cards.filter(counts)
-  return { shipped: counted.filter(({ state }) => state === "shipped").length, of: counted.length }
-}
-
-/** The name of a repository, from its project id or as the part says it. */
-export const repositoryName = (repository: string) => repository.replace(/-[0-9a-f]{12}$/, "")

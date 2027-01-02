@@ -62,6 +62,8 @@ export type BoardCard = {
   shipped?: string
   shippedAt?: number
   landed?: boolean
+  /** An approved change that has not landed: no commit holds it yet, or there is none to merge. */
+  change?: "uncommitted" | "none"
   /** A version or a topic, for the filter: "2.4". */
   label?: string
   /** The agent that added the idea while it worked on a task, and that task's card. */

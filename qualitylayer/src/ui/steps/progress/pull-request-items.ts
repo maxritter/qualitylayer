@@ -4,6 +4,7 @@
 import { forgeNameOf } from "../../../core/ship/pr-address.ts"
 import type { PrCheck, PrRemarkRow, PrThreadRow } from "../../../core/ship/pr-record.ts"
 import {
+  type PrWake,
   type PrWatchState,
   type PullRequestLife,
   type ReviewerLine,
@@ -44,22 +45,24 @@ const REVIEWER: Record<ReviewerLine["kind"], StageItemState> = {
 
 const isUrl = (text: string) => /^https?:\/\//.test(text)
 
-function agentRows({ watch, wake }: PullRequestLife): StageItem[] {
+const notWokenRow = (wake: PrWake, hand: HandOver | undefined): StageItem => ({
+  key: "wake",
+  title: `Agent not woken about ${wake.what}`,
+  state: "waiting",
+  open: hand !== undefined,
+  detail: {
+    text: wake.reason ?? "",
+    ...(hand ? { action: { label: "Hand to agent", run: () => hand() } } : {}),
+  },
+})
+
+function agentRows({ watch, wake }: PullRequestLife, hand: HandOver | undefined): StageItem[] {
   const words = watchWords(watch)
   return [
     ...(watch && words !== null
       ? [{ key: "watch", title: words, state: WATCH[watch.state] } satisfies StageItem]
       : []),
-    ...(wake
-      ? [
-          {
-            key: "wake",
-            title: `${wake.state === "woken" ? "Agent woken" : "Agent not woken"} about ${wake.what}`,
-            state: wake.state === "woken" ? "done" : "waiting",
-            ...(wake.reason ? { detail: { text: wake.reason } } : {}),
-          } satisfies StageItem,
-        ]
-      : []),
+    ...(wake?.state === "skipped" ? [notWokenRow(wake, hand)] : []),
   ]
 }
 
@@ -85,8 +88,11 @@ const placeOf = (path: string, line: number | null) =>
 const threadTitle = ({ by, path, line }: PrThreadRow) =>
   path === "" ? `${by} commented` : `${by} on ${placeOf(path, line)}`
 
-/** The App's way to hand a held thread or comment to the agent; absent where the list only shows. */
-export type HandOver = (id: string) => Promise<void>
+/**
+ * The App's way to hand a held thread or comment to the agent, and without an id what the agent was not
+ * woken about; absent where the list only shows.
+ */
+export type HandOver = (id?: string) => Promise<void>
 
 /**
  * Words from someone who cannot write to the repository are held: the agent is not woken about them
@@ -183,7 +189,7 @@ export function pullRequestItems(life: PullRequestLife, hand?: HandOver): StageI
   if (life.state === "merged") return firstOpen(gateRows(life, false))
   if (life.state === "closed") return []
   return firstOpen([
-    ...agentRows(life),
+    ...agentRows(life, hand),
     ...(life.waiting.conflict === true ? [conflictRow(life)] : []),
     ...[...life.checks]
       .sort((a, b) => ORDER[a.result] - ORDER[b.result])

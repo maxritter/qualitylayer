@@ -15,7 +15,7 @@ import type { BoardCard } from "./types.ts"
 
 type WorkflowState = Pick<
   BoardCard,
-  "stage" | "state" | "status" | "shipped" | "shippedAt" | "landed"
+  "stage" | "state" | "status" | "shipped" | "shippedAt" | "landed" | "change"
 >
 
 async function shippedState(ctx: Ctx, task: Task): Promise<WorkflowState> {
@@ -36,6 +36,8 @@ async function shippedState(ctx: Ctx, task: Task): Promise<WorkflowState> {
     shipped,
     shippedAt: Number.isFinite(shippedAt) ? shippedAt : undefined,
     ...(landing?.state === "landed" ? { landed: true } : {}),
+    ...(landing?.uncommitted ? { change: "uncommitted" } : {}),
+    ...(landing?.unchanged ? { change: "none" } : {}),
   }
 }
 

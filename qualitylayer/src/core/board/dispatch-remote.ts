@@ -141,7 +141,7 @@ export async function claimRemoteCandidates(
     // A part on another machine is approved there as well: its approvals are kept where it is built.
     const told = async () => {
       const plan = await planOfPart(ctx, repo, board, candidate)
-      return contextFor(ctx, repo, candidate, { plan, covered: false })
+      return contextFor(ctx, repo, candidate, { plan, covered: false, elsewhere: true })
     }
     const outcome =
       place instanceof Error

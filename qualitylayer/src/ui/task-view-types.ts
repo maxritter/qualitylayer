@@ -5,7 +5,7 @@ import type { ArtifactFeedbackAddress } from "./artifact/feedback-api.ts"
 import type { ClipboardCopy } from "./clipboard.ts"
 import type { Route } from "./hooks.ts"
 import type { BuildLaunchSelection } from "./ImplementStart.tsx"
-import { defaultDoc, PULL_REQUEST_VIEW, stepView } from "./model.ts"
+import { defaultDoc, PULL_REQUEST_VIEW, stepView, viewedStep } from "./model.ts"
 import type { StoredWidth } from "./Resizer.tsx"
 import { hasPullRequestPage } from "./steps/verify/pull-request-view.ts"
 
@@ -71,13 +71,22 @@ export const RAIL_FALLBACK: StoredWidth = {
 
 export const VIEWS = new Set(["checkpoint", "implement", "verify", PULL_REQUEST_VIEW])
 
+/** Whether any stage of the task's factory is its build: a large change has that done by other tasks. */
+function builds({ factoryRun }: TaskDetail): boolean {
+  const stages = Object.values(factoryRun?.pinnedSpec.blueprint.stages ?? {})
+  return stages.length === 0 || stages.some(({ stepProjection }) => stepProjection === "implement")
+}
+
 /**
  * The view to show. The Implement start card is for a Plan that waits to be started: once the build
  * has begun (or finished), that address shows the build instead of a prompt that no longer applies.
+ * Where no stage is the build there is no such page: the stage the task is at shows.
  * The pull request's page gives way to Verify while there is none to read: sent back, or landed without one.
  */
 export function viewOf(task: TaskDetail, doc: string | null): string {
   const view = doc ?? defaultDoc(task)
+  if (viewedStep(view) === "implement" && !builds(task))
+    return stepView(task, task.stage === "plan" ? "plan" : "verify")
   if (view === "implement" && task.action !== "implement") {
     const started = ["implement", "verify", "shipped"].includes(task.stage)
     if (started) return "checkpoint"

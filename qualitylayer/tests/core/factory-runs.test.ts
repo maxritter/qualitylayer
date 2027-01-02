@@ -119,6 +119,8 @@ test("tasks --wait returns as soon as the Plan waits for the person", async () =
   const found = await waiting
   expect(found.ok && found.data).toMatchObject({
     task: task.slug,
-    next: `qualitylayer inbox show ${task.slug}`,
+    // Asked again without it, the same news would come back at once.
+    next: expect.stringMatching(/^qualitylayer tasks --wait .* --after \d/),
+    say: expect.stringContaining(`inbox show ${repo.ref.id}~${task.slug}`),
   })
 })

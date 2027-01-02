@@ -20,3 +20,7 @@ export function planPreparation(
   const quoted = unwritten.quote === "" ? "" : quotedRequest(unwritten.quote)
   return { request: task.request ?? quoted }
 }
+
+/** Something of the Plan stands to be read while its questions wait. Once approved it is no draft. */
+export const readableDraft = (task: TaskDetail, doc: StepDocument | null): boolean =>
+  task.stage === "plan" && doc !== null && planPreparation(task, doc) === undefined

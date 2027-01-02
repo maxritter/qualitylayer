@@ -40,7 +40,11 @@ export function standingWords(landing: LandingState) {
 export const landedWords = ({ how, branch, base }: LandingState): string =>
   `${how !== "person" && branch !== null && branch === base ? "Committed to" : "Merged into"} ${base ?? "the base branch"}`
 
-type Landing = Parameters<typeof landingOf>[0] & Pick<TaskSummary, "gate" | "pullRequest">
+type Landing = Parameters<typeof landingOf>[0] &
+  Pick<TaskSummary, "gate" | "pullRequest" | "holdsPart">
+
+/** An approved part of a large change that another part waits for. */
+export const PULL_REQUEST_FIRST = "Approved · no pull request"
 
 /** Nobody approved a change that went without the person: it is finished. */
 export const approvedWord = (task: Pick<TaskSummary, "gate">): "Approved" | "Finished" =>
@@ -193,10 +197,5 @@ export function pullRequestLine(task: Pick<TaskSummary, "stage" | "pullRequest">
  * approved and not merged yet.
  */
 export function openLine(task: Landing): string | null {
-  return pullRequestLine(task) ?? landingLine(task)
-}
-
-/** What Home asks of the person for an open shipped task. */
-export function openMove(task: Landing): string {
-  return task.pullRequest !== undefined ? "Open the pull request" : "Open the task"
+  return pullRequestLine(task) ?? (task.holdsPart ? PULL_REQUEST_FIRST : landingLine(task))
 }

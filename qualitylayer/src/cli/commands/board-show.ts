@@ -5,7 +5,7 @@ import { sessionOf } from "../../core/board/card-session.ts"
 import { unconfirmedStart } from "../../core/board/ledger-actions.ts"
 import { readProgress } from "../../core/board/progress.ts"
 import { pullOf } from "../../core/board/progress-pull.ts"
-import { unmet } from "../../core/board/search.ts"
+import { counts, unmet } from "../../core/board/search.ts"
 import { readLedger, snapshot } from "../../core/board/store.ts"
 import type { BoardCard, BoardState } from "../../core/board/types.ts"
 import { projectRuntimeDir, taskRuntimeDir } from "../../core/paths.ts"
@@ -17,6 +17,19 @@ const partsOf = (board: BoardState, id: string) => board.cards.filter((card) => 
 
 const open = (card: BoardCard) => card.state === "scheduled" || card.state === "active"
 const stops = (card: BoardCard) => card.state === "needs-you" || card.state === "failed"
+
+/**
+ * What the agent of a large change does while its parts are built: each part asks the person itself, so it waits
+ * for all of them, in one wait. Null for every other card.
+ */
+function wholeMove(board: BoardState, { id, stage, state }: BoardCard): string | null {
+  const parts = partsOf(board, id)
+  const built = stage === "implement" || stage === "verify"
+  if (!built || state === "archived" || parts.length === 0) return null
+  return parts.some((part) => counts(part) && part.state !== "shipped")
+    ? "qualitylayer tasks --wait"
+    : "qualitylayer done"
+}
 
 /** Whether anything will still happen to the card, or to a part of it, without somebody's move. */
 function running(board: BoardState, card: BoardCard) {
@@ -33,11 +46,23 @@ const MOVES: Record<BoardCard["state"], (card: BoardCard) => string | null> = {
       : `qualitylayer board start ${id}`,
   scheduled: ({ id }) => `qualitylayer board show ${id} --wait`,
   active: ({ id }) => `qualitylayer board show ${id} --wait`,
-  "needs-you": ({ task }) => `qualitylayer inbox show ${task?.split("~")[1]}`,
+  "needs-you": ({ task }) => `qualitylayer inbox show ${task}`,
   failed: ({ id }) => `qualitylayer board retry ${id}`,
   shipped: () => null,
   archived: ({ id }) => `qualitylayer board restore ${id}`,
 }
+
+const partRow = (board: BoardState, part: BoardCard) => ({
+  id: part.id,
+  title: part.title,
+  state: part.state,
+  waits_for: unmet(board, part),
+  ...(part.state === "scheduled" && part.status ? { status: part.status } : {}),
+  ...(part.repository ? { repository: part.repository } : {}),
+  ...(part.dropped ? { dropped: part.dropped } : {}),
+  task: part.task ?? null,
+  pull_request: pullOf(part)?.url ?? null,
+})
 
 export async function showCard({ ctx, repo, id, flags }: CardCall): Promise<Result<unknown>> {
   const read = async () => {
@@ -66,22 +91,15 @@ export async function showCard({ ctx, repo, id, flags }: CardCall): Promise<Resu
   const first = (stops(card) ? undefined : parts.find(stops)) ?? card
   const claim = claims[first.id]
   const unsure = first.state === "failed" && claim?.attempted ? claim.machine : undefined
-  const move = held ? `qualitylayer board show ${waits[0]} --wait` : MOVES[first.state](first)
+  const whole = first.state === "failed" ? null : wholeMove(board, card)
+  const own = whole ?? MOVES[first.state](first)
+  const move = held ? `qualitylayer board show ${waits[0]} --wait` : own
   return ok({
     id: card.id,
     title: card.title,
     state: card.state,
     waits_for: waits,
-    parts: parts.map((part) => ({
-      id: part.id,
-      title: part.title,
-      state: part.state,
-      waits_for: unmet(board, part),
-      ...(part.repository ? { repository: part.repository } : {}),
-      ...(part.dropped ? { dropped: part.dropped } : {}),
-      task: part.task ?? null,
-      pull_request: pullOf(part)?.url ?? null,
-    })),
+    parts: parts.map((part) => partRow(board, part)),
     task: card.task ?? null,
     session: sessionOf(ctx, card, claims[card.id]?.run),
     ...(unsure ? { held_up: unconfirmedStart(unsure) } : {}),

@@ -65,6 +65,7 @@ const FORMATTERS: {
     const extra = trigger.note ? ` Note: ${trigger.note}` : ""
     return `The person says ${trigger.needFor}'s prerequisite is set, in the QualityLayer App for task ${task.slug}.${extra} Run \`qualitylayer next --json\` for how to check it, then go on.`
   },
+  "pull-request": (_task, trigger) => trigger.message,
   "jira-sync": (_task, trigger) =>
     `Post the structured QualityLayer sync update to Jira ${trigger.ticketKey} (${trigger.ticketUrl}) using your Jira MCP or CLI:\n\n${trigger.summary}`,
   "review-done": (task, trigger) => {

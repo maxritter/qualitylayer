@@ -11,7 +11,7 @@ import {
   readGate,
 } from "../../core/gate/gate-types.ts"
 import { pickedWords } from "../../core/gate/request-picked.ts"
-import { factoryGoesOn } from "../../core/next/after-approval.ts"
+import { factoryBuilds, factoryGoesOn } from "../../core/next/after-approval.ts"
 import { approvedHandover } from "../../core/next/implement.ts"
 import { slicesFirst } from "../../core/next/shared.ts"
 import { ownValue } from "../../core/own-value.ts"
@@ -60,10 +60,13 @@ function shouldDeferPendingNotice(
 
 /** What the agent does once the person approved, by the stop they decide. */
 const APPROVED: Record<string, (ctx: Ctx, task: Task, gate: GateFile) => Promise<string>> = {
-  [PLAN_TARGET]: async (ctx, task, gate) =>
-    approvedHandover(gate, await taskConfig(ctx, task)) === "continue"
+  [PLAN_TARGET]: async (ctx, task, gate) => {
+    if (!(await factoryBuilds(ctx, task)))
+      return "If they approved the Plan, build nothing here: `qualitylayer done` says what comes now."
+    return approvedHandover(gate, await taskConfig(ctx, task)) === "continue"
       ? `If they approved the Plan, build it here and test it, then run \`qualitylayer done\`. ${slicesFirst(task)}`
-      : "If they approved the Plan, `qualitylayer gate decide approve` says where it is built.",
+      : "If they approved the Plan, `qualitylayer gate decide approve` says where it is built."
+  },
   [FINAL]: async (ctx, task) =>
     (await factoryGoesOn(ctx, task))
       ? "If they approved the change, `qualitylayer next` says what the factory does now."

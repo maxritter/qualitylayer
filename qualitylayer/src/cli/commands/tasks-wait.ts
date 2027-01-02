@@ -13,6 +13,7 @@ import { readEvents } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { listAllTasks, type TaskSummary, taskSummary } from "../../server/api.ts"
 import { locate } from "../../server/api-projects.ts"
+import { cockpitUrl, liveLock } from "../../server/lock.ts"
 import { statusOf } from "../../ui/live-status.ts"
 import { strictArgs } from "./shared.ts"
 
@@ -64,11 +65,13 @@ const sessionOf = (ctx: Ctx, id: string): string | null =>
       (run.task ?? (run.purpose.kind === "task" ? run.purpose.task : null)) === id,
   )?.id ?? null
 
-function nextStep(state: string, slug: string): string {
-  if (state === "done") return OVER_NEXT
-  return state === "needs-you" || state === "your-move"
-    ? `qualitylayer inbox show ${slug}`
-    : "qualitylayer sessions list"
+const ASKS = new Set(["needs-you", "your-move"])
+
+/** A task that waits for the person asks them itself: whoever watches it says where, once. */
+async function asksItself(ctx: Ctx, id: string): Promise<string> {
+  const lock = await liveLock(ctx).catch(() => null)
+  const where = lock === null ? "its page in the QualityLayer App" : cockpitUrl(lock, id)
+  return `It asks the person itself. Tell them in one line that it is ready, with ${where}, and ask nothing about it here. \`qualitylayer inbox show ${id}\` shows it.`
 }
 
 /** When the task shipped, or its records last said something. */
@@ -101,7 +104,8 @@ async function heardOf(ctx: Ctx, summary: TaskSummary) {
       question: open?.question ?? summary.live?.question?.text ?? null,
       since: since ? new Date(since).toISOString() : null,
       session: sessionOf(ctx, id),
-      next: nextStep(state, slug),
+      ...(ASKS.has(state) ? { say: await asksItself(ctx, id) } : {}),
+      ...(done || ASKS.has(state) ? {} : { next: "qualitylayer sessions list" }),
     },
   }
 }
@@ -121,7 +125,10 @@ async function news(ctx: Ctx, { look, words, after = 0, endedAfter }: Wait) {
     .flatMap((each) => each ?? [])
     .filter(({ done, at }) => at > (done ? endedAfter : after))
     .sort((a, b) => a.at - b.at)
-  if (first) return { ...first.reply, wait_on: waitOn(words, first.at) }
+  if (first) {
+    const again = waitOn(words, first.at)
+    return { next: again, ...first.reply, wait_on: again }
+  }
   return coming || heard.some((each) => !each?.done) ? null : NONE
 }
 

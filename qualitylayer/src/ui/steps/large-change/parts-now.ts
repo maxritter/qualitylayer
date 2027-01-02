@@ -1,12 +1,19 @@
 // The parts of a large change on the page of its own task: the cards the Board keeps, and in one line how far
 // they are or which one waits for the person.
 
-import { counts } from "../../../core/board/search.ts"
+import {
+  counts,
+  fromCommit,
+  heldUp,
+  repositoryName,
+  shippedOf,
+} from "../../../core/board/search.ts"
 import type { BoardCard, BoardState } from "../../../core/board/types.ts"
 import { STOPPED_LABEL } from "../../../core/run/contracts.ts"
 import type { TaskDetail } from "../../api.ts"
 import { useBoard } from "../../board/api.ts"
-import { partsOf, repositoryName, shippedOf } from "../../board/large-change.ts"
+import { partsOf } from "../../board/large-change.ts"
+import { waitingMove } from "../../board/presentation.ts"
 
 export type LargeChange = { board: BoardState; cards: BoardCard[] }
 
@@ -31,18 +38,41 @@ const ASKS: Record<string, string | undefined> = {
   [STOPPED_LABEL]: "stopped",
 }
 
+/** An approved part no commit holds yet, while another one waits for it: nothing goes on before its pull request. */
+function partThatHolds({ board, cards }: LargeChange) {
+  for (const part of cards) {
+    const [next] = heldUp(cards, part)
+    if (!next) continue
+    const why = fromCommit(board, next, part)
+      ? `Create its pull request, then ${next.title} starts.`
+      : `Create its pull request. ${next.title} starts once it is merged.`
+    return { part, headline: `${part.title} is approved`, why, move: "Create pull request" }
+  }
+  return null
+}
+
 /** The first part that waits for the person, with what it wants of them. */
-export function partThatAsks({ cards }: LargeChange) {
+export function partThatAsks(whole: LargeChange) {
+  const { cards } = whole
   const at = cards.findIndex(
     (part) => counts(part) && (part.state === "needs-you" || part.state === "failed"),
   )
   const part = cards[at]
-  if (!part) return null
+  if (!part) return partThatHolds(whole)
   const wants = part.state === "failed" ? "could not start" : ASKS[part.status ?? ""]
-  return { part, headline: `Part ${at + 1} ${wants ?? "needs you"}` }
+  return {
+    part,
+    headline: `Part ${at + 1} ${wants ?? "needs you"}`,
+    why: shippedCount(whole).words,
+    move: waitingMove(part).move,
+  }
 }
 
+const inUse = ({ state, landed, change }: BoardCard) =>
+  state === "shipped" && (landed === true || change === "none")
+
+/** `all`: every part is where people use it, merged or with nothing to merge. */
 export function shippedCount({ cards }: LargeChange) {
   const { shipped, of } = shippedOf(cards)
-  return { words: `${shipped} of ${of} shipped`, all: shipped === of }
+  return { words: `${shipped} of ${of} shipped`, all: cards.filter(counts).every(inUse) }
 }

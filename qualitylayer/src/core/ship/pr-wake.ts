@@ -313,23 +313,52 @@ export async function wakeSession(
   return "sending"
 }
 
-/** The last decision about something the pull request still holds; null when there is none. */
-export async function wakeNote(
+/** What was decided about the things the pull request still holds, oldest first. */
+async function currentDecisions(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
   record: PullRequestRecord,
-): Promise<PrWake | null> {
+) {
   const kept = await readWakes(ctx, task)
   // The comments of a decided batch stay current while they are new, so its decision still shows.
   const seen = { ...(await commentsSeen(ctx, task, kept)), since: 0 }
   const current = new Set(
     wakeEvents(record, seen).flatMap((event) => [event.key, ...(event.comments?.keys ?? [])]),
   )
-  if (current.size === 0) return null
-  const last = kept.decisions
-    .filter((decision) => current.has(decision.key))
-    .sort((a, b) => a.at - b.at)
-    .at(-1)
+  return kept.decisions.filter((decision) => current.has(decision.key)).sort((a, b) => a.at - b.at)
+}
+
+/**
+ * *Hand to agent* for what it was not woken about: `tell` takes the message to its session, whatever the
+ * limits above said, and answers whether it gets there. Null when there is nothing left to hand over.
+ */
+export async function handSkipped(
+  ctx: Ctx,
+  task: Task,
+  record: PullRequestRecord,
+  tell: (message: string) => Promise<boolean>,
+): Promise<boolean | null> {
+  const fresh = (await currentDecisions(ctx, task, record)).filter(
+    ({ outcome }) => outcome === "skipped",
+  )
+  if (fresh.length === 0) return null
+  const message = wakeMessage(record, fresh, { slug: task.slug, beside: isBeside(task) })
+  if (!(await tell(message))) return false
+  await underWakeLock(ctx, task, async () => {
+    const kept = await readWakes(ctx, task)
+    const decisions = kept.decisions.filter(({ key }) => !fresh.some((event) => event.key === key))
+    await decide(ctx, task, { kept: { ...kept, decisions }, fresh, outcome: "woken" })
+  })
+  return true
+}
+
+/** The last decision about something the pull request still holds; null when there is none. */
+export async function wakeNote(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  record: PullRequestRecord,
+): Promise<PrWake | null> {
+  const last = (await currentDecisions(ctx, task, record)).at(-1)
   return last === undefined
     ? null
     : {

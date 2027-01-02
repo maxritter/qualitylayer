@@ -23,7 +23,6 @@ export {
   landingHeader,
   landingLine,
   openLine,
-  openMove,
   pullRequestChip,
   pullRequestLine,
   shippedWord,

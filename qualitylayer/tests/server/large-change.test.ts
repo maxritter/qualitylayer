@@ -7,16 +7,25 @@ import { doneCmd } from "../../src/cli/commands/done.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { changeBoard } from "../../src/core/board/actions.ts"
 import { addIdeas, readIdeas } from "../../src/core/board/ideas-file.ts"
-import { readLedger, transact } from "../../src/core/board/store.ts"
+import { nextIdea } from "../../src/core/board/next.ts"
+import { readProgress } from "../../src/core/board/progress.ts"
+import { readLedger, snapshot, transact } from "../../src/core/board/store.ts"
 import type { BoardCard } from "../../src/core/board/types.ts"
 import { leftOpen } from "../../src/core/done/left-open.ts"
 import { resolveTaskAttention } from "../../src/core/interaction-shell/attention.ts"
 import { liveRow, shellStatus } from "../../src/core/interaction-shell/status.ts"
+import { factoryBuilds } from "../../src/core/next/after-approval.ts"
+import { recordApproval } from "../../src/core/ship/landing.ts"
 import { createTask, patchReadme } from "../../src/core/task/store.ts"
 import { taskDetail } from "../../src/server/api-detail.ts"
 import { postGate } from "../../src/server/api-gates.ts"
-import { taskSummary } from "../../src/server/api-summary.ts"
+import { listAllTasks, taskSummary } from "../../src/server/api-summary.ts"
 import { partRow } from "../../src/ui/board/large-change.ts"
+import { shellGroups } from "../../src/ui/shell/model.ts"
+import { stepDocumentOrPending } from "../../src/ui/step-page/document.ts"
+import { readableDraft } from "../../src/ui/step-page/state-preparation.ts"
+import { partThatAsks, shippedCount } from "../../src/ui/steps/large-change/parts-now.ts"
+import { viewOf } from "../../src/ui/task-view-types.ts"
 import { type World, world } from "../helpers/lastingWorld.ts"
 import {
   approve,
@@ -60,6 +69,69 @@ test("a large change says how many parts shipped, and its ended session calls no
   expect(shellStatus({ ...ended, largeChange: { shipped: 2, of: 2 } }, now).state).toBe("stopped")
 })
 
+test("an approved part is the person's next step until a commit holds it, and only while another waits for it", async () => {
+  made ??= await world()
+  const repo = await made.repo("shop")
+  const { ctx, ref } = repo
+  const whole = await repo.task("Move to the new bank")
+  await changeBoard(ctx, ref, { op: "link-task", ref: `${ref.id}~${whole.slug}` }, { name: "You" })
+  const parts = `- { id: speak, title: Speak to it, partOf: B-1, repository: shop }
+- { title: Write to both, partOf: B-1, after: speak }`
+  await addIdeas(ctx, ref, readIdeas(parts), { name: "codex" })
+  await patchReadme(ctx, whole, { stage: "implement" })
+  await repo.git("switch", "-q", "-c", "speak")
+  const part = await repo.task("Speak to it")
+  await repo.write({ "bank.ts": "export const bank = 1\n" })
+  await patchReadme(ctx, part, { stage: "shipped", branch: "speak" })
+  await recordApproval(ctx, { ...part, stage: "shipped", branch: "speak" }, "speak")
+  const task = `${ref.id}~${part.slug}`
+  await transact(ctx, ref, async (db) => {
+    for (const card of db.cards) {
+      if (card.id === "B-2") Object.assign(card, { state: "shipped", task })
+      if (card.id === "B-3") card.state = "scheduled"
+    }
+    db.revision++
+  })
+  const look = async () => {
+    const board = await readProgress(ctx, ref, snapshot(await readLedger(ctx, ref)))
+    const now = { board, cards: board.cards.filter(({ partOf }) => partOf === "B-1") }
+    const tasks = await listAllTasks(ctx)
+    return {
+      rows: now.cards.map((card) => partRow(board, card)),
+      leads: partThatAsks(now),
+      count: shippedCount(now),
+      needsYou: shellGroups(tasks, "", "").you.some(({ id }) => id === task),
+      now,
+    }
+  }
+  const waiting = await look()
+  expect(waiting).toMatchObject({
+    rows: [{ mark: "you" }, { mark: "waits", words: "After Speak to it is committed" }],
+    leads: {
+      headline: "Speak to it is approved",
+      why: "Create its pull request, then Write to both starts.",
+    },
+    count: { words: "0 of 2 shipped" },
+    needsYou: true,
+  })
+  // Nobody waits for it: it has shipped, and nothing is urgent.
+  const alone = { ...waiting.now, cards: waiting.now.cards.filter(({ id }) => id === "B-2") }
+  expect([partThatAsks(alone), shippedCount(alone)]).toEqual([
+    null,
+    { words: "1 of 1 shipped", all: false },
+  ])
+
+  // A commit is enough: the next part waits for no merge. People use it only once it is merged.
+  await repo.git("add", "bank.ts")
+  await repo.git("commit", "-q", "-m", "bank")
+  const committed = await look()
+  expect(committed).toMatchObject({ rows: [{ mark: "shipped" }, {}], leads: null, needsYou: false })
+  expect(committed.rows[1]?.words).not.toContain("After")
+  expect(committed.count).toEqual({ words: "1 of 2 shipped", all: false })
+  const merged = committed.now.cards.map((card) => ({ ...card, state: "shipped", landed: true }))
+  expect(shippedCount({ ...committed.now, cards: merged as BoardCard[] }).all).toBe(true)
+}, 30_000)
+
 test("a large change reaches its final approval only once each part shipped or was dropped with a reason", async () => {
   const w = await stopWorld()
   const start = ["Move to the new bank", "--factory", "ql/large-change", "--app"]
@@ -70,7 +142,24 @@ test("a large change reaches its final approval only once each part shipped or w
   await Bun.write(plan, replaceBody(await Bun.file(plan).text(), agreed))
   await changeBoard(w.ctx, w.repo, { op: "link-task", ref: id }, { name: "You" })
   await addIdeas(w.ctx, w.repo, readIdeas(PARTS), { name: "codex" })
-  await approve(w, slug)
+  const page = await draw(await w.load(slug), "plan", HTML("The new bank"))
+  const whole = await approve(w, slug)
+  const call = { op: "show", params: [], typed: "", flags: {} }
+  const show = (part: string) => showCard({ ctx: w.ctx, repo: w.repo, id: part, ...call })
+
+  // Its session builds nothing and waits for all parts in one place; a part is told where the plan and its page are.
+  expect(await factoryBuilds(w.ctx, whole)).toBe(false)
+  expect(await show("B-1")).toMatchObject({ data: { next: "qualitylayer tasks --wait" } })
+  const told = await nextIdea(w.ctx, w.repo, await readLedger(w.ctx, w.repo))
+  const context = "context" in told ? told.context : ""
+  expect(context).toContain(whole.dir)
+  expect(context).toContain(page)
+
+  // An App that was open on the Plan shows the parts, which has no build page, and its approved Plan is no draft.
+  const built = unwrap(await taskDetail(w.ctx, id))
+  expect(viewOf(built, "implement")).toBe("verify")
+  const document = stepDocumentOrPending(built, "plan")
+  expect([document?.step, readableDraft(built, document)]).toEqual(["plan", false])
 
   // The very proof that opened the approval before: any command that passes.
   const proven = ["--prove", "1: true", "--prove", "2: true"]
@@ -81,6 +170,7 @@ test("a large change reaches its final approval only once each part shipped or w
       { id: "part:B-3" },
     ],
     say: expect.stringContaining("qualitylayer board show B-1 --parts"),
+    instructions: expect.stringContaining("The Parts in the Large change factory"),
     then_do: "qualitylayer tasks --wait",
   })
   // A part that never got as far as a task has nothing to wait for: the reply says what moves it.
@@ -108,9 +198,7 @@ test("a large change reaches its final approval only once each part shipped or w
     then_do: "qualitylayer board show B-2",
   })
   expect(JSON.stringify(unsure)).not.toContain("board retry")
-  const call = { op: "show", params: [], typed: "", flags: {} }
-  const shown = await showCard({ ctx: w.ctx, repo: w.repo, id: "B-2", ...call })
-  expect(shown).toMatchObject({
+  expect(await show("B-2")).toMatchObject({
     data: { next: null, held_up: expect.stringContaining("Reconnect that machine") },
   })
   expect(await retry()).toMatchObject({

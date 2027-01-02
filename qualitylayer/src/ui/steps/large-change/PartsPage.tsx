@@ -1,5 +1,5 @@
 // The page of a large change once its Plan is approved: its parts, which are built as tasks of their own. The
-// one that needs the person leads; when all have shipped, their titles say what people can do now.
+// one that needs the person leads; once all are merged, their titles say what people can do now.
 
 import { CheckIcon, NetworkIcon, UserRoundIcon } from "lucide-react"
 import type { ReactElement } from "react"
@@ -7,7 +7,6 @@ import { counts } from "../../../core/board/search.ts"
 import type { BoardCard } from "../../../core/board/types.ts"
 import type { TaskDetail } from "../../api.ts"
 import { PartRows } from "../../board/PartRows.tsx"
-import { waitingMove } from "../../board/presentation.ts"
 import { openTarget, taskTarget } from "../../board/task-target.ts"
 import { type Route, routeHash } from "../../hooks-route.ts"
 import { ApprovedPage } from "../implement/ApprovedPage.tsx"
@@ -40,13 +39,13 @@ function PartsPage({ task, whole }: { task: TaskDetail; whole: LargeChange }): R
             <h2>{asks?.headline ?? words}</h2>
             {asks ? (
               <>
-                <p>{words}</p>
+                <p>{asks.why}</p>
                 <button
                   type="button"
                   className="q-btn sm primary parts-move"
                   onClick={() => open(asks.part)}
                 >
-                  {waitingMove(asks.part).move}
+                  {asks.move}
                 </button>
               </>
             ) : null}

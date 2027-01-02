@@ -12,6 +12,7 @@ import { heldFor } from "./held.ts"
 import { liveOf } from "./live.ts"
 import type { PartLive } from "./progress-pull.ts"
 import { revivesFailedPlan, sameProgress } from "./remote-status.ts"
+import { counts } from "./search.ts"
 import type { BoardCard, BoardState } from "./types.ts"
 import { workflowState } from "./workflow-state.ts"
 
@@ -119,7 +120,8 @@ async function showLive(ctx: Ctx, repo: RepoRef, card: BoardCard) {
     card.live = pull
     return
   }
-  const held = card.state === "active" ? await heldFor(ctx, task) : null
+  // That the agent of a dropped part stopped is what the person asked for.
+  const held = card.state === "active" && counts(card) ? await heldFor(ctx, task) : null
   // A held card still keeps its place for the next start.
   if (held !== null) Object.assign(card, { state: "needs-you", status: held.status })
   const live: PartLive = { ...(await liveOf(ctx, task, held?.since)), ...pull }

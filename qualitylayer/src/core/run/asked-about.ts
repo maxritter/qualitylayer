@@ -16,6 +16,8 @@ export type Subject = {
   task: string | null
   /** What the person may call it, the plainest first: its title, its short name, its id. */
   names: readonly string[]
+  /** The command names it for the person, who talks to the session that looks after it (handoff/part-lead.ts). */
+  named?: true
   /**
    * The names of the others there are, and whether the words could mean one of them as well: `alike`
    * are the titles of those, where they are kept.

@@ -30,7 +30,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -79,7 +79,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -113,7 +113,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -142,7 +142,7 @@
           "surface": "stage"
         }
       ],
-      "triggerSummary": "Branch or PR review",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -166,7 +166,8 @@
           "surface": "stage"
         }
       ],
-      "triggerSummary": "Automation (13 * * * *)",
+      "triggerSummary": "Hourly at :13",
+      "startedBy": "schedule",
       "gitShareState": "committed"
     }
   ],

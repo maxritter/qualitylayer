@@ -64,27 +64,29 @@ function dayWords(cron: ParsedCron): string | null {
 }
 
 /** "Every 5 minutes" or "Hourly at :13": the same in every time zone that is whole hours away. */
-function withinHours(expr: string, cron: ParsedCron, zone: string): string | null {
+function withinHours(expr: string, cron: ParsedCron, inZone: string): string | null {
   const [minute = "", hour, ...days] = (CRON_SHORT[expr] ?? expr).split(/\s+/)
   if (hour !== "*" || days.some((field) => field !== "*")) return null
   const step = Number(minute === "*" ? 1 : /^\*\/(\d+)$/.exec(minute)?.[1])
   if (step === 1) return "Every minute"
   if (step > 1 && 60 % step === 0) return `Every ${step} minutes`
   const [only, ...more] = cron.minutes
-  return more.length === 0 ? `Hourly at :${twoDigits(only ?? 0)}, ${zoneWords(zone)}` : null
+  return more.length === 0 ? `Hourly at :${twoDigits(only ?? 0)}${inZone}` : null
 }
 
-export function scheduleWords(written: string, zone: string): string {
+/** Without a `zone` in the few words of a card or a list: "Mondays, 07:00". */
+export function scheduleWords(written: string, zone?: string): string {
   const expr = written.trim().toLowerCase()
   const cron = parseCron(expr)
   if (!cron) return written
-  const often = withinHours(expr, cron, zone)
+  const [at, inZone] = zone === undefined ? [", ", ""] : [" at ", `, ${zoneWords(zone)}`]
+  const often = withinHours(expr, cron, inZone)
   if (often) return often
   const days = dayWords(cron)
   const times = [...cron.hours].flatMap((hour) =>
     [...cron.minutes].map((minute) => `${twoDigits(hour)}:${twoDigits(minute)}`),
   )
   return days === null || times.length > NAMED_MAX
-    ? `${written}, ${zoneWords(zone)}`
-    : `${days} at ${and.format(times)}, ${zoneWords(zone)}`
+    ? `${written}${inZone}`
+    : `${days}${at}${and.format(times)}${inZone}`
 }

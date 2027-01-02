@@ -2,6 +2,7 @@
 // *Changes since your approval* in the App does. The person's words count from when the last of them was made.
 
 import { dirname, join } from "node:path"
+import type { LedPart } from "../../core/handoff/part-lead.ts"
 import { approveChange, type LandingState, landingView } from "../../core/ship/landing.ts"
 import { pendingHead } from "../../core/ship/landing-pending.ts"
 import { readPullRequestRecord } from "../../core/ship/pr-record.ts"
@@ -44,6 +45,7 @@ export async function approveLater(
   ctx: Ctx,
   task: Task,
   asked: string | undefined,
+  part: LedPart | null = null,
 ): Promise<Result<unknown> | null> {
   const landing = await landingView(ctx, task)
   const now = await waiting(ctx, task, landing)
@@ -53,6 +55,7 @@ export async function approveLater(
     since: await madeAt(ctx, task, now.head, landing?.uncommitted?.changed ?? []),
     what: "approves what was made since their approval",
     command: "gate decide approve",
+    part,
   })
   if (!said.ok) return said
   const approved = await approveChange(ctx, task, now.head, now.scope)

@@ -113,6 +113,6 @@ export const STANDARD_ENTRY: FactoryDiscoveryEntry = {
   warningCount: 0,
   stageCount: 3,
   stages: [],
-  triggerSummary: "Manual",
+  triggerSummary: "By hand",
   gitShareState: "unknown",
 }

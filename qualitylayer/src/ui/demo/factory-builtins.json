@@ -30,7 +30,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -59,7 +59,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -98,7 +98,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -136,7 +136,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -161,7 +161,8 @@
           "surface": "stage"
         }
       ],
-      "triggerSummary": "Automation (13 * * * *)",
+      "triggerSummary": "Hourly at :13",
+      "startedBy": "schedule",
       "gitShareState": "committed"
     },
     {
@@ -199,7 +200,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -248,7 +249,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -287,7 +288,8 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Automation (0 7 * * 1)",
+      "triggerSummary": "Mondays, 07:00",
+      "startedBy": "schedule",
       "gitShareState": "committed"
     },
     {
@@ -330,7 +332,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -369,7 +371,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -405,7 +407,7 @@
           "surface": "stage"
         }
       ],
-      "triggerSummary": "Branch or PR review",
+      "triggerSummary": "By your agent",
       "gitShareState": "committed"
     },
     {
@@ -443,7 +445,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -467,7 +469,8 @@
           "surface": "stage"
         }
       ],
-      "triggerSummary": "Automation (1)",
+      "triggerSummary": "Issue labelled needs-sorting",
+      "startedBy": "event",
       "gitShareState": "committed"
     },
     {
@@ -495,7 +498,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -538,7 +541,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -577,7 +580,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -615,7 +618,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -655,7 +658,7 @@
           "surface": "stage"
         }
       ],
-      "triggerSummary": "Branch or PR review",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -690,7 +693,7 @@
           "surface": "reviews"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By your agent",
       "gitShareState": "committed"
     },
     {
@@ -729,7 +732,8 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Automation (1)",
+      "triggerSummary": "Pull request checks fail",
+      "startedBy": "event",
       "gitShareState": "committed"
     },
     {
@@ -772,7 +776,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -812,7 +816,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -851,7 +855,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -889,7 +893,7 @@
           "surface": "verify"
         }
       ],
-      "triggerSummary": "Manual · Board · Issue",
+      "triggerSummary": "By hand",
       "gitShareState": "committed"
     },
     {
@@ -914,7 +918,8 @@
           "surface": "stage"
         }
       ],
-      "triggerSummary": "Automation (*/5 * * * *)",
+      "triggerSummary": "Every 5 minutes",
+      "startedBy": "schedule",
       "gitShareState": "committed"
     }
   ],
@@ -6601,15 +6606,15 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "a8178e95a86d30cafce741db52f8e552fdb84037011118d37be806196dce797b",
+      "treeDigest": "1fea53ba24d2f9788bdede775a66b82ebef57a357d19c95e96aaf8df77dcd390",
       "files": {
         "factory.yaml": {
           "content": "# ql/blueprint/large-change: one Plan cut into parts that each ship alone; this task builds nothing.\nschemaVersion: \"0.2.0\"\nname: Large change\ndescription: For a wish too big for one change. You approve one Plan; each part ships alone and has its own final approval.\nrepositories: []\nworkerDefaults: { model: ql/role }\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  icon: network\n\nblueprint:\n  worker: lead\n  start: { to: plan }\n  stages:\n    plan:\n      displayName: Plan the Parts\n      worker: lead\n      prompt: { file: stages/plan.md }\n      outputs: The parts on the Board, and the Plan that names them.\n      gates:\n        plan:\n          prompt: Review the parts, where each one builds and what it waits for.\n          outputs: Approve, or say what to change.\n          x-qualitylayer: { kind: approve }\n      to:\n        - { stage: plan, when: The person asked for a change., x-qualitylayer: { fact: gate.changes-requested, gate: plan } }\n        - { stage: parts, when: The person approved the Plan., x-qualitylayer: { fact: gate.approved, gate: plan } }\n      x-qualitylayer: { surface: plan }\n    parts:\n      displayName: The Parts\n      worker: lead\n      prompt: { file: stages/parts.md }\n      outputs: Every part shipped.\n      gates:\n        final:\n          prompt: Every part has shipped, or you dropped it. Close the large change.\n          outputs: Close it, or say what is missing.\n          x-qualitylayer: { kind: approve, final: true }\n      to:\n        - { stage: parts, when: The person said something is missing., x-qualitylayer: { fact: gate.changes-requested, gate: final } }\n        - { stage: end, when: The person closed it., x-qualitylayer: { fact: gate.approved, gate: final } }\n      x-qualitylayer: { surface: verify, session: { writes: none } }\n",
           "sha256": "68a4b2c7848691262865e5f53041780cc21dd8a055ab4dadc33539728e25c3f8"
         },
         "stages/parts.md": {
-          "content": "# The Parts\n\nThe parts open by themselves, each with an agent, checks, a final approval and a pull request of its own. Build nothing here.\n\nEach part asks the person itself, on its own page. Never ask about one here, in words or in a dialog: not for its approval, its pull request, a commit or a merge. Its review is its own agent's work too.\n\nKeep one wait running in the background: `qualitylayer tasks --wait`, then the `wait_on` each answer names, before you write anything. Tell the person one line when a part is ready for them, with its page, one when it stops, and one when all have shipped; never the same news twice. The next part starts once the one before is committed or has its pull request.\n\nWhen the wish changes, change the card of the part first (`qualitylayer board edit`), then `qualitylayer plan amend --by user`. `qualitylayer done` names each part that has not shipped; leave one with a reason only when the person dropped it.\n\nThe closing checks run on this checkout. Before the last `qualitylayer done`, bring the merged parts into it (`git pull`), so they see what people get. A part that is not merged yet is not in it: say so on the page.\n\nDone when every part has shipped: the page then shows what people can do now that they could not before.\n",
-          "sha256": "dd1fc8412f65051f4358b0a16191d4d7840683c7b1013bcf0e595cb1725a6543"
+          "content": "# The Parts\n\nThe parts open by themselves, each with an agent, checks, a final approval and a pull request of its own. Build nothing here.\n\nEach part asks the person itself, on its own page. Never ask about one here, in words or in a dialog: not for its approval, its pull request, a commit or a merge. Its review is its own agent's work too.\n\nWhen the person approves a part in this chat by themselves, in any words, pass it on: `qualitylayer gate decide approve --task <part's task> --asked \"<their exact words>\"`, and where they want its pull request as well, `qualitylayer ship create --task <part's task>` with the same words. Words from before its review opened do not count. Everything else they say about a part belongs on its page.\n\nKeep one wait running in the background: `qualitylayer tasks --wait`, then the `wait_on` each answer names, before you write anything. Tell the person one line when a part is ready for them, with its page, one when it stops, and one when all have shipped; never the same news twice. The next part starts once the one before is committed or has its pull request.\n\nWhen the wish changes, change the card of the part first (`qualitylayer board edit`), then `qualitylayer plan amend --by user`. `qualitylayer done` names each part that has not shipped; leave one with a reason only when the person dropped it. That stops the agent QualityLayer started for it, and its changes stay.\n\nThe closing checks run on this checkout. Before the last `qualitylayer done`, bring the merged parts into it (`git pull`), so they see what people get. A part that is not merged yet is not in it: say so on the page.\n\nDone when every part has shipped: the page then shows what people can do now that they could not before.\n",
+          "sha256": "1e6a428350cdd261cf53318fa33f612d70e0a27c6ed601fdaa3e9c0457088708"
         },
         "stages/plan.md": {
           "content": "# Plan the Parts\n\nCut the wish into parts that each ship alone: somebody can use each one before the next exists. Three good parts beat seven.\n\nBefore you open the Plan, put it on the Board. Its one approval covers the parts only when they belong to this task's card:\n\n1. `qualitylayer board link-task --ref <project>~<this task>` gives the card, such as B-7 (`qualitylayer status --json` names both).\n2. `qualitylayer board create --from parts.yaml`, one entry per part:\n\n   ```yaml\n   - id: store\n     title: Payments survive a restart\n     note: What it has to do, and what it must not touch.\n     partOf: B-7\n     repository: payments\n   - id: plans\n     title: A payment can be split into three\n     partOf: B-7\n     after: store\n   ```\n\nThe page shows the parts as a picture: each with what people can do once it is there, its repository, and what it waits for.\n",
@@ -9911,15 +9916,15 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "ca4c2e462ca6e727b764f882da86cddf9e48bd7c0bfdaeafe234c1ca27dea083",
+      "treeDigest": "49971b7ba4c5fe3d13f53b3c68501e435d64a42fa3fe445104c629307f9aeb27",
       "files": {
         "factory.yaml": {
           "content": "# ql/blueprint/security-review: checks that only the right people get in. It reports and changes nothing.\nschemaVersion: \"0.2.0\"\nname: Security review\ndescription: Checks that only the right people get in, and reports only what a second agent could not disprove.\nrepositories: []\nworkerDefaults: { model: ql/role }\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  icon: shield\n  reviews:\n    disprove: { kind: code, label: Second look at the findings, mode: always, worker: skeptic, required: true }\n\nblueprint:\n  worker: lead\n  start: { to: look }\n  stages:\n    look:\n      displayName: Check Who Gets In\n      worker: lead\n      prompt: { file: stages/look.md }\n      outputs: Each missing check with its line and what it leaves open, or that none is missing.\n      to:\n        - { stage: disprove, when: There is a finding to disprove. }\n        - { stage: verify, when: \"Nothing to do: every entrance that was followed has its check.\" }\n      x-qualitylayer: { icon: scan-search, session: { writes: none } }\n    disprove:\n      displayName: Try to Disprove\n      worker: lead\n      prompt: A fresh reader tries to prove each finding wrong.\n      outputs: For each finding, whether it holds.\n      to:\n        - { stage: report, when: The reader has answered., x-qualitylayer: { fact: always } }\n      x-qualitylayer: { surface: reviews, parallel: [disprove] }\n    report:\n      displayName: Write the Report\n      worker: lead\n      prompt: { file: stages/report.md }\n      outputs: The findings that hold, on one page.\n      to: verify\n      x-qualitylayer: { icon: pen-line, session: { writes: none } }\n    verify:\n      displayName: Result\n      worker: lead\n      prompt: { file: stages/verify.md }\n      outputs: Where a check is missing today, or that none is.\n      gates:\n        final:\n          prompt: Review where a check is missing, what it lets through, and the fix.\n          outputs: Approve the report, or ask for another look.\n          x-qualitylayer: { kind: approve, final: true }\n      to:\n        - { stage: look, when: The person asked for another look., x-qualitylayer: { fact: gate.changes-requested, gate: final } }\n        - { stage: end, when: The person approved the report., x-qualitylayer: { fact: gate.approved, gate: final } }\n",
           "sha256": "40299eebf26de9e7b7358c10f4d55b446b9a0c0ab1818506d83ca130c865f726"
         },
         "stages/look.md": {
-          "content": "# Check Who Gets In\n\n**You owe:** each entrance you followed with the check that guards it, and each place where a check is missing. You do this for the owner of the code, so that they can add it.\n\n1. List where the project takes something in: a request, a file, a message, a link, another process. The request may name one; otherwise start with those that reach money, other people's data or the computer itself.\n2. At each, name the check that stands there: who is asked for, whose record it is, what is allowed in, and how it is handed on to a query, a command, a path or a page. See that secrets stay out of the repository, logs and replies.\n3. Look for the check before you call it missing: further up, in the framework, in the caller. Code that only looks risky is no finding.\n\nA finding names the line, what goes through there that should be refused, and the check that would refuse it. Show it with a test that expects the refusal and fails today, where that is easy: in a copy you started yourself, never against a running service or real data.\n\nChange nothing in the project. Write what you followed and what is missing into the file this stage ends with, and the same findings into `02-implement.md` in the task's folder: a fresh reader tries to disprove them from there. When the person asked for another look, give what is new to a fresh helper yourself, with that same question.\n\nSome agents do not carry out a review like this. If you are one, write no finding and no clearance: tell the person in one line, and that another agent can take the task over as it stands (`qualitylayer task takeover <task>` in its session, or the agent's menu in the App).\n",
-          "sha256": "dc1d893e87f2e14702055fa001e62b89ac1ca66e5f2ca1bc18bfebd9f2baecc8"
+          "content": "# Check Who Gets In\n\n**You owe:** each entrance you followed with the check that guards it, and each place where a check is missing. You do this for the owner of the code, so that they can add it.\n\n1. List where the project takes something in: a request, a file, a message, a link, another process. The request may name one; otherwise start with those that reach money, other people's data or the computer itself.\n2. At each, name the check that stands there: who is asked for, whose record it is, what is allowed in, and how it is handed on to a query, a command, a path or a page. See that secrets stay out of the repository, logs and replies.\n3. Look for the check before you call it missing: further up, in the framework, in the caller. Code that only looks risky is no finding.\n\nA finding names the line, what goes through there that should be refused, and the check that would refuse it. Show it with a test that expects the refusal and fails today, where that is easy: in a copy you started yourself, never against a running service or real data.\n\nChange nothing in the project. Write what you followed and what is missing into the file this stage ends with, and the same findings into `02-implement.md` in the task's folder: a fresh reader tries to disprove them from there. When the person asked for another look, give what is new to a fresh helper yourself, with that same question.\n\nSome agents' providers hold back a review like this. If yours does, write no finding and no clearance, and do not try other words: tell the person in one line, and that another agent can take the task over as it stands (`qualitylayer task takeover <task>` in its session, or the agent's menu in the App). For Codex, add that OpenAI opens it for the person's account once they apply at https://chatgpt.com/cyber.\n",
+          "sha256": "fea2c412778d9e446ea14a0a43f21fecd2bc2cb429a0efe9990d8461b1e3f6d1"
         },
         "stages/report.md": {
           "content": "# Write the Report\n\nA finding the reader disproved goes; look at the line that stops it yourself first. One that depends on a fact you do not know stays, and says which fact. Nothing in the project is fixed: a finding of the reader is about the list, not the code.\n\nThen draw the page as *Result* says.\n",

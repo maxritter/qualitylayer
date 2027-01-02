@@ -1133,7 +1133,10 @@ export type FactoryDiscoveryEntry = {
   stageCount: number
   /** Its stages in order, as a card draws them. */
   stages: ReadonlyArray<Pick<FactoryStageDef, "id" | "displayName" | "icon" | "surface">>
+  /** What starts it, in a few words (core/factory-runtime/trigger-rows.ts). */
   triggerSummary: string
+  /** Absent where a person or their agent starts it. */
+  startedBy?: "schedule" | "event"
   gitShareState: FactoryGitVisibility["overall"]
 }
 

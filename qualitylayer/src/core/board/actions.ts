@@ -7,7 +7,8 @@ import { loadTask, registerProject } from "../task/store.ts"
 import { getCard } from "./card-input.ts"
 import { type CardChange, manageCard, type TaskChange } from "./card-manage.ts"
 import { refuseStarted } from "./card-session.ts"
-import { apply } from "./ledger-actions.ts"
+import { atWorkOn } from "./drop-stop.ts"
+import { apply, takesUp, undoDrop } from "./ledger-actions.ts"
 import { type Actor, markOrigin } from "./origin.ts"
 import { newCardAgent } from "./planners.ts"
 import { cardSlug, taskAgent, workflowState } from "./progress.ts"
@@ -58,6 +59,15 @@ async function applyWithDefaultAgent({ ctx, db, action, actor }: CardChange) {
   apply(db, isNativeAgent(chosen) ? { ...action, agent: chosen } : action, actor, ctx.clock.now())
 }
 
+/** A dropped part somebody still works on has its agent: the person wants it again, and it goes on there. */
+async function goesOn({ ctx, repo, db, action }: CardChange): Promise<boolean> {
+  const card = db.cards.find(({ id }) => id === action.id)
+  if (!card || !takesUp(card, action) || (await atWorkOn(ctx, repo, card)).length === 0)
+    return false
+  undoDrop(db, card, ctx.clock.now(), "Taken up again")
+  return true
+}
+
 async function claimStart({ ctx, repo, db }: CardChange, changed: string) {
   const startedCard = getCard(db, changed)
   db.claims[changed] = {
@@ -104,6 +114,9 @@ export async function changeBoard(
     if (CARD_OPS.has(action.op)) await manageCard(input)
     else if (action.op === "link-task" && action.ref) {
       if (await linkTask(input, action.ref)) return snapshot(db)
+    } else if (await goesOn(input)) {
+      keepReceipt(db, key, hash)
+      return snapshot(db)
     } else await applyWithDefaultAgent(input)
     await settleChangedCard(input, by)
     keepReceipt(db, key, hash)

@@ -17,8 +17,9 @@ import {
 import { userMessages } from "../task/session-proof.ts"
 import { readSessionRecords } from "../task/session-proof-records.ts"
 import { asObject, type UserMessageProof } from "../task/session-proof-types.ts"
-import { type Subject, taskOfCaller } from "./asked-about.ts"
-import { mentions, namesIt, ownNames, type Says, saysIt, shortName } from "./names-in-words.ts"
+import { aboutThis } from "./about-this.ts"
+import type { Subject } from "./asked-about.ts"
+import { type Says, saysIt } from "./names-in-words.ts"
 import { type CallerSession, HELPER, refuse, sessionCaller, UNKNOWN } from "./session-caller.ts"
 import { typedByApp } from "./typed-by-app.ts"
 
@@ -186,38 +187,3 @@ const holds =
     // Asking about something is no request for it; a question can still be passed on.
     return (passedOn || !asksBack(quote)) && saidInFull(prompt, quote, { passedOn })
   }
-
-/** The newest of these messages, when it is clear that the person means what the command acts on. */
-async function aboutThis(
-  ctx: Ctx,
-  caller: CallerSession,
-  { about, quote = "", undoable, judged }: Wish,
-  said: readonly UserMessageProof[],
-): Promise<Result<Said>> {
-  const proof = (message: UserMessageProof | undefined) =>
-    ok({ at: message?.recordedAt ?? 0, message: message?.prompt ?? "" })
-  const newest = proof(said[0])
-  if (about === undefined || (caller.run !== null && about.names.includes(caller.run)))
-    return newest
-  const { names: others, several, alike } = await about.others()
-  const named = said.find(({ prompt }) => namesIt(prompt, about.names, others))
-  if (named) return proof(named)
-  // "The PR round" is enough where only one stands, for what can be undone.
-  const short = undoable && alike ? shortName(about.names[0] ?? "") : null
-  if (short !== null && !alike?.some((title) => mentions(title, short))) {
-    const meant = said.find(({ prompt }) => mentions(prompt, short))
-    if (meant) return proof(meant)
-  }
-  const own = await taskOfCaller(ctx, caller)
-  // In a chat about this very task only the quoted sentence can say that it means another one, and at
-  // a stop of the task nothing else waits.
-  const works = own !== null && own === about.task
-  const words = works ? [quote] : said.map(({ prompt }) => prompt)
-  const another =
-    !(works && judged && !undoable) && words.some((each) => namesIt(each, others, about.names))
-  if (!another && (works || (own === null && !several))) return newest
-  const names = ownNames(about.names, others).slice(0, 2).join(" or ")
-  return refuse(
-    `The person's words do not say that they mean this one. Ask them to name it in a message here: ${names}.`,
-  )
-}

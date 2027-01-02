@@ -61,7 +61,8 @@ function stopped(ctx: Ctx, run: RunRecord): boolean {
   return stopBlocker(ctx, run) === null
 }
 
-async function stopOne(ctx: Ctx, task: string, saved: RunRecord): Promise<void> {
+/** Stops one managed session of the task as its Stop does; throws when anything of it may still run. */
+export async function stopRun(ctx: Ctx, task: string, saved: RunRecord): Promise<void> {
   const current = readRun(ctx.home, saved.id)
   if (!current) {
     if (!stopped(ctx, saved)) throw new Error("The session's cleanup could not be verified")
@@ -90,7 +91,7 @@ export async function stopTaskRuns(
   const runs = listRuns(ctx.home).filter((run) => belongsToTask(run, task))
   for (const saved of runs) {
     try {
-      await stopOne(ctx, task, saved)
+      await stopRun(ctx, task, saved)
     } catch (cause) {
       return err({
         code: "held",

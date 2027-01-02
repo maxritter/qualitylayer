@@ -45,7 +45,7 @@ A condition that does not hold records the step as `not needed`, never as passed
 
 Reach for a specialised blueprint when the shape of the work differs, not just the checks.
 
-## 25 blueprints
+## Blueprints
 
 **Preview** in Factories marks a blueprint still being tested, and says what is missing. Everything that starts by itself arrives switched off.
 

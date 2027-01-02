@@ -13,6 +13,7 @@ import {
 } from "../../core/factory-runtime/stage-hold.ts"
 import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
 import { hasFeedback } from "../../core/gate/comment-round.ts"
+import type { LedPart } from "../../core/handoff/part-lead.ts"
 import { stageWords } from "../../core/integrations/ticket-file.ts"
 import { compass } from "../../core/next/compass.ts"
 import { typedAs } from "../../core/run/asked-to-loosen.ts"
@@ -87,7 +88,8 @@ async function passOn(
 ): Promise<Result<unknown>> {
   const said = await personDecides(ctx, task, proof)
   if (!said.ok) return said
-  const atTerminal = said.data === null
+  // The part of a large change is not this session's work: its own agent is woken, as from a terminal.
+  const atTerminal = said.data === null || Boolean(proof.part)
   const saved = await decision.save(atTerminal)
   if (!saved.ok) return bad(saved.message)
   // The run's record holds the decision; the message it rests on stays in the task's history.
@@ -115,6 +117,7 @@ export async function decideOwnStage(
   task: Task,
   args: string[],
   asked: string | undefined,
+  part: LedPart | null = null,
 ): Promise<Result<unknown> | null> {
   const run = await pinnedRunOf(ctx, task)
   const blocked = stageBlocked(run)
@@ -125,7 +128,7 @@ export async function decideOwnStage(
   const hold = stageGateHold(run)
   if (run === null || hold === null) return null
   const refused = noApproval(hold)
-  return refused === null ? decideHold(ctx, task, { run, hold, args, asked }) : bad(refused)
+  return refused === null ? decideHold(ctx, task, { run, hold, args, asked, part }) : bad(refused)
 }
 
 async function decideHold(
@@ -136,9 +139,10 @@ async function decideHold(
     hold: StageGateHold
     args: string[]
     asked: string | undefined
+    part: LedPart | null
   },
 ): Promise<Result<unknown>> {
-  const { run, hold, args, asked } = given
+  const { run, hold, args, asked, part } = given
   const { stage, attempt, gate } = hold
   const label = stage.displayName
   const [verb = "", ...words] = args
@@ -156,6 +160,7 @@ async function decideHold(
       since: run.updatedAt,
       what: approving ? `approves ${label}` : `sends ${label} back`,
       command: typedAs(["gate", "decide", ...args]),
+      part,
     },
     {
       save: (wake) =>

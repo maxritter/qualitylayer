@@ -3,6 +3,7 @@
 import type { Ctx } from "../../ctx.ts"
 import type { RunRecord } from "../run/contracts.ts"
 import { listRuns } from "../run/registry.ts"
+import { takesUp } from "./ledger-actions.ts"
 import { Conflict, type Ledger } from "./store.ts"
 import type { BoardAction, BoardCard } from "./types.ts"
 
@@ -12,7 +13,7 @@ export function boardStartOf({ idempotencyKey }: Pick<RunRecord, "idempotencyKey
   return project && card ? { project, card } : null
 }
 
-const ENDED: readonly string[] = ["stopped", "failed"]
+export const ENDED: readonly string[] = ["stopped", "failed"]
 
 /** The session that works on the card's task, else the one its start opened. */
 export function sessionOf(ctx: Ctx, card: BoardCard, claimed?: string): string | null {
@@ -37,7 +38,7 @@ function atWork(ctx: Ctx, card: BoardCard, claimed?: string): string {
 /** A card at work is changed through its task: the refusal names both, and what stops it. */
 export function refuseStarted(ctx: Ctx, db: Ledger, a: BoardAction) {
   const card = db.cards.find(({ id }) => id === a.id)
-  if (!card) return
+  if (!card || takesUp(card, a)) return
   const claim = db.claims[card.id]
   if (card.task && card.state !== "scheduled" && a.op !== "retry")
     throw Error(atWork(ctx, card, claim?.run))

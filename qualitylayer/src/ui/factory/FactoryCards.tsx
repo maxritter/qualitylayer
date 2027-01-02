@@ -22,6 +22,7 @@ import {
   type LucideIcon,
   MonitorIcon,
   PackageIcon,
+  PlayIcon,
   PlusIcon,
   RefreshCwIcon,
   ScaleIcon,
@@ -87,12 +88,19 @@ const OWN_ICONS: Readonly<Record<string, LucideIcon>> = {
   automation: CalendarClockIcon,
 }
 
-/** What starts it, for the factories that are not started as a task. */
-const KIND: Readonly<Record<string, { label: string; Icon: LucideIcon }>> = {
-  review: { label: "Review", Icon: ScanEyeIcon },
-  automation: { label: "Automation", Icon: CalendarClockIcon },
-}
+const REVIEW = { label: "Review", Icon: ScanEyeIcon }
 const BACKGROUND = { label: "Background", Icon: BotIcon }
+
+/** What starts it, marked as its Automations tab does. */
+function StartedBy({ startedBy, triggerSummary }: FactoryDiscoveryEntry) {
+  const Icon = startedBy ? { schedule: CalendarClockIcon, event: ZapIcon }[startedBy] : PlayIcon
+  return (
+    <span className="fac-bpc-at" title={`Starts: ${triggerSummary}`}>
+      <Icon size={13} aria-hidden="true" />
+      <span>{triggerSummary}</span>
+    </span>
+  )
+}
 
 /** A built-in that no real run has proven yet, in the directory and on its own page. */
 export function PreviewChip({ title }: { title: string }) {
@@ -291,9 +299,9 @@ export function FactoryCard({
   // The card is one button, so its tooltip names the stages the strip draws.
   const path = entry.stages.map((stage) => stage.displayName).join(" · ")
   const starts = onNewTask !== undefined && entry.valid && !entry.background
-  // "New review" already says that a review starts it.
-  const shown = entry.background ? BACKGROUND : KIND[entry.kind]
-  const kind = starts && entry.kind === "review" ? undefined : shown
+  // "New review" already says that it reviews.
+  const reviews = entry.kind === "review" && !starts
+  const kind = entry.background ? BACKGROUND : reviews ? REVIEW : undefined
   return (
     <article
       className="fac-bpc"
@@ -324,6 +332,7 @@ export function FactoryCard({
       <StageStrip stages={entry.stages} />
       <footer>
         <CardPlace usedBy={usedBy} places={places} />
+        <StartedBy {...entry} />
         {kind ? (
           <span>
             <kind.Icon size={13} aria-hidden="true" />

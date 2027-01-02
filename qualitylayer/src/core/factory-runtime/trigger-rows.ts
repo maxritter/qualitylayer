@@ -3,6 +3,8 @@
 
 import type {
   FactoryAutomationDef,
+  FactoryDiscoveryEntry,
+  FactorySpec,
   LocalAutomationRuntimeState,
   TriggerRow,
 } from "../../factory-contracts.ts"
@@ -31,6 +33,43 @@ function eventWords(trigger: Trigger): string {
         : "The main branch changes"
     default:
       return "A pull request changes"
+  }
+}
+
+/** The same in the few words of a card or a list. */
+function shortEventWords(trigger: Trigger): string {
+  const names = or.format(filteredBy(trigger) ?? [])
+  switch (githubEventOf(trigger)) {
+    case "issue.labeled":
+      return names ? `Issue labelled ${names}` : "Issue labelled"
+    case "pull_request.checks_failed":
+      return "Pull request checks fail"
+    case "push":
+      return `Push to ${names || "the main branch"}`
+    default:
+      return "Pull request changes"
+  }
+}
+
+/** What starts a factory, as its card and `factory list` say it; `startedBy` is absent where somebody does. */
+export function startOf({
+  automations,
+  background,
+}: Pick<FactorySpec, "automations" | "background">): Pick<
+  FactoryDiscoveryEntry,
+  "triggerSummary" | "startedBy"
+> {
+  const starts = Object.values(automations)
+    .flatMap(({ triggers }) => triggers)
+    .filter((trigger) => trigger.schedule !== undefined || isWatcher(trigger))
+  const [first] = starts
+  if (first === undefined) return { triggerSummary: background ? "By your agent" : "By hand" }
+  const startedBy = starts.every(({ schedule }) => schedule) ? "schedule" : "event"
+  if (starts.length > 1) return { triggerSummary: `${starts.length} triggers`, startedBy }
+  const { schedule } = first
+  return {
+    triggerSummary: schedule ? scheduleWords(schedule.cron) : shortEventWords(first),
+    startedBy,
   }
 }
 

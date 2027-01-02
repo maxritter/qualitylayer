@@ -4,6 +4,9 @@ import { afterAll, expect, test } from "bun:test"
 import { join } from "node:path"
 import { showCard } from "../../src/cli/commands/board-show.ts"
 import { doneCmd } from "../../src/cli/commands/done.ts"
+import { gateCmd } from "../../src/cli/commands/gate.ts"
+import { withTask } from "../../src/cli/commands/shared.ts"
+import { shipCmd } from "../../src/cli/commands/ship.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { changeBoard } from "../../src/core/board/actions.ts"
 import { addIdeas, readIdeas } from "../../src/core/board/ideas-file.ts"
@@ -12,14 +15,31 @@ import { readProgress } from "../../src/core/board/progress.ts"
 import { matchingCards, unmet } from "../../src/core/board/search.ts"
 import { readLedger, snapshot, transact } from "../../src/core/board/store.ts"
 import type { BoardCard } from "../../src/core/board/types.ts"
+import { doneMeansOf } from "../../src/core/docs/done-means.ts"
 import { leftOpen } from "../../src/core/done/left-open.ts"
+import { openReview } from "../../src/core/done/open-review.ts"
+import { provePoints } from "../../src/core/done/prove-points.ts"
+import { open, readGate, record } from "../../src/core/gate/gate.ts"
 import { resolveTaskAttention } from "../../src/core/interaction-shell/attention.ts"
 import { liveRow, shellStatus } from "../../src/core/interaction-shell/status.ts"
 import { factoryBuilds } from "../../src/core/next/after-approval.ts"
+import { noteBuildLead } from "../../src/core/next/build-lead.ts"
+import { resolveRepo } from "../../src/core/paths.ts"
 import { recordApproval } from "../../src/core/ship/landing.ts"
 import { recordPath } from "../../src/core/ship/pr-record.ts"
 import { watchPath } from "../../src/core/ship/pr-watch-record.ts"
-import { createTask, patchReadme } from "../../src/core/task/store.ts"
+import { bindSession, boundSlug, sessionKey } from "../../src/core/task/binding.ts"
+import { advance } from "../../src/core/task/machine.ts"
+import {
+  createTask,
+  loadTask,
+  patchReadme,
+  readSession,
+  registerProject,
+  type Task,
+  touchSession,
+} from "../../src/core/task/store.ts"
+import type { Ctx } from "../../src/ctx.ts"
 import { taskDetail } from "../../src/server/api-detail.ts"
 import { postGate } from "../../src/server/api-gates.ts"
 import { listAllTasks, taskSummary } from "../../src/server/api-summary.ts"
@@ -30,6 +50,7 @@ import { stepDocumentOrPending } from "../../src/ui/step-page/document.ts"
 import { readableDraft } from "../../src/ui/step-page/state-preparation.ts"
 import { partThatAsks, shippedCount } from "../../src/ui/steps/large-change/parts-now.ts"
 import { viewOf } from "../../src/ui/task-view-types.ts"
+import { chatRecord } from "../helpers/chatRecord.ts"
 import { type World, world } from "../helpers/lastingWorld.ts"
 import {
   approve,
@@ -171,6 +192,103 @@ test("an approved part is the person's next step until a commit holds it, and on
   expect(await look()).toMatchObject(quiet)
 }, 30_000)
 
+/** The same context for an agent session of this name. */
+const withSession = (ctx: Ctx, name: string): Ctx => ({
+  ...ctx,
+  env: { ...ctx.env, get: (key) => (key === "QUALITYLAYER_SESSION" ? name : ctx.env.get(key)) },
+})
+
+test("the person approves a part in the chat of the session that looks after the whole", async () => {
+  const w = await stopWorld()
+  const origin = join(w.root, "origin.git")
+  await w.git("init", "-q", "--bare", origin)
+  await w.git("remote", "add", "origin", origin)
+  const whole = await createTask(w.ctx, w.repo, "Move to the new bank")
+  await patchReadme(w.ctx, whole, { stage: "implement" })
+  const ref = `${w.repo.id}~${whole.slug}`
+  await changeBoard(w.ctx, w.repo, { op: "link-task", ref }, { name: "You" })
+  await addIdeas(w.ctx, w.repo, readIdeas(PARTS), { name: "codex" })
+
+  // The part is built in a copy of its own, which the checkout of the lead does not hold.
+  const cwd = join(w.root, "speak")
+  await w.git("worktree", "add", "-q", "-b", "speak", cwd)
+  const QUALITYLAYER_HOME = w.ctx.home
+  const copy = (await chatRecord(w.root, cwd, "part-agent", { QUALITYLAYER_HOME })).ctx
+  const repo = unwrap(await resolveRepo(copy))
+  await registerProject(copy, repo)
+  const made = await createTask(copy, repo, "Speak to it")
+  const plan = join(made.dir, "01-plan.md")
+  await Bun.write(plan, replaceBody(await Bun.file(plan).text(), TASK_PLAN))
+  const load = async () => (await loadTask(copy, repo, made.slug)) as Task
+  unwrap(await open(copy, await load(), "01-plan.md"))
+  unwrap(await record(copy, await load(), "approved", { by: "cockpit", force: true }))
+  await transact(w.ctx, w.repo, async (db) => {
+    const card = db.cards.find(({ id }) => id === "B-2")
+    Object.assign(card ?? {}, { task: `${repo.id}~${made.slug}`, state: "active" })
+    db.revision++
+  })
+
+  const chat = await chatRecord(w.root, w.cwd, "lead", { QUALITYLAYER_HOME })
+  await bindSession(chat.ctx, whole)
+  const from = (ctx: Ctx) => ({ ...withTask(ctx, made.slug), invocationTask: made.slug })
+  const at = { ...from(chat.ctx), visitsTask: true }
+  const approves = (asked: string, ctx: Ctx = at) =>
+    gateCmd(ctx, ["decide", "approve", "--asked", asked])
+  const refused = async (why: string, ...given: Parameters<typeof approves>) => {
+    const answer = await approves(...given)
+    expect(!answer.ok && answer.error.message).toContain(why)
+    expect((await readGate(copy, await load()))?.decision).toBe("pending")
+  }
+
+  await chat.types("Passt so, nimm das.")
+  const verify = unwrap(await advance(copy, await load(), "tasks_complete"))
+  await Bun.write(join(cwd, "app.ts"), "export const one = 2\n")
+  for (const { n } of await doneMeansOf(copy, verify))
+    unwrap(await provePoints(copy, verify, { points: [n], command: "true" }))
+  unwrap(await openReview(copy, await load()))
+  await touchSession(copy, await load(), "codex")
+
+  // Said before the review opened, in a dialog about something else, and about another part.
+  await refused("since this began to wait", "Passt so, nimm das.")
+  await chat.answers("Which colour?", "Ja, mach das.")
+  await refused("since this began to wait", "Ja, mach das.")
+  await chat.types("Approve Write to both.")
+  await refused("do not say that they mean this one", "Approve Write to both.")
+  await chat.types("Looks right to me, go ahead.")
+  // Another session has the same words, and a part of another large change is none of this one's.
+  const other = await chatRecord(w.root, w.cwd, "other", { QUALITYLAYER_HOME })
+  await other.types("Looks right to me, go ahead.")
+  await refused("lives in", "Looks right to me, go ahead.", from(other.ctx))
+  const partOf = (id: string) =>
+    transact(w.ctx, w.repo, async (db) => {
+      for (const card of db.cards) if (card.id === "B-2") card.partOf = id
+      db.revision++
+    })
+  await partOf("B-3")
+  await refused("lives in", "Looks right to me, go ahead.")
+  await partOf("B-1")
+
+  await chat.answers("Is anything left on Speak to it?", "Nimm es so.")
+  expect(unwrap(await approves("Nimm es so."))).toMatchObject({
+    decided: "approved",
+    message: expect.stringContaining(`ship create --task ${made.slug}`),
+  })
+  // Its page shows it, its own agent is still the one that works on it, and the lead stays with the whole.
+  const shown = unwrap(await taskDetail(copy, `${repo.id}~${made.slug}`))
+  expect(shown).toMatchObject({
+    stage: "shipped",
+    gate: { decision: "approved", asked: "Nimm es so." },
+  })
+  expect((await readSession(copy, await load()))?.agent).toBe("codex")
+  expect(boundSlug(chat.ctx, w.repo.id, sessionKey(chat.ctx.env) ?? "")).toBe(whole.slug)
+
+  const create = (asked: string) => shipCmd(at, ["create", "--asked", asked])
+  expect((await create("Passt so, nimm das.")).ok).toBe(false)
+  await chat.types("Und mach den PR auf.")
+  expect(unwrap(await create("Und mach den PR auf."))).toMatchObject({ done: ["commit", "push"] })
+  expect(await w.git("show", "origin/speak:app.ts")).toContain("one = 2")
+}, 60_000)
+
 test("a large change reaches its final approval only once each part shipped or was dropped with a reason", async () => {
   const w = await stopWorld()
   const start = ["Move to the new bank", "--factory", "ql/large-change", "--app"]
@@ -285,6 +403,25 @@ test("a large change reaches its final approval only once each part shipped or w
     missing: [{ id: "part:B-2" }, { id: "part:B-3" }],
   })
   expect(await leftOpen(w.ctx, await w.load(slug))).toEqual([])
+
+  // Dropped while the person builds it in a window of their own: that session is theirs to end, its card
+  // calls nobody, and wanted again it goes on there.
+  const theirs = await createTask(w.ctx, w.repo, "Write to both")
+  await patchReadme(w.ctx, theirs, { stage: "implement" })
+  await noteBuildLead(withSession(w.ctx, "their-window"), theirs)
+  const ref = `${w.repo.id}~${theirs.slug}`
+  await card("B-3", { state: "active", task: ref })
+  const { say } = unwrap(await doneCmd(w.ctx, dropped)) as { say: string }
+  expect(say).toContain("B-3 is dropped. Still running: the session the person started")
+  expect(say).toContain(w.cwd)
+  expect(await show("B-3")).toMatchObject({
+    data: { dropped: "You said the old bank stays.", next: "qualitylayer board start B-3" },
+  })
+  await changeBoard(w.ctx, w.repo, { op: "start", id: "B-3" }, { name: "You" })
+  const again = (await readLedger(w.ctx, w.repo)).cards.find(({ id }) => id === "B-3")
+  expect(again).toMatchObject({ state: "active", task: ref })
+  expect(again).not.toHaveProperty("dropped")
+  await card("B-3", { state: "scheduled", task: undefined })
 
   // One that was dropped and shipped all the same counts for good: reopened, it holds the approval again.
   await card("B-2", { state: "shipped", task: undefined })

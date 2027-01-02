@@ -33,7 +33,7 @@ function wholeMove(board: BoardState, { id, stage, state }: BoardCard): string |
 
 /** Whether anything will still happen to the card, or to a part of it, without somebody's move. */
 function running(board: BoardState, card: BoardCard) {
-  const parts = partsOf(board, card.id)
+  const parts = partsOf(board, card.id).filter(counts)
   // Its own task stays open while its parts are built, so the parts say when there is nothing left.
   const building = parts.length > 0 && card.stage !== "plan" ? parts : [card]
   return ![card, ...parts].some(stops) && building.some(open)
@@ -88,17 +88,19 @@ export async function showCard({ ctx, repo, id, flags }: CardCall): Promise<Resu
   const waits = unmet(board, card)
   const held = card.state === "idea" && waits.length > 0
   const parts = partsOf(board, card.id)
-  const first = (stops(card) ? undefined : parts.find(stops)) ?? card
+  const first = (stops(card) ? undefined : parts.filter(counts).find(stops)) ?? card
   const claim = claims[first.id]
   const unsure = first.state === "failed" && claim?.attempted ? claim.machine : undefined
   const whole = first.state === "failed" ? null : wholeMove(board, card)
-  const own = whole ?? MOVES[first.state](first)
+  const dropped = card.dropped !== undefined && !counts(card)
+  const own = dropped ? MOVES.idea(card) : (whole ?? MOVES[first.state](first))
   const move = held ? `qualitylayer board show ${waits[0]} --wait` : own
   return ok({
     id: card.id,
     title: card.title,
     state: card.state,
     waits_for: waits,
+    ...(dropped ? { dropped: card.dropped } : {}),
     parts: parts.map((part) => partRow(board, part)),
     task: card.task ?? null,
     session: sessionOf(ctx, card, claims[card.id]?.run),

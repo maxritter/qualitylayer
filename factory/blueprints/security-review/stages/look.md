@@ -10,4 +10,4 @@ A finding names the line, what goes through there that should be refused, and th
 
 Change nothing in the project. Write what you followed and what is missing into the file this stage ends with, and the same findings into `02-implement.md` in the task's folder: a fresh reader tries to disprove them from there. When the person asked for another look, give what is new to a fresh helper yourself, with that same question.
 
-Some agents do not carry out a review like this. If you are one, write no finding and no clearance: tell the person in one line, and that another agent can take the task over as it stands (`qualitylayer task takeover <task>` in its session, or the agent's menu in the App).
+Some agents' providers hold back a review like this. If yours does, write no finding and no clearance, and do not try other words: tell the person in one line, and that another agent can take the task over as it stands (`qualitylayer task takeover <task>` in its session, or the agent's menu in the App). For Codex, add that OpenAI opens it for the person's account once they apply at https://chatgpt.com/cyber.

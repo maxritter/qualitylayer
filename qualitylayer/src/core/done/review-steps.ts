@@ -15,7 +15,13 @@ import { readReviews } from "./reviews.ts"
 import type { DoneOptions, DoneReply, MissingItem } from "./types.ts"
 
 /** Where a call stands: each step goes on from what the one before left here. */
-export type At = { task: Task; options: DoneOptions; proven?: Proven }
+export type At = {
+  task: Task
+  options: DoneOptions
+  proven?: Proven
+  /** What the answer begins with, whichever step gives it. */
+  first: string[]
+}
 
 /** One step of `done`: its reply ends the call; null goes on to the next. */
 export type Step = (ctx: Ctx, at: At) => Promise<Result<DoneReply> | null>

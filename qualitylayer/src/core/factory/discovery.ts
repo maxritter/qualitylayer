@@ -12,6 +12,7 @@ import {
 } from "../../factory-contracts.ts"
 import { byCode } from "../code-order.ts"
 import { checkoutIdOf } from "../factory-runtime/paths.ts"
+import { startOf } from "../factory-runtime/trigger-rows.ts"
 import { computeRecordTreeDigest, type RawTreeFile, readRepoFolder } from "./components/digest.ts"
 import { builtinComponentMap, repoFolderNames } from "./components/resolve.ts"
 import { contentDigestOf, withComponents } from "./content-digest.ts"
@@ -45,17 +46,6 @@ function stageEntries({ blueprint }: FactorySpec): FactoryDiscoveryEntry["stages
     const { id, displayName, icon, surface } = stage
     return [{ id, displayName, ...(icon ? { icon } : {}), surface }]
   })
-}
-
-function summarizeTriggers(spec: FactorySpec): string {
-  const autos = Object.values(spec.automations)
-  const first = autos[0]
-  if (first) {
-    const cron = first.triggers.find((t) => t.schedule)?.schedule?.cron
-    return cron ? `Automation (${cron})` : `Automation (${autos.length})`
-  }
-  if (spec.kind === "review") return "Branch or PR review"
-  return "Manual · Board · Issue"
 }
 
 const validateFolder = (
@@ -120,7 +110,7 @@ async function ownFactoryEntry(
     warningCount: diagnostics.filter((d) => d.severity === "warning").length,
     stageCount: spec.blueprint.stageOrder.length,
     stages: stageEntries(spec),
-    triggerSummary: summarizeTriggers(spec),
+    ...startOf(spec),
     gitShareState: await shareStateOf(ctx, checkoutRoot, folder, spec),
   }
 }
@@ -186,7 +176,7 @@ export async function discoverFactoriesForCheckout(
       warningCount: standardValidated.diagnostics.filter((d) => d.severity === "warning").length,
       stageCount: standardValidated.spec.blueprint.stageOrder.length,
       stages: stageEntries(standardValidated.spec),
-      triggerSummary: summarizeTriggers(standardValidated.spec),
+      ...startOf(standardValidated.spec),
       gitShareState: "committed",
     })
   }

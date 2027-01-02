@@ -134,7 +134,7 @@ export async function record(
     const saved = await readGate(ctx, task)
     if (saved && saved.decision !== "pending" && !saved.settled)
       await settle(ctx, task, saved, {
-        app: options.by === "cockpit",
+        app: options.by === "cockpit" || options.outsider === true,
         force: options.force === true,
       }).catch(() => undefined)
   }

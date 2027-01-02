@@ -2,6 +2,7 @@
 
 import { FINAL, readGate, settle } from "../../core/gate/gate.ts"
 import { requestPicked } from "../../core/gate/request-picked.ts"
+import { ledPart, saidToLead } from "../../core/handoff/part-lead.ts"
 import { aboutTask } from "../../core/run/asked-about.ts"
 import { personAsked, whoDecides } from "../../core/run/person-asked.ts"
 import { askableSince } from "../../core/ship/publish-gate.ts"
@@ -27,9 +28,10 @@ async function approvalTaken(ctx: Ctx, task: Task): Promise<void> {
  * have asked for at any time since the task began.
  */
 export async function askedFor(ctx: Ctx, quote: string | undefined, opened = false) {
-  const own = await requireOwnTask(ctx)
-  if (own.ok && own.data.stage !== "shipped") await approvalTaken(ctx, own.data)
-  const shown = await shownTask(ctx)
+  const part = await ledPart(ctx)
+  const own = part ? null : await requireOwnTask(ctx)
+  if (own?.ok && own.data.stage !== "shipped") await approvalTaken(ctx, own.data)
+  const shown = await shownTask(ctx, part?.task)
   if (!shown.ok) return shown
   const { task } = shown.data
   const what = opened ? "names the task's pull request" : "creates a pull request"
@@ -39,8 +41,8 @@ export async function askedFor(ctx: Ctx, quote: string | undefined, opened = fal
   const allowed = await personAsked(ctx, {
     quote,
     what,
-    about: aboutTask(ctx, task),
-    since: opened ? task.created : await askableSince(ctx, task),
+    ...(part ? saidToLead(ctx, part) : { about: aboutTask(ctx, task) }),
+    since: opened && !part ? task.created : await askableSince(ctx, task),
     judged: true,
   })
   return allowed.ok ? shown : allowed

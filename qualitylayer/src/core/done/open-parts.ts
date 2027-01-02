@@ -1,14 +1,14 @@
 // `done` on a large change: it is finished once every part has shipped, or the person dropped the rest.
 
-import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { dropPart as dropFromBoard, unconfirmedStart, undoDrop } from "../board/ledger-actions.ts"
+import { type Ctx, ok } from "../../ctx.ts"
+import { unconfirmedStart, undoDrop } from "../board/ledger-actions.ts"
 import { transact } from "../board/store.ts"
 import { partName, partsOfTask } from "../board/task-parts.ts"
 import type { BoardCard } from "../board/types.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { stageWords } from "../integrations/ticket-file.ts"
 import { appendEvent, type Task } from "../task/store.ts"
-import { unknownIds } from "./leave.ts"
+import { dropsPart } from "./drop-part.ts"
 import { leftNow } from "./left-open.ts"
 import { openComments, said } from "./missing.ts"
 import { EACH_COMMENT } from "./replies.ts"
@@ -71,28 +71,6 @@ async function partsReply(ctx: Ctx, task: Task, found: Found): Promise<DoneReply
   }
 }
 
-/** Records that the person dropped the part; null where `--leave` names none. */
-async function dropPart(
-  ctx: Ctx,
-  task: Task,
-  given: { what: string; why: string },
-  open: readonly BoardCard[],
-): Promise<Result<never> | "dropped" | null> {
-  const name = given.what.trim()
-  const why = given.why.replace(/\s+/g, " ").trim()
-  if (!name.startsWith(partName("")) || why === "") return null
-  const part = open.find(({ id }) => partName(id) === name)
-  if (part === undefined) return err({ code: "bad_args", message: unknownIds([name]) })
-  const what = `The part “${part.title}” has not shipped`
-  const dropped = await transact(ctx, { id: task.repoId }, async (db) => {
-    const card = db.cards.find(({ id }) => id === part.id)
-    if (!card) throw Error(unknownIds([name]))
-    await appendEvent(ctx, task, { event: "point_left", by: "agent", id: name, what, why })
-    dropFromBoard(db, card, why, ctx.clock.now())
-  })
-  return dropped.ok ? "dropped" : dropped
-}
-
 /** A part started again on the Board, or shipped after all, is not among what stays open any more. */
 async function takeBack(ctx: Ctx, task: Task, { parts }: Found): Promise<void> {
   const left = await leftNow(ctx, task)
@@ -108,21 +86,19 @@ async function takeBack(ctx: Ctx, task: Task, { parts }: Found): Promise<void> {
   if (!taken.ok) throw Error(taken.error.message)
 }
 
+/** The parts that still have to ship; null once none has. */
+async function openNow(ctx: Ctx, task: Task): Promise<Found | null> {
+  const found = await partsOfTask(ctx, task)
+  if (found) await takeBack(ctx, task, found)
+  return found?.open.length ? found : null
+}
+
 /** Before any check runs: while parts are built there is nothing of this task to check. */
 export const partsShipped: Step = async (ctx, at) => {
-  const { task } = at
-  const openNow = async () => {
-    const found = await partsOfTask(ctx, task)
-    if (found) await takeBack(ctx, task, found)
-    return found?.open.length ? found : null
-  }
-  let now = await openNow()
-  const { leave, ...rest } = at.options
-  const dropped = now && leave ? await dropPart(ctx, task, leave, now.open) : null
-  if (dropped === "dropped") {
-    at.options = rest
-    now = await openNow()
-  } else if (dropped !== null) return dropped
-  if (now === null) return null
-  return ok(await partsReply(ctx, task, now))
+  const open = await openNow(ctx, at.task)
+  if (open === null) return null
+  const dropped = await dropsPart(ctx, at, open.open)
+  if (!dropped.ok) return dropped
+  const now = dropped.data ? await openNow(ctx, at.task) : open
+  return now && ok(await partsReply(ctx, at.task, now))
 }

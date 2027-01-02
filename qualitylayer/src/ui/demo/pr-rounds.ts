@@ -3,7 +3,7 @@
 // the runs it made.
 
 import type { AutomationState, RoundTerms } from "../../core/factory-runtime/round-terms.ts"
-import { triggerRows } from "../../core/factory-runtime/trigger-rows.ts"
+import { startOf, triggerRows } from "../../core/factory-runtime/trigger-rows.ts"
 import type {
   FactoryDiscoveryEntry,
   FactorySpec,
@@ -301,7 +301,7 @@ export const ROUNDS_ENTRY: FactoryDiscoveryEntry = {
     icon,
     surface,
   })),
-  triggerSummary: `Automation (${CRON})`,
+  ...startOf(SPEC),
   gitShareState: "committed",
 }
 

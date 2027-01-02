@@ -11,7 +11,7 @@ import { claimRemoteCandidates, launchRemote } from "./dispatch-remote.ts"
 import { releaseDropped } from "./ledger-actions.ts"
 import { updateProgress } from "./progress.ts"
 import type { RemoteBoardBridge } from "./remote-bridge.ts"
-import { type Ledger, record, transact } from "./store.ts"
+import { type Ledger, readLedger, record, transact } from "./store.ts"
 import type { BoardCard } from "./types.ts"
 
 export type Launcher = (
@@ -32,7 +32,13 @@ async function launchLocal(
 ): Promise<void> {
   const ready = copy ? setUpCopy(ctx, copy) : Promise.resolve()
   const outcome = await ready
-    .then(() => launch(request, context))
+    .then(async () => {
+      // Preparing a copy takes minutes, in which the person may drop the part.
+      const { cards } = await readLedger(ctx, repo)
+      if (cards.find((card) => card.id === id)?.dropped !== undefined)
+        throw Error("It was dropped before its agent started.")
+      return launch(request, context)
+    })
     .catch((error: unknown) => ({
       error: error instanceof Error ? error.message : "Could not start agent.",
       status: "failed" as const,

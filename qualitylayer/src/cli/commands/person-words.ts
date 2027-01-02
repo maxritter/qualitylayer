@@ -5,6 +5,7 @@
 
 import { foreignBuildLead } from "../../core/handoff/outside.ts"
 import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
+import { type LedPart, saidToLead } from "../../core/handoff/part-lead.ts"
 import { aboutTask } from "../../core/run/asked-about.ts"
 import { askedInChat, type Said, type Wish, whoDecides } from "../../core/run/person-asked.ts"
 import { answeredAnother } from "../../core/task/picked-calls.ts"
@@ -12,7 +13,11 @@ import type { Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 
 /** `since`: when the decision opened, for only words from after it count. */
-export type Decision = Pick<Wish, "quote" | "what" | "command" | "latest"> & { since: number }
+export type Decision = Pick<Wish, "quote" | "what" | "command" | "latest"> & {
+  since: number
+  /** The part of its large change this session passes the words on for. */
+  part?: LedPart | null
+}
 
 /**
  * The person's message that decides this, null when they are at a terminal of their own; else why the
@@ -21,11 +26,13 @@ export type Decision = Pick<Wish, "quote" | "what" | "command" | "latest"> & { s
 export async function personDecides(
   ctx: Ctx,
   task: Task,
-  decision: Decision,
+  { part, ...decision }: Decision,
 ): Promise<Result<Said | null>> {
   const caller = whoDecides(ctx, decision.what)
   if (!caller.ok) return caller
   if (caller.data === null) return ok(null)
+  if (part)
+    return askedInChat(ctx, caller.data, { ...decision, judged: true, ...saidToLead(ctx, part) })
   const foreign = await foreignBuildLead(ctx, task)
   if (foreign !== null) return foreignLeadRefusal(foreign.message, task.slug)
   const elsewhere = await answeredAnother(ctx, task)

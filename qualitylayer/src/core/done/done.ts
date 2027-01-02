@@ -170,7 +170,7 @@ export async function doneVerb(ctx: Ctx, options: DoneOptions = {}): Promise<Res
   if (!found.ok) return found
   const applied = await applyDecision(ctx, found.data)
   if (!applied.ok) return applied
-  const at: At = { task: applied.data.task, options }
+  const at: At = { task: applied.data.task, options, first: behind }
   const others = await onlyOthersWork(ctx, at.task)
   if (others !== null) behind.push(others)
   for (const step of STEPS) {

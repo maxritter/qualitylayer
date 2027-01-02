@@ -4,6 +4,7 @@ import { delimiter, join } from "node:path"
 import { boardFile } from "../../src/core/board/store.ts"
 import type { BoardCard, BoardState } from "../../src/core/board/types.ts"
 import { resolveRepo, taskRuntimeDir } from "../../src/core/paths.ts"
+import type { RunRecord } from "../../src/core/run/contracts.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { approveInCockpit, startCockpit } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
@@ -436,8 +437,40 @@ test("a large change: one approval opens its parts in order, each in a copy of i
     // A part nobody saw when the whole was approved is the person's decision.
     await Bun.write(join(f.repo, "late.yaml"), "- { title: Delete the old data, partOf: B-1 }\n")
     await cli("board", "create", "--from", "late.yaml")
+    // Its stand-in stays up, as a real agent does.
+    await cli("board", "assign", "B-6", "--agent", "codex")
     await cli("board", "start", "B-6")
-    expect((await opened("B-6")).text).toContain("gate_mode: two-gates")
+    const late = await opened("B-6")
+    expect(late.text).toContain("gate_mode: two-gates")
+
+    // Dropped while it is built: the agent started for it is stopped, its copy and what is in it stay.
+    const ref = `${late.project}~${late.slug}`
+    const ofLate = async () =>
+      ((await server.json("/api/agent-runs")).runs as RunRecord[]).filter((run) => run.task === ref)
+    for (const until = Date.now() + 45_000; Date.now() < until; await Bun.sleep(100))
+      if ((await part("B-6"))?.state !== "scheduled" && (await ofLate())[0]?.status === "running")
+        break
+    await Bun.write(join(late.root, "half.ts"), "export {}\n")
+    await cli("build", "start", "--task", whole)
+    const why = "You said the old data stays."
+    const { say } = await cli("done", "--task", whole, "--leave", "part:B-6", "--why", why)
+    expect(say).toContain(
+      `B-6 is dropped. Its agent was stopped. Its changes stay as they are in ${late.root}`,
+    )
+    expect((await ofLate()).map(({ status }) => status)).toEqual(["stopped"])
+    expect(await Bun.file(join(late.root, "half.ts")).exists()).toBe(true)
+    await Bun.sleep(800)
+    expect(await part("B-6")).toMatchObject({ dropped: why, state: "active" })
+    expect((await ofLate()).map(({ status }) => status)).toEqual(["stopped"])
+
+    // Wanted after all, it starts as any other: in a new copy, with an agent of its own.
+    await cli("board", "start", "B-6")
+    for (const until = Date.now() + 45_000; Date.now() < until; await Bun.sleep(100)) {
+      const now = await part("B-6")
+      if (now?.task && now.task !== ref && now.state !== "scheduled") break
+    }
+    expect((await opened("B-6")).root).not.toBe(late.root)
+    expect(await part("B-6")).not.toHaveProperty("dropped")
   } finally {
     await server.kill()
     f.cleanup()

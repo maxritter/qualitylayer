@@ -1895,7 +1895,7 @@
   align-items: center;
   gap: 5px;
 }
-/* The one part that gives way to a long repository name. */
+/* What gives way where a repository or a label has a long name. */
 .fac-bpc footer > .fac-bpc-at {
   min-width: 0;
 }
@@ -1916,7 +1916,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.fac-bpc footer .fac-bpc-places > svg {
+.fac-bpc footer .fac-bpc-at > svg {
   flex: none;
 }
 .fac-bpc-places:hover {

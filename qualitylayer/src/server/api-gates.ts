@@ -101,13 +101,14 @@ type FinalizeGateInput = {
   task: Task
   done: Awaited<ReturnType<typeof record>>
   shipping: boolean
-  remark: unknown
+  remark?: unknown
   handover?: HandoverChoice
   force?: boolean
   startFresh?: FreshBuildLauncher
 }
 
-async function finalizeGateRecord(input: FinalizeGateInput) {
+/** What follows a recorded decision: a pull request chosen with it, and the task's agent goes on. */
+export async function finalizeGateRecord(input: FinalizeGateInput) {
   const { ctx, task, done, shipping, remark, handover, force, startFresh } = input
   const approvedFinal = done.ok && done.data.decision === "approved" && done.data.target === "final"
   if (shipping && !approvedFinal) await clearShipRecord(ctx, task)

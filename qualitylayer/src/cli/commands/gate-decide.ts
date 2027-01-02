@@ -125,8 +125,11 @@ async function recordApproval(
   return stop === null ? recorded : ok({ ...recorded.data, ...stop })
 }
 
+export const approves = ([decision]: readonly string[]): boolean =>
+  decision === "approve" || decision === "approved"
+
 /** The value of a flag, and the words without both. */
-function taken(words: string[], flag: string): [string | undefined, string[]] {
+export function taken(words: string[], flag: string): [string | undefined, string[]] {
   const at = words.indexOf(flag)
   return at < 0
     ? [undefined, words]
@@ -141,15 +144,14 @@ export async function decideGateCmd(
   // `--asked "<the person's words>"`: the agent records what the person asked for in this chat.
   const [asked, unasked] = taken(rest, "--asked")
   const [changed, args] = taken(unasked, "--changed")
-  const decision = args[0]
-  const approving = decision === "approve" || decision === "approved"
+  const approving = approves(args)
   const later = approving && task.stage === "shipped" ? await approveLater(ctx, task, asked) : null
   if (later !== null) return later
   const another = approving && asked ? await approvesAnother(ctx, task, asked) : null
   if (another !== null) return err({ code: "bad_args", message: another })
   const ownStage = await decideOwnStage(ctx, task, args, asked)
   if (ownStage !== null) return ownStage
-  if (!approving && decision !== "changes")
+  if (!approving && args[0] !== "changes")
     return err({
       code: "bad_args",
       message: 'usage: qualitylayer gate decide approve | changes "<remark>"',

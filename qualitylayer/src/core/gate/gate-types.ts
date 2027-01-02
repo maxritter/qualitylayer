@@ -238,6 +238,8 @@ export type RecordOptions = {
   origin?: GateDecisionOrigin
   /** The agent recorded it at the person's request: their words, as their last prompt holds them. */
   asked?: string
+  /** Another session than the task's own recorded it: it is applied as the App applies it, and that one hears of it. */
+  outsider?: true
   /** They asked for a change and approved it in one message: what the agent changed for it. */
   changed?: string
   /** The final approval's ship choice, for an approval saved during a recheck: it is kept with it. */

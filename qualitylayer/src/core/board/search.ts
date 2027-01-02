@@ -61,6 +61,7 @@ export function heldUp(cards: readonly BoardCard[], part: BoardCard): BoardCard[
 
 /** A card that waits for the person; an approved part does by its pull request, one to create or one that asks. */
 export function asksPerson(cards: readonly BoardCard[], card: BoardCard): boolean {
+  if (card.dropped !== undefined && !counts(card)) return false
   if (card.state === "needs-you" || card.state === "failed") return true
   if (card.state !== "shipped" || card.partOf === undefined) return false
   return pullOf(card)?.asks !== undefined || heldUp(cards, card).length > 0

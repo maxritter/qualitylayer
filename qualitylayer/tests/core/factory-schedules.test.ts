@@ -4,6 +4,8 @@ import { expect, test } from "bun:test"
 import { nextOccurrence } from "../../src/core/factory-runtime/cron.ts"
 import { dueSlots } from "../../src/core/factory-runtime/due-slots.ts"
 import { scheduleWords } from "../../src/core/factory-runtime/schedule-words.ts"
+import { startOf } from "../../src/core/factory-runtime/trigger-rows.ts"
+import type { FactorySpec } from "../../src/factory-contracts.ts"
 
 const HOUR = 3_600_000
 const iso = (at: number | null) => (at === null ? null : new Date(at).toISOString().slice(0, 16))
@@ -96,4 +98,25 @@ test("schedules follow the factory's clock: a skipped time comes at the next mom
     ["0 9 1 * 0-6", "UTC", "0 9 1 * 0-6, UTC"],
   ] as const)
     expect(scheduleWords(cron, zone)).toBe(words)
+
+  // A card and `factory list` say what starts a factory in few words.
+  const at = (cron: string) => ({ provider: "schedule", event: "cron_fired", schedule: { cron } })
+  const on = (event: string, filter?: Record<string, string[]>) => ({
+    ...{ provider: "github", event },
+    ...(filter ? { filter } : {}),
+  })
+  const sorting = on("issue.labeled", { labels: ["needs-sorting"] })
+  const starts = (triggers: object[], more = {}) =>
+    startOf({ automations: { a: { triggers } }, ...more } as unknown as FactorySpec)
+  expect(starts([])).toEqual({ triggerSummary: "By hand" })
+  expect(starts([], { background: true })).toEqual({ triggerSummary: "By your agent" })
+  for (const [triggers, triggerSummary, startedBy] of [
+    [[at("0 7 * * 1")], "Mondays, 07:00", "schedule"],
+    [[at("13 * * * *")], "Hourly at :13", "schedule"],
+    [[sorting], "Issue labelled needs-sorting", "event"],
+    [[on("pull_request.checks_failed")], "Pull request checks fail", "event"],
+    [[on("push")], "Push to the main branch", "event"],
+    [[at("0 7 * * 1"), sorting], "2 triggers", "event"],
+  ] as const)
+    expect(starts([...triggers])).toEqual({ triggerSummary, startedBy })
 })

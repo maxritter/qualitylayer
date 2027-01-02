@@ -6,10 +6,12 @@
 // end in the same record().
 
 import { chatWorkflowRefusal } from "../../core/chat/task.ts"
+import { ledPart } from "../../core/handoff/part-lead.ts"
 import { isOneStepType } from "../../core/task/kinds.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { decideGateCmd } from "./gate-decide.ts"
+import { approves, decideGateCmd } from "./gate-decide.ts"
+import { approvePart } from "./gate-decide-part.ts"
 import { openGateCmd } from "./gate-open.ts"
 import { closedWait, waitGateCmd } from "./gate-wait.ts"
 import { requireOwnTask, requireTask } from "./shared.ts"
@@ -26,13 +28,23 @@ async function closedBy(ctx: Ctx, task: Result<Task>): Promise<Result<unknown>> 
   return closed === null ? task : ok({ already: true, ...closed })
 }
 
+/** A decision on the session's own task, or an approval of a part of the large change it looks after. */
+async function decide(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
+  const part = approves(rest) ? await ledPart(ctx) : null
+  if (part !== null) return approvePart(ctx, part, rest)
+  const task = await requireOwnTask(ctx)
+  if (!task.ok) return closedBy(ctx, task)
+  const { type } = task.data
+  return isOneStepType(type) ? chatWorkflowRefusal(type) : decideGateCmd(ctx, task.data, rest)
+}
+
 export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub, ...rest] = args
+  if (sub === "decide") return decide(ctx, rest)
   // An agent that wrote the whole Plan file dropped its front matter: opening puts it back.
-  const task = await (sub === "decide" ? requireOwnTask(ctx) : requireTask(ctx, sub === "open"))
+  const task = await requireTask(ctx, sub === "open")
   if (task.ok && isOneStepType(task.data.type)) return chatWorkflowRefusal(task.data.type)
   if (sub === "open") return openGateCmd(ctx, task, rest)
-  if (sub === "decide") return task.ok ? decideGateCmd(ctx, task.data, rest) : closedBy(ctx, task)
   if (sub === "wait") return waitOnTask(ctx, task, rest)
   return err({
     code: "bad_args",

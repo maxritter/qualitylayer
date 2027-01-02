@@ -23,9 +23,12 @@ import { requireOwnTask, strictArgs } from "./shared.ts"
 
 export const SHIP_STATUS_USAGE = "qualitylayer ship status"
 
-/** The session's own task, open or approved, with what the App's page of it reads. */
-export async function shownTask(ctx: Ctx): Promise<Result<{ task: Task; detail: TaskDetail }>> {
-  const task = await requireOwnTask(ctx)
+/** The session's own task, or the `part` of it, open or approved, with what the App's page of it reads. */
+export async function shownTask(
+  ctx: Ctx,
+  part?: Task,
+): Promise<Result<{ task: Task; detail: TaskDetail }>> {
+  const task = part ? ok(part) : await requireOwnTask(ctx)
   if (!task.ok) return task
   const detail = await taskDetail(ctx, `${task.data.repoId}~${task.data.slug}`)
   return detail.ok ? ok({ task: task.data, detail: detail.data }) : detail

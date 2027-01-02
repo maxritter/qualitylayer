@@ -79,12 +79,16 @@ export function releaseDropped(db: Ledger, c: BoardCard, at: number): boolean {
   return left
 }
 
-/** A dropped part that shipped after all counts again, also once it is reopened. */
-export function undoDrop(db: Ledger, c: BoardCard, at: number) {
+/** A dropped part that shipped after all counts again, also once it is reopened; so does one `taken up` again. */
+export function undoDrop(db: Ledger, c: BoardCard, at: number, words = "Shipped after all") {
   if (c.dropped === undefined) return
   delete c.dropped
-  record(db, "QualityLayer", `Shipped after all ${c.id} · ${c.title}`, at, c)
+  record(db, "QualityLayer", `${words} ${c.id} · ${c.title}`, at, c)
 }
+
+/** A part dropped while it was built starts as any other once the person wants it after all. */
+export const takesUp = ({ dropped, state }: BoardCard, { op }: BoardAction) =>
+  op === "start" && dropped !== undefined && state !== "shipped" && state !== "archived"
 
 /** Nobody knows whether the other machine started it: only that machine can tell, so a retry is refused. */
 export const unconfirmedStart = (machine: string) =>
@@ -93,7 +97,10 @@ export const unconfirmedStart = (machine: string) =>
 function schedule(db: Ledger, c: BoardCard, a: BoardAction) {
   if (a.op === "retry" && c.state !== "failed") throw Error("Only failed starts can be retried.")
   const claim = db.claims[c.id]
-  if (claim?.attempted)
+  if (takesUp(c, a) && c.state !== "scheduled" && c.state !== "failed") {
+    // The task it had stays where it is, with its changes.
+    toIdeas(c)
+  } else if (claim?.attempted)
     throw Error(
       claim.machine
         ? `${c.id} cannot be retried yet: ${unconfirmedStart(claim.machine)}.`
@@ -165,6 +172,7 @@ export function newCard(db: Ledger, a: BoardAction, at: number): BoardCard {
 }
 
 function assertChangeable(db: Ledger, c: BoardCard, a: BoardAction) {
+  if (takesUp(c, a)) return
   if (
     (c.task && c.state !== "scheduled" && a.op !== "retry") ||
     (c.state === "archived" && a.op !== "restore")

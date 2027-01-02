@@ -47,11 +47,11 @@ You approve the plan and the result. Your agents write, test and review the code
 <a href="https://qualitylayer-media.max-ritter.workers.dev/overview-v2026122701.mp4"><img src="docs/img/watch-the-film.svg" alt="Watch the film, 5:29" width="208" height="44"></a>&nbsp;<a href="https://qualitylayer.dev/inside"><img src="docs/img/inside-qualitylayer-deep-dive.svg" alt="Inside QualityLayer, a 28-minute deep dive" width="258" height="44"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2027010101.webp">
-  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2027010101.webp" alt="A software factory as code: two lines add checks and a security review, then a payments task runs on it through Plan, Implement and Verify into a pull request." width="804">
+  <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2027010201.webp">
+  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2027010201.webp" alt="A software factory as code: two lines add checks and a security review, then a payments task runs on it through Plan, Implement and Verify into a pull request." width="804">
 </picture>
 
-<sub>Watch the [full-resolution video](https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2027010101.mp4) or [try the demo](https://qualitylayer.dev/app-demo/?story&guide) in your browser. Fictional project.</sub>
+<sub>Watch the [full-resolution video](https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2027010201.mp4) or [try the demo](https://qualitylayer.dev/app-demo/?story&guide) in your browser. Fictional project.</sub>
 
 </div>
 
@@ -166,7 +166,7 @@ Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) c
 | [**Board**](https://qualitylayer.dev/docs/app#board) | Rank ideas, answer on a card and start it. Big changes ship in parts. |
 | [**Home**](https://qualitylayer.dev/docs/app#home) | See the questions and pages waiting for you, with desktop notifications. |
 | [**Artifacts**](https://qualitylayer.dev/docs/artifacts) | Click through a mockup, change it, share it or start a task from it. |
-| [**Schedules**](https://qualitylayer.dev/docs/factories/triggers) | Have an agent look after your pull requests every hour, within the limits you switched on. |
+| [**Triggers**](https://qualitylayer.dev/docs/factories/triggers) | Start a factory on a schedule or when GitHub calls for it: a labelled issue, a red check, a push. |
 | [**Usage**](https://qualitylayer.dev/docs/reference/settings#usage) | Follow daily costs and your agents' plan limits. |
 | [**Memory**](https://qualitylayer.dev/docs/memory) | Agents reuse what they learned about your project. |
 | [**Automations**](https://qualitylayer.dev/docs/automations) | Send task events to your own tools. |

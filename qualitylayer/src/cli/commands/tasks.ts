@@ -3,8 +3,10 @@
 import { dirname } from "node:path"
 import { taskCost } from "../../core/cost/index.ts"
 import type { TaskCost } from "../../core/cost/labels.ts"
+import { didYouMean } from "../../core/factory/near-name.ts"
 import { type Entry, parseDuration, scan } from "../../core/find/scan.ts"
 import { type RepoRef, resolveRepo } from "../../core/paths.ts"
+import { STAGE_ORDER } from "../../core/task/stages.ts"
 import { isTerminal, loadTask, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { taskSummary } from "../../server/api.ts"
@@ -172,13 +174,33 @@ function readList(args: string[]): Result<Listed> {
   return ok({ status, sinceMs, cost, all: parsed.data.on("all") || status === "archived" })
 }
 
+/** An empty list says that no task stands there; a word that is no status says that instead. */
+async function unknownStatus(
+  ctx: Ctx,
+  repo: RepoRef,
+  status: string,
+): Promise<Result<never> | null> {
+  const used = (await scan(ctx, repo)).map((entry) => entry.status)
+  const known = [...new Set(["draft", "approved", ...STAGE_ORDER, "archived", ...used])]
+  return known.includes(status)
+    ? null
+    : err({
+        code: "bad_args",
+        message: `No task has the status ${status}.${didYouMean(status, known)} It is one of ${known.join(", ")}.`,
+      })
+}
+
 export async function tasksCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   if (args.includes("--wait")) return waitCmd(ctx, args)
   const list = readList(args)
   if (!list.ok) return list
   const repo = await resolveRepo(ctx)
   if (!repo.ok) return repo
-  const entries = await withHomeWords(ctx, await scan(ctx, repo.data, list.data))
+  const found = await scan(ctx, repo.data, list.data)
+  const { status } = list.data
+  const wrong = found.length === 0 && status ? await unknownStatus(ctx, repo.data, status) : null
+  if (wrong !== null) return wrong
+  const entries = await withHomeWords(ctx, found)
   const shown = { all: list.data.all, again: ["qualitylayer tasks", ...args].join(" ") }
   return list.data.cost
     ? withCosts(ctx, repo.data, entries, shown)

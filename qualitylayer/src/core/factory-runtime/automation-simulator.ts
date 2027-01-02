@@ -1,6 +1,6 @@
 // The dry run of an automation's triggers.
 
-import type { FactoryAutomationDef, FactorySpec } from "../../factory-contracts.ts"
+import type { FactorySpec } from "../../factory-contracts.ts"
 import { ownValue } from "../own-value.ts"
 
 type Simulation = {
@@ -22,10 +22,9 @@ const noMatch = (summary: string): Simulation => ({
 /** The field of a sample event when it names one; null matches any trigger. */
 const named = (value: unknown): string | null => (typeof value === "string" ? value : null)
 
-const targetStageOf = (spec: FactorySpec, { target }: FactoryAutomationDef): string | null =>
-  target.kind === "stage"
-    ? target.stage
-    : (spec.blueprint.start[0]?.stage ?? spec.blueprint.stageOrder[0] ?? null)
+/** Where a run begins: at the factory's start, whatever stage the automation's own file names. */
+const firstStageOf = ({ blueprint }: FactorySpec): string | null =>
+  blueprint.start[0]?.stage ?? blueprint.stageOrder[0] ?? null
 
 /** Deterministic forward path preview from `targetStage`. */
 function forwardPath(spec: FactorySpec, targetStage: string | null): string[] {
@@ -63,7 +62,7 @@ export function simulateAutomationTrigger(
       `Sample event (${provider ?? "any"}/${event ?? "any"}) did not match any trigger on "${automationId}".`,
     )
 
-  const targetStage = targetStageOf(spec, auto)
+  const targetStage = firstStageOf(spec)
   const path = forwardPath(spec, targetStage)
   return {
     matched: true,

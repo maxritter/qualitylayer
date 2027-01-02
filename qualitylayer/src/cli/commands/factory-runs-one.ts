@@ -123,6 +123,9 @@ export async function showRun(ctx: Ctx, { values, on }: RunOptions): Promise<Res
     ].join(""),
   )
   const head = `${data.run}  ${data.task ?? "-"}  ${data.status} at ${data.stage}`
-  const text = [head, ...rounds, data.report ?? "", data.next ? `Next: ${data.next}` : ""]
+  // All a scheduled report has to say, unless it drew a page.
+  const said = run.automationRun?.title ?? ""
+  const next = data.next ? `Next: ${data.next}` : ""
+  const text = [head, ...rounds, said, data.report ?? "", next]
   return { ok: true, data, terminalText: text.filter(Boolean).join("\n") }
 }

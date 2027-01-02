@@ -6,6 +6,7 @@ import { afterAll, expect, test } from "bun:test"
 import { rm } from "node:fs/promises"
 import { join } from "node:path"
 import { doneCmd } from "../../src/cli/commands/done.ts"
+import { factoryCmd } from "../../src/cli/commands/factory.ts"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { nextCmd } from "../../src/cli/commands/next.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
@@ -106,6 +107,10 @@ const WAY_LINES =
 test.concurrent("a small fix goes past the Plan with a reason, a red check comes before a named way, and the final approval stays", async () => {
   const { w, reply, slug, run, done, next } = await started()
   expect(JSON.parse(reply).message).toContain(WAY_LINES)
+  const brief = await factoryCmd(w.ctx, ["list", "--brief"])
+  expect(brief.ok && brief.terminalText).toContain(
+    "ways: Ways Asks you at Plan (unless: A small fix in one place), Verify.",
+  )
   expect(await next()).toMatchObject({ stage: "plan", message: expect.stringContaining(WAY_LINES) })
   expect(await done()).toContain(WAY_LINES)
   expect(await done("--to", "verify", "--why", "It is done.")).toContain(WAY_LINES)
@@ -150,6 +155,36 @@ test.concurrent("a small fix goes past the Plan with a reason, a red check comes
   expect((await w.load(slug)).stage).toBe("verify")
   unwrap(await gateCmd(chat, ["decide", "approve", "--asked", "ship it"]))
   expect((await w.load(slug)).stage).toBe("shipped")
+}, 60_000)
+
+test.concurrent("one `done` that ends a stage and is sent back by the checks after it leaves the task where its run is", async () => {
+  const look = WAYS.slice(WAYS.indexOf("      to:\n        - { stage: implement, when: Red."))
+  const { w, slug, run, done } = await started(
+    WAYS.replace(
+      look.slice(0, look.indexOf("    verify:")),
+      `      to: checks
+      x-qualitylayer: { surface: stage }
+    checks:
+      displayName: Checks
+      worker: lead
+      prompt: Runs alone.
+      to:
+        - { stage: implement, when: Red., x-qualitylayer: { fact: suite.failed } }
+        - { stage: verify, when: Green., x-qualitylayer: { fact: suite.passed } }
+      x-qualitylayer: { surface: checks, suite: simple, loop: { maxRounds: 2 } }
+`,
+    ),
+  )
+  await done("--to", "implement", "--why", "One line in app.ts.")
+  await Bun.write(join(w.cwd, "app.ts"), "export const one = 2\n")
+  await Bun.write(join(w.cwd, "red.txt"), "")
+  const at = async () => (await run()).executingStageId
+  while ((await at()) === "implement") await done()
+  expect(await at()).toBe("look")
+  const { then_do } = (await done()) as { then_do: string }
+  const attempt = / --attempt (\S+)/.exec(then_do)?.[1] ?? ""
+  expect(await done("--attempt", attempt)).toMatchObject({ stage: "Implement" })
+  expect((await w.load(slug)).stage).toBe("implement")
 }, 60_000)
 
 test.concurrent("the other way stops at the Plan's approval, and a task nobody began can be given up", async () => {

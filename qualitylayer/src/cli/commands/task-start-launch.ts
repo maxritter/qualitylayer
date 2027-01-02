@@ -143,5 +143,9 @@ export async function startScriptTask(ctx: Ctx, launch: StartLaunch): Promise<Re
     ...planning,
   }
   if (planning.planning !== "waiting") return ok(data)
-  return { ok: true, data, terminalText: textWithLine(data, WAITS_ON_HOME) }
+  // A background run is on no page but its factory's: an agent has to take it from there.
+  const waits = named?.factory?.background
+    ? `No agent works on it yet. It runs in the background, so it stands only in its factory's Runs. An agent takes it with \`qualitylayer task takeover ${named.slug}\`.`
+    : WAITS_ON_HOME
+  return { ok: true, data, terminalText: textWithLine(data, waits) }
 }

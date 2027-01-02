@@ -45,6 +45,19 @@ function passedBy(spec: FactorySpec, ways: readonly FactoryEdgeDef[], way: Facto
   return new Set(past.map((approval) => approval.split("/")[0] ?? ""))
 }
 
+/** The stages whose approval a choice can go past, each with the sentences that say when. */
+export function passedWhen(spec: FactorySpec): Map<string, string[]> {
+  const { start, stages } = spec.blueprint
+  const passed = new Map<string, string[]>()
+  for (const edges of [start, ...Object.values(stages).map(({ to }) => to)]) {
+    const ways = choicesOf(edges)
+    for (const way of ways)
+      for (const id of passedBy(spec, ways, way))
+        passed.set(id, [...(passed.get(id) ?? []), (way.when ?? "").replace(/\.$/, "")])
+  }
+  return passed
+}
+
 /** One line per way: the stage it names, when it is taken, and whose approval it goes past. */
 export function wayLines(spec: FactorySpec, ways: readonly FactoryEdgeDef[]): string {
   return ways

@@ -19,6 +19,10 @@
     .bp {
       grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
     }
+    /* A report that changed no file has the page to itself, as wide as a table can still be read. */
+    .bp[data-alone] {
+      grid-template-columns: minmax(0, 960px);
+    }
   }
   .sp-doc .bp :is(h2, h3) {
     margin: 0;

@@ -2,6 +2,7 @@
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { rm } from "node:fs/promises"
+import { factoryCmd } from "../../src/cli/commands/factory.ts"
 import { handleRuns } from "../../src/cli/commands/factory-runs.ts"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
@@ -59,6 +60,12 @@ test("rounds are counted from the attempts, each with a reason a person can use"
   // The person's request empties the engine's fix budgets; the figures do not read them.
   const figures = computeFigures([{ attempts, status: "completed" }])
   expect([figures.firstTimeRight, figures.rounds]).toEqual([0, 2])
+  // One that never started says nothing about how the factory works.
+  const waiting = { attempts: [], status: "starting" as const }
+  expect(computeFigures([{ attempts, status: "completed" }, waiting])).toMatchObject({
+    ...{ runs: 2, firstTimeRight: 0, rounds: 2 },
+  })
+  expect(computeFigures([waiting]).firstTimeRight).toBeNull()
 })
 
 test("an unknown factory or option is refused, and a run whose task is gone is over", async () => {
@@ -68,6 +75,20 @@ test("an unknown factory or option is refused, and a run whose task is gone is o
   }
   expect(await refused(["nonsense"])).toContain("No factory is called nonsense")
   expect(await refused(["--limt", "1"])).toContain('Did you mean "--limit"?')
+  // The same words wherever a name was mistyped, and no task starts on another factory than the named one.
+  const message = async (reply: ReturnType<typeof handleRuns>) => {
+    const result = await reply
+    return result.ok ? "" : result.error.message
+  }
+  for (const [reply, meant] of [
+    [startTaskCmd(repo.ctx, ["Wrong dates", "--factry", "ql/bugfix"]), "--factory"],
+    [startTaskCmd(repo.ctx, ["Wrong dates", "--factory", "ql/bugfx"]), "ql/bugfix"],
+    [factoryCmd(repo.ctx, ["show", "bugfx"]), "ql/bugfix"],
+    [factoryCmd(repo.ctx, ["plan", "ql/bugfx"]), "ql/bugfix"],
+    [tasksCmd(repo.ctx, ["--status", "aproved"]), "approved"],
+  ] as const)
+    expect(await message(reply)).toContain(`Did you mean "${meant}"?`)
+  expect((await tasksCmd(repo.ctx, ["--status", "verify"])).ok).toBe(true)
 
   const started = await startTaskCmd(repo.ctx, ["Dates in exports are wrong"])
   if (!started.ok) throw new Error(started.error.message)

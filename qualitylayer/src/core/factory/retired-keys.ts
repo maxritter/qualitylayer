@@ -27,17 +27,18 @@ const UNREAD: Record<DefinitionFile, readonly Path[]> = {
     ql:reviews/*/isolation ql:reviews/*/timeout ql:reviews/*/with
     blueprint/stages/*/ql:uses blueprint/stages/*/ql:questions blueprint/stages/*/ql:artifacts
     blueprint/stages/*/ql:concurrency blueprint/stages/*/ql:whileBuilding`),
-  worker: paths("ql:smallChangeRole ql:subagentRole"),
+  // `permission` came with the two pull request reports 16.2 offered to copy.
+  worker: paths("ql:smallChangeRole ql:subagentRole ql:permission"),
   automation: paths("ql:escalations"),
-  runner: [],
+  runner: paths("ql:permission"),
 }
 
 /** What reads like a limit on the agent, and holds nothing. */
 const UNPROTECTED: Record<DefinitionFile, readonly Path[]> = {
   factory: paths("networkPolicy hooks ql:permissions/max"),
-  worker: paths("networkPolicy hooks ql:permission"),
+  worker: paths("networkPolicy hooks"),
   automation: [],
-  runner: paths("ql:permission"),
+  runner: [],
 }
 
 const childOf = (holder: unknown, key: string | number): unknown =>

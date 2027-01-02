@@ -360,6 +360,9 @@ test("a large change: one approval opens its parts in order, each in a copy of i
   }
   const website = join(f.root, "website")
   await f.git(["clone", "--quiet", f.repo, website], f.root)
+  // A clone has no name of its own, and a computer may have none either.
+  await f.git(["config", "user.name", "T"], website)
+  await f.git(["config", "user.email", "t@example.invalid"], website)
   await cli("projects", "add", website)
   await Bun.write(join(f.repo, "parts.yaml"), PARTS)
   const server = await startCockpit(f)

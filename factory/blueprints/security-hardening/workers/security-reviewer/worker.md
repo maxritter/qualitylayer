@@ -6,4 +6,4 @@ x-qualitylayer:
   readOnly: true
 ---
 
-You did not write this change. Review it as an attacker would, starting from the scan results and the Plan's threat matrix. Report only reachable issues.
+You did not write this change. For each threat in the Plan's matrix, check that its safeguard stands in the code and holds on every way in, starting from what the scans named. Report a safeguard that is missing or can be passed by, and only where input really gets there.

@@ -173,7 +173,7 @@ QualityLayer reads this as three stages: `implement`, then `checks`, then `revie
 
 ### Keys older factories may hold {#older-keys}
 
-These did nothing and are gone: `workspace`, `jira`, `artifacts`, `category`, `permissions.unattendedMax`, `triggers.from`, `triggers.localActivation`, `triggers.escalations`, `pr.media`, `pr.requires`, `pr.autoMerge`, `pr.watch.wake`, `pr.text.skill`, `pr.text.checksSummary`, `pr.text.visuals`, a stage's `uses`, `questions`, `concurrency`, `artifacts` and `whileBuilding`, a review's `isolation`, `timeout` and `with`, a check's `cleanup` and `localTools`, a worker's `smallChangeRole` and `subagentRole`, `onBlocked: handback` and gates of `kind: choice`. A factory that still has them works as before, and `qualitylayer factory validate` names them.
+These did nothing and are gone: `workspace`, `jira`, `artifacts`, `category`, `permissions.unattendedMax`, `triggers.from`, `triggers.localActivation`, `triggers.escalations`, `pr.media`, `pr.requires`, `pr.autoMerge`, `pr.watch.wake`, `pr.text.skill`, `pr.text.checksSummary`, `pr.text.visuals`, a stage's `uses`, `questions`, `concurrency`, `artifacts` and `whileBuilding`, a review's `isolation`, `timeout` and `with`, a check's `cleanup` and `localTools`, a worker's `smallChangeRole`, `subagentRole` and `permission`, an automation's `escalations`, `onBlocked: handback` and gates of `kind: choice`. A factory that still has them works as before, and `qualitylayer factory validate` names them.
 
 `networkPolicy`, `hooks`, `permissions.max` and `{tool:<name>}` in a command read like a protection or a tool that QualityLayer does not provide. Validation and saving refuse them. A factory saved earlier still starts.
 

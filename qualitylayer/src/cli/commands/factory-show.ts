@@ -8,6 +8,7 @@ import {
 import { effectiveStandard } from "../../core/factory/overlay-defaults.ts"
 import { skippedPageText } from "../../core/factory/page-files.ts"
 import { pageSourcesOf, withSharedPages } from "../../core/factory/page-sources.ts"
+import { passedWhen } from "../../core/factory-runtime/ways.ts"
 import type { Ctx, Result } from "../../ctx.ts"
 import {
   type FactoryDiscoveryEntry,
@@ -56,18 +57,20 @@ const PAGE_OWNER: Record<ShownPage["from"], string> = {
 const pageLine = (spec: FactorySpec, { stage, file, from }: ShownPage): string =>
   `page of ${spec.blueprint.stages[stage]?.displayName ?? stage}: ${file}${PAGE_OWNER[from]}`
 
-/** The stages whose approvals stop the person, on the way that stops them most. */
+/** The stages whose approvals stop the person, on the way that stops them most, and when a choice goes past one. */
 function asksOf(spec: FactorySpec): string[] {
   const ways = pathsWithApprovals(spec)
   const most = ways.reduce<string[]>(
     (found, { approvals }) => (approvals.length > found.length ? approvals : found),
     [],
   )
-  const named = Object.values(spec.blueprint.stages).flatMap((stage) =>
-    approvalsAt(spec, stage).some((gate) => most.includes(gate))
-      ? [stage.displayName || stage.id]
-      : [],
-  )
+  const passed = passedWhen(spec)
+  const named = Object.values(spec.blueprint.stages).flatMap((stage) => {
+    if (!approvalsAt(spec, stage).some((gate) => most.includes(gate))) return []
+    const when = passed.get(stage.id)
+    const name = stage.displayName || stage.id
+    return [when ? `${name} (unless: ${when.join("; ")})` : name]
+  })
   return [...new Set(named)]
 }
 

@@ -294,12 +294,17 @@ test("a factory saved by 16.2 still starts: one line for what nothing reads, one
   permissions: { max: fewer, unattendedMax: own }`,
     TWO("two", "{ surface: stage, questions: ask, loop: { maxRounds: 2, onBlocked: handback } }"),
   )
-  const folder = await factory(w, "old", { ...WORKERS, "factory.yaml": old })
+  const lead = WORKERS["workers/lead/worker.md"].replace(" }", ", permission: { max: own } }")
+  const folder = await factory(w, "old", {
+    ...{ ...WORKERS, "workers/lead/worker.md": lead, "factory.yaml": old },
+  })
   const { spec } = await factoryEngine.loadFactory(w.ctx, refOf(w, "old"))
-  expect([spec.valid, spec.diagnostics.map(({ message }) => message)]).toEqual([
+  expect([spec.valid, spec.diagnostics.map(({ message }) => message).sort()]).toEqual([
     true,
     [
       "Nothing reads jira, category, permissions.unattendedMax, one.questions, one.loop.onBlocked.",
+      // Also where a copy of the two pull request reports is saved again (16.2 wrote it there).
+      "Nothing reads permission.",
       "permissions.max limits nothing: QualityLayer cannot enforce it.",
     ],
   ])

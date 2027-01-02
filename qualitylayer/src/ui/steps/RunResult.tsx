@@ -77,7 +77,7 @@ export function RunResult({
   const changed = (useTaskCode(task.id)?.files ?? 0) > 0
   const Mark = run.status === "completed" ? CheckIcon : XIcon
   return (
-    <div className="bp" data-testid="run-result">
+    <div className="bp" data-alone={changed ? undefined : true} data-testid="run-result">
       <div className="bp-main">
         <div className="bp-now" data-state="done">
           <span className="bp-mark">
@@ -92,15 +92,17 @@ export function RunResult({
         </div>
         <StageList title="Checks and review" items={rowsOf(task, run)} now={now} counted={false} />
       </div>
-      <aside className="bp-side">
-        <ChangedFiles task={task} first={8} />
-        {changed && task.pullRequest === undefined ? (
-          <p className="bp-stays">
-            <LaptopIcon size={14} aria-hidden="true" />
-            Stays on your computer
-          </p>
-        ) : null}
-      </aside>
+      {changed ? (
+        <aside className="bp-side">
+          <ChangedFiles task={task} first={8} />
+          {task.pullRequest === undefined ? (
+            <p className="bp-stays">
+              <LaptopIcon size={14} aria-hidden="true" />
+              Stays on your computer
+            </p>
+          ) : null}
+        </aside>
+      ) : null}
     </div>
   )
 }

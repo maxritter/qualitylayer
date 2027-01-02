@@ -57,10 +57,11 @@ function TelemetryStrip({ figures }: { figures: Figures }) {
         <b>{figures.runs}</b> runs
       </span>
       <span>
-        <b>{figures.firstTimeRight}%</b> right the first time
+        <b>{figures.firstTimeRight === null ? "—" : `${figures.firstTimeRight}%`}</b> right the
+        first time
       </span>
       <span>
-        <b>{figures.rounds.toFixed(1)}</b> fix rounds each
+        <b>{figures.rounds?.toFixed(1) ?? "—"}</b> fix rounds each
       </span>
       <span>
         <b>{figures.medianMs === null ? "—" : formatDuration(figures.medianMs)}</b> to finish

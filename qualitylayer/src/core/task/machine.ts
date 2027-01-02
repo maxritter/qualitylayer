@@ -22,6 +22,7 @@ import {
   EARLIER_LAYOUT_REASON,
   isTerminal,
   readEvents,
+  readmeFrontmatter,
   saveStage,
   type Task,
   type TaskType,
@@ -124,10 +125,13 @@ const asOf = (task: Task, input: ReducerInput): ReducerInput => ({ ...input, tas
 function advanceByInput(ctx: Ctx, task: Task, input: ReducerInput): Promise<ReducerResult> {
   return advanceFactoryRun(ctx, task.runtimeDir, asOf(task, input), async (run) => {
     if (run.runId !== task.factory?.runId) return false
-    const to = projection(run, task.stage)
-    if (to !== task.stage) {
-      const updated = await saveStage(ctx, task, to)
-      await recordTransition(ctx, task, updated, input.event.type)
+    // Read here: one `done` may end several stages, and the task it began with is where the first one stood.
+    const stands = ((await readmeFrontmatter(ctx, task)).stage as Stage | undefined) ?? task.stage
+    const to = projection(run, stands)
+    if (to !== stands) {
+      const before = { ...task, stage: stands }
+      const updated = await saveStage(ctx, before, to)
+      await recordTransition(ctx, before, updated, input.event.type)
     }
     return true
   })

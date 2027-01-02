@@ -2,7 +2,7 @@
 // as one short line each; one run with its rounds and their reasons; and what keeps going wrong.
 
 import { canonicalFactoryId } from "../../core/factory/discovery.ts"
-import { near } from "../../core/factory/near-name.ts"
+import { didYouMean } from "../../core/factory/near-name.ts"
 import { problemsOf, versionsIn } from "../../core/factory-runs/problems.ts"
 import { RUN_STATUSES, summaryOf } from "../../core/factory-runs/summary.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
@@ -24,17 +24,7 @@ type Options = {
   on: (name: string) => boolean
 }
 
-const meant = (word: string, from: readonly string[]): string => {
-  const close = near(word, from, 3)
-  return close ? ` Did you mean "${close}"?` : ""
-}
-
 function read(args: string[]): Result<Options> {
-  const known = [...SWITCHES, ...VALUES].map((name) => `--${name}`)
-  const unknown = args.find(
-    (arg) => arg.startsWith("--") && !known.includes(arg.split("=")[0] ?? ""),
-  )
-  if (unknown) return bad(`Unknown option ${unknown}.${meant(unknown, known)} Usage: ${USAGE}`)
   const parsed = strictArgs(args, USAGE, { switches: SWITCHES, values: VALUES })
   if (!parsed.ok) return parsed
   const { words, values, on } = parsed.data
@@ -63,7 +53,7 @@ async function factoryNamed(ctx: Ctx, ref: string): Promise<Result<string>> {
   // A factory that was deleted since still has its runs.
   if ((await allRuns(ctx, undefined, wanted)).length > 0) return ok(wanted)
   return bad(
-    `No factory is called ${ref}.${meant(ref, known)} \`qualitylayer factory list\` shows them.`,
+    `No factory is called ${ref}.${didYouMean(ref, known)} \`qualitylayer factory list\` shows them.`,
   )
 }
 
@@ -80,7 +70,7 @@ async function list(ctx: Ctx, options: Options, factoryId?: string): Promise<Res
   const status = values.status
   if (status !== undefined && !RUN_STATUSES.some((each) => each === status))
     return bad(
-      `No run has the status ${status}.${meant(status, RUN_STATUSES)} It is one of ${RUN_STATUSES.join(", ")}.`,
+      `No run has the status ${status}.${didYouMean(status, RUN_STATUSES)} It is one of ${RUN_STATUSES.join(", ")}.`,
     )
   const scope = await scopeOf(ctx, on("all-repos"))
   if (!scope.ok) return scope

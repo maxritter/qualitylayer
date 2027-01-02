@@ -27,6 +27,14 @@ const STARTED_BY = {
   issue: "An issue",
 }
 
+/** Who or what began the run; a trigger's key says which of its ways it was (automation-start.ts). */
+function startedBy(trigger: ShownRun["trigger"]): string {
+  if (trigger?.kind === "manual") return STARTED_BY[trigger.by]
+  const key = trigger?.eventKey ?? "cron:"
+  if (key.startsWith("asked:")) return "You, with Run now"
+  return key.startsWith("cron:") ? "A schedule" : "An event"
+}
+
 function Card({
   icon: Icon,
   name,
@@ -184,8 +192,7 @@ export function FactoryRunsRounds({
   spec: FactorySpec
   run: ShownRun
 }): ReactElement {
-  const { trigger } = run
-  const by = trigger?.kind === "manual" ? STARTED_BY[trigger.by] : "A schedule"
+  const by = startedBy(run.trigger)
   const approved = approval(run)
   return (
     <div style={CARDS} data-testid="run-rounds">

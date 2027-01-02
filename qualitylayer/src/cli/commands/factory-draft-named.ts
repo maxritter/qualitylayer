@@ -1,6 +1,6 @@
 // The factory a draft command names, and where its draft lies.
 
-import { canonicalFactoryId } from "../../core/factory/discovery.ts"
+import { canonicalFactoryId, galleryNames, unknownFactory } from "../../core/factory/discovery.ts"
 import { type DraftPlace, factoryDraftDirOf } from "../../core/factory/draft.ts"
 import { type Ctx, ok } from "../../ctx.ts"
 import { bad } from "./factory-cli-shared.ts"
@@ -28,7 +28,9 @@ export const noDraft = (factory: string) =>
 export async function draftable(ctx: Ctx, ref: string | undefined, usage: string) {
   if (!ref) return bad(`usage: ${usage}`)
   const factory = canonicalFactoryId(ref)
-  if (factory.startsWith("ql/")) return noDraft(factory)
+  if (galleryNames().some((name) => factory === `ql/${name}`)) return noDraft(factory)
   const here = await repoAt(ctx)
+  if (here.ok && factory.startsWith("ql/"))
+    return bad(await unknownFactory(ctx, here.data.root, factory))
   return here.ok ? ok({ place: here.data, factory }) : here
 }

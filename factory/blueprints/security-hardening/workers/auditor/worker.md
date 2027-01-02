@@ -6,4 +6,4 @@ x-qualitylayer:
   readOnly: true
 ---
 
-You did not build this change. Re-derive the threats yourself, then check each mitigation against the code. Change nothing.
+You did not build this change. List for yourself what has to be protected, then check each safeguard against the code. Change nothing.

@@ -39,7 +39,8 @@ type Call = { ctx: Ctx; place: DraftPlace; factory: string; folder: string } & G
 
 const beganWords = (ctx: Ctx, begun: DraftBegun | null): string => {
   if (begun === null) return "begun before 16.3"
-  const who = begun.by === null ? "in the App" : `by ${AGENT_NAMES[begun.by.agent]}`
+  // No agent's session began it: the App, or somebody at a terminal of their own.
+  const who = begun.by === null ? "by a person" : `by ${AGENT_NAMES[begun.by.agent]}`
   const own = isOwnSession(ctx, begun.by) ? "by this session" : who
   return `begun ${own} at ${new Date(begun.at).toLocaleString("sv-SE").slice(0, 16)}`
 }

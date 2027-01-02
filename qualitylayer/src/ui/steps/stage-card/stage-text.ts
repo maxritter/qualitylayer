@@ -146,7 +146,10 @@ const lastLine = (lines: readonly string[]): string =>
 
 /** null where the stage left no text. */
 export function stageText(output: string): StageText | null {
-  const text = terminalText(output).trim()
+  // A file of the task brings its own header along, which is for QualityLayer alone.
+  const text = terminalText(output)
+    .trim()
+    .replace(/^---\n(?:.*\n)*?---\s*/, "")
   if (text === "") return null
   const json = jsonOf(text)
   if (json !== undefined) {

@@ -22,7 +22,7 @@ import { consentEnded } from "./enabled-automations.ts"
 import type { ForgeKind } from "./forge-command.ts"
 import type { fetchForgePrDelta, PrDeltaItem } from "./forge-pr-delta.ts"
 import { githubEventOf } from "./github-event-names.ts"
-import type { GithubEvent } from "./github-events.ts"
+import { aroundIssues, type GithubEvent } from "./github-events.ts"
 import type { FrozenCopy } from "./local-state-shape.ts"
 import { sha256Text } from "./pin-record.ts"
 import { claimPrEffect, updatePrEffectState } from "./pr-effect-ledger.ts"
@@ -258,20 +258,29 @@ export async function startDue(tick: Tick): Promise<Ending> {
 const started = (ending: Ending): boolean => (ending.dispatched ?? 0) > 0
 
 /** One report or one round for all of them. */
-function startOnce(tick: Tick, eventKey: string, events: readonly GithubEvent[]): Promise<Ending> {
+async function startOnce(
+  tick: Tick,
+  eventKey: string,
+  events: readonly GithubEvent[],
+): Promise<Ending> {
+  const { ctx, input } = tick
   const factsOf = (pull: boolean) =>
     events.filter((each) => each.pull === pull).map(({ facts }) => facts)
   // A round may act on the pull requests under `items`.
-  const envelope = wrapUntrustedInboundEvent({ items: factsOf(true), events: factsOf(false) })
+  const heard = { items: factsOf(true), events: factsOf(false) }
   const ending: Ending = { outcome: "dispatched", dispatched: 1 }
-  return reportsOnly(tick.input)
-    ? reportUnderRuns(tick, [], envelope, ending, () => noteSpent(tick.ctx, tick.input))
-    : roundOf(tick, true, {
-        eventKey,
-        untrustedEnvelope: envelope,
-        changes: envelope,
-        started: ending,
-      })
+  if (reportsOnly(input)) {
+    const around = await aroundIssues(ctx, input.checkoutRoot, events)
+    const all = wrapUntrustedInboundEvent({ ...heard, ...around })
+    return reportUnderRuns(tick, [], all, ending, () => noteSpent(ctx, input))
+  }
+  const envelope = wrapUntrustedInboundEvent(heard)
+  return roundOf(tick, true, {
+    eventKey,
+    untrustedEnvelope: envelope,
+    changes: envelope,
+    started: ending,
+  })
 }
 
 /** Starts for events under one key. One that did not work out is settled by the next look. */

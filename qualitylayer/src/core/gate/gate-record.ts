@@ -1,4 +1,5 @@
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { partsLock } from "../board/task-parts.ts"
 import { changeCount } from "../items.ts"
 import type { Task } from "../task/store.ts"
 import { decidedPage } from "./decided-page.ts"
@@ -41,6 +42,19 @@ async function decidable({
     })
   }
   return asked === "approved" ? validateApprovalGuards(ctx, task, gate, options) : ok(undefined)
+}
+
+/** A large change is not approved while a part has neither shipped nor been dropped, whoever passes it on. */
+async function partsOpen(ctx: Ctx, task: Task): Promise<Result<never> | null> {
+  const gate = await readGate(ctx, task)
+  if (gate?.target !== FINAL || gate.decision !== "pending") return null
+  const held = await partsLock(ctx, task)
+  return held === null
+    ? null
+    : err({
+        code: "review_pending",
+        message: `The large change cannot be approved yet. ${held}. \`qualitylayer done\` names what is open.`,
+      })
 }
 
 async function recordUnlocked(
@@ -94,7 +108,12 @@ export async function saveDecision(
   decision: Decision,
   options: RecordOptions = {},
 ): Promise<Result<Recorded>> {
-  return ctx.fs.withLock(lockPath(task), () => recordUnlocked(ctx, task, decision, options))
+  return ctx.fs.withLock(
+    lockPath(task),
+    async () =>
+      (decision === "approved" ? await partsOpen(ctx, task) : null) ??
+      recordUnlocked(ctx, task, decision, options),
+  )
 }
 
 /**

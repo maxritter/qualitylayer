@@ -11,6 +11,7 @@ import {
 } from "../../src/core/factory/draft.ts"
 import { factoryEngine, validateFactoryDraftPayload } from "../../src/core/factory/index.ts"
 import { BUILTIN_BLUEPRINT_NAMES } from "../../src/core/factory/standard.ts"
+import { validateFactoryFiles } from "../../src/core/factory/validator.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { registerProject } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
@@ -200,5 +201,10 @@ describe("the demo's built-in blueprints", () => {
         0,
         "string",
       ])
+    // `factory init` and every later save check a copy as the person's own, which a built-in never is.
+    for (const [id, { files }] of Object.entries(live.factories)) {
+      const copy = { id: "copy", builtIn: false, relDir: null, rawFiles: files }
+      expect([id, (await validateFactoryFiles(copy)).diagnostics]).toEqual([id, []])
+    }
   })
 })

@@ -15,9 +15,12 @@ import { workflowState } from "./workflow-state.ts"
 
 export { workflowState } from "./workflow-state.ts"
 
+/** The Board's own checkout. */
+type Here = Pick<RepoRef, "root" | "id">
+
 const rank = ({ stage }: Task) => STAGE_ORDER.indexOf(stage)
 
-export function cardSlug(repo: RepoRef, id: string) {
+export function cardSlug(repo: Pick<RepoRef, "id">, id: string) {
   const [project, slug, ...extra] = id.split("~")
   if (project !== repo.id || !slug || !/^[a-zA-Z0-9_-]+$/.test(slug) || extra.length)
     throw Error("Choose a task in this project.")
@@ -31,7 +34,7 @@ async function checkoutsOf(ctx: Ctx, project: string): Promise<string[]> {
 }
 
 /** The project a card's task is in: a part may build in another repository than its board's. */
-function projectOf(repo: RepoRef, ref: string): RepoRef {
+function projectOf(repo: Here, ref: string): Here {
   const [id = ""] = ref.split("~")
   if (!/^[a-zA-Z0-9._-]+$/.test(id) || id.startsWith(".")) throw Error("Choose a saved task.")
   return { ...repo, id }
@@ -41,7 +44,7 @@ function projectOf(repo: RepoRef, ref: string): RepoRef {
  * The card's task, as the checkout it is worked on in has it: a merge brings its documents into the other ones
  * as they were committed. Without one on record, where it got furthest. None here does not mean it is gone.
  */
-export async function linkedTask(ctx: Ctx, repo: RepoRef, ref: string): Promise<Task | null> {
+export async function linkedTask(ctx: Ctx, repo: Here, ref: string): Promise<Task | null> {
   const at = projectOf(repo, ref)
   const slug = cardSlug(at, ref)
   const own = at.id === repo.id ? [repo.root] : []
@@ -55,7 +58,7 @@ export async function linkedTask(ctx: Ctx, repo: RepoRef, ref: string): Promise<
   return worked ?? copies.reduce((one, other) => (rank(other) > rank(one) ? other : one))
 }
 
-export async function canRecover(ctx: Ctx, repo: RepoRef, ref: string) {
+export async function canRecover(ctx: Ctx, repo: Here, ref: string) {
   const at = projectOf(repo, ref)
   const slug = cardSlug(at, ref)
   if (
@@ -67,7 +70,7 @@ export async function canRecover(ctx: Ctx, repo: RepoRef, ref: string) {
     (r) => r.task === ref && ["running", "starting", "validated"].includes(r.status),
   )
 }
-export async function updateProgress(ctx: Ctx, repo: RepoRef, card: BoardCard) {
+export async function updateProgress(ctx: Ctx, repo: Here, card: BoardCard) {
   // Remote-bound cards are synced from their target machine; local filesystem reads must never
   // overwrite them with "Workflow unavailable" when that machine is offline.
   if (!card.task || card.state === "scheduled" || card.remote) return false

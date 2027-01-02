@@ -8,7 +8,7 @@ import type { OriginalSource } from "../../core/task/adoption.ts"
 import type { TaskType } from "../../core/task/store.ts"
 import { ok, type Result } from "../../ctx.ts"
 import type { LaunchOptions } from "./launch-options.ts"
-import { parseArgs, splitAsked } from "./shared.ts"
+import { parseArgs, splitAsked, unknownOption } from "./shared.ts"
 import { cardFlag } from "./task-start-card.ts"
 import {
   type DesignFlag,
@@ -174,27 +174,34 @@ function parseFactoryAndGates(flags: Record<string, string | true>): Result<{
   })
 }
 
+const VALUES = [
+  ...["type", "title", "agent", "from-plan", "from", "design", "planners", "gates", "factory"],
+  ...["why", "card"],
+]
+const SWITCHES = ["plan", "terminal", "app", "password-stdin"]
+/** Read by `splitAsked` and `splitWords`; here they can only be what a mistyped one meant. */
+const TAKEN_BEFORE = ["asked", "param", "model", "effort", "branch", "worktree", "attach"]
+
+/** The words by what they are; a mistyped option is refused here, else its value would be read as the request. */
+function readWords(typed: string[]) {
+  const split = splitWords(typed, START_USAGE)
+  if (!split.ok) return split
+  const { launch, params, rest } = split.data
+  const read = parseArgs(rest, VALUES)
+  const unknown = unknownOption(read.flags, [...VALUES, ...SWITCHES, ...TAKEN_BEFORE])
+  return unknown === null
+    ? ok({ launch, params, ...read })
+    : bad(`${unknown} Nothing was started. ${START_USAGE}`)
+}
+
 export async function parseTaskStartArgs(
   words: string[],
   readStdin: () => Promise<Uint8Array>,
 ): Promise<Result<ParsedTaskStart>> {
   const { asked, rest: typed } = splitAsked(words)
-  const split = splitWords(typed, START_USAGE)
-  if (!split.ok) return split
-  const { launch, params, rest } = split.data
-  const { positional, flags } = parseArgs(rest, [
-    "type",
-    "title",
-    "agent",
-    "from-plan",
-    "from",
-    "design",
-    "planners",
-    "gates",
-    "factory",
-    "why",
-    "card",
-  ])
+  const read = readWords(typed)
+  if (!read.ok) return read
+  const { launch, params, positional, flags } = read.data
   const chosen = parseFactoryAndGates(flags)
   if (!chosen.ok) return chosen
   const { factoryId, why, gateMode, finalLetGo } = chosen.data

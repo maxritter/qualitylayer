@@ -84,7 +84,9 @@ async function ownLines(ctx: Ctx, task: Task): Promise<string[]> {
       ? ["This is a bug: see it fail first, keep that output as evidence, and fix its cause."]
       : []),
     ...(task.factory?.background
-      ? []
+      ? [
+          "Nobody is asked. The text your last stage ends with is all the person reads: the first line says what is different now, then a small table or a few lines, and what needs them stands on a line of its own.",
+        ]
       : [
           `The person answers ${place}. One question: \`qualitylayer question ask "<question>" "<the choice you recommend>" "<another>"\`; the next one follows after \`--and\`.`,
         ]),

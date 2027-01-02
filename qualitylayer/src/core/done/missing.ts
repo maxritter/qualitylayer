@@ -29,7 +29,7 @@ import type { MissingItem } from "./types.ts"
 
 const SHOWN = 20
 
-const said = (text: string): string =>
+export const said = (text: string): string =>
   JSON.stringify(text.replace(/\s+/g, " ").trim().slice(0, 300))
 
 function howItEnded({ exit, timedOut, notRun }: CheckResult): string {

@@ -35,7 +35,7 @@ blueprint:
       outputs: Every part shipped.
       gates:
         final:
-          prompt: Every part has shipped. Close the large change.
+          prompt: Every part has shipped, or you dropped it. Close the large change.
           outputs: Close it, or say what is missing.
           x-qualitylayer: { kind: approve, final: true }
       to:

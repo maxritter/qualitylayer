@@ -10,7 +10,7 @@ x-qualitylayer:
   kind: task
   icon: shield
   reviews:
-    disprove: { kind: code, label: Try to disprove, mode: always, worker: skeptic, required: true }
+    disprove: { kind: code, label: Second look at the findings, mode: always, worker: skeptic, required: true }
 
 blueprint:
   worker: lead

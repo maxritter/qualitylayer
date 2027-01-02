@@ -1,3 +1,4 @@
+import { partsLock } from "../core/board/task-parts.ts"
 import { folderDoc } from "../core/docs/names.ts"
 import { countedSlices, slicesOf } from "../core/docs/slices.ts"
 import { buildStarted } from "../core/done/build.ts"
@@ -28,7 +29,8 @@ export function currentTaskGate(ctx: Ctx, task: Task) {
 }
 
 async function approveLock(ctx: Ctx, task: Task, gate: GateFile): Promise<string | null> {
-  if (gate.decision !== "pending" || gate.settled === true || gate.target === FINAL) return null
+  if (gate.decision !== "pending" || gate.settled === true) return null
+  if (gate.target === FINAL) return partsLock(ctx, task).catch(() => null)
   if (gate.waitsFor !== undefined) {
     const run = await readRun(ctx, task, gate.waitsFor)
     if (run !== null) return lockReason(run, ctx.clock.now())

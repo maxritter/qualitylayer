@@ -140,10 +140,11 @@ The [schema reference](/docs/reference/factory-schema) lists every key. Runs and
 | --- | --- | --- | --- |
 | `continuous-pr-maintainer` | Open pull requests that changed, in this repository or the ones you list | Every hour, at minute 13 UTC | A page |
 | `watcher` | Your own open pull requests | Every five minutes | A few short lines, so it stays fast and cheap |
+| [`issue-sorting`](blueprints/issue-sorting.mdx) | Issues that get the label `needs-sorting` | When the label is set | A drafted answer to each |
 
-Both have one stage, `triage`, and no gate. Neither acts on a pull request; you do.
+Each has one stage and no gate. None of them acts on a pull request or an issue; you do.
 
-[`dependency-updates`](blueprints/dependency-updates.mdx) has a schedule too: every Monday at 07:00 UTC it opens a task with the updates that pass every check, and you approve the result.
+Two open a task, and you approve the result: [`dependency-updates`](blueprints/dependency-updates.mdx) every Monday at 07:00 UTC, with the updates that pass every check, and [`red-check`](blueprints/red-check.mdx) when a check of an open pull request fails, with the fix or the reason why it is not the code.
 
 ## Move a Claude Code scheduled task {#migrate-scheduled-tasks}
 
@@ -157,7 +158,7 @@ A scheduled prompt that only reports becomes an automation factory; one that pus
 
 <Steps>
   <Step title="Write the factory">Ask your agent: *"Using QualityLayer, turn the scheduled task in .claude/scheduled_tasks.json into an automation factory."* Keep `enabledLocally: false`.</Step>
-  <Step title="Validate and dry-run">Run `qualitylayer factory validate`, then press **Try without changes** on the factory's **Automations** tab to see which stage a tick would start. Its times were your own clock's: set `timezone` in `factory.yaml` to keep them.</Step>
+  <Step title="Validate and dry-run">Run `qualitylayer factory validate`, then press **Try without changes** on the factory's **Automations** tab to see which stages a run would go through, from the factory's first one on. Its times were your own clock's: set `timezone` in `factory.yaml` to keep them.</Step>
   <Step title="Switch over">Turn the automation on under **Automations** in the App, on this machine, or tell your agent: *"Switch on the trigger maintain of my-factory."* Run both for a while, compare, then delete the scheduled task. A background factory starts only once `.claude/scheduled_tasks.json` holds no task.</Step>
 </Steps>
 

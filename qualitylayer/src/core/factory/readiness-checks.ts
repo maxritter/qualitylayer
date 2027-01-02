@@ -20,8 +20,11 @@ const PLATFORM_MAP: Readonly<Record<string, string>> = {
   win32: "windows",
 }
 
-/** OFS root capabilities that local profile 1 does not supply. */
-const UNSUPPLIED_CAPABILITIES = ["hooks", "mcpServers", "secrets", "networkPolicy"] as const
+/**
+ * OFS root capabilities that local profile 1 does not supply. `hooks` and `networkPolicy` are not among them:
+ * validation names both, and a factory that still has one starts (retired-keys.ts).
+ */
+const UNSUPPLIED_CAPABILITIES = ["mcpServers", "secrets"] as const
 
 function unsuppliedCapabilities(rawFiles: Record<string, RawTreeFile>): UnsupportedCapability[] {
   const factoryYaml = rawFiles["factory.yaml"]

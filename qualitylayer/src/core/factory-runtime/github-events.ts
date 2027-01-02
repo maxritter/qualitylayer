@@ -253,6 +253,28 @@ export async function placeOnGithub(ctx: Ctx, cwd: string, named?: string): Prom
   return { cwd, slug, main: textOf(view.defaultBranchRef?.name) || "main" }
 }
 
+/** What a report on a labelled issue needs and cannot look up itself: its comments and the other issues by title. */
+export async function aroundIssues(ctx: Ctx, cwd: string, events: readonly GithubEvent[]) {
+  const labelled = events.filter(({ facts }) => facts.event === "issue.labeled")
+  if (labelled.length === 0) return {}
+  const read = async (slug: string, args: string[]) =>
+    ghJson(ctx, cwd, [...args, "--repo", slug], `issues of ${slug}`).catch(() => undefined)
+  const slugs = new Set(labelled.map(({ facts }) => textOf(facts.repository)))
+  const fields = ["--json", "number,title,state,url"]
+  return {
+    comments: await Promise.all(
+      labelled.map(({ facts: { repository, number } }) =>
+        read(textOf(repository), ["issue", "view", String(number), "--json", "number,comments"]),
+      ),
+    ),
+    otherIssues: await Promise.all(
+      [...slugs].map((slug) =>
+        read(slug, ["issue", "list", "--state", "all", "--limit", "200", ...fields]),
+      ),
+    ),
+  }
+}
+
 /** What the triggers listen for in these places, each source once and each event once in it. */
 export async function readGithubEvents(
   ctx: Ctx,

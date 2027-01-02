@@ -139,7 +139,7 @@ const stricterThan = (before: Facts | null, after: Facts): Tightening[] =>
 /** The parts the comparison above judges, or that only say where something stands. */
 const JUDGED = [
   /(^|\.)(span|diagnostics|relDir|builtIn|valid|id|label|displayName|description|outputs)$/,
-  /^(name|kind|background|components|preservedFiles|commands|setup|repositories|timezone|pr\.merge)$/,
+  /^(name|kind|background|components|preservedFiles|commands(\.[^.]+)?|setup|repositories|timezone|pr\.merge)$/,
   /(^|\.)prPolicy$/,
   /^blueprint\.(stageOrder|start)$/,
   /^blueprint\.stages\.[^.]+(\.(to|gateOrder|suite|parallel|work|partOf|when|loop\.maxRounds|gates\.[^.]+))?$/,

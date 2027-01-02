@@ -8,7 +8,6 @@ import {
   type FactoryDiscoveryEntry,
   type FactoryRef,
   type FactorySpec,
-  PERSONAL_FACTORIES_DIR,
   RESERVED_FACTORY_NAMES,
 } from "../../factory-contracts.ts"
 import { byCode } from "../code-order.ts"
@@ -18,6 +17,7 @@ import { builtinComponentMap, repoFolderNames } from "./components/resolve.ts"
 import { contentDigestOf, withComponents } from "./content-digest.ts"
 import { given } from "./document-values.ts"
 import { computeGitVisibility } from "./git-visibility.ts"
+import { near } from "./near-name.ts"
 import {
   type FactoryFolder,
   findFactoryFolder,
@@ -221,6 +221,18 @@ export function galleryNames(): BuiltinBlueprintName[] {
     .sort(standardFirst)
 }
 
+/** What is said of a name no factory here has, with the one that was probably meant. */
+export async function unknownFactory(ctx: Ctx, checkoutRoot: string, id: string): Promise<string> {
+  const own = [
+    ...(await repoFolderNames(ctx, checkoutRoot, FACTORIES_REPO_DIR)),
+    ...(await repoFolderNames(ctx, ctx.home, "factories")),
+  ]
+  const shipped = new Map(galleryNames().map((name) => [String(name), `ql/${name}`]))
+  const meant = near(id.replace(/^ql\//, ""), [...own, ...shipped.keys()], 2)
+  const hint = meant ? ` Did you mean "${own.includes(meant) ? meant : shipped.get(meant)}"?` : ""
+  return `No factory is called ${id}.${hint} \`qualitylayer factory list\` shows them.`
+}
+
 /** Loads one factory (built-in, the repository's or the person's) with its raw files & tree digest. */
 export async function loadFactoryForCheckout(
   ctx: Ctx,
@@ -256,18 +268,12 @@ export async function loadFactoryForCheckout(
     }
   }
 
-  if (
-    !/^[a-z0-9][a-z0-9-]{0,63}$/.test(ref.factoryId) ||
-    RESERVED_FACTORY_NAMES.includes(ref.factoryId)
-  )
-    throw new Error(`Invalid factory id: ${ref.factoryId}`)
-  const folder = await findFactoryFolder(ctx, checkoutRoot, ref.factoryId)
-  if (!folder) {
-    const shipped = galleryNames().some((name) => name === ref.factoryId)
-    throw new Error(
-      `Factory "${ref.factoryId}" not found at ${FACTORIES_REPO_DIR}/${ref.factoryId}/factory.yaml or in ${PERSONAL_FACTORIES_DIR}/${shipped ? `. The built-in one is ql/${ref.factoryId}` : ""}`,
-    )
-  }
+  const folder =
+    /^[a-z0-9][a-z0-9-]{0,63}$/.test(ref.factoryId) &&
+    !RESERVED_FACTORY_NAMES.includes(ref.factoryId)
+      ? await findFactoryFolder(ctx, checkoutRoot, ref.factoryId)
+      : null
+  if (!folder) throw new Error(await unknownFactory(ctx, checkoutRoot, ref.factoryId))
   const { spec, files } = await validateFolder(ctx, checkoutRoot, scope, ref.factoryId, folder)
   const treeDigest = withComponents(computeRecordTreeDigest(folder.files), spec.components)
   return { spec, treeDigest, rawFiles: folder.files, files }

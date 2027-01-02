@@ -156,7 +156,7 @@ export async function summarise(
     waitingSince,
     closing: await buildClosingSummary(ctx, task),
     ...extras,
-    ...(await largeChangeOf(ctx, project.id, task)),
+    ...(await largeChangeOf(ctx, task)),
     ...(await pageDueField(ctx, task, { waits, session, signals: extras.live?.signals })),
   }
 }

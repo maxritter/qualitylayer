@@ -17,8 +17,6 @@ x-qualitylayer:
   delta: { heads: true, comments: true, builds: true, approvals: true }
   prPolicy:
     ownPrs: { push: confirm, reply: confirm, merge: confirm }
-  escalations:
-    mode: runs-inbox
 ---
 
 Every five minutes, compare your open pull requests with the last check through your own forge CLI. Nothing new ends the check at once and costs no tokens.

@@ -26,6 +26,7 @@ import { ledElsewhere, onlyOthersWork } from "./change-place.ts"
 import { leaveOpen, takeBackUsed } from "./leave.ts"
 import { leaveStageFinding } from "./leave-stage-finding.ts"
 import { findingsNow } from "./missing.ts"
+import { partsShipped } from "./open-parts.ts"
 import { openReview } from "./open-review.ts"
 import { type Proven, prove } from "./proof.ts"
 import { provesWith } from "./prove-points.ts"
@@ -42,7 +43,7 @@ const prepares =
   }
 
 /** The names Verify can take; anything else before it is a mistake, said at once. */
-const FOR_VERIFY = /^(?:(?:check|point|finding|file|review):.+|\d+|page|environment)$/
+const FOR_VERIFY = /^(?:(?:check|point|finding|file|review|part):.+|\d+|page|environment)$/
 
 /** What `--leave` names in a factory's stages is settled here; Verify takes the rest. */
 const leavesInStage: Step = async (ctx, at) => {
@@ -148,6 +149,7 @@ const STEPS: readonly Step[] = [
   verifyBegins,
   ownStages(true),
   settles,
+  partsShipped,
   readsEarly,
   proves,
   leaves,

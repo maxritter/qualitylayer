@@ -61,6 +61,13 @@
     border-bottom-left-radius: 0;
     padding-inline: 8px;
   }
+  /* In Approve's place, behind Request changes, and no wider than the button. */
+  .review-header-actions > [data-lock="true"] {
+    order: 1;
+    padding-inline: 4px;
+    white-space: nowrap;
+    font-size: 13px;
+  }
   .review-approval-error {
     color: var(--ql-danger);
     font-size: 12px;

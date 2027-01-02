@@ -11,7 +11,7 @@ import type { DoneReply, MissingItem } from "./types.ts"
 
 const DONE = "qualitylayer done"
 
-const EACH_COMMENT =
+export const EACH_COMMENT =
   'Do what each comment asks and answer it: `qualitylayer comments resolve <id> --answer "<what changed>"`.'
 
 const EACH_POINT = `Show points with commands in one go, \`${DONE} --prove "<n>[,<n>]: <command>"\` as often as you need it, or with \`qualitylayer evidence shot <name> --url <address> --point <n>\`.`

@@ -1,6 +1,7 @@
 // `qualitylayer factory plan <ref>`: what a change to a factory newly allows, before it counts.
 
 import type { Loosening, Tightening } from "../../core/factory/allowed.ts"
+import { unknownFactory } from "../../core/factory/discovery.ts"
 import { type FactoryPlan, planFactory } from "../../core/factory/draft-plan.ts"
 import type { Ctx, Result } from "../../ctx.ts"
 import { bad } from "./factory-cli-shared.ts"
@@ -36,7 +37,7 @@ export async function handlePlan(ctx: Ctx, args: string[]): Promise<Result<unkno
   if (!named.ok) return named
   const { place, factory } = named.data
   const plan = await planFactory(ctx, place, factory)
-  if (!plan) return bad(`No factory is called ${ref}. \`qualitylayer factory list\` shows them.`)
+  if (!plan) return bad(await unknownFactory(ctx, place.root, factory))
   const { compared, files, valid, problems, digest, allows, needsWords } = plan
   const { looser, stricter, unjudged } = allows
   const next = nextOf(factory, plan)

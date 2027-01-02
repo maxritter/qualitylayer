@@ -75,4 +75,17 @@ test("a change says what no longer stops or checks a run, on every way through t
     asksMore: ["Run “Contract tests”"],
     unjudged: ["workers.reviewer.readOnly"],
   })
+
+  // One command more beside those it had is said once.
+  const withCommands = (commands: Record<string, string>) => ({
+    spec: { ...delivery.spec, commands },
+  })
+  const more = allowedBy(
+    withCommands({ test: "bun test" }),
+    withCommands({ test: "bun test", size: "wc -c app.ts" }),
+  )
+  expect([more.looser.map(({ because }) => because), more.unjudged]).toEqual([
+    ["Run `wc -c app.ts` on this computer"],
+    [],
+  ])
 })

@@ -49,11 +49,12 @@ function pointLine(row: ProofRow): string {
   return `${point}. ${shortTitle(title)}${mark}${open}`
 }
 
-/** The results where they differ: what all of them have in common is one line, and the Plan has their words. */
+/** The results, what all of them have in common said once above them. */
 function pointLines(rows: readonly ProofRow[]): string[] {
   const [mark = "", ...others] = new Set(rows.map(markOf))
   if (rows.length < 2 || mark === "" || others.length > 0) return rows.map(pointLine)
-  return [`All ${rows.length}${mark.replace(" · ", " ")}.`]
+  const titles = rows.map(({ point, title }) => `${point}. ${shortTitle(title)}`)
+  return [`All ${rows.length}${mark.replace(" · ", " ")}:`, "", ...titles]
 }
 
 /** Each picture with its name under it (`withoutPictures` takes both away). */

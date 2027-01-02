@@ -1,3 +1,4 @@
+import { didYouMean } from "../../core/factory/near-name.ts"
 import { resolveBoundRepo } from "../../core/paths.ts"
 import type { Said } from "../../core/run/person-asked.ts"
 import { boundSlug, sessionKey } from "../../core/task/binding.ts"
@@ -125,6 +126,21 @@ export function parseArgs(
   return { positional, flags }
 }
 
+/** The first option the command does not know, with the one that was probably meant; null without one. */
+export function unknownOption(
+  flags: Record<string, string | true>,
+  known: readonly string[],
+): string | null {
+  const names = Object.keys(flags).map((flag) => flag.split("=")[0] ?? "")
+  const name = names.find((each) => !known.includes(each))
+  return name === undefined
+    ? null
+    : `Unknown option --${name}.${didYouMean(
+        `--${name}`,
+        known.map((each) => `--${each}`),
+      )}`
+}
+
 /**
  * `parseArgs` that refuses what the command does not know: an unlisted flag, a value flag without its
  * value, a switch given one, or more than `max` words.
@@ -137,8 +153,10 @@ export function strictArgs(
   const { positional, flags } = parseArgs(args, known.values)
   const values: Record<string, string> = {}
   const on = new Set<string>()
-  const refused = err({ code: "bad_args", message: `usage: ${usage}` })
-  if (positional.length > (known.max ?? 1)) return refused
+  const unknown = unknownOption(flags, [...(known.switches ?? []), ...(known.values ?? [])])
+  const message = [unknown, `usage: ${usage}`].filter(Boolean).join(" ")
+  const refused = err({ code: "bad_args", message })
+  if (unknown !== null || positional.length > (known.max ?? 1)) return refused
   for (const [name, value] of Object.entries(flags)) {
     if (value === true && known.switches?.includes(name)) on.add(name)
     else if (value !== true && !value.startsWith("--")) values[name] = value

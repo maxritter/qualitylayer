@@ -33,10 +33,10 @@ export const runTotalDurationMs = ({ attempts }: Pick<FactoryRunRow, "attempts">
 
 export type Figures = {
   runs: number
-  /** Percent of the runs whose work never went back. */
-  firstTimeRight: number
-  /** Ways back per run. */
-  rounds: number
+  /** Percent of the finished runs whose work never went back; null until one finished. */
+  firstTimeRight: number | null
+  /** Ways back per finished run; null until one finished. */
+  rounds: number | null
   /** The median working time of a finished run; null until one finished. */
   medianMs: number | null
 }
@@ -44,17 +44,17 @@ export type Figures = {
 export function computeFigures(
   runs: readonly Pick<FactoryRunRow, "attempts" | "status">[],
 ): Figures {
-  const back = runs.map(({ attempts }) => roundsBack(attempts))
-  const right = runs.filter((run, index) => back[index] === 0 && run.status !== "failed").length
-  const took = runs
-    .filter((run) => run.status === "completed")
-    .map(runTotalDurationMs)
-    .filter((ms) => ms > 0)
-  const count = Math.max(1, runs.length)
+  const completed = runs.filter((run) => run.status === "completed")
+  const count = completed.length + runs.filter((run) => run.status === "failed").length
+  const right = completed.filter(({ attempts }) => roundsBack(attempts) === 0).length
+  const back = runs
+    .filter(({ status }) => status === "completed" || status === "failed")
+    .reduce((sum, { attempts }) => sum + roundsBack(attempts), 0)
+  const took = completed.map(runTotalDurationMs).filter((ms) => ms > 0)
   return {
     runs: runs.length,
-    firstTimeRight: Math.round((right / count) * 100),
-    rounds: Math.round((back.reduce((sum, n) => sum + n, 0) / count) * 10) / 10,
+    firstTimeRight: count === 0 ? null : Math.round((right / count) * 100),
+    rounds: count === 0 ? null : Math.round((back / count) * 10) / 10,
     medianMs: took.length > 0 ? median(took) : null,
   }
 }

@@ -789,7 +789,7 @@ window.FACTORIES = [
     "name": "The Parts",
     "surface": "verify",
     "kind": "stop",
-    "ask": "Every part has shipped. Close the large change.",
+    "ask": "Every part has shipped, or you dropped it. Close the large change.",
     "rows": [],
     "always": [],
     "back": [
@@ -1311,7 +1311,7 @@ window.FACTORIES = [
     "kind": "work",
     "ask": "For each finding, whether it holds.",
     "rows": [
-     "Try to disprove"
+     "Second look at the findings"
     ],
     "always": [],
     "back": [],

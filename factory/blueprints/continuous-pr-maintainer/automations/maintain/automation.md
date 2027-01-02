@@ -19,8 +19,6 @@ x-qualitylayer:
   prPolicy:
     ownPrs: { push: confirm, reply: confirm, merge: confirm }
     teammatePrs: { review: draft, push: never, merge: never }
-  escalations:
-    mode: runs-inbox
 ---
 
 At minute 13 of every hour (UTC), compare each open pull request's head, comments, build and approvals with the last check through your own forge CLI. Nothing new ends the check at once and costs no tokens. A change is reported as one run in this factory's Runs tab.

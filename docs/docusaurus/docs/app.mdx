@@ -77,7 +77,7 @@ Decide what to build next and hand it to an agent ([try the invoice example](htt
 </Steps>
 
 - **Up next** shows what starts next: one idea plans at a time on each computer. Reorder it, send cards back to Ideas, or pause new starts beside **With agents**.
-- **A question on a card** is the agent asking about an idea. Click an answer. With **Sort new ideas** on under **Filter** (off by default, uses agent time), an agent reads each idea you add: it asks, names the idea it repeats, or marks it ready.
+- **A question on a card** is the agent asking about an idea. Click an answer. With **Sort new ideas** on under **Filter** (shown once you chose a project; off by default, uses agent time), an agent reads each idea you add: it asks, names the idea it repeats, or marks it ready.
 - **from B-17** on an idea means an agent added it while it built that card. It waits for you to start it.
 - **Another [machine](machines.mdx)** starts from `origin/<branch>`. With unpushed commits here, push first or choose **Start from origin/&lt;branch&gt; anyway** (`--allow-origin-behind`).
 - **Ask agent** opens a Chat, for example "Split this request into ideas, in the order they depend on each other."
@@ -87,7 +87,7 @@ Decide what to build next and hand it to an agent ([try the invoice example](htt
 
 A wish too big for one change starts on the [Large change](factories/blueprints/large-change.mdx) factory. Your agent cuts it into parts on the Board and you approve one Plan. Each part then ships alone, with its own checks, final approval and pull request, also in another repository.
 
-A part starts once what it waits for is approved and committed in the same repository, or landed in another one. A part you changed after approving asks you again in its own Plan.
+A part starts once what it waits for is approved and committed in the same repository, or landed in another one. A part you changed after approving asks you again in its own Plan. Once every part has shipped, or you dropped the ones that have not, you close the large change.
 
 Choose a project beside the Board title, or stay on **All projects**. **Filter** narrows every lane to what needs you, what waits for another card, a label, an agent or a machine.
 

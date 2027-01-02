@@ -99,10 +99,20 @@ export async function checkLines(ctx: Ctx, task: Task, facts: StopFacts | null):
 
 /** The checks of those lines that passed, by name: a pull request lists the very ones 03-verify.md does. */
 export function passedLine(lines: readonly string[]): string {
-  const names = lines.flatMap((each) => {
-    const [, name = "", result] = /^- (.+?): (passed|nothing found|nothing new)\b/.exec(each) ?? []
-    if (result === undefined) return []
-    return [result === "passed" ? name : `the scan for ${name.toLowerCase()}`]
-  })
-  return names.length === 0 ? "" : `Passed: ${new Intl.ListFormat("en").format(names)}.`
+  const by = (said: RegExp) => {
+    const names = lines.flatMap((each) => {
+      const [, name = "", result = ""] =
+        /^- (.+?): (passed|nothing found|nothing new)\b/.exec(each) ?? []
+      // A name of ours reads as a word of the sentence; a command stays as it is typed.
+      return said.test(result)
+        ? [name.replace(/^[A-Z](?=[a-z])/, (first) => first.toLowerCase())]
+        : []
+    })
+    return names.length === 0 ? "" : new Intl.ListFormat("en").format(names)
+  }
+  const passed = by(/^passed/)
+  const clean = by(/^nothing/)
+  return [passed && `Passed: ${passed}.`, clean && `The scans found nothing new: ${clean}.`]
+    .filter(Boolean)
+    .join(" ")
 }

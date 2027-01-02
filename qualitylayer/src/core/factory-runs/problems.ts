@@ -38,8 +38,8 @@ function figuresOf(runs: readonly FactoryRunRow[]) {
   const { firstTimeRight, rounds, medianMs } = computeFigures(runs)
   return {
     runs: runs.length,
-    first_time_right: runs.length > 0 ? firstTimeRight : null,
-    rounds: runs.length > 0 ? rounds : null,
+    first_time_right: firstTimeRight,
+    rounds,
     minutes: medianMs === null ? null : Math.round(medianMs / 60_000),
   }
 }

@@ -27,11 +27,14 @@ function ApprovalStatus({
   saving,
   saved,
   error,
+  lock,
 }: {
   saving: boolean
   saved: boolean
   error: string | null
+  lock: string | null
 }) {
+  const words = approvalStatus(saving, saved, error) ?? lock
   return (
     <>
       <span
@@ -39,8 +42,10 @@ function ApprovalStatus({
         aria-live="polite"
         aria-atomic="true"
         className={error ? "review-approval-error" : "ir-muted"}
+        data-lock={error === null && lock !== null}
+        title={lock === null ? undefined : "You approve once every part has shipped or was dropped"}
       >
-        {approvalStatus(saving, saved, error)}
+        {words}
       </span>
       {error ? (
         <Popover>
@@ -69,6 +74,8 @@ export function ReviewApproval({ surface }: { surface: TaskSurfaceProps }) {
   const watchOnly = useWatchOnly()
   const working = saving || sending || surface.live.busy
   const disabled = working || saved || watchOnly
+  // Only a large change has one: parts of it that have not shipped (core/board/task-parts.ts).
+  const lock = saved ? null : (surface.task.gate?.locked ?? null)
   const requestChanges = (note?: string) => askForChanges(surface, note)
   const feedback = useFeedbackGuard(surface.task, surface.api, surface.reload, requestChanges)
   const waiting = waitingComments(surface.task)
@@ -84,7 +91,7 @@ export function ReviewApproval({ surface }: { surface: TaskSurfaceProps }) {
   }
   const approve = async (discarded = false) => {
     if (!discarded && !feedback.confirm()) return
-    if (disabled) return
+    if (disabled || lock !== null) return
     setSaving(true)
     setError(null)
     const outcome = await saveApproval(surface)
@@ -93,7 +100,7 @@ export function ReviewApproval({ surface }: { surface: TaskSurfaceProps }) {
     setSaving(false)
   }
   useMainShortcut({
-    disabled: disabled || feedback.open,
+    disabled: disabled || lock !== null || feedback.open,
     onClick: () => void approve(),
   })
   return (
@@ -109,7 +116,7 @@ export function ReviewApproval({ surface }: { surface: TaskSurfaceProps }) {
         reload={surface.reload}
       />
       {feedback.dialog(() => approve(true))}
-      <ApprovalStatus saving={saving} saved={saved} error={error} />
+      <ApprovalStatus saving={saving} saved={saved} error={error} lock={lock} />
       <WatchOnlyHint on={watchOnly}>
         <RequestChanges
           stage="the result"
@@ -120,12 +127,14 @@ export function ReviewApproval({ surface }: { surface: TaskSurfaceProps }) {
         />
       </WatchOnlyHint>
       {/* A plain Approve that never pushes (Max, 11 Nov): Create pull request comes after it. */}
-      <WatchOnlyHint on={watchOnly}>
-        <Button disabled={disabled} onClick={() => void approve()}>
-          <CheckIcon size={14} aria-hidden="true" />
-          {approvalLabel(saving, saved, error)}
-        </Button>
-      </WatchOnlyHint>
+      {lock === null ? (
+        <WatchOnlyHint on={watchOnly}>
+          <Button disabled={disabled} onClick={() => void approve()}>
+            <CheckIcon size={14} aria-hidden="true" />
+            {approvalLabel(saving, saved, error)}
+          </Button>
+        </WatchOnlyHint>
+      ) : null}
     </fieldset>
   )
 }

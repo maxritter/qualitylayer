@@ -1,6 +1,6 @@
 import { dirname } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { artifactAliasWrite, moveArtifactWithRecords } from "../records/record-aliases.ts"
+import { writeWithRecords } from "../records/page-write.ts"
 import { carryReceived } from "../share/received.ts"
 import { renameSharedArtifact } from "../share/records.ts"
 import { carryCanvas, carryFolderCanvases } from "./canvas-carry.ts"
@@ -63,14 +63,14 @@ async function writeFile(prepared: PreparedWrite, destination: string) {
       throw Error("The page changed meanwhile. Look at the latest version, then try again.")
     await ctx.fs.atomicWrite(destination, html)
   }
-  if (home.scope === "project") {
-    const owner = () => workspaceRecordOwner(ctx, home, file)
-    if (action === "rename") return moveArtifactWithRecords(ctx, await owner(), nextFile, current)
-    if (old !== null && nextFile === file)
-      return artifactAliasWrite(ctx, await owner(), { content: html, expected: current, write })
+  const to = action === "rename" ? nextFile : null
+  if (home.scope === "project" && old !== null && (to !== null || nextFile === file)) {
+    const owner = await workspaceRecordOwner(ctx, home, file)
+    const change = { content: html, expected: current, write }
+    if (await writeWithRecords(ctx, owner, to, change)) return
   }
   await write()
-  if (action === "rename") await ctx.fs.remove(path)
+  if (to !== null) await ctx.fs.remove(path)
 }
 
 async function commitArtifactWrite(prepared: PreparedWrite): Promise<Result<Mutated>> {

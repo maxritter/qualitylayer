@@ -345,6 +345,12 @@ test("a round under a new name joins the one it follows, and can be parted again
   const facts = listed.map(({ file: name, version, was }) => ({ name, version, was }))
   expect(facts).toContainEqual({ name: file("two"), version: 4, was: [file("first")] })
   expect(facts).toContainEqual({ name: file("one"), version: 1, was: undefined })
+  // The page that took the old name is used again, saved and renamed like any other.
+  await at.show("one", "Unrelated, better")
+  await at.command("restore", "one", { revision: "v1" })
+  await at.command("restore", "one", { undo: true })
+  await at.rename("one", "unrelated")
+  expect(await at.versions("unrelated")).toEqual(["v1 Unrelated", "v2 Unrelated, better"])
   // Renamed, and its old name used again: the undo finds its own.
   await at.rename("two", "three")
   await at.show("two", "Stranger")

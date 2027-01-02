@@ -3,15 +3,16 @@
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryAutomationDef, LocalAutomationRuntimeState } from "../../factory-contracts.ts"
 import { WorkflowStateBusy } from "../lock-busy.ts"
+import { notAllowed } from "./automation-allowed.ts"
 import { HeldBack } from "./automation-dispatch.ts"
-import { listensToGithub, otherAccount } from "./automation-events.ts"
+import { listensToGithub } from "./automation-events.ts"
+import { startForEvents } from "./automation-heard.ts"
 import { detectAutomationOverlap } from "./automation-overlap.ts"
 import {
   type Ending,
   forgeOf,
   reportsOnly,
   startDue,
-  startForEvents,
   startsRound,
   type Tick,
   type TickInput,
@@ -67,23 +68,15 @@ export async function tickAutomationOnce(ctx: Ctx, input: TickInput): Promise<Ti
   return ticked ?? { outcome: "suppressed-overlap", dispatched: 0, coalescedCount: 0 }
 }
 
-/** Why a switched-on automation does not run: its consent is for an earlier definition or another account, or another watcher is at work. */
-async function refusalOf(
+/** Whether another watcher at work keeps it from starting Tasks. */
+async function overlapOf(
   ctx: Ctx,
   input: TickInput,
-  local: LocalAutomationToggleRecord,
-  login: string | undefined,
-): Promise<"blocked-consent" | "suppressed-overlap" | null> {
-  if (local.consentedDefinitionDigest !== input.definitionDigest) return "blocked-consent"
-  if (startsRound(input) && !local.frozen) return "blocked-consent"
-  if (await otherAccount(ctx, input, login)) return "blocked-consent"
+  { overlapResolution }: LocalAutomationToggleRecord,
+): Promise<"suppressed-overlap" | null> {
   if (reportsOnly(input)) return null
-  const overlap = await detectAutomationOverlap(
-    ctx,
-    input.checkoutRoot,
-    input.automation,
-    local.overlapResolution,
-  )
+  const { checkoutRoot, automation } = input
+  const overlap = await detectAutomationOverlap(ctx, checkoutRoot, automation, overlapResolution)
   return overlap?.resolution === "keep-existing" ? "suppressed-overlap" : null
 }
 
@@ -93,18 +86,15 @@ function slotOf({ automation: def, spec }: TickInput, prev: StoredAutomationEntr
   if (!schedules) return null
   const { lastWatermarkUtcMs, waits } = prev
   const { missed, maxLatenessSeconds } = def
-  const slot = dueSlots({ schedules, lastWatermarkUtcMs, nowMs, missed, maxLatenessSeconds })
-  if (waits === undefined || missed === "skip") return slot
-  return slot.shouldFire
-    ? { ...slot, coalescedCount: slot.coalescedCount + 1 }
-    : { ...slot, shouldFire: true, dueSlotUtcMs: waits }
+  return dueSlots({ schedules, lastWatermarkUtcMs, nowMs, missed, maxLatenessSeconds, waits })
 }
 
 /** The stored entry once this tick's slot is dealt with, or `waits` for a change to be closed. */
 function entryAfter({ prev, slot, now }: Tick, waits?: number): StoredAutomationEntry {
   return {
     ...prev,
-    waits,
+    // While the clock is back, what waited goes on waiting.
+    waits: slot?.clockRollback ? prev.waits : waits,
     lastWatermarkUtcMs: slot?.clockRollback ? prev.lastWatermarkUtcMs : now,
     lastTickAt: now,
     // A time that waits is not missed; it counts once, when it starts.
@@ -230,11 +220,12 @@ async function tickAlone(ctx: Ctx, input: TickInput): Promise<TickResult> {
   const { ref, automation } = input
   const now = ctx.clock.now()
   const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automation.id)
-  if (!automation.enabledInDefinition || !local?.enabledLocally)
+  const barred = await notAllowed(ctx, input)
+  if (!automation.enabledInDefinition || !local || barred?.outcome === "paused")
     return { outcome: "paused", dispatched: 0, coalescedCount: 0 }
   const { enabledAt = 0 } = local
   const { prev, atWork } = await standing(ctx, input, now, enabledAt)
-  const refusal = await refusalOf(ctx, input, local, prev.events?.login)
+  const refusal = barred?.outcome ?? (await overlapOf(ctx, input, local))
   if (refusal !== null) {
     await writeSchedulerEntry(ctx, ref, automation.id, {
       ...prev,

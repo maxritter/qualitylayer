@@ -2,7 +2,9 @@
 
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryRef, RunNowResult } from "../../factory-contracts.ts"
+import { notAllowed } from "./automation-allowed.ts"
 import { type Dispatched, dispatchInboundAutomationTask, HeldBack } from "./automation-dispatch.ts"
+import { onlyListens, startMatching } from "./automation-heard.ts"
 import {
   type Ending,
   startDue,
@@ -12,11 +14,7 @@ import {
 } from "./automation-start.ts"
 import { aloneWith, standing } from "./automation-tick.ts"
 import { currentDefinition } from "./enabled-automations.ts"
-import {
-  type LocalAutomationToggleRecord,
-  readLocalAutomationRecord,
-  setLocalAutomationRecord,
-} from "./local-state.ts"
+import { readLocalAutomationRecord, setLocalAutomationRecord } from "./local-state.ts"
 import { dropLeftCopies, holdingCopies } from "./round-copies.ts"
 import { freeze } from "./round-frozen.ts"
 import { type StoredAutomationEntry, writeSchedulerEntry } from "./scheduler-state.ts"
@@ -33,21 +31,14 @@ const AT_WORK: RunNowResult = {
   why: "A round of this trigger is still at work. Ask again once it is over.",
 }
 
-/** Whether the trigger is on for exactly this definition, so a round of it needs no further yes. */
-export const isOnFor = (
-  local: LocalAutomationToggleRecord | null,
-  input: Pick<TickInput, "definitionDigest" | "spec">,
-): boolean =>
-  local?.enabledLocally === true &&
-  local.consentedDefinitionDigest === input.definitionDigest &&
-  (input.spec?.background !== true || local.frozen !== undefined)
+/** What lets it start: its switch, or the person's yes to this one, which `use` marks as used up. */
+type Leave = { isOn: boolean; use?: () => Promise<void> }
 
 /** The copy this one round runs in: the trigger's own, or one made for it alone. */
-async function copyFor(ctx: Ctx, input: TickInput) {
+async function copyFor(ctx: Ctx, input: TickInput, isOn: boolean) {
   const { ref, automation, checkoutRoot } = input
-  const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automation.id)
   if (!startsRound(input)) return undefined
-  if (isOnFor(local, input)) return local?.frozen
+  if (isOn) return (await readLocalAutomationRecord(ctx, ref, ref.factoryId, automation.id))?.frozen
   const trigger = { ref, checkoutRoot, automationId: automation.id }
   return holdingCopies(ctx, ref.projectId, async () => {
     const once = await freeze(ctx, trigger)
@@ -57,14 +48,14 @@ async function copyFor(ctx: Ctx, input: TickInput) {
 }
 
 const WHY_NOT = {
-  "no-op": ["nothing-open", "Nothing is open for it now."],
+  "no-op": ["nothing-open", "There is nothing for it to work on now."],
   paused: ["held-back", "It is held back for now."],
   "blocked-consent": ["failed", "The factory changed meanwhile. Ask again."],
 } as const
 
-function answerOf(ending: Ending, made: Dispatched | undefined): RunNowResult {
-  const run = made?.run ?? ending.run ?? null
-  if ((ending.dispatched ?? 0) > 0) return { started: true, run, state: "started" }
+/** One whose agent ran has started, whatever became of it: how it ended stands under Runs. */
+function answerOf(ending: Ending, run: string | null, hasBegun: boolean): RunNowResult {
+  if (hasBegun) return { started: true, run, state: "started" }
   const { outcome, lastError } = ending
   const [state, words] = Object.hasOwn(WHY_NOT, outcome)
     ? WHY_NOT[outcome as keyof typeof WHY_NOT]
@@ -85,15 +76,20 @@ const after = (
   prHeads: ending.heads ?? prev.prHeads,
 })
 
-async function startNow(ctx: Ctx, input: TickInput): Promise<RunNowResult> {
+async function startNow(ctx: Ctx, input: TickInput, leave: Leave): Promise<RunNowResult> {
   const now = ctx.clock.now()
   const { prev, atWork } = await standing(ctx, input, now, 0)
   if (atWork) return AT_WORK
   let made: Dispatched | undefined
+  let hasBegun = false
   const onDispatch: TickInput["onDispatch"] = async (event) => {
     made = await dispatchInboundAutomationTask(ctx, event)
   }
-  const ending = await copyFor(ctx, input)
+  const begun = async () => {
+    hasBegun = true
+    await leave.use?.()
+  }
+  const ending = await copyFor(ctx, input, leave.isOn)
     .then((frozen) => {
       const tick: Tick = {
         ctx,
@@ -103,8 +99,9 @@ async function startNow(ctx: Ctx, input: TickInput): Promise<RunNowResult> {
         slot: null,
         frozen,
         asked: true,
+        begun,
       }
-      return startDue(tick)
+      return onlyListens(input) ? startMatching(tick) : startDue(tick)
     })
     .catch(
       (error): Ending => ({
@@ -114,7 +111,7 @@ async function startNow(ctx: Ctx, input: TickInput): Promise<RunNowResult> {
     )
   await writeSchedulerEntry(ctx, input.ref, input.automation.id, after(prev, ending, now))
   await dropLeftCopies(ctx, input.ref.projectId)
-  return answerOf(ending, made)
+  return answerOf(ending, made?.run ?? ending.run ?? null, hasBegun)
 }
 
 /** The person's yes to one round of a trigger that is off. */
@@ -134,25 +131,23 @@ const notStarted = (why: string): RunNowResult => ({
 
 type Named = { ref: FactoryRef; checkoutRoot: string; automationId: string }
 
-/** Nobody else starts or looks meanwhile, so what allowed it is read again here, and a yes is used up once. */
+/** Nobody else starts or looks meanwhile, so what allows it is read again here. */
 async function startAllowed(ctx: Ctx, named: Named, yes: OnceYes | null): Promise<RunNowResult> {
   const { ref, checkoutRoot, automationId } = named
   const definition = await currentDefinition(ctx, { ref, automationId })
   if (!definition) return notStarted(NOT_RUNNABLE)
-  const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automationId)
   const input = { ref, checkoutRoot, ...definition }
-  if (!isOnFor(local, input) && yes?.digest !== input.definitionDigest)
-    return notStarted("It was switched off or its factory changed meanwhile. Ask again.")
-  if (yes?.since === undefined) return startNow(ctx, input)
-  const { askedAt, shownOnce } = local ?? {}
-  if ((askedAt ?? null) !== yes.since)
+  const barred = await notAllowed(ctx, input)
+  if (barred && yes?.digest !== input.definitionDigest)
+    return notStarted(`${barred.why} Ask for a new yes.`)
+  const isOn = barred === null
+  if (yes?.since === undefined) return startNow(ctx, input, { isOn })
+  const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automationId)
+  if ((local?.askedAt ?? null) !== yes.since)
     return notStarted("That yes already started a round. Ask for a new one.")
-  const keep = (used: Pick<LocalAutomationToggleRecord, "askedAt" | "shownOnce">) =>
-    setLocalAutomationRecord(ctx, ref, ref.factoryId, automationId, used)
-  await keep({ askedAt: ctx.clock.now(), shownOnce: undefined })
-  const result = await startNow(ctx, input)
-  if (!result.started) await keep({ askedAt, shownOnce })
-  return result
+  const used = { askedAt: ctx.clock.now(), shownOnce: undefined }
+  const use = () => setLocalAutomationRecord(ctx, ref, ref.factoryId, automationId, used)
+  return startNow(ctx, input, { isOn, use })
 }
 
 /** Starts one round now: of a trigger that is on, or with the person's yes to this one. */

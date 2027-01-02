@@ -1,10 +1,13 @@
 // `done` on a large change: it is finished once every part has shipped, or the person dropped the rest.
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { dropPart as dropFromBoard } from "../board/ledger-actions.ts"
+import { transact } from "../board/store.ts"
 import { partName, partsOfTask } from "../board/task-parts.ts"
 import type { BoardCard } from "../board/types.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 import { unknownIds } from "./leave.ts"
+import { leftNow } from "./left-open.ts"
 import { openComments, said } from "./missing.ts"
 import { EACH_COMMENT } from "./replies.ts"
 import type { Step } from "./review-steps.ts"
@@ -15,34 +18,45 @@ const STANDS: Partial<Record<BoardCard["state"], string>> = {
   scheduled: "it waits for its turn",
   active: "it is being built",
   "needs-you": "it waits for the person",
-  failed: "it could not start",
 }
 
-const openPart = ({ id, title, state }: BoardCard): MissingItem => ({
-  id: partName(id),
-  what: `${id} ${said(title)} has not shipped: ${STANDS[state] ?? state}`,
-  leave: true,
-})
+type Found = NonNullable<Awaited<ReturnType<typeof partsOfTask>>>
 
-/** What is left of the large change, and the command that waits for it: nothing here is built by this task. */
-function partsReply(
-  task: Task,
-  whole: string,
-  parts: MissingItem[],
-  asked: MissingItem[],
-): DoneReply {
+/** Why a part stays where it is until somebody moves it, and the command that does; null where it goes on. */
+function stuck({ id, state, error, dependsOn = [] }: BoardCard, gone: readonly string[]) {
+  if (state === "failed") {
+    const move = `qualitylayer board retry ${id}`
+    const why = error ? `: ${said(error)}` : ""
+    return { move, words: `it could not start${why}. Put that right, then \`${move}\`` }
+  }
+  const dropped = dependsOn.filter((each) => gone.includes(each))
+  if (dropped.length === 0 || (state !== "idea" && state !== "scheduled")) return null
+  const rest = dependsOn.filter((each) => !gone.includes(each)).join(",") || "none"
+  const move = `qualitylayer board depend ${id} --depends-on ${rest}`
+  return { move, words: `it waits for ${dropped.join(" and ")}, which was dropped. \`${move}\`` }
+}
+
+/** What is left of the large change, and what moves it on: nothing here is built by this task. */
+function partsReply(task: Task, { whole, open, gone }: Found, asked: MissingItem[]): DoneReply {
   const wait = "qualitylayer tasks --wait"
-  const one = parts.length === 1
+  const held = open.map((part) => ({ part, stuck: stuck(part, gone) }))
+  const first = held.find((each) => each.stuck !== null)?.stuck
+  const parts = held.map(({ part: { id, title, state }, stuck: why }) => ({
+    id: partName(id),
+    what: `${id} ${said(title)} has not shipped: ${why?.words ?? STANDS[state] ?? state}`,
+    leave: true as const,
+  }))
   const words = [
-    `${one ? "One part of this large change has" : `${parts.length} parts of this large change have`} not shipped, so it is not finished.`,
+    `${parts.length === 1 ? "One part of this large change has" : `${parts.length} parts of this large change have`} not shipped, so it is not finished.`,
     ...(asked.length > 0 ? [EACH_COMMENT] : []),
-    `Run \`${wait}\` in the background: it answers once a part needs somebody or ends. \`qualitylayer board show ${whole} --parts\` says where each stands and what comes next. Once all have shipped, run \`qualitylayer done\` again.`,
+    ...(first ? ["A part that cannot go on by itself names its command: run that first."] : []),
+    `Run \`${wait}\` in the background: it answers once a part needs somebody or ends. \`qualitylayer board show ${whole.id} --parts\` says where each stands and what comes next. Once all have shipped, run \`qualitylayer done\` again.`,
     'A part the person dropped: `qualitylayer done --leave "part:<id>" --why "<their reason>"`.',
   ]
   return {
     ...{ task: task.slug, kind: "missing", say: words.join(" ") },
     missing: [...asked, ...parts],
-    then_do: wait,
+    then_do: first?.move ?? wait,
   }
 }
 
@@ -59,8 +73,21 @@ async function dropPart(
   const part = open.find(({ id }) => partName(id) === name)
   if (part === undefined) return err({ code: "bad_args", message: unknownIds([name]) })
   const what = `The part “${part.title}” has not shipped`
-  await appendEvent(ctx, task, { event: "point_left", by: "agent", id: name, what, why })
-  return "dropped"
+  const dropped = await transact(ctx, { id: task.repoId }, async (db) => {
+    const card = db.cards.find(({ id }) => id === part.id)
+    if (!card) throw Error(unknownIds([name]))
+    await appendEvent(ctx, task, { event: "point_left", by: "agent", id: name, what, why })
+    dropFromBoard(db, card, why, ctx.clock.now())
+  })
+  return dropped.ok ? "dropped" : dropped
+}
+
+/** A part started again on the Board, or shipped after all, is not among what stays open any more. */
+async function takeBack(ctx: Ctx, task: Task, { parts }: Found): Promise<void> {
+  const left = await leftNow(ctx, task)
+  for (const { id } of parts)
+    if (left.has(partName(id)))
+      await appendEvent(ctx, task, { event: "left_over", id: partName(id) })
 }
 
 /** Before any check runs: while parts are built there is nothing of this task to check. */
@@ -68,7 +95,8 @@ export const partsShipped: Step = async (ctx, at) => {
   const { task } = at
   const openNow = async () => {
     const found = await partsOfTask(ctx, task)
-    return found?.open.length ? { whole: found.whole.id, open: found.open } : null
+    if (found) await takeBack(ctx, task, found)
+    return found?.open.length ? found : null
   }
   let now = await openNow()
   const { leave, ...rest } = at.options
@@ -79,5 +107,5 @@ export const partsShipped: Step = async (ctx, at) => {
   } else if (dropped !== null) return dropped
   if (now === null) return null
   const asked = await openComments(ctx, task)
-  return ok(partsReply(task, now.whole, now.open.map(openPart), asked))
+  return ok(partsReply(task, now, asked))
 }

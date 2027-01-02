@@ -1254,9 +1254,9 @@ window.FACTORIES = [
     "ask": "Verified findings with file, line, severity and disposition.",
     "rows": [
      "Security review",
-     "Security review, medium findings block",
+     "Strict security review",
      "Security audit",
-     "Security audit, medium findings block"
+     "Strict security audit"
     ],
     "always": [],
     "back": [

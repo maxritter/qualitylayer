@@ -16,21 +16,19 @@ import { timeWords } from "../../core/factory-runtime/schedule-words.ts"
 import { waitWords } from "../../core/factory-runtime/trigger-rows.ts"
 import { ownValue } from "../../core/own-value.ts"
 import { resolveRepo } from "../../core/paths.ts"
-import { personAsked } from "../../core/run/person-asked.ts"
 import { registerProject } from "../../core/task/store.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import type { LocalAutomationRuntimeState, TriggerRow } from "../../factory-contracts.ts"
 import { liveLock } from "../../server/lock.ts"
 import { repoAt } from "./factory-control-cmds.ts"
-import { askForRound } from "./factory-trigger-round.ts"
+import { askPerson } from "./factory-trigger-round.ts"
 import { runNow } from "./factory-trigger-run.ts"
-import { sayingIt } from "./factory-trigger-words.ts"
 import { strictArgs } from "./shared.ts"
 
 const bad = (message: string) => err({ code: "bad_args", message })
 
 export const TRIGGERS_USAGE =
-  'qualitylayer factory triggers [<ref>] | triggers on <ref> <id> --asked "<the person\'s words>" | triggers off <ref> <id> | triggers run <ref> <id> [--asked "<the person\'s words>"] | triggers try <ref> <id> [--event <file>] [--json]   (on shows first what a background factory does without asking and switches it on once the person said yes to that; for any other, the words name the trigger. run starts one round now: one that is on needs no words, one that is off needs the person\'s, and stays off. try is a dry run and changes nothing)'
+  'qualitylayer factory triggers [<ref>] | triggers on <ref> <id> --asked "<the person\'s words>" | triggers off <ref> <id> | triggers run <ref> <id> [--asked "<the person\'s words>"] | triggers try <ref> <id> [--event <file>] [--json]   (on shows first what a background factory does without asking and switches it on once the person said yes to that; for any other, a plain sentence that names the trigger is enough, else ask the person once. run starts one round now: one that is on needs no words, one that is off needs the person\'s, and stays off. try is a dry run and changes nothing)'
 
 const NOT_RUNNING = "QualityLayer is not running, so none runs now: qualitylayer app ensure"
 
@@ -145,20 +143,10 @@ async function tryTrigger(named: Named): Promise<Result<unknown>> {
 
 /** From then on it works without anyone, so an agent switches it on only with the person's own words. */
 async function triggerOn(named: Named): Promise<Result<unknown>> {
-  const { ctx, place, id, asked } = named
+  const { ctx, place, asked } = named
   const loaded = await withTrigger(named)
-  const { ref, spec } = loaded
-  if (spec.background) {
-    const reply = await askForRound(ctx, { ...loaded, checkoutRoot: place.root }, asked)
-    return reply ?? switchTo(named, true, loaded)
-  }
-  const alone = Object.keys(spec.automations).length === 1
-  const allowed = await personAsked(ctx, {
-    quote: asked,
-    what: "switches a trigger on",
-    says: sayingIt("on", { id, factoryId: ref.factoryId, alone }),
-  })
-  return allowed.ok ? switchTo(named, true, loaded) : allowed
+  const reply = await askPerson(ctx, { ...loaded, checkoutRoot: place.root }, asked, "on")
+  return reply ?? switchTo(named, true, loaded)
 }
 
 async function switchTo(

@@ -1,5 +1,4 @@
-// What a due automation starts: a report under Runs, a round, one task, or one per changed pull request or
-// event.
+// What a due automation starts: a report under Runs, a round, one task, or one per changed pull request.
 
 import type { Ctx } from "../../ctx.ts"
 import type {
@@ -9,12 +8,12 @@ import type {
   LocalAutomationRuntimeState,
 } from "../../factory-contracts.ts"
 import { pidDomain, procStart } from "../process-info.ts"
+import { notAllowed } from "./automation-allowed.ts"
 import { collectDeltas } from "./automation-deltas.ts"
 import {
   dispatchInboundAutomationTask,
   type InboundDispatchCallback,
 } from "./automation-dispatch.ts"
-import { newEvents, noteSpent, noteStart } from "./automation-events.ts"
 import { onlyReports } from "./automation-overlap.ts"
 import { executeRunLog, type HeadlessRunner } from "./automation-runs.ts"
 import type { DueSlots } from "./due-slots.ts"
@@ -22,7 +21,6 @@ import { consentEnded } from "./enabled-automations.ts"
 import type { ForgeKind } from "./forge-command.ts"
 import type { fetchForgePrDelta, PrDeltaItem } from "./forge-pr-delta.ts"
 import { githubEventOf } from "./github-event-names.ts"
-import { aroundIssues, type GithubEvent } from "./github-events.ts"
 import type { FrozenCopy } from "./local-state-shape.ts"
 import { sha256Text } from "./pin-record.ts"
 import { claimPrEffect, updatePrEffectState } from "./pr-effect-ledger.ts"
@@ -70,6 +68,11 @@ export type Tick = {
   frozen?: FrozenCopy
   /** The person asked for one now: whatever is open counts, also what an earlier one took up. */
   asked?: true
+  /**
+   * Called at the one moment that counts: the agent's process, the Task or the round is there. Only then
+   * is an event spent and a yes to one round used up.
+   */
+  begun?: () => Promise<void>
 }
 
 /** A trigger on a background factory starts a round, whatever its dispatch mode says. */
@@ -88,8 +91,14 @@ export function forgeOf({ automation: def, spec }: TickInput): ForgeKind | undef
   return watches ? (spec?.pr?.forge ?? "github") : undefined
 }
 
-const isTimed = ({ automation }: TickInput): boolean =>
+export const isTimed = ({ automation }: TickInput): boolean =>
   automation.triggers.some(({ schedule }) => schedule !== undefined)
+
+/** Why nothing more starts, asked again before each start: the person may switch it off at any moment. */
+export const barred = async ({ ctx, input, asked }: Tick): Promise<Ending | null> => {
+  const why = asked ? null : await notAllowed(ctx, input, true)
+  return why && { outcome: why.outcome }
+}
 
 /** Claims an item's effect across all sources; null when another one has it already. */
 async function claimItem(
@@ -118,12 +127,14 @@ type Dispatch = (
   >,
 ) => Promise<unknown>
 
-const dispatcherOf = ({ ctx, input, slot }: Tick): Dispatch => {
+export const dispatcherOf = ({ ctx, input, slot, begun }: Tick): Dispatch => {
   const onDispatch = input.onDispatch ?? ((event) => dispatchInboundAutomationTask(ctx, event))
   const { ref, automation, checkoutRoot, definitionDigest } = input
   const coalescedCount = slot?.coalescedCount ?? 0
-  return (event) =>
-    onDispatch({ ref, automation, checkoutRoot, definitionDigest, coalescedCount, ...event })
+  return async (event) => {
+    await onDispatch({ ref, automation, checkoutRoot, definitionDigest, coalescedCount, ...event })
+    await begun?.()
+  }
 }
 
 /** One task per changed pull request that no other source has taken. */
@@ -136,6 +147,9 @@ async function dispatchItems(
   const dispatch = dispatcherOf(tick)
   let dispatched = 0
   for (const item of items) {
+    // Without new cursors the others come up again once it is on.
+    const stop = await barred(tick)
+    if (stop) return { ...stop, dispatched }
     const key = await claimItem(tick, item, heads)
     if (key === null) continue
     await updatePrEffectState(ctx, input.ref.projectId, key, "sending")
@@ -160,34 +174,29 @@ const markReport = (ctx: Ctx, { ref, automation }: TickInput, report?: ProcessAt
   changeSchedulerEntry(ctx, ref, automation.id, (kept) => ({ ...kept, report }))
 
 /**
- * One report under Runs: `reported` when it was written. `read` is called once an agent starts on it, and
- * from then on it is spent: one that failed is not written again every minute, only at its next time.
+ * One report under Runs: `reported` when it was written. Once an agent works on it, what it reads is spent:
+ * one that failed is not written again every minute, only at its next time.
  */
-async function reportUnderRuns(
-  { ctx, input, slot }: Tick,
+export async function reportUnderRuns(
+  { ctx, input, slot, begun }: Tick,
   items: PrDeltaItem[],
   envelope: string,
   reported: Ending,
-  read: () => Promise<void> = async () => {},
 ): Promise<Ending> {
   const { pid } = process
-  let wasRead = false
   await markReport(ctx, input, { pid, procStart: procStart(pid), pidDomain: pidDomain() })
   try {
-    const { status, title, runId } = await executeRunLog(ctx, input, items, envelope, async () => {
-      wasRead = true
-      await read()
-    })
+    const { status, title, runId, ran } = await executeRunLog(ctx, input, items, envelope, begun)
     if (status !== "paused" && status !== "failed") return { ...reported, run: runId }
-    const heads = wasRead && slot === null ? reported.heads : undefined
-    return { outcome: status, lastError: title, run: runId, heads }
+    const heads = ran && slot === null ? reported.heads : undefined
+    return { outcome: status, lastError: title, run: ran ? runId : undefined, heads }
   } finally {
     await markReport(ctx, input)
   }
 }
 
 /** One round for whatever is new; nothing new starts nothing and asks no model. */
-async function roundOf(
+export async function roundOf(
   tick: Tick,
   again: boolean,
   { started, ...event }: Parameters<Dispatch>[0] & { started: Ending },
@@ -218,12 +227,16 @@ type Changes = {
   forge: ForgeKind | undefined
 }
 
+export const askedKey = ({ input, now }: Tick): string => `asked:${input.automation.id}:${now}`
+
 /** Starts what the changes call for: a report under Runs, a round, one task, or one per change. */
 async function startFor(tick: Tick, { items, heads, forge }: Changes): Promise<Ending> {
   const { input, now, prev, slot, asked } = tick
+  const stop = await barred(tick)
+  if (stop) return stop
   const coalescedCount = slot?.coalescedCount ?? 0
   const eventKey = asked
-    ? `asked:${input.automation.id}:${now}`
+    ? askedKey(tick)
     : `cron:${input.automation.id}:${slot?.dueSlotUtcMs ?? now}`
   const untrustedEnvelope = wrapUntrustedInboundEvent({ eventKey, items, coalescedCount })
   const started: Ending = {
@@ -253,62 +266,4 @@ export async function startDue(tick: Tick): Promise<Ending> {
   return forge && items.length === 0
     ? { outcome: "no-op", heads }
     : startFor(tick, { items, heads, forge })
-}
-
-const started = (ending: Ending): boolean => (ending.dispatched ?? 0) > 0
-
-/** One report or one round for all of them. */
-async function startOnce(
-  tick: Tick,
-  eventKey: string,
-  events: readonly GithubEvent[],
-): Promise<Ending> {
-  const { ctx, input } = tick
-  const factsOf = (pull: boolean) =>
-    events.filter((each) => each.pull === pull).map(({ facts }) => facts)
-  // A round may act on the pull requests under `items`.
-  const heard = { items: factsOf(true), events: factsOf(false) }
-  const ending: Ending = { outcome: "dispatched", dispatched: 1 }
-  if (reportsOnly(input)) {
-    const around = await aroundIssues(ctx, input.checkoutRoot, events)
-    const all = wrapUntrustedInboundEvent({ ...heard, ...around })
-    return reportUnderRuns(tick, [], all, ending, () => noteSpent(ctx, input))
-  }
-  const envelope = wrapUntrustedInboundEvent(heard)
-  return roundOf(tick, true, {
-    eventKey,
-    untrustedEnvelope: envelope,
-    changes: envelope,
-    started: ending,
-  })
-}
-
-/** Starts for events under one key. One that did not work out is settled by the next look. */
-async function startHeard(
-  { ctx, input }: Tick,
-  events: readonly GithubEvent[],
-  start: (eventKey: string) => Promise<Ending>,
-): Promise<Ending> {
-  const eventKey = events.map(({ key }) => key).join(", ")
-  await noteStart(ctx, input, eventKey, events)
-  const ending = await start(eventKey)
-  if (started(ending) || ending.outcome === "no-op") await noteSpent(ctx, input)
-  return ending
-}
-
-/** What is new on GitHub starts one round or one report, or a task for each event; null: nothing is. */
-export async function startForEvents(tick: Tick): Promise<Ending | null> {
-  const { ctx, input, prev } = tick
-  const fresh = await newEvents(ctx, input, prev.events)
-  if (fresh.length === 0) return null
-  if (startsRound(input) || reportsOnly(input))
-    return startHeard(tick, fresh, (eventKey) => startOnce(tick, eventKey, fresh))
-  const ending: Ending = { outcome: "dispatched", dispatched: fresh.length }
-  for (const event of fresh)
-    await startHeard(tick, [event], async (eventKey) => {
-      const untrustedEnvelope = wrapUntrustedInboundEvent(event.facts)
-      await dispatcherOf(tick)({ eventKey, title: event.title, untrustedEnvelope })
-      return ending
-    })
-  return ending
 }

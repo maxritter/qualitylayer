@@ -2,6 +2,7 @@ import { linkedTask, workflowState } from "../core/board/progress.ts"
 import { headSha } from "../core/git/repo.ts"
 import { resolveRepo } from "../core/paths.ts"
 import { landingState } from "../core/ship/landing.ts"
+import { readPullRequestRecord } from "../core/ship/pr-record.ts"
 import { type Ctx, err, ok } from "../ctx.ts"
 import { registeredProjects } from "./api-projects.ts"
 import type { RemoteStatusData } from "./board-remote.ts"
@@ -39,8 +40,14 @@ async function landingFacts(ctx: Ctx, task: FoundTask) {
       landing = await landingState(ctx, task)
     }
   }
+  // A squashed branch is on no base: the commit its pull request became is.
+  const merged = (await readPullRequestRecord(ctx, task))?.mergeCommit
   const shippedCommit =
-    landing?.tip ?? landing?.approvedHead ?? (await headSha(ctx, task.repoRoot)) ?? undefined
+    merged ??
+    landing?.tip ??
+    landing?.approvedHead ??
+    (await headSha(ctx, task.repoRoot)) ??
+    undefined
   return { landed: landing?.state === "landed", shippedCommit }
 }
 

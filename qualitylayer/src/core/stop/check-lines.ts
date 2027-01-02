@@ -101,12 +101,12 @@ export async function checkLines(ctx: Ctx, task: Task, facts: StopFacts | null):
 export function passedLine(lines: readonly string[]): string {
   const by = (said: RegExp) => {
     const names = lines.flatMap((each) => {
-      const [, name = "", result = ""] =
-        /^- (.+?): (passed|nothing found|nothing new)\b/.exec(each) ?? []
+      const line = /^- (.+?): (passed|nothing found|nothing new)\b(.*in place of)?/.exec(each)
+      const [, name = "", result = "", instead] = line ?? []
+      if (!said.test(result)) return []
       // A name of ours reads as a word of the sentence; a command stays as it is typed.
-      return said.test(result)
-        ? [name.replace(/^[A-Z](?=[a-z])/, (first) => first.toLowerCase())]
-        : []
+      const word = name.replace(/^[A-Z](?=[a-z])/, (first) => first.toLowerCase())
+      return [instead ? `${name} (read by another agent)` : word]
     })
     return names.length === 0 ? "" : new Intl.ListFormat("en").format(names)
   }

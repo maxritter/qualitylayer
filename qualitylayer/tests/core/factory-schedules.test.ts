@@ -49,6 +49,15 @@ test("schedules follow the factory's clock: a skipped time comes at the next mom
   expect(
     dueSlots({ ...slept, missed, lastWatermarkUtcMs: now, nowMs: now - 2 * HOUR }),
   ).toMatchObject({ shouldFire: false, clockRollback: true })
+  // One that waited for a change to be closed starts late, but no later than its file allows.
+  const waited = { schedules: { crons: ["0 7 * * 1"], timezone: "UTC" }, missed, nowMs: now }
+  const waits = now - 25 * HOUR
+  expect(dueSlots({ ...waited, lastWatermarkUtcMs: now - 1, waits })).toMatchObject({
+    ...{ shouldFire: true, dueSlotUtcMs: waits, coalescedCount: 0 },
+  })
+  expect(
+    dueSlots({ ...waited, lastWatermarkUtcMs: now - 1, waits, maxLatenessSeconds: 120 }),
+  ).toMatchObject({ shouldFire: false, expiredSkipped: 1 })
 
   // Ten days, and most of a year: a rare schedule is still caught up, and a busy one counts its last week.
   const longSleep = (crons: string[], last: string, until: string) => {
@@ -82,6 +91,9 @@ test("schedules follow the factory's clock: a skipped time comes at the next mom
     ["13 * * * *", "UTC", "Hourly at :13, UTC"],
     ["*/5 * * * *", "Europe/Berlin", "Every 5 minutes"],
     ["0 9 1 * 5", "Europe/Berlin", "0 9 1 * 5, Berlin time"],
+    // Both of these are due every day.
+    ["0 9 1-31 * 1", "UTC", "0 9 1-31 * 1, UTC"],
+    ["0 9 1 * 0-6", "UTC", "0 9 1 * 0-6, UTC"],
   ] as const)
     expect(scheduleWords(cron, zone)).toBe(words)
 })

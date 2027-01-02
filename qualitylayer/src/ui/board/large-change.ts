@@ -1,6 +1,6 @@
 // The parts of a large change as its card shows them: where each stands, and what it waits for.
 
-import { dependency, unmet } from "../../core/board/search.ts"
+import { counts, dependency, unmet } from "../../core/board/search.ts"
 import type { BoardCard, BoardState } from "../../core/board/types.ts"
 import { cardStatus } from "./presentation.ts"
 
@@ -19,7 +19,7 @@ export function rowOnly(board: Cards, card: BoardCard) {
 
 const closed = ({ state }: BoardCard) => state === "idea" || state === "scheduled"
 
-export type PartMark = "shipped" | "work" | "you" | "failed" | "waits" | "next"
+export type PartMark = "shipped" | "work" | "you" | "failed" | "waits" | "next" | "dropped"
 
 const MARKS: Partial<Record<BoardCard["state"], PartMark>> = {
   shipped: "shipped",
@@ -39,10 +39,17 @@ function waitWords(board: BoardState, part: BoardCard): string | undefined {
 }
 
 export function partRow(board: BoardState, part: BoardCard): { mark: PartMark; words: string } {
+  if (!counts(part)) return { mark: "dropped", words: `Dropped: ${part.dropped}` }
   const waits = waitWords(board, part)
   if (waits) return { mark: "waits", words: waits }
   const landed = part.state === "shipped" && part.landed === true
   return { mark: MARKS[part.state] ?? "next", words: landed ? "Merged" : cardStatus(part) }
+}
+
+/** How many of the parts the large change counts have shipped. */
+export function shippedOf(cards: BoardCard[]) {
+  const counted = cards.filter(counts)
+  return { shipped: counted.filter(({ state }) => state === "shipped").length, of: counted.length }
 }
 
 /** The name of a repository, from its project id or as the part says it. */

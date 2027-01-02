@@ -68,6 +68,8 @@ export type HeadlessRunner = (input: {
   signal: AbortSignal
   prompt: string
   items: readonly PrDeltaItem[]
+  /** Called once its agent's process runs, and not when none was found or could start. */
+  started: () => Promise<void>
 }) => Promise<TickResponse>
 
 /** The agents a tick can run on, first installed first. Each only reads, in a worktree of its own. */
@@ -136,7 +138,7 @@ function reportIn(answer: string): TickResponse {
 }
 
 export function localHeadlessRunner(ctx: Ctx): HeadlessRunner {
-  return async ({ cwd, signal, prompt }) => {
+  return async ({ cwd, signal, prompt, started }) => {
     const found = await tickAgent(ctx)
     if (!found) throw Error("This automation needs Codex or Claude Code on this computer.")
     const { args, env } = TICK_AGENTS[found.agent]
@@ -148,7 +150,11 @@ export function localHeadlessRunner(ctx: Ctx): HeadlessRunner {
       stderr: "ignore",
       signal,
     })
-    const [code, answer] = await Promise.all([proc.exited, new Response(proc.stdout).text()])
+    const [code, answer] = await Promise.all([
+      proc.exited,
+      new Response(proc.stdout).text(),
+      started(),
+    ])
     if (code !== 0) throw Error(`${AGENT_NAMES[found.agent]} exited with code ${code}`)
     return reportIn(answer)
   }
@@ -168,7 +174,10 @@ async function isolatedTick(
   ctx: Ctx,
   root: string,
   run: HeadlessRunner,
-  { prompt, items, timeout }: { prompt: string; items: PrDeltaItem[]; timeout: number },
+  {
+    timeout,
+    ...given
+  }: Omit<Parameters<HeadlessRunner>[0], "cwd" | "signal"> & { timeout: number },
 ) {
   const cwd = await mkdtemp(join(tmpdir(), "ql-tick-"))
   let added = false
@@ -183,14 +192,13 @@ async function isolatedTick(
     if (result.code !== 0) throw Error("Cannot create isolated worktree")
     added = true
     const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        controller.abort()
-        reject(Error("Automation timed out"))
-      }, timeout)
+      timer = setTimeout(() => reject(Error("Automation timed out")), timeout)
     })
-    return await Promise.race([run({ cwd, signal: controller.signal, prompt, items }), deadline])
+    return await Promise.race([run({ cwd, signal: controller.signal, ...given }), deadline])
   } finally {
     clearTimeout(timer)
+    // Whatever ended it, its agent works no further.
+    controller.abort()
     if (added) await ctx.git.run(root, ["worktree", "remove", "--force", cwd], { fresh: true })
     await rm(cwd, { recursive: true, force: true })
   }
@@ -280,14 +288,22 @@ function askQuestions(
   }
 }
 
-/** Runs the agent and keeps its report; `begins` is called right before the agent starts. */
+/**
+ * Runs the agent and keeps its report; `begun` is called once its process runs. A try without an agent
+ * leaves no run: it may come again every minute, and its trigger says why.
+ */
 export async function executeRunLog(
   ctx: Ctx,
   input: RunLogInput,
   items: PrDeltaItem[],
   envelope: string,
-  begins: () => Promise<void> = async () => {},
+  begun?: () => Promise<void>,
 ) {
+  let ran = false
+  const started = async () => {
+    ran = true
+    await begun?.()
+  }
   let page: string | undefined
   const def = input.automation
   const asked: Asked = { escalations: [], denied: [] }
@@ -304,12 +320,9 @@ export async function executeRunLog(
         envelope,
       ].join("\n")
       const timeout = Math.min(600, Math.max(1, def.timeoutSeconds ?? 300)) * 1000
-      const work = input.runner ?? localHeadlessRunner(ctx)
-      const runner: HeadlessRunner = async (given) => {
-        await begins()
-        return work(given)
-      }
-      const result = await isolatedTick(ctx, input.checkoutRoot, runner, { prompt, items, timeout })
+      const runner = input.runner ?? localHeadlessRunner(ctx)
+      const given = { prompt, items, timeout, started }
+      const result = await isolatedTick(ctx, input.checkoutRoot, runner, given)
       record.title = result.summary.slice(0, 2000)
       askAboutMoves(def, items, result.actions ?? [], asked)
       askQuestions(items, result.escalations ?? [], asked)
@@ -321,6 +334,6 @@ export async function executeRunLog(
     record.title = error instanceof Error ? error.message.slice(0, 300) : "Automation failed"
   }
   record.updatedAt = ctx.clock.now()
-  await saveReport(ctx, record, page)
-  return record
+  if (ran) await saveReport(ctx, record, page)
+  return { ...record, ran }
 }

@@ -4,6 +4,7 @@
 import {
   Check,
   CircleAlert,
+  CircleSlash,
   Clock3,
   GitPullRequest,
   LoaderCircle,
@@ -19,7 +20,7 @@ import { AgentMark } from "../kit/marks/AgentMark.tsx"
 import { useProjectLooks } from "../sidebar/look-context.tsx"
 import { ProjectTile } from "../sidebar/ProjectTile.tsx"
 import { projectFacts } from "../sidebar/project-model.ts"
-import { type PartMark, partRow, repositoryName } from "./large-change.ts"
+import { type PartMark, partRow, repositoryName, shippedOf } from "./large-change.ts"
 
 const ICONS: Record<PartMark, LucideIcon> = {
   shipped: Check,
@@ -28,6 +29,7 @@ const ICONS: Record<PartMark, LucideIcon> = {
   failed: CircleAlert,
   waits: LockKeyhole,
   next: Clock3,
+  dropped: CircleSlash,
 }
 
 export type Parts = { board: BoardState; cards: BoardCard[]; open: (part: BoardCard) => void }
@@ -53,10 +55,10 @@ export function PartOfChip({ id }: { id?: string }) {
 }
 
 export function PartsCount({ cards }: Pick<Parts, "cards">) {
-  const shipped = cards.filter(({ state }) => state === "shipped").length
+  const { shipped, of } = shippedOf(cards)
   return (
-    <span className="bb-slice" title={`${shipped} of ${cards.length} parts shipped`}>
-      {shipped} of {cards.length}
+    <span className="bb-slice" title={`${shipped} of ${of} parts shipped`}>
+      {shipped} of {of}
     </span>
   )
 }

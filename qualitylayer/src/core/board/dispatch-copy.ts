@@ -31,7 +31,7 @@ export async function provisionPart(
   try {
     // Known first: a factory the part names is read from the checkout registered for it.
     await registerProject(ctx, copy)
-    return await provision(ctx, copy, card, db, true)
+    return await provision(ctx, copy, card, db, claim.key)
   } catch (cause) {
     await dropCopy(ctx, start.place, copy)
     // The next attempt makes another copy.

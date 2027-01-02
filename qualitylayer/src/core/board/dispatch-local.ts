@@ -112,7 +112,7 @@ export async function prepareLocal(
   await save()
   const made = part
     ? await provisionPart(ctx, repo, { db, card, claim })
-    : await provision(ctx, place, card, db, !!before?.key)
+    : await provision(ctx, place, card, db, key)
   const task = covered ? await coverPlan(ctx, made, plan.task) : made
   if (await isTaken(ctx, task, key)) {
     card.state = "active"

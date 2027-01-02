@@ -1,11 +1,12 @@
 // The parts of a large change on the page of its own task: the cards the Board keeps, and in one line how far
 // they are or which one waits for the person.
 
+import { counts } from "../../../core/board/search.ts"
 import type { BoardCard, BoardState } from "../../../core/board/types.ts"
 import { STOPPED_LABEL } from "../../../core/run/contracts.ts"
 import type { TaskDetail } from "../../api.ts"
 import { useBoard } from "../../board/api.ts"
-import { partsOf, repositoryName } from "../../board/large-change.ts"
+import { partsOf, repositoryName, shippedOf } from "../../board/large-change.ts"
 
 export type LargeChange = { board: BoardState; cards: BoardCard[] }
 
@@ -32,7 +33,9 @@ const ASKS: Record<string, string | undefined> = {
 
 /** The first part that waits for the person, with what it wants of them. */
 export function partThatAsks({ cards }: LargeChange) {
-  const at = cards.findIndex(({ state }) => state === "needs-you" || state === "failed")
+  const at = cards.findIndex(
+    (part) => counts(part) && (part.state === "needs-you" || part.state === "failed"),
+  )
   const part = cards[at]
   if (!part) return null
   const wants = part.state === "failed" ? "could not start" : ASKS[part.status ?? ""]
@@ -40,6 +43,6 @@ export function partThatAsks({ cards }: LargeChange) {
 }
 
 export function shippedCount({ cards }: LargeChange) {
-  const shipped = cards.filter(({ state }) => state === "shipped").length
-  return { words: `${shipped} of ${cards.length} shipped`, all: shipped === cards.length }
+  const { shipped, of } = shippedOf(cards)
+  return { words: `${shipped} of ${of} shipped`, all: shipped === of }
 }

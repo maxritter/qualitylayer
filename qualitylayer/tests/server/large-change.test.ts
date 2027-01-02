@@ -6,13 +6,16 @@ import { doneCmd } from "../../src/cli/commands/done.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { changeBoard } from "../../src/core/board/actions.ts"
 import { addIdeas, readIdeas } from "../../src/core/board/ideas-file.ts"
-import { transact } from "../../src/core/board/store.ts"
+import { readLedger, transact } from "../../src/core/board/store.ts"
+import type { BoardCard } from "../../src/core/board/types.ts"
+import { leftOpen } from "../../src/core/done/left-open.ts"
 import { resolveTaskAttention } from "../../src/core/interaction-shell/attention.ts"
 import { liveRow, shellStatus } from "../../src/core/interaction-shell/status.ts"
-import { patchReadme } from "../../src/core/task/store.ts"
+import { createTask, patchReadme } from "../../src/core/task/store.ts"
 import { taskDetail } from "../../src/server/api-detail.ts"
 import { postGate } from "../../src/server/api-gates.ts"
 import { taskSummary } from "../../src/server/api-summary.ts"
+import { partRow } from "../../src/ui/board/large-change.ts"
 import { type World, world } from "../helpers/lastingWorld.ts"
 import {
   approve,
@@ -67,11 +70,6 @@ test("a large change reaches its final approval only once each part shipped or w
   await changeBoard(w.ctx, w.repo, { op: "link-task", ref: id }, { name: "You" })
   await addIdeas(w.ctx, w.repo, readIdeas(PARTS), { name: "codex" })
   await approve(w, slug)
-  const ship = (part: string, state: "shipped" | "scheduled") =>
-    transact(w.ctx, w.repo, async (db) => {
-      for (const card of db.cards) if (card.id === part) card.state = state
-      db.revision++
-    })
 
   // The very proof that opened the approval before: any command that passes.
   const proven = ["--prove", "1: true", "--prove", "2: true"]
@@ -84,11 +82,31 @@ test("a large change reaches its final approval only once each part shipped or w
     say: expect.stringContaining("qualitylayer board show B-1 --parts"),
     then_do: "qualitylayer tasks --wait",
   })
-  await ship("B-2", "shipped")
+  // A part that never got as far as a task has nothing to wait for: the reply says what moves it.
+  const card = (part: string, patch: Partial<BoardCard>) =>
+    transact(w.ctx, w.repo, async (db) => {
+      for (const each of db.cards) if (each.id === part) Object.assign(each, patch)
+      db.revision++
+    })
+  await card("B-2", { state: "failed", error: "Enable this agent in Settings." })
+  expect(unwrap(await doneCmd(w.ctx, proven))).toMatchObject({
+    missing: [{ what: expect.stringContaining("Enable this agent in Settings.") }, {}],
+    then_do: "qualitylayer board retry B-2",
+  })
+  await card("B-2", { state: "shipped" })
+  await card("B-3", { state: "scheduled" })
   await draw(await w.load(slug), "parts", HTML("The new bank"))
   const dropped = ["--leave", "part:B-3", "--why", "You said the old bank stays."]
   const left = JSON.stringify(unwrap(await doneCmd(w.ctx, dropped)))
   expect(left).not.toContain("part:B-3")
+  // It left the queue, and its row says why.
+  const board = await readLedger(w.ctx, w.repo)
+  const gone = board.cards.find(({ id }) => id === "B-3") as BoardCard
+  expect(gone.state).toBe("idea")
+  expect(partRow(board, gone)).toEqual({
+    mark: "dropped",
+    words: "Dropped: You said the old bank stays.",
+  })
   const said = JSON.stringify(unwrap(await doneCmd(w.ctx, proven)))
   const open = unwrap(await taskDetail(w.ctx, id))
   expect([open.verifyMode, open.gate?.locked, said]).toEqual([
@@ -97,11 +115,19 @@ test("a large change reaches its final approval only once each part shipped or w
     expect.stringContaining("The part “Write to both” has not shipped"),
   ])
 
-  // A part that is open again holds the approval, in the App as on the record.
-  await ship("B-2", "scheduled")
+  // A part that is open again holds the approval, in the App as on the record, before the Board knows of it;
+  // so does one the person wants after all, and it is not among what was left out any more.
+  const reopened = await createTask(w.ctx, w.repo, "Speak to it")
+  await patchReadme(w.ctx, reopened, { stage: "implement" })
+  await card("B-2", { state: "shipped", task: `${w.repo.id}~${reopened.slug}` })
   const locked = "Waits for 1 part to ship"
   const { gate } = unwrap(await taskDetail(w.ctx, id))
   expect(gate?.locked).toBe(locked)
   const sent = await postGate(w.ctx, id, { decision: "approved", gateId: gate?.id })
   expect(!sent.ok && sent.error.message).toContain(locked)
+  await changeBoard(w.ctx, w.repo, { op: "start", id: "B-3" }, { name: "You" })
+  expect(unwrap(await doneCmd(w.ctx, proven))).toMatchObject({
+    missing: [{ id: "part:B-2" }, { id: "part:B-3" }],
+  })
+  expect(await leftOpen(w.ctx, await w.load(slug))).toEqual([])
 })

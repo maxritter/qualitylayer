@@ -3,7 +3,7 @@
 
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryAutomationDef } from "../../factory-contracts.ts"
-import { ghJson } from "../gh-json.ts"
+import { type GhPage, ghJson, ghPage } from "../gh-json.ts"
 import { checkOf, type GhCheck } from "../ship/pr-record.ts"
 import { clipText } from "../task/items-helpers.ts"
 import { filteredBy, type GithubEventName, githubEventOf, loginOf } from "./github-event-names.ts"
@@ -27,6 +27,10 @@ export type GithubEvent = {
   facts: Record<string, unknown>
   /** It is about a pull request, which a round may then act on. */
   pull: boolean
+  /** The issue or pull request it is about; empty for a push, which is about its branch. */
+  about: string
+  /** Whether it still holds: the issue is open and has the label. */
+  holds: boolean
 }
 
 /** What a look read of one source: `newest` is the time of its latest entry, whoever it is by. */
@@ -41,6 +45,7 @@ type Look = {
   /** What the trigger's filter names. */
   named: readonly string[]
   read: (args: readonly string[]) => Promise<unknown>
+  page: (path: string) => Promise<GhPage>
   place: Place
   people: readonly string[]
   /** The newest entry an earlier look read there; undefined for the first look. */
@@ -49,7 +54,7 @@ type Look = {
 
 const BODY_MAX = 20_000
 const PAGE = 100
-/** Label changes looked back over: 1,000. */
+/** Changes of one list looked back over: 1,000. */
 const PAGES_MAX = 10
 
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "")
@@ -73,18 +78,25 @@ type IssueEvent = {
     body?: string | null
     html_url?: string
     pull_request?: unknown
+    state?: string
+    labels?: { name?: string }[]
   }
 }
 
-/** Back to where the last look ended; the first one reads the newest alone. */
-async function issueEvents({ read, place, newestOf }: Look, source: string): Promise<IssueEvent[]> {
-  const found: IssueEvent[] = []
-  for (let page = 1; page <= PAGES_MAX; page++) {
-    const path = `repos/${place.slug}/issues/events?per_page=${PAGE}&page=${page}`
-    const rows = rowsOf<IssueEvent>(await read(["api", path]))
-    found.push(...rows)
-    const since = (newestOf(source) ?? timeOf(found[0]?.created_at)) - OVERLAP_MS
-    if (rows.length < PAGE || timeOf(rows.at(-1)?.created_at) < since) break
+/** A list, the newest first, back to where the last look at it ended; the first one reads the newest alone. */
+async function rowsBack<T>(
+  { page, newestOf }: Look,
+  source: string,
+  path: string,
+  at: (row: T | undefined) => number,
+): Promise<T[]> {
+  const found: T[] = []
+  let next: string | undefined = path
+  for (let pages = 0; next !== undefined && pages < PAGES_MAX; pages++) {
+    const answer: GhPage = await page(next)
+    found.push(...rowsOf<T>(answer.rows))
+    const since = (newestOf(source) ?? at(found[0])) - OVERLAP_MS
+    next = at(found.at(-1)) < since ? undefined : answer.next
   }
   return found
 }
@@ -94,7 +106,8 @@ async function labeled(look: Look): Promise<Found[]> {
   const wanted = (name: string) => labels.length === 0 || labels.includes(name.toLowerCase())
   const { slug } = look.place
   const source = `label ${slug}`
-  const rows = await issueEvents(look, source)
+  const path = `repos/${slug}/issues/events?per_page=${PAGE}`
+  const rows = await rowsBack<IssueEvent>(look, source, path, (row) => timeOf(row?.created_at))
   const events = rows.flatMap(({ id, event, actor, created_at, label, issue }) => {
     const name = textOf(label?.name)
     const counts = event === "labeled" && issue !== undefined && !issue.pull_request && wanted(name)
@@ -115,6 +128,8 @@ async function labeled(look: Look): Promise<Found[]> {
           url: textOf(issue.html_url),
         },
         pull: false,
+        about: String(issue.number),
+        holds: issue.state === "open" && (issue.labels ?? []).some((each) => each.name === name),
       },
     ]
   })
@@ -132,14 +147,15 @@ type Push = {
 }
 const CHANGES = ["push", "force_push", "pr_merge", "merge_queue_merge"]
 
-function pushed({ read, place, people, named }: Look): Promise<Found[]> {
+function pushed(look: Look): Promise<Found[]> {
+  const { place, people, named } = look
   const { slug, main } = place
   const branches = named.length > 0 ? named : [main]
   const changesOf = async (branch: string): Promise<Found> => {
     const source = `push ${slug} ${branch}`
     const ref = encodeURIComponent(`refs/heads/${branch}`)
     const path = `repos/${slug}/activity?ref=${ref}&per_page=${PAGE}`
-    const rows = rowsOf<Push>(await read(["api", path]))
+    const rows = await rowsBack<Push>(look, source, path, (row) => timeOf(row?.timestamp))
     const events = rows
       .filter((row) => CHANGES.includes(row.activity_type) && isOneOf(people, row.actor))
       .map(({ id, actor, before, after, timestamp, activity_type }): GithubEvent => {
@@ -157,6 +173,8 @@ function pushed({ read, place, people, named }: Look): Promise<Found[]> {
             by: actor?.login,
           },
           pull: false,
+          about: "",
+          holds: true,
         }
       })
     return { source, events, newest: latestOf(rows.map((row) => timeOf(row.timestamp))) }
@@ -208,6 +226,8 @@ async function checksFailed({ read, place, people }: Look): Promise<Found[]> {
           failedChecks: failed.map((c) => checkOf(c).name),
         },
         pull: true,
+        about: name,
+        holds: true,
       },
     ]
   })
@@ -293,9 +313,10 @@ export async function readGithubEvents(
       const event = githubEventOf(trigger)
       const named = filteredBy(trigger)
       if (event === null || named === null) return []
-      const read = (args: readonly string[]) =>
-        ghJson(ctx, place.cwd, args, `events of ${place.slug}`)
-      return [READERS[event]({ ...look, people, read, place, named })]
+      const what = `events of ${place.slug}`
+      const read = (args: readonly string[]) => ghJson(ctx, place.cwd, args, what)
+      const page = (path: string) => ghPage(ctx, place.cwd, path, what)
+      return [READERS[event]({ ...look, people, read, page, place, named })]
     }),
   )
   const sources = new Map<string, Found>()

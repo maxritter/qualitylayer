@@ -29,7 +29,12 @@ rules:
       - pattern-either:
           - pattern: exec($CMD, ...)
           - pattern: execSync($CMD, ...)
-          - pattern: $CP.exec($CMD, ...)
+          # `/…/.exec(text)` of a regular expression runs nothing.
+          - patterns:
+              - pattern: $CP.exec($CMD, ...)
+              - metavariable-regex:
+                  metavariable: $CP
+                  regex: ^(cp|shell|(.*\.)?(child|childProcess|child_process))$
           - pattern: $CP.execSync($CMD, ...)
           - pattern: "spawn($CMD, ..., {..., shell: true, ...})"
   - id: ql.js.request-to-sql

@@ -9,11 +9,11 @@ import { boardStartOf } from "../../src/core/board/card-session.ts"
 import { dispatchBoard, type Launcher } from "../../src/core/board/dispatch.ts"
 import { addIdeas, readIdeas } from "../../src/core/board/ideas-file.ts"
 import { linkedTask } from "../../src/core/board/progress.ts"
-import { readLedger } from "../../src/core/board/store.ts"
+import { readLedger, transact } from "../../src/core/board/store.ts"
 import type { BoardAction } from "../../src/core/board/types.ts"
 import type { RunRecord } from "../../src/core/run/contracts.ts"
 import { createRun, updateRun } from "../../src/core/run/registry.ts"
-import { appendEvent, patchReadme, registerProject } from "../../src/core/task/store.ts"
+import { appendEvent, createTask, patchReadme, registerProject } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { type Repo, type World, world } from "../helpers/lastingWorld.ts"
 
@@ -191,6 +191,11 @@ test("a part waits for code that is not here yet, and builds in a checkout that 
   await Promise.all(roots.map((root) => registerProject(web.ctx, { ...web.ref, root })))
   const { paths } = await Bun.file(join(w.home, "projects", web.ref.id, "project.json")).json()
   expect(paths.toSorted()).toEqual(roots.toSorted())
+  // Another Board had a card of the same number and title there. Its work shipped; this part's did not.
+  const theirs = { id: "B-4", start: "board:other~B-4:1" }
+  const other = await createTask(web.ctx, web.ref, "Show it", { title: "Show it", board: theirs })
+  await patchReadme(web.ctx, other, { stage: "shipped" })
+  await web.commit("their part")
 
   const approve = await approvedWhole(
     app,
@@ -206,6 +211,7 @@ test("a part waits for code that is not here yet, and builds in a checkout that 
   const page = await card(app, "B-4")
   expect(page.state).toBe("active")
   expect(page.task).toStartWith(`${web.ref.id}~`)
+  expect(page.task).not.toBe(`${web.ref.id}~${other.slug}`)
 
   // The bank part was merged on the host; the host cannot be reached, so nothing here holds it.
   const bank = await linkedTask(app.ctx, app.ref, (await card(app, "B-2")).task ?? "")
@@ -249,4 +255,46 @@ test("a part waits for code that is not here yet, and builds in a checkout that 
   await Bun.write(join(shown.runtimeDir, "session.json"), JSON.stringify(session))
   await dispatchBoard(app.ctx, app.ref, launch)
   expect(await card(app, "B-4")).toMatchObject({ stage: "implement" })
+}, 60_000)
+
+test("a part starts only from a commit that holds what another computer shipped", async () => {
+  const w = await world({ offline: true })
+  worlds.push(w)
+  const app = await w.repo("app")
+  const hub = join(w.root, "hub.git")
+  await app.git("init", "-q", "--bare", hub)
+  await app.git("remote", "add", "origin", hub)
+  await app.git("push", "-q", "origin", "main")
+  // The other computer built the bank part on a branch of its own, and only it has the commit.
+  await app.git("switch", "-q", "-c", "bank")
+  await app.write({ "bank.ts": "export {}\n" })
+  const shippedCommit = await app.commit("bank")
+  await app.git("switch", "-q", "main")
+
+  const approve = await approvedWhole(
+    app,
+    "- { id: bank, title: Speak to the new bank, partOf: B-1 }\n- { title: Write to both, after: bank, partOf: B-1 }",
+  )
+  await approve()
+  await transact(app.ctx, app.ref, async (db) => {
+    const bank = db.cards.find(({ id }) => id === "B-2")
+    const there = { machine: "mini", repoId: "app-0123456789ab", checkout: "/build/app" }
+    const remote = { ...there, task: "app-0123456789ab~bank", branch: "main", shippedCommit }
+    Object.assign(bank ?? {}, { state: "shipped", remote: { ...remote, landed: true } })
+    db.revision++
+  })
+  const { launch } = launcher(app)
+  await dispatchBoard(app.ctx, app.ref, launch)
+  expect(await card(app, "B-3")).toMatchObject({
+    state: "scheduled",
+    status: "Waits for Speak to the new bank on origin/main",
+  })
+
+  // Squashed into main on the host: the main here stays behind, and its branch is gone.
+  const tree = `${shippedCommit}^{tree}`
+  const squashed = (await app.git("commit-tree", tree, "-p", "main", "-m", "bank (#1)")).trim()
+  await app.git("push", "-q", "origin", `${squashed}:refs/heads/main`)
+  await dispatchBoard(app.ctx, app.ref, launch)
+  const both = await linkedTask(app.ctx, app.ref, (await card(app, "B-3")).task ?? "")
+  expect(await readdir(both?.repoRoot ?? "")).toContain("bank.ts")
 }, 60_000)

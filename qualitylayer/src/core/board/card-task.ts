@@ -50,13 +50,10 @@ export async function coverPlan(ctx: Ctx, task: Task, whole: Task): Promise<Task
   return { ...task, gateMode: "verify-only" }
 }
 
-/** The task an earlier attempt already made for this card, before its start was recorded. */
-async function taskMadeForCard(ctx: Ctx, repo: RepoRef, card: BoardCard) {
-  for (const task of await listTasks(ctx, repo)) {
-    const fm = await readmeFrontmatter(ctx, task)
-    if (fm.board_card === card.id && fm.gate_mode !== undefined && task.title === card.title)
-      return task
-  }
+/** The task this very start already made, before the Board knew of it. Another Board may have the same card. */
+async function taskMadeBy(ctx: Ctx, repo: RepoRef, start: string) {
+  for (const task of await listTasks(ctx, repo))
+    if ((await readmeFrontmatter(ctx, task)).board_start === start) return task
   return null
 }
 
@@ -65,7 +62,7 @@ export async function provision(
   repo: RepoRef,
   card: BoardCard,
   db: Ledger,
-  recover = false,
+  start: string,
 ): Promise<Task> {
   const slug = card.task?.split("~")[1]
   if (slug) {
@@ -73,7 +70,7 @@ export async function provision(
     if (!task) throw Error("The linked task is unavailable in this checkout.")
     return pinBoardGates(ctx, task)
   }
-  const reused = recover ? await taskMadeForCard(ctx, repo, card) : null
+  const reused = await taskMadeBy(ctx, repo, start)
   if (reused) {
     attachTask(card, reused)
     return reused
@@ -84,7 +81,7 @@ export async function provision(
     title: card.title,
     answers: "app",
     approvals: "app",
-    board: { id: card.id },
+    board: { id: card.id, start },
     ...(factorySelection ? { factory: factorySelection } : {}),
     ...(factoryRun ? { factoryRun } : {}),
   })

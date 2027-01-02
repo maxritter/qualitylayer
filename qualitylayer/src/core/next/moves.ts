@@ -128,7 +128,7 @@ function openMoves(state: MoveState): Move[] {
 
 const ASK_APPROVAL: Move = {
   command: "qualitylayer gate open plan",
-  does: "once the agreement is written: ask the person to approve it",
+  does: "once the agreement is written: ask the person to approve it, or record it where this task needs no approval",
   by: "agent",
 }
 

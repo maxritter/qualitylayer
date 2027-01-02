@@ -40,6 +40,8 @@ export type BoardCard = {
   repository?: string
   /** The large change this card is a part of. */
   partOf?: string
+  /** Why the person dropped this part: the large change is finished without it. */
+  dropped?: string
   /** What sorting asks the person about the idea; `answer` once they said. */
   question?: CardQuestion
   /** A card that may be the same idea. */

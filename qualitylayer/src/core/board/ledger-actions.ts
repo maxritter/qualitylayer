@@ -42,13 +42,29 @@ function archive(db: Ledger, c: BoardCard) {
   c.state = "archived"
 }
 
-function withdraw(_db: Ledger, c: BoardCard) {
-  if (c.state !== "scheduled") throw Error("Only upcoming starts can return to Ideas.")
+function toIdeas(c: BoardCard) {
   delete c.task
   delete c.stage
   delete c.status
   delete c.remote
+  delete c.error
   c.state = "idea"
+}
+
+function withdraw(_db: Ledger, c: BoardCard) {
+  if (c.state !== "scheduled") throw Error("Only upcoming starts can return to Ideas.")
+  toIdeas(c)
+}
+
+/** The person dropped a part of a large change: one that has not started leaves the queue. */
+export function dropPart(db: Ledger, c: BoardCard, why: string, at: number) {
+  c.dropped = why
+  const queued = c.state === "scheduled" || c.state === "failed"
+  if (queued && !db.claims[c.id]?.attempted) {
+    toIdeas(c)
+    delete db.claims[c.id]
+  }
+  record(db, "QualityLayer", `Dropped ${c.id} · ${c.title}`, at, c)
 }
 
 function schedule(db: Ledger, c: BoardCard, a: BoardAction) {
@@ -57,6 +73,7 @@ function schedule(db: Ledger, c: BoardCard, a: BoardAction) {
     throw Error("Open the linked task to check its existing session before retrying.")
   c.state = "scheduled"
   delete c.error
+  delete c.dropped
 }
 
 function rank(_db: Ledger, c: BoardCard, a: BoardAction) {

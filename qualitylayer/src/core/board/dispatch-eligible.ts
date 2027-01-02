@@ -1,7 +1,7 @@
 import type { Ctx } from "../../ctx.ts"
 import type { RepoRef } from "../paths.ts"
 import { landingState } from "../ship/landing.ts"
-import { partStart } from "./dispatch-from.ts"
+import { partStart, shippedCommitOf } from "./dispatch-from.ts"
 import { isPart, planOfPart } from "./dispatch-parts.ts"
 import { linkedTask } from "./progress.ts"
 import type { Ledger } from "./store.ts"
@@ -24,13 +24,14 @@ async function isRemoteParentLanded(
   dependentBranch?: string,
 ): Promise<boolean> {
   if (remote.landed === true) return true
-  if (!remote.shippedCommit || !/^[0-9a-f]{7,64}$/i.test(remote.shippedCommit)) return false
+  const shipped = shippedCommitOf(remote)
+  if (shipped === null) return false
   const branch = dependentBranch ?? remote.branch
   await ctx.git.run(repo.root, ["fetch", "origin", "--", branch]).catch(() => {})
   const ancestor = await ctx.git.run(repo.root, [
     "merge-base",
     "--is-ancestor",
-    remote.shippedCommit,
+    shipped,
     `origin/${branch}`,
   ])
   return ancestor.code === 0

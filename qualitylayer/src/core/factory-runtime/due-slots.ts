@@ -122,6 +122,7 @@ function oneCatchUp(freshSlots: readonly number[]): FiredSlots {
  * - A clock that went back starts nothing a second time.
  * - Slots older than `maxLatenessSeconds` are dropped.
  * - Of several missed ones at most one starts when `missed === "coalesce"`.
+ * - One that waited for a change to be closed (`waits`) is a missed one like any other.
  */
 export function dueSlots(input: {
   schedules: Schedules
@@ -129,20 +130,21 @@ export function dueSlots(input: {
   nowMs: number
   missed: "coalesce" | "skip"
   maxLatenessSeconds?: number
+  waits?: number
 }): DueSlots {
-  const { schedules, lastWatermarkUtcMs, nowMs } = input
+  const { schedules, lastWatermarkUtcMs, nowMs, missed, waits } = input
   if (nowMs < lastWatermarkUtcMs)
     return noFire(nextSlot(schedules, lastWatermarkUtcMs), { clockRollback: true })
   const nextRunAt = nextSlot(schedules, nowMs)
+  const waiting = waits === undefined || missed === "skip" ? [] : [waits]
   const { freshSlots, expiredSkipped } = filterFreshSlots(
-    slotsSince(schedules, lastWatermarkUtcMs, nowMs),
+    [...waiting, ...slotsSince(schedules, lastWatermarkUtcMs, nowMs)],
     nowMs,
     input.maxLatenessSeconds,
   )
   if (freshSlots.length === 0) return noFire(nextRunAt, { expiredSkipped })
 
-  const fired =
-    input.missed === "skip" ? currentSlotOnly(freshSlots, nowMs) : oneCatchUp(freshSlots)
+  const fired = missed === "skip" ? currentSlotOnly(freshSlots, nowMs) : oneCatchUp(freshSlots)
   return {
     ...fired,
     expiredSkipped: expiredSkipped + fired.expiredSkipped,

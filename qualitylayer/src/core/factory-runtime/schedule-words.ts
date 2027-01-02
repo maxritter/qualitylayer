@@ -47,6 +47,8 @@ function weekdayWords(days: readonly number[]): string | null {
 
 /** Its days in words; null when there are too many or both kinds of day count. */
 function dayWords(cron: ParsedCron): string | null {
+  // Two named kinds of day add up, however many days either of them names (cron.ts).
+  if (!cron.domWildcard && !cron.dowWildcard) return null
   const [dates, months] = [[...cron.daysOfMonth], [...cron.months]]
   const everyMonth = months.length === 12
   if (dates.length === 31 && !everyMonth) return null

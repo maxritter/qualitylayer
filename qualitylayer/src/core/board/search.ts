@@ -20,6 +20,10 @@ function landedElsewhere(card: BoardCard, parent: BoardCard) {
   return parent.landed === true || parent.remote?.landed === true
 }
 
+/** Whether the large change still counts this part: one put away or dropped is over, unless it shipped. */
+export const counts = ({ state, dropped }: BoardCard) =>
+  state === "shipped" || (state !== "archived" && dropped === undefined)
+
 /** Two labels are the same whatever their case. */
 export const hasLabel = ({ label }: Pick<BoardCard, "label">, wanted: string) =>
   label?.toLowerCase() === wanted.trim().toLowerCase()

@@ -65,7 +65,7 @@ x-qualitylayer:
       blocking: { severities: [critical, high] }
     security-strict:
       kind: security
-      label: Security review, medium findings block
+      label: Strict security review
       mode: always
       when: { param: blockOnMedium, is: true }
       worker: security-reviewer
@@ -83,7 +83,7 @@ x-qualitylayer:
       blocking: { severities: [critical, high] }
     audit-strict:
       kind: security
-      label: Security audit, medium findings block
+      label: Strict security audit
       mode: always
       when: { param: blockOnMedium, is: true }
       worker: auditor

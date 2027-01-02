@@ -3,6 +3,7 @@
 
 import { CheckIcon, NetworkIcon, UserRoundIcon } from "lucide-react"
 import type { ReactElement } from "react"
+import { counts } from "../../../core/board/search.ts"
 import type { BoardCard } from "../../../core/board/types.ts"
 import type { TaskDetail } from "../../api.ts"
 import { PartRows } from "../../board/PartRows.tsx"
@@ -52,7 +53,7 @@ function PartsPage({ task, whole }: { task: TaskDetail; whole: LargeChange }): R
           </div>
         </div>
         <section className="parts-list">
-          <h3>{all ? "What people can do now" : "Parts"}</h3>
+          <h3>{all && whole.cards.every(counts) ? "What people can do now" : "Parts"}</h3>
           <PartRows full parts={{ ...whole, open }} />
         </section>
       </div>

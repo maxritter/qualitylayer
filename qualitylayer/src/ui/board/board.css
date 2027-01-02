@@ -1284,7 +1284,7 @@ button.bb-line:hover,
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.bb-part:is([data-mark="waits"], [data-mark="next"]) button {
+.bb-part:is([data-mark="waits"], [data-mark="next"], [data-mark="dropped"]) button {
   color: var(--ql-text-muted);
 }
 .bb-part :is(button, a):is(:hover, :focus-visible) {

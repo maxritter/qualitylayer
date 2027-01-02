@@ -11,16 +11,13 @@ import type {
 } from "../../factory-contracts.ts"
 import { given } from "../factory/document-values.ts"
 import { ownValue } from "../own-value.ts"
-import { isOther, noteGithub, startsByLogin } from "./automation-events.ts"
+import { notAllowed } from "./automation-allowed.ts"
+import { noteGithub, startsByLogin } from "./automation-events.ts"
 import { detectAutomationOverlap, onlyReports } from "./automation-overlap.ts"
 import { readAutomationRuns } from "./automation-runs.ts"
 import { nextSlot, schedulesOf } from "./due-slots.ts"
 import { signedInLogin } from "./github-events.ts"
-import {
-  type LocalAutomationToggleRecord,
-  readLocalAutomationRecord,
-  setLocalAutomationRecord,
-} from "./local-state.ts"
+import { readLocalAutomationRecord, setLocalAutomationRecord } from "./local-state.ts"
 import type { FrozenCopy } from "./local-state-shape.ts"
 import { openChange } from "./open-change.ts"
 import { dropLeftCopies, holdingCopies } from "./round-copies.ts"
@@ -61,21 +58,6 @@ function whenOf(ctx: Ctx, auto: FactoryAutomationDef, { spec, enabled, login }: 
   }
 }
 
-/** Why the person's yes no longer covers what would run now; null while it does, or while it is off. */
-function staleWords(
-  local: LocalAutomationToggleRecord | null,
-  { spec, definitionDigest }: Pick<FactoryAtCheckout, "definitionDigest" | "spec">,
-  { login, atYes }: { login: Login; atYes: string | undefined },
-): string | null {
-  if (!local?.enabledLocally) return null
-  if (isOther(login, atYes))
-    return `gh is signed in as ${login} now, and your yes was for what ${atYes} does.`
-  const covered =
-    local.consentedDefinitionDigest === definitionDigest &&
-    (spec.background !== true || local.frozen !== undefined)
-  return covered ? null : "The factory changed since your yes."
-}
-
 function countersOf(stored: StoredAutomationEntry | undefined, stale: string | null) {
   const errors = [stale, stored?.events?.error, stored?.lastError].filter(Boolean)
   return {
@@ -107,8 +89,10 @@ export async function listAutomationRuntimeStates(
     const login = startsByLogin({ automation: auto })
       ? await signedInLogin(ctx, checkoutRoot, true)
       : undefined
-    const atYes = stored?.events?.login
-    const stale = staleWords(local, { spec, definitionDigest }, { login, atYes })
+    const trigger = { ref, checkoutRoot, spec, definitionDigest, automation: auto }
+    const barred = await notAllowed(ctx, trigger, true)
+    // The person's yes no longer covers what would run now.
+    const stale = barred?.outcome === "blocked-consent" ? barred.why : null
     const consent = {
       enabledLocally: local?.enabledLocally === true,
       consentedDefinitionDigest: local?.consentedDefinitionDigest ?? null,

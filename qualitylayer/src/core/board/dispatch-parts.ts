@@ -80,6 +80,10 @@ export const planOfPart = (ctx: Ctx, repo: RepoRef, board: Parts, part: BoardCar
 export const coversPart = (plan: WholePlan | "open" | null, part: BoardCard): plan is WholePlan =>
   plan !== null && plan !== "open" && plan.covered.parts[part.id] === scopeOf(part)
 
+/** Covered now and not before, and not dropped since. */
+const isNew = ({ id, state, dropped }: BoardCard, covered: Covered, before?: Covered) =>
+  state === "idea" && dropped === undefined && covered.parts[id] && !before?.parts[id]
+
 /**
  * An approval seen for the first time is kept with the Board and queues the parts it covers, in one save;
  * one returned to Ideas later stays there.
@@ -92,7 +96,7 @@ export async function queueApproved(ctx: Ctx, repo: RepoRef, db: Ledger): Promis
     if (plan === null || plan === "open" || plan.covered === before) continue
     const now = ctx.clock.now()
     for (const part of db.cards)
-      if (part.state === "idea" && plan.covered.parts[part.id] && !before?.parts[part.id]) {
+      if (isNew(part, plan.covered, before)) {
         part.state = "scheduled"
         part.updated = now
         db.claims[part.id] = { root: repo.root, key: "", agent: part.agent }

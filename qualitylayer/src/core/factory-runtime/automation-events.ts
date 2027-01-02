@@ -4,7 +4,7 @@
 import type { Ctx } from "../../ctx.ts"
 import { watchedRepositories } from "./automation-deltas.ts"
 import type { TickInput } from "./automation-start.ts"
-import { githubEventOf, loginOf } from "./github-event-names.ts"
+import { githubEventOf } from "./github-event-names.ts"
 import {
   type Found,
   type GithubEvent,
@@ -35,14 +35,18 @@ const change = (
     events: changed(kept.events ?? NONE),
   }))
 
-/** What GitHub shows now, and the account whose events count when the file names nobody. */
-async function look(ctx: Ctx, input: TickInput, { login: kept, sources }: EventMemory) {
+/** What GitHub shows since then, and the account whose events count when the file names nobody. */
+async function look(
+  ctx: Ctx,
+  input: TickInput,
+  kept: string | undefined,
+  newestOf: (source: string) => number | undefined,
+) {
   const { automation, checkoutRoot } = input
   const login = startsByLogin(input) ? (kept ?? (await signedInLogin(ctx, checkoutRoot))) : null
   const watched = await watchedRepositories(ctx, input)
   const places = await Promise.all(watched.map(({ cwd, slug }) => placeOnGithub(ctx, cwd, slug)))
   const people = automation.from ?? (login === null ? [] : [login])
-  const newestOf = (source: string) => sources[source]?.newest
   const found = await readGithubEvents(ctx, {
     triggers: automation.triggers,
     places,
@@ -74,8 +78,9 @@ function caughtUp(kept: SourceMemory | undefined, found: Found): SourceMemory {
 function dealtWith({ starting, ...kept }: EventMemory): EventMemory {
   const sources = { ...kept.sources }
   for (const { source, name, mark } of starting?.events ?? []) {
-    const { newest = 0, seen = {} } = sources[source] ?? {}
-    sources[source] = { newest, seen: { ...seen, [name]: mark } }
+    const known = sources[source]
+    // One never looked at is noted as it stands at its first look.
+    if (known) sources[source] = { ...known, seen: { ...known.seen, [name]: mark } }
   }
   return { ...kept, sources }
 }
@@ -105,7 +110,8 @@ export async function noteGithub(ctx: Ctx, input: TickInput): Promise<void> {
 
 /** What is new since this memory, and the memory once a source with nothing new has caught up. */
 async function compared(ctx: Ctx, input: TickInput, before: EventMemory) {
-  const { found, ...login } = await look(ctx, input, before)
+  const newestOf = (source: string) => before.sources[source]?.newest
+  const { found, ...login } = await look(ctx, input, before.login, newestOf)
   const fresh: GithubEvent[] = []
   const sources: EventMemory["sources"] = {}
   for (const each of found) {
@@ -116,8 +122,29 @@ async function compared(ctx: Ctx, input: TickInput, before: EventMemory) {
     sources[each.source] = kept && news.length > 0 ? kept : caughtUp(kept, each)
   }
   const memory: EventMemory = { ...login, sources }
-  return { fresh: fresh.sort((a, b) => a.at - b.at), memory }
+  return { fresh: oldestFirst(fresh), memory }
 }
+
+const oldestFirst = (events: readonly GithubEvent[]) => [...events].sort((a, b) => a.at - b.at)
+
+/**
+ * What there is for it now, dealt with or not, for the account signed in now: each open issue with its
+ * label, each red pull request and the newest push of a branch, the newest of all last.
+ */
+export async function matchingNow(ctx: Ctx, input: TickInput): Promise<GithubEvent[]> {
+  // A label may have been set long ago; of pushes only the newest counts.
+  const newestOf = (source: string) => (source.startsWith("label ") ? 0 : undefined)
+  const { found } = await look(ctx, input, undefined, newestOf)
+  const holding = oldestFirst(found.flatMap(({ events }) => events)).filter(({ holds }) => holds)
+  const latest = new Map(holding.map((event) => [`${event.source} ${event.about}`, event]))
+  return oldestFirst([...latest.values()])
+}
+
+/** Whether a start has dealt with it already. */
+export const isDealtWith = (
+  memory: EventMemory | undefined,
+  { source, name, mark }: GithubEvent,
+): boolean => memory?.sources[source]?.seen[name] === mark
 
 /** What happened that no start has dealt with, the oldest first; why a look failed is kept. */
 export async function newEvents(
@@ -152,15 +179,3 @@ export const noteStart = (
 /** They started, or an agent read them: they start nothing again. */
 export const noteSpent = (ctx: Ctx, input: TickInput): Promise<void> =>
   change(ctx, input, dealtWith)
-
-/** Whether someone else is signed in to `gh` than at the yes; one it cannot name now is no one else. */
-export const isOther = (now: string | null | undefined, atYes: string | undefined): boolean =>
-  Boolean(now && atYes) && loginOf(now ?? "") !== loginOf(atYes ?? "")
-
-/** Whether `gh` is signed in as someone else now; why that cannot be read, the look for events says. */
-export const otherAccount = async (
-  ctx: Ctx,
-  { checkoutRoot }: TickInput,
-  atYes: string | undefined,
-): Promise<boolean> =>
-  atYes !== undefined && isOther(await signedInLogin(ctx, checkoutRoot).catch(() => null), atYes)

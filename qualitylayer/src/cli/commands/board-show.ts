@@ -74,6 +74,7 @@ export async function showCard({ ctx, repo, id, flags }: CardCall): Promise<Resu
       state: part.state,
       waits_for: unmet(board, part),
       ...(part.repository ? { repository: part.repository } : {}),
+      ...(part.dropped ? { dropped: part.dropped } : {}),
       task: part.task ?? null,
       pull_request: pullOf(part)?.url ?? null,
     })),

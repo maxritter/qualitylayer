@@ -52,9 +52,9 @@ QualityLayer looks every minute with your own `gh`, on GitHub.com, in this repos
 | `push` | A branch changes, by a push or a merge | Who pushed or merged | `branches: [...]`, each in full; without it the main branch |
 
 - **Only people the file names start anything.** `from` lists their GitHub logins. Without it, only the account signed in to `gh` when you switched the trigger on does. Sign in as someone else, and the trigger stops and asks again.
-- **Each event counts once**, also after a crash, a restart or when the computer's clock went back. Once an agent has read it for a report, it is done, even if the report failed.
+- **Each event counts once**, also after a crash, a restart or when the computer's clock went back. Once an agent works on it for a report, it is done, even if the report failed. If no agent could start, the trigger says why and tries again.
 - **What was there before does not count**, including a check that had already failed. To know what that is, QualityLayer reads GitHub when you switch the trigger on, and leaves it off when it cannot.
-- **After a long pause** it looks back over the last 1,000 events of a repository's issues and the last 100 changes of a branch.
+- **After a long pause** it looks back over the last 1,000 events of a repository's issues and the last 1,000 changes of a branch.
 - **With `dispatchMode: task`** each event opens its own Task. A report or a round takes all new events together.
 
 ### Run it now {#run-now}
@@ -65,12 +65,14 @@ Press **Run now** beside **Try without changes** on the **Automations** tab, or:
 qualitylayer factory triggers run my-factory maintain
 ```
 
-A trigger that is on starts without another yes. One that is off needs your words, `--asked "<your words>"`, such as *"Run the trigger maintain of my-factory once."*, and they allow this one run: it stays off. For a background factory it first shows what the run does without asking. Run now does not wait for an open change. The answer is JSON:
+A trigger that is on starts without another yes. One that is off needs your words, `--asked "<your words>"`, such as *"Run the trigger maintain of my-factory once."*, and they allow this one run: it stays off. When your words are less plain or in another language, your agent asks you once and takes your yes. The yes is used up when an agent starts, not before. For a background factory it first shows what the run does without asking. Run now does not wait for an open change.
+
+A trigger with GitHub events only starts with what is there now: open issues with the label, red pull requests and the newest push, by the same people. A report or a round takes them all; otherwise one Task opens, for the newest without one. When there is nothing, nothing starts. The answer is JSON:
 
 | Key | What it says |
 | --- | --- |
 | `trigger`, `run` | The factory and trigger, and the task or run it started |
-| `started`, `state` | Whether it started, and `started`, `at-work`, `nothing-open`, `held-back` or `failed` |
+| `started`, `state` | Whether an agent, a Task or a round started, and `started`, `at-work`, `nothing-open`, `held-back` or `failed` |
 | `next_at`, `last`, `timezone` | The next time, the last look and the time zone of the schedules |
 | `next` | What you can do now, and why a schedule waits |
 

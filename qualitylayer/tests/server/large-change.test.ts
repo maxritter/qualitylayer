@@ -9,6 +9,7 @@ import { changeBoard } from "../../src/core/board/actions.ts"
 import { addIdeas, readIdeas } from "../../src/core/board/ideas-file.ts"
 import { nextIdea } from "../../src/core/board/next.ts"
 import { readProgress } from "../../src/core/board/progress.ts"
+import { unmet } from "../../src/core/board/search.ts"
 import { readLedger, snapshot, transact } from "../../src/core/board/store.ts"
 import type { BoardCard } from "../../src/core/board/types.ts"
 import { leftOpen } from "../../src/core/done/left-open.ts"
@@ -114,6 +115,19 @@ test("an approved part is the person's next step until a commit holds it, and on
     count: { words: "0 of 2 shipped" },
     needsYou: true,
   })
+  // With another one committed beside it, its own commit holds not both: nothing promises that the next starts.
+  const beside = { ...waiting.now.cards[0], id: "B-9", title: "Beside", change: undefined }
+  const both = [...waiting.now.cards, beside].map((card) =>
+    card.id === "B-3" ? { ...card, dependsOn: ["B-2", "B-9"] } : card,
+  ) as BoardCard[]
+  expect(partThatAsks({ board: { ...waiting.now.board, cards: both }, cards: both })?.why).toBe(
+    "Create its pull request. Write to both waits for it.",
+  )
+  // What changed nothing holds nobody up, in another repository either.
+  const nothing = waiting.now.cards.map((card) =>
+    card.id === "B-3" ? { ...card, repository: "client" } : { ...card, change: "none" as const },
+  )
+  expect(unmet({ ...waiting.now.board, cards: nothing }, nothing[1] as BoardCard)).toEqual([])
   // Nobody waits for it: it has shipped, and nothing is urgent.
   const alone = { ...waiting.now, cards: waiting.now.cards.filter(({ id }) => id === "B-2") }
   expect([partThatAsks(alone), shippedCount(alone)]).toEqual([

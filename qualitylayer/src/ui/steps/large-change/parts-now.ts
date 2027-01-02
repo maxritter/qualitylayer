@@ -1,13 +1,7 @@
 // The parts of a large change on the page of its own task: the cards the Board keeps, and in one line how far
 // they are or which one waits for the person.
 
-import {
-  counts,
-  fromCommit,
-  heldUp,
-  repositoryName,
-  shippedOf,
-} from "../../../core/board/search.ts"
+import { counts, heldUp, repositoryName, shippedOf, unmet } from "../../../core/board/search.ts"
 import type { BoardCard, BoardState } from "../../../core/board/types.ts"
 import { STOPPED_LABEL } from "../../../core/run/contracts.ts"
 import type { TaskDetail } from "../../api.ts"
@@ -43,9 +37,13 @@ function partThatHolds({ board, cards }: LargeChange) {
   for (const part of cards) {
     const [next] = heldUp(cards, part)
     if (!next) continue
-    const why = fromCommit(board, next, part)
+    const committed = board.cards.map((card) =>
+      card.id === part.id ? { ...card, change: undefined } : card,
+    )
+    const starts = unmet({ ...board, cards: committed }, next).length === 0
+    const why = starts
       ? `Create its pull request, then ${next.title} starts.`
-      : `Create its pull request. ${next.title} starts once it is merged.`
+      : `Create its pull request. ${next.title} waits for it.`
     return { part, headline: `${part.title} is approved`, why, move: "Create pull request" }
   }
   return null

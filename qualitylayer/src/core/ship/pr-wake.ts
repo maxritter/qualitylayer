@@ -352,13 +352,15 @@ export async function handSkipped(
   return true
 }
 
-/** The last decision about something the pull request still holds; null when there is none. */
+/** The decision to show about what the pull request still holds; null when there is none. */
 export async function wakeNote(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
   record: PullRequestRecord,
 ): Promise<PrWake | null> {
-  const last = (await currentDecisions(ctx, task, record)).at(-1)
+  const decisions = await currentDecisions(ctx, task, record)
+  // What it was not woken about stays the person's to hand over, whatever woke it since.
+  const last = decisions.findLast(({ outcome }) => outcome === "skipped") ?? decisions.at(-1)
   return last === undefined
     ? null
     : {

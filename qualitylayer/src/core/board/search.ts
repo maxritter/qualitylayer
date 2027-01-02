@@ -28,13 +28,15 @@ export function fromCommit(board: BoardState, part: BoardCard, parent: BoardCard
   return together(part, parent) && there !== "" && [there, repositoryName(there)].includes(own)
 }
 
-const landed = ({ landed, remote }: BoardCard) => landed === true || remote?.landed === true
+/** Nothing of it is still on its way: it landed, or it changed nothing that could. */
+const settled = ({ landed, remote, change }: BoardCard) =>
+  landed === true || remote?.landed === true || change === "none"
 
 /** One commit has to hold all a part waits for: the last of them, built on the others, or a merge of them. */
 function holdsAll(board: BoardState, { dependsOn = [] }: BoardCard, parent: BoardCard) {
   return dependsOn.every((id) => {
     const other = dependency(board, id)
-    if (other === undefined || other === parent || landed(other)) return true
+    if (other === undefined || other === parent || settled(other)) return true
     return parent.dependsOn?.includes(id) || other.dependsOn?.includes(parent.id)
   })
 }
@@ -42,7 +44,7 @@ function holdsAll(board: BoardState, { dependsOn = [] }: BoardCard, parent: Boar
 /** Whether what shipped is where the card starts from. */
 function there(board: BoardState, card: BoardCard, parent: BoardCard): boolean {
   if (card.task !== undefined || (together(card, parent) && !apart(card))) return true
-  if (landed(parent)) return true
+  if (settled(parent)) return true
   const committed = parent.change !== "uncommitted" && fromCommit(board, card, parent)
   return committed && holdsAll(board, card, parent)
 }

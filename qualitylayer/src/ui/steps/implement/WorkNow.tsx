@@ -51,10 +51,18 @@ export function WorkNow({ at, children }: { at: BuildNow; children?: ReactNode }
   )
 }
 
-/** The agent's last words, where its task or its step leads and not they. */
-export function Said({ at: { said }, now }: { at: BuildNow; now: number }) {
+/** The agent's last words since the slice at work began: older ones are about the slice before. */
+export function Said({
+  at: { said },
+  since = 0,
+  now,
+}: {
+  at: BuildNow
+  since?: number
+  now: number
+}) {
   const last = said.at(-1)
-  if (last === undefined) return null
+  if (last === undefined || last.at < since) return null
   return (
     <p className="bp-said" data-testid="build-said">
       <time>{clockWords(last.at, now)}</time>

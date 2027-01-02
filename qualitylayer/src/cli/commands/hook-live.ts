@@ -24,7 +24,7 @@ import {
   readHookPayload,
   settlePendingPrompt,
 } from "./hook-shared.ts"
-import { planningAnswerContext, type StopHookOutcome, stopHook } from "./hook-stop.ts"
+import { finishedAt, planningAnswerContext, type StopHookOutcome, stopHook } from "./hook-stop.ts"
 import { makeHeldCall } from "./stop-shown.ts"
 
 async function checkPreToolDenial(
@@ -85,12 +85,14 @@ async function finishLiveEvent(
     : { blocked: false, continueReason: null }
   // Code health speaks to the agent alone, by continuing its turn; the person never sees it.
   // From Verify on, `done` checks the whole change: a hint here would change what the person reads or approved.
-  const checked = ended?.task.stage === "verify" || ended?.task.stage === "shipped"
+  // So is one for what was written before the person approved the result.
+  const checked = ended?.task.stage === "verify"
+  const settled = ended ? 0 : await finishedAt(at, payload).catch(() => 0)
   const goesOn = stopping ? isCleanStopPayload(payload) : HELPER_CONTINUES.has(agent)
   const health =
     blocked || ended?.held || checked || !goesOn
       ? null
-      : await qualityTurnContinuation(at, payload, PROCESS_START).catch(() => null)
+      : await qualityTurnContinuation(at, payload, PROCESS_START, settled).catch(() => null)
   if (ended && health === null) await continueRunIntent(at, event, ended.task, ended.halt)
   // A Stop that returns a continuation is not a turn boundary: the agent goes on.
   if (stopping)

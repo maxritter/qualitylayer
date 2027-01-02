@@ -2,6 +2,7 @@ import { beforeAll, expect, test } from "bun:test"
 import { chmod, watch } from "node:fs/promises"
 import { delimiter, join } from "node:path"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
+import { finishedAt } from "../../src/cli/commands/hook-stop.ts"
 import { shipCmd } from "../../src/cli/commands/ship.ts"
 import { buildStarted } from "../../src/core/done/build.ts"
 import { type ChatQuestion, readGate } from "../../src/core/gate/gate.ts"
@@ -337,6 +338,8 @@ for (const agent of ["claude-code", "codex"] as const) {
             fixtureOutputPath(repo, shipped.description_file, "PR description"),
           ).text(),
         ).toBe(String(shipped.description))
+        // What was edited until the approval is settled: the turn that ships gets no more hints on it.
+        expect(await finishedAt(f.ctx, { session_id: f.session })).toBeGreaterThan(0)
         // A long step text is served in its brief file; the reply points there.
         const ref = shipped.instructions_ref
         expect(

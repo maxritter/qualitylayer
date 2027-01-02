@@ -21,7 +21,7 @@ async function withOldSlices(ctx: Ctx, task: Task, page: StepPage): Promise<Step
 async function withWork(ctx: Ctx, task: Task, page: StepPage): Promise<StepPage> {
   if (!page.slices?.length) return page
   const log = await docCache.read(ctx, sliceLogPath(task), "slice-log", parseSliceLog)
-  return { ...page, slices: withTook(page.slices, log) }
+  return { ...page, slices: withTook(page.slices, log), ...(log && { slicesAt: log.at }) }
 }
 
 export async function stepPages(ctx: Ctx, task: Task): Promise<StepPage[]> {

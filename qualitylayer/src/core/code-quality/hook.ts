@@ -97,7 +97,7 @@ async function enqueueHookEdits(
       for (const path of local) {
         // Past the cap, Verify checks the whole change.
         if (!pending.has(path) && pending.size >= QUALITY_HOOK_PENDING_MAX) continue
-        pending.set(path, { path, version: queue.sequence })
+        pending.set(path, { path, version: queue.sequence, at: ctx.clock.now() })
       }
       queue.pending = [...pending.values()]
       await writeQueue(ctx, file, queue)
@@ -147,12 +147,14 @@ function isInterruptedTurn(payload: Payload | null): boolean {
  * At turn end: checks the files this session edited against the code before the turn and returns
  * the words that continue the turn when it added or worsened findings; null otherwise. Old debt in
  * an edited file says nothing, and neither does a check that is missing, slow or broken: its files
- * stay queued until their next edit. `startedMs` is when this hook began on `performance.now()`'s clock.
+ * stay queued until their next edit. `startedMs` is when this hook began on `performance.now()`'s clock;
+ * what was edited before `settledAt` has been checked and approved and is left alone.
  */
 export async function qualityTurnContinuation(
   ctx: Ctx,
   raw: unknown,
   startedMs = performance.now(),
+  settledAt = 0,
 ): Promise<string | null> {
   const payload = asObject(raw)
   if (isInterruptedTurn(payload)) return null
@@ -161,7 +163,8 @@ export async function qualityTurnContinuation(
   const time = Math.min(TURN_CHECK_MS, startedMs + HOOK_MS - performance.now())
   // No time for a real answer: the edits wait for the next turn's end.
   if (time < 1000) return null
-  const batch = await claimPendingBatch(ctx, target.file)
+  const claimed = await claimPendingBatch(ctx, target.file)
+  const batch = claimed.filter(({ at = 0 }) => at >= settledAt)
   if (!batch.length) return null
   const check = await runTurnCheck(
     ctx,

@@ -31,6 +31,8 @@ export type StepPage = {
   problems: { line: number; message: string }[]
   /** The build's file only: the slices the agent keeps there; none where it keeps none. */
   slices?: Slice[]
+  /** When the slice at work began: as the list was written, or as the one before was ready. */
+  slicesAt?: number
   /** A page QualityLayer writes whole that an agent changed: it stays until it is deleted. */
   edited: boolean
 }

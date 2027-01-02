@@ -106,9 +106,14 @@ function Now({ task, at, now, children }: WorkProps & { children?: ReactNode }) 
 /** The slices, with what goes on now at the task it is for, or above them once every task is ticked. */
 function SlicedWork({
   slices,
+  since,
   at,
   ...rest
-}: Omit<WorkProps, "at"> & { slices: readonly Slice[]; at: BuildNow | null }) {
+}: Omit<WorkProps, "at"> & {
+  slices: readonly Slice[]
+  since: number
+  at: BuildNow | null
+}) {
   const open = openTask(slices)
   return (
     <div className="bp-main" data-testid="build-steps">
@@ -120,7 +125,7 @@ function SlicedWork({
         now={
           at && open ? (
             <Now {...rest} at={{ ...at, title: open.title }}>
-              <Said at={at} now={rest.now} />
+              <Said at={at} since={since} now={rest.now} />
             </Now>
           ) : null
         }
@@ -185,7 +190,8 @@ export function BuildPage({
 }) {
   const starting = startingRun(task, useOptionalRuns()?.runs ?? []) !== undefined
   const at = buildNow(task, place, now, starting)
-  const slices = task.pages?.find(({ step }) => step === "implement")?.slices ?? []
+  const page = task.pages?.find(({ step }) => step === "implement")
+  const slices = page?.slices ?? []
   const sliced = slices.length > 0
   const beside = sliced || at !== null
   const own = factoryPlace(place)
@@ -193,7 +199,9 @@ export function BuildPage({
   return (
     <div className="bp" data-testid="build-page">
       <div className="bp-main">
-        {sliced ? <SlicedWork task={task} slices={slices} at={at} now={now} /> : null}
+        {sliced ? (
+          <SlicedWork task={task} slices={slices} since={page?.slicesAt ?? 0} at={at} now={now} />
+        ) : null}
         {!sliced && at ? <Work task={task} at={at} now={now} /> : null}
         {own && at ? <StagesBefore task={task} place={own} last={3} onOpen={onOpenStage} /> : null}
         {beside ? null : <ChangedFiles task={task} first={14} />}

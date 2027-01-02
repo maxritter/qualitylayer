@@ -20,6 +20,7 @@ import { leftOpen } from "../../src/core/done/left-open.ts"
 import { openReview } from "../../src/core/done/open-review.ts"
 import { provePoints } from "../../src/core/done/prove-points.ts"
 import { open, readGate, record } from "../../src/core/gate/gate.ts"
+import { writeGate } from "../../src/core/gate/gate-types.ts"
 import { resolveTaskAttention } from "../../src/core/interaction-shell/attention.ts"
 import { liveRow, shellStatus } from "../../src/core/interaction-shell/status.ts"
 import { factoryBuilds } from "../../src/core/next/after-approval.ts"
@@ -173,19 +174,6 @@ test("an approved part is the person's next step until a commit holds it, and on
   expect(committed).toMatchObject(quiet)
   expect(committed.rows[1]?.words).not.toContain("After")
   expect(committed.count).toEqual({ words: "1 of 2 shipped", all: false })
-  // With two committed side by side, merging either is enough.
-  const pair = [
-    ...committed.now.board.cards,
-    { ...committed.now.cards[0], id: "B-9", title: "Beside" },
-  ].map((card) =>
-    card.id === "B-3" ? { ...card, dependsOn: ["B-2", "B-9"] } : card,
-  ) as BoardCard[]
-  expect(
-    partRow(
-      { ...committed.now.board, cards: pair },
-      pair.find(({ id }) => id === "B-3") as BoardCard,
-    ).words,
-  ).toBe("After Speak to it or Beside is merged")
   const merged = committed.now.cards.map((card) => ({ ...card, state: "shipped", landed: true }))
   expect(shippedCount({ ...committed.now, cards: merged as BoardCard[] }).all).toBe(true)
 
@@ -263,34 +251,68 @@ test("the person approves a part in the chat of the session that looks after the
 
   // Said before the review opened, in a dialog about something else, and about another part.
   await refused("since this began to wait", "Passt so, nimm das.")
+  const another = "do not say that they mean this one"
   await chat.answers("Which colour?", "Ja, mach das.")
-  await refused("since this began to wait", "Ja, mach das.")
-  await chat.types("Approve Write to both.")
-  await refused("do not say that they mean this one", "Approve Write to both.")
+  await refused(another, "Ja, mach das.")
+  // Their whole message says which one they mean, also a task only the lead's checkout has.
+  await chat.types("Only for Write to both. Approve it and open the PR.")
+  await refused(another, "Approve it and open the PR.")
+  await createTask(w.ctx, w.repo, "Rewrite billing")
+  await chat.types("Approve Rewrite billing and open its PR.")
+  await refused(another, "Approve Rewrite billing and open its PR.")
   await chat.types("Looks right to me, go ahead.")
+  const patch = (id: string, change: Partial<BoardCard>) =>
+    transact(w.ctx, w.repo, async (db) => {
+      for (const card of db.cards) if (card.id === id) Object.assign(card, change)
+      db.revision++
+    })
   // Another session has the same words, and a part of another large change is none of this one's.
   const other = await chatRecord(w.root, w.cwd, "other", { QUALITYLAYER_HOME })
   await other.types("Looks right to me, go ahead.")
   await refused("lives in", "Looks right to me, go ahead.", from(other.ctx))
-  const partOf = (id: string) =>
-    transact(w.ctx, w.repo, async (db) => {
-      for (const card of db.cards) if (card.id === "B-2") card.partOf = id
-      db.revision++
-    })
-  await partOf("B-3")
+  await patch("B-2", { partOf: "B-3" })
   await refused("lives in", "Looks right to me, go ahead.")
-  await partOf("B-1")
+  await patch("B-2", { partOf: "B-1" })
 
+  // The review they saw is replaced while their words are on the way: an answer about the part, or one that
+  // names it, whatever was asked.
+  const replacing: Ctx["fs"]["withLock"] = async (path, run) => {
+    const shown = path.endsWith("gate.lock") ? await readGate(copy, await load()) : null
+    if (shown?.id) {
+      const next = { id: `${shown.id}-next`, opened: Date.now(), earlier: [shown.id] }
+      await writeGate(copy, await load(), { ...shown, ...next })
+    }
+    return at.fs.withLock(path, run)
+  }
+  const late = { ...at, fs: { ...at.fs, withLock: replacing } }
+  const moved = "changed after the person said this"
   await chat.answers("Is anything left on Speak to it?", "Nimm es so.")
-  expect(unwrap(await approves("Nimm es so."))).toMatchObject({
+  await refused(moved, "Nimm es so.", late)
+  await chat.answers("Which part is ready?", "I approve Speak to it.")
+  await refused(moved, "I approve Speak to it.", late)
+
+  // Two parts wait, and one message approves both; a question after it takes nothing back.
+  const second = await createTask(w.ctx, w.repo, "Write to both")
+  const its = join(second.dir, "01-plan.md")
+  await Bun.write(its, replaceBody(await Bun.file(its).text(), TASK_PLAN))
+  unwrap(await open(w.ctx, second, "01-plan.md"))
+  await patch("B-3", { task: `${w.repo.id}~${second.slug}`, state: "active" })
+  await chat.types("Approve both.")
+  await chat.types("How long will the rest take?")
+  expect(unwrap(await approves("Approve both."))).toMatchObject({
     decided: "approved",
     message: expect.stringContaining(`ship create --task ${made.slug}`),
   })
+  const beside = { ...withTask(chat.ctx, second.slug), invocationTask: second.slug }
+  expect(unwrap(await approves("Approve both.", { ...beside, visitsTask: true }))).toMatchObject({
+    decided: "approved",
+  })
+  expect((await readGate(w.ctx, second))?.decision).toBe("approved")
   // Its page shows it, its own agent is still the one that works on it, and the lead stays with the whole.
   const shown = unwrap(await taskDetail(copy, `${repo.id}~${made.slug}`))
   expect(shown).toMatchObject({
     stage: "shipped",
-    gate: { decision: "approved", asked: "Nimm es so." },
+    gate: { decision: "approved", asked: "Approve both." },
   })
   expect((await readSession(copy, await load()))?.agent).toBe("codex")
   expect(boundSlug(chat.ctx, w.repo.id, sessionKey(chat.ctx.env) ?? "")).toBe(whole.slug)

@@ -2,7 +2,7 @@
 
 import { FINAL, readGate, settle } from "../../core/gate/gate.ts"
 import { requestPicked } from "../../core/gate/request-picked.ts"
-import { ledPart, saidToLead } from "../../core/handoff/part-lead.ts"
+import { aboutPart, ledPart } from "../../core/handoff/part-lead.ts"
 import { aboutTask } from "../../core/run/asked-about.ts"
 import { personAsked, whoDecides } from "../../core/run/person-asked.ts"
 import { askableSince } from "../../core/ship/publish-gate.ts"
@@ -41,7 +41,7 @@ export async function askedFor(ctx: Ctx, quote: string | undefined, opened = fal
   const allowed = await personAsked(ctx, {
     quote,
     what,
-    ...(part ? saidToLead(ctx, part) : { about: aboutTask(ctx, task) }),
+    about: part ? aboutPart(ctx, part) : aboutTask(ctx, task),
     since: opened && !part ? task.created : await askableSince(ctx, task),
     judged: true,
   })

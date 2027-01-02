@@ -109,4 +109,15 @@ test("from a folder outside any repository, a bound session publishes, shows and
   })
   expect(again.json.ok).toBe(false)
   expect(JSON.stringify(again.json)).toContain("q3: question text changed")
+  // Closing the rest from the chat hands over what the person had answered in the App: nobody is called for it.
+  const two = { id: "b2", questions: [member("b1"), member("r2")] }
+  writeFileSync(join(dir, "two.json"), JSON.stringify(two))
+  await repo.run(["question", "cancel", "--batch", "b1"], { cwd: dir })
+  await repo.run(["question", "ask", "--batch-file", join(dir, "two.json")], { cwd: dir })
+  expect((await post({ batch: "b2", id: "b1", choice: 0 }))?.status).toBe(200)
+  const closed = await repo.run(["question", "cancel", "--id", "r2"], { cwd: dir })
+  expect(closed.json).toMatchObject({ cancelled: ["r2"], answered_meanwhile: [{ id: "b1" }] })
+  // A batch's own name wins over a question of another batch that is called the same.
+  const named = await repo.run(["question", "show", "b1"], { cwd: dir })
+  expect(named.json).toMatchObject({ batch: { id: "b1" } })
 })

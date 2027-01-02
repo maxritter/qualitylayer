@@ -54,6 +54,7 @@ async function approveReview(
     ...(said.data === null ? {} : { asked: said.data.message }),
     ...(handover === undefined ? {} : { handover }),
     outsider: true,
+    saidOn: current,
   })
   const followed = await finalizeGateRecord({ ctx, task, done, shipping: false, handover })
   if (!followed.ok) return followed

@@ -4,6 +4,7 @@ import { landingState } from "../ship/landing.ts"
 import { partStart, shippedCommitOf } from "./dispatch-from.ts"
 import { isPart, planOfPart } from "./dispatch-parts.ts"
 import { linkedTask } from "./progress.ts"
+import { counts } from "./search.ts"
 import type { Ledger } from "./store.ts"
 import type { BoardCard, BoardState, RemoteTaskBinding } from "./types.ts"
 
@@ -106,7 +107,10 @@ function isPlaceBlocked(db: Ledger, place: string, missing: Set<string>): boolea
     if (placeKey(c, claim?.machine) !== place) return false
     if (c.state === "failed" && claim?.attempted) return true
     if (c.state === "scheduled" && claim?.attempted && claim.machine !== undefined) return true
-    return c.stage === "plan" && (c.state === "active" || c.status === "Answer a question")
+    // A dropped part keeps its stage, in a copy of its own, and nobody plans it any more.
+    return (
+      counts(c) && c.stage === "plan" && (c.state === "active" || c.status === "Answer a question")
+    )
   })
 }
 

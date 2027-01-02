@@ -182,6 +182,7 @@ async function recordAppAskedAnswer(
   const { entry: _entry, ...said } = closed.data
   return ok({
     ...said,
+    ...(await takeMeanwhile(ctx, task)),
     instructions: closed.data.closed
       ? "QualityLayer recorded the answer in Decided with you. Update the agent's details; never edit the document's managed markers."
       : "No question was open; nothing changed.",

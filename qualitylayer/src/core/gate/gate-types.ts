@@ -238,6 +238,8 @@ export type RecordOptions = {
   origin?: GateDecisionOrigin
   /** The agent recorded it at the person's request: their words, as their last prompt holds them. */
   asked?: string
+  /** The review those words were said on: one that opened since takes none of them. */
+  saidOn?: Pick<GateFile, "id" | "opened">
   /** Another session than the task's own recorded it: it is applied as the App applies it, and that one hears of it. */
   outsider?: true
   /** They asked for a change and approved it in one message: what the agent changed for it. */

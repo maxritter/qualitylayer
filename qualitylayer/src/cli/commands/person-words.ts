@@ -5,7 +5,7 @@
 
 import { foreignBuildLead } from "../../core/handoff/outside.ts"
 import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
-import { type LedPart, saidToLead } from "../../core/handoff/part-lead.ts"
+import { aboutPart, type LedPart } from "../../core/handoff/part-lead.ts"
 import { aboutTask } from "../../core/run/asked-about.ts"
 import { askedInChat, type Said, type Wish, whoDecides } from "../../core/run/person-asked.ts"
 import { answeredAnother } from "../../core/task/picked-calls.ts"
@@ -32,7 +32,7 @@ export async function personDecides(
   if (!caller.ok) return caller
   if (caller.data === null) return ok(null)
   if (part)
-    return askedInChat(ctx, caller.data, { ...decision, judged: true, ...saidToLead(ctx, part) })
+    return askedInChat(ctx, caller.data, { ...decision, judged: true, about: aboutPart(ctx, part) })
   const foreign = await foreignBuildLead(ctx, task)
   if (foreign !== null) return foreignLeadRefusal(foreign.message, task.slug)
   const elsewhere = await answeredAnother(ctx, task)

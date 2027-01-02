@@ -13,6 +13,7 @@ import {
   cancelQuestion,
   moreProgress,
   openQuestion,
+  takeMeanwhile,
   takeMoreRequest,
   waitingMore,
 } from "../../core/task/question.ts"
@@ -42,8 +43,11 @@ export async function cancelQuestionCmd(
       code: "bad_args",
       message: "usage: question cancel --id <question-id> | --batch <batch-id>",
     })
-  if (batch || (id && (await readBatch(ctx, task))?.questions.some((q) => q.id === id)))
-    return cancelBatch(ctx, task, { batch, id })
+  if (batch || (id && (await readBatch(ctx, task))?.questions.some((q) => q.id === id))) {
+    const cancelled = await cancelBatch(ctx, task, { batch, id })
+    // What the person answered before comes along: nobody is called for it once the batch is closed.
+    return cancelled.ok ? ok({ ...cancelled.data, ...(await takeMeanwhile(ctx, task)) }) : cancelled
+  }
   return cancelQuestion(ctx, task, id as string)
 }
 

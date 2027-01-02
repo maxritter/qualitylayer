@@ -122,6 +122,9 @@ async function resolveFinalRecheckGate(
   return { gate }
 }
 
+const OPENED_SINCE =
+  "The review changed after the person said this. Ask them to look at its page again, then pass on what they say."
+
 export async function resolveRecordableGate(
   ctx: Ctx,
   task: Task,
@@ -129,6 +132,9 @@ export async function resolveRecordableGate(
   options: RecordOptions,
 ): Promise<{ done: Result<Recorded> } | { task: Task; gate: GateFile }> {
   let gate = await readGate(ctx, task)
+  const { saidOn } = options
+  if (saidOn && (gate?.id !== saidOn.id || gate?.opened !== saidOn.opened))
+    return { done: err({ code: "no_gate", message: OPENED_SINCE }) }
   if (isDuplicateApproval(gate, decision, options))
     return { done: ok({ target: gate.target, decision: "approved" }) }
   const rechecked = await resolveFinalRecheckGate(ctx, task, gate, decision, options)

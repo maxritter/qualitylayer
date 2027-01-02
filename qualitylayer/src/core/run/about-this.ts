@@ -2,10 +2,32 @@
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import type { UserMessageProof } from "../task/session-proof-types.ts"
-import { taskOfCaller } from "./asked-about.ts"
+import { type Subject, taskOfCaller } from "./asked-about.ts"
 import { mentions, namesIt, ownNames, shortName } from "./names-in-words.ts"
 import type { Said, Wish } from "./person-asked.ts"
 import { type CallerSession, refuse } from "./session-caller.ts"
+
+const proof = (message: UserMessageProof | undefined) =>
+  ok({ at: message?.recordedAt ?? 0, message: message?.prompt ?? "" })
+
+/**
+ * For what the command names itself (`Subject.named`). Their whole message may name no other one alone; what
+ * names none is the agent's to read, and an answer then counts when its question named this one.
+ */
+async function aboutNamed(
+  { names, others: beside }: Subject,
+  quote: string,
+  said: readonly UserMessageProof[],
+): Promise<Result<Said>> {
+  const { names: others } = await beside()
+  const namesThis = (words: string) => namesIt(words, names, others)
+  const another = (words: string) => !namesThis(words) && namesIt(words, others, names)
+  const free = another(quote) ? [] : said.filter(({ prompt }) => !another(prompt))
+  const meant =
+    free.find(({ prompt }) => namesThis(prompt)) ??
+    free.find(({ dialog }) => dialog === undefined || namesThis(dialog.question))
+  return meant ? proof(meant) : notThisOne(names, others)
+}
 
 /** The newest of these messages, when it is clear that the person means what the command acts on. */
 export async function aboutThis(
@@ -14,16 +36,12 @@ export async function aboutThis(
   { about, quote = "", undoable, judged }: Wish,
   said: readonly UserMessageProof[],
 ): Promise<Result<Said>> {
-  const proof = (message: UserMessageProof | undefined) =>
-    ok({ at: message?.recordedAt ?? 0, message: message?.prompt ?? "" })
   const newest = proof(said[0])
   if (about === undefined || (caller.run !== null && about.names.includes(caller.run)))
     return newest
+  if (about.named) return aboutNamed(about, quote, said)
   const { names: others, several, alike } = await about.others()
   const meansAnother = (words: string) => namesIt(words, others, about.names)
-  // The command names it: a quote that names another one alone is not about it.
-  if (about.named && !namesIt(quote, about.names, others))
-    return meansAnother(quote) ? notThisOne(about.names, others) : newest
   const named = said.find(({ prompt }) => namesIt(prompt, about.names, others))
   if (named) return proof(named)
   // "The PR round" is enough where only one stands, for what can be undone.

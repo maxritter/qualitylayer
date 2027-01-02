@@ -7,7 +7,7 @@ import { loadTask, registerProject } from "../task/store.ts"
 import { getCard } from "./card-input.ts"
 import { type CardChange, manageCard, type TaskChange } from "./card-manage.ts"
 import { refuseStarted } from "./card-session.ts"
-import { atWorkOn } from "./drop-stop.ts"
+import { worksOnUnstopped } from "./drop-stop.ts"
 import { apply, takesUp, undoDrop } from "./ledger-actions.ts"
 import { type Actor, markOrigin } from "./origin.ts"
 import { newCardAgent } from "./planners.ts"
@@ -59,11 +59,10 @@ async function applyWithDefaultAgent({ ctx, db, action, actor }: CardChange) {
   apply(db, isNativeAgent(chosen) ? { ...action, agent: chosen } : action, actor, ctx.clock.now())
 }
 
-/** A dropped part somebody still works on has its agent: the person wants it again, and it goes on there. */
+/** A dropped part still worked on in the person's own session goes on there once they want it again. */
 async function goesOn({ ctx, repo, db, action }: CardChange): Promise<boolean> {
   const card = db.cards.find(({ id }) => id === action.id)
-  if (!card || !takesUp(card, action) || (await atWorkOn(ctx, repo, card)).length === 0)
-    return false
+  if (!card || !takesUp(card, action) || !(await worksOnUnstopped(ctx, repo, card))) return false
   undoDrop(db, card, ctx.clock.now(), "Taken up again")
   return true
 }

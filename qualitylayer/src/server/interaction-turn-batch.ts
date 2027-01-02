@@ -1,5 +1,6 @@
 import type { Incoming } from "../core/interaction-docs/attachments.ts"
 import { continueAnsweredBatch } from "../core/run/answer-continuation.ts"
+import { dropAnswerWakes } from "../core/run/pending-wake.ts"
 import { appAnswerOf } from "../core/task/question-app.ts"
 import {
   answerBatch,
@@ -28,7 +29,8 @@ const ANSWER_KEYS = ["choice", "choices", "text", "unsure", "more"] as const
 /** While the person is still answering nobody is called: the agent comes back once, with all of them. */
 async function callAgent(ctx: Ctx, task: Task, batchId: string, id: string, more: boolean) {
   if (!more) {
-    if ((await readBatch(ctx, task, batchId))?.questions.length) return
+    if ((await readBatch(ctx, task, batchId))?.questions.length)
+      return dropAnswerWakes(ctx, task, [id])
     await continueAnsweredBatch(ctx, task, id)
   }
   await wakeTaskSession(ctx, task, {

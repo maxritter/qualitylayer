@@ -7,6 +7,7 @@ import { join } from "node:path"
 import { changeBoard } from "../../src/core/board/actions.ts"
 import { boardStartOf } from "../../src/core/board/card-session.ts"
 import { dispatchBoard, type Launcher } from "../../src/core/board/dispatch.ts"
+import { stopDropped } from "../../src/core/board/drop-stop.ts"
 import { addIdeas, readIdeas } from "../../src/core/board/ideas-file.ts"
 import { dropPart } from "../../src/core/board/ledger-actions.ts"
 import { linkedTask } from "../../src/core/board/progress.ts"
@@ -15,9 +16,10 @@ import { readLedger, transact } from "../../src/core/board/store.ts"
 import type { BoardAction } from "../../src/core/board/types.ts"
 import { inspectInboxTask } from "../../src/core/inbox/inbox.ts"
 import type { RunRecord } from "../../src/core/run/contracts.ts"
-import { createRun, updateRun } from "../../src/core/run/registry.ts"
+import { createRun, readRun, updateRun } from "../../src/core/run/registry.ts"
 import { appendEvent, createTask, patchReadme, registerProject } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
+import { processRunTurnBoundary } from "../../src/server/plan-handover-drain.ts"
 import { type Repo, type World, world } from "../helpers/lastingWorld.ts"
 
 const worlds: World[] = []
@@ -65,6 +67,8 @@ async function approvedWhole(repo: Repo, parts: string) {
   }
 }
 
+const GONE = { pid: 2 ** 22 + 1, processStart: "0", pidDomain: "gone", knownBy: "host" } as const
+
 /** An agent start as the run registry keeps it; one key is one run. `fails` says why a start did not work. */
 function launcher({ ctx }: Repo, fails: () => string | undefined = () => undefined) {
   const runs = new Map<string, RunRecord>()
@@ -72,7 +76,8 @@ function launcher({ ctx }: Repo, fails: () => string | undefined = () => undefin
     const made = createRun(ctx.home, { agent, purpose, cwd, sourceCheckout: cwd, idempotencyKey })
     const error = fails()
     const run = updateRun(ctx.home, made.id, made.generation, {
-      ...(error ? { status: "failed", error } : { status: "running" }),
+      // Its host process is gone, so a stop ends it here without one to talk to.
+      ...(error ? { status: "failed", error } : { status: "running", host: GONE }),
     })
     runs.set(run.idempotencyKey, run)
     return run
@@ -307,6 +312,64 @@ test("a part waits for code that is not here yet, and builds in a checkout that 
   await Bun.write(join(shown.runtimeDir, "session.json"), JSON.stringify(session))
   await dispatchBoard(app.ctx, app.ref, launch)
   expect(await card(app, "B-4")).toMatchObject({ stage: "implement" })
+}, 60_000)
+
+test("a dropped part keeps no agent, whenever it is dropped, and the next card plans", async () => {
+  const w = await world({ offline: true })
+  worlds.push(w)
+  const app = await w.repo("app")
+  await (await approvedWhole(app, "- { title: Speak to the new bank, partOf: B-1 }"))()
+  const late = "- { title: Delete the old data, partOf: B-1 }"
+  const added = await addIdeas(app.ctx, app.ref, readIdeas(late), { name: "codex" })
+  if (!added.ok) throw Error(added.error.message)
+  // Only the late part plans: the other one stays out of the way.
+  await transact(app.ctx, app.ref, async (db) => {
+    const other = db.cards.find(({ id }) => id === "B-2")
+    if (other) dropPart(db, other, "Not now.", 1)
+  })
+  const { runs, launch } = launcher(app)
+  const drop = () =>
+    transact(app.ctx, app.ref, async (db) => {
+      const part = db.cards.find(({ id }) => id === "B-3")
+      if (part) dropPart(db, part, "The old data stays.", 1)
+    })
+  const running = () =>
+    [...runs.values()].filter(({ id }) => readRun(app.ctx.home, id)?.status === "running").length
+
+  // Its Plan was approved for a fresh build, and it is dropped before its planner hands over.
+  await change(app, { op: "start", id: "B-3" })
+  await dispatchBoard(app.ctx, app.ref, launch)
+  const first = await card(app, "B-3")
+  const [planner] = runs.values()
+  if (!planner || !first.task) throw Error("no planner")
+  const requestedAt = new Date().toISOString()
+  updateRun(app.ctx.home, planner.id, planner.generation, {
+    pendingHandover: { mode: "fresh", task: first.task, requestedAt },
+  })
+  await drop()
+  // Taken back while that planner is being stopped, it starts anew instead of going on with it.
+  await change(app, { op: "start", id: "B-3" })
+  expect(await card(app, "B-3")).toMatchObject({ state: "scheduled" })
+  await stopDropped(app.ctx, app.ref, first)
+  const builds: string[] = []
+  await processRunTurnBoundary(app.ctx, planner.id, async ({ idempotencyKey }) => {
+    builds.push(idempotencyKey)
+    return planner
+  })
+  expect([running(), builds]).toEqual([0, []])
+
+  // Dropped again while its new agent comes up: that one is stopped as soon as it is there.
+  await dispatchBoard(app.ctx, app.ref, async (...start) => {
+    await drop()
+    return launch(...start)
+  })
+  expect([runs.size, running()]).toEqual([2, 0])
+  expect(await card(app, "B-3")).toMatchObject({ state: "active", stage: "plan" })
+
+  await change(app, { op: "create", title: "Show the balance", agent: "codex" })
+  await change(app, { op: "start", id: "B-4" })
+  await dispatchBoard(app.ctx, app.ref, launch)
+  expect(await card(app, "B-4")).toMatchObject({ state: "active" })
 }, 60_000)
 
 test("a part starts only from a commit that holds what another computer shipped", async () => {

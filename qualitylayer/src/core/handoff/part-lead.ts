@@ -5,15 +5,20 @@ import type { Ctx } from "../../ctx.ts"
 import { linkedTask } from "../board/progress.ts"
 import { partsOfTask } from "../board/task-parts.ts"
 import { resolveBoundRepo } from "../paths.ts"
-import { aboutTask, taskNames, taskOfCaller } from "../run/asked-about.ts"
-import { namesIt } from "../run/names-in-words.ts"
-import type { Wish } from "../run/person-asked.ts"
+import { aboutTask, type Subject, taskNames, taskOfCaller } from "../run/asked-about.ts"
 import { sessionCaller } from "../run/session-caller.ts"
 import type { Task } from "../task/store.ts"
 import { foreignBuildLead } from "./outside-actions.ts"
 
-/** The part, in the copy it is built in, what they may call it, and what else of the large change they may mean. */
-export type LedPart = { task: Task; names: readonly string[]; others: readonly string[] }
+export type LedPart = {
+  /** The part, in the copy it is built in. */
+  task: Task
+  /** What they may call it, and what else of the large change they may mean. */
+  names: readonly string[]
+  others: readonly string[]
+  /** The checkout of the large change, with tasks the part's own copy may not hold. */
+  checkout: string
+}
 
 /** The part this command names, when the session that runs it looks after its large change; else null. */
 export async function ledPart(ctx: Ctx): Promise<LedPart | null> {
@@ -24,39 +29,36 @@ export async function ledPart(ctx: Ctx): Promise<LedPart | null> {
   const repo = await resolveBoundRepo(ctx)
   if (!own || !repo.ok) return null
   const at = { root: repo.data.root, id: own.split("~")[0] ?? "" }
-  const whole = await linkedTask(ctx, at, own)
-  if (whole === null || (await foreignBuildLead(ctx, whole)) !== null) return null
-  const parts = (await partsOfTask(ctx, whole))?.parts ?? []
-  const [card, ...alike] = parts.filter(
+  const lead = await linkedTask(ctx, at, own)
+  if (lead === null || (await foreignBuildLead(ctx, lead)) !== null) return null
+  const large = await partsOfTask(ctx, lead)
+  const linked = (ref: string | undefined) => (ref ? linkedTask(ctx, at, ref) : null)
+  const [card, ...alike] = (large?.parts ?? []).filter(
     ({ task, remote }) => !remote && (task === named || task?.split("~")[1] === named),
   )
-  const task = card?.task && alike.length === 0 ? await linkedTask(ctx, at, card.task) : null
-  if (task === null) return null
-  const others = parts.flatMap((part) => (part === card ? [] : [part.title, part.id]))
+  const task = alike.length === 0 ? await linked(card?.task) : null
+  if (!large || !card || task === null) return null
+  const beside = large.parts.filter((part) => part !== card)
+  const tasks = await Promise.all(beside.map((part) => (part.remote ? null : linked(part.task))))
   return {
     task,
-    names: [...taskNames(task), card?.title ?? "", card?.id ?? ""].filter(Boolean),
-    others: [...taskNames(whole), ...others],
+    names: [...taskNames(task), card.title, card.id],
+    others: [
+      ...[large.whole, ...beside].flatMap(({ title, id }) => [title, id]),
+      ...[lead, ...tasks].flatMap((each) => (each ? taskNames(each) : [])),
+    ],
+    checkout: lead.repoRoot,
   }
 }
 
-/**
- * What makes the person's words in that chat words about this part: naming it is the command's job, so they
- * need only name no other one; and an answer in a dialog counts where the dialog asked about this part.
- */
-export function saidToLead(ctx: Ctx, part: LedPart): Pick<Wish, "about" | "elsewhere"> {
-  const about = aboutTask(ctx, part.task)
-  return {
-    about: {
-      ...about,
-      names: part.names,
-      named: true,
-      others: async () => {
-        const { names, ...rest } = await about.others()
-        return { ...rest, names: [...names, ...part.others] }
-      },
-    },
-    elsewhere: ({ dialog }) =>
-      dialog !== undefined && !namesIt(dialog.question, part.names, part.others),
-  }
-}
+/** The part as what the person's words in that chat are about. */
+export const aboutPart = (ctx: Ctx, { task, names, ...part }: LedPart): Subject => ({
+  ...aboutTask(ctx, task),
+  names,
+  named: true,
+  others: async () => {
+    const copies = [task, { ...task, repoRoot: part.checkout }]
+    const beside = await Promise.all(copies.map((copy) => aboutTask(ctx, copy).others()))
+    return { names: [...part.others, ...beside.flatMap((each) => each.names)], several: false }
+  },
+})

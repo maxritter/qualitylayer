@@ -27,10 +27,13 @@ async function dropPart(
     const card = db.cards.find(({ id }) => id === part.id)
     if (!card) throw Error(unknownIds([name]))
     await appendEvent(ctx, task, { event: "point_left", by: "agent", id: name, what, why })
+    // Its start may have given it a task since `open` was read.
+    const now = structuredClone(card)
     dropFromBoard(db, card, why, ctx.clock.now())
+    return now
   })
   if (!dropped.ok) return dropped
-  return ok(await stopDropped(ctx, { id: task.repoId, root: task.repoRoot }, part))
+  return ok(await stopDropped(ctx, { id: task.repoId, root: task.repoRoot }, dropped.data))
 }
 
 /** Takes up the `--leave` of this call where it drops a part: whether it did, or why it cannot. */

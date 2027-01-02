@@ -8,9 +8,11 @@ import { COMING, type PreparedLocal, prepareLocal, runOf } from "./dispatch-loca
 import { queueApproved } from "./dispatch-parts.ts"
 import { reconcileRemoteCards } from "./dispatch-reconcile.ts"
 import { claimRemoteCandidates, launchRemote } from "./dispatch-remote.ts"
+import { stopDropped } from "./drop-stop.ts"
 import { releaseDropped } from "./ledger-actions.ts"
 import { updateProgress } from "./progress.ts"
 import type { RemoteBoardBridge } from "./remote-bridge.ts"
+import { counts } from "./search.ts"
 import { type Ledger, readLedger, record, transact } from "./store.ts"
 import type { BoardCard } from "./types.ts"
 
@@ -59,8 +61,11 @@ async function launchLocal(
     card.state = "active"
     card.status = does[0]
     record(db, card.agent, `Started ${does[1]} ${card.id}`, ctx.clock.now(), card)
+    return card
   })
   if (!recorded.ok) throw Error(recorded.error.message)
+  // Dropped while its agent came up: the drop itself found no session to stop yet.
+  if (recorded.data && !counts(recorded.data)) await stopDropped(ctx, repo, recorded.data)
 }
 
 /** A start that failed while its run came up after all, or whose end nobody saw: then it may be retried. */

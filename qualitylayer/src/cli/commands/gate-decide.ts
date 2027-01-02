@@ -113,7 +113,7 @@ async function recordApproval(
   const said = early ?? now
   if (!said.ok) return said
   const recorded = await gate.record(ctx, task, "approved", {
-    ...(said.data === null ? {} : { asked: said.data.message }),
+    ...(said.data === null ? {} : { asked: said.data.message, saidOn: current ?? undefined }),
     ...(early === null || changed === undefined ? {} : { changed }),
   })
   // The Plan's approval: the stop that honours Settings' handover (here, or a fresh session).

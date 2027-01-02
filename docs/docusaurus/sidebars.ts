@@ -7,18 +7,18 @@ const sidebars: SidebarsConfig = {
     { type: "category", label: "Get started", collapsed: false, items: [
       "intro", "install", "first-task", "work-in-your-agent", "agents/native", "agents/other", "machines",
     ] },
-    { type: "category", label: "Workflow", collapsed: false, items: [
+    { type: "category", label: "Workflow", collapsed: true, items: [
       "steps/plan", "steps/implement", "steps/verify", "steps/pull-request",
       "factories/index", "factories/components", "factories/authoring", "factories/triggers",
     ] },
-    { type: "category", label: "Blueprints", collapsed: false, items: [
+    { type: "category", label: "Blueprints", collapsed: true, items: [
       { type: "link", label: "Overview", href: "/docs/factories#blueprints" },
       ...(blueprints as Extract<SidebarsConfig[string], readonly unknown[]>),
     ] },
-    { type: "category", label: "App", collapsed: false, items: [
+    { type: "category", label: "App", collapsed: true, items: [
       "app", "chat", "artifacts", "reference/code-health", "memory", "automations",
     ] },
-    { type: "category", label: "Reference", collapsed: false, items: [
+    { type: "category", label: "Reference", collapsed: true, items: [
       "reference/commands", "reference/settings", "reference/factory-schema", "reference/component-protocol",
       "reference/files", "reference/changelog",
     ] },

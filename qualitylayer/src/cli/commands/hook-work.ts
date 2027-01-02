@@ -18,12 +18,13 @@ import { captureWorkingEdit } from "../../core/git/working-capture.ts"
 import { toolContext } from "../../core/live/hook-payload.ts"
 import { recordHook } from "../../core/live/record.ts"
 import { recordRunHook } from "../../core/run/bind.ts"
-import { keyOf, sessionKey } from "../../core/task/binding.ts"
+import { keyOf } from "../../core/task/binding.ts"
 import { keepAlive, type Task } from "../../core/task/store.ts"
 import type { Ctx } from "../../ctx.ts"
 import { handleActivityPicker } from "./hook-picker.ts"
 import { activityRepository } from "./hook-repo.ts"
 import {
+  asHookSession,
   compactedBlock,
   hookTask,
   inDirectory,
@@ -93,13 +94,14 @@ export async function recordOwnWork(
   const shelled = await recordShellEdits(at, { repo, key, task: task.slug, cwd, paths: patched })
   await recordApprovedCheckoutWork(at, task, { key, cwd, edited, patched }).catch(() => {})
   // The first edit after the approval starts the build: nobody has to say so.
-  if (touched.length + shelled.length > 0) await startsBuild(at, task, key)
+  if (touched.length + shelled.length > 0) await startsBuild(at, task, payload)
   return shelled
 }
 
-async function startsBuild(at: Ctx, task: Task, key: string): Promise<void> {
-  if (task.stage !== "implement" || sessionKey(at.env) !== key) return
-  if (!(await buildStarted(at, task))) await noteBuilder(at, task).catch(() => {})
+async function startsBuild(at: Ctx, task: Task, payload: Prompt): Promise<void> {
+  if (task.stage !== "implement" || (await buildStarted(at, task))) return
+  const builder = asHookSession(at, payload)
+  if (builder) await noteBuilder(builder, task).catch(() => {})
 }
 
 async function runActivityHook(ctx: Ctx, argument?: string): Promise<void> {
@@ -130,8 +132,7 @@ async function runActivityHook(ctx: Ctx, argument?: string): Promise<void> {
     // Record edited paths silently for change tracking and Qlty quality hooks (no tool-choice nagging).
     await recordOwnWork(at, task, payload, { call: "done" })
     // An agent that writes its files in a way no edit shows has started too once its slices are there.
-    if (await noteSlices(at, task).catch(() => false))
-      await startsBuild(at, task, keyOf(payload.session_id as string))
+    if (await noteSlices(at, task).catch(() => false)) await startsBuild(at, task, payload)
     await noteToolHook(at, task.runtimeDir, keyOf(payload.session_id as string), "post").catch(
       () => {},
     )

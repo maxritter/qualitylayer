@@ -5,11 +5,13 @@ import { afterAll, expect, test } from "bun:test"
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { doneCmd } from "../../src/cli/commands/done.ts"
+import { asHookSession } from "../../src/cli/commands/hook-shared.ts"
 import { slicesOf } from "../../src/core/docs/slices.ts"
 import { noteBuilder } from "../../src/core/done/build.ts"
 import { noteSlices } from "../../src/core/done/slice-log.ts"
 import { compass } from "../../src/core/next/compass.ts"
 import { writeStepFiles } from "../../src/core/stop/step-files.ts"
+import { readEvents } from "../../src/core/task/store.ts"
 import { stepPages } from "../../src/server/step-pages.ts"
 import { approve, cleanWorlds, planned, unwrap, world } from "../helpers/stopWorld.ts"
 
@@ -132,6 +134,12 @@ test("a slice ready on its own has its files and time; two ready at once have no
   ]
   const none = [undefined, undefined]
   expect(await took()).toEqual([...first, none, none])
+  // Codex names its session to its commands by a variable and to its hooks in the payload alone.
+  const hooked = asHookSession(w.ctx, { session_id: "thread-1", turn_id: "1" })
+  await noteBuilder(hooked as typeof w.ctx, await w.load(task.slug))
+  expect(await readEvents(w.ctx, task)).toContainEqual(
+    expect.objectContaining({ event: "implement_started", agent: "codex" }),
+  )
   await after(4, "xxxx", { "three.ts": "3" })
   expect(await took()).toEqual([...first, none, none])
 })

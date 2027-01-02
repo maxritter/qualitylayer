@@ -15,7 +15,6 @@ import { factoryBuilds, factoryGoesOn } from "../../core/next/after-approval.ts"
 import { approvedHandover } from "../../core/next/implement.ts"
 import { slicesFirst } from "../../core/next/shared.ts"
 import { ownValue } from "../../core/own-value.ts"
-import { keyOf, sessionKey } from "../../core/task/binding.ts"
 import {
   applyPickerProof,
   observePickerCompletion,
@@ -27,6 +26,7 @@ import { inAgent } from "../../core/task/sides.ts"
 import { loadTask, type Task } from "../../core/task/store.ts"
 import type { Ctx } from "../../ctx.ts"
 import {
+  asHookSession,
   contextOutput,
   hookTask,
   inDirectory,
@@ -88,11 +88,12 @@ async function pickedNote(ctx: Ctx, task: Task, gate: GateFile | null): Promise<
 
 /** The session whose dialog the Plan was approved in builds it from that moment, where nothing says otherwise. */
 async function buildsHere(at: Ctx, { slug, repoRoot: root, repoId: id }: Task, payload: Prompt) {
-  const own = typeof payload.session_id === "string" && keyOf(payload.session_id)
-  const task = own === sessionKey(at.env) ? await loadTask(at, { root, id }, slug) : null
-  if (task?.stage !== "implement" || (await buildStarted(at, task))) return
+  const builder = asHookSession(at, payload)
+  const task = builder ? await loadTask(at, { root, id }, slug) : null
+  if (!builder || task?.stage !== "implement" || (await buildStarted(at, task))) return
   const gate = await readGate(at, task)
-  if (approvedHandover(gate, await taskConfig(at, task)) === "continue") await noteBuilder(at, task)
+  if (approvedHandover(gate, await taskConfig(at, task)) === "continue")
+    await noteBuilder(builder, task)
 }
 
 /** The part of `hook activity` that follows an answered picker: the pick recorded, and what it settles. */

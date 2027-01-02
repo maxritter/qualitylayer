@@ -1,7 +1,7 @@
 // Shared payload, task resolution, session adoption, and approval cleanup for `qualitylayer hook`.
 
 import { readFileSync, realpathSync } from "node:fs"
-import { detectAgent, sessionIdentity } from "../../core/agents/detect.ts"
+import { detectAgent, sessionIdentity, sessionVariables } from "../../core/agents/detect.ts"
 import { clearCall, clearSession } from "../../core/conversation/approvals.ts"
 import { isApproval, recordChatApproval } from "../../core/gate/gate.ts"
 import { hasHookFile } from "../../core/install/agent-hooks.ts"
@@ -194,4 +194,21 @@ export async function compactedBlock(ctx: Ctx, payload: Prompt): Promise<string 
   } catch {
     return null
   }
+}
+
+/**
+ * The hook acting for the session it speaks of: Codex names it to its commands by a variable, and to its hooks
+ * in the payload alone. Null where the variables name another session than the payload, such as a helper's.
+ */
+export function asHookSession(ctx: Ctx, payload: Prompt): Ctx | null {
+  const session = payload.session_id
+  if (typeof session !== "string") return null
+  const own = sessionKey(ctx.env)
+  if (own !== null) return own === keyOf(session) ? ctx : null
+  const agent = promptAgent(ctx, payload, "")
+  const named: Record<string, string> = {
+    QUALITYLAYER_AGENT: agent,
+    [sessionVariables(agent)[0] ?? ""]: session,
+  }
+  return { ...ctx, env: { ...ctx.env, get: (key) => named[key] ?? ctx.env.get(key) } }
 }

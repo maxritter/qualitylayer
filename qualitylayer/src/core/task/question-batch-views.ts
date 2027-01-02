@@ -105,7 +105,9 @@ export async function showBatch(
   task: Pick<Task, "runtimeDir">,
   id: string,
 ): Promise<Result<{ batch: Record<string, unknown>; answers: Record<string, string> }>> {
-  const batch = (await readStoredBatches(ctx, task)).find((b) => b.id === id)
+  const batch = (await readStoredBatches(ctx, task)).find(
+    (b) => b.id === id || b.questions.some((q) => q.id === id),
+  )
   if (!batch) return badBatch(`no batch has the id ${id} in this task`)
   const history = await answeredQuestions(ctx, task)
   const answers: Record<string, string> = {}

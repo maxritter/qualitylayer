@@ -1,7 +1,7 @@
 // Through the built binary: a bound session works on its batch from outside the repository, answers
 // Tell me more with `question more`, and a multi answer goes through the App's answer route.
 import { afterEach, beforeAll, expect, test } from "bun:test"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
@@ -33,6 +33,12 @@ const batch = {
   questions: [member("q1"), member("q2", { multi: true }), member("q3")],
 }
 
+function wakesFile(): string {
+  const home = repo.env.QUALITYLAYER_HOME as string
+  const [file = ""] = new Bun.Glob("projects/*/tasks/*/pending-wake.json").scanSync(home)
+  return join(home, file)
+}
+
 async function setup() {
   repo = await tmpRepo()
   // A computer with a screen, on Linux too: without one, a new task asks in the terminal only.
@@ -62,6 +68,11 @@ test("from a folder outside any repository, a bound session publishes, shows and
   expect((await post({ batch: "b1", id: "q2", choices: [0, 2] }))?.status).toBe(200)
   // q1 is a single-choice member: several choices are refused.
   expect((await post({ batch: "b1", id: "q1", choices: [0, 1] }))?.status).toBe(400)
+  // While a question is still open, its answers bring nobody back: only Tell me more did.
+  const wakes = JSON.parse(readFileSync(wakesFile(), "utf8"))
+  expect(wakes.items.map((item: { trigger: unknown }) => item.trigger)).toEqual([
+    expect.objectContaining({ questionIds: ["q3"], more: true }),
+  ])
   const woke = await repo.run(["question", "poll", "--batch", "b1"], { cwd: dir })
   expect(woke.json).toMatchObject({
     ok: true,
@@ -71,7 +82,8 @@ test("from a folder outside any repository, a bound session publishes, shows and
       { id: "q2", choice: "Config + Both", choices: [0, 2], labels: ["Config", "Both"] },
     ],
   })
-  const shown = await repo.run(["question", "show", "b1"], { cwd: dir })
+  expect(woke.json.still_open).toEqual(["q3"])
+  const shown = await repo.run(["question", "show", "q2"], { cwd: dir })
   expect(shown.json.answers).toEqual({ q1: "Code", q2: "Config + Both" })
   writeFileSync(
     join(dir, "more.json"),

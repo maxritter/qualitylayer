@@ -1,7 +1,13 @@
 import type { Incoming } from "../core/interaction-docs/attachments.ts"
 import { continueAnsweredBatch } from "../core/run/answer-continuation.ts"
 import { appAnswerOf } from "../core/task/question-app.ts"
-import { answerBatch, askBatch, cancelBatchMore, undoBatch } from "../core/task/question-batch.ts"
+import {
+  answerBatch,
+  askBatch,
+  cancelBatchMore,
+  readBatch,
+  undoBatch,
+} from "../core/task/question-batch.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, type HarnessError, ok, type Result } from "../ctx.ts"
 import { refuseAskedThere } from "./one-place.ts"
@@ -18,6 +24,20 @@ export const turnResponse = (result: Result<unknown>) =>
 export const turnBad = (message: string) => err({ code: "bad_args", message })
 
 const ANSWER_KEYS = ["choice", "choices", "text", "unsure", "more"] as const
+
+/** While the person is still answering nobody is called: the agent comes back once, with all of them. */
+async function callAgent(ctx: Ctx, task: Task, batchId: string, id: string, more: boolean) {
+  if (!more) {
+    if ((await readBatch(ctx, task, batchId))?.questions.length) return
+    await continueAnsweredBatch(ctx, task, id)
+  }
+  await wakeTaskSession(ctx, task, {
+    kind: "answers-ready",
+    batchId,
+    questionIds: [id],
+    ...(more ? { more } : {}),
+  }).catch(() => {})
+}
 
 async function handleTurnAnswer(
   ctx: Ctx,
@@ -44,13 +64,7 @@ async function handleTurnAnswer(
   if (!answered.ok) return turnResponse(answered)
   const saved = answered.data
   if ("answer" in saved && saved.reused) return turnResponse(answered)
-  if ("answer" in saved) await continueAnsweredBatch(ctx, task, answer.id)
-  await wakeTaskSession(ctx, task, {
-    kind: "answers-ready",
-    batchId: saved.batchId,
-    questionIds: [answer.id],
-    ...("more" in saved ? { more: true } : {}),
-  }).catch(() => {})
+  await callAgent(ctx, task, saved.batchId, answer.id, "more" in saved)
   return turnResponse(answered)
 }
 

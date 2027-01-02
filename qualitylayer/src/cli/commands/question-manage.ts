@@ -98,6 +98,8 @@ type PollReplyInput = {
   batch: string | undefined
   timedOut: boolean
   decided: Record<string, unknown> | null
+  /** The questions the person has not answered yet. */
+  open: string[]
 }
 
 function formatPollReply({
@@ -107,6 +109,7 @@ function formatPollReply({
   batch,
   timedOut,
   decided,
+  open,
 }: PollReplyInput): Record<string, unknown> {
   if (clarifications.length) {
     return {
@@ -124,7 +127,13 @@ function formatPollReply({
     }
   }
   if (decided !== null) return { ...taken, ...decided }
-  if (Object.keys(taken).length === 0) return { then_do: "No answer waits for you. Go on." }
+  if (Object.keys(taken).length === 0)
+    return {
+      then_do:
+        open.length > 0
+          ? "No new answer yet. The questions in `still_open` wait for the person."
+          : "No answer waits for you. Go on.",
+    }
   return {
     ...taken,
     then_do: owed
@@ -160,6 +169,7 @@ export async function pollQuestionCmd(
     ...(heard || answers.length === 0 ? {} : { answers }),
     ...pickerPending(completion),
   }
+  const open = (await readBatch(ctx, task, batch))?.questions.map((question) => question.id) ?? []
   const clarifications = await clarificationsOf(ctx, task, batch)
   const more = batch === undefined ? await takeMoreRequest(ctx, task) : null
   if (more?.status === "more")
@@ -169,7 +179,10 @@ export async function pollQuestionCmd(
       then_do: thenDoOf(more, undefined, false, false),
     })
   const decided = heard ? null : await decidedGateForPoll(ctx, task)
-  return ok(formatPollReply({ taken, owed, clarifications, batch, timedOut, decided }))
+  return ok({
+    ...formatPollReply({ taken, owed, clarifications, batch, timedOut, decided, open }),
+    ...(open.length > 0 ? { still_open: open } : {}),
+  })
 }
 
 export async function progressQuestionCmd(

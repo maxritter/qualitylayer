@@ -173,6 +173,19 @@ test("an approved part is the person's next step until a commit holds it, and on
   expect(committed).toMatchObject(quiet)
   expect(committed.rows[1]?.words).not.toContain("After")
   expect(committed.count).toEqual({ words: "1 of 2 shipped", all: false })
+  // With two committed side by side, merging either is enough.
+  const pair = [
+    ...committed.now.board.cards,
+    { ...committed.now.cards[0], id: "B-9", title: "Beside" },
+  ].map((card) =>
+    card.id === "B-3" ? { ...card, dependsOn: ["B-2", "B-9"] } : card,
+  ) as BoardCard[]
+  expect(
+    partRow(
+      { ...committed.now.board, cards: pair },
+      pair.find(({ id }) => id === "B-3") as BoardCard,
+    ).words,
+  ).toBe("After Speak to it or Beside is merged")
   const merged = committed.now.cards.map((card) => ({ ...card, state: "shipped", landed: true }))
   expect(shippedCount({ ...committed.now, cards: merged as BoardCard[] }).all).toBe(true)
 

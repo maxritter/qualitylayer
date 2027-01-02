@@ -43,6 +43,16 @@ const MARKS: Partial<Record<BoardCard["state"], PartMark>> = {
   failed: "failed",
 }
 
+/** Which merges a part waits for. It can start from one commit in its own repository, so one of those stays unmerged. */
+function mergeWords(board: BoardState, part: BoardCard, waits: BoardCard[]): string {
+  const elsewhere = waits.filter((card) => !fromCommit(board, part, card))
+  const here = waits.length - elsewhere.length
+  const named = elsewhere.length > 0 && here === 1 ? elsewhere : waits
+  const either = elsewhere.length === 0 && here === 2
+  const names = named.map(({ title }) => title).join(either ? " or " : " and ")
+  return `After ${names} ${named.length > 1 && !either ? "are" : "is"} merged`
+}
+
 /** What a part waits for, by name: the parts to ship, else those a commit or only the merge is missing of. */
 function waitWords(board: BoardState, part: BoardCard): string | undefined {
   const waits = closed(part) ? unmet(board, part).flatMap((id) => dependency(board, id) ?? []) : []
@@ -50,13 +60,13 @@ function waitWords(board: BoardState, part: BoardCard): string | undefined {
   const commits = waits.filter(
     (card) => card.change === "uncommitted" && fromCommit(board, part, card),
   )
-  const first = [open, commits, waits].find((each) => each.length > 0)
+  const first = [open, commits].find((each) => each.length > 0)
   if (first) {
     const names = first.map(({ title }) => title).join(" and ")
     if (first === open) return `After ${names}`
-    const is = first.length > 1 ? "are" : "is"
-    return `After ${names} ${is} ${first === commits ? "committed" : "merged"}`
+    return `After ${names} ${first.length > 1 ? "are" : "is"} committed`
   }
+  if (waits.length > 0) return mergeWords(board, part, waits)
   if (part.state === "scheduled") return part.status
   return part.state === "idea" ? "After the Plan is approved" : undefined
 }

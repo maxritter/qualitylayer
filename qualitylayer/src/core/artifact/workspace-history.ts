@@ -9,7 +9,8 @@ import {
 import { artifactMeta } from "./format.ts"
 import { type ArtifactAttribution, attribution, validAttribution } from "./revision-attribution.ts"
 import { type ArtifactHome, commentsHolder } from "./store.ts"
-import { artifactVersions, findVersion, keepStart } from "./versions.ts"
+import { artifactVersions, findVersion } from "./versions.ts"
+import { keepStart } from "./versions-keep.ts"
 import type { ArtifactVersion } from "./versions-store.ts"
 import {
   type ArtifactSource,
@@ -20,6 +21,7 @@ import {
   safeArtifactPath,
   sourceRevision,
 } from "./workspace.ts"
+import { readyIndex, withVersions } from "./workspace-lock.ts"
 
 export type { ArtifactAttribution } from "./revision-attribution.ts"
 export type ArtifactRevision = {
@@ -150,7 +152,8 @@ export async function keepArtifactRevision(
 /** An artifact was just made: what it began as is kept for Undo and is no version. */
 export async function keepArtifactStart(ctx: Ctx, home: ArtifactHome, file: string) {
   const source = await keepArtifactRevision(ctx, home, file, "started")
-  if (source.ok) await keepStart(ctx, home, file, source.data.html)
+  if (source.ok)
+    await withVersions(ctx, home, () => keepStart({ ctx, home, file }, source.data.html))
   return source
 }
 
@@ -206,6 +209,7 @@ export async function rememberRevision({
 }: RememberInput): Promise<void> {
   const dir = historyDir(ctx, home)
   await safeArtifactPath(ctx, ctx.home, dir)
+  await readyIndex(ctx, home)
   await ctx.fs.mkdir(dir)
   const revision = sourceRevision(html)
   const at = ctx.clock.now()
@@ -256,10 +260,10 @@ export async function resolveRestoredHtml(
 /** An earlier text of this file from its revision history; undefined when it is not kept. */
 export async function keptText(ctx: Ctx, home: ArtifactHome, file: string, revision: string) {
   const history = await artifactHistory(ctx, home, file)
-  const match =
-    history.ok &&
-    [...history.data.versions, ...history.data.revisions].find((v) => v.revision === revision)
-  if (!match) return undefined
-  const restored = await resolveRestoredHtml(ctx, home, file, match.id)
-  return restored.ok && sourceRevision(restored.data) === revision ? restored.data : undefined
+  const all = history.ok ? [...history.data.versions, ...history.data.revisions] : []
+  for (const { id } of all.filter((each) => each.revision === revision)) {
+    const kept = await resolveRestoredHtml(ctx, home, file, id).catch(() => null)
+    if (kept?.ok && sourceRevision(kept.data) === revision) return kept.data
+  }
+  return undefined
 }

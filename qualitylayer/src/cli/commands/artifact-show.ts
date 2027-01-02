@@ -7,7 +7,6 @@ import {
   type ArtifactHome,
   commentsHolder,
   projectArtifactsRuntime,
-  showArtifact,
 } from "../../core/artifact/store.ts"
 import { folderDoc } from "../../core/docs/names.ts"
 import { networkUses } from "../../core/docs/visuals.ts"
@@ -195,11 +194,9 @@ export async function showCmd(
     changed !== undefined && !lasting && at.task !== null
       ? await approvalCurrent(ctx, at.task, plan)
       : false
-  const shown =
-    lasting && stamp?.ok ? { updated: stamp.data.mtimeMs } : await showArtifact(ctx, entry, changed)
-  const unbound = boundBefore && at.task !== null && !(await approvalCurrent(ctx, at.task, plan))
-  const kept = await keepShown(ctx, home, entry, changed)
+  const kept = await keepShown(ctx, home, entry, { changed, lasting: lasting !== undefined })
   if (!kept.ok) return kept
+  const unbound = boundBefore && at.task !== null && !(await approvalCurrent(ctx, at.task, plan))
   return finalizeShow(
     ctx,
     at,
@@ -208,7 +205,7 @@ export async function showCmd(
       name,
       flags,
       route,
-      shownUpdated: shown.updated,
+      shownUpdated: stamp?.ok ? stamp.data.mtimeMs : kept.data.updated,
       revision: lasting && stamp?.ok ? stamp.data.key : kept.data.revision,
       ...(lasting ? { pageRevision: kept.data.revision } : {}),
       unbound,

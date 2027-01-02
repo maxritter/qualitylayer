@@ -9,6 +9,7 @@ import { DESIGN_ENTRY, LASTING_CONFIG } from "../artifact/format.ts"
 import { appearing, taken } from "../artifact/lasting-files.ts"
 import { pageLock } from "../artifact/page-lock.ts"
 import { mutateArtifact, safeArtifactPath, sourceRevision } from "../artifact/workspace.ts"
+import { withWorkspace } from "../artifact/workspace-lock.ts"
 import {
   configOf,
   type Earlier,
@@ -26,7 +27,7 @@ import {
   openFailed,
   writeFiles,
 } from "./open-artifact.ts"
-import { withBeside, withWorkspace } from "./open-beside.ts"
+import { withBeside } from "./open-beside.ts"
 import { neutralName } from "./paths.ts"
 import { shareRefused } from "./refusal.ts"
 

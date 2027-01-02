@@ -12,7 +12,7 @@ import {
 import { type ArtifactFile, type ArtifactHome, artifactsInPlan, shownIn } from "./store.ts"
 import { artifactFiles, folderStats } from "./store-files.ts"
 import { folderSays, keptAs, type ReadArtifactResult, readArtifact } from "./store-read.ts"
-import { versionOf } from "./versions.ts"
+import { versionReader } from "./versions.ts"
 
 export type ListOptions = {
   /** Every comment of the home (the task's store, or the project's artifacts folder). */
@@ -85,6 +85,7 @@ async function buildArtifactItem(
     shownInPlan: Set<string>
     open: Map<string, number>
     openIn: Map<string, number>
+    versionOf: Awaited<ReturnType<typeof versionReader>>
   },
 ): Promise<Artifact | null> {
   const read = await readArtifact(ctx, entry)
@@ -131,7 +132,7 @@ async function buildArtifactItem(
         ? (pages[0]?.thumb ?? null)
         : (options.thumb?.(entry, updated, size) ?? null),
     comments,
-    ...(await versionOf(ctx, home, entry.file)),
+    ...(await context.versionOf(entry.file)),
     ...(pages !== undefined ? { pages } : {}),
     ...(shownIn(context.shownInPlan, entry) ? { inPlan: true as const } : {}),
   }
@@ -145,12 +146,13 @@ export async function listArtifacts(
 ): Promise<Artifact[]> {
   const shownInPlan = artifactsInPlan(options.plan ?? "")
   const { open, openIn } = countOpenComments(options.comments)
+  const context = { shownInPlan, open, openIn, versionOf: await versionReader(ctx, home) }
   const artifacts: Artifact[] = []
   const reserved =
     home.scope === "task" && !options.stepPages ? await reservedPages(ctx, home) : new Set<string>()
   for (const entry of await artifactFiles(ctx, home)) {
     if (reserved.has(entry.name)) continue
-    const item = await buildArtifactItem(ctx, home, entry, options, { shownInPlan, open, openIn })
+    const item = await buildArtifactItem(ctx, home, entry, options, context)
     if (item !== null) artifacts.push(item)
   }
   return artifacts.sort((a, b) => b.updated - a.updated || a.name.localeCompare(b.name))

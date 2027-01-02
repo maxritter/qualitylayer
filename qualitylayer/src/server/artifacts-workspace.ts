@@ -5,19 +5,16 @@ import { LASTING_FIXED } from "../core/artifact/lasting-home.ts"
 import { guardRecords } from "../core/artifact/page-lock.ts"
 import { revisionPage } from "../core/artifact/revision-page.ts"
 import type { ArtifactHome } from "../core/artifact/store.ts"
-import { artifactVersions, versionOf } from "../core/artifact/versions.ts"
-import { keepOpened } from "../core/artifact/versions-follow.ts"
-import {
-  type ArtifactVersion,
-  versionPicture,
-  versionsDir,
-} from "../core/artifact/versions-store.ts"
+import { versionOf, versionRows } from "../core/artifact/versions.ts"
+import { keepAsItStands } from "../core/artifact/versions-keep.ts"
+import { type ArtifactVersion, versionPicture } from "../core/artifact/versions-store.ts"
 import {
   type ArtifactMutation,
   failure,
   mutateArtifact,
   readArtifactSource,
 } from "../core/artifact/workspace.ts"
+import { withVersions } from "../core/artifact/workspace-lock.ts"
 import { isKeptCopy } from "../core/stop/record.ts"
 import { isArchived } from "../core/task/archive.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
@@ -52,14 +49,13 @@ async function historyOf(
   const lasting = home.scope === "project" && home.lasting !== undefined
   // The Library's pages change in the repository, and a page may never have been shown by command: what
   // the person looks at now is a version too.
-  if (first || lasting) await keepOpened(ctx, home, file).catch(() => undefined)
-  const versions = await artifactVersions(ctx, home, file)
-  const dir = versionsDir(ctx, home, file)
+  if (first || lasting)
+    await withVersions(ctx, home, () => keepAsItStands({ ctx, home, file })).catch(() => undefined)
   return ok({
     versions: await Promise.all(
-      versions.map(async (version, at) => {
+      (await versionRows(ctx, home, file)).map(async ({ row, version }, at) => {
         if (at >= PICTURED || !thumbs) return version
-        const { path, size } = await versionPicture(ctx, dir, version.version)
+        const { path, size } = await versionPicture(ctx, home, row)
         const thumb = thumbs.lookup(repoId, path, version.at, size)
         return thumb ? { ...version, thumb } : version
       }),
@@ -181,7 +177,11 @@ async function saveText(
     const kept = await guardRecords(ctx, home, file, words)
     if (!kept.ok) return kept
   }
-  return savedByHand(ctx, { home, file, step: true }, () => mutateArtifact(ctx, home, file, change))
+  // A version used again is one already, and its Undo leaves none.
+  const keep = change.action === "write" || change.action === "metadata"
+  return savedByHand(ctx, { home, file, step: true, keep }, () =>
+    mutateArtifact(ctx, home, file, change),
+  )
 }
 
 export async function artifactWorkspaceWrite(

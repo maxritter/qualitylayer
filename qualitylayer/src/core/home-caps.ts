@@ -34,8 +34,10 @@ export const QUALITY_PROJECTS_MAX = 100
  */
 export const ARTIFACT_REVISIONS_KEPT = 60
 export const ARTIFACT_HISTORY_MAX_BYTES = 128 * 1024 * 1024
-/** Versions each artifact keeps for itself, within the same bytes; no other artifact counts. */
-export const ARTIFACT_VERSIONS_KEPT = 50
+/** Versions each artifact keeps for itself; no other artifact counts. */
+export const ARTIFACT_VERSIONS_KEPT = 300
+/** Which history each artifact of one project or task has: about 200 bytes for each. */
+export const ARTIFACT_VERSION_INDEX_MAX_BYTES = 16 * 1024 * 1024
 /**
  * The most HTML one self-contained page may hold, so a page of real screenshots as `data:` pictures
  * opens. Raised from 2 MiB on 10 November 2026 (Max: a page of App captures did not load, and

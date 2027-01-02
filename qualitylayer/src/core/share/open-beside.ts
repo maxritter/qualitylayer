@@ -1,11 +1,10 @@
 // What stands beside the pages of an opened version: its variations, notes and comments, put in place
 // with the pages, while nobody else writes on them.
 
-import { dirname, join } from "node:path"
+import { dirname } from "node:path"
 import type { Ctx, Result } from "../../ctx.ts"
 import type { ArtifactHome } from "../artifact/store.ts"
-import { artifactAnchor, safeArtifactPath } from "../artifact/workspace.ts"
-import { workspaceFolder } from "../artifact/workspace-adopt.ts"
+import { withWorkspace } from "../artifact/workspace-lock.ts"
 import type { CanvasesBefore } from "./earlier.ts"
 import type { OpenedPage } from "./open-artifact.ts"
 import { type NextCanvas, nextCanvas } from "./open-canvas.ts"
@@ -33,17 +32,6 @@ async function canvasesFor(
       }),
     ),
   )
-}
-
-/** Nobody else writes a page or a note of these artifacts meanwhile. */
-export async function withWorkspace<T>(
-  ctx: Ctx,
-  home: ArtifactHome,
-  work: () => Promise<T>,
-): Promise<T> {
-  const lock = join(await workspaceFolder(ctx, home), ".workspace-lock")
-  await safeArtifactPath(ctx, artifactAnchor(home), lock)
-  return ctx.fs.withLock(lock, work)
 }
 
 /**

@@ -18,7 +18,7 @@ import {
   safeArtifactPath,
   sourceRevision,
 } from "./workspace.ts"
-import { workspaceFolder } from "./workspace-adopt.ts"
+import { withWorkspace } from "./workspace-lock.ts"
 
 export const CANVAS_MAX = 16 * 1024 * 1024
 
@@ -172,15 +172,11 @@ export async function withCanvas<T>(
 ): Promise<Result<T>> {
   const { ctx, home, file } = at
   try {
-    const folder = artifactFolder(home)
     const place = { ...at, path: canvasPath(home, file) }
     if (!writes) return await opened(place, work)
     if (home.scope === "project" && home.lasting?.fixed) throw Error(LASTING_FIXED)
     await safeArtifactPath(ctx, artifactAnchor(home), place.path)
-    await workspaceFolder(ctx, home)
-    const lock = join(folder, ".workspace-lock")
-    await safeArtifactPath(ctx, artifactAnchor(home), lock)
-    return await ctx.fs.withLock(lock, () => opened(place, work))
+    return await withWorkspace(ctx, home, () => opened(place, work))
   } catch (cause) {
     return failure(cause)
   }

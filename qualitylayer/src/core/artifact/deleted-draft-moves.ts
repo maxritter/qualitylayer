@@ -13,7 +13,8 @@ import { DELETED_STORE, deletedFolder, readReceipt } from "./deleted-draft-recei
 import { ARTIFACT_NAME, folderArtifactOf } from "./format.ts"
 import { changeLibraryReview } from "./review-deletion.ts"
 import { type ArtifactHome, artifactFolder } from "./store.ts"
-import { type ArtifactSource, sourceRevision } from "./workspace.ts"
+import { bringingBack, settingAside, settleNames } from "./versions-names.ts"
+import { type ArtifactSource, artifactAnchor, sourceRevision } from "./workspace.ts"
 import { requireUnreferenced } from "./workspace-adopt.ts"
 import { rememberRevision } from "./workspace-history.ts"
 
@@ -41,7 +42,7 @@ function ensurePrivate(root: AnchoredRoot) {
     throw new Error("The deleted artifacts folder is not private. Check its .gitignore.")
 }
 
-async function vacant(ctx: Ctx, home: ArtifactHome, name: string) {
+export async function requireVacant(ctx: Ctx, home: ArtifactHome, name: string) {
   const path = join(artifactFolder(home), name)
   if ((await ctx.fs.lstat?.(path)) || (await ctx.fs.lstat?.(`${path}.html`)))
     throw new Error(
@@ -53,7 +54,8 @@ export async function restoreDraft(place: DraftPlace, expected: string) {
   const { ctx, home, project, file, target } = place
   const saved = readReceipt(project, home, expected)
   if (!saved || saved.file !== file) throw new Error("This draft is no longer in Recently deleted.")
-  await vacant(ctx, home, place.name)
+  await requireVacant(ctx, home, place.name)
+  await bringingBack(ctx, home, file, expected)
   const dir = `${deletedFolder(home)}/${expected}`
   const payload = `${dir}/payload`
   if (place.folder) {
@@ -64,6 +66,7 @@ export async function restoreDraft(place: DraftPlace, expected: string) {
       held.close()
     }
   } else project.moveExclusive(payload, target, artifactFileSnapshot(project, payload).version)
+  await settleNames(ctx, home)
   project.unlinkFile(`${dir}/draft.json`)
   project.removeEmptyDirectory(dir)
   await changeLibraryReview(ctx, home, file, { restored: expected })
@@ -83,7 +86,7 @@ export async function copyDraft(
       throw new Error("This draft changed. Duplicate it again.")
   }
   requireUnchanged()
-  await vacant(ctx, home, name)
+  await requireVacant(ctx, home, name)
   const to = `${folder.root}/${name}/${folder.page}`
   const stage = `${DELETED_STORE}/copy-${randomUUID()}`
   const plan = stageArtifactCopy(
@@ -147,6 +150,10 @@ export async function deleteDraft(
   if (!folder) await rememberRevision({ ctx, home, file, html, action: "delete", attribute: false })
   project.write(`${dir}/draft.json`, new TextEncoder().encode(text), false)
   try {
+    await settingAside(ctx, home, file, {
+      receipt: id,
+      payload: join(artifactAnchor(home), payload),
+    })
     if (folder) setFolderAside(place, { payload, expected })
     else
       project.moveExclusive(
@@ -161,6 +168,7 @@ export async function deleteDraft(
     }
     throw cause
   }
+  await settleNames(ctx, home)
   await changeLibraryReview(ctx, home, file, { deleted: id })
   return { file, revision: id, deleted: true as const, stored: payload }
 }

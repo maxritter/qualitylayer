@@ -22,7 +22,7 @@ import { changePageStyle, changePageText, inlineRuns } from "./page-text.ts"
 import { type PageUnit, pageUnits } from "./page-units.ts"
 import type { PageStyle } from "./source-style.ts"
 import type { ArtifactHome } from "./store.ts"
-import { keepVersion } from "./versions.ts"
+import { keepVersion } from "./versions-keep.ts"
 import { type ArtifactSource, readArtifactSource, sourceRevision } from "./workspace.ts"
 
 export type PageEditState = {

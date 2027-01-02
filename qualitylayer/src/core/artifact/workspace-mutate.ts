@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path"
+import { dirname } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { artifactAliasWrite, moveArtifactWithRecords } from "../records/record-aliases.ts"
 import { carryReceived } from "../share/received.ts"
@@ -9,27 +9,26 @@ import { folderArtifactOf } from "./format.ts"
 import { guardPage } from "./page-lock.ts"
 import { changeLibraryReview } from "./review-deletion.ts"
 import type { ArtifactHome } from "./store.ts"
-import { followDraft, followWrite } from "./versions-follow.ts"
-import { applyJoin, isJoin, type JoinChange } from "./versions-join.ts"
+import { isJoin, mutateJoin } from "./versions-join.ts"
+import { beforeWrite, byYou, keepAsItStands } from "./versions-keep.ts"
+import { pageGone } from "./versions-names.ts"
 import {
   type ArtifactMutation,
-  artifactAnchor,
   boundedRead,
   checkedPath,
   failure,
   type SiblingWrite,
-  safeArtifactPath,
   sourceRevision,
 } from "./workspace.ts"
 import {
   adoptStoredArtifact,
   ensureProjectRegistered,
   storedRoot,
-  workspaceFolder,
   workspaceRecordOwner,
 } from "./workspace-adopt.ts"
 import { lastingRefusal, validateMutationGuards } from "./workspace-guards.ts"
 import { isNewestKept, rememberRevision } from "./workspace-history.ts"
+import { withWorkspace } from "./workspace-lock.ts"
 import { expectedSource, mutationPayload } from "./workspace-payload.ts"
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
@@ -71,12 +70,13 @@ async function writeFile(prepared: PreparedWrite, destination: string) {
 }
 
 async function commitArtifactWrite(prepared: PreparedWrite): Promise<Result<Mutated>> {
-  const { ctx, home, file, nextFile, html, action, current } = prepared
+  const { ctx, home, file, nextFile, html, action } = prepared
   const destination = await checkedPath(ctx, home, nextFile)
   if (folderArtifactOf(nextFile) !== null) await ctx.fs.mkdir(dirname(destination))
+  const follow = await beforeWrite({ ...prepared, over: prepared.old })
   await writeFile(prepared, destination)
   await rememberRevision({ ctx, home, file: nextFile, html, action: "saved" })
-  await followWrite(ctx, home, { file, nextFile, html, action, over: current, note: prepared.note })
+  await follow()
   const written = await boundedRead(ctx, destination)
   if (written !== html) throw new Error("The artifact could not be verified after writing")
   if (action === "rename" || action === "copy")
@@ -123,15 +123,16 @@ export async function runLockedMutation(
   for (const sibling of siblings) await ctx.fs.atomicWrite(sibling.path, sibling.content)
   if (change.action !== "delete") return commitArtifactWrite(prepared.data)
   await ctx.fs.remove(path)
+  await pageGone(ctx, home, file)
   await changeLibraryReview(ctx, home, file, { deleted: "permanent" })
   return ok({ file, revision: "0", deleted: true })
 }
 
-type DraftChange = Parameters<typeof changeDraft>[3]
+export type DraftChange = Parameters<typeof changeDraft>[3]
 const isDraftChange = (change: ArtifactMutation): change is DraftChange =>
   ["deleteDraft", "restoreDraft", "copyDraft"].includes(change.action)
 
-async function mutateDraft(
+export async function mutateDraft(
   ctx: Ctx,
   home: ArtifactHome,
   file: string,
@@ -140,21 +141,11 @@ async function mutateDraft(
   const free = await guardPage(ctx, home, file, { change, exists: true })
   if (!free.ok) return free
   const done = await changeDraft(ctx, home, file, change)
-  if (change.action === "copyDraft") await carryFolderCanvases(ctx, home, file, done.file)
-  await followDraft(ctx, home, file, change, done)
+  if (change.action === "copyDraft") {
+    await carryFolderCanvases(ctx, home, file, done.file)
+    await keepAsItStands({ ctx, home, file: done.file }, { byYou: byYou(home), fresh: true })
+  }
   return ok(done)
-}
-
-/** The older artifacts' files move as any draft does; the workspace is locked already. */
-async function mutateJoin(ctx: Ctx, home: ArtifactHome, file: string, change: JoinChange) {
-  const source = await expectedSource(ctx, await checkedPath(ctx, home, file), change)
-  if (!source.ok) return source
-  await applyJoin(ctx, home, file, change, async (each, action, expected) => {
-    const done = await mutateDraft(ctx, home, each, { action, expected })
-    if (!done.ok) throw new Error(done.error.message)
-    return done.data.revision
-  })
-  return ok({ file, revision: source.data.current })
 }
 
 /**
@@ -195,10 +186,7 @@ export async function mutateArtifact(
       if (adopted !== null) return mutateArtifact(ctx, home, adopted, change)
     }
     const path = await checkedPath(ctx, home, file)
-    const folder = await workspaceFolder(ctx, home)
-    const lock = join(folder, ".workspace-lock")
-    await safeArtifactPath(ctx, artifactAnchor(home), lock)
-    const done = await ctx.fs.withLock(lock, async () =>
+    const done = await withWorkspace(ctx, home, async () =>
       isJoin(change)
         ? mutateJoin(ctx, home, file, change)
         : isDraftChange(change)

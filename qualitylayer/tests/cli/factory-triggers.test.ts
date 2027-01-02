@@ -182,12 +182,13 @@ test("a trigger runs only after the person's own words, and stops when its facto
   // The repository's file has it enabled, and nothing starts.
   expect(await started(repo.ctx)).toEqual([])
 
-  // A longer name is never its shorter neighbour, and "once a week" is no single round.
+  // A longer name is never its shorter neighbour, and "once" is no switch for good.
   const weekly = { id: "weekly", factoryId: "mae", others: ["weekly-summary", "daily"] }
   for (const [said, isPlain, declines] of [
     ["Enable weekly-summary.", false, true],
     ["Turn on daily instead.", false, true],
-    ["Yes, enable weekly once a week.", true, false],
+    ["Enable weekly once a human approves it.", false, true],
+    ["Yes, please enable weekly, every Monday is fine.", true, false],
   ] as const)
     expect(readWords(said, "on", weekly), said).toEqual({ isPlain, declines })
 

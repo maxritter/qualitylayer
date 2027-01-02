@@ -11,9 +11,6 @@ const VERBS = { on: "(?:switch on|turn on|enable|activate)", once: "(?:run|start
 
 /** What no yes holds, so a refusal passed on as the answer starts nothing. */
 const DECLINES = /\b(?:no|not|never|dont|stop|off|disable|show)\b/
-/** One round is not the switch; "once a week" is no such round. */
-const ONE_ROUND = /\bonce\b(?! (?:an?|per|every|each)\b)/
-
 const words = (text: string): string =>
   text
     .toLowerCase()
@@ -47,7 +44,8 @@ export function readWords(
   const ofIt = `(?: ${KIND})? (?:of|in) (?:the )?(?:factory )?[@#]`
   const ofAnother = `(?! (?:${KIND} )?(?:of|in) )`
   const asks = new RegExp(`(?:^| )${VERBS[purpose]} ${trigger}(?:${ofIt}|${ofAnother})(?: |$)`)
-  const oneRound = purpose === "on" && ONE_ROUND.test(text)
+  // One round is not the switch: "once" is asked about, whatever it is said of.
+  const oneRound = purpose === "on" && / once /.test(` ${words(quote)} `)
   // Words for another trigger are none for this one.
   const another = text.includes("%") && !text.includes("@")
   // A question is no yes either.

@@ -212,6 +212,15 @@ describe("the last stop", () => {
     const first = liveNoticesFor(new Set(), [after.row], soon())
     expect(first.notices.map(({ title }) => title)).toEqual([`${task.title} needs your review`])
     expect(liveNoticesFor(first.seen, [after.row], soon()).notices).toEqual([])
+    // Claude Code asks by its own call: until then the finished page says that it is still at work.
+    const signals = after.detail.live?.signals
+    if (!signals) throw new Error("No agent")
+    const claude = { ...signals, agent: "claude-code" }
+    const drawn = { ...after.detail, live: { ...after.detail.live, signals: claude } } as TaskDetail
+    expect(resultLead(inOwnAgent(drawn))).toMatchObject({
+      state: "working",
+      title: "Claude Code is still working on the result",
+    })
     // Somebody it sent still reads the change: it has not asked, so nothing asks for it or takes it back.
     const reader = { agent_id: "r1", agent_type: "reviewer" }
     await agent.hook("SubagentStart", reader)

@@ -183,11 +183,11 @@ async function settle(r: Round, snapshot: Snapshot): Promise<Result<WatchAnswer>
   return (await checksSettled(r, snapshot)) ?? (await limitReached(r, snapshot))
 }
 
-/** Every check finished (failing or green), or none appeared in three reads: that answer. */
+/** Every check finished (failing or green), or none appeared in three reads and the gates are through: that answer. */
 async function checksSettled(r: Round, snapshot: Snapshot): Promise<Result<WatchAnswer> | null> {
   if (snapshot.checks.length === 0) {
     r.empty += 1
-    return r.empty >= EMPTY_READS ? noChecks(r, snapshot) : null
+    return r.empty >= EMPTY_READS ? gatesSettled(r, snapshot, () => noChecks(r, snapshot)) : null
   }
   r.empty = 0
   if (snapshot.checks.some((c) => c.result === "running")) return null
@@ -207,7 +207,7 @@ async function gatesSettled(
   passed: () => Promise<Result<WatchAnswer>>,
 ): Promise<Result<WatchAnswer> | null> {
   const { number: _number, mergeable: _mergeable, ...seen } = snapshot
-  const record = await askGates(r.ctx, r.task, seen)
+  const record = await askGates(r.ctx, r.task, seen, snapshot.checks.length === 0)
   const gates = record === null ? [] : gatesNow(record)
   if (record === null || gates.length === 0) return passed()
   await recordSeen(r.ctx, r.task)

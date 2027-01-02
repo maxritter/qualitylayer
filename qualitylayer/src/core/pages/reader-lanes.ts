@@ -46,7 +46,7 @@ async function smallerFixed(ctx: Ctx, task: Task, { id, seat }: Review, standing
 }
 
 /** Whether the checks passed on other code than the reviewer read, so that its fixes count as done. */
-function provenSince(records: readonly CheckRecord[], answered: number): boolean {
+export function provenSince(records: readonly CheckRecord[], answered: number): boolean {
   const runs = records.filter(({ scope }) => scope === "all")
   const read = runs.findLast(({ at }) => at <= answered)?.revision
   const last = runs.at(-1)

@@ -8,7 +8,8 @@ import type {
   ResolvedFactoryRun,
 } from "../../factory-contracts.ts"
 import { recordedChecks } from "../factory-runtime/recorded-checks.ts"
-import { clip, type FindingState, type LineFinding } from "./line-finding.ts"
+import { openId } from "../factory-runtime/settled.ts"
+import type { LineFinding } from "./line-finding.ts"
 
 /** One finding of a check through its rounds: as it was last named, and the record that named it. */
 type Followed = { id: string; label: string; check: string } & Named
@@ -60,28 +61,51 @@ function followed(run: ResolvedFactoryRun): (Followed & { latest: boolean })[] {
   return all.map((each) => ({ ...each, latest: last.get(each.check) === each.record }))
 }
 
-function stageState(latest: boolean, blocked: boolean): FindingState {
-  if (!latest) return "fixed"
-  return blocked ? "open" : "noted"
+/** What happened since: what the agent left with a reason or says it fixed, and whether a file changed. */
+type Since = {
+  left: ReadonlyMap<unknown, { why: string }>
+  fixed: ReadonlyMap<unknown, number>
+  changed: (record: ComponentCheckRecord, file: string) => boolean
+}
+
+/** A review the factory requires reads its fix again; any other finding is over once its file changed. */
+function stageState(
+  run: ResolvedFactoryRun,
+  { finding, record, latest }: Named & { latest: boolean },
+  { left, fixed }: Since,
+  changed: boolean,
+): Pick<LineFinding, "state" | "reason" | "changed"> {
+  const settledAs = openId(record, finding)
+  const reason = left.get(settledAs)?.why
+  if (latest && reason !== undefined) return { state: "kept", reason }
+  if (fixed.has(settledAs)) return { state: "fixed" }
+  if (!latest) return { state: "fixed" }
+  if (record.outcome !== "failed") return { state: "noted", ...(changed ? { changed } : {}) }
+  const readAgain = run.pinnedSpec.reviews[record.stepId]?.required === true
+  return { state: changed && !readAgain ? "fixed" : "open" }
 }
 
 /** What the factory's own checks and reviews found: open while it blocks, fixed once a later run is without it. */
-export function stageFindings(run: ResolvedFactoryRun, files: readonly string[]): LineFinding[] {
-  return followed(run).flatMap(({ id, label, finding, record, latest }): LineFinding[] => {
+export function stageFindings(
+  run: ResolvedFactoryRun,
+  files: readonly string[],
+  since: Since,
+): LineFinding[] {
+  return followed(run).flatMap((each): LineFinding[] => {
+    const { id, label, finding, record, latest } = each
     const { file: named, startLine: line } = finding
     const file = named ? files.find((f) => f === named || f.endsWith(`/${named}`)) : undefined
     if (!file || !line) return []
-    const blocked = record.outcome === "failed"
     // Something small that a later run no longer names was never waited for: it needs no "fixed".
-    if (!latest && !blocked) return []
+    if (!latest && record.outcome !== "failed") return []
     return [
       {
         id: `stage:${createHash("sha256").update(id).digest("hex").slice(0, 16)}`,
         by: label,
         file,
         line,
-        what: clip(finding.message, 300),
-        state: stageState(latest, blocked),
+        what: finding.message,
+        ...stageState(run, each, since, since.changed(record, file)),
       },
     ]
   })

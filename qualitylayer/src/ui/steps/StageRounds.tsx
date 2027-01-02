@@ -1,16 +1,13 @@
 // The rounds of a stage that ran more than once: a click shows that round's page and records.
 
-import { CheckIcon, CircleDashedIcon, type LucideIcon, XIcon } from "lucide-react"
+import { CheckIcon, CircleDashedIcon } from "lucide-react"
 import type { ReactElement } from "react"
 import type { StageAttemptRecord } from "../../factory-contracts.ts"
 import { statusWords } from "./factory/stage-words.ts"
 
-const ROUND_ICON: Partial<Record<StageAttemptRecord["status"], LucideIcon>> = {
-  passed: CheckIcon,
-  incomplete: CheckIcon,
-  failed: XIcon,
-  cancelled: XIcon,
-}
+/** The round ran to its end, whatever it found: what it found stands on its page. */
+const isOver = ({ status }: StageAttemptRecord): boolean =>
+  status === "passed" || status === "incomplete" || status === "failed"
 
 export function StageRounds({
   attempts,
@@ -28,14 +25,14 @@ export function StageRounds({
   return (
     <fieldset className="fs-rounds" aria-label="Rounds">
       {attempts.map((item) => {
-        const Icon = ROUND_ICON[item.status] ?? CircleDashedIcon
+        const Icon = isOver(item) ? CheckIcon : CircleDashedIcon
         return (
           <button
             key={item.attemptId}
             type="button"
             className="fs-round-btn"
             aria-pressed={item.attemptId === shown}
-            title={`Round ${item.visit}: ${statusWords(item, idle)}`}
+            title={`Round ${item.visit}: ${isOver(item) ? "done" : statusWords(item, idle)}`}
             onClick={() => onSelect(item.attemptId)}
           >
             <Icon size={13} aria-hidden="true" />

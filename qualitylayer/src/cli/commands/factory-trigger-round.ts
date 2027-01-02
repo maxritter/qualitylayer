@@ -64,7 +64,7 @@ const read = ({ ref, spec, automation }: ShownTrigger, quote: string, purpose: P
   readWords(quote, purpose, {
     id: automation.id,
     factoryId: ref.factoryId,
-    alone: Object.keys(spec.automations).length === 1,
+    others: Object.keys(spec.automations).filter((id) => id !== automation.id),
   })
 
 /** Whether the person said yes to this; null when they did. */

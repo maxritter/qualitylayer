@@ -1680,7 +1680,7 @@
         "qualitylayer/src/ui/review-workspace/ChangeDetails.tsx"
       ],
       "demo": "/app-demo/?moment=verify&open=label*:Code%5C%2C%203#/task/demo",
-      "note": "30 December 2026 (16.1.1): a file says nothing of who changed it. a file a command changed says \"changed by a command\", and long lines wrap. The page mounts the App with the demo task (build.ts): one flat list of files, their diffs and the View menu. 30 December 2026, asked for by Max: the list is dragged wider or narrower at its edge and folds away with the button at its top (Tree.tsx, code-window.ts). ?state= view, filter, working, change and finding. The demo's files carry no exact revision, so Full file is not a state here. Rules: review-files-contract.md."
+      "note": "30 December 2026 (16.1.1): a file says nothing of who changed it. a file a command changed says \"changed by a command\", and long lines wrap. The page mounts the App with the demo task (build.ts): one flat list of files, their diffs and the View menu. 30 December 2026, asked for by Max: the list is dragged wider or narrower at its edge and folds away with the button at its top (Tree.tsx, code-window.ts). ?state= view, filter, working, change and finding. The demo's files carry no exact revision, so Full file is not a state here. Rules: review-files-contract.md. 1 January 2027 (16.3): later rounds: a finding that was fixed says so, one sign for a round, no old round number on a waiting step, and a line while the result is still being finished"
     },
     "settings-models.html": {
       "status": "built",

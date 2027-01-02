@@ -16,6 +16,7 @@ import { editsDir } from "../../src/core/git/session-edits/records.ts"
 import { recordEdits } from "../../src/core/git/session-edits.ts"
 import { buildOwnPaths } from "../../src/core/git/task-change.ts"
 import { reviewLanes } from "../../src/core/pages/reader-lanes.ts"
+import { lineFindings } from "../../src/core/review/findings.ts"
 import { recordEvidence } from "../../src/core/review/screens.ts"
 import { takenOn } from "../../src/core/review/taken-on.ts"
 import { describeChange } from "../../src/core/ship/pr-body.ts"
@@ -222,7 +223,7 @@ test.concurrent("a finding left open and a reviewer that never answers reach the
   // The task's text is long gone by now: how the person's page is drawn comes when it is due.
   const pageDue = "`qualitylayer artifact new page-verify`) is the pull request"
   expect(due).toContain(pageDue)
-  const bug = "bug src/main.ts:4 the greeting is doubled"
+  const bug = `bug src/main.ts:4 the greeting is doubled${", also for a guest".repeat(20)}`
   const hole = "bug security src/names.ts:7 the name goes into the SQL as it is"
   // An answer that does not say whether there is a bug is not taken: its reviewer hands it in again.
   const passes = "1 pass: ran it\n2 pass: ran it\n"
@@ -242,6 +243,10 @@ test.concurrent("a finding left open and a reviewer that never answers reach the
   // What is known already is named while somebody still reads.
   const waiting = await w.done()
   expect(waiting).toMatchObject({ kind: "review", start: [], missing: [{}, {}] })
+  // Its place in Code says the same, whole: open until the agent fixed it, or left it with a reason.
+  const inCode = async () =>
+    lineFindings(w.ctx, await w.load(w.slug), ["src/main.ts", "src/names.ts"])
+  expect((await inCode()).map(({ state }) => state)).toEqual(["open", "open"])
   const id = /^(review:\S+) · Security review/.exec(waiting.atWork?.[0] ?? "")?.[1] ?? ""
   expect(waiting.say).toContain("--leave")
   expect(waiting.say).not.toContain(pageDue)
@@ -321,6 +326,10 @@ test.concurrent("a finding left open and a reviewer that never answers reach the
   for (const words of [cleared.say, await w.page()])
     expect(words).not.toContain("the greeting is doubled")
   expect(cleared.say).toContain("--fixed")
+  expect(await inCode()).toMatchObject([
+    { file: "src/main.ts", line: 4, state: "fixed", what: bug.replace("bug ", "") },
+    { file: "src/names.ts", line: 7, state: "kept", reason: "The driver has no other way." },
+  ])
 
   // Code health is shown and never missing.
   await installFakeQlty(w.ctx)

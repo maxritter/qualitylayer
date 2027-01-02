@@ -12,7 +12,7 @@ import { runningHelpers, shellStatus } from "../../../core/interaction-shell/sta
 import { UNSAID_REQUEST } from "../../../core/items.ts"
 import { agentName, atNow } from "../../../core/live/liveness.ts"
 import { stopWhy } from "../../../core/run/stop-why.ts"
-import { drawsPage, rechecks } from "../../../core/stop/drawing.ts"
+import { agentsHold } from "../../../core/stop/drawing.ts"
 import { approvedThere } from "../../../core/task/asked-there.ts"
 import { type FactoryStageDef, STANDARD_FACTORY_ID } from "../../../factory-contracts.ts"
 import type { TaskDetail } from "../../api.ts"
@@ -220,10 +220,9 @@ export function resultNow(task: TaskDetail, place: StagePlace, now: number): Bui
   if (resultPending(task) && approvalAsked(task, now)) return approveThere(task, "result", now)
   if (at.asks) return at
   if (runningHelpers(task, now).length > 0) return { ...at, ...REVIEWED, state: "working" }
-  // What the person sent back stands right below and says why it changes. With nothing open any more the
-  // approval is asked for next, and the page can be read as it is.
+  // What the person sent back stands right below and says why it changes.
   const words = place.run && sentBackByPerson(place.run) ? "" : NOT_YET
-  return drawsPage(task, now) || rechecks(task, now) ? overPage(at, "result", words) : null
+  return agentsHold(task, now) ? overPage(at, "result", words) : null
 }
 
 /** The same over a plan that can be read already: that it can still change, or where it is approved. */

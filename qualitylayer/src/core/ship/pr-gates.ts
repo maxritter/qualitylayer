@@ -111,6 +111,7 @@ async function answersOf(
   task: Task,
   record: PullRequestRecord,
   declared: Readonly<Record<string, FactoryPrGate>>,
+  noBuilds: boolean,
 ): Promise<PrGate[]> {
   const commit = gateCommit(record)
   // The commands are the task's own code: its own change has to stand there, whichever request they are about.
@@ -121,8 +122,9 @@ async function answersOf(
   for (const [id, gate] of Object.entries(declared)) {
     const { after } = gate
     const before = record.gates?.find((each) => each.id === id && each.commit === commit)
-    const due = gateDue({ after }, record)
-    const since = due ? before?.since || ctx.clock.now() : 0
+    const asked = before?.since || (noBuilds ? ctx.clock.now() : 0)
+    const due = gateDue({ after, since: asked }, record)
+    const since = due ? asked || ctx.clock.now() : 0
     let said: Said = { state: before?.state ?? "waiting", reason: before?.reason ?? "" }
     if (due && said.state !== "passed")
       said =
@@ -139,12 +141,13 @@ type Seen = Partial<Pick<PullRequestRecord, "state" | "head" | "base" | "checks"
 /**
  * Ask the gates whose turn it is and keep what they said; the record with it. `seen` is a newer read.
  * Nobody asks while the request is on hold, and else one process at a time: another one goes on with the
- * answers known so far.
+ * answers known so far. `noBuilds`: this request gets no builds, so what comes after them is due now.
  */
 export async function askGates(
   ctx: Ctx,
   task: Task,
   seen: Seen = {},
+  noBuilds = false,
 ): Promise<PullRequestRecord | null> {
   const kept = await readPullRequestRecord(ctx, task)
   const declared = (await pinnedRunOf(ctx, ownerOf(task)))?.pinnedSpec.pr?.watch?.gates ?? {}
@@ -156,7 +159,7 @@ export async function askGates(
     await ctx.fs.withLock(
       join(task.runtimeDir, "pull-request-gates.lock"),
       async () => {
-        const gates = await answersOf(ctx, task, record, declared)
+        const gates = await answersOf(ctx, task, record, declared, noBuilds)
         const text = JSON.stringify({ url: record.url, gates }, null, 2)
         await ctx.fs.atomicWrite(gatesPath(task), `${text}\n`)
       },

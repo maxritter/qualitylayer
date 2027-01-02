@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { chmod, mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { handleTriggers } from "../../src/cli/commands/factory-trigger-cmds.ts"
+import { readWords } from "../../src/cli/commands/factory-trigger-words.ts"
 import { runAutomationNow } from "../../src/core/factory-runtime/automation-now.ts"
 import { tickAutomationOnce } from "../../src/core/factory-runtime/automation-tick.ts"
 import { currentDefinition } from "../../src/core/factory-runtime/enabled-automations.ts"
@@ -180,6 +181,15 @@ test("a trigger runs only after the person's own words, and stops when its facto
   )
   // The repository's file has it enabled, and nothing starts.
   expect(await started(repo.ctx)).toEqual([])
+
+  // A longer name is never its shorter neighbour, and "once a week" is no single round.
+  const weekly = { id: "weekly", factoryId: "mae", others: ["weekly-summary", "daily"] }
+  for (const [said, isPlain, declines] of [
+    ["Enable weekly-summary.", false, true],
+    ["Turn on daily instead.", false, true],
+    ["Yes, enable weekly once a week.", true, false],
+  ] as const)
+    expect(readWords(said, "on", weekly), said).toEqual({ isPlain, declines })
 
   const off = "Disable the poll trigger of mae."
   const early = await agentChat(w.root, repo.dir, ["Ja, bitte.", off])

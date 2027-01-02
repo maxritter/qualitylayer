@@ -3,7 +3,11 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import type { FactoryReviewAssignment, ResolvedFactoryRun } from "../../factory-contracts.ts"
+import type {
+  ComponentCheckRecord,
+  FactoryReviewAssignment,
+  ResolvedFactoryRun,
+} from "../../factory-contracts.ts"
 import { leftNow, saidFixed } from "../done/left-open.ts"
 import { type Files, movedFiles } from "../done/reviews.ts"
 import { fileRevision } from "../git/entry-revision.ts"
@@ -29,6 +33,17 @@ async function answeredIn(ctx: Ctx, task: Task, { attempts }: ResolvedFactoryRun
   const all = attempts.flatMap(({ reviewAssignments = [] }) => reviewAssignments)
   const lines = await Promise.all(all.map(({ id }) => readAllVerdictEntries(ctx, task, id)))
   return all.filter((_, at) => (lines[at]?.length ?? 0) > 0)
+}
+
+/** Whether one of these files holds something else than when the review of a record read it. */
+export async function changedSinceRead(ctx: Ctx, task: Task, files: readonly string[]) {
+  const given = await readGiven(ctx, task)
+  const now: Files = {}
+  for (const path of files) now[path] = await fileRevision(ctx, join(task.repoRoot, path))
+  return ({ stepId, candidateDigest }: ComponentCheckRecord, file: string): boolean => {
+    const read = given[stepId]?.[candidateDigest]?.[file]
+    return read !== undefined && read !== now[file]
+  }
 }
 
 /** What each of the factory's reviews that answered has read. */

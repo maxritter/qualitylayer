@@ -92,9 +92,6 @@ function FindingActionBar({
           Not a problem…
         </button>
       ) : null}
-      {f.state === "fixed" ? (
-        <span className="rw-fdim">fixed by the build session · checked again</span>
-      ) : null}
     </div>
   )
 }
@@ -122,7 +119,7 @@ export function FindingThread({
     }
   }
   const open = needsYou(f)
-  const canAct = onFinding !== undefined && done === undefined
+  const canAct = onFinding !== undefined && done === undefined && !f.changed
   const waits = open && onFinding !== undefined
   return (
     <div className="rw-thread" data-testid="finding-thread">
@@ -142,6 +139,7 @@ export function FindingThread({
           {waits ? " The reviewer still disagrees, so this one is yours." : ""}
         </p>
       ) : null}
+      {f.changed ? <p className="rw-fdim">The file changed after this was noted.</p> : null}
       {done?.kind === "dismissed" ? (
         <p className="rw-fdim">Saved as a project lesson: {done.reason}</p>
       ) : null}

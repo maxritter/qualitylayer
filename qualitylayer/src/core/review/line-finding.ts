@@ -19,6 +19,8 @@ export type LineFinding = {
   line: number
   what: string
   state: FindingState
+  /** Noted on a file that holds something else since. */
+  changed?: true
   /** The build's reason for keeping it, when it kept it. */
   reason?: string
   disposition?: FindingDisposition
@@ -40,6 +42,3 @@ export function anchorIn(
   }
   return null
 }
-
-export const clip = (text: string, max: number) =>
-  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text

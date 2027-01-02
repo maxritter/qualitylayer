@@ -86,7 +86,7 @@ x-qualitylayer:
         rollout: { label: Rollout, run: scripts/rollout-has-commit, after: merge }
 ```
 
-`after: builds` asks once every build of the open pull request is green, `after: merge` once it is merged. The commands run one after the other in the task's checkout, and only while it is on the pull request's branch, or after the merge on the base branch too; otherwise the answer is *not yet*. They run like a suite's own command: in the version the task started with, with a reduced environment and your home folder. Each can read `QL_COMMIT` (after the merge, the merge commit), `QL_BRANCH`, `QL_BASE`, `QL_PULL_REQUEST` (its address) and `QL_REPOSITORY` (such as `acme/web`), and has two minutes.
+`after: builds` asks once every build of the open pull request is green, or once `pr watch` finds that none comes, `after: merge` once it is merged. The commands run one after the other in the task's checkout, and only while it is on the pull request's branch, or after the merge on the base branch too; otherwise the answer is *not yet*. They run like a suite's own command: in the version the task started with, with a reduced environment and your home folder. Each can read `QL_COMMIT` (after the merge, the merge commit), `QL_BRANCH`, `QL_BASE`, `QL_PULL_REQUEST` (its address) and `QL_REPOSITORY` (such as `acme/web`), and has two minutes.
 
 | It ends with | Meaning |
 | --- | --- |

@@ -12,11 +12,19 @@ export const gateCommit = ({
   mergeCommit,
 }: Omit<Gated, "checks" | "gates">): string => (state === "merged" ? (mergeCommit ?? head) : head)
 
-/** Whether it is this gate's turn: after the merge, or on an open request once every build passed. */
-export const gateDue = ({ after }: Pick<PrGate, "after">, { state, checks }: Gated): boolean =>
+/**
+ * Whether it is this gate's turn: after the merge, or on an open request once every build passed. Where no
+ * build comes, it is its turn from when `pr watch` found that out and asked it first (`since`).
+ */
+export const gateDue = (
+  { after, since }: Pick<PrGate, "after" | "since">,
+  { state, checks }: Gated,
+): boolean =>
   after === "merge"
     ? state === "merged"
-    : state === "open" && checks.length > 0 && checks.every(({ result }) => result === "passed")
+    : state === "open" &&
+      (checks.length > 0 || since > 0) &&
+      checks.every(({ result }) => result === "passed")
 
 /** The gates whose turn it is, each with its answer for the commit that counts now. */
 export function gatesNow(life: Gated): PrGate[] {

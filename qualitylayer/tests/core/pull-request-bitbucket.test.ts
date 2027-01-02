@@ -247,6 +247,11 @@ test.skipIf(process.platform === "win32")(
     expect(life.vetoes).toEqual(["Requires approvals"])
     expect(waitingWords(life)).toBe("Pull request · Quality gate: sign in again")
     expect(await watch()).toMatchObject({ status: "waits-for-person" })
+    // Where no build ever comes, the gate after the builds is still asked.
+    says({ head: "6".repeat(40), builds: {} })
+    expect(await pr("watch", "--wait", "0", "--limit", "60")).toMatchObject({
+      status: "waits-for-person",
+    })
 
     // On hold nothing asks and nothing wakes, not even a failed build; one click lifts it.
     unwrap(await postHoldPullRequest(ctx, id, { reason: "the data team's release" }))

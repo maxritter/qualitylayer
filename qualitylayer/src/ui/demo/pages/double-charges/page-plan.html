@@ -25,7 +25,7 @@
 .arrows path{fill:none;stroke:var(--mute);stroke-width:1.5;marker-end:url(#tip)}.arrows path.bad{stroke:var(--bad);stroke-dasharray:5 4}.arrows path.new{stroke:var(--blue)}#tip path{fill:none;stroke:context-stroke;stroke-width:1.5}
 .graph .fails circle{fill:var(--bad)}.graph path.wait{stroke:var(--warn);stroke-width:3}.graph .ticks{stroke:var(--warn);stroke-width:1.5;fill:none}.graph .halt{stroke:var(--bad);stroke-width:4}.graph .back{stroke:var(--ok);stroke-width:1.5;stroke-dasharray:4 4}
 .mail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:center;margin-top:22px}.mail .l li:last-child{border:0}
-.scroll{overflow-x:auto}.rows{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}.rows td:first-child{font-weight:600}.rows th,.rows td{padding:9px 16px 9px 0}.rows i{color:var(--mute);font-style:normal}.rows .un{color:var(--warn);font-weight:600}
+.rows{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}.rows td{white-space:nowrap}.rows th{vertical-align:bottom}.rows td:first-child{font-weight:600}.rows th,.rows td{padding:9px 12px 9px 0}.rows i{color:var(--mute);font-style:normal}.rows .un{color:var(--warn);font-weight:600}
 .index{margin-top:22px;align-items:stretch}.index h3{margin-bottom:8px}.index>div{display:flex;flex-direction:column}.index .out{flex:1}.head.tight{align-items:center;min-height:34px;margin-bottom:8px}.head.tight h3{margin:0}.head.tight .btn{padding:4px 11px;font-size:13.5px}
 .try{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px;font-size:14px;color:var(--mute)}.try .seg button{padding:5px 12px}
 .tools{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
@@ -130,11 +130,11 @@ COMMIT;</pre></li>
 <div class="mail"><div id="cancelled-email" data-screen-label="The email"><div class="acme paper"><div class="in-app"><small>From orders@acme.example</small><p style="font-weight:600;font-size:15px;margin:2px 0 12px">We cancelled your order 7731</p><p>Hello Lena Brandt,</p><p style="margin-top:6px">your bank could not be reached for two hours, so we cancelled your order. <b>You were not charged.</b></p><p style="margin-top:6px">Your basket is still there if you want to try again.</p></div></div></div><ul class="l"><li><b>Only a parked order is cancelled.</b><small>A payment the bank already has is never given up. We ask until we know.</small></li><li><b>The email leaves at once.</b><small>The customer may want to buy somewhere else.</small></li><li><b>No money is kept.</b><small>If the bank took it just before it went down, we see that when it is back and refund it.</small></li></ul></div><!--without:--></section>
 
 <section id="keeps" data-screen-label="What the database keeps"><h2>What the database keeps</h2><p class="sub">One new table, <code>payment_attempts</code>, seen at 09:41:19. Order 7732 was declined and paid with a new key. Order 7731 can never have a second row. <code>sent_at</code> is when we last turned to the bank.</p>
-<div class="scroll" role="region" aria-label="The table of payments"><table class="table rows"><thead><tr><th>key</th><th>order_id</th><th>amount_cents</th><th>state</th><th>sent_at</th><th>settled_at</th><th>bank_charge_id</th></tr></thead><tbody>
+<table class="table rows" aria-label="The table of payments"><thead><tr><th>key</th><th>order_id</th><th>amount_<wbr>cents</th><th>state</th><th>sent_at</th><th>settled_<wbr>at</th><th>bank_<wbr>charge_id</th></tr></thead><tbody>
 <tr class="hit"><td>7731</td><td>7731</td><td>8400</td><td class="yes">paid</td><td>09:41:14</td><td>09:41:14</td><td>ch_5kd2</td></tr>
 <tr><td>7732</td><td>7732</td><td>2990</td><td class="no">declined</td><td>09:41:05</td><td>09:41:06</td><td><i>null</i></td></tr>
 <tr><td>7732-2</td><td>7732</td><td>2990</td><td class="yes">paid</td><td>09:41:16</td><td>09:41:17</td><td>ch_5kd9</td></tr>
-<tr><td>7733</td><td>7733</td><td>12950</td><td class="un">unknown</td><td>09:41:18</td><td><i>null</i></td><td><i>null</i></td></tr></tbody></table></div>
+<tr><td>7733</td><td>7733</td><td>12950</td><td class="un">unknown</td><td>09:41:18</td><td><i>null</i></td><td><i>null</i></td></tr></tbody></table>
 <div class="two index"><div><div class="head tight"><h3>The rule is an index, not a check in the code</h3></div><pre class="out">CREATE UNIQUE INDEX
   payment_attempts_one_per_order
   ON payment_attempts (order_id)

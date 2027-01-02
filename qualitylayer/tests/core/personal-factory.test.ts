@@ -5,6 +5,8 @@ import { afterAll, expect, test } from "bun:test"
 import { appendFile, cp, mkdir, mkdtemp, realpath, rename, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
 import { doneCmd } from "../../src/cli/commands/done.ts"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { nextCmd } from "../../src/cli/commands/next.ts"
@@ -21,6 +23,8 @@ import { settledRecords } from "../../src/core/factory-runtime/settled.ts"
 import { stageFindingId } from "../../src/core/factory-runtime/stage-findings.ts"
 import { stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
 import { fileRevision } from "../../src/core/git/entry-revision.ts"
+import { lineFindings } from "../../src/core/review/findings.ts"
+import { stageFindings } from "../../src/core/review/stage-findings.ts"
 import { stopProof } from "../../src/core/stop/proof.ts"
 import { finalStop } from "../../src/core/stop/stops.ts"
 import { gateKeyOf } from "../../src/core/task/factory-transition.ts"
@@ -36,9 +40,11 @@ import { taskDetail } from "../../src/server/api-detail.ts"
 import { readFactoryFields } from "../../src/server/api-detail-components.ts"
 import { taskFactoryProblem } from "../../src/server/api-projects.ts"
 import { decideStageGate } from "../../src/server/stage-decisions.ts"
+import { buildFactoryStageTabs } from "../../src/ui/model-tabs-factory.ts"
 import { gistOf } from "../../src/ui/steps/factory/stage-words.ts"
 import { buildNow } from "../../src/ui/steps/implement/build-now.ts"
 import { stageItemsOf } from "../../src/ui/steps/progress/stage-items.ts"
+import { StageRounds } from "../../src/ui/steps/StageRounds.tsx"
 import { stageFacts } from "../../src/ui/steps/stage-card/stage-facts.ts"
 import { stageView } from "../../src/ui/steps/stage-view.ts"
 import { agentChat } from "../helpers/agentChat.ts"
@@ -529,6 +535,19 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   const again = await done()
   expect(again).toMatchObject({ kind: "stage", stage: "Build" })
   expect(again.say).toContain(`still names nobody (${id})`)
+  // Sent back, the steps ahead are in no round yet, and a round that ran to its end is done, whatever it found.
+  const { factoryRun: sent, ...rest } = unwrap(await taskDetail(w.ctx, `${w.repo.id}~${slug}`))
+  if (!sent) throw new Error("No run")
+  const tabs = buildFactoryStageTabs({ ...rest, factoryRun: sent }, sent)
+  const inRounds = tabs.flatMap(({ stageId, round }) => (round ? [[stageId, round]] : []))
+  expect(inRounds).toEqual([["build", 8]])
+  const ours = sent.attempts.filter(({ stageId }) => stageId === "ours").slice(3, 5)
+  expect(ours.map(({ status }) => status)).toEqual(["failed", "passed"])
+  const rounds = { attempts: ours, shown: undefined, idle: false, onSelect: () => {} }
+  const marks = renderToStaticMarkup(createElement(StageRounds, rounds))
+  expect([...(marks.match(/title="[^"]+"|lucide-[a-z]+(?=")/g) ?? [])]).toEqual(
+    [4, 5].flatMap((n) => [`title="Round ${n}: done"`, "lucide-check"]),
+  )
   expect(await leave("tone")).toMatchObject({ error: { message: expect.stringContaining(id) } })
   expect(await leave("nobody")).toMatchObject({ ok: false, error: { code: "bad_args" } })
   // Several share a call and its reason; one that is none of them, and nothing is recorded.
@@ -596,6 +615,12 @@ test.concurrent("a factory's own checks, review and approval run on `done`, and 
   expect(ready.kind).toBe("ready")
   expect(ready.say).toContain("Changed after the review: a.ts, b.ts, c.ts, greet.ts")
   expect(ready.say).not.toContain("still names nobody")
+  // Code says of each what came of it: neither asks the person for something that is fixed.
+  const inCode = await lineFindings(w.ctx, await w.load(slug), ["greet.ts"])
+  expect(inCode.filter(({ by }) => by === "Tone review")).toMatchObject([
+    { what: "still names nobody", state: "fixed" },
+    { what: "is short", state: "kept", reason: "Names are private." },
+  ])
   const result = await Bun.file(join(dir, "03-verify.md")).text()
   expect(result).toContain("2 code health hints in one file")
   const finished = await w.load(slug)
@@ -636,6 +661,7 @@ test("a failed check or review of a factory is settled only once every finding t
           },
         },
         reviews: { tone: { id: "tone", required: true } },
+        blueprint: { stages: {} },
       },
       // The person asked for changes: the round counts as passed, and nothing was settled by that.
       attempts: [{ attemptId: "a1", status: "passed", checkRecords }],
@@ -652,4 +678,29 @@ test("a failed check or review of a factory is settled only once every finding t
   expect(settled(all, "finding:3")).toEqual(["a1/secrets"])
   expect(settled(all, serious)).toEqual(["a1/tone"])
   expect(settled(run(failed("tone", "review", [high], 1)), serious)).toEqual([])
+
+  // A remark nobody waited for says that its file changed since. A review nobody requires is not read again,
+  // so what it found is over by that; the reason for what was left stays.
+  const remark = {
+    ...failed("tone", "review", [finding("2", "low", "is short")]),
+    outcome: "passed",
+  }
+  const long = finding("2", "medium", "is long")
+  const extra = failed("extra", "review", [high, long])
+  const left = new Map([
+    [stageFindingId("extra", long as unknown as QlCheckFinding), { why: "No." }],
+  ])
+  const inCode = (changed: boolean) =>
+    stageFindings(run(extra, remark), ["a.ts"], { left, fixed: new Map(), changed: () => changed })
+  const states = (changed: boolean) => inCode(changed).map((each) => [each.state, each.changed])
+  expect(states(false)).toEqual([
+    ["open", undefined],
+    ["kept", undefined],
+    ["noted", undefined],
+  ])
+  expect(states(true)).toEqual([
+    ["fixed", undefined],
+    ["kept", undefined],
+    ["noted", true],
+  ])
 })

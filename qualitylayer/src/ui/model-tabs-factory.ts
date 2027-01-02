@@ -106,7 +106,8 @@ export function buildFactoryStageTabs(task: TaskDetail, run: ResolvedFactoryRun)
         }),
         stageId,
         ...(latest ? { attemptId: latest.attemptId } : {}),
-        ...(round > 1 ? { round } : {}),
+        // A step that waits for its next run is in no round yet.
+        ...(round > 1 && tone !== "todo" ? { round } : {}),
         ...(executing ? { executing: true } : {}),
         ...(hasHumanGate ? { hasHumanGate: true } : {}),
         ...(skipped ? { skipped: true } : {}),

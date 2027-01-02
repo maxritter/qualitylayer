@@ -6,14 +6,18 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { leftNow } from "../done/left-open.ts"
-import { findingsOf, readReviews } from "../done/reviews.ts"
+import { readCheckRecords } from "../checks.ts"
+import { leftNow, saidFixed } from "../done/left-open.ts"
+import { foundNow } from "../done/reviewers.ts"
+import { filesNow, findingsOf, type Review, readEnded, readReviews } from "../done/reviews.ts"
 import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
+import { changedSinceRead } from "../factory-runtime/stage-review-since.ts"
+import { provenSince } from "../pages/reader-lanes.ts"
 import { reviewFindings } from "../task/items.ts"
 import type { Task } from "../task/store.ts"
 import { readAllVerdictEntries } from "../verdicts-read.ts"
 import { reviewFile } from "./cross.ts"
-import { anchorIn, clip, type FindingDisposition, type LineFinding } from "./line-finding.ts"
+import { anchorIn, type FindingDisposition, type LineFinding } from "./line-finding.ts"
 import { stageFindings } from "./stage-findings.ts"
 
 export {
@@ -61,19 +65,47 @@ export const readAnotherRuns = (ctx: Ctx, task: Pick<Task, "runtimeDir">) =>
 
 const SEATS = { independent: "Independent review", security: "Security review" } as const
 
+/** What of a seat's last answer the agent fixed since, by id: none until the checks passed on the fix. */
+async function fixedSince(ctx: Ctx, task: Task, review: Review): Promise<string[]> {
+  const ended = await readEnded(ctx, task, review.id)
+  if (ended === null) return []
+  if (task.stage === "verify" && !provenSince(await readCheckRecords(ctx, task), ended.at))
+    return []
+  const { fixed } = await foundNow(ctx, task, review, ended, {
+    files: await filesNow(ctx, task),
+    left: await leftNow(ctx, task),
+    fixed: await saidFixed(ctx, task),
+  })
+  return fixed.map(({ id }) => id)
+}
+
+/** What one review wants changed, by id: open while it stands in its seat's last answer, else fixed. */
+async function findingsIn(ctx: Ctx, task: Task, review: Review, last: boolean) {
+  const { seat } = review
+  const wanted = findingsOf(seat, await readAllVerdictEntries(ctx, task, review.id)).filter(
+    ({ point }) => point === undefined,
+  )
+  const open = last && wanted.length > 0
+  const fixed = open ? await fixedSince(ctx, task, review) : wanted.map(({ id }) => id)
+  return wanted.map(({ id, text }) => ({
+    id,
+    text,
+    seat,
+    state: fixed.includes(id) ? ("fixed" as const) : ("open" as const),
+  }))
+}
+
 /**
- * What QualityLayer's own reviewers want changed, where it names a line of a changed file: open while
- * it stands in the seat's last answer, kept where the build left it with a reason, else fixed.
+ * What QualityLayer's own reviewers want changed, where it names a line of a changed file, the last word
+ * on each; kept where the build left it with a reason.
  */
 async function reviewerFindings(ctx: Ctx, task: Task, files: readonly string[]) {
   const reviews = await readReviews(ctx, task)
   const left = await leftNow(ctx, task)
   const found = new Map<string, LineFinding>()
-  for (const { id: review, seat } of reviews) {
-    const last = reviews.findLast((each) => each.seat === seat)?.id === review
-    const stands = { state: last ? ("open" as const) : ("fixed" as const) }
-    const wanted = findingsOf(seat, await readAllVerdictEntries(ctx, task, review))
-    for (const { id, text } of wanted.filter(({ point }) => point === undefined)) {
+  for (const review of reviews) {
+    const last = reviews.findLast(({ seat }) => seat === review.seat) === review
+    for (const { id, text, seat, state } of await findingsIn(ctx, task, review, last)) {
       const at = anchorIn(text, files)
       if (at === null) continue
       const reason = left.get(id)?.why
@@ -81,8 +113,8 @@ async function reviewerFindings(ctx: Ctx, task: Task, files: readonly string[]) 
         id: `${seat}:${id}`,
         by: SEATS[seat],
         ...at,
-        what: clip(text, 300),
-        ...(reason === undefined ? stands : { state: "kept", reason }),
+        what: text,
+        ...(reason === undefined ? { state } : { state: "kept", reason }),
       })
     }
   }
@@ -124,6 +156,17 @@ async function askedFindings(ctx: Ctx, task: Task): Promise<LineFinding[]> {
   )
 }
 
+/** What the factory's own checks and reviews found, where the task runs by a factory. */
+async function factoryFindings(ctx: Ctx, task: Task, files: readonly string[]) {
+  const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
+  if (run === null) return []
+  return stageFindings(run, files, {
+    left: await leftNow(ctx, task),
+    fixed: await saidFixed(ctx, task),
+    changed: await changedSinceRead(ctx, task, files),
+  })
+}
+
 /** Every finding on a line of the change, with what the person did with it. */
 export async function lineFindings(
   ctx: Ctx,
@@ -135,12 +178,11 @@ export async function lineFindings(
     dispositionsPath(task),
     {},
   )
-  const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
   const found = [
     ...(await reviewerFindings(ctx, task, files)),
     ...(await secondOpinionFindings(ctx, task, files)),
     ...(await askedFindings(ctx, task)),
-    ...(run === null ? [] : stageFindings(run, files)),
+    ...(await factoryFindings(ctx, task, files)),
   ]
   return found.map((f) => {
     const disposition = dispositions[f.id]

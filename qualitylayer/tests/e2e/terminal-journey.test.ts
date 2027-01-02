@@ -278,9 +278,10 @@ for (const agent of ["claude-code", "codex"] as const) {
             expect((await original(["question", "answered", "2", "--id", "typed"])).json.ok).toBe(
               true,
             )
-            expect((await original(["question", "answered", "2", "--id", "typed"])).json.ok).toBe(
-              false,
-            )
+            // Said once more, it reads the saved answer: nobody has to ask again for it.
+            expect((await original(["question", "answered", "2"])).json.error).toMatchObject({
+              message: expect.stringContaining('is answered and saved: "Second"'),
+            })
             await original(["question", "ask", q("concurrent")])
             const listed = (await server.json("/api/tasks")).tasks as { id: string; slug: string }[]
             const taskId = listed.find((row) => row.slug === slug)?.id

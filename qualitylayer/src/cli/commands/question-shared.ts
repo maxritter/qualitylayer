@@ -5,7 +5,7 @@ import { readGate } from "../../core/gate/gate.ts"
 import { resolveBoundRepo } from "../../core/paths.ts"
 import { type ChatQuestions, chatQuestions } from "../../core/task/chat-questions.ts"
 import { askWith } from "../../core/task/picker-tools.ts"
-import { type Question, reviewedTask } from "../../core/task/question.ts"
+import { answeredQuestions, type Question, reviewedTask } from "../../core/task/question.ts"
 import { parsePoints, pointsProblem } from "../../core/task/question-batch.ts"
 import type { VerifyMode } from "../../core/task/stages.ts"
 import type { Task } from "../../core/task/store.ts"
@@ -86,11 +86,15 @@ export function reviewOf(raw: string): Review | undefined {
   }
 }
 
-export function closedQuestionMessage(id: string | undefined): string {
-  const closed = id
-    ? "that question id is not open; nothing changed"
-    : "no question is open; nothing changed"
-  return `${closed}. Run qualitylayer question poll for the answers of a batch. For a single question, repeat the same qualitylayer question ask to read its saved answer.`
+/** Nothing is open to answer: what was answered is said here, so nobody asks it again to read it. */
+export async function closedQuestionMessage(ctx: Ctx, task: Host, id?: string): Promise<string> {
+  const closed = `${id ? "that question id is not open" : "no question is open"}; nothing changed.`
+  const answered = await answeredQuestions(ctx, task)
+  const last = id ? answered.findLast((each) => each.id === id) : answered.at(-1)
+  const said = [last?.choice, last?.note].filter(Boolean).join(" · ")
+  return last
+    ? `${closed} "${last.question}" is answered and saved: "${said}". Do not ask it again.`
+    : `${closed} Run qualitylayer question poll for the answers of a batch.`
 }
 
 export async function terminalQuestions(ctx: Ctx, questions: Question[], how: ChatAsk = "waits") {

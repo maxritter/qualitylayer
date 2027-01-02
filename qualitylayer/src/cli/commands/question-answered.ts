@@ -90,7 +90,7 @@ async function resolvePendingAnswerTarget(
   if (pending && (!id || pending.id === id)) return ok(pending)
   return err({
     code: "bad_args",
-    message: closedQuestionMessage(id),
+    message: await closedQuestionMessage(ctx, task, id),
   })
 }
 
@@ -174,7 +174,7 @@ async function recordAppAskedAnswer(
     return err({ code: "bad_args", message: ASK_REFUSAL })
   const inBatch = Boolean(id && batch?.questions.some((q) => q.id === id))
   if (id && !inBatch && (await openQuestion(ctx, task))?.id !== id)
-    return err({ code: "bad_args", message: closedQuestionMessage(id) })
+    return err({ code: "bad_args", message: await closedQuestionMessage(ctx, task, id) })
   const closed = inBatch
     ? await answerBatchInChat(ctx, task, id as string, raw)
     : await answerQuestion(ctx, task, raw, { via: "chat" })

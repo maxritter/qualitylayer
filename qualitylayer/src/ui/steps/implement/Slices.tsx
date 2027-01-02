@@ -1,13 +1,17 @@
-// The slices the agent cut the plan into, each open down to its tasks, as its own checklist in
-// 02-implement.md has them. What goes on now stands at the first task still open. It stays after the build.
+// The slices the agent cut the plan into, as its own checklist in 02-implement.md has them. The one at work
+// is open, with what goes on now at the first task still open; the others are a line each, until somebody
+// opens them. They stay after the build.
 
-import { CheckIcon, ChevronRightIcon } from "lucide-react"
+import { CheckIcon, ChevronRightIcon, FileDiffIcon } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import type { Slice, SliceTask } from "../../../core/docs/slices.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
+import { listedFiles } from "../../review-workspace/code-change.ts"
+import { openReviewWorkspace } from "../../review-workspace/open.ts"
+import { useTaskCode } from "../../review-workspace/useTaskCode.ts"
+import { spanWords } from "../progress/items.ts"
+import { Clamped } from "./Clamped.tsx"
 
-/** From so many tasks on, a finished slice is folded until somebody opens it. */
-const LONG = 20
 /** So many tasks have a mark each in their slice's row; more are counted. */
 const MARKS = 10
 
@@ -44,10 +48,10 @@ function Task({ task, now }: { task: SliceTask; now: ReactNode }) {
       <i className="bs-tick" aria-hidden="true">
         {task.done ? <CheckIcon size={9} strokeWidth={3} /> : null}
       </i>
-      <span>
+      <Clamped>
         <InlineMarkdown text={task.title} />
         <span className="sr-only">, {task.done ? "done" : "to come"}</span>
-      </span>
+      </Clamped>
     </li>
   )
 }
@@ -60,6 +64,42 @@ type SliceRowProps = {
   working: boolean
   open: boolean
   onToggle: () => void
+  /** The files it changed that Code lists. */
+  files: readonly string[]
+  onFiles: (files: readonly string[]) => void
+}
+
+const counted = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`
+
+/** A finished slice says what it took, the one at work how far it is, a coming one how much it holds. */
+function Meta({
+  slice,
+  at,
+  working,
+  files,
+  onFiles,
+}: Pick<SliceRowProps, "slice" | "at" | "working" | "files" | "onFiles">) {
+  const done = doneIn(slice)
+  if (done === slice.tasks.length)
+    return (
+      <>
+        {files.length > 0 ? (
+          <button
+            type="button"
+            className="bs-files"
+            title="Show these files in Code"
+            onClick={() => onFiles(files)}
+          >
+            <FileDiffIcon size={14} aria-hidden="true" />
+            {counted(files.length, "file")}
+          </button>
+        ) : null}
+        {slice.ms === undefined ? null : <span className="bs-time">{spanWords(slice.ms)}</span>}
+      </>
+    )
+  if (done > 0 || (at !== undefined && slice.tasks.includes(at)))
+    return <Progress slice={slice} current={working ? at : undefined} />
+  return <span className="bs-count">{counted(slice.tasks.length, "task")}</span>
 }
 
 function stateOf({ slice, at, working }: Pick<SliceRowProps, "slice" | "at" | "working">) {
@@ -67,25 +107,27 @@ function stateOf({ slice, at, working }: Pick<SliceRowProps, "slice" | "at" | "w
   return working && at !== undefined && slice.tasks.includes(at) ? "now" : "next"
 }
 
-function SliceRow({ slice, at, now, working, open, onToggle }: SliceRowProps) {
-  const { n, title, tasks } = slice
+function SliceRow({ now, open, onToggle, ...row }: SliceRowProps) {
+  const { slice, at } = row
   const done = isDone(slice)
   return (
-    <li className="bs-slice" data-state={stateOf({ slice, at, working })} data-testid="slice">
-      <button type="button" className="bs-head" aria-expanded={open} onClick={onToggle}>
-        <span className="bs-no">
-          {done ? <CheckIcon size={14} strokeWidth={2.5} aria-hidden="true" /> : n}
-        </span>
-        <span className="bs-title">
-          <InlineMarkdown text={title || "The build"} />
-          {done ? <span className="sr-only">, done</span> : null}
-        </span>
-        <Progress slice={slice} current={working ? at : undefined} />
+    <li className="bs-slice" data-state={stateOf(row)} data-testid="slice">
+      <div className="bs-head">
+        <button type="button" className="bs-open" aria-expanded={open} onClick={onToggle}>
+          <span className="bs-no">
+            {done ? <CheckIcon size={14} strokeWidth={2.5} aria-hidden="true" /> : slice.n}
+          </span>
+          <span className="bs-title">
+            <InlineMarkdown text={slice.title || "The build"} />
+            {done ? <span className="sr-only">, done</span> : null}
+          </span>
+        </button>
+        <Meta {...row} />
         <ChevronRightIcon className="bs-chev" size={14} aria-hidden="true" />
-      </button>
+      </div>
       {open ? (
         <ul className="bs-tasks">
-          {tasks.map((task, place) => (
+          {slice.tasks.map((task, place) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: a task has its place and nothing else
             <Task key={place} task={task} now={task === at ? now : null} />
           ))}
@@ -96,10 +138,12 @@ function SliceRow({ slice, at, now, working, open, onToggle }: SliceRowProps) {
 }
 
 export function Slices({
+  taskId,
   slices,
   working,
   now,
 }: {
+  taskId: string
   slices: readonly Slice[]
   /** An agent is at the first open task. */
   working: boolean
@@ -109,7 +153,8 @@ export function Slices({
   const [touched, setTouched] = useState<Readonly<Record<string, boolean>>>({})
   const at = openTask(slices)
   const finished = slices.filter(isDone).length
-  const long = slices.reduce((sum, { tasks }) => sum + tasks.length, 0) > LONG
+  const change = useTaskCode(taskId)?.change
+  const inCode = new Set(change ? listedFiles(change).map(({ path }) => path) : [])
   return (
     <section className="bs" aria-labelledby="build-slices">
       <h2 id="build-slices" className="bs-h">
@@ -121,7 +166,8 @@ export function Slices({
       <ol className="bs-list">
         {slices.map((slice, index) => {
           const key = `${index}:${slice.title}`
-          const open = touched[key] ?? !(long && isDone(slice))
+          const open =
+            touched[key] ?? (now !== null && at !== undefined && slice.tasks.includes(at))
           return (
             <SliceRow
               key={key}
@@ -131,6 +177,10 @@ export function Slices({
               working={working}
               open={open}
               onToggle={() => setTouched((old) => ({ ...old, [key]: !open }))}
+              files={slice.files?.filter((path) => inCode.has(path)) ?? []}
+              onFiles={(files) =>
+                openReviewWorkspace(taskId, { file: null, among: { title: slice.title, files } })
+              }
             />
           )
         })}

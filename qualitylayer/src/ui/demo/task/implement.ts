@@ -7,6 +7,7 @@ import type { TaskDetail } from "../../api.ts"
 import { helperOf, liveReportOf } from "../live-rows.ts"
 import { buildList, buildText, type DemoSlices } from "../step-text.ts"
 import type { Area } from "./area.ts"
+import { CHARGE_PATH, demoFiles } from "./diffs.ts"
 import { TASK_FILES } from "./documents.ts"
 import { MOMENTS, type Moment } from "./moments.ts"
 import { BUILDS, type BuildPoint, SAID_LAST } from "./story-data.ts"
@@ -55,6 +56,30 @@ export const SLICES: DemoSlices = [
     ],
   ],
 ]
+
+/** What each slice took: its minutes, and where its files end in the order they were written. */
+const TOOK = [
+  { minutes: 12, end: 7 },
+  { minutes: 17, end: 17 },
+  { minutes: 95, end: 23 },
+  { minutes: 130, end: Number.POSITIVE_INFINITY },
+]
+
+/** The finished slices with what they took; the charge itself changed in the first two. */
+const withTook = (pages: TaskDetail["pages"]): TaskDetail["pages"] => {
+  const paths = demoFiles().map(({ path }) => path)
+  return pages?.map((page) => ({
+    ...page,
+    ...(page.slices && {
+      slices: page.slices.map((slice, at) => {
+        const took = TOOK[at]
+        if (!took || slice.tasks.some(({ done }) => !done)) return slice
+        const own = paths.slice(TOOK[at - 1]?.end ?? 0, took.end)
+        return { ...slice, ms: took.minutes * MIN, files: at === 1 ? [CHARGE_PATH, ...own] : own }
+      }),
+    }),
+  }))
+}
 
 /** `02-implement.md` as far as the build is; whole for null. */
 function implementText(build: BuildPoint | null): string {
@@ -188,7 +213,7 @@ export const implement: Area = {
     },
   },
   patch: (task: TaskDetail, moment: Moment): TaskDetail => {
-    const begun = withBuildBegun(task, moment)
+    const begun = withBuildBegun({ ...task, pages: withTook(task.pages) }, moment)
     const build = buildAt(moment)
     if (!BUILDING.has(moment) || build === null) return begun
     const now = Date.now()

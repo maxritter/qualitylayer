@@ -7,6 +7,7 @@ import { join } from "node:path"
 import { doneCmd } from "../../src/cli/commands/done.ts"
 import { slicesOf } from "../../src/core/docs/slices.ts"
 import { noteBuilder } from "../../src/core/done/build.ts"
+import { noteSlices } from "../../src/core/done/slice-log.ts"
 import { compass } from "../../src/core/next/compass.ts"
 import { writeStepFiles } from "../../src/core/stop/step-files.ts"
 import { stepPages } from "../../src/server/step-pages.ts"
@@ -98,4 +99,37 @@ test("slices are read however the agent writes them, and stay its own when Quali
     [1, "The binary prints its version", "Embed the version at build time"],
     [2, "The help text lists the flag", "Document the flag"],
   ])
+})
+
+test("a slice ready on its own has its files and time; two ready at once have none", async () => {
+  const w = await world()
+  const { task } = await planned(w)
+  await approve(w, task.slug)
+  const list = (ticks: string) =>
+    [...ticks].map((tick, at) => `## ${at + 1}. Slice ${at + 1}\n- [${tick}] Do it\n`).join("\n")
+  let now = Date.now()
+  w.ctx.clock.now = () => now
+  /** The agent wrote these files and ticked so far, `minutes` after the last look. */
+  const after = async (minutes: number, ticks: string, files: Record<string, string> = {}) => {
+    now += minutes * 60_000
+    for (const [name, text] of Object.entries(files)) await writeFile(join(w.cwd, name), text)
+    await writeFile(join(task.dir, "02-implement.md"), list(ticks))
+    await noteSlices(w.ctx, await w.load(task.slug))
+  }
+  const took = async () =>
+    (await stepPages(w.ctx, await w.load(task.slug)))[1]?.slices?.map(({ files, ms }) => [
+      files,
+      ms === undefined ? ms : ms / 60_000,
+    ])
+  await after(0, "    ")
+  await after(3, "x   ", { "one.ts": "1", "both.ts": "1" })
+  await after(5, "xx  ", { "two.ts": "2", "both.ts": "2" })
+  const first = [
+    [["both.ts", "one.ts"], 3],
+    [["both.ts", "two.ts"], 5],
+  ]
+  const none = [undefined, undefined]
+  expect(await took()).toEqual([...first, none, none])
+  await after(4, "xxxx", { "three.ts": "3" })
+  expect(await took()).toEqual([...first, none, none])
 })

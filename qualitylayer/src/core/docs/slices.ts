@@ -6,7 +6,14 @@ import { fencedLines } from "./fence-scanner.ts"
 
 export type SliceTask = { title: string; done: boolean }
 /** `title` is empty for tasks that stand under no heading. */
-export type Slice = { n: number; title: string; tasks: SliceTask[] }
+export type Slice = {
+  n: number
+  title: string
+  tasks: SliceTask[]
+  /** What it took, where QualityLayer noted it (done/slice-log.ts): the changed files, and how long. */
+  files?: string[]
+  ms?: number
+}
 
 type Counted = { text: string; state: "done" | "now" | "next" }
 

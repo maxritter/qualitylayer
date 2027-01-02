@@ -18,7 +18,7 @@ import { findingsFor, NOTHING_NEWER, newerThan, takeFiles } from "./freshness.ts
 import { lineComments, lineDraftsAfter } from "./line-drafts.ts"
 import { commentNotes, draftedNotes, findingNotes } from "./line-notes.ts"
 import { finalReviewOpen, lineRoute, stopOpen } from "./line-route.ts"
-import { closeCode, type OpenedCode, useOpenedCode } from "./open.ts"
+import { closeCode, type OpenedCode, openReviewWorkspace, useOpenedCode } from "./open.ts"
 import { type CodeMark, ReviewWorkspace } from "./ReviewWorkspace.tsx"
 import { useShownCode } from "./shown-code.ts"
 import { useTaskCodeRead } from "./useTaskCode.ts"
@@ -89,6 +89,12 @@ async function recordFindingDecision(params: {
   await api.finding(task.id, finding.id, { kind, ...(reason !== undefined ? { reason } : {}) })
 }
 
+/** The change, or the part of it that was asked for. */
+const partOf = (change: CodeChange, among: OpenedCode["among"]): CodeChange =>
+  among === null
+    ? change
+    : { ...change, files: change.files.filter(({ path }) => among.files.includes(path)) }
+
 /** The change as it was opened, what is newer beside it, and the ways to take the newer one over. */
 function useStillChange(latest: CodeChange, refresh: () => void) {
   const [shown, setShown] = useState(latest)
@@ -112,7 +118,7 @@ function Workspace({
   reload,
   onMark,
   asked,
-  latest,
+  latest: whole,
   readAgain,
   onClose,
 }: Omit<Props, "activity"> & {
@@ -122,10 +128,18 @@ function Workspace({
   onClose: () => void
 }) {
   const { editor } = useEditor(api)
+  const { among } = asked
+  const latest = useMemo(() => partOf(whole, among), [whole, among])
   const { shown, fixed, fresh } = useStillChange(latest, readAgain)
   const shownCode = useShownCode()
   const deciding = !fixed && finalReviewOpen(task)
-  const comments = useMemo(() => lineComments(task), [task])
+  const comments = useMemo(
+    () =>
+      lineComments(task).filter(
+        ({ anchor }) => !among || (anchor && among.files.includes(anchor.file)),
+      ),
+    [task, among],
+  )
   const { newer } = fresh
   const notes = useMemo(() => {
     const paths = shown.files.map((file) => file.path)
@@ -159,7 +173,8 @@ function Workspace({
       deciding={deciding}
       fixing={task.reviewOnly?.start?.mine !== false && stepIsWorking(task)}
       shown={shownCode}
-      oneFile={!stopOpen(task) && ["implement", "verify"].includes(task.stage)}
+      {...(among ? { among: { ...among, onAll: () => openReviewWorkspace(task.id) } } : {})}
+      oneFile={!among && !stopOpen(task) && ["implement", "verify"].includes(task.stage)}
       {...(!fixed && onMark
         ? {
             onMark: (mark: CodeMark) =>

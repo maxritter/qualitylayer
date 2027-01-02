@@ -84,6 +84,8 @@ export type ReviewWorkspaceProps = {
   fixing?: boolean
   /** What the page behind the code names of it: those files' headers lead back to their part. */
   shown?: ShownCode
+  /** Only some files of the change are open: whose they are, and the way to all of them. */
+  among?: { title: string; onAll: () => void }
   /** Open on one file instead of all: while agents write, only what is read is loaded. */
   oneFile?: boolean
   loadDiff: (path: string, signal?: AbortSignal, revision?: string) => Promise<string>
@@ -258,6 +260,7 @@ function FileTree({
   return (
     <Tree
       column={column}
+      among={props.among}
       lookFirst={derived.lookFirst}
       files={derived.filesByPath}
       comments={derived.commentCounts}

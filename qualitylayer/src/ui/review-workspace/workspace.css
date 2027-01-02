@@ -133,6 +133,23 @@
   gap: 4px;
   padding: 10px 8px 10px 10px;
 }
+.rw-among {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0 12px 10px;
+  font-size: 12.5px;
+}
+.rw-among > span {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rw-among > button {
+  flex: none;
+}
 .rw-tree {
   display: flex;
   flex-direction: column;

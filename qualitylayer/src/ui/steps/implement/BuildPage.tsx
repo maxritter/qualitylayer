@@ -114,6 +114,7 @@ function SlicedWork({
     <div className="bp-main" data-testid="build-steps">
       {at && !open ? <Now {...rest} at={at} /> : null}
       <Slices
+        taskId={rest.task.id}
         slices={slices}
         working={at?.state === "working"}
         now={

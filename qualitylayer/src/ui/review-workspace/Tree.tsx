@@ -40,6 +40,8 @@ export function treeWidth(paths: Iterable<string>): number {
 
 export type TreeProps = {
   column: FilesColumn
+  /** Only some files of the change are listed: whose they are, and the way to all of them. */
+  among?: { title: string; onAll: () => void } | undefined
   /** Files with findings that need the person, with how many each has. */
   lookFirst: readonly [string, number][]
   files: ReadonlyMap<string, WalkFile>
@@ -57,6 +59,7 @@ export type TreeProps = {
 
 function FilesList({
   column,
+  among,
   lookFirst,
   files,
   comments,
@@ -104,6 +107,14 @@ function FilesList({
           <PanelLeftCloseIcon size={16} aria-hidden="true" />
         </button>
       </div>
+      {among ? (
+        <p className="rw-among" data-testid="code-among">
+          <span title={among.title}>{among.title || "One slice"}</span>
+          <button type="button" className="rw-lnk" onClick={among.onAll}>
+            All files
+          </button>
+        </p>
+      ) : null}
       <fieldset
         className="rw-bulk"
         aria-label={words ? "Filtered file progress" : "All file progress"}

@@ -4,6 +4,7 @@
 import { join } from "node:path"
 import { agentFileOf, folderDoc } from "../core/docs/names.ts"
 import { slicesOf } from "../core/docs/slices.ts"
+import { parseSliceLog, sliceLogPath, withTook } from "../core/done/slice-log.ts"
 import type { StepPage } from "../core/pages/detail.ts"
 import { type Task, taskDocPath } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
@@ -17,6 +18,12 @@ async function withOldSlices(ctx: Ctx, task: Task, page: StepPage): Promise<Step
   return { ...page, slices: (await docCache.read(ctx, path, "slices", slicesOf)) ?? [] }
 }
 
+async function withWork(ctx: Ctx, task: Task, page: StepPage): Promise<StepPage> {
+  if (!page.slices?.length) return page
+  const log = await docCache.read(ctx, sliceLogPath(task), "slice-log", parseSliceLog)
+  return { ...page, slices: withTook(page.slices, log) }
+}
+
 export async function stepPages(ctx: Ctx, task: Task): Promise<StepPage[]> {
   const pages: StepPage[] = []
   for (const [step, writer] of STEP_PAGES) {
@@ -25,7 +32,8 @@ export async function stepPages(ctx: Ctx, task: Task): Promise<StepPage[]> {
     const page = await docCache.read(ctx, taskDocPath(task, step), "step-page", (text) =>
       stepPage(step, writer, name, text),
     )
-    pages.push(await withOldSlices(ctx, task, page ?? stepPage(step, writer, name, null)))
+    const written = await withOldSlices(ctx, task, page ?? stepPage(step, writer, name, null))
+    pages.push(await withWork(ctx, task, written))
   }
   return pages
 }

@@ -5,10 +5,14 @@
 import { useLayoutEffect, useRef } from "react"
 import { sharedValue } from "../hooks.ts"
 
+/** Only these files of the change, and whose they are. */
+export type Among = { title: string; files: readonly string[] }
+
 /** The code that is open: `n` counts the asks, so the same one again starts over. */
 export type OpenedCode = {
   taskId: string
   file: string | null
+  among: Among | null
   n: number
   at: number
 }
@@ -21,15 +25,16 @@ const ASKED_WITH_MS = 700
 const opened = sharedValue<OpenedCode | null>(null)
 
 /**
- * Opens the task's code at a file, or the first one. A page that is still opening takes the ask
+ * Opens the task's code at a file, or the first one, of the whole change or some files of it. A page that is still opening takes the ask
  * when it mounts; one that never does lets it go stale.
  */
 export function openReviewWorkspace(
   taskId: string,
-  target: string | null | { file: string | null } = null,
+  target: string | null | { file: string | null; among?: Among } = null,
 ): void {
-  const file = typeof target === "string" ? target : (target?.file ?? null)
-  opened.set({ taskId, file, n: (opened.get()?.n ?? 0) + 1, at: Date.now() })
+  const { file = null, among = null } =
+    typeof target === "string" ? { file: target } : (target ?? {})
+  opened.set({ taskId, file, among, n: (opened.get()?.n ?? 0) + 1, at: Date.now() })
 }
 
 /** Back to the page under the code. */

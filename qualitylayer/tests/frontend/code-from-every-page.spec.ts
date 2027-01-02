@@ -85,11 +85,19 @@ test("a changed file in the sidebar opens over an artifact, and a step leads on 
   await page.locator(".tb-steps nav .tb-step[data-step=implement]").click()
   await expectPage(page)
   await expect(tab(page, "Implement")).toBeVisible()
-  // The slices stay after the build, each open down to its tasks, with the files beside them.
+  // The slices stay after the build, a line each until one is opened.
   const slices = page.getByTestId("slice")
   await expect(slices).toHaveCount(4)
-  await expect(slices.last()).toContainText("Show support every step of a payment")
   await expect(page.getByTestId("build-files")).toBeVisible()
-  await slices.last().getByRole("button").click()
   await expect(slices.last()).not.toContainText("Show support every step")
+  await slices.last().locator(".bs-open").click()
+  await expect(slices.last()).toContainText("Show support every step of a payment")
+  // Its files open Code on exactly those, and one click leads to all of them.
+  const few = slices.first().getByRole("button", { name: "7 files" })
+  await few.click()
+  await expectCode(page)
+  const progress = page.getByTestId("review-progress")
+  await expect(progress).toContainText("of 7")
+  await page.getByTestId("code-among").getByRole("button", { name: "All files" }).click()
+  await expect(progress).not.toContainText("of 7")
 })

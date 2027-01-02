@@ -6,6 +6,7 @@ import { AgentMark } from "../../kit/marks/AgentMark.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { clockWords } from "../progress/work-facts.ts"
 import type { BuildNow } from "./build-now.ts"
+import { Clamped } from "./Clamped.tsx"
 
 const quoteIsOpen = (text: string): boolean =>
   text.split('"').length % 2 === 0 || text.lastIndexOf("“") > text.lastIndexOf("”")
@@ -28,11 +29,15 @@ export function WorkNow({ at, children }: { at: BuildNow; children?: ReactNode }
       </span>
       <div>
         <h2>
-          <InlineMarkdown text={lead} />
+          <Clamped>
+            <InlineMarkdown text={lead} />
+          </Clamped>
         </h2>
         {rest === "" ? null : (
           <p className="bp-rest">
-            <InlineMarkdown text={rest} />
+            <Clamped>
+              <InlineMarkdown text={rest} />
+            </Clamped>
           </p>
         )}
         {at.words === "" ? null : (
@@ -53,9 +58,9 @@ export function Said({ at: { said }, now }: { at: BuildNow; now: number }) {
   return (
     <p className="bp-said" data-testid="build-said">
       <time>{clockWords(last.at, now)}</time>
-      <span>
+      <Clamped>
         <InlineMarkdown text={last.line} />
-      </span>
+      </Clamped>
     </p>
   )
 }

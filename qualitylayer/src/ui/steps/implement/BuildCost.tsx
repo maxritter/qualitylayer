@@ -1,12 +1,10 @@
-// What the task cost so far, step by step, beside its build: the same figures as in the task's menu, one
-// click away from their detail.
+// What the task cost so far, beside its build: the same figure as in the task's menu, one click away from
+// its detail.
 
 import { ChevronRightIcon } from "lucide-react"
 import { useContext, useRef, useState } from "react"
-import { flowStepOf } from "../../../core/flow.ts"
 import type { TaskDetail } from "../../api.ts"
 import { API_COST_HINT, costHeadline } from "../../CostPanel.tsx"
-import { CostBar, costWords, LIVE_COLOUR, STEP_COLOUR, stepLabel } from "../../cost-panel-parts.tsx"
 import { InfoHint } from "../../kit/InfoHint.tsx"
 import { TaskActionDialog } from "../../shell/TaskActionDialog.tsx"
 import { TaskCostContext } from "../context.ts"
@@ -20,30 +18,21 @@ export function BuildCost({ task }: { task: TaskDetail }) {
   if (cost === null || cost.steps.length === 0) return null
   const total = costHeadline(cost)
   if (total === "—") return null
-  const live = flowStepOf(task.stage) ?? undefined
   return (
     <section className="bp-part" aria-label="Equivalent API cost" data-testid="build-cost">
-      <h3>
+      <h3 className="bp-costline">
         Equivalent API cost <InfoHint text={API_COST_HINT} />
-        <b className="bp-total">{total}</b>
+        <button
+          type="button"
+          className="bp-total"
+          title="By step, agent and model"
+          ref={button}
+          onClick={() => setOpen(true)}
+        >
+          {total}
+          <ChevronRightIcon className="bs-chev" size={12} aria-hidden="true" />
+        </button>
       </h3>
-      <CostBar cost={cost} {...(live ? { live } : {})} />
-      <ul className="bp-cost">
-        {cost.steps.map((line) => (
-          <li key={line.step}>
-            <i
-              style={{ background: line.step === live ? LIVE_COLOUR : STEP_COLOUR[line.step] }}
-              aria-hidden="true"
-            />
-            <span>{stepLabel(line)}</span>
-            <b>{costWords(line)}</b>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="bp-more" ref={button} onClick={() => setOpen(true)}>
-        By agent and model
-        <ChevronRightIcon size={12} aria-hidden="true" />
-      </button>
       <TaskActionDialog
         panel={open ? "cost" : null}
         task={task}

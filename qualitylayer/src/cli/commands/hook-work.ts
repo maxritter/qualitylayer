@@ -4,6 +4,7 @@ import { dirname, isAbsolute, relative, resolve } from "node:path"
 import { detectAgent } from "../../core/agents/detect.ts"
 import { recordQualityEdit } from "../../core/code-quality/hook.ts"
 import { buildStarted, noteBuilder } from "../../core/done/build.ts"
+import { noteSlices } from "../../core/done/slice-log.ts"
 import { approvedCheckouts, placeByEdit } from "../../core/git/implement-repository.ts"
 import {
   editedPaths,
@@ -125,6 +126,7 @@ async function runActivityHook(ctx: Ctx, argument?: string): Promise<void> {
     await recordHook(at, payload, "PostToolUse", undefined, true)
     // Record edited paths silently for change tracking and Qlty quality hooks (no tool-choice nagging).
     await recordOwnWork(at, task, payload, { call: "done" })
+    await noteSlices(at, task).catch(() => {})
     await noteToolHook(at, task.runtimeDir, keyOf(payload.session_id as string), "post").catch(
       () => {},
     )

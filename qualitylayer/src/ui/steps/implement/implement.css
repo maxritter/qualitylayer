@@ -275,32 +275,31 @@
     text-underline-offset: 3px;
   }
 
-  /* ── Cost so far ─────────────────────────────────────────── */
+  /* ── Cost so far: one line that opens its detail ─────────── */
+  .sp-doc .bp .bp-costline {
+    display: flex;
+    align-items: center;
+  }
   .bp-total {
-    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    margin: 0 -6px 0 auto;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
     color: var(--ql-text);
     font: 600 14px var(--font-mono);
     font-variant-numeric: tabular-nums;
-    text-align: right;
+    cursor: pointer;
   }
-  .bp-cost li {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    min-height: 26px;
-    font-size: 13px;
+  .bp-total:hover {
+    background: var(--ql-surface-2);
   }
-  .bp-cost i {
-    flex: none;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-  }
-  .bp-cost b {
-    margin-left: auto;
-    font: 12px var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    text-align: right;
+  .bp-total:focus-visible {
+    outline: 2px solid var(--ql-accent);
   }
 
   /* ── A count that opens what it counts (stop/ProofRows.tsx) ── */
@@ -444,23 +443,42 @@
     background: color-mix(in srgb, var(--ql-accent) 4%, var(--ql-surface));
   }
   .bs-head {
-    display: grid;
-    grid-template-columns: 24px minmax(0, 1fr) auto 14px;
+    position: relative;
+    display: flex;
     align-items: start;
     gap: 12px;
-    width: 100%;
     padding: 11px 14px;
-    border: 0;
-    background: none;
     color: var(--ql-text);
     font: 500 14px / 24px var(--font-sans);
+  }
+  .bs-open {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 24px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
     text-align: left;
     cursor: pointer;
   }
-  .bs-head:focus-visible {
+  /* The whole line opens the slice; its files lie above that. */
+  .bs-open::after {
+    position: absolute;
+    inset: 0;
+    border-radius: 9px;
+    content: "";
+  }
+  .bs-open:focus-visible {
+    outline: none;
+  }
+  .bs-open:focus-visible::after {
     outline: 2px solid var(--ql-accent);
     outline-offset: -2px;
-    border-radius: 9px;
   }
   .bs-no {
     display: grid;
@@ -492,6 +510,45 @@
   .bs-slice[data-state="now"] .bs-title {
     font-weight: 600;
   }
+  .bs-list:has([data-state="now"]) .bs-slice[data-state="done"] .bs-title {
+    color: var(--ql-text-muted);
+  }
+  .bs-files {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ql-text-muted);
+    font: 400 12.5px / 24px var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .bs-files:hover {
+    background: var(--ql-surface-2);
+    color: var(--ql-text);
+  }
+  .bs-files:focus-visible {
+    outline: 2px solid var(--ql-accent);
+    outline-offset: -1px;
+  }
+  .bs-time {
+    flex: none;
+    min-width: 46px;
+    margin-left: -12px;
+    color: var(--ql-text-dim);
+    font-size: 12.5px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
   .bs-marks {
     display: flex;
     align-items: center;
@@ -521,6 +578,7 @@
     white-space: nowrap;
   }
   .bs-chev {
+    flex: none;
     height: 24px;
     color: var(--ql-text-dim);
     transition: transform 0.15s var(--ql-ease);
@@ -528,7 +586,10 @@
   :where(:root[data-motion="gentle"]) .bs-chev {
     transition: none;
   }
-  .bs-head[aria-expanded="true"] .bs-chev {
+  .bs-head:hover .bs-chev {
+    color: var(--ql-text);
+  }
+  .bs-head:has([aria-expanded="true"]) .bs-chev {
     transform: rotate(90deg);
   }
   .bp .bs-tasks {
@@ -542,6 +603,27 @@
     font-size: 13.5px;
     line-height: 20px;
     overflow-wrap: anywhere;
+  }
+  /* Long text stops after two lines; a click shows the rest (Clamped.tsx). */
+  :is(.bs-task, .bp-said) .bp-clamp {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  :is(.bs-task, .bp-said) .bp-clamp[data-all] {
+    -webkit-line-clamp: none;
+  }
+  .bp-clamp[role="button"] {
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .bp-clamp[role="button"]:hover {
+    color: var(--ql-text);
+  }
+  .bp-clamp[role="button"]:focus-visible {
+    outline: 2px solid var(--ql-accent);
+    outline-offset: 2px;
   }
   .bs-tick {
     display: grid;

@@ -147,9 +147,9 @@ const CHECKS_LINE = /^[-+] \*\*Project checks:\*\*/i
  * Which command checks the change is no part of what was agreed: where the Plan differs in its checks alone,
  * they run as they stand, on record, and the person's review names each that was changed (`changedChecks`).
  */
-export async function checksAsWritten(ctx: Ctx, task: Task): Promise<null> {
+export async function checksAsWritten(ctx: Ctx, task: Task): Promise<void> {
   const approved = AMEND_STAGES.includes(task.stage) ? await readApprovedPlan(ctx, task) : null
-  if (approved === null) return null
+  if (approved === null) return
   const { body } = parseDoc(await ctx.fs.readFile(taskDocPath(task, "plan")).catch(() => ""))
   const lines = changedLines(approved, body)
   if (lines.length > 0 && lines.every((line) => CHECKS_LINE.test(line)))
@@ -157,7 +157,6 @@ export async function checksAsWritten(ctx: Ctx, task: Task): Promise<null> {
       by: "agent",
       note: `The project checks changed: ${lines.join(" ")}`,
     })
-  return null
 }
 
 /**

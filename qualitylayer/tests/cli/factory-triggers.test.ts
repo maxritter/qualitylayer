@@ -14,7 +14,11 @@ import {
   tickAllEnabledInboundAutomations,
 } from "../../src/core/factory-runtime/inbound-scheduler.ts"
 import { setLocalAutomationRecord } from "../../src/core/factory-runtime/local-state.ts"
-import { checkoutIdOf, factoryLocalStatePath } from "../../src/core/factory-runtime/paths.ts"
+import {
+  checkoutIdOf,
+  factoryLocalStatePath,
+  inboundSchedulerStatePath,
+} from "../../src/core/factory-runtime/paths.ts"
 import { MOVES_A_ROUND } from "../../src/core/factory-runtime/round-actions.ts"
 import { listFactoryRuns } from "../../src/core/factory-runtime/run-index.ts"
 import {
@@ -190,9 +194,10 @@ test("a trigger runs only after the person's own words, and stops when its facto
     expect((await on(early, ...asked)).ok, asked[1]).toBe(false)
   expect(await started(repo.ctx)).toEqual([])
   // Asked once, they say it in their own language; a no passed on as the answer stays one.
+  const once = "Run it once instead."
   const words = "Ja, schalte ihn ein."
-  const ctx = await agentChat(w.root, repo.dir, [off, words])
-  expect((await on(ctx, "--asked", off)).ok).toBe(false)
+  const ctx = await agentChat(w.root, repo.dir, [off, once, words])
+  for (const no of [off, once]) expect((await on(ctx, "--asked", no)).ok, no).toBe(false)
   expect(await on(ctx, "--asked", words)).toMatchObject({ ok: true })
   expect(await started(repo.ctx)).toEqual(["poll"])
 
@@ -281,20 +286,23 @@ async function standInGh(bin: string) {
   await writeFile(
     join(bin, "gh"),
     `#!/bin/sh
+for last; do :; done
 page() {
   printf 'HTTP/2.0 200 OK\\r\\n'
-  if [ -e "$1-next" ]; then
-    printf 'Link: <https://api.github.com/repositories/1/activity?after=x>; rel="next"\\r\\n'
+  if [ -e "$1-$2" ]; then
+    printf 'Link: <https://api.github.com/repositories/1/activity?after=%s>; rel="next"\\r\\n' "$2"
   fi
   printf '\\r\\n'
-  cat "$1"
+  cat "$3"
 }
 case "$*" in
   "api user") cat ${answers}/login ;;
   "repo view"*) echo '{"nameWithOwner":"acme/web","defaultBranchRef":{"name":"main"}}' ;;
-  *issues/events*) page ${answers}/labels ;;
-  *activity?after=x*) page ${answers}/pushes-next ;;
-  *activity*) page ${answers}/pushes ;;
+  *issues/events*) page ${answers}/labels 1 ${answers}/labels ;;
+  *activity?after=*)
+    n="\${last##*after=}"
+    page ${answers}/pushes $((n + 1)) ${answers}/pushes-$n ;;
+  *activity*) page ${answers}/pushes 1 ${answers}/pushes ;;
   *"--author ada"*) cat ${answers}/pulls ;;
   "pr view"*) echo x >> ${answers}/asked; cat ${answers}/request ;;
   *) echo "[]" ;;
@@ -302,7 +310,7 @@ esac
 `,
   )
   await chmod(join(bin, "gh"), 0o755)
-  type Name = "labels" | "login" | "pulls" | "pushes" | "pushes-next" | "request"
+  type Name = "labels" | "login" | "pulls" | "pushes" | `pushes-${number}` | "request"
   const write = (name: Name, answer: unknown) =>
     writeFile(join(answers, name), JSON.stringify(answer))
   await Promise.all([
@@ -361,8 +369,7 @@ test("an event of GitHub starts once, and only for the people the file names", a
     checkoutId: checkoutIdOf(repo.dir),
     factoryId: "mae",
   }
-  const flip = (enabledLocally: boolean) =>
-    setLocalAutomationRecord(chat, ref, "mae", "poll", { enabledLocally })
+  const switchOff = () => handleTriggers(chat, ["off", "mae", "poll"])
   let fails: "before its task" | "after it" | null = null
   let flipsOff = false
   /** What one look starts, by its name; `later` is what the clock here says, in hours. */
@@ -372,7 +379,7 @@ test("an event of GitHub starts once, and only for the people the file names", a
     await tickAllEnabledInboundAutomations(at, async (event) => {
       const { title, untrustedEnvelope } = event
       if (event.ref.projectId !== repo.ref.id) return
-      if (flipsOff) await flip(false)
+      if (flipsOff) await switchOff()
       if (fails === "after it") await dispatchInboundAutomationTask(chat, event)
       if (fails) throw new Error("No agent here.")
       begun.push({ title, text: untrustedEnvelope })
@@ -417,6 +424,16 @@ test("an event of GitHub starts once, and only for the people the file names", a
   fails = null
   expect(await names()).toEqual([])
 
+  // While nobody can say who is signed in, nothing starts and nothing is lost.
+  const named = { ref, checkoutRoot: repo.dir, automationId: "poll" }
+  await answer("login", {})
+  await answer("labels", [label(19, "ada")])
+  expect(await names()).toEqual([])
+  const unnamed = "gh could not say which account is signed in."
+  expect(await runAutomationNow(chat, named, null)).toMatchObject({ started: false, why: unnamed })
+  await answer("login", { login: "ada" })
+  expect(await names()).toEqual(["Issue #19"])
+
   // The yes was for what Ada does: someone else signed in starts nothing until it is given again.
   const state = async () => {
     const listed = await handleTriggers(chat, ["mae"])
@@ -436,7 +453,6 @@ test("an event of GitHub starts once, and only for the people the file names", a
     return reply.ok ? (reply.data as RunNowResult) : null
   }
   expect(await runNow()).toBeNull()
-  const named = { ref, checkoutRoot: repo.dir, automationId: "poll" }
   expect(await runAutomationNow(chat, named, null)).toMatchObject({
     started: false,
     why: expect.stringContaining("signed in as bob"),
@@ -445,25 +461,33 @@ test("an event of GitHub starts once, and only for the people the file names", a
   expect((await state())?.consentStale).toBe(false)
   await answer("labels", [label(22, "bob"), label(23, "ada")])
   expect(await names()).toEqual(["Issue #22"])
-  // Switched off while the first of two starts, the second waits until it is on again.
+  // Switched off while the first of two starts, the second waits until it is on again; what came while it
+  // was off does not start, however much later it was.
   await answer("labels", [label(24, "bob"), label(25, "bob")])
   flipsOff = true
   expect(await names()).toEqual(["Issue #24"])
   flipsOff = false
   expect(await names()).toEqual([])
-  await flip(true)
+  await answer("labels", [label(2600, "bob"), label(25, "bob"), label(24, "bob")])
+  await switchOn()
   expect(await names()).toEqual(["Issue #25"])
-  // More pushes than one answer of GitHub holds.
+  expect(await names()).toEqual([])
+  // More pushes than ten answers of GitHub hold.
   await answer("labels", [])
   await answer("pushes", [push(102, "bob")])
-  await answer("pushes-next", [push(101, "bob")])
-  expect(await names()).toHaveLength(2)
+  const pages = Array.from({ length: 11 }, (_, at) => at + 1)
+  for (const page of pages) await answer(`pushes-${page}`, [push(102 - page, "bob")])
+  expect(await names()).toHaveLength(12)
   await answer("pushes", [])
-  await answer("pushes-next", [])
+  for (const page of pages) await answer(`pushes-${page}`, [])
 
   // Run now takes the newest that is there and had no Task yet, and the next look starts it no second time.
   await answer("labels", [label(26, "bob", "ready", after(26), "closed")])
   expect(await runNow()).toMatchObject({ started: false, state: "nothing-open", run: null })
+  // A label Bob set counts no more once another person took it off and set it again.
+  const again = { ...label(28, "ada"), issue: label(26, "bob").issue }
+  await answer("labels", [again, label(26, "bob")])
+  expect(await runNow()).toMatchObject({ started: false, state: "nothing-open" })
   await answer("labels", [label(27, "bob"), label(25, "bob")])
   const { run } = (await runNow()) ?? {}
   const made = (await listFactoryRuns(chat, ref)).find(({ runId }) => runId === run)
@@ -576,12 +600,25 @@ test("an agent reads an event for a report once, whatever becomes of the report"
 
   // Words for one round hold until an agent really started, and no longer, whatever became of it.
   await handleTriggers(chat, ["off", "mae", "poll"])
-  const run = () => handleTriggers(chat, ["run", "mae", "poll", "--asked", once])
+  const run = (by = chat) => handleTriggers(by, ["run", "mae", "poll", "--asked", once])
   await writeFile(codex, "#!/no/such/shell\n")
   await chmod(codex, 0o755)
   expect(await run()).toMatchObject({ data: { started: false, state: "failed" } })
   await writeFile(codex, "#!/bin/sh\nexit 1\n")
-  expect(await run()).toMatchObject({ data: { started: true, run: expect.any(String) } })
+  // So it is when the scheduler cannot note what the agent read.
+  const isStarting = (text: string) => text.includes('"starting"')
+  const unable: Ctx = {
+    ...chat,
+    fs: {
+      ...chat.fs,
+      atomicWrite: async (path, text, ...rest) => {
+        if (path === inboundSchedulerStatePath(chat, repo.ref.id) && !isStarting(String(text)))
+          if (isStarting(await readFile(path, "utf8"))) throw new Error("The state is busy.")
+        return chat.fs.atomicWrite(path, text, ...rest)
+      },
+    },
+  }
+  expect(await run(unable)).toMatchObject({ data: { started: true, run: expect.any(String) } })
   expect((await run()).ok).toBe(false)
 }, 30_000)
 
@@ -613,8 +650,12 @@ test("Run now takes one round's words when the trigger is off, and a schedule wa
   for (const no of [
     ...["The factory mae is nice.", "Never start mae, it is broken."],
     ...["Disable the poll trigger now.", "Show me the poll schedule now."],
+    "Should I run the trigger poll?",
   ])
     expect((await run(await say(no), "mae", "--asked", no)).ok).toBe(false)
+  const other = "Switch on the trigger poll of rounds."
+  const wrong = ["on", "mae", "poll", "--asked", other]
+  expect((await handleTriggers(await say(other), wrong)).ok).toBe(false)
   const chat = await say(ask)
   expect((await run(chat, "mae")).ok).toBe(false)
   // Words for one round switch nothing on, and given twice at once they start one.
@@ -639,7 +680,7 @@ test("Run now takes one round's words when the trigger is off, and a schedule wa
   expect(await runAutomationNow(chat, named, null)).toMatchObject({ started: false })
 
   // On, it takes no words; its schedule waits while that change is open, and then starts late.
-  const on = "Switch on the trigger poll of mae."
+  const on = "Using QualityLayer: switch on the trigger poll of the Mae factory, so it looks daily."
   await handleTriggers(await say(on), ["on", "mae", "poll", "--asked", on])
   expect(await run(chat, "mae")).toMatchObject({
     data: { started: true, timezone: "Europe/Berlin" },

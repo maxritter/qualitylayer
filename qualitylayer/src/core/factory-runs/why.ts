@@ -15,8 +15,12 @@ export type Reason = {
 const LIMIT = 160
 const SEVERITY: Readonly<Record<string, number>> = { critical: 0, high: 1, medium: 2, low: 3 }
 
-const cut = (text: string): string =>
-  text.length <= LIMIT ? text : `${text.slice(0, LIMIT).replace(/\s+\S*$/, "")}…`
+function cut(text: string): string {
+  if (text.length <= LIMIT) return text
+  const start = text.slice(0, LIMIT)
+  const word = start.lastIndexOf(" ")
+  return `${(word > 0 ? start.slice(0, word) : start).trimEnd()}…`
+}
 
 /** The first sentence, without Markdown's emphasis. */
 export function title(text: string): string {

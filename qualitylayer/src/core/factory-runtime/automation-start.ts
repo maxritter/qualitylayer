@@ -66,6 +66,8 @@ export type Tick = {
   slot: DueSlots | null
   /** For a round: the copy of the repository its commands run in. */
   frozen?: FrozenCopy
+  /** Whose events count, when that is known already: the account the person's yes was for. */
+  login?: string
   /** The person asked for one now: whatever is open counts, also what an earlier one took up. */
   asked?: true
   /**
@@ -97,6 +99,7 @@ export const isTimed = ({ automation }: TickInput): boolean =>
 /** Why nothing more starts, asked again before each start: the person may switch it off at any moment. */
 export const barred = async ({ ctx, input, asked }: Tick): Promise<Ending | null> => {
   const why = asked ? null : await notAllowed(ctx, input, true)
+  if (why?.outcome === "failed") return { outcome: "failed", lastError: why.why }
   return why && { outcome: why.outcome }
 }
 

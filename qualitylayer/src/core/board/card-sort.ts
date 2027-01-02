@@ -6,7 +6,10 @@ import type { Ledger } from "./store.ts"
 import type { BoardAction, BoardCard, CardQuestion } from "./types.ts"
 
 const line = (value: unknown, label: string) =>
-  required(value, label, 300).replace(/\s*[\r\n]+\s*/g, " ")
+  required(value, label, 300)
+    .split(/[\r\n]+/)
+    .map((each) => each.trim())
+    .join(" ")
 
 function question(text: string, options: string[] = []): CardQuestion {
   if (options.length < 2 || options.length > 6)

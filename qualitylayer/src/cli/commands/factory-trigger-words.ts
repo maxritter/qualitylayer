@@ -1,19 +1,18 @@
-// What the person's words say about starting a trigger that is off. One plain English sentence that names it
-// is enough. Anything else, in any language, only answers a question: the agent asks once and reads the yes.
+// What the person's words say about starting a trigger that is off. A clear English request that names it is
+// enough, whatever else they say with it. Anything else, in any language, only answers a question: the agent
+// asks once and reads the yes.
 
 /** Switching a trigger on, or one round of one that stays off. */
 export type Purpose = "on" | "once"
 
-/** "Please turn on the weekly trigger of my-factory.", with @ for the trigger and # for the factory. */
-const LEAD = "(?:(?:please|now|then|and|yes|ok|okay) )*"
+/** "… turn on the weekly trigger of my-factory …", with @ for the trigger and # for the factory. */
 const KIND = "(?:trigger|automation|schedule|factory)"
-const PLAIN = {
-  on: ["(?:switch on|turn on|enable|activate)", "(?:now|please|again)"],
-  once: ["(?:run|start)", "(?:once|now|please|again)"],
-} as const
+const VERBS = { on: "(?:switch on|turn on|enable|activate)", once: "(?:run|start)" } as const
 
 /** What no yes holds, so a refusal passed on as the answer starts nothing. */
 const DECLINES = ["no", "not", "never", "dont", "stop", "off", "disable", "show"]
+/** One round is not the switch. */
+const ONE_ROUND = ["once"]
 
 const words = (text: string): string =>
   text
@@ -40,12 +39,14 @@ export function readWords(
     [factoryId, "#"],
     [factory, "#"],
   ]).trim()
-  const [verb, tail] = PLAIN[purpose]
   // The factory's own name is enough where it has no other trigger.
-  const trigger = `(?:the )?(?:${KIND} )?${alone ? "[@#]" : "@"}(?: ${KIND})?`
-  const plain = `^${LEAD}${verb} ${trigger}(?: (?:of|in) (?:the )?(?:factory )?[@#])?(?: ${tail})*$`
-  return {
-    isPlain: new RegExp(plain).test(text),
-    declines: text.split(" ").some((word) => DECLINES.includes(word)),
-  }
+  const trigger = `(?:the )?(?:${KIND} )?${alone ? "[@#]" : "@"}`
+  const ofIt = `(?: ${KIND})? (?:of|in) (?:the )?(?:factory )?[@#]`
+  const ofAnother = `(?! (?:${KIND} )?(?:of|in) )`
+  const asks = new RegExp(`(?:^| )${VERBS[purpose]} ${trigger}(?:${ofIt}|${ofAnother})(?: |$)`)
+  const refusing = purpose === "on" ? [...DECLINES, ...ONE_ROUND] : DECLINES
+  const refused = text.split(" ").some((word) => refusing.includes(word))
+  // A question is no yes either.
+  const declines = refused || quote.trim().endsWith("?")
+  return { isPlain: !declines && asks.test(text), declines }
 }

@@ -1,6 +1,7 @@
 import type { Ctx } from "../../ctx.ts"
 import type { RepoRef } from "../paths.ts"
 import { fail } from "./dispatch-context.ts"
+import { releaseDropped } from "./ledger-actions.ts"
 import {
   bindStartedRemote,
   type RemoteBoardBridge,
@@ -37,9 +38,10 @@ function settleLookup(ctx: Ctx, db: Ledger, cardId: string, outcome: RemoteDispa
   const claim = db.claims[cardId]
   if (!card || !claim?.attempted || !claim.machine) return
   if (outcome === null) {
-    // 404: remote confirmed it never received or persisted this key. Clear key + re-queue cleanly.
+    // 404: remote confirmed it never received or persisted this key. Clear key + re-queue cleanly, unless it was dropped.
     claim.attempted = false
     claim.key = ""
+    if (releaseDropped(db, card, ctx.clock.now())) return
     delete card.error
     card.state = "scheduled"
     card.status = "Waiting to start"

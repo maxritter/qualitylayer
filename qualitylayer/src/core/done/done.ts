@@ -137,7 +137,10 @@ const unchecked = (proven: Proven | undefined): string[] =>
 
 const STEPS: readonly Step[] = [
   prepares((ctx, { task }) => ledElsewhere(ctx, task)),
-  prepares((ctx, { task }) => checksAsWritten(ctx, task)),
+  prepares(async (ctx, { task }) => {
+    await checksAsWritten(ctx, task)
+    return null
+  }),
   prepares((ctx, { task, options }) => provesWith(ctx, task, options.prove)),
   prepares((ctx, { task, options }) => strayArguments(ctx, task, options)),
   prepares((ctx, { task, options }) => takeBack(ctx, task, options.fixed)),

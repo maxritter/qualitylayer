@@ -55,7 +55,7 @@ export async function linkedTask(ctx: Ctx, repo: Here, ref: string): Promise<Tas
   if (!first || copies.length === 1) return first ?? null
   const session = await readSession(ctx, first)
   const worked = copies.find(({ repoRoot }) => repoRoot === session?.checkout)
-  return worked ?? copies.reduce((one, other) => (rank(other) > rank(one) ? other : one))
+  return worked ?? copies.reduce((one, other) => (rank(other) > rank(one) ? other : one), first)
 }
 
 export async function canRecover(ctx: Ctx, repo: Here, ref: string) {

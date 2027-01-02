@@ -8,7 +8,9 @@ import { changeBoard } from "../../src/core/board/actions.ts"
 import { boardStartOf } from "../../src/core/board/card-session.ts"
 import { dispatchBoard, type Launcher } from "../../src/core/board/dispatch.ts"
 import { addIdeas, readIdeas } from "../../src/core/board/ideas-file.ts"
+import { dropPart } from "../../src/core/board/ledger-actions.ts"
 import { linkedTask } from "../../src/core/board/progress.ts"
+import type { RemoteBoardBridge } from "../../src/core/board/remote-bridge.ts"
 import { readLedger, transact } from "../../src/core/board/store.ts"
 import type { BoardAction } from "../../src/core/board/types.ts"
 import type { RunRecord } from "../../src/core/run/contracts.ts"
@@ -176,6 +178,52 @@ test("a part's start goes on where the server stopped: one copy, one setup, one 
   expect(run && boardStartOf(run)).toEqual({ project: app.ref.id, card: "B-2" })
   await dispatchBoard(app.ctx, app.ref, launch)
   expect(runs.size).toBe(3)
+
+  // Dropped while its start was under way, it does not start again once no start is known: neither one the
+  // server stopped in, nor one another machine never received, nor one that machine could not start.
+  const unknown = { status: "unknown", error: "lost" } as const
+  let answer: Awaited<ReturnType<RemoteBoardBridge["lookup"]>> = unknown
+  let sent = 0
+  const remote: RemoteBoardBridge = {
+    preflight: async () => ({ connected: true, apiVersion: 1, checkout: "/app" }),
+    dispatch: async () => {
+      sent++
+      return unknown
+    },
+    lookup: async () => answer,
+    status: async () => null,
+  }
+  const dropStarting = (machine?: string) =>
+    transact(app.ctx, app.ref, async (db) => {
+      const starting = db.cards.find(({ id }) => id === "B-3")
+      if (!starting) throw Error("no B-3")
+      delete starting.task
+      starting.state = machine ? "failed" : "scheduled"
+      const claim = { root: app.dir, key: "board:lost", agent: "codex", attempted: true }
+      db.claims["B-3"] = { ...claim, ...(machine ? { machine } : {}) }
+      dropPart(db, starting, "The old bank stays.", 1)
+    })
+  const pass = () => dispatchBoard(app.ctx, app.ref, launch, undefined, remote)
+  for (const [machine, found] of [
+    [undefined, unknown],
+    ["mini", null],
+    ["mini", { status: "failed", key: "board:lost", error: "no agent" }],
+  ] as const) {
+    answer = unknown
+    await dropStarting(machine)
+    if (machine) {
+      await pass()
+      expect(await card(app, "B-3")).toMatchObject({ state: "failed" })
+    }
+    answer = found
+    await pass()
+    expect(await card(app, "B-3")).toMatchObject({ state: "idea", dropped: "The old bank stays." })
+    const { claims, activity } = await readLedger(app.ctx, app.ref)
+    expect(claims).not.toHaveProperty("B-3")
+    expect(JSON.stringify(activity)).not.toContain("Retrying start for B-3")
+  }
+  await pass()
+  expect([sent, runs.size]).toEqual([0, 3])
 }, 60_000)
 
 test("a part waits for code that is not here yet, and builds in a checkout that is", async () => {

@@ -498,7 +498,7 @@
         "qualitylayer/src/ui/shell/factory-facts.ts"
       ],
       "demo": "/app-demo/?moment=now&run=plan-ready&gallery=formatting#/task/demo",
-      "note": "27 December 2026: Code opened over an artifact or a file reads its name with an arrow back, then Code; a Chat has Code's tools in its second row too. The page mounts the App with the demo task (build.ts), so it shows what the App draws. Contract: conversation-markdown-contract.md. 1 January 2027 (16.3): The factory's name says on hover why it was chosen."
+      "note": "27 December 2026: Code opened over an artifact or a file reads its name with an arrow back, then Code; a Chat has Code's tools in its second row too. The page mounts the App with the demo task (build.ts), so it shows what the App draws. Contract: conversation-markdown-contract.md. 1 January 2027 (16.3): The factory's name says on hover why it was chosen. release clean-up: the same pages, with Sonar's findings settled in their code and a shorter task text"
     },
     "app-start.html": {
       "status": "built",

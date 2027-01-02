@@ -56,21 +56,49 @@ function withdraw(_db: Ledger, c: BoardCard) {
   toIdeas(c)
 }
 
-/** The person dropped a part of a large change: one that has not started leaves the queue. */
+/** A dropped part leaves the queue, unless a start of it may be under way; then once that is settled. */
+function leaveQueue(db: Ledger, c: BoardCard): boolean {
+  const queued = c.state === "scheduled" || c.state === "failed"
+  if (c.dropped === undefined || !queued || db.claims[c.id]?.attempted) return false
+  toIdeas(c)
+  delete db.claims[c.id]
+  return true
+}
+
+/** The person dropped a part of a large change. */
 export function dropPart(db: Ledger, c: BoardCard, why: string, at: number) {
   c.dropped = why
-  const queued = c.state === "scheduled" || c.state === "failed"
-  if (queued && !db.claims[c.id]?.attempted) {
-    toIdeas(c)
-    delete db.claims[c.id]
-  }
+  leaveQueue(db, c)
   record(db, "QualityLayer", `Dropped ${c.id} · ${c.title}`, at, c)
 }
 
+/** No start of the card is under way any more: where it was dropped meanwhile, it does not start again. */
+export function releaseDropped(db: Ledger, c: BoardCard, at: number): boolean {
+  const left = leaveQueue(db, c)
+  if (left) record(db, "QualityLayer", `Returned to Ideas ${c.id} · ${c.title}`, at, c)
+  return left
+}
+
+/** A dropped part that shipped after all counts again, also once it is reopened. */
+export function undoDrop(db: Ledger, c: BoardCard, at: number) {
+  if (c.dropped === undefined) return
+  delete c.dropped
+  record(db, "QualityLayer", `Shipped after all ${c.id} · ${c.title}`, at, c)
+}
+
+/** Nobody knows whether the other machine started it: only that machine can tell, so a retry is refused. */
+export const unconfirmedStart = (machine: string) =>
+  `its start on the machine ${machine} is not confirmed. Reconnect that machine: the Board then finds out by itself whether it started`
+
 function schedule(db: Ledger, c: BoardCard, a: BoardAction) {
   if (a.op === "retry" && c.state !== "failed") throw Error("Only failed starts can be retried.")
-  if (db.claims[c.id]?.attempted)
-    throw Error("Open the linked task to check its existing session before retrying.")
+  const claim = db.claims[c.id]
+  if (claim?.attempted)
+    throw Error(
+      claim.machine
+        ? `${c.id} cannot be retried yet: ${unconfirmedStart(claim.machine)}.`
+        : "Open the linked task to check its existing session before retrying.",
+    )
   c.state = "scheduled"
   delete c.error
   delete c.dropped

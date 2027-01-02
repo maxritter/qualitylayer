@@ -65,7 +65,7 @@ Press **Run now** beside **Try without changes** on the **Automations** tab, or:
 qualitylayer factory triggers run my-factory maintain
 ```
 
-A trigger that is on starts without another yes. One that is off needs your words, `--asked "<your words>"`, such as *"Run the trigger maintain of my-factory once."*, and they allow this one run: it stays off. When your words are less plain or in another language, your agent asks you once and takes your yes. The yes is used up when an agent starts, not before. For a background factory it first shows what the run does without asking. Run now does not wait for an open change.
+A trigger that is on starts without another yes. One that is off needs your words, `--asked "<your words>"`, such as *"Run the trigger maintain of my-factory once."*, and they allow this one run: it stays off. When your words do not name the trigger or are in another language, your agent asks you once and takes your yes. The yes is used up when an agent starts, not before. For a background factory it first shows what the run does without asking. Run now does not wait for an open change.
 
 A trigger with GitHub events only starts with what is there now: open issues with the label, red pull requests and the newest push, by the same people. A report or a round takes them all; otherwise one Task opens, for the newest without one. When there is nothing, nothing starts. The answer is JSON:
 

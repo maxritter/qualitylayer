@@ -5,7 +5,7 @@ import type { FactoryAutomationDef, LocalAutomationRuntimeState } from "../../fa
 import { WorkflowStateBusy } from "../lock-busy.ts"
 import { notAllowed } from "./automation-allowed.ts"
 import { HeldBack } from "./automation-dispatch.ts"
-import { listensToGithub } from "./automation-events.ts"
+import { listensToGithub, noteUnread } from "./automation-events.ts"
 import { startForEvents } from "./automation-heard.ts"
 import { detectAutomationOverlap } from "./automation-overlap.ts"
 import {
@@ -223,6 +223,10 @@ async function tickAlone(ctx: Ctx, input: TickInput): Promise<TickResult> {
   const barred = await notAllowed(ctx, input)
   if (!automation.enabledInDefinition || !local || barred?.outcome === "paused")
     return { outcome: "paused", dispatched: 0, coalescedCount: 0 }
+  if (barred?.outcome === "failed") {
+    await noteUnread(ctx, input, barred.why)
+    return { outcome: "failed", dispatched: 0, coalescedCount: 0 }
+  }
   const { enabledAt = 0 } = local
   const { prev, atWork } = await standing(ctx, input, now, enabledAt)
   const refusal = barred?.outcome ?? (await overlapOf(ctx, input, local))

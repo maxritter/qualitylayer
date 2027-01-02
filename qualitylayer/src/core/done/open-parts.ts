@@ -1,7 +1,7 @@
 // `done` on a large change: it is finished once every part has shipped, or the person dropped the rest.
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { dropPart as dropFromBoard } from "../board/ledger-actions.ts"
+import { dropPart as dropFromBoard, unconfirmedStart, undoDrop } from "../board/ledger-actions.ts"
 import { transact } from "../board/store.ts"
 import { partName, partsOfTask } from "../board/task-parts.ts"
 import type { BoardCard } from "../board/types.ts"
@@ -23,8 +23,13 @@ const STANDS: Partial<Record<BoardCard["state"], string>> = {
 type Found = NonNullable<Awaited<ReturnType<typeof partsOfTask>>>
 
 /** Why a part stays where it is until somebody moves it, and the command that does; null where it goes on. */
-function stuck({ id, state, error, dependsOn = [] }: BoardCard, gone: readonly string[]) {
+function stuck({ id, state, error, dependsOn = [] }: BoardCard, { gone, claims }: Found) {
   if (state === "failed") {
+    const { attempted, machine } = claims[id] ?? {}
+    if (attempted && machine) {
+      const move = `qualitylayer board show ${id}`
+      return { move, words: `${unconfirmedStart(machine)}. \`${move}\` says where it stands` }
+    }
     const move = `qualitylayer board retry ${id}`
     const why = error ? `: ${said(error)}` : ""
     return { move, words: `it could not start${why}. Put that right, then \`${move}\`` }
@@ -37,9 +42,10 @@ function stuck({ id, state, error, dependsOn = [] }: BoardCard, gone: readonly s
 }
 
 /** What is left of the large change, and what moves it on: nothing here is built by this task. */
-function partsReply(task: Task, { whole, open, gone }: Found, asked: MissingItem[]): DoneReply {
+function partsReply(task: Task, found: Found, asked: MissingItem[]): DoneReply {
+  const { whole, open } = found
   const wait = "qualitylayer tasks --wait"
-  const held = open.map((part) => ({ part, stuck: stuck(part, gone) }))
+  const held = open.map((part) => ({ part, stuck: stuck(part, found) }))
   const first = held.find((each) => each.stuck !== null)?.stuck
   const parts = held.map(({ part: { id, title, state }, stuck: why }) => ({
     id: partName(id),
@@ -85,9 +91,16 @@ async function dropPart(
 /** A part started again on the Board, or shipped after all, is not among what stays open any more. */
 async function takeBack(ctx: Ctx, task: Task, { parts }: Found): Promise<void> {
   const left = await leftNow(ctx, task)
-  for (const { id } of parts)
-    if (left.has(partName(id)))
-      await appendEvent(ctx, task, { event: "left_over", id: partName(id) })
+  const back = parts.filter(({ id, dropped }) => dropped !== undefined || left.has(partName(id)))
+  if (back.length === 0) return
+  const ids = new Set(back.map(({ id }) => id))
+  const taken = await transact(ctx, { id: task.repoId }, async (db) => {
+    for (const card of db.cards) if (ids.has(card.id)) undoDrop(db, card, ctx.clock.now())
+    for (const id of ids)
+      if (left.has(partName(id)))
+        await appendEvent(ctx, task, { event: "left_over", id: partName(id) })
+  })
+  if (!taken.ok) throw Error(taken.error.message)
 }
 
 /** Before any check runs: while parts are built there is nothing of this task to check. */

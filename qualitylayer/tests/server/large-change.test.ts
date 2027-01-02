@@ -2,6 +2,7 @@
 
 import { afterAll, expect, test } from "bun:test"
 import { join } from "node:path"
+import { showCard } from "../../src/cli/commands/board-show.ts"
 import { doneCmd } from "../../src/cli/commands/done.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { changeBoard } from "../../src/core/board/actions.ts"
@@ -93,6 +94,33 @@ test("a large change reaches its final approval only once each part shipped or w
     missing: [{ what: expect.stringContaining("Enable this agent in Settings.") }, {}],
     then_do: "qualitylayer board retry B-2",
   })
+  // Nobody knows whether another machine started it: a retry would be refused, so it is not offered.
+  const claim = (attempted: boolean) =>
+    transact(w.ctx, w.repo, async (db) => {
+      db.claims["B-2"] = { root: w.repo.root, key: "k", agent: "codex", machine: "mini", attempted }
+      db.revision++
+    })
+  const retry = () => changeBoard(w.ctx, w.repo, { op: "retry", id: "B-2" }, { name: "You" })
+  await claim(true)
+  const unsure = unwrap(await doneCmd(w.ctx, proven))
+  expect(unsure).toMatchObject({
+    missing: [{ what: expect.stringContaining("Reconnect that machine") }, {}],
+    then_do: "qualitylayer board show B-2",
+  })
+  expect(JSON.stringify(unsure)).not.toContain("board retry")
+  const call = { op: "show", params: [], typed: "", flags: {} }
+  const shown = await showCard({ ctx: w.ctx, repo: w.repo, id: "B-2", ...call })
+  expect(shown).toMatchObject({
+    data: { next: null, held_up: expect.stringContaining("Reconnect that machine") },
+  })
+  expect(await retry()).toMatchObject({
+    error: { message: expect.stringContaining("Reconnect that machine") },
+  })
+  await claim(false)
+  expect(unwrap(await doneCmd(w.ctx, proven))).toMatchObject({
+    then_do: "qualitylayer board retry B-2",
+  })
+  expect((await retry()).ok).toBe(true)
   await card("B-2", { state: "shipped" })
   await card("B-3", { state: "scheduled" })
   await draw(await w.load(slug), "parts", HTML("The new bank"))
@@ -130,4 +158,13 @@ test("a large change reaches its final approval only once each part shipped or w
     missing: [{ id: "part:B-2" }, { id: "part:B-3" }],
   })
   expect(await leftOpen(w.ctx, await w.load(slug))).toEqual([])
+
+  // One that was dropped and shipped all the same counts for good: reopened, it holds the approval again.
+  await card("B-2", { state: "shipped", task: undefined })
+  unwrap(await doneCmd(w.ctx, dropped))
+  await card("B-3", { state: "shipped" })
+  unwrap(await doneCmd(w.ctx, proven))
+  await card("B-3", { state: "needs-you" })
+  expect(unwrap(await taskDetail(w.ctx, id)).gate?.locked).toBe(locked)
+  expect(unwrap(await doneCmd(w.ctx, proven))).toMatchObject({ missing: [{ id: "part:B-3" }] })
 })

@@ -1,6 +1,7 @@
 // Which factory a task runs on, as its run pinned it or, without a run, as the task holds it.
 
 import { personalDir } from "../../core/factory/personal-dir.ts"
+import { trimEndCharacters } from "../../core/text-boundaries.ts"
 import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import type { TaskDetail } from "../api.ts"
 import { routeHash } from "../hooks-route.ts"
@@ -35,7 +36,7 @@ export function factoryFacts(task: TaskDetail) {
     name,
     note: standard ? name : [name, ...stages].join(", "),
     // Why the agent took it (`task start --why`), ahead of where it comes from.
-    about: [task.factory?.why?.replace(/[.\s]+$/, ""), originOf(task, standard), ...stages]
+    about: [trimEndCharacters(task.factory?.why ?? "", ". \n"), originOf(task, standard), ...stages]
       .filter(Boolean)
       .join(" · "),
     classic: false,

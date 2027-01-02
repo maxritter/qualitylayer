@@ -14,7 +14,13 @@ import {
   signedInLogin,
 } from "./github-events.ts"
 import { listFactoryRuns } from "./run-index.ts"
-import { changeSchedulerEntry, type EventMemory, type SourceMemory } from "./scheduler-state.ts"
+import {
+  changeSchedulerEntry,
+  type EventMark,
+  type EventMemory,
+  readSchedulerEntry,
+  type SourceMemory,
+} from "./scheduler-state.ts"
 
 const NONE: EventMemory = { sources: {} }
 
@@ -74,16 +80,21 @@ function caughtUp(kept: SourceMemory | undefined, found: Found): SourceMemory {
   return { newest, seen: Object.fromEntries(marks.filter(([, mark]) => !tooOld(mark, newest))) }
 }
 
-/** What was being started counts as dealt with. */
-function dealtWith({ starting, ...kept }: EventMemory): EventMemory {
+function withSeen(kept: EventMemory, events: readonly EventMark[]): EventMemory {
   const sources = { ...kept.sources }
-  for (const { source, name, mark } of starting?.events ?? []) {
+  for (const { source, name, mark } of events) {
     const known = sources[source]
     // One never looked at is noted as it stands at its first look.
     if (known) sources[source] = { ...known, seen: { ...known.seen, [name]: mark } }
   }
   return { ...kept, sources }
 }
+
+/** What was being started counts as dealt with. */
+const dealtWith = ({ starting, ...kept }: EventMemory): EventMemory =>
+  withSeen(kept, starting?.events ?? [])
+
+const markOf = ({ source, name, mark }: EventMark): EventMark => ({ source, name, mark })
 
 /** A start that failed, or whose process ended: done when its run is there, else its events are new again. */
 async function settled(
@@ -102,10 +113,27 @@ async function settled(
   return isThere ? dealtWith(memory) : kept
 }
 
-/** Takes what GitHub shows now as known, at the person's yes: only what comes after it starts something. */
+/**
+ * Takes what GitHub shows now as known, at the person's yes: only what comes after it starts something, and
+ * what already waited when it was switched off.
+ */
 export async function noteGithub(ctx: Ctx, input: TickInput): Promise<void> {
-  const noted = listensToGithub(input) ? await compared(ctx, input, NONE) : undefined
-  await change(ctx, input, () => noted?.memory)
+  if (!listensToGithub(input)) return change(ctx, input, () => undefined)
+  const before = (await readSchedulerEntry(ctx, input.ref, input.automation.id))?.events ?? NONE
+  const { waiting = [] } = before
+  // Where something waits, the source stays as the last look left it, or what waits would be too old.
+  const held = ({ sources }: EventMemory): EventMemory["sources"] =>
+    Object.fromEntries(
+      Object.entries(sources).filter(([name]) => waiting.some(({ source }) => source === name)),
+    )
+  const { fresh, memory } = await compared(ctx, input, { sources: held(before) })
+  const waited = new Set(waiting.map((event) => JSON.stringify(markOf(event))))
+  const meanwhile = fresh.filter((event) => !waited.has(JSON.stringify(markOf(event))))
+  // A start may still be at work, so what it notes itself is read again here.
+  await change(ctx, input, (kept) => {
+    const sources = { ...memory.sources, ...held(kept) }
+    return withSeen({ ...memory, sources, waiting, starting: kept.starting }, meanwhile)
+  })
 }
 
 /** What is new since this memory, and the memory once a source with nothing new has caught up. */
@@ -121,20 +149,25 @@ async function compared(ctx: Ctx, input: TickInput, before: EventMemory) {
     fresh.push(...news)
     sources[each.source] = kept && news.length > 0 ? kept : caughtUp(kept, each)
   }
-  const memory: EventMemory = { ...login, sources }
+  const waiting = fresh.length > 0 ? { waiting: fresh.map(markOf) } : {}
+  const memory: EventMemory = { ...login, sources, ...waiting }
   return { fresh: oldestFirst(fresh), memory }
 }
 
 const oldestFirst = (events: readonly GithubEvent[]) => [...events].sort((a, b) => a.at - b.at)
 
 /**
- * What there is for it now, dealt with or not, for the account signed in now: each open issue with its
- * label, each red pull request and the newest push of a branch, the newest of all last.
+ * What there is for it now, dealt with or not, for `login` or else the account signed in now: each open
+ * issue with its label, each red pull request and the newest push of a branch, the newest of all last.
  */
-export async function matchingNow(ctx: Ctx, input: TickInput): Promise<GithubEvent[]> {
+export async function matchingNow(
+  ctx: Ctx,
+  input: TickInput,
+  login: string | undefined,
+): Promise<GithubEvent[]> {
   // A label may have been set long ago; of pushes only the newest counts.
   const newestOf = (source: string) => (source.startsWith("label ") ? 0 : undefined)
-  const { found } = await look(ctx, input, undefined, newestOf)
+  const { found } = await look(ctx, input, login, newestOf)
   const holding = oldestFirst(found.flatMap(({ events }) => events)).filter(({ holds }) => holds)
   const latest = new Map(holding.map((event) => [`${event.source} ${event.about}`, event]))
   return oldestFirst([...latest.values()])
@@ -145,6 +178,10 @@ export const isDealtWith = (
   memory: EventMemory | undefined,
   { source, name, mark }: GithubEvent,
 ): boolean => memory?.sources[source]?.seen[name] === mark
+
+/** Why GitHub could not be read; the next look that can forgets it. */
+export const noteUnread = (ctx: Ctx, input: TickInput, error: string): Promise<void> =>
+  change(ctx, input, (kept) => ({ ...kept, error }))
 
 /** What happened that no start has dealt with, the oldest first; why a look failed is kept. */
 export async function newEvents(
@@ -159,7 +196,7 @@ export async function newEvents(
     return fresh
   } catch (cause) {
     const error = cause instanceof Error ? cause.message : String(cause)
-    if (error !== known.error) await change(ctx, input, (kept) => ({ ...kept, error }))
+    if (error !== known.error) await noteUnread(ctx, input, error)
     return []
   }
 }
@@ -173,7 +210,7 @@ export const noteStart = (
 ): Promise<void> =>
   change(ctx, input, (kept) => ({
     ...kept,
-    starting: { key, events: events.map(({ source, name, mark }) => ({ source, name, mark })) },
+    starting: { key, events: events.map(markOf) },
   }))
 
 /** They started, or an agent read them: they start nothing again. */

@@ -9,7 +9,8 @@ import { signedInLogin } from "./github-events.ts"
 import { readLocalAutomationRecord } from "./local-state.ts"
 import { readSchedulerEntry } from "./scheduler-state.ts"
 
-export type NotAllowed = { outcome: "blocked-consent" | "paused"; why: string }
+/** `failed`: nobody can say now; the next look asks again. */
+export type NotAllowed = { outcome: "blocked-consent" | "failed" | "paused"; why: string }
 
 type Trigger = Pick<TickInput, "checkoutRoot" | "definitionDigest" | "ref" | "spec"> & {
   automation: Pick<FactoryAutomationDef, "id">
@@ -31,9 +32,13 @@ export async function notAllowed(
   if (!covered) return blocked("The factory changed since your yes.")
   const atYes = (await readSchedulerEntry(ctx, ref, automation.id))?.events?.login
   if (atYes === undefined) return null
-  // One `gh` cannot name now is no one else: why it cannot, the look for events says.
-  const login = await signedInLogin(ctx, checkoutRoot, kept).catch(() => null)
-  return login === null || loginOf(login) === loginOf(atYes)
-    ? null
-    : blocked(`gh is signed in as ${login} now, and your yes was for what ${atYes} does.`)
+  try {
+    const login = await signedInLogin(ctx, checkoutRoot, kept)
+    if (login === null) throw Error("gh could not say which account is signed in.")
+    return loginOf(login) === loginOf(atYes)
+      ? null
+      : blocked(`gh is signed in as ${login} now, and your yes was for what ${atYes} does.`)
+  } catch (error) {
+    return { outcome: "failed", why: error instanceof Error ? error.message : String(error) }
+  }
 }

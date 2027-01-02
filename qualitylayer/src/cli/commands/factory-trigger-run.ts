@@ -34,7 +34,9 @@ export async function runNow(
   if (!(await currentDefinition(ctx, { ref, automationId: automation.id })))
     return err({ code: "bad_args", message: NOT_RUNNABLE })
   const now = { ref, checkoutRoot, spec, automation, definitionDigest: treeDigest }
-  const isOn = (await notAllowed(ctx, now)) === null
+  const barred = await notAllowed(ctx, now)
+  // One that is on and cannot be checked now says why; new words would not help.
+  const isOn = barred === null || barred.outcome === "failed"
   const reply = isOn ? null : await askPerson(ctx, trigger, asked, "once")
   if (reply) return reply
   const repo = await resolveRepo(ctx)

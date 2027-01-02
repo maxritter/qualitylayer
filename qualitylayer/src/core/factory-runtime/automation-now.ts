@@ -98,6 +98,7 @@ async function startNow(ctx: Ctx, input: TickInput, leave: Leave): Promise<RunNo
         prev,
         slot: null,
         frozen,
+        login: leave.isOn ? prev.events?.login : undefined,
         asked: true,
         begun,
       }
@@ -139,7 +140,7 @@ async function startAllowed(ctx: Ctx, named: Named, yes: OnceYes | null): Promis
   const input = { ref, checkoutRoot, ...definition }
   const barred = await notAllowed(ctx, input)
   if (barred && yes?.digest !== input.definitionDigest)
-    return notStarted(`${barred.why} Ask for a new yes.`)
+    return notStarted(barred.outcome === "failed" ? barred.why : `${barred.why} Ask for a new yes.`)
   const isOn = barred === null
   if (yes?.since === undefined) return startNow(ctx, input, { isOn })
   const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automationId)

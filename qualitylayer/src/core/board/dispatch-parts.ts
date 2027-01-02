@@ -4,6 +4,7 @@
 
 import { createHash } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import { PLAN_TARGET } from "../gate/gate-types.ts"
 import type { RepoRef } from "../paths.ts"
 import { isArchived } from "../task/archive.ts"
@@ -26,7 +27,7 @@ function scopeOf(card: BoardCard): string {
   const { title, context, repository, dependsOn = [], factory } = card
   const said = context.map(({ kind, text, source, ref }) => [kind, text, source, ref])
   return createHash("sha256")
-    .update(JSON.stringify([title, said, repository, [...dependsOn].sort(), factory]))
+    .update(JSON.stringify([title, said, repository, [...dependsOn].sort(byCode), factory]))
     .digest("hex")
 }
 

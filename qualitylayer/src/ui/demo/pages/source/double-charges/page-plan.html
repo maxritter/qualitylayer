@@ -95,7 +95,7 @@ COMMIT;</pre></li>
 <div class="mail"><div id="cancelled-email" data-screen-label="The email">{{part:pending-email}}</div><ul class="l"><li><b>Only a parked order is cancelled.</b><small>A payment the bank already has is never given up. We ask until we know.</small></li><li><b>The email leaves at once.</b><small>The customer may want to buy somewhere else.</small></li><li><b>No money is kept.</b><small>If the bank took it just before it went down, we see that when it is back and refund it.</small></li></ul></div><!--without:--></section>
 
 <section id="keeps" data-screen-label="What the database keeps"><h2>What the database keeps</h2><p class="sub">One new table, <code>payment_attempts</code>, seen at 09:41:19. Order 7732 was declined and paid with a new key. Order 7731 can never have a second row. <code>sent_at</code> is when we last turned to the bank.</p>
-<div class="scroll" tabindex="0" role="region" aria-label="The table of payments"><table class="table rows"><thead><tr><th>key</th><th>order_id</th><th>amount_cents</th><th>state</th><th>sent_at</th><th>settled_at</th><th>bank_charge_id</th></tr></thead><tbody>
+<div class="scroll" role="region" aria-label="The table of payments"><table class="table rows"><thead><tr><th>key</th><th>order_id</th><th>amount_cents</th><th>state</th><th>sent_at</th><th>settled_at</th><th>bank_charge_id</th></tr></thead><tbody>
 <tr class="hit"><td>7731</td><td>7731</td><td>8400</td><td class="yes">paid</td><td>09:41:14</td><td>09:41:14</td><td>ch_5kd2</td></tr>
 <tr><td>7732</td><td>7732</td><td>2990</td><td class="no">declined</td><td>09:41:05</td><td>09:41:06</td><td><i>null</i></td></tr>
 <tr><td>7732-2</td><td>7732</td><td>2990</td><td class="yes">paid</td><td>09:41:16</td><td>09:41:17</td><td>ch_5kd9</td></tr>

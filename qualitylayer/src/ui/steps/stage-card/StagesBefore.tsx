@@ -53,7 +53,10 @@ function resultWords(task: TaskDetail, { stage, attempt }: Done): string {
   }
   const said = stageText(attempt.output ?? "")?.gist ?? ""
   // A file goes by its name here.
-  return said.replace(/(?:[\w.-]+\/)+([\w-]+\.\w+)/g, "$1")
+  return said.replace(/[\w./-]+/g, (path) => {
+    const folder = path.lastIndexOf("/")
+    return folder > 0 && path.lastIndexOf(".") > folder ? path.slice(folder + 1) : path
+  })
 }
 
 export function StagesBefore({

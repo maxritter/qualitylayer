@@ -8,6 +8,7 @@ import { COMING, type PreparedLocal, prepareLocal, runOf } from "./dispatch-loca
 import { queueApproved } from "./dispatch-parts.ts"
 import { reconcileRemoteCards } from "./dispatch-reconcile.ts"
 import { claimRemoteCandidates, launchRemote } from "./dispatch-remote.ts"
+import { releaseDropped } from "./ledger-actions.ts"
 import { updateProgress } from "./progress.ts"
 import type { RemoteBoardBridge } from "./remote-bridge.ts"
 import { type Ledger, record, transact } from "./store.ts"
@@ -59,7 +60,10 @@ async function launchLocal(
 /** A start that failed while its run came up after all, or whose end nobody saw: then it may be retried. */
 function recoverFailedStart(ctx: Ctx, db: Ledger, card: BoardCard) {
   const claim = db.claims[card.id]
-  if (card.state !== "failed" || !claim?.attempted || claim.machine) return
+  // A dropped one the server stopped in does not go on, so it is settled here as well.
+  const stopped =
+    card.state === "failed" || (card.state === "scheduled" && card.dropped !== undefined)
+  if (!stopped || !claim?.attempted || claim.machine) return
   const run = runOf(ctx, claim)
   if (run && ["running", ...COMING].includes(run.status)) {
     claim.run = run.id
@@ -77,6 +81,7 @@ async function refreshCards(ctx: Ctx, repo: RepoRef, db: Ledger) {
   const missing = new Set<string>()
   for (const card of db.cards) {
     recoverFailedStart(ctx, db, card)
+    releaseDropped(db, card, ctx.clock.now())
     const changed = await updateProgress(ctx, repo, card)
     if (changed === "missing") missing.add(card.id)
     else if (changed)

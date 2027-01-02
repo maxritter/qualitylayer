@@ -37,7 +37,7 @@ export function firstWords(text: string): string {
       .map((part) => part.trim())
       .find((part) => part !== "" && !/^(?:```|[|#>]|🔔)/u.test(part)) ?? ""
   const line = paragraph
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^[\]]+)\]\([^()]*\)/g, "$1")
     .replace(/\s+/g, " ")
     .replace(/:$/, ".")
   let shown = ""

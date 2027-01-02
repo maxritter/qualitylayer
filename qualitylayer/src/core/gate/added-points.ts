@@ -44,7 +44,7 @@ async function changePlan(ctx: Ctx, task: Task, change: (body: string) => string
 export const leaveListToAgent = (ctx: Ctx, task: Task): Promise<void> =>
   changePlan(ctx, task, (body) =>
     underDoneMeans(
-      mendedPlan(body).replace(/^## Summary\s*\n+(?=## )/m, ""),
+      mendedPlan(body).replace(/^## Summary[^\S\n]*\n+(?=## )/m, ""),
       `> [!ADDED] build · ${AGENTS}\n>`,
     ),
   )

@@ -44,6 +44,10 @@ const UNPROTECTED: Record<DefinitionFile, readonly Path[]> = {
 const childOf = (holder: unknown, key: string | number): unknown =>
   isRecord(holder) || Array.isArray(holder) ? (holder as Fields)[key] : undefined
 
+/** What stands at a path. */
+const valueAt = (doc: unknown, path: Path): unknown =>
+  path.reduce<unknown>((holder, key) => childOf(holder, key), doc)
+
 /** Every place a path names in the document, `*` standing for each key or entry there. */
 function places(value: unknown, [key, ...rest]: Path, at: Path = []): Path[] {
   if (key === undefined) return value === undefined ? [] : [at]
@@ -55,7 +59,7 @@ function places(value: unknown, [key, ...rest]: Path, at: Path = []): Path[] {
 /** Takes a key out, and each block around it that is empty without it. */
 function takeOut(doc: Fields, path: Path): void {
   const key = path.at(-1)
-  const holder = path.slice(0, -1).reduce<unknown>(childOf, doc)
+  const holder = valueAt(doc, path.slice(0, -1))
   if (key === undefined || !isRecord(holder)) return
   delete holder[key]
   if (path.length > 2 && Object.keys(holder).length === 0) takeOut(doc, path.slice(0, -1))
@@ -75,7 +79,7 @@ function renameValues(doc: Fields): Path[] {
   const blocked = places(doc, paths("blueprint/stages/*/ql:loop/onBlocked")[0] ?? [])
   const lanes = places(doc, paths("blueprint/stages/*/ql:parallel")[0] ?? [])
   const found: Path[] = []
-  const at = (path: Path) => path.reduce<unknown>(childOf, doc)
+  const at = (path: Path) => valueAt(doc, path)
   for (const path of gates) {
     if (at(path) !== "choice") continue
     ;(at(path.slice(0, -1)) as Fields).kind = "approve"
@@ -101,7 +105,7 @@ function toolTokens(doc: Fields): Path[] {
   )
   return written
     .flatMap((each) => places(doc, each))
-    .filter((path) => /\{tool:[\w-]+\}/.test(String(path.reduce<unknown>(childOf, doc))))
+    .filter((path) => /\{tool:[\w-]+\}/.test(String(valueAt(doc, path))))
 }
 
 /** Reads the document as if the retired keys were never written, and says so in one line each. */

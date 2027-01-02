@@ -82,7 +82,7 @@ export function ownHeading(page: string, title: string): string {
 }
 
 const CAUSE =
-  /^[*_\s]*(?:(?:the|root) )?(?:cause|what breaks|why it (?:broke|breaks))[*_\s]*:[*_\s]*(\S.*)/im
+  /^[*_ \t]*(?:(?:the|root) )?(?:cause|what breaks|why it (?:broke|breaks))[*_ \t]*:[*_ \t]*([^*_\s].*)/im
 
 /** Why it broke, for a bug whose Plan says it and whose text does not yet: a line of its own; else empty. */
 export function causeLine(plan: string, told: string): string {

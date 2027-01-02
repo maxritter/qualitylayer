@@ -2,6 +2,7 @@
 
 import { getCard } from "../../core/board/actions.ts"
 import { sessionOf } from "../../core/board/card-session.ts"
+import { unconfirmedStart } from "../../core/board/ledger-actions.ts"
 import { readProgress } from "../../core/board/progress.ts"
 import { pullOf } from "../../core/board/progress-pull.ts"
 import { unmet } from "../../core/board/search.ts"
@@ -43,7 +44,7 @@ export async function showCard({ ctx, repo, id, flags }: CardCall): Promise<Resu
     const ledger = await readLedger(ctx, repo)
     const board = await readProgress(ctx, repo, snapshot(ledger))
     const card = getCard(board, id)
-    return { board, card, claimed: ledger.claims[card.id]?.run }
+    return { board, card, claims: ledger.claims }
   }
   let now = await read()
   if (flags.wait && running(now.board, now.card)) {
@@ -58,11 +59,14 @@ export async function showCard({ ctx, repo, id, flags }: CardCall): Promise<Resu
     )
     now = settled ?? (await read())
   }
-  const { board, card, claimed } = now
+  const { board, card, claims } = now
   const waits = unmet(board, card)
   const held = card.state === "idea" && waits.length > 0
   const parts = partsOf(board, card.id)
-  const stuck = stops(card) ? undefined : parts.find(stops)
+  const first = (stops(card) ? undefined : parts.find(stops)) ?? card
+  const claim = claims[first.id]
+  const unsure = first.state === "failed" && claim?.attempted ? claim.machine : undefined
+  const move = held ? `qualitylayer board show ${waits[0]} --wait` : MOVES[first.state](first)
   return ok({
     id: card.id,
     title: card.title,
@@ -79,11 +83,8 @@ export async function showCard({ ctx, repo, id, flags }: CardCall): Promise<Resu
       pull_request: pullOf(part)?.url ?? null,
     })),
     task: card.task ?? null,
-    session: sessionOf(ctx, card, claimed),
-    next: held
-      ? `qualitylayer board show ${waits[0]} --wait`
-      : stuck
-        ? MOVES[stuck.state](stuck)
-        : MOVES[card.state](card),
+    session: sessionOf(ctx, card, claims[card.id]?.run),
+    ...(unsure ? { held_up: unconfirmedStart(unsure) } : {}),
+    next: unsure ? null : move,
   })
 }

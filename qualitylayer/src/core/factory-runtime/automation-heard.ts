@@ -62,8 +62,9 @@ async function startHeard(
   const { ctx, input } = tick
   await noteStart(ctx, input, eventKey, events)
   const begun = async () => {
-    await noteSpent(ctx, input)
+    // The yes first: events not noted as spent are settled by the next look, a yes is not.
     await tick.begun?.()
+    await noteSpent(ctx, input)
   }
   const ending = await startOnce({ ...tick, begun }, eventKey, events)
   // A round with nothing open for it has dealt with them too.
@@ -100,8 +101,8 @@ export const onlyListens = (input: TickInput): boolean =>
  * that had none yet, or else for the newest.
  */
 export async function startMatching(tick: Tick): Promise<Ending> {
-  const { ctx, input, prev } = tick
-  const matching = await matchingNow(ctx, input)
+  const { ctx, input, prev, login } = tick
+  const matching = await matchingNow(ctx, input, login)
   if (matching.length === 0) return { outcome: "no-op" }
   const unread = matching.filter((event) => !isDealtWith(prev.events, event))
   const newest = (unread.length > 0 ? unread : matching).slice(-1)

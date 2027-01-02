@@ -29,7 +29,7 @@ export type GithubEvent = {
   pull: boolean
   /** The issue or pull request it is about; empty for a push, which is about its branch. */
   about: string
-  /** Whether it still holds: the issue is open and has the label. */
+  /** Whether it still holds: the issue is open and has the label from this event. */
   holds: boolean
 }
 
@@ -54,7 +54,7 @@ type Look = {
 
 const BODY_MAX = 20_000
 const PAGE = 100
-/** Changes of one list looked back over: 1,000. */
+/** Run now looks back over 1,000 changes of a list; a look reads all since the last one, so none is lost. */
 const PAGES_MAX = 10
 
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "")
@@ -91,14 +91,23 @@ async function rowsBack<T>(
   at: (row: T | undefined) => number,
 ): Promise<T[]> {
   const found: T[] = []
+  const pagesMax = newestOf(source) === 0 ? PAGES_MAX : Number.POSITIVE_INFINITY
   let next: string | undefined = path
-  for (let pages = 0; next !== undefined && pages < PAGES_MAX; pages++) {
+  for (let pages = 0; next !== undefined && pages < pagesMax; pages++) {
     const answer: GhPage = await page(next)
     found.push(...rowsOf<T>(answer.rows))
     const since = (newestOf(source) ?? at(found[0])) - OVERLAP_MS
     next = at(found.at(-1)) < since ? undefined : answer.next
   }
   return found
+}
+
+/** The events that set a label last: who set it before someone took it off no longer counts. */
+function settingLast(rows: readonly IssueEvent[]): Set<number> {
+  const last = new Map<string, number>()
+  for (const { id, event, label, issue } of rows.toReversed())
+    if (event === "labeled") last.set(`${issue?.number} ${label?.name}`, id)
+  return new Set(last.values())
 }
 
 async function labeled(look: Look): Promise<Found[]> {
@@ -108,6 +117,7 @@ async function labeled(look: Look): Promise<Found[]> {
   const source = `label ${slug}`
   const path = `repos/${slug}/issues/events?per_page=${PAGE}`
   const rows = await rowsBack<IssueEvent>(look, source, path, (row) => timeOf(row?.created_at))
+  const last = settingLast(rows)
   const events = rows.flatMap(({ id, event, actor, created_at, label, issue }) => {
     const name = textOf(label?.name)
     const counts = event === "labeled" && issue !== undefined && !issue.pull_request && wanted(name)
@@ -129,7 +139,10 @@ async function labeled(look: Look): Promise<Found[]> {
         },
         pull: false,
         about: String(issue.number),
-        holds: issue.state === "open" && (issue.labels ?? []).some((each) => each.name === name),
+        holds:
+          last.has(id) &&
+          issue.state === "open" &&
+          (issue.labels ?? []).some((each) => each.name === name),
       },
     ]
   })

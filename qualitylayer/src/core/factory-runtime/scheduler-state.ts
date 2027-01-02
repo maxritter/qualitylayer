@@ -49,13 +49,18 @@ export type SourceMemory = {
   seen: Record<string, GithubEvent["mark"]>
 }
 
+/** What tells one event from every other. */
+export type EventMark = Pick<GithubEvent, "mark" | "name" | "source">
+
 /** Which events of GitHub it dealt with. */
 export type EventMemory = {
   /** The account signed in to `gh` at the person's yes, when only that one starts it. */
   login?: string
   sources: Record<string, SourceMemory>
+  /** What the last look found new: switched off and on again, it still starts. */
+  waiting?: EventMark[]
   /** What is being started: it counts as dealt with once a run with this key is there. */
-  starting?: { key: string; events: Pick<GithubEvent, "mark" | "name" | "source">[] }
+  starting?: { key: string; events: EventMark[] }
   /** Why the last look for events failed. */
   error?: string
 }

@@ -48,7 +48,8 @@ export async function world() {
     }),
   )
   const git = async (...args: string[]) => {
-    const ran = await ctx.git.run(cwd, args)
+    const who = ["-c", "user.name=t", "-c", "user.email=t@e.x"]
+    const ran = await ctx.git.run(cwd, [...who, ...args])
     if (ran.code !== 0) throw new Error(ran.stderr)
     return ran.stdout.trim()
   }
